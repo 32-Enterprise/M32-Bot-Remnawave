@@ -26,14 +26,25 @@ func (c *Core) panelErr(op string, err error) error {
 	return ErrPanelDown
 }
 
-// Devices отдаёт устройства абонента из панели.
+// Devices отдаёт устройства абонента из панели: к ним добавлены своё имя абонента и приложение из белого списка.
 func (c *Core) Devices(ctx context.Context, userID int64) ([]PanelDevice, error) {
 	s, err := c.panelSub(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 	list, err := c.panel.Devices(ctx, s.PanelUUID)
-	return list, c.panelErr("devices", err)
+	if err := c.panelErr("devices", err); err != nil {
+		return nil, err
+	}
+	names, err := c.store.DeviceNames(ctx, userID)
+	if err != nil { // имена не главное: список устройств важнее
+		c.log.Warn("имена устройств не прочитаны", "user", userID, "err", err)
+	}
+	for i := range list {
+		list[i].App = appFromAgent(list[i].UserAgent)
+		list[i].Name = names[list[i].HWID]
+	}
+	return list, nil
 }
 
 // DeleteDevice отвязывает одно устройство абонента.
@@ -48,7 +59,10 @@ func (c *Core) DeleteDevice(ctx context.Context, userID int64, hwid string) erro
 	if err != nil {
 		return err
 	}
-	return c.panelErr("delete_device", c.panel.DeleteDevice(ctx, s.PanelUUID, hwid))
+	if err := c.panelErr("delete_device", c.panel.DeleteDevice(ctx, s.PanelUUID, hwid)); err != nil {
+		return err
+	}
+	return c.tx(ctx, func(tx Tx) error { return tx.DeleteDeviceNames(userID, hwid) })
 }
 
 // ResetDevices отвязывает все устройства абонента.
@@ -60,7 +74,10 @@ func (c *Core) ResetDevices(ctx context.Context, userID int64) error {
 	if err != nil {
 		return err
 	}
-	return c.panelErr("reset_devices", c.panel.ResetDevices(ctx, s.PanelUUID))
+	if err := c.panelErr("reset_devices", c.panel.ResetDevices(ctx, s.PanelUUID)); err != nil {
+		return err
+	}
+	return c.tx(ctx, func(tx Tx) error { return tx.DeleteDeviceNames(userID, "") })
 }
 
 // RevokeLink перевыпускает ссылку подписки. Старая перестаёт работать, новая сохраняется в базе.
