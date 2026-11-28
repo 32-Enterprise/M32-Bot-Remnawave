@@ -71,3 +71,24 @@ func TestReconcileRestoresDeviceLimit(t *testing.T) {
 		t.Fatalf("после исправления: %d", n)
 	}
 }
+
+// Безлимитный тариф и перенесённая подписка сверкой по лимиту устройств не трогаются.
+func TestReconcileSkipsUnlimitedAndImported(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	e.bought(t) // тариф без лимита устройств
+	e.panel.Edit("u1001", func(u *core.PanelUser) { u.Devices = 5 })
+	if n, err := e.c.Reconcile(ctx); err != nil || n != 0 {
+		t.Fatalf("безлимитный тариф: %d %v", n, err)
+	}
+
+	e2 := newEnv(t)
+	e2.listed("r1", "old_one", 2001, 0)
+	if _, err := e2.c.ImportPanel(ctx, owner, true); err != nil {
+		t.Fatal(err)
+	}
+	e2.panel.Edit("old_one", func(u *core.PanelUser) { u.Devices += 4 })
+	if n, err := e2.c.Reconcile(ctx); err != nil || n != 0 {
+		t.Fatalf("перенесённая подписка: %d %v", n, err)
+	}
+}

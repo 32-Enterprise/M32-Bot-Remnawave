@@ -36,7 +36,7 @@ func (c *Core) Reconcile(ctx context.Context) (int, error) {
 				t = cand
 			}
 		}
-		if differs(s, got, !u.BannedAt.IsZero(), c.panelUser(s, u, t, now).Devices, now) {
+		if differs(s, got, !u.BannedAt.IsZero(), c.deviceLimitToCheck(s, t, u, now), now) {
 			c.log.Warn("сверка: панель расходится с базой", "sub", s.ID,
 				"db_expire", s.ExpiresAt, "panel_expire", got.ExpireAt, "panel_enabled", got.Enabled, "panel_devices", got.Devices)
 			diff = append(diff, s.ID)
@@ -61,6 +61,7 @@ func (c *Core) Reconcile(ctx context.Context) (int, error) {
 // Срок и лимит устройств сравниваются только у живой подписки: у отключённой панель может сдвигать срок
 // из прошлого вперёд.
 func differs(s Subscription, got PanelResult, banned bool, wantDevices int, now time.Time) bool {
+	// wantDevices < 0 значит «лимит не сверяем».
 	want := s.Live(now) && !banned
 	if got.Enabled != want {
 		return true
@@ -68,9 +69,21 @@ func differs(s Subscription, got PanelResult, banned bool, wantDevices int, now 
 	if !want {
 		return false
 	}
-	if got.Devices != wantDevices {
+	if wantDevices >= 0 && got.Devices != wantDevices {
 		return true
 	}
 	d := got.ExpireAt.Sub(s.EndsAt())
 	return d > time.Minute || d < -time.Minute
+}
+
+// deviceLimitToCheck это лимит устройств, который сверка ждёт в панели. Минус один: не сверять. Безлимитные тарифы
+// (0) и перенесённые из панели подписки сверка не трогает: у них лимит в панели может быть своим.
+func (c *Core) deviceLimitToCheck(s Subscription, t Tariff, u User, now time.Time) int {
+	if s.Imported {
+		return -1
+	}
+	if want := c.panelUser(s, u, t, now).Devices; want > 0 {
+		return want
+	}
+	return -1
 }
