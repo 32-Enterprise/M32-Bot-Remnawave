@@ -1,14 +1,14 @@
 {
   "items": [
     {
-      "key": "buy.success",
+      "key": "trial.done",
       "params": [
         "days"
       ],
-      "default_ru": "Подписка оплачена. Она действует ещё {days} дн.",
-      "default_en": "Subscription paid. It runs for {days} more days.",
+      "default_ru": "🎁 Пробный период на {days} дн. включён! Осталось подключиться.",
+      "default_en": "🎁 Your {days}-day free trial is on! Now just connect.",
       "ru": "Готово, ещё {days} дн.",
-      "en": "Subscription paid. It runs for {days} more days.",
+      "en": "🎁 Your {days}-day free trial is on! Now just connect.",
       "changed_ru": true,
       "changed_en": false
     }

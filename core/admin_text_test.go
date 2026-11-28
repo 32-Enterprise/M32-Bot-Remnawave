@@ -32,14 +32,14 @@ func newCfgEnv(t *testing.T) *cfgEnv {
 func TestSetText(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
-	if err := e.c.SetText(ctx, owner, "buy.success", "ru", "Готово, ещё {days} дн."); err != nil {
+	if err := e.c.SetText(ctx, owner, "trial.done", "ru", "Готово, ещё {days} дн."); err != nil {
 		t.Fatal(err)
 	}
-	if got := e.tx.Render("buy.success", "ru", map[string]string{"days": "5"}); got != "Готово, ещё 5 дн." {
+	if got := e.tx.Render("trial.done", "ru", map[string]string{"days": "5"}); got != "Готово, ещё 5 дн." {
 		t.Errorf("абонент видит %q", got)
 	}
 	log := e.st.Audit()
-	if a := log[len(log)-1]; a.Action != "text.set" || a.Target != "buy.success" || a.Details["lang"] != "ru" {
+	if a := log[len(log)-1]; a.Action != "text.set" || a.Target != "trial.done" || a.Details["lang"] != "ru" {
 		t.Errorf("журнал: %+v", a)
 	}
 }
@@ -47,13 +47,13 @@ func TestSetText(t *testing.T) {
 func TestSetTextTypoInPlaceholder(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
-	before := e.tx.Raw("buy.success", "ru")
-	err := e.c.SetText(ctx, owner, "buy.success", "ru", "Ещё {dayz} дн.")
+	before := e.tx.Raw("trial.done", "ru")
+	err := e.c.SetText(ctx, owner, "trial.done", "ru", "Ещё {dayz} дн.")
 	var d interface{ Detail() string }
 	if !errors.Is(err, core.ErrBadText) || !errors.As(err, &d) || !strings.Contains(d.Detail(), "{days}") {
 		t.Fatalf("ошибка должна называть допустимые подстановки: %v", err)
 	}
-	if e.tx.Raw("buy.success", "ru") != before {
+	if e.tx.Raw("trial.done", "ru") != before {
 		t.Errorf("текст с опечаткой сохранился")
 	}
 }
@@ -67,16 +67,16 @@ func TestSetTextLimits(t *testing.T) {
 	if err := e.c.SetText(ctx, owner, "btn.ban", "ru", strings.Repeat("я", 64)); err != nil {
 		t.Errorf("подпись кнопки 64: %v", err)
 	}
-	if err := e.c.SetText(ctx, owner, "buy.success", "ru", strings.Repeat("я", 4097)); !errors.Is(err, core.ErrTooLong) {
+	if err := e.c.SetText(ctx, owner, "trial.done", "ru", strings.Repeat("я", 4097)); !errors.Is(err, core.ErrTooLong) {
 		t.Errorf("сообщение 4097: %v", err)
 	}
-	if err := e.c.SetText(ctx, owner, "buy.success", "ru", "  "); !errors.Is(err, core.ErrBadText) {
+	if err := e.c.SetText(ctx, owner, "trial.done", "ru", "  "); !errors.Is(err, core.ErrBadText) {
 		t.Errorf("пустой текст: %v", err)
 	}
 	if err := e.c.SetText(ctx, owner, "нет.такого", "ru", "x"); !errors.Is(err, core.ErrNotFound) {
 		t.Errorf("неизвестный ключ: %v", err)
 	}
-	if err := e.c.SetText(ctx, owner, "buy.success", "РУ", "x"); !errors.Is(err, core.ErrInvalid) {
+	if err := e.c.SetText(ctx, owner, "trial.done", "РУ", "x"); !errors.Is(err, core.ErrInvalid) {
 		t.Errorf("неверный язык: %v", err)
 	}
 }
@@ -84,14 +84,14 @@ func TestSetTextLimits(t *testing.T) {
 func TestResetText(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
-	def := e.tx.Raw("buy.success", "ru")
-	if err := e.c.SetText(ctx, owner, "buy.success", "ru", "Другой {days}"); err != nil {
+	def := e.tx.Raw("trial.done", "ru")
+	if err := e.c.SetText(ctx, owner, "trial.done", "ru", "Другой {days}"); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.ResetText(ctx, owner, "buy.success", "ru"); err != nil {
+	if err := e.c.ResetText(ctx, owner, "trial.done", "ru"); err != nil {
 		t.Fatal(err)
 	}
-	if e.tx.Raw("buy.success", "ru") != def {
+	if e.tx.Raw("trial.done", "ru") != def {
 		t.Errorf("после сброса текст не равен умолчанию")
 	}
 	log := e.st.Audit()
@@ -105,15 +105,15 @@ func TestTextHelperDenied(t *testing.T) {
 	e := newCfgEnv(t)
 	helperWith(t, e.env, 50, core.PermUsers, core.PermBroadcast, core.PermTariffs)
 	for name, fn := range map[string]func() error{
-		"set":   func() error { return e.c.SetText(ctx, 50, "buy.success", "ru", "x {days}") },
-		"reset": func() error { return e.c.ResetText(ctx, 50, "buy.success", "ru") },
+		"set":   func() error { return e.c.SetText(ctx, 50, "trial.done", "ru", "x {days}") },
+		"reset": func() error { return e.c.ResetText(ctx, 50, "trial.done", "ru") },
 		"list":  func() error { _, err := e.c.TextList(ctx, 50); return err },
 	} {
 		if err := fn(); !errors.Is(err, core.ErrOwnerOnly) {
 			t.Errorf("%s: помощнику ждали отказ владельцу, получили %v", name, err)
 		}
 	}
-	if e.tx.Raw("buy.success", "ru") == "x {days}" {
+	if e.tx.Raw("trial.done", "ru") == "x {days}" {
 		t.Errorf("текст изменён помощником")
 	}
 	n := 0
@@ -130,7 +130,7 @@ func TestTextHelperDenied(t *testing.T) {
 func TestTextList(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
-	if err := e.c.SetText(ctx, owner, "buy.success", "en", "Paid, {days} left"); err != nil {
+	if err := e.c.SetText(ctx, owner, "trial.done", "en", "Paid, {days} left"); err != nil {
 		t.Fatal(err)
 	}
 	list, err := e.c.TextList(ctx, owner)
@@ -138,7 +138,7 @@ func TestTextList(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, it := range list {
-		if it.Key != "buy.success" {
+		if it.Key != "trial.done" {
 			continue
 		}
 		if !it.Changed["en"] || it.Changed["ru"] || it.Value["en"] != "Paid, {days} left" || it.Value["ru"] != it.Default["ru"] || len(it.Params) != 1 {
@@ -146,7 +146,7 @@ func TestTextList(t *testing.T) {
 		}
 		return
 	}
-	t.Error("нет ключа buy.success")
+	t.Error("нет ключа trial.done")
 }
 
 // Текст, который бот шлёт как разметку Telegram, проходит проверку разметки; тексты кабинета и подписи кнопок нет.
@@ -154,14 +154,14 @@ func TestSetTextMarkupCheck(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	for _, bad := range []string{"<script>x</script> {days}", "<b>не закрыт {days}", `<a href="javascript:alert(1)">x</a> {days}`, "a < b {days}"} {
-		if err := e.c.SetText(ctx, owner, "buy.success", "ru", bad); !errors.Is(err, core.ErrBadMarkup) {
+		if err := e.c.SetText(ctx, owner, "trial.done", "ru", bad); !errors.Is(err, core.ErrBadMarkup) {
 			t.Errorf("%q: %v", bad, err)
 		}
 	}
-	if e.tx.Raw("buy.success", "ru") != e.tx.Raw("buy.success", "en") && strings.Contains(e.tx.Raw("buy.success", "ru"), "script") {
+	if e.tx.Raw("trial.done", "ru") != e.tx.Raw("trial.done", "en") && strings.Contains(e.tx.Raw("trial.done", "ru"), "script") {
 		t.Error("плохой текст сохранён")
 	}
-	if err := e.c.SetText(ctx, owner, "buy.success", "ru", "<b>Готово</b>, ещё {days} дн."); err != nil {
+	if err := e.c.SetText(ctx, owner, "trial.done", "ru", "<b>Готово</b>, ещё {days} дн."); err != nil {
 		t.Errorf("верная разметка: %v", err)
 	}
 	if err := e.c.SetText(ctx, owner, "btn.ban", "ru", "A < B"); err != nil {

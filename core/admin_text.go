@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -50,16 +51,88 @@ func textErr(err error) error {
 	return err
 }
 
-// SetText меняет текст бота для языка. Только владелец. Неизвестная подстановка, подпись кнопки длиннее 64 знаков
-// и сообщение длиннее 4096 не сохраняются.
-func (c *Core) SetText(ctx context.Context, actorTg int64, key, lang, value string) error {
-	if c.texts == nil {
-		return ErrInternal
+// PaymentTextPrefixes это тексты шагов покупки, пополнения и оплаты: что абонент читает, когда платит. Через них
+// можно подменить реквизиты, поэтому правка этих текстов идёт через «Да» владельца в Telegram. Остальные меняются сразу.
+var PaymentTextPrefixes = []string{
+	"buy.", "topup.", "pay.", "stars.", "paysupport.",
+	"btn.buy", "btn.pay", "btn.topup", "btn.check_pay",
+	"app.buy_", "app.topup_", "app.pay_", "app.stars_",
+}
+
+// PaymentText говорит, что текст относится к шагам оплаты.
+func PaymentText(key string) bool {
+	for _, p := range PaymentTextPrefixes {
+		if strings.HasPrefix(key, p) {
+			return true
+		}
 	}
+	return false
+}
+
+// TextResult это итог правки текста. Pending: правка ждёт «Да» владельца (ConfirmID), до него действует прежний текст.
+type TextResult struct {
+	Pending   bool
+	ConfirmID int64
+}
+
+type textPayload struct {
+	Key   string `json:"key"`
+	Lang  string `json:"lang"`
+	Value string `json:"value"`
+}
+
+// SetText меняет текст бота для языка, как ChangeText, но правку, которая ждёт «Да», отдаёт ошибкой ErrConfirmPending.
+func (c *Core) SetText(ctx context.Context, actorTg int64, key, lang, value string) error {
+	res, err := c.ChangeText(ctx, actorTg, key, lang, value)
+	if err == nil && res.Pending {
+		err = ErrConfirmPending
+	}
+	return err
+}
+
+// ChangeText меняет текст бота для языка. Только владелец. Неизвестная подстановка, подпись кнопки длиннее 64 знаков
+// и сообщение длиннее 4096 не сохраняются. Тексты шагов оплаты применяются после «Да» владельца в Telegram.
+func (c *Core) ChangeText(ctx context.Context, actorTg int64, key, lang, value string) (TextResult, error) {
+	if c.texts == nil {
+		return TextResult{}, ErrInternal
+	}
+	if _, err := c.Require(ctx, actorTg, PermOwner, "text.set"); err != nil {
+		return TextResult{}, err
+	}
+	if !PaymentText(key) {
+		return TextResult{}, c.setText(ctx, actorTg, key, lang, value)
+	}
+	if err := c.checkText(key, lang, value); err != nil {
+		return TextResult{}, err
+	}
+	id, err := c.RequestAction(ctx, actorTg, "text_set", textPayload{Key: key, Lang: lang, Value: value})
+	return TextResult{Pending: err == nil, ConfirmID: id}, err
+}
+
+// checkText проверяет правку, ничего не записывая: длина, разметка, ключ и подстановки.
+func (c *Core) checkText(key, lang, value string) error {
 	if utf8.RuneCountInString(value) > textLimit(key) {
-		if _, err := c.Require(ctx, actorTg, PermOwner, "text.set"); err != nil {
+		return ErrTooLong
+	}
+	if sentAsHTML(key) && strings.TrimSpace(value) != "" {
+		if err := CheckMarkup(value); err != nil {
 			return err
 		}
+	}
+	return textErr(c.texts.Check(key, lang, value))
+}
+
+// onTextApproved применяет правку текста после «Да» владельца.
+func (c *Core) onTextApproved(ctx context.Context, payload []byte) error {
+	var p textPayload
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return err
+	}
+	return c.setText(ctx, c.owner, p.Key, p.Lang, p.Value)
+}
+
+func (c *Core) setText(ctx context.Context, actorTg int64, key, lang, value string) error {
+	if utf8.RuneCountInString(value) > textLimit(key) {
 		return ErrTooLong
 	}
 	return c.ownerAction(ctx, actorTg, "text.set", func(tx Tx, now time.Time, res *ownerResult) error {

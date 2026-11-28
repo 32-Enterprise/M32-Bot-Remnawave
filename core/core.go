@@ -254,6 +254,7 @@ func New(d Deps) *Core {
 	c.bcNext.Store(time.Time{})
 	c.actions["setting"] = action{perm: PermOwner, fn: c.onSettingApproved}
 	c.actions["broadcast_start"] = action{perm: PermBroadcast, fn: c.onBroadcastApproved}
+	c.actions["text_set"] = action{perm: PermOwner, fn: c.onTextApproved}
 	c.actions["tariff_save"] = action{perm: PermTariffs, fn: c.onTariffApproved}
 	c.actions["import"] = action{perm: PermOwner, fn: c.onImportApproved}
 	return c
