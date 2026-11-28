@@ -2,6 +2,8 @@ package core
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"strconv"
@@ -53,8 +55,9 @@ func (c *Core) SaveTariff(ctx context.Context, actorTg int64, t Tariff) (Tariff,
 }
 
 // SaveTariffAs создаёт тариф (ID == 0) или меняет его от имени админа с правом «тарифы».
-// Уже проданные подписки не меняются: их цена заморожена. Владелец меняет цены сразу. У помощника новая цена,
-// новый срок или новый тариф с ценами идут через «Да» владельца: угнанный помощник не сделает подписку почти бесплатной.
+// Уже проданные подписки не меняются: их цена заморожена. Владелец меняет сразу. Любая правка помощника
+// (цены, сквады, трафик, устройства, видимость, новый тариф) идёт через «Да» владельца: тариф определяет, что получает
+// абонент и сколько платит. Заявка помнит, каким тариф был при запросе, и после «Да» отказывает, если он успел измениться.
 func (c *Core) SaveTariffAs(ctx context.Context, actorTg int64, t Tariff) (TariffSave, error) {
 	if err := validTariff(&t); err != nil {
 		return TariffSave{Tariff: t}, err
@@ -72,45 +75,54 @@ func (c *Core) SaveTariffAs(ctx context.Context, actorTg int64, t Tariff) (Tarif
 		if err != nil {
 			return TariffSave{Tariff: t}, err
 		}
-		changes, err := c.pricesChange(ctx, t)
-		if err != nil {
-			return TariffSave{Tariff: t}, err
+		req := tariffRequest{Tariff: t}
+		if t.ID != 0 {
+			old, err := c.Tariff(ctx, t.ID)
+			if err != nil {
+				return TariffSave{Tariff: t}, err
+			}
+			req.Base = tariffPrint(old)
 		}
-		if changes {
-			id, err := c.RequestAction(ctx, actorTg, "tariff_save", t)
-			return TariffSave{Tariff: t, Pending: err == nil, ConfirmID: id}, err
-		}
+		id, err := c.RequestAction(ctx, actorTg, "tariff_save", req)
+		return TariffSave{Tariff: t, Pending: err == nil, ConfirmID: id}, err
 	}
 	saved, err := c.saveTariff(ctx, actorTg, t)
 	return TariffSave{Tariff: saved}, err
 }
 
-// pricesChange говорит, меняет ли тариф цены: новый тариф, новый срок или другая цена срока.
-func (c *Core) pricesChange(ctx context.Context, t Tariff) (bool, error) {
-	if t.ID == 0 {
-		return true, nil
-	}
-	old, err := c.Tariff(ctx, t.ID)
-	if err != nil {
-		return false, err
-	}
-	for _, p := range t.Periods {
-		prev, ok := old.period(p.Days)
-		if !ok || prev.Price != p.Price {
-			return true, nil
-		}
-	}
-	return false, nil
+// tariffRequest это заявка на правку тарифа: что предложено и каким был тариф при запросе (отпечаток).
+type tariffRequest struct {
+	Tariff Tariff `json:"tariff"`
+	Base   string `json:"base,omitempty"`
+}
+
+// tariffPrint это отпечаток состояния тарифа: любое изменение полей меняет его.
+func tariffPrint(t Tariff) string {
+	t.CreatedAt = time.Time{}
+	raw, _ := json.Marshal(t)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
 }
 
 // onTariffApproved сохраняет тариф после «Да» владельца. В журнале действие владельца: он его подтвердил.
+// Если тариф изменился после запроса, правка не применяется: владелец подтвердил её на другом состоянии.
 func (c *Core) onTariffApproved(ctx context.Context, payload []byte) error {
-	var t Tariff
-	if err := json.Unmarshal(payload, &t); err != nil {
+	var req tariffRequest
+	if err := json.Unmarshal(payload, &req); err != nil {
 		return err
 	}
+	t := req.Tariff
 	if err := validTariff(&t); err != nil {
 		return err
+	}
+	if t.ID != 0 {
+		cur, err := c.Tariff(ctx, t.ID)
+		if err != nil {
+			return err
+		}
+		if tariffPrint(cur) != req.Base {
+			return ErrConfirmGone
+		}
 	}
 	_, err := c.saveTariff(ctx, c.owner, t)
 	return err

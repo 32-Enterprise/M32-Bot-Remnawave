@@ -36,12 +36,22 @@ func TestHelperTariffPriceNeedsOwnerYes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Цена не меняется: помощник правит сразу (название, видимость).
+	// Любая правка помощника, и без цены (название, сквады, видимость), ждёт «Да».
 	same := base
-	same.Name = "Месяц плюс"
-	if res, err := e.c.SaveTariffAs(ctx, helper, same); err != nil || res.Pending {
-		t.Fatalf("правка без цены: %+v %v", res, err)
+	same.Squads = []string{"a", "b", "c"}
+	same.Active = false
+	sameRes, err := e.c.SaveTariffAs(ctx, helper, same)
+	if err != nil || !sameRes.Pending {
+		t.Fatalf("правка без цены: %+v %v", sameRes, err)
 	}
+	if got, _ := e.c.Tariff(ctx, base.ID); !got.Active || len(got.Squads) != 1 {
+		t.Fatalf("тариф изменился до «Да»: %+v", got)
+	}
+	e.approve(t, sameRes.ConfirmID)
+	if got, _ := e.c.Tariff(ctx, base.ID); got.Active || len(got.Squads) != 3 {
+		t.Fatalf("после «Да» правка не применилась: %+v", got)
+	}
+	base, _ = e.c.Tariff(ctx, base.ID)
 
 	// Новая цена: ждёт подтверждения, тариф не изменён.
 	cheap := base
@@ -85,5 +95,34 @@ func TestHelperTariffPriceNeedsOwnerYes(t *testing.T) {
 	}
 	if got, _ := e.c.Tariff(ctx, base.ID); got.Periods[0].Price != 100 {
 		t.Fatalf("владелец не поменял цену: %+v", got.Periods)
+	}
+}
+
+// Заявка отказывает, если тариф успел измениться после запроса.
+func TestTariffRequestRefusedWhenTariffChanged(t *testing.T) {
+	e := newSecEnv(t)
+	ctx := context.Background()
+	e.addHelper(t, core.PermTariffs)
+	base, err := e.c.SaveTariff(ctx, owner, tariffOf(10000))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cheap := base
+	cheap.Periods = []core.Period{{Days: 30, Price: 100}}
+	res, err := e.c.SaveTariffAs(ctx, helper, cheap)
+	if err != nil || !res.Pending {
+		t.Fatalf("%+v %v", res, err)
+	}
+	// Владелец успел поменять тариф: подтверждение старой заявки не применяется.
+	changed := base
+	changed.Devices = 5
+	if _, err := e.c.SaveTariff(ctx, owner, changed); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.c.AnswerConfirm(ctx, res.ConfirmID, owner, true); err == nil {
+		t.Fatal("заявка на устаревшее состояние применилась")
+	}
+	if got, _ := e.c.Tariff(ctx, base.ID); got.Periods[0].Price != 10000 || got.Devices != 5 {
+		t.Fatalf("тариф: %+v", got)
 	}
 }
