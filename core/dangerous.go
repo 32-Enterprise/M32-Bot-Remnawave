@@ -1,9 +1,11 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/bini69-oi/worker/settings"
 	"slices"
 	"time"
@@ -176,14 +178,36 @@ func (c *Core) RequestAction(ctx context.Context, actorTg int64, kind string, pa
 	if err != nil {
 		return 0, err
 	}
-	data, err := json.Marshal(payload)
+	data, err := marshalPlain(payload)
 	if err != nil {
 		return 0, err
 	}
-	if len([]rune(string(data))) > maxDetails {
-		return 0, ErrTooLong
+	details := string(data)
+	if len([]rune(details)) > maxDetails {
+		// Значение заявки хранится целиком, а в сообщении владельцу только начало и длина. Предел относится к сообщению.
+		tp, ok := payload.(textPayload)
+		if !ok {
+			return 0, ErrTooLong
+		}
+		r := []rune(tp.Value)
+		head := string(r[:min(len(r), maxTextPreview)])
+		details = fmt.Sprintf("%s %s: %s … (всего %d знаков)", tp.Key, tp.Lang, head, len(r))
 	}
-	return c.request(ctx, actorTg, kind, actionPayload{By: actorTg, Data: data}, map[string]string{"details": string(data)}, "")
+	return c.request(ctx, actorTg, kind, actionPayload{By: actorTg, Data: data}, map[string]string{"details": details}, "")
+}
+
+// maxTextPreview это сколько знаков правки текста видно в сообщении владельцу, если правка длинная.
+const maxTextPreview = 1500
+
+// marshalPlain пишет JSON без экранирования <, > и &: владелец видит текст так, как он будет у абонента.
+func marshalPlain(v any) ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(b.Bytes(), "\n"), nil
 }
 
 // runApproved выполняет опасное действие после «Да» владельца. Идёт после транзакции подтверждения:

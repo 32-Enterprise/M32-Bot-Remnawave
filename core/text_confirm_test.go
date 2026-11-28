@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/bini69-oi/worker/core"
@@ -67,5 +68,35 @@ func TestProtectedTexts(t *testing.T) {
 	}
 	if core.ProtectedText("buy.success") || core.ProtectedText("help.text") {
 		t.Error("обычные тексты не защищены")
+	}
+}
+
+// Длинный текст с разметкой: заявка хранит его целиком, владелец видит начало и длину, разметка не экранирована.
+func TestLongTextRequest(t *testing.T) {
+	ctx := context.Background()
+	e := newCfgEnv(t)
+	long := strings.Repeat("<b>строка</b> ", 285) // около 4000 знаков
+	res, err := e.c.ChangeText(ctx, owner, "help.text", "ru", long)
+	if err != nil || !res.Pending {
+		t.Fatalf("%+v %v", res, err)
+	}
+	e.process(t)
+	var details string
+	for _, cf := range e.notes.ToConfirm {
+		if cf.ConfirmID == res.ConfirmID {
+			details = cf.Vars["details"]
+		}
+	}
+	if !strings.Contains(details, "всего 3990 знаков") || !strings.Contains(details, "<b>строка</b>") || strings.Contains(details, `\u003c`) {
+		t.Fatalf("сообщение владельцу: %.200q", details)
+	}
+	if n := len([]rune(details)); n > 2000 {
+		t.Fatalf("сообщение слишком длинное: %d", n)
+	}
+	if err := e.c.AnswerConfirm(ctx, res.ConfirmID, owner, true); err != nil {
+		t.Fatal(err)
+	}
+	if e.tx.Raw("help.text", "ru") != long {
+		t.Fatal("после «Да» применился не весь текст")
 	}
 }
