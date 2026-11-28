@@ -155,7 +155,7 @@ func TestEveryAdminActionChecksPerms(t *testing.T) {
 	if _, err := e.c.AllTariffs(ctx, helper); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("помощник с поддержкой видит скрытые тарифы: %v", err)
 	}
-	e.addHelperTg(t, 3, core.PermPromo)
+	e.addHelperTg(t, 3, core.PermPromo, core.PermGrant)
 	if _, err := e.c.SavePromo(ctx, 3, core.Promo{Code: "SPRING26", Kind: core.PromoDays, Value: 7, Active: true}); err != nil {
 		t.Fatal(err)
 	}
