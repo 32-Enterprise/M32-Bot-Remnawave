@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"sync"
@@ -711,5 +712,24 @@ func TestSecretTailNotInAudit(t *testing.T) {
 		if _, ok := a.Details["tail"]; ok {
 			t.Fatalf("хвост ключа в журнале действий: %+v", a)
 		}
+	}
+}
+
+// Адреса из одной сети /64 делят один предел попыток: перебором адресов внутри сети его не обойти.
+func TestLoginLimitSharedByKey(t *testing.T) {
+	e := newSecEnv(t)
+	ctx := context.Background()
+	const net64 = "2001:db8:1:2::/64"
+	for i := range 5 {
+		ip := fmt.Sprintf("2001:db8:1:2::%x", i+1)
+		if _, err := e.c.LoginStart(ctx, owner, "wrong-password", core.LoginInfo{IP: ip, Key: net64}); !errors.Is(err, core.ErrBadLogin) {
+			t.Fatalf("попытка %d: %v", i+1, err)
+		}
+	}
+	if _, err := e.c.LoginStart(ctx, owner, ownerPw, core.LoginInfo{IP: "2001:db8:1:2::ff", Key: net64}); !errors.Is(err, core.ErrLoginLocked) {
+		t.Fatalf("шестой адрес той же сети прошёл: %v", err)
+	}
+	if _, err := e.c.LoginStart(ctx, owner, ownerPw, core.LoginInfo{IP: "2001:db8:9::1", Key: "2001:db8:9::/64"}); err != nil {
+		t.Fatalf("другая сеть заблокирована: %v", err)
 	}
 }
