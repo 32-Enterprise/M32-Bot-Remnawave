@@ -26,7 +26,7 @@ func (b *Bot) onCommand(ctx context.Context, r *req, cmd, arg string) error {
 	return b.showMenu(ctx, r)
 }
 
-// onStart это вход в бота, в том числе по ссылке. Реферальный код уже учтён при регистрации.
+// onStart это вход в бота, в том числе по ссылке. Реферальный код и код кампании уже учтены при входе.
 func (b *Bot) onStart(ctx context.Context, r *req, arg string) error {
 	kind, val := startArg(arg)
 	switch kind {
@@ -47,7 +47,7 @@ func (b *Bot) onStart(ctx context.Context, r *req, arg string) error {
 	return b.showMenu(ctx, r)
 }
 
-// startArg разбирает параметр /start: ref_<код>, promo_<код>, g_<код подарка>, paid_<число> или web_<nonce>.
+// startArg разбирает параметр /start: ref_<код>, promo_<код>, g_<код подарка>, c_<код кампании>, paid_<число> или web_<nonce>.
 // Это чужой ввод: всё, что не подходит под эти виды, игнорируется.
 func startArg(arg string) (kind, val string) {
 	if arg == "" || len(arg) > maxStartArg {
@@ -61,7 +61,7 @@ func startArg(arg string) (kind, val string) {
 		return "", ""
 	}
 	switch kind {
-	case "ref", "promo", "g":
+	case "ref", "promo", "g", "c":
 		return kind, val
 	case "paid":
 		if n, err := strconv.ParseInt(val, 10, 64); err == nil && n > 0 {
@@ -78,6 +78,18 @@ func refFromStart(text string) string {
 		return ""
 	}
 	if kind, val := startArg(arg); kind == "ref" {
+		return val
+	}
+	return ""
+}
+
+// campaignFromStart достаёт код кампании из текста «/start c_…». Пусто, если его нет.
+func campaignFromStart(text string) string {
+	cmd, arg, ok := command(text)
+	if !ok || cmd != "start" {
+		return ""
+	}
+	if kind, val := startArg(arg); kind == "c" {
 		return val
 	}
 	return ""

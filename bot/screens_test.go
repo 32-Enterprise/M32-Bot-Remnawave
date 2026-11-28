@@ -146,7 +146,7 @@ func TestStartGarbage(t *testing.T) {
 }
 
 func FuzzStartArg(f *testing.F) {
-	for _, s := range []string{"ref_abc", "promo_X-1", "paid_42", "paid_-1", "_", "ref_<x>", "g_aaaaaaaaaaaaaaaaaaaaaaaaaa"} {
+	for _, s := range []string{"ref_abc", "promo_X-1", "paid_42", "paid_-1", "_", "ref_<x>", "g_aaaaaaaaaaaaaaaaaaaaaaaaaa", "c_blog1"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
@@ -154,7 +154,7 @@ func FuzzStartArg(f *testing.F) {
 		if kind == "" {
 			return
 		}
-		if len(s) > maxStartArg || !word(val, 1, 32, true) || (kind != "ref" && kind != "promo" && kind != "paid" && kind != "g") {
+		if len(s) > maxStartArg || !word(val, 1, 32, true) || (kind != "ref" && kind != "promo" && kind != "paid" && kind != "g" && kind != "c") {
 			t.Fatalf("принято плохое: %q", s)
 		}
 	})
