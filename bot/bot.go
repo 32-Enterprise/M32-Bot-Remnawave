@@ -80,7 +80,7 @@ func New(o Options) *Bot {
 	if o.Log == nil {
 		o.Log = slog.Default()
 	}
-	b := &Bot{core: o.Core, tx: o.Texts, api: o.API, cfg: o.Config, log: o.Log, now: o.Now,
+	b := &Bot{core: o.Core, tx: o.Texts, api: &iconGuard{API: o.API, raw: func() string { return o.Config.String("bot.button_emoji") }}, cfg: o.Config, log: o.Log, now: o.Now,
 		workers: o.Workers, name: o.Name, url: o.URL, owner: o.Owner, dlKey: o.DLKey,
 		flood: newFlood(5, 5), waits: newWaits(), acts: map[string]action{}, inputs: map[waitKind]inputFn{},
 		dedup: tg.NewDedup(tg.DedupSize), noticed: map[int64]time.Time{}, pressed: map[string]time.Time{}, joined: map[int64]time.Time{}, support: newSupportState()}

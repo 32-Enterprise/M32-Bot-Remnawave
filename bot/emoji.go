@@ -1,12 +1,19 @@
 package bot
 
 import (
+	"context"
 	"errors"
 	"strings"
+	"sync"
 
 	"github.com/bini69-oi/worker/settings"
 	"github.com/bini69-oi/worker/texts"
+	"github.com/bini69-oi/worker/tg"
 )
+
+// noIcon это кнопки, которым значок не ставится никогда: подтверждения, вход, бан и дни от админа. Опасное
+// действие должно читаться по тексту, а отказ Telegram от значка не должен задерживать подтверждение входа.
+var noIcon = map[string]bool{"btn.yes": true, "btn.no": true, "btn.not_me": true, "btn.ban": true, "btn.unban": true, "btn.days7": true}
 
 // maxEmojiPairs это предел пар в настройке bot.button_emoji.
 const maxEmojiPairs = 60
@@ -29,6 +36,9 @@ func emojiPairs(raw string) [][2]string {
 // buttonEmoji отдаёт id значка кнопки с ключом текста key. Нет в настройке: пусто.
 func buttonEmoji(raw, key string) string {
 	if raw == "" {
+		return ""
+	}
+	if noIcon[key] {
 		return ""
 	}
 	for _, p := range emojiPairs(raw) {
@@ -57,6 +67,9 @@ func checkButtonEmoji(v string) error {
 	}
 	seen := map[string]bool{}
 	for _, p := range pairs {
+		if noIcon[p[0]] {
+			return errors.New("кнопке " + p[0] + " значок не ставится: подтверждения и опасные действия идут без значков")
+		}
 		if !strings.HasPrefix(p[0], "btn.") || !known[p[0]] {
 			return errors.New("нет кнопки с ключом " + p[0] + ": ключи вида btn.buy берутся из раздела «Тексты»")
 		}
@@ -69,4 +82,103 @@ func checkButtonEmoji(v string) error {
 		}
 	}
 	return nil
+}
+
+// iconGuard это единое место запасного пути для значков: любая отправка и правка с клавиатурой, которую
+// Telegram отклонил из-за значков, повторяется без них. Отказ запоминается до смены настройки, поэтому
+// следующие экраны уходят сразу без значков одним запросом.
+type iconGuard struct {
+	API
+	raw func() string // текущее значение bot.button_emoji
+
+	mu       sync.Mutex
+	rejected string // значение настройки, которое Telegram не принял
+	failed   bool
+}
+
+// skip говорит, что при нынешней настройке значки слать нельзя.
+func (g *iconGuard) skip() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.failed && g.rejected == g.raw()
+}
+
+func (g *iconGuard) reject() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.failed, g.rejected = true, g.raw()
+}
+
+// rejectedIcons говорит, что ответ Telegram 400 относится к клавиатуре со значками.
+func rejectedIcons(err error, m *tg.InlineKeyboardMarkup) bool {
+	var te *tg.Error
+	return errors.As(err, &te) && te.Code == 400 && hasIcons(m) && !te.IsNotModified() && !te.IsNotFound()
+}
+
+func hasIcons(m *tg.InlineKeyboardMarkup) bool {
+	if m == nil {
+		return false
+	}
+	for _, row := range m.InlineKeyboard {
+		for _, b := range row {
+			if b.IconCustomEmojiID != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// withoutIcons копирует клавиатуру без значков.
+func withoutIcons(m *tg.InlineKeyboardMarkup) *tg.InlineKeyboardMarkup {
+	if m == nil {
+		return nil
+	}
+	out := &tg.InlineKeyboardMarkup{InlineKeyboard: make([][]tg.InlineKeyboardButton, len(m.InlineKeyboard))}
+	for i, row := range m.InlineKeyboard {
+		out.InlineKeyboard[i] = make([]tg.InlineKeyboardButton, len(row))
+		for j, b := range row {
+			b.IconCustomEmojiID = ""
+			out.InlineKeyboard[i][j] = b
+		}
+	}
+	return out
+}
+
+func (g *iconGuard) SendMessage(ctx context.Context, p tg.SendParams) (tg.Message, error) {
+	if g.skip() {
+		p.Markup = withoutIcons(p.Markup)
+	}
+	m, err := g.API.SendMessage(ctx, p)
+	if rejectedIcons(err, p.Markup) {
+		g.reject()
+		p.Markup = withoutIcons(p.Markup)
+		return g.API.SendMessage(ctx, p)
+	}
+	return m, err
+}
+
+func (g *iconGuard) EditMessageText(ctx context.Context, p tg.EditParams) error {
+	if g.skip() {
+		p.Markup = withoutIcons(p.Markup)
+	}
+	err := g.API.EditMessageText(ctx, p)
+	if rejectedIcons(err, p.Markup) {
+		g.reject()
+		p.Markup = withoutIcons(p.Markup)
+		return g.API.EditMessageText(ctx, p)
+	}
+	return err
+}
+
+func (g *iconGuard) EditMessageReplyMarkup(ctx context.Context, chatID int64, messageID int, m *tg.InlineKeyboardMarkup) error {
+	if g.skip() {
+		m = withoutIcons(m)
+	}
+	err := g.API.EditMessageReplyMarkup(ctx, chatID, messageID, m)
+	if rejectedIcons(err, m) {
+		g.reject()
+		return g.API.EditMessageReplyMarkup(ctx, chatID, messageID, withoutIcons(m))
+	}
+	return err
 }
