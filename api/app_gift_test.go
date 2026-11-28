@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
@@ -184,5 +185,41 @@ func TestGiftShowAndCancel(t *testing.T) {
 	}
 	if rec = e.as(buyer, "POST", "/api/app/gift/show", `{"id":`+id+`}`); rec.Code != 410 {
 		t.Errorf("показ возвращённого: %d", rec.Code)
+	}
+}
+
+// Предел по адресу считает сеть /64 одним клиентом: смена адреса внутри неё предел не обходит.
+func TestGiftClaimIPv6Network(t *testing.T) {
+	e := newAppEnv(t)
+	var toks []string
+	for i := range 4 {
+		toks = append(toks, e.login(int64(30+i)))
+	}
+	claim := func(tok, addr string) int {
+		r := httptest.NewRequest("POST", "/api/app/gift/claim", strings.NewReader(`{"code":"aaaaaaaaaaaaaaaaaaaaaaaaaa"}`))
+		r.RemoteAddr = addr
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Authorization", "Bearer "+tok)
+		rec := httptest.NewRecorder()
+		e.s.ServeHTTP(rec, r)
+		return rec.Code
+	}
+	// Тридцать неверных попыток четырёх абонентов с разных адресов одной сети.
+	n := 0
+	for _, tok := range toks[:3] {
+		for range 10 {
+			n++
+			if got := claim(tok, "[2001:db8:1:2::"+strconv.Itoa(n)+"]:5555"); got != 404 {
+				t.Fatalf("попытка %d: %d", n, got)
+			}
+			e.clock.Add(200 * time.Millisecond) // не упираться в частоту запросов сессии
+		}
+	}
+	if got := claim(toks[3], "[2001:db8:1:2::ffff]:5555"); got != 429 {
+		t.Fatalf("тот же /64: %d", got)
+	}
+	// Другая сеть /64 не задета.
+	if got := claim(toks[3], "[2001:db8:1:3::1]:5555"); got != 404 {
+		t.Fatalf("другая сеть: %d", got)
 	}
 }

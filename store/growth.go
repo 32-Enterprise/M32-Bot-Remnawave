@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/bini69-oi/worker/core"
@@ -116,6 +117,13 @@ func scanCampaign(row interface{ Scan(...any) error }) (core.Campaign, error) {
 	}
 	c.CreatedAt = time.Unix(created, 0).UTC()
 	return c, err
+}
+
+// PruneLimits удаляет счётчики попыток с этим началом ключа, окно которых кончилось раньше before.
+func (t *coreTx) PruneLimits(prefix string, before time.Time) error {
+	like := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(prefix) + "%"
+	_, err := t.q.ExecContext(t.ctx, `DELETE FROM login_fails WHERE key LIKE ? ESCAPE '\' AND until < ?`, like, before.Unix())
+	return err
 }
 
 // SaveCampaign создаёт кампанию или меняет её имя, долю и признак «включена». Код после создания не меняется:

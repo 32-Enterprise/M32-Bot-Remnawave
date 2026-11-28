@@ -117,6 +117,15 @@ func (t *tx) DueGifts(before time.Time, limit int) ([]core.Gift, error) {
 	return out, nil
 }
 
+func (t *tx) PruneLimits(prefix string, before time.Time) error {
+	for k, r := range t.st.limits {
+		if strings.HasPrefix(k, prefix) && r.until.Before(before) {
+			delete(t.st.limits, k)
+		}
+	}
+	return nil
+}
+
 func (t *tx) SaveCampaign(c core.Campaign) (int64, error) {
 	if t.st.grow.campaigns == nil {
 		t.st.grow.campaigns = map[int64]core.Campaign{}

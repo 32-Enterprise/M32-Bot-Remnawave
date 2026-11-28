@@ -38,6 +38,9 @@ type GrowthTx interface {
 	// DueGifts отдаёт не полученные и не возвращённые подарки, срок которых вышел к before.
 	DueGifts(before time.Time, limit int) ([]Gift, error)
 
+	// PruneLimits удаляет счётчики попыток с этим началом ключа, окно которых кончилось раньше before.
+	PruneLimits(prefix string, before time.Time) error
+
 	// SaveCampaign создаёт кампанию (ID == 0) или меняет имя, долю и признак «включена». Код не меняется.
 	// Повтор кода без учёта регистра даёт ErrDuplicate.
 	SaveCampaign(c Campaign) (int64, error)

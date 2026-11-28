@@ -30,6 +30,8 @@ var growthDefs = []Def{
 		En: "🎁 This is a gift: the {tariff} plan starts on {date}"},
 	{Key: "app.sub_next_gift", Params: []string{"tariff", "date"}, Default: "Это подарок: тариф {tariff} включится {date}",
 		En: "This is a gift: the {tariff} plan starts on {date}"},
+	{Key: "admin.gift_bruteforce", Default: "🚨 Коды подарков перебирают: сработал предел попыток получения. Если это не ваши проверки, посмотрите журнал.",
+		En: "🚨 Someone is guessing gift codes: the claim attempts limit was hit. If these aren't your checks, look at the log."},
 	{Key: "btn.gift", Default: "🎁 Подарить подписку", En: "🎁 Gift a subscription"},
 	{Key: "gift.tariffs", Default: "🎁 Что подарить? Выберите тариф.",
 		En: "🎁 What would you like to gift? Choose a plan."},

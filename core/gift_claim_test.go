@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -456,5 +457,94 @@ func TestClaimGiftWithoutExtraDevicesKeepsNothing(t *testing.T) {
 	}
 	if cur, _ := e.c.Sub(ctx, friend); !cur.ExtraDevicesUntil.IsZero() {
 		t.Fatalf("срок устройств без устройств: %v", cur.ExtraDevicesUntil)
+	}
+}
+
+// Общего предела нет: много разных абонентов с разных адресов могут ошибаться, и получению это не мешает.
+func TestClaimGiftNoGlobalLimit(t *testing.T) {
+	e := newEnv(t)
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	e.topup(t, 1000)
+	code := giftFor(t, e, tr, 30, giftKey)
+	for i := range 50 {
+		id := newEnvUser(t, e, int64(5000+i))
+		ctx := core.WithIP(context.Background(), "198.51.100."+strconv.Itoa(i+1))
+		for range 8 {
+			if _, err := e.c.ClaimGift(ctx, id, "aaaaaaaaaaaaaaaaaaaaaaaaaa"); !errors.Is(err, core.ErrGiftNotFound) {
+				t.Fatalf("абонент %d: %v", i, err)
+			}
+		}
+	}
+	if _, err := e.c.ClaimGift(core.WithIP(context.Background(), "203.0.113.1"), newEnvUser(t, e, 9000), code); err != nil {
+		t.Fatalf("честное получение после чужого перебора: %v", err)
+	}
+}
+
+func giftAlarms(e *env) int {
+	n := 0
+	for _, a := range e.notes.ToOwner {
+		if a.Key == "admin.gift_bruteforce" {
+			n++
+		}
+	}
+	return n
+}
+
+// Срабатывание предела шлёт владельцу тревогу раз в час.
+func TestClaimGiftBruteForceAlarm(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	guesser := newEnvUser(t, e, 2002)
+	for range 10 {
+		_, _ = e.c.ClaimGift(ctx, guesser, "aaaaaaaaaaaaaaaaaaaaaaaaaa")
+	}
+	e.process(t)
+	if giftAlarms(e) != 0 {
+		t.Fatalf("тревога до срабатывания предела: %d", giftAlarms(e))
+	}
+	for range 5 {
+		if _, err := e.c.ClaimGift(ctx, guesser, "aaaaaaaaaaaaaaaaaaaaaaaaaa"); !errors.Is(err, core.ErrTooManyTries) {
+			t.Fatalf("после десяти: %v", err)
+		}
+	}
+	e.process(t)
+	if giftAlarms(e) != 1 {
+		t.Fatalf("тревог %d, ждали 1 за час", giftAlarms(e))
+	}
+	// Через час и окно ещё одна волна даёт новую тревогу.
+	e.clock.Add(61 * time.Minute)
+	for range 11 {
+		_, _ = e.c.ClaimGift(ctx, guesser, "aaaaaaaaaaaaaaaaaaaaaaaaaa")
+	}
+	e.process(t)
+	if giftAlarms(e) != 2 {
+		t.Fatalf("тревог %d, ждали 2", giftAlarms(e))
+	}
+}
+
+// Счётчики попыток подарков чистятся по сроку, чужие счётчики остаются.
+func TestGiftLimitsPruned(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	guesser := newEnvUser(t, e, 2002)
+	_, _ = e.c.ClaimGift(core.WithIP(ctx, "198.51.100.9"), guesser, "aaaaaaaaaaaaaaaaaaaaaaaaaa")
+	has := func(key string) bool {
+		var n int
+		_ = e.st.Tx(ctx, func(tx core.Tx) error { n, _, _ = tx.Limit(key); return nil })
+		return n > 0
+	}
+	ukey, ikey := "gift:"+strconv.FormatInt(guesser, 10), "gift:ip:198.51.100.9"
+	if !has(ukey) || !has(ikey) {
+		t.Fatal("счётчики не заведены")
+	}
+	if _, err := e.c.CleanCabinet(ctx); err != nil || !has(ukey) {
+		t.Fatalf("окно ещё идёт, счётчик должен жить: %v", err)
+	}
+	e.clock.Add(11 * time.Minute)
+	if _, err := e.c.CleanCabinet(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if has(ukey) || has(ikey) {
+		t.Error("счётчики подарков остались после окна")
 	}
 }

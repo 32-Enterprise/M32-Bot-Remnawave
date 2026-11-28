@@ -8,14 +8,13 @@ import (
 	"time"
 )
 
-// Защита от перебора кодов подарков: неверные попытки считаются на абонента, на IP запроса (если он известен)
-// и на всех вместе. Код в 128 бит не подобрать, предел нужен, чтобы перебор не нагружал базу.
+// Защита от перебора кодов подарков: неверные попытки считаются на абонента и на IP запроса (если он известен).
+// Общего предела на всех нет: он дал бы одному перебирающему закрыть получение подарков всем. Срабатывание предела
+// шлёт владельцу тревогу не чаще раза в час.
 const (
-	giftTries    = 10
-	giftIPTries  = 30
-	giftAllTries = 300
-	giftWindow   = 10 * time.Minute
-	giftAllKey   = "gift:all"
+	giftTries   = 10
+	giftIPTries = 30
+	giftWindow  = 10 * time.Minute
 )
 
 var giftCodeRe = regexp.MustCompile(`^[a-z2-7]{26}$`)
@@ -81,8 +80,11 @@ func (c *Core) ClaimGift(ctx context.Context, userID int64, code string) (GiftCl
 				return err
 			}
 		}
-		return countTry(tx, giftAllKey, giftAllTries, giftWindow, now)
+		return nil
 	}); err != nil {
+		if errors.Is(err, ErrTooManyTries) {
+			c.giftAlarm(ctx, now)
+		}
 		return GiftClaim{}, err
 	}
 	if !giftCodeRe.MatchString(code) {
@@ -135,7 +137,7 @@ func (c *Core) ClaimGift(ctx context.Context, userID int64, code string) (GiftCl
 			return err
 		}
 		// Удачная попытка не в счёт.
-		for _, k := range append(keys, giftAllKey) {
+		for _, k := range keys {
 			if err := untry(tx, k); err != nil {
 				return err
 			}
@@ -183,4 +185,15 @@ func (c *Core) endGiftedDevices(tx Tx, b buyPlan, sub *Subscription, now time.Ti
 	sub.ExtraDevicesUntil, sub.UpdatedAt = until, now
 	_, err := tx.SaveSub(*sub)
 	return err
+}
+
+// giftAlarm сообщает владельцу, что коды подарков перебирают: один раз за час.
+func (c *Core) giftAlarm(ctx context.Context, now time.Time) {
+	_ = c.tx(ctx, func(tx Tx) error {
+		first, err := tx.AddNotice(0, "gift_bruteforce", now.Truncate(time.Hour).Format(time.RFC3339), now)
+		if err != nil || !first {
+			return err
+		}
+		return c.alert(tx, "admin.gift_bruteforce", nil, now)
+	})
 }

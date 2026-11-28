@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/bini69-oi/worker/core"
+	"github.com/bini69-oi/worker/guard"
 )
 
 func (a *App) giftRoutes() {
@@ -72,7 +73,7 @@ func (a *App) giftClaim(w http.ResponseWriter, r *http.Request, au Auth) (any, e
 	if len(in.Code) > 200 {
 		return nil, core.ErrGiftNotFound
 	}
-	ctx := core.WithIP(r.Context(), clientInfo(r).IP)
+	ctx := core.WithIP(r.Context(), guard.Key(r.RemoteAddr)) // IPv6 свёрнут до сети /64, как в пределе запросов
 	got, err := a.Core.ClaimGift(ctx, au.User.ID, core.GiftCodeFrom(in.Code))
 	if err != nil {
 		return nil, err

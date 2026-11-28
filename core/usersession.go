@@ -134,7 +134,14 @@ func (c *Core) SessionUser(ctx context.Context, token string) (User, UserSession
 
 // CleanCabinet стирает закрытые и истёкшие больше суток назад сессии и старые запросы входа. Зовёт фоновая задача.
 func (c *Core) CleanCabinet(ctx context.Context) (int, error) {
-	return 0, c.tx(ctx, func(tx Tx) error { return tx.PruneCabinet(c.clock.Now().Add(-24 * time.Hour)) })
+	return 0, c.tx(ctx, func(tx Tx) error {
+		now := c.clock.Now()
+		if err := tx.PruneCabinet(now.Add(-24 * time.Hour)); err != nil {
+			return err
+		}
+		// Счётчики попыток получения подарков живут окно и больше не нужны.
+		return tx.PruneLimits("gift:", now)
+	})
 }
 
 // Logout закрывает сессию с этим токеном. Неизвестный токен не ошибка: выйти из выхода нельзя.

@@ -317,3 +317,24 @@ func TestSubGiftFieldsAndDevicesEnded(t *testing.T) {
 		return nil
 	})
 }
+
+func TestPruneLimits(t *testing.T) {
+	s, _ := newCoreStore(t)
+	old, fresh := tNow.Add(-time.Hour), tNow.Add(time.Hour)
+	tx(t, s, func(tx core.Tx) error {
+		for k, until := range map[string]time.Time{"gift:5": old, "gift:ip:1.2.3.4": old, "gift:6": fresh, "promo:5": old, "giftX5": old} {
+			if err := tx.SetLimit(k, 3, until); err != nil {
+				return err
+			}
+		}
+		return tx.PruneLimits("gift:", tNow)
+	})
+	tx(t, s, func(tx core.Tx) error {
+		for k, want := range map[string]bool{"gift:5": false, "gift:ip:1.2.3.4": false, "gift:6": true, "promo:5": true, "giftX5": true} {
+			if n, _, _ := tx.Limit(k); (n > 0) != want {
+				t.Errorf("%s: есть=%v, ждали %v", k, n > 0, want)
+			}
+		}
+		return nil
+	})
+}
