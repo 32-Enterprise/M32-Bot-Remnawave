@@ -25,7 +25,9 @@ type Panel struct {
 	squads  []core.PanelSquad
 	skipped []core.PanelSkip
 	resets  map[string]int // сколько раз сбрасывали счётчик трафика
-	Calls   int
+	// FailReset заставляет сброс счётчика трафика падать.
+	FailReset bool
+	Calls     int
 }
 
 // NewPanel возвращает пустую живую панель.
@@ -272,6 +274,9 @@ func (p *Panel) ResetTraffic(_ context.Context, ref string) error {
 	defer p.mu.Unlock()
 	if err := p.enter(); err != nil {
 		return err
+	}
+	if p.FailReset {
+		return ErrPanelDown
 	}
 	if _, ok := p.users[ref]; !ok {
 		return core.ErrNotFound

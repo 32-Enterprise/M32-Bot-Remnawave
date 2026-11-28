@@ -32,7 +32,7 @@ func (c *Core) GrantDays(ctx context.Context, actorTg, userID int64, days int) (
 		if _, err := tx.SaveSub(sub); err != nil {
 			return "", nil, err
 		}
-		if err := syncRenewed(tx, sub.ID, fromGrace, now); err != nil {
+		if err := syncRenewed(tx, sub, fromGrace, now); err != nil {
 			return "", nil, err
 		}
 		if !a.Owner {

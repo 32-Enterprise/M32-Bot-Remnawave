@@ -183,7 +183,7 @@ func (c *Core) grantPromo(tx Tx, p Promo, u User, now time.Time) error {
 	if sub.ID, err = tx.SaveSub(sub); err != nil {
 		return err
 	}
-	return syncRenewed(tx, sub.ID, fromGrace, now)
+	return syncRenewed(tx, sub, fromGrace, now)
 }
 
 // countTry засчитывает попытку по ключу заранее. Больше max попыток за окно: ErrTooManyTries до конца окна.

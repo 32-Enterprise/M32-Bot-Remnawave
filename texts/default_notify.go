@@ -54,6 +54,8 @@ var notifyDefs = []Def{
 		En: "⚠️ Panel sync found {count} mismatches. The panel was reset to match the database."},
 	{Key: "admin.panel_event", Params: []string{"event"}, Default: "🛰 Событие панели: {event}",
 		En: "🛰 Panel event: {event}"},
+	{Key: "admin.traffic_reset_failed", Params: []string{"user_id"}, Default: "⚠️ Не удалось обнулить счётчик трафика абонента {user_id} при смене мягкого доступа. Подписка приведена к нужному состоянию, счётчик проверьте в панели.",
+		En: "⚠️ Could not reset the traffic counter for user {user_id} at a grace access change. The subscription was synced, check the counter in the panel."},
 	{Key: "admin.tasks_stuck", Params: []string{"count", "kinds"}, Default: "⚠️ Задач, которые не проходят больше часа: {count} ({kinds}). Проверьте панель.",
 		En: "⚠️ Tasks failing for over an hour: {count} ({kinds}). Check the panel."},
 	{Key: "admin.channel_check", Params: []string{"channel", "error"}, Default: "⚠️ Не проверить подписку на канал {channel}: {error}. Бот должен быть админом канала.",

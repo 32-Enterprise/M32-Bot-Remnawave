@@ -82,7 +82,7 @@ func (c *Core) enterGrace(tx Tx, s Subscription, now time.Time) (bool, error) {
 	if _, err := tx.SaveSub(s); err != nil {
 		return false, err
 	}
-	if err := enqueueSyncReset(tx, s.ID, now); err != nil {
+	if err := enqueueSyncReset(tx, s.ID, until, false, now); err != nil {
 		return false, err
 	}
 	vars := map[string]string{"until": until.Format("02.01.2006"), "text": c.cfg.String("grace.text")}
@@ -134,9 +134,9 @@ func (c *Core) remindGrace(tx Tx, now time.Time) (int, error) {
 
 // syncRenewed ставит синхронизацию после продления. Если подписку продлили из мягкого доступа, счётчик
 // трафика обнуляется: лимит тарифа не должен начинаться с израсходованного мягким доступом.
-func syncRenewed(tx Tx, subID int64, fromGrace bool, now time.Time) error {
+func syncRenewed(tx Tx, sub Subscription, fromGrace bool, now time.Time) error {
 	if fromGrace {
-		return enqueueSyncReset(tx, subID, now)
+		return enqueueSyncReset(tx, sub.ID, sub.GraceEndedAt, true, now)
 	}
-	return enqueueSync(tx, subID, now)
+	return enqueueSync(tx, sub.ID, now)
 }

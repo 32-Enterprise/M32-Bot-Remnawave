@@ -605,3 +605,54 @@ func TestGraceEndRestoresSquads(t *testing.T) {
 		t.Fatalf("после конца: %+v", pu)
 	}
 }
+
+// Сброс счётчика при входе, который не успели выполнить до продления, не делается: подписка уже не в том мягком доступе.
+func TestGraceResetSkippedWhenStale(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	graceOn(t, e)
+	sub := e.boughtLimited(t)
+	base := e.panel.TrafficResets(sub.PanelUUID)
+	e.clock.Add(31 * gDay)
+	e.c.ExpireDue(ctx) // задача входа ждёт в очереди
+	tr, _ := e.c.Tariffs(ctx)
+	e.topup(t, 10000)
+	if _, err := e.c.Buy(ctx, e.user.ID, tr[0].ID, 30); err != nil { // продлил, не дождавшись очереди
+		t.Fatal(err)
+	}
+	e.process(t)
+	if got := e.panel.TrafficResets(sub.PanelUUID) - base; got != 1 {
+		t.Fatalf("сбросов %d, ждали один (только при выходе)", got)
+	}
+}
+
+// Сброс не проходит: после пяти попыток подписка всё равно синхронизируется, админы получают тревогу.
+func TestGraceResetGivesUp(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	graceOn(t, e)
+	e.boughtLimited(t)
+	e.panel.FailReset = true
+	e.clock.Add(31 * gDay)
+	e.c.ExpireDue(ctx)
+	for range 6 {
+		e.process(t)
+		e.clock.Add(31 * time.Minute)
+	}
+	e.process(t) // тревога ушла в очередь последним прогоном
+	if pu, _ := e.panel.User("u1001"); !slices.Equal(pu.Squads, []string{"sq-grace"}) {
+		t.Fatalf("подписка не синхронизирована: %v", pu.Squads)
+	}
+	alerts := 0
+	for _, a := range e.notes.ToAdmins {
+		if a.Key == "admin.traffic_reset_failed" {
+			alerts++
+		}
+	}
+	if alerts != 1 {
+		t.Fatalf("тревог %d, ждали одну", alerts)
+	}
+	if n := e.st.Pending(core.KindPanelSync); n != 0 {
+		t.Fatalf("в очереди осталось %d", n)
+	}
+}
