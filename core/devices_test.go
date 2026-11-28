@@ -134,3 +134,29 @@ func TestDaysAgo(t *testing.T) {
 		}
 	}
 }
+
+// Знаки направления текста и невидимые знаки из имени вырезаются, длина считается уже без них.
+func TestRenameDeviceStripsInvisible(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	sub := e.bought(t)
+	e.panel.AddDevice(sub.PanelUUID, "a")
+	hidden := "\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u200b\u200c\u200d\ufeff"
+	if err := e.c.RenameDevice(ctx, e.user.ID, "a", hidden+"Те"+hidden+"лефон"+hidden); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := e.c.Devices(ctx, e.user.ID); list[0].Name != "Телефон" {
+		t.Fatalf("имя: %q", list[0].Name)
+	}
+	// Одни невидимые знаки это пустое имя: оно снимает прежнее.
+	if err := e.c.RenameDevice(ctx, e.user.ID, "a", hidden); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := e.c.Devices(ctx, e.user.ID); list[0].Name != "" {
+		t.Fatalf("имя не снято: %q", list[0].Name)
+	}
+	// 32 видимых знака с невидимыми по краям проходят.
+	if err := e.c.RenameDevice(ctx, e.user.ID, "a", hidden+strings.Repeat("я", 32)+hidden); err != nil {
+		t.Fatalf("32 знака: %v", err)
+	}
+}

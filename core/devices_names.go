@@ -19,7 +19,7 @@ func (c *Core) RenameDevice(ctx context.Context, userID int64, hwid, name string
 	if err := c.serving(ctx, userID); err != nil {
 		return err
 	}
-	name = strings.TrimSpace(name)
+	name = strings.TrimSpace(strings.Map(dropInvisible, name))
 	switch {
 	case hwid == "" || len(hwid) > maxHWIDLen:
 		return ErrInvalid
@@ -80,4 +80,15 @@ func DaysAgo(now, seen time.Time) (int, bool) {
 	n, s := now.UTC(), seen.UTC()
 	d := time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, time.UTC).Sub(time.Date(s.Year(), s.Month(), s.Day(), 0, 0, 0, 0, time.UTC))
 	return max(int(d/(24*time.Hour)), 0), true
+}
+
+// dropInvisible убирает из имени знаки направления текста и невидимые: ими можно подменить порядок букв
+// или сделать два разных имени неотличимыми.
+func dropInvisible(r rune) rune {
+	switch {
+	case r == 0x200E || r == 0x200F, r >= 0x202A && r <= 0x202E, r >= 0x2066 && r <= 0x2069,
+		r >= 0x200B && r <= 0x200D, r == 0xFEFF:
+		return -1
+	}
+	return r
 }
