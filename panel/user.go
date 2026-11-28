@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"encoding/json"
 	"strconv"
 	"strings"
 	"time"
@@ -25,20 +26,22 @@ func (f *flexInt) UnmarshalJSON(b []byte) error {
 
 // wireUser это абонент так, как его присылает панель (поля обеих версий).
 type wireUser struct {
-	UUID            string    `json:"uuid"`
-	ID              flexInt   `json:"id"`
-	Username        string    `json:"username"`
-	Status          string    `json:"status"`
-	ExpireAt        time.Time `json:"expireAt"`
-	ShortUUID       string    `json:"shortUuid"`
-	SubscriptionURL string    `json:"subscriptionUrl"`
-	TelegramID      flexInt   `json:"telegramId"`
-	TrafficLimit    flexInt   `json:"trafficLimitBytes"`
-	Strategy        string    `json:"trafficLimitStrategy"`
-	DeviceLimit     flexInt   `json:"hwidDeviceLimit"`
+	UUID            string          `json:"uuid"`
+	ID              flexInt         `json:"id"`
+	Username        string          `json:"username"`
+	Status          string          `json:"status"`
+	ExpireAt        time.Time       `json:"expireAt"`
+	ShortUUID       string          `json:"shortUuid"`
+	SubscriptionURL string          `json:"subscriptionUrl"`
+	TelegramID      flexInt         `json:"telegramId"`
+	TrafficLimit    flexInt         `json:"trafficLimitBytes"`
+	Strategy        string          `json:"trafficLimitStrategy"`
+	DeviceLimit     flexInt         `json:"hwidDeviceLimit"`
+	Squads          json.RawMessage `json:"activeInternalSquads"`
 }
 
 func (c contract) result(u wireUser, created bool) Result {
+	squads, _ := squadsOf(u.Squads) // нечитаемые сквады дают пустой список: сверять тут нечего
 	return Result{
 		PanelID:         c.refOf(u),
 		Username:        u.Username,
@@ -48,6 +51,7 @@ func (c contract) result(u wireUser, created bool) Result {
 		// LIMITED значит, что кончился трафик, а не что админ выключил: абонент включён, сверке трогать нечего.
 		Enabled:     u.Status == "ACTIVE" || u.Status == "LIMITED",
 		DeviceLimit: int(u.DeviceLimit),
+		Squads:      squads,
 		Created:     created,
 	}
 }

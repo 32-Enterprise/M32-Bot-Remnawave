@@ -119,7 +119,7 @@ func (p *Panel) AddFullDevice(ref string, d core.PanelDevice) {
 
 func (p *Panel) result(ref string) core.PanelResult {
 	u := p.users[ref]
-	return core.PanelResult{Ref: ref, ExpireAt: u.ExpireAt, Enabled: u.Enabled, Devices: u.Devices,
+	return core.PanelResult{Ref: ref, ExpireAt: u.ExpireAt, Enabled: u.Enabled, Devices: u.Devices, Squads: slices.Clone(u.Squads),
 		SubURL: fmt.Sprintf("https://sub.test/%s/%d", ref, p.links[ref])}
 }
 
@@ -151,6 +151,10 @@ func (p *Panel) Sync(_ context.Context, u core.PanelUser) (core.PanelResult, err
 		ref = fmt.Sprintf("ref-%d", p.next)
 	}
 	u.Ref = ref
+	// Как настоящая панель: пустой список сквадов не отправляется и сквады не меняет.
+	if old, ok := p.users[ref]; ok && len(u.Squads) == 0 {
+		u.Squads = old.Squads
+	}
 	u.Squads = slices.Clone(u.Squads)
 	p.users[ref] = u
 	return p.result(ref), nil

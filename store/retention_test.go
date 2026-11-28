@@ -57,3 +57,19 @@ func TestDeviceNames(t *testing.T) {
 		t.Fatalf("чужой абонент: %v %v", got, err)
 	}
 }
+
+func TestSubGraceSquadsRoundTrip(t *testing.T) {
+	s, uid := newCoreStore(t)
+	sub := core.Subscription{UserID: uid, Status: core.SubActive, ExpiresAt: tNow, CreatedAt: tNow, UpdatedAt: tNow}
+	tx(t, s, func(tx core.Tx) error { var err error; sub.ID, err = tx.SaveSub(sub); return err })
+	got, _ := s.SubByUser(context.Background(), uid)
+	if got.GraceSquadsKept || len(got.GraceSquads) != 0 {
+		t.Fatalf("новая подписка: %+v", got)
+	}
+	sub.GraceSquads, sub.GraceSquadsKept = []string{"a", "b"}, true
+	tx(t, s, func(tx core.Tx) error { _, err := tx.SaveSub(sub); return err })
+	got, _ = s.SubByUser(context.Background(), uid)
+	if !got.GraceSquadsKept || len(got.GraceSquads) != 2 || got.GraceSquads[1] != "b" {
+		t.Fatalf("после записи: %+v", got)
+	}
+}

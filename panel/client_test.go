@@ -311,3 +311,27 @@ func TestDeviceLimitSentOnCreateAndUpdate(t *testing.T) {
 		})
 	}
 }
+
+// Сквады абонента читаются из ответа панели, пустой список в обновлении сквады не меняет.
+func TestSquadsInResultAndKeptOnEmptyUpdate(t *testing.T) {
+	for _, g := range generations {
+		t.Run(g.name, func(t *testing.T) {
+			p := paneltest.New(t, g.gen)
+			c := newClient(p)
+			ctx := context.Background()
+			st := sampleState()
+			res, err := c.Sync(ctx, st)
+			if err != nil || len(res.Squads) != 1 || res.Squads[0] != st.Squads[0] {
+				t.Fatalf("создание: %+v %v", res, err)
+			}
+			st.PanelID, st.Squads = res.PanelID, nil
+			if _, err := c.Sync(ctx, st); err != nil {
+				t.Fatal(err)
+			}
+			got, err := c.Get(ctx, res.PanelID)
+			if err != nil || len(got.Squads) != 1 {
+				t.Fatalf("после обновления без сквадов: %+v %v", got, err)
+			}
+		})
+	}
+}

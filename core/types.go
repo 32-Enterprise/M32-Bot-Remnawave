@@ -113,6 +113,10 @@ type Subscription struct {
 	// когда закончился последний. ExpiresAt в мягком доступе остаётся прежней датой окончания.
 	GraceUntil   time.Time
 	GraceEndedAt time.Time
+	// GraceSquads это сквады абонента в панели на входе в мягкий доступ, GraceSquadsKept говорит, что снимок снят.
+	// После мягкого доступа они возвращаются, если у тарифа своих сквадов нет.
+	GraceSquads     []string
+	GraceSquadsKept bool
 }
 
 // PanelLimits это лимиты и имя пользователя в панели, перенесённые как есть.

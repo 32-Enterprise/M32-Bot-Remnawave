@@ -530,3 +530,78 @@ func TestGraceNotAfterRefundCut(t *testing.T) {
 		t.Fatalf("мягкий доступ открылся: %+v", s)
 	}
 }
+
+// Тариф без сквадов не меняет сквады в панели: после мягкого доступа абонент возвращается на свои прежние.
+func TestGraceRestoresSquadsWhenTariffHasNone(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	graceOn(t, e)
+	tr, err := e.c.SaveTariff(ctx, owner, core.Tariff{Name: "Без сквадов", Active: true, Periods: []core.Period{{Days: 30, Price: 100}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.topup(t, 10000)
+	if _, err := e.c.Buy(ctx, e.user.ID, tr.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	e.process(t)
+	e.panel.Edit("u1001", func(u *core.PanelUser) { u.Squads = []string{"sq-orig"} })
+
+	e.clock.Add(31 * gDay)
+	e.c.ExpireDue(ctx)
+	e.process(t)
+	if pu, _ := e.panel.User("u1001"); !slices.Equal(pu.Squads, []string{"sq-grace"}) {
+		t.Fatalf("в мягком доступе: %v", pu.Squads)
+	}
+	if _, err := e.c.Buy(ctx, e.user.ID, tr.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	e.process(t)
+	if pu, _ := e.panel.User("u1001"); !slices.Equal(pu.Squads, []string{"sq-orig"}) {
+		t.Fatalf("после продления сквады не вернулись: %v", pu.Squads)
+	}
+	if s, _ := e.c.Sub(ctx, e.user.ID); s.GraceSquadsKept || len(s.GraceSquads) != 0 {
+		t.Fatalf("снимок остался: %+v", s)
+	}
+}
+
+// Если у тарифа сквады есть, возвращаются они, а не снимок.
+func TestGraceRestoresTariffSquads(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	graceOn(t, e)
+	e.boughtLimited(t)
+	e.clock.Add(31 * gDay)
+	e.c.ExpireDue(ctx)
+	e.process(t)
+	tr, _ := e.c.Tariffs(ctx)
+	if _, err := e.c.Buy(ctx, e.user.ID, tr[0].ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	e.process(t)
+	if pu, _ := e.panel.User("u1001"); !slices.Equal(pu.Squads, []string{"sq-main"}) {
+		t.Fatalf("сквады тарифа: %v", pu.Squads)
+	}
+}
+
+// Мягкий доступ кончился по сроку: панель возвращается на прежние сквады, подписка выключена.
+func TestGraceEndRestoresSquads(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	graceOn(t, e)
+	tr, _ := e.c.SaveTariff(ctx, owner, core.Tariff{Name: "Без сквадов", Active: true, Periods: []core.Period{{Days: 30, Price: 100}}})
+	e.topup(t, 10000)
+	e.c.Buy(ctx, e.user.ID, tr.ID, 30)
+	e.process(t)
+	e.panel.Edit("u1001", func(u *core.PanelUser) { u.Squads = []string{"sq-orig"} })
+	e.clock.Add(31 * gDay)
+	e.c.ExpireDue(ctx)
+	e.process(t)
+	e.clock.Add(4 * gDay)
+	e.c.ExpireDue(ctx)
+	e.process(t)
+	pu, _ := e.panel.User("u1001")
+	if pu.Enabled || !slices.Equal(pu.Squads, []string{"sq-orig"}) {
+		t.Fatalf("после конца: %+v", pu)
+	}
+}

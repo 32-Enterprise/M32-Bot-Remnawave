@@ -3,6 +3,9 @@
 -- Мягкий доступ: до какого момента он идёт (0, если не идёт) и когда закончился последний.
 ALTER TABLE subscriptions ADD COLUMN grace_until INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE subscriptions ADD COLUMN grace_ended_at INTEGER NOT NULL DEFAULT 0;
+-- Сквады абонента в панели на входе в мягкий доступ (JSON) и признак, что снимок снят: после мягкого доступа они возвращаются.
+ALTER TABLE subscriptions ADD COLUMN grace_squads TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE subscriptions ADD COLUMN grace_squads_kept INTEGER NOT NULL DEFAULT 0;
 CREATE INDEX subscriptions_grace ON subscriptions (grace_until) WHERE grace_until > 0;
 
 -- Свои имена устройств. Само устройство живёт в панели, здесь только имя по HWID.

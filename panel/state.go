@@ -48,7 +48,8 @@ type Result struct {
 	SubscriptionURL string
 	ExpireAt        time.Time
 	Enabled         bool
-	DeviceLimit     int // лимит устройств в панели, 0 без лимита
+	DeviceLimit     int      // лимит устройств в панели, 0 без лимита
+	Squads          []string // uuid сквадов абонента в панели
 	// Created истинно, если абонента создали при этом вызове.
 	Created bool
 }
