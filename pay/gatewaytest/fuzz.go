@@ -44,6 +44,9 @@ func FuzzVerify(f *testing.F, build func(t *testing.T) Verifier) {
 			Method: http.MethodPost, URL: &url.URL{Path: "/pay/x", RawQuery: query}, Header: h,
 			Body: io.NopCloser(strings.NewReader(body)), ContentLength: int64(len(body)), RemoteAddr: "203.0.113.5:4000",
 		}
-		_, _ = build(t).Verify(r)
+		// Случайный неподписанный ввод платёжом не принимается никогда: только ошибка.
+		if ev, err := build(t).Verify(r); err == nil {
+			t.Fatalf("неподписанный ввод принят как событие кассы: %+v", ev)
+		}
 	})
 }
