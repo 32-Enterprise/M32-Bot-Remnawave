@@ -40,6 +40,7 @@ func appTypes() []reflect.Type {
 		reflect.TypeFor[PromoResponse](),
 		reflect.TypeFor[ConnectResponse](),
 		reflect.TypeFor[DevicesResponse](),
+		reflect.TypeFor[DeviceNameRequest](),
 		reflect.TypeFor[TrafficRequest](),
 	}
 }
@@ -232,12 +233,20 @@ type DevicesResponse struct {
 	Devices []DeviceView `json:"devices"`
 }
 
-// DeviceView это устройство. HWID нужен, чтобы удалить именно его.
+// DeviceView это устройство. HWID нужен, чтобы удалить или назвать именно его.
 type DeviceView struct {
 	HWID      string    `json:"hwid"`
 	Platform  string    `json:"platform"`
 	Model     string    `json:"model"`
 	CreatedAt time.Time `json:"created_at"`
+	Name      string    `json:"name"`      // своё имя абонента, пусто, если не задано
+	App       string    `json:"app"`       // приложение из белого списка, пусто, если не узнали
+	SeenDays  *int      `json:"seen_days"` // сколько суток назад подключалось (0 сегодня), null, если панель не отдаёт
+}
+
+// DeviceNameRequest это новое имя устройства. Пустое имя снимает прежнее.
+type DeviceNameRequest struct {
+	Name string `json:"name"`
 }
 
 // AddonsView это то, что можно докупить к платной подписке. DevicePrice 0 значит, что устройство докупить нельзя.

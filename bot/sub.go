@@ -3,7 +3,6 @@ package bot
 import (
 	"context"
 	"errors"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -102,70 +101,6 @@ func (b *Bot) onRevoke(ctx context.Context, r *req, _ Data) error {
 		return err
 	}
 	return b.showSub(ctx, r)
-}
-
-// showDevices показывает устройства из панели с кнопкой отвязки у каждого.
-func (b *Bot) showDevices(ctx context.Context, r *req) error {
-	list, err := b.core.Devices(ctx, r.user.ID)
-	if err != nil {
-		return err
-	}
-	limit := b.t(r, "sub.unlimited", nil)
-	if sub, hasSub, err := b.sub(ctx, r); err == nil && hasSub && !sub.Trial {
-		var t core.Tariff
-		if !sub.Imported {
-			t, err = b.core.Tariff(ctx, sub.TariffID)
-		}
-		if err == nil {
-			_, dv := core.Limits(sub, t)
-			limit = b.count(r, dv)
-		}
-	}
-	s := Screen{}
-	var lines []string
-	var dels []Button
-	for i, dv := range list {
-		n := strconv.Itoa(i + 1)
-		lines = append(lines, b.t(r, "devices.item", map[string]string{"n": n, "name": strings.TrimSpace(dv.Platform + " " + dv.Model)}))
-		dels = append(dels, Button{Text: b.t(r, "btn.dev_del", map[string]string{"n": n}), Data: data("devdel", i+1, len(list))})
-	}
-	s.Rows = slices.AppendSeq(s.Rows, slices.Chunk(dels, 4))
-	text := b.t(r, "devices.empty", nil)
-	if len(lines) > 0 {
-		text = strings.Join(lines, "\n")
-		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.dev_reset", "devrst")})
-	}
-	s.Text = b.t(r, "devices.list", map[string]string{"count": strconv.Itoa(len(list)), "limit": limit, "list": text})
-	s.Rows = append(s.Rows, b.back(r, "sub"))
-	return b.show(ctx, r, s)
-}
-
-// onDeviceDelete отвязывает устройство по номеру. Список перечитывается: если он изменился с показа,
-// бот не угадывает, а показывает свежий список.
-func (b *Bot) onDeviceDelete(ctx context.Context, r *req, d Data) error {
-	n, total, ok := d.pair()
-	if !ok {
-		return core.ErrInvalid
-	}
-	list, err := b.core.Devices(ctx, r.user.ID)
-	if err != nil {
-		return err
-	}
-	if int64(len(list)) != total || n > total {
-		_ = b.answer(ctx, r, b.t(r, "devices.changed", nil))
-		return b.showDevices(ctx, r)
-	}
-	if err := b.core.DeleteDevice(ctx, r.user.ID, list[n-1].HWID); err != nil {
-		return err
-	}
-	return b.showDevices(ctx, r)
-}
-
-func (b *Bot) onDeviceReset(ctx context.Context, r *req, _ Data) error {
-	if err := b.core.ResetDevices(ctx, r.user.ID); err != nil {
-		return err
-	}
-	return b.showDevices(ctx, r)
 }
 
 // onTrial выдаёт пробный период. Не подписан на канал: кнопка канала и «Проверить».

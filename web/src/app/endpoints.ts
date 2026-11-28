@@ -41,6 +41,7 @@ export function endpoints(api: Api) {
     connect: () => api.get<ConnectResponse>('/connect'),
     devices: () => api.get<DevicesResponse>('/devices'),
     deleteDevice: (hwid: string) => api.del<Record<string, never>>(`/devices/${encodeURIComponent(hwid)}`),
+    renameDevice: (hwid: string, name: string) => api.post<DevicesResponse>(`/devices/${encodeURIComponent(hwid)}/name`, { name }),
     resetDevices: () => api.post<Record<string, never>>('/devices/reset'),
     revokeLink: () => api.post<ConnectResponse>('/link/revoke'),
     cancelPlan: (key: string) => api.post<SubView>('/plan/cancel', { key }),

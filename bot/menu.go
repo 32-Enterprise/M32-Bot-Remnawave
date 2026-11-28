@@ -21,6 +21,7 @@ func (b *Bot) register() {
 	b.acts["dev"] = func(ctx context.Context, r *req, _ Data) error { return b.showDevices(ctx, r) }
 	b.acts["devdel"] = b.onDeviceDelete
 	b.acts["devrst"] = b.onDeviceReset
+	b.acts["devren"] = b.onDeviceRenameAsk
 	b.acts["trial"] = b.onTrial
 	b.acts["buy"] = func(ctx context.Context, r *req, _ Data) error { return b.showTariffs(ctx, r) }
 	b.acts["bt"] = b.onTariff
@@ -44,6 +45,7 @@ func (b *Bot) register() {
 	b.acts["wl"] = b.onWebLogin
 	b.inputs[waitPromo] = b.onPromoInput
 	b.inputs[waitAmount] = b.onAmountInput
+	b.inputs[waitDevName] = b.onDeviceNameInput
 }
 
 // showMenu показывает главное меню.

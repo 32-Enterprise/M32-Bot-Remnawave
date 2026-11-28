@@ -365,11 +365,18 @@ export interface ConnectResponse {
   apps: AppView[];
 }
 
+export interface DeviceNameRequest {
+  name: string;
+}
+
 export interface DeviceView {
   hwid: string;
   platform: string;
   model: string;
   created_at: string;
+  name: string;
+  app: string;
+  seen_days: number | null;
 }
 
 export interface DevicesResponse {

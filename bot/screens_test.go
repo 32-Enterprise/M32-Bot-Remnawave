@@ -417,3 +417,53 @@ func TestGraceStatus(t *testing.T) {
 		t.Fatalf("меню: %s", got)
 	}
 }
+
+// Устройство с именем, приложением и временем подключения; переименование идёт кнопкой и текстом.
+func TestDeviceRename(t *testing.T) {
+	e := newEnv(t)
+	u := e.start(t)
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	e.topup(t, u.ID, 1000)
+	if _, err := e.c.Buy(context.Background(), u.ID, tr.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	e.sync(t)
+	sub, _ := e.c.Sub(context.Background(), u.ID)
+	e.panel.AddFullDevice(sub.PanelUUID, core.PanelDevice{HWID: "h1", Platform: "Android", Model: "Pixel 8",
+		UserAgent: "Happ/2.5.0", UpdatedAt: e.clock.Now().Add(-26 * time.Hour)})
+	e.press(t, userTg, 5, "dev")
+	if got := render(e.api.take()); !strings.Contains(got, "Android · Happ · вчера") {
+		t.Fatalf("подробности устройства: %s", got)
+	}
+
+	e.press(t, userTg, 5, "devren:1:1")
+	if got := render(e.api.take()); !strings.Contains(got, "Как назвать устройство «Pixel 8»") {
+		t.Fatalf("вопрос об имени: %s", got)
+	}
+	e.text(t, userTg, "Телефон <мамы>")
+	shown := e.api.take()
+	if got := render(shown); !strings.Contains(got, "<b>Телефон &lt;мамы&gt;</b>") {
+		t.Fatalf("имя не показано или не экранировано: %s", got)
+	}
+	golden(t, "devices_named", shown)
+
+	// Слишком длинное имя: ошибка, имя прежнее.
+	e.press(t, userTg, 5, "devren:1:1")
+	e.api.take()
+	e.text(t, userTg, strings.Repeat("я", 40))
+	if got := render(e.api.take()); !strings.Contains(got, "E1004") {
+		t.Fatalf("длинное имя: %s", got)
+	}
+	// «-» снимает имя.
+	e.press(t, userTg, 5, "devren:1:1")
+	e.api.take()
+	e.text(t, userTg, "-")
+	if got := render(e.api.take()); !strings.Contains(got, "<b>Pixel 8</b>") {
+		t.Fatalf("имя не снято: %s", got)
+	}
+	// Список изменился с показа: бот показывает свежий и ничего не называет.
+	e.press(t, userTg, 5, "devren:2:2")
+	if got := render(e.api.take()); !strings.Contains(got, "Список устройств изменился") {
+		t.Fatalf("устаревшая кнопка: %s", got)
+	}
+}

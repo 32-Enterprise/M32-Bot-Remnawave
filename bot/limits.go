@@ -64,6 +64,8 @@ type waitKind string
 const (
 	waitPromo  waitKind = "promo"
 	waitAmount waitKind = "amount"
+	// waitDevName ждёт имя устройства: HWID лежит в wait.arg.
+	waitDevName waitKind = "devname"
 )
 
 // waitTTL это сколько бот ждёт текст после нажатия кнопки.
@@ -78,12 +80,15 @@ type waits struct {
 
 type wait struct {
 	kind  waitKind
+	arg   string // о чём ждём текст, например HWID устройства; у промокода и суммы пусто
 	until time.Time
 }
 
 func newWaits() *waits { return &waits{m: map[int64]wait{}} }
 
-func (w *waits) set(id int64, kind waitKind, now time.Time) {
+func (w *waits) set(id int64, kind waitKind, now time.Time) { w.setArg(id, kind, "", now) }
+
+func (w *waits) setArg(id int64, kind waitKind, arg string, now time.Time) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for k, v := range w.m {
@@ -91,7 +96,7 @@ func (w *waits) set(id int64, kind waitKind, now time.Time) {
 			delete(w.m, k)
 		}
 	}
-	w.m[id] = wait{kind: kind, until: now.Add(waitTTL)}
+	w.m[id] = wait{kind: kind, arg: arg, until: now.Add(waitTTL)}
 }
 
 // take отдаёт и снимает ожидание. Истёкшее считается снятым.

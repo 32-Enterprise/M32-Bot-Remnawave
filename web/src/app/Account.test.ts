@@ -16,6 +16,14 @@ const dict = {
   'app.devices_reset': 'Сбросить все',
   'app.devices_reset_confirm': 'Точно сбросить все?',
   'app.devices_empty': 'Устройств нет',
+  'app.devices_rename': 'Переименовать',
+  'app.devices_save': 'Сохранить',
+  'app.devices_cancel': 'Отмена',
+  'app.devices_name_label': 'Имя устройства',
+  'app.devices_name_hint': 'До 32 знаков',
+  'app.devices_seen_today': 'сегодня',
+  'app.devices_seen_yesterday': 'вчера',
+  'app.devices_seen_days': '{n} дн. назад',
   'app.history_empty': 'Движений нет',
   'app.reason_topup': 'Пополнение',
   'app.reason_buy': 'Покупка',
@@ -55,11 +63,35 @@ const click = (root: HTMLElement, text: string) => {
 describe('Devices', () => {
   const list = golden<DevicesResponse>('devices')
 
-  it('список: модель, платформа, дата и сколько из скольки', async () => {
+  it('список: модель, платформа и сколько из скольки', async () => {
     const { root } = await show(Devices, { devices: vi.fn(async () => list) })
     expect(root.textContent).toContain('iPhone')
-    expect(root.textContent).toContain('Android · 10.03.2026')
+    expect(root.textContent).toContain('Android')
     expect(root.textContent).toContain('Устройств: 2 из 3')
+  })
+
+  it('своё имя, приложение и последнее подключение: «Android · Happ · вчера»', async () => {
+    const named = golden<DevicesResponse>('devices_named')
+    const { root } = await show(Devices, { devices: vi.fn(async () => named) })
+    expect(root.textContent).toContain('Телефон мамы')
+    expect(root.textContent).toContain('Android · Happ · вчера')
+  })
+
+  it('переименование: поле с лимитом 32, сохранение зовёт API и обновляет список', async () => {
+    let current = list
+    const named = golden<DevicesResponse>('devices_named')
+    const renameDevice = vi.fn(async () => ((current = named), named))
+    const { root } = await show(Devices, { devices: vi.fn(async () => current), renameDevice })
+    click(root, 'Переименовать')
+    const input = root.querySelector('input') as HTMLInputElement
+    expect(input.maxLength).toBe(32)
+    input.value = 'Телефон мамы'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    flushSync()
+    click(root, 'Сохранить')
+    await vi.waitFor(() => expect(root.textContent).toContain('Телефон мамы'))
+    expect(renameDevice).toHaveBeenCalledWith('hw-a1', 'Телефон мамы')
+    expect(root.querySelector('input')).toBeNull()
   })
 
   it('удаление просит второе нажатие и убирает устройство только после ответа ядра', async () => {
