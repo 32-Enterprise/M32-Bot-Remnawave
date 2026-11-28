@@ -32,6 +32,11 @@ func (b *Bot) onCommand(ctx context.Context, r *req, cmd, arg string) error {
 func (b *Bot) onStart(ctx context.Context, r *req, arg string) error {
 	kind, val := startArg(arg)
 	switch kind {
+	case "":
+		// Первый вход и каждый вход, пока абонент не согласился с текущей версией условий.
+		if b.core.LegalNeeded(r.user) {
+			return b.showLegal(ctx, r)
+		}
 	case "promo":
 		if err := b.applyPromo(ctx, r, val); err != nil {
 			_ = b.fail(ctx, r, err)

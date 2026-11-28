@@ -105,6 +105,9 @@ func (c *Core) CreatePaymentFrom(ctx context.Context, userID int64, gateway stri
 	if err := c.serving(ctx, userID); err != nil {
 		return Payment{}, Invoice{}, err
 	}
+	if err := c.legalOK(ctx, userID); err != nil {
+		return Payment{}, Invoice{}, err
+	}
 	g, ok := c.gateway(gateway)
 	if !ok || !c.visible(g) {
 		return Payment{}, Invoice{}, ErrNoGateway

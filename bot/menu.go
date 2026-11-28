@@ -13,6 +13,7 @@ import (
 // register связывает действия кнопок с обработчиками. Короткие имена экономят 64 байта данных кнопки.
 func (b *Bot) register() {
 	b.acts["m"] = func(ctx context.Context, r *req, _ Data) error { return b.showMenu(ctx, r) }
+	b.acts["tos"] = b.onLegal
 	b.acts["help"] = func(ctx context.Context, r *req, _ Data) error { return b.showHelp(ctx, r) }
 	b.acts["sub"] = func(ctx context.Context, r *req, _ Data) error { return b.showSub(ctx, r) }
 	b.acts["ar"] = b.onAutoRenew

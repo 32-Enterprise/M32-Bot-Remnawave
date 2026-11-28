@@ -16,6 +16,9 @@ func (c *Core) Buy(ctx context.Context, userID, tariffID int64, days int) (Subsc
 	if err := c.serving(ctx, userID); err != nil {
 		return Subscription{}, err
 	}
+	if err := c.legalOK(ctx, userID); err != nil {
+		return Subscription{}, err
+	}
 	var out Subscription
 	err := c.tx(ctx, func(tx Tx) error {
 		var err error

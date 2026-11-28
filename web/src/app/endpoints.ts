@@ -36,6 +36,7 @@ export function endpoints(api: Api) {
     payment: (id: number) => api.get<PaymentResponse>(`/payments/${id}`),
     history: () => api.get<HistoryResponse>('/history'),
     ref: () => api.get<RefResponse>('/ref'),
+    legalAccept: (version: string) => api.post<Record<string, never>>('/legal/accept', { version }),
     promo: (code: string) => api.post<PromoResponse>('/promo', { code }),
     autorenew: (on: boolean) => api.post<SubView>('/autorenew', { on }),
     connect: () => api.get<ConnectResponse>('/connect'),

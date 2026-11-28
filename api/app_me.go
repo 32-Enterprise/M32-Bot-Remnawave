@@ -12,6 +12,7 @@ import (
 func (a *App) meRoutes() {
 	a.handleOpen("GET /api/app/me", a.me)
 	a.srv.Handle("GET /api/app/texts", a.texts)
+	a.handleOpen("POST /api/app/legal/accept", a.acceptLegal)
 }
 
 const gib = 1 << 30
@@ -35,12 +36,27 @@ func (a *App) me(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
 		return nil, err
 	}
 	out.TrialAvailable = a.Core.TrialOpen(au.User, hasSub)
+	if t, on := a.Core.LegalTerms(); on {
+		out.Legal = &LegalView{OfferURL: t.OfferURL, PrivacyURL: t.PrivacyURL, Version: t.Version, Accepted: !a.Core.LegalNeeded(au.User)}
+	}
 	if hasSub {
 		if out.Sub, err = a.subView(r, sub); err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
+}
+
+// acceptLegal записывает согласие с офертой и политикой текущей версии.
+func (a *App) acceptLegal(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
+	var in LegalAcceptRequest
+	if err := Decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	if err := a.Core.AcceptLegal(r.Context(), au.User.ID, in.Version); err != nil {
+		return nil, err
+	}
+	return struct{}{}, nil
 }
 
 func (a *App) botLink() string {

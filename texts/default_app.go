@@ -11,6 +11,12 @@ var appDefs = []Def{
 		En: "✅ Login confirmed. Go back to the site."},
 	{Key: "bot.web_login_no", Default: "🚫 Вход отклонён. Если это были не вы, ничего делать не нужно.",
 		En: "🚫 Login rejected. If it wasn't you, there's nothing to do."},
+	{Key: "app.legal_title", Default: "Оферта и политика", En: "Offer and privacy policy"},
+	{Key: "app.legal_text", Default: "Примите условия, чтобы покупать и пользоваться пробным периодом.", En: "Accept the terms to buy or start a trial."},
+	{Key: "app.legal_offer", Default: "Оферта", En: "Offer"},
+	{Key: "app.legal_privacy", Default: "Политика обработки данных", En: "Privacy policy"},
+	{Key: "app.legal_accept", Default: "Согласен", En: "I agree"},
+	{Key: "app.legal_help", Default: "Помощь в чате бота", En: "Help in the bot chat"},
 	{Key: "app.stars_title", Default: "Пополнение баланса", En: "Top up balance"},
 	{Key: "app.stars_desc", Default: "Звёзды Telegram зачислятся на баланс в рублях по курсу", En: "Telegram Stars will be credited to your balance in rubles at the current rate"},
 

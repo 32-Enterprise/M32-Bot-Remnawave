@@ -398,6 +398,13 @@ export interface HistoryResponse {
   items: HistoryItem[];
 }
 
+export interface LegalView {
+  offer_url: string;
+  privacy_url: string;
+  version: string;
+  accepted: boolean;
+}
+
 export interface LimitDetails {
   min: number;
   max: number;
@@ -425,6 +432,7 @@ export interface MeResponse {
   topup_presets: number[];
   addons: AddonsView;
   bot_link: string;
+  legal?: LegalView | null;
 }
 
 export interface MoneyDetails {

@@ -81,6 +81,8 @@ type Tx interface {
 	SetLang(userID int64, lang string) error
 	// SetScreenMsg запоминает сообщение-экран абонента.
 	SetScreenMsg(userID, msgID int64) error
+	// AcceptLegal записывает согласие абонента с офертой и политикой версии version.
+	AcceptLegal(userID int64, version string, at time.Time) error
 
 	Tariff(id int64) (Tariff, error)
 	// SaveTariff создаёт тариф (ID == 0) или заменяет его вместе с периодами.

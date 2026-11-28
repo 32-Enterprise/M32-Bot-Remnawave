@@ -234,6 +234,16 @@ func (t *tx) SetScreenMsg(userID, msgID int64) error {
 	return nil
 }
 
+func (t *tx) AcceptLegal(userID int64, version string, at time.Time) error {
+	u, ok := t.st.users[userID]
+	if !ok {
+		return core.ErrNotFound
+	}
+	u.LegalVersion, u.LegalAt = version, at
+	t.st.users[userID] = u
+	return nil
+}
+
 func (t *tx) SetBanned(userID int64, at time.Time) error {
 	u, ok := t.st.users[userID]
 	if !ok {
