@@ -14,7 +14,7 @@ type CoreAdapter struct {
 var _ core.Panel = CoreAdapter{}
 
 func toCore(r Result) core.PanelResult {
-	return core.PanelResult{Ref: r.PanelID, SubURL: r.SubscriptionURL, ExpireAt: r.ExpireAt, Enabled: r.Enabled}
+	return core.PanelResult{Ref: r.PanelID, SubURL: r.SubscriptionURL, ExpireAt: r.ExpireAt, Enabled: r.Enabled, Devices: r.DeviceLimit}
 }
 
 // coreErr переводит «не найдено» панели в ошибку ядра, остальное отдаёт как есть.

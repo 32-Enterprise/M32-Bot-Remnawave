@@ -284,3 +284,30 @@ func TestDevicesDetails(t *testing.T) {
 		})
 	}
 }
+
+// Лимит устройств уходит в панель и при создании, и при каждом обновлении, в том числе ноль («без лимита»).
+func TestDeviceLimitSentOnCreateAndUpdate(t *testing.T) {
+	for _, g := range generations {
+		t.Run(g.name, func(t *testing.T) {
+			p := paneltest.New(t, g.gen)
+			c := newClient(p)
+			ctx := context.Background()
+			st := sampleState()
+			res, err := c.Sync(ctx, st)
+			if err != nil || res.DeviceLimit != 3 || p.Users()[0].DeviceLimit != 3 {
+				t.Fatalf("создание: %+v %v, в панели %d", res, err, p.Users()[0].DeviceLimit)
+			}
+			st.PanelID = res.PanelID
+			for _, want := range []int{5, 0, 2} {
+				st.DeviceLimit = want
+				if res, err = c.Sync(ctx, st); err != nil || res.DeviceLimit != want || p.Users()[0].DeviceLimit != int64(want) {
+					t.Fatalf("обновление до %d: %+v %v, в панели %d", want, res, err, p.Users()[0].DeviceLimit)
+				}
+			}
+			got, err := c.Get(ctx, res.PanelID)
+			if err != nil || got.DeviceLimit != 2 {
+				t.Fatalf("чтение: %+v %v", got, err)
+			}
+		})
+	}
+}

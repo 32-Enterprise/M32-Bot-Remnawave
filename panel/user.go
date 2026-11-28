@@ -46,8 +46,9 @@ func (c contract) result(u wireUser, created bool) Result {
 		SubscriptionURL: u.SubscriptionURL,
 		ExpireAt:        u.ExpireAt.UTC(),
 		// LIMITED значит, что кончился трафик, а не что админ выключил: абонент включён, сверке трогать нечего.
-		Enabled: u.Status == "ACTIVE" || u.Status == "LIMITED",
-		Created: created,
+		Enabled:     u.Status == "ACTIVE" || u.Status == "LIMITED",
+		DeviceLimit: int(u.DeviceLimit),
+		Created:     created,
 	}
 }
 

@@ -15,6 +15,10 @@ func (c *Core) Reconcile(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	now := c.clock.Now()
+	tariffs, err := c.store.Tariffs(ctx, false)
+	if err != nil {
+		return 0, err
+	}
 	var diff []int64
 	for _, s := range subs {
 		got, err := c.panel.Get(ctx, s.PanelUUID)
@@ -26,9 +30,15 @@ func (c *Core) Reconcile(ctx context.Context) (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		if differs(s, got, !u.BannedAt.IsZero(), now) {
+		var t Tariff
+		for _, cand := range tariffs {
+			if cand.ID == s.TariffID {
+				t = cand
+			}
+		}
+		if differs(s, got, !u.BannedAt.IsZero(), c.panelUser(s, u, t, now).Devices, now) {
 			c.log.Warn("сверка: панель расходится с базой", "sub", s.ID,
-				"db_expire", s.ExpiresAt, "panel_expire", got.ExpireAt, "panel_enabled", got.Enabled)
+				"db_expire", s.ExpiresAt, "panel_expire", got.ExpireAt, "panel_enabled", got.Enabled, "panel_devices", got.Devices)
 			diff = append(diff, s.ID)
 		}
 	}
@@ -48,14 +58,19 @@ func (c *Core) Reconcile(ctx context.Context) (int, error) {
 }
 
 // differs говорит, что панель не совпадает с базой. Забаненный абонент в панели выключен.
-// Срок сравнивается только у живой подписки: у отключённой панель может сдвигать срок из прошлого вперёд.
-func differs(s Subscription, got PanelResult, banned bool, now time.Time) bool {
+// Срок и лимит устройств сравниваются только у живой подписки: у отключённой панель может сдвигать срок
+// из прошлого вперёд. Лимит устройств снимают руками в панели чаще всего, и тогда утёкшая ссылка пускает любые
+// устройства, поэтому он сверяется так же, как срок.
+func differs(s Subscription, got PanelResult, banned bool, wantDevices int, now time.Time) bool {
 	want := s.Live(now) && !banned
 	if got.Enabled != want {
 		return true
 	}
 	if !want {
 		return false
+	}
+	if got.Devices != wantDevices {
+		return true
 	}
 	d := got.ExpireAt.Sub(s.EndsAt())
 	return d > time.Minute || d < -time.Minute

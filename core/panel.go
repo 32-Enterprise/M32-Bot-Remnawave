@@ -29,6 +29,7 @@ type PanelResult struct {
 	SubURL   string
 	ExpireAt time.Time
 	Enabled  bool
+	Devices  int // лимит устройств в панели, 0 без лимита
 }
 
 // PanelDevice это устройство абонента в панели.

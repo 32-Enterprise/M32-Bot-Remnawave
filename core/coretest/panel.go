@@ -119,7 +119,7 @@ func (p *Panel) AddFullDevice(ref string, d core.PanelDevice) {
 
 func (p *Panel) result(ref string) core.PanelResult {
 	u := p.users[ref]
-	return core.PanelResult{Ref: ref, ExpireAt: u.ExpireAt, Enabled: u.Enabled,
+	return core.PanelResult{Ref: ref, ExpireAt: u.ExpireAt, Enabled: u.Enabled, Devices: u.Devices,
 		SubURL: fmt.Sprintf("https://sub.test/%s/%d", ref, p.links[ref])}
 }
 
