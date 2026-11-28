@@ -25,6 +25,7 @@ type Store interface {
 	AdminStore
 	GrowthStore
 	RetentionStore
+	RecurringStore
 	// Tx выполняет fn в одной транзакции: либо всё, либо ничего.
 	Tx(ctx context.Context, fn func(Tx) error) error
 	User(ctx context.Context, id int64) (User, error)
@@ -65,6 +66,7 @@ type Tx interface {
 	CabinetTx
 	GrowthTx
 	RetentionTx
+	RecurringTx
 	User(id int64) (User, error)
 	UserByTg(tgID int64) (User, error)
 	// CreateUser создаёт абонента. Повтор Telegram ID или реферального кода даёт ErrDuplicate.

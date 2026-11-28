@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"strings"
 )
 
@@ -76,4 +77,31 @@ func mask(plain string) Masked {
 		m.Last4 = string(r[len(r)-4:])
 	}
 	return m
+}
+
+// MethodLabel это привязка шифротекста способа оплаты автоплатежа: чужую строку в это поле не подставить.
+const MethodLabel = "recurring.method"
+
+// SealMethod шифрует ссылку кассы на способ оплаты тем же ключом, что секреты настроек.
+func (s *Settings) SealMethod(plain string) (string, error) { return seal(s.key, MethodLabel, plain) }
+
+// OpenMethod расшифровывает ссылку, сделанную SealMethod. Текст ошибки не содержит ни ссылки, ни ключа.
+func (s *Settings) OpenMethod(stored string) (string, error) { return open(s.key, MethodLabel, stored) }
+
+// ReencryptMethods перешифровывает способы оплаты согласий старым ключом в новый. Не открылась хоть одна: отказ целиком.
+func ReencryptMethods(rows map[int64]string, oldKey, newKey []byte) (map[int64]string, error) {
+	if len(oldKey) != 32 || len(newKey) != 32 {
+		return nil, errors.New("ключ шифрования должен быть 32 байта")
+	}
+	out := make(map[int64]string, len(rows))
+	for id, stored := range rows {
+		plain, err := open(oldKey, MethodLabel, stored)
+		if err != nil {
+			return nil, fmt.Errorf("способ оплаты согласия %d: %w", id, err)
+		}
+		if out[id], err = seal(newKey, MethodLabel, plain); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
