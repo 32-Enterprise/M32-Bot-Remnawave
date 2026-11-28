@@ -1,7 +1,7 @@
 STATICCHECK ?= $(shell go env GOPATH)/bin/staticcheck
 GOVULNCHECK ?= $(shell go env GOPATH)/bin/govulncheck
 
-.PHONY: check vuln build types web web-check
+.PHONY: check vuln fuzz build types web web-check
 
 # Всё, что должно быть зелёным перед коммитом.
 check:
@@ -13,6 +13,16 @@ check:
 # Известные уязвимости в Go и зависимостях, до которых доходит наш код. Нужна сеть.
 vuln:
 	$(GOVULNCHECK) ./...
+
+# Каждый fuzz-тест по FUZZTIME (в CI 30s). Найденный вход сохраняется в testdata/fuzz рядом с тестом.
+FUZZTIME ?= 30s
+fuzz:
+	@set -e; for pkg in $$(go list ./...); do \
+		for name in $$(go test -list '^Fuzz' $$pkg | grep '^Fuzz' || true); do \
+			echo "== $$pkg $$name"; \
+			go test $$pkg -run '^$$' -fuzz "^$$name$$" -fuzztime $(FUZZTIME); \
+		done; \
+	done
 
 build: web
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o bin/worker ./cmd/worker

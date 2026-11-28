@@ -48,7 +48,7 @@ func TestWorkflowActionsPinnedByHash(t *testing.T) {
 }
 
 func TestWorkflowsHaveNoSecretsOrWritePermissions(t *testing.T) {
-	for _, name := range []string{"vulncheck.yml"} {
+	for _, name := range []string{"fuzz.yml", "vulncheck.yml"} {
 		raw, err := os.ReadFile("../.github/workflows/" + name)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
