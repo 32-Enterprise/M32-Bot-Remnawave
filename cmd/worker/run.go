@@ -137,9 +137,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 	mux.Handle("/api/app/", appAPI(c, cfg, tx, t, env, botToken, log))
 	static := web.Handler()
 	mountAdmin(mux, c, tx, t, cfg, static, log)
-	for _, p := range []string{"/app/", "/assets/"} {
-		mux.Handle(p, static)
-	}
+	mux.Handle("/app/", static)
 	mux.Handle("GET /dl/{app}/{token}", hooks.Wrap(apps.Handler(c, env.SecretKey, time.Now,
 		func(key string) string { return tx.Render(key, cfg.String("lang.default"), nil) })))
 
