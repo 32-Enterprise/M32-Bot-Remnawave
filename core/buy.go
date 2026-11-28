@@ -84,7 +84,7 @@ func (c *Core) buyTx(tx Tx, userID, tariffID int64, days int, now time.Time) (Su
 	if err != nil {
 		return Subscription{}, err
 	}
-	buyer, t, sub, exists, live := b.buyer, b.tariff, b.sub, b.exists, b.live
+	buyer, t, sub, exists := b.buyer, b.tariff, b.sub, b.exists
 
 	var buyID int64
 	if b.cost > 0 {
@@ -107,18 +107,19 @@ func (c *Core) buyTx(tx Tx, userID, tariffID int64, days int, now time.Time) (Su
 		return sub, err
 	}
 
-	base := now
-	if live {
-		base = sub.ExpiresAt
-	}
 	if !exists {
 		sub = Subscription{UserID: userID, CreatedAt: now}
 	}
+	fromGrace := sub.InGrace(now)
+	base := renewBase(&sub, now)
 	sub.TariffID, sub.PeriodDays, sub.Price, sub.Trial, sub.Imported = tariffID, days, b.period.Price, false, false
 	sub.ExpiresAt = base.Add(time.Duration(days) * day)
 	sub.Status, sub.UpdatedAt = SubActive, now
 	if sub.ID, err = tx.SaveSub(sub); err != nil {
 		return Subscription{}, err
+	}
+	if fromGrace { // вернулись лимиты тарифа: счётчик мягкого доступа не должен их съесть
+		return sub, enqueueSyncReset(tx, sub.ID, now)
 	}
 	return sub, enqueueSync(tx, sub.ID, now)
 }

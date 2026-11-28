@@ -71,3 +71,15 @@ func (c *Client) RevokeLink(ctx context.Context, ref string) (Result, error) {
 	}
 	return ct.result(u, false), nil
 }
+
+// ResetTraffic обнуляет счётчик израсходованного трафика абонента. Повтор безопасен.
+func (c *Client) ResetTraffic(ctx context.Context, ref string) error {
+	ct, err := c.current(ctx)
+	if err != nil {
+		return err
+	}
+	if !ct.validRef(ref) {
+		return errors.New("panel: не указан абонент")
+	}
+	return c.do(ctx, http.MethodPost, userPath(ref)+"/actions/reset-traffic", map[string]any{}, nil)
+}

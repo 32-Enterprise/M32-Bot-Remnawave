@@ -61,6 +61,10 @@ func (a CoreAdapter) RevokeLink(ctx context.Context, ref string) (core.PanelResu
 	return toCore(res), coreErr(err)
 }
 
+func (a CoreAdapter) ResetTraffic(ctx context.Context, ref string) error {
+	return coreErr(a.Client.ResetTraffic(ctx, ref))
+}
+
 // EachUser читает пользователей панели наибольшими страницами и отдаёт их ядру для импорта.
 func (a CoreAdapter) EachUser(ctx context.Context, fn func(core.PanelPage) error) error {
 	return a.Client.EachUsersPage(ctx, MaxPageSize, func(p UsersPage) error {

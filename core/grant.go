@@ -25,10 +25,7 @@ func (c *Core) GrantDays(ctx context.Context, actorTg, userID int64, days int) (
 		if err != nil {
 			return "", nil, err
 		}
-		base := now
-		if sub.Status == SubActive && sub.ExpiresAt.After(now) {
-			base = sub.ExpiresAt
-		}
+		base := renewBase(&sub, now)
 		sub.ExpiresAt = base.Add(time.Duration(days) * day)
 		sub.Status, sub.UpdatedAt = SubActive, now
 		if _, err := tx.SaveSub(sub); err != nil {

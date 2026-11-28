@@ -22,6 +22,13 @@ func (c *Core) ExpireDue(ctx context.Context) (int, error) {
 			return err
 		}
 		for _, s := range subs {
+			afterGrace := false
+			if !s.GraceUntil.IsZero() {
+				if now.Before(s.GraceUntil) {
+					continue // мягкий доступ ещё идёт
+				}
+				s.GraceEndedAt, s.GraceUntil, afterGrace = s.GraceUntil, time.Time{}, true
+			}
 			if s.NextTariffID != 0 {
 				switched, err := c.startPlan(tx, s, now)
 				if err != nil {
@@ -32,6 +39,13 @@ func (c *Core) ExpireDue(ctx context.Context) (int, error) {
 				}
 				if s, err = tx.Sub(s.ID); err != nil { // смена отменена: истекает уже без неё
 					return err
+				}
+			}
+			if !afterGrace {
+				if inGrace, err := c.enterGrace(tx, s, now); err != nil {
+					return err
+				} else if inGrace {
+					continue
 				}
 			}
 			s.ExtraTrafficBytes, s.ExtraTrafficUntil, s.ExtraDevices = 0, time.Time{}, 0 // докупленное живёт, пока идёт подписка
@@ -46,6 +60,9 @@ func (c *Core) ExpireDue(ctx context.Context) (int, error) {
 			vars := map[string]string{"trial": "0"}
 			if s.Trial {
 				vars["trial"] = "1"
+			}
+			if afterGrace {
+				vars["after_grace"] = "1"
 			}
 			if err := enqueueNotify(tx, NotifyTask{UserID: s.UserID, Key: "notify.expired", Vars: vars}, now); err != nil {
 				return err

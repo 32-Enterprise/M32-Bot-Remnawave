@@ -106,6 +106,7 @@
     "app.retry": "Retry",
     "app.stars_desc": "Telegram Stars will be credited to your balance in rubles at the current rate",
     "app.stars_title": "Top up balance",
+    "app.status_grace": "Subscription ended, limited access until {date}",
     "app.sub_add_device": "+1 device",
     "app.sub_add_traffic": "+{gb} GB of traffic",
     "app.sub_addons": "Add more",

@@ -180,6 +180,8 @@ func (p *Panel) userAction(w http.ResponseWriter, ref, action string) {
 	switch action {
 	case "revoke":
 		u.ShortUUID = newShort()
+	case "reset-traffic":
+		u.TrafficResets++
 	case "enable":
 		u.Status = "ACTIVE"
 	case "disable":

@@ -1,6 +1,9 @@
 package core
 
-import "strconv"
+import (
+	"strconv"
+	"time"
+)
 
 // checkGraceSquads не даёт включить мягкий доступ без сквада и стереть сквад у включённого:
 // абонент остался бы без серверов.
@@ -17,4 +20,79 @@ func (c *Core) checkGraceSquads(p settingPayload) error {
 		}
 	}
 	return nil
+}
+
+// InGrace говорит, что подписка сейчас в мягком доступе.
+func (s Subscription) InGrace(now time.Time) bool {
+	return s.Status == SubActive && !s.GraceUntil.IsZero() && now.Before(s.GraceUntil)
+}
+
+// EndsAt это когда панель отключит абонента: конец мягкого доступа, а без него срок подписки.
+func (s Subscription) EndsAt() time.Time {
+	if !s.GraceUntil.IsZero() {
+		return s.GraceUntil
+	}
+	return s.ExpiresAt
+}
+
+// Live говорит, что у абонента сейчас есть доступ: платный или мягкий.
+func (s Subscription) Live(now time.Time) bool {
+	return s.Status == SubActive && s.EndsAt().After(now)
+}
+
+// renewBase это дата, от которой считается продление: от старой даты окончания, пока подписка идёт или
+// в мягком доступе, иначе от сегодня. Мягкий доступ снимается, а дата его конца запоминается: на это окончание
+// второго мягкого доступа не будет.
+func renewBase(s *Subscription, now time.Time) time.Time {
+	base := now
+	if s.Status == SubActive && (s.ExpiresAt.After(now) || s.InGrace(now)) {
+		base = s.ExpiresAt
+	}
+	if !s.GraceUntil.IsZero() {
+		s.GraceEndedAt, s.GraceUntil = s.GraceUntil, time.Time{}
+	}
+	return base
+}
+
+// graceSquads это сквады мягкого доступа из настроек.
+func (c *Core) graceSquads() []string { return splitList(c.cfg.String("grace.squads")) }
+
+// enterGrace переводит подписку без ждущей смены в мягкий доступ, если он положен: включён, подписка платная
+// (пробный период не считается), на это окончание его ещё не было и конец мягкого доступа в будущем.
+// Возвращает true, если подписка осталась активной.
+func (c *Core) enterGrace(tx Tx, s Subscription, now time.Time) (bool, error) {
+	days := c.cfg.Int("grace.days")
+	if !c.cfg.Bool("grace.enabled") || s.Trial || days < 1 || len(c.graceSquads()) == 0 {
+		return false, nil
+	}
+	if !s.GraceEndedAt.IsZero() && !s.GraceEndedAt.Before(s.ExpiresAt) {
+		return false, nil // на это окончание мягкий доступ уже был
+	}
+	until := s.ExpiresAt.Add(time.Duration(days) * day)
+	if !until.After(now) {
+		return false, nil // прогон опоздал: бесплатных дней не даём
+	}
+	s.GraceUntil, s.UpdatedAt = until, now
+	if _, err := tx.SaveSub(s); err != nil {
+		return false, err
+	}
+	if err := enqueueSyncReset(tx, s.ID, now); err != nil {
+		return false, err
+	}
+	vars := map[string]string{"until": until.Format("02.01.2006"), "text": c.cfg.String("grace.text")}
+	return true, enqueueNotify(tx, NotifyTask{UserID: s.UserID, Key: "notify.grace_started", Vars: vars}, now)
+}
+
+// graceUser приводит состояние абонента к мягкому доступу: сквады и трафик из настроек, число устройств как
+// у подписки, срок до конца мягкого доступа. Нет сквадов (настройку стёрли после включения): абонент отключён,
+// а не остаётся на серверах платного тарифа.
+func (c *Core) graceUser(p PanelUser, s Subscription, t Tariff) PanelUser {
+	_, p.Devices = Limits(s, t)
+	p.TrafficBytes = max(c.cfg.Int("grace.traffic_gb"), 1) * gib
+	p.Reset = "NO_RESET"
+	p.Squads = c.graceSquads()
+	if len(p.Squads) == 0 {
+		p.Enabled = false
+	}
+	return p
 }

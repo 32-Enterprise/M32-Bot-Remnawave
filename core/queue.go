@@ -42,6 +42,9 @@ type AdminTask struct {
 // PanelSyncTask это задача синхронизации: в ней только id подписки, состояние берётся из базы в момент выполнения.
 type PanelSyncTask struct {
 	SubID int64 `json:"sub_id"`
+	// ResetTraffic просит после синхронизации обнулить счётчик трафика абонента в панели: мягкий доступ
+	// начинается и кончается с чистым счётчиком, иначе его малый лимит съели бы гигабайты платного периода.
+	ResetTraffic bool `json:"reset_traffic,omitempty"`
 }
 
 // NotifyTask это уведомление абоненту: ключ текста и подстановки.
@@ -52,7 +55,16 @@ type NotifyTask struct {
 }
 
 func enqueueSync(tx Tx, subID int64, now time.Time) error {
-	body, err := json.Marshal(PanelSyncTask{SubID: subID})
+	return enqueueSyncTask(tx, subID, false, now)
+}
+
+// enqueueSyncReset ставит синхронизацию со сбросом счётчика трафика.
+func enqueueSyncReset(tx Tx, subID int64, now time.Time) error {
+	return enqueueSyncTask(tx, subID, true, now)
+}
+
+func enqueueSyncTask(tx Tx, subID int64, reset bool, now time.Time) error {
+	body, err := json.Marshal(PanelSyncTask{SubID: subID, ResetTraffic: reset})
 	if err != nil {
 		return err
 	}

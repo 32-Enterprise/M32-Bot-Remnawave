@@ -232,3 +232,26 @@ func TestSyncRejectsEmptyState(t *testing.T) {
 		t.Fatal("expected an error")
 	}
 }
+
+func TestResetTraffic(t *testing.T) {
+	for _, g := range generations {
+		t.Run(g.name, func(t *testing.T) {
+			p := paneltest.New(t, g.gen)
+			c := newClient(p)
+			ctx := context.Background()
+			res, err := c.Sync(ctx, sampleState())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := c.ResetTraffic(ctx, res.PanelID); err != nil {
+				t.Fatal(err)
+			}
+			if got := p.Users()[0].TrafficResets; got != 1 {
+				t.Fatalf("счётчик сброшен %d раз", got)
+			}
+			if err := c.ResetTraffic(ctx, ""); err == nil {
+				t.Fatal("пустой абонент принят")
+			}
+		})
+	}
+}

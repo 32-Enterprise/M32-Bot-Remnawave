@@ -50,13 +50,13 @@ func (c *Core) Reconcile(ctx context.Context) (int, error) {
 // differs говорит, что панель не совпадает с базой. Забаненный абонент в панели выключен.
 // Срок сравнивается только у живой подписки: у отключённой панель может сдвигать срок из прошлого вперёд.
 func differs(s Subscription, got PanelResult, banned bool, now time.Time) bool {
-	want := s.Status == SubActive && s.ExpiresAt.After(now) && !banned
+	want := s.Live(now) && !banned
 	if got.Enabled != want {
 		return true
 	}
 	if !want {
 		return false
 	}
-	d := got.ExpireAt.Sub(s.ExpiresAt)
+	d := got.ExpireAt.Sub(s.EndsAt())
 	return d > time.Minute || d < -time.Minute
 }

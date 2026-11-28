@@ -106,6 +106,7 @@
     "app.retry": "Повторить",
     "app.stars_desc": "Звёзды Telegram зачислятся на баланс в рублях по курсу",
     "app.stars_title": "Пополнение баланса",
+    "app.status_grace": "Подписка закончилась, ограниченный доступ до {date}",
     "app.sub_add_device": "+1 устройство",
     "app.sub_add_traffic": "+{gb} ГБ трафика",
     "app.sub_addons": "Докупить",

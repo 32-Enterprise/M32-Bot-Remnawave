@@ -24,12 +24,13 @@ type Panel struct {
 	listed  []core.PanelEntry
 	squads  []core.PanelSquad
 	skipped []core.PanelSkip
+	resets  map[string]int // сколько раз сбрасывали счётчик трафика
 	Calls   int
 }
 
 // NewPanel возвращает пустую живую панель.
 func NewPanel() *Panel {
-	return &Panel{users: map[string]core.PanelUser{}, devices: map[string][]core.PanelDevice{}, links: map[string]int{}}
+	return &Panel{users: map[string]core.PanelUser{}, devices: map[string][]core.PanelDevice{}, links: map[string]int{}, resets: map[string]int{}}
 }
 
 // AddListed кладёт в панель пользователя для импорта: его отдаст EachUser. Sync его потом видит по Ref.
@@ -259,4 +260,25 @@ func (n *Notifier) Confirm(_ context.Context, t core.ConfirmTask) error {
 	defer n.mu.Unlock()
 	n.ToConfirm = append(n.ToConfirm, t)
 	return nil
+}
+
+// ResetTraffic считает сброс счётчика трафика абонента.
+func (p *Panel) ResetTraffic(_ context.Context, ref string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.enter(); err != nil {
+		return err
+	}
+	if _, ok := p.users[ref]; !ok {
+		return core.ErrNotFound
+	}
+	p.resets[ref]++
+	return nil
+}
+
+// TrafficResets говорит, сколько раз сбрасывали счётчик трафика абонента.
+func (p *Panel) TrafficResets(ref string) int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.resets[ref]
 }

@@ -48,6 +48,8 @@ type Panel interface {
 	DeleteDevice(ctx context.Context, ref, hwid string) error
 	ResetDevices(ctx context.Context, ref string) error
 	RevokeLink(ctx context.Context, ref string) (PanelResult, error)
+	// ResetTraffic обнуляет счётчик израсходованного трафика абонента.
+	ResetTraffic(ctx context.Context, ref string) error
 	// EachUser читает всех пользователей панели страницами. Только чтение, для импорта.
 	EachUser(ctx context.Context, fn func(PanelPage) error) error
 }
@@ -62,12 +64,15 @@ func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelU
 		Ref:         s.PanelUUID,
 		Username:    fmt.Sprintf("u%d", u.TgID),
 		TgID:        u.TgID,
-		ExpireAt:    s.ExpiresAt,
-		Enabled:     s.Status == SubActive && s.ExpiresAt.After(now) && u.BannedAt.IsZero(),
+		ExpireAt:    s.EndsAt(),
+		Enabled:     s.Live(now) && u.BannedAt.IsZero(),
 		Description: fmt.Sprintf("worker user %d", u.ID),
 	}
 	if s.Own.Username != "" { // перенесён из панели: имя и описание там остаются свои
 		p.Username, p.Description = s.Own.Username, ""
+	}
+	if s.InGrace(now) {
+		return c.graceUser(p, s, t)
 	}
 	if s.Imported {
 		p.Reset, p.Squads = s.Own.Reset, s.Own.Squads
@@ -156,7 +161,25 @@ func runPanelSync(ctx context.Context, c *Core, payload []byte) error {
 	if err := json.Unmarshal(payload, &t); err != nil {
 		return err
 	}
-	return c.syncSub(ctx, t.SubID)
+	if err := c.syncSub(ctx, t.SubID); err != nil || !t.ResetTraffic {
+		return err
+	}
+	var sub Subscription
+	err := c.store.Tx(ctx, func(tx Tx) error {
+		var err error
+		sub, err = tx.Sub(t.SubID)
+		return err
+	})
+	if errors.Is(err, ErrNotFound) || sub.PanelUUID == "" {
+		return nil // подписку удалили или абонента в панели нет: сбрасывать нечего
+	}
+	if err != nil {
+		return err
+	}
+	if err := c.panel.ResetTraffic(ctx, sub.PanelUUID); err != nil && !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	return nil
 }
 
 // splitList разбирает «a, b,,c» в [a b c].

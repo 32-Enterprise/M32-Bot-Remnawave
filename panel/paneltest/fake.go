@@ -42,6 +42,8 @@ type User struct {
 	Description string
 	Devices     []string
 	CreatedAt   time.Time
+	// TrafficResets считает обнуления счётчика трафика.
+	TrafficResets int
 }
 
 // Panel это фейковая панель. Все методы безопасны для одновременного использования.
