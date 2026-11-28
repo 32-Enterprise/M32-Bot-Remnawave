@@ -9,13 +9,26 @@ import (
 	"github.com/bini69-oi/worker/core"
 )
 
-// showDevices показывает устройства из панели: имя, платформа, приложение и когда подключалось.
-// У каждого кнопки «переименовать» и «отвязать».
-func (b *Bot) showDevices(ctx context.Context, r *req) error {
+// devicesPerPage это сколько устройств на одном экране: у каждого две кнопки, а в сообщении Telegram их не больше ста.
+const devicesPerPage = 20
+
+// showDevices показывает первый экран устройств.
+func (b *Bot) showDevices(ctx context.Context, r *req) error { return b.showDevicesPage(ctx, r, 1, "") }
+
+// showDevicesPage показывает устройства из панели: имя, платформа, приложение и когда подключалось.
+// У каждого кнопки «переименовать» и «отвязать»; больше двадцати листаются. Если задан hwid, показывается
+// страница, на которой это устройство.
+func (b *Bot) showDevicesPage(ctx context.Context, r *req, page int, hwid string) error {
 	list, err := b.core.Devices(ctx, r.user.ID)
 	if err != nil {
 		return err
 	}
+	pages := max((len(list)+devicesPerPage-1)/devicesPerPage, 1)
+	if i := slices.IndexFunc(list, func(d core.PanelDevice) bool { return hwid != "" && d.HWID == hwid }); i >= 0 {
+		page = i/devicesPerPage + 1
+	}
+	page = min(max(page, 1), pages)
+	first := (page - 1) * devicesPerPage
 	limit := b.t(r, "sub.unlimited", nil)
 	if sub, hasSub, err := b.sub(ctx, r); err == nil && hasSub && !sub.Trial {
 		var t core.Tariff
@@ -30,7 +43,8 @@ func (b *Bot) showDevices(ctx context.Context, r *req) error {
 	s := Screen{}
 	var lines []string
 	var dels, rens []Button
-	for i, dv := range list {
+	for i := first; i < min(first+devicesPerPage, len(list)); i++ {
+		dv := list[i]
 		n := strconv.Itoa(i + 1)
 		lines = append(lines, strings.TrimSpace(b.t(r, "devices.item", map[string]string{"n": n, "name": deviceTitle(dv), "details": b.deviceDetails(r, dv)})))
 		dels = append(dels, Button{Text: b.t(r, "btn.dev_del", map[string]string{"n": n}), Data: data("devdel", i+1, len(list))})
@@ -44,6 +58,16 @@ func (b *Bot) showDevices(ctx context.Context, r *req) error {
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.dev_reset", "devrst")})
 	}
 	s.Text = b.t(r, "devices.list", map[string]string{"count": strconv.Itoa(len(list)), "limit": limit, "list": text})
+	var nav []Button
+	if page > 1 {
+		nav = append(nav, Button{Text: b.t(r, "btn.dev_prev", nil), Data: data("dev", page-1)})
+	}
+	if page < pages {
+		nav = append(nav, Button{Text: b.t(r, "btn.dev_next", nil), Data: data("dev", page+1)})
+	}
+	if len(nav) > 0 {
+		s.Rows = append(s.Rows, nav)
+	}
 	s.Rows = append(s.Rows, b.back(r, "sub"))
 	return b.show(ctx, r, s)
 }
@@ -108,7 +132,8 @@ func (b *Bot) onDeviceDelete(ctx context.Context, r *req, d Data) error {
 	if err := b.core.DeleteDevice(ctx, r.user.ID, dev.HWID); err != nil {
 		return err
 	}
-	return b.showDevices(ctx, r)
+	n, _ := d.Int(0)
+	return b.showDevicesPage(ctx, r, int(n-1)/devicesPerPage+1, "")
 }
 
 func (b *Bot) onDeviceReset(ctx context.Context, r *req, _ Data) error {
@@ -124,9 +149,10 @@ func (b *Bot) onDeviceRenameAsk(ctx context.Context, r *req, d Data) error {
 	if !ok {
 		return err
 	}
+	n, _ := d.Int(0)
 	b.expectArg(r, waitDevName, dev.HWID)
 	return b.show(ctx, r, Screen{Text: b.t(r, "devices.rename_ask", map[string]string{"name": deviceTitle(dev)}),
-		Rows: [][]Button{b.back(r, "dev")}})
+		Rows: [][]Button{b.back(r, data("dev", int(n-1)/devicesPerPage+1))}})
 }
 
 // onDeviceNameInput принимает имя устройства. «-» снимает своё имя.
@@ -138,5 +164,5 @@ func (b *Bot) onDeviceNameInput(ctx context.Context, r *req, w wait, text string
 	if err := b.core.RenameDevice(ctx, r.user.ID, w.arg, name); err != nil {
 		return err
 	}
-	return b.showDevices(ctx, r)
+	return b.showDevicesPage(ctx, r, 1, w.arg)
 }

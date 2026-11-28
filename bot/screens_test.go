@@ -467,3 +467,53 @@ func TestDeviceRename(t *testing.T) {
 		t.Fatalf("устаревшая кнопка: %s", got)
 	}
 }
+
+// Больше двадцати устройств листаются: на экране не больше двадцати, кнопок не больше предела Telegram.
+func TestDevicesPaging(t *testing.T) {
+	e := newEnv(t)
+	u := e.start(t)
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	e.topup(t, u.ID, 1000)
+	if _, err := e.c.Buy(context.Background(), u.ID, tr.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	e.sync(t)
+	sub, _ := e.c.Sub(context.Background(), u.ID)
+	for i := range 45 {
+		e.panel.AddFullDevice(sub.PanelUUID, core.PanelDevice{HWID: "h" + strconv.Itoa(i), Platform: "Android", Model: "Pixel " + strconv.Itoa(i+1)})
+	}
+	e.press(t, userTg, 5, "dev")
+	first := e.api.take()
+	got := render(first)
+	if !strings.Contains(got, "Pixel 20") || strings.Contains(got, "Pixel 21<") || !strings.Contains(got, "Дальше") || strings.Contains(got, "Раньше") {
+		t.Fatalf("первая страница: %s", got)
+	}
+	buttons := 0
+	for _, row := range first[0].markup.InlineKeyboard {
+		buttons += len(row)
+		for _, b := range row {
+			if len(b.CallbackData) > 64 {
+				t.Fatalf("данные кнопки длиннее 64 байт: %s", b.CallbackData)
+			}
+		}
+	}
+	if buttons > 100 {
+		t.Fatalf("кнопок %d", buttons)
+	}
+	e.press(t, userTg, 5, "dev:3")
+	got = render(e.api.take())
+	if !strings.Contains(got, "Pixel 45") || strings.Contains(got, "Pixel 40<") || strings.Contains(got, "Дальше") || !strings.Contains(got, "Раньше → dev:2") {
+		t.Fatalf("последняя страница: %s", got)
+	}
+	// Отвязка устройства со второй страницы оставляет на ней же.
+	e.press(t, userTg, 5, "devdel:21:45")
+	got = render(e.api.take())
+	if !strings.Contains(got, "Pixel 22") || strings.Contains(got, "Pixel 21<") || !strings.Contains(got, "Раньше → dev:1") {
+		t.Fatalf("после отвязки: %s", got)
+	}
+	// Страница за пределом показывает последнюю.
+	e.press(t, userTg, 5, "dev:99")
+	if got = render(e.api.take()); !strings.Contains(got, "Pixel 45") {
+		t.Fatalf("страница за пределом: %s", got)
+	}
+}

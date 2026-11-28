@@ -18,7 +18,10 @@ func (b *Bot) register() {
 	b.acts["ar"] = b.onAutoRenew
 	b.acts["rv"] = b.onRevokeAsk
 	b.acts["rvok"] = b.onRevoke
-	b.acts["dev"] = func(ctx context.Context, r *req, _ Data) error { return b.showDevices(ctx, r) }
+	b.acts["dev"] = func(ctx context.Context, r *req, d Data) error {
+		page, _ := d.Int(0)
+		return b.showDevicesPage(ctx, r, int(page), "")
+	}
 	b.acts["devdel"] = b.onDeviceDelete
 	b.acts["devrst"] = b.onDeviceReset
 	b.acts["devren"] = b.onDeviceRenameAsk

@@ -21,6 +21,8 @@ var retentionDefs = []Def{
 	{Key: "devices.rename_ask", Params: []string{"name"},
 		Default: "✏️ Как назвать устройство «{name}»? Пришлите имя до 32 знаков, например «Телефон мамы». Чтобы убрать своё имя, пришлите «-».",
 		En:      "✏️ What should we call the device “{name}”? Send a name up to 32 characters, for example “Mom's phone”. Send “-” to remove your name."},
+	{Key: "btn.dev_prev", Default: "⬅️ Раньше", En: "⬅️ Previous"},
+	{Key: "btn.dev_next", Default: "Дальше ➡️", En: "Next ➡️"},
 	{Key: "btn.dev_rename", Params: []string{"n"}, Default: "✏️ {n}", En: "✏️ {n}"},
 	{Key: "app.devices_seen_today", Default: "сегодня", En: "today"},
 	{Key: "app.devices_seen_yesterday", Default: "вчера", En: "yesterday"},
