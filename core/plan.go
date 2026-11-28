@@ -68,7 +68,7 @@ func (c *Core) startPlan(tx Tx, s Subscription, now time.Time) (switched bool, e
 	s.TariffID, s.PeriodDays, s.Price, s.Imported = t.ID, s.NextDays, s.NextPrice, false
 	s.ExpiresAt = s.ExpiresAt.Add(time.Duration(s.NextDays) * day)
 	s.NextTariffID, s.NextDays, s.NextPrice, s.NextBuyID, s.NextGift = 0, 0, 0, 0, false
-	s.ExtraTrafficBytes, s.ExtraTrafficUntil, s.ExtraDevices = 0, time.Time{}, 0 // у нового тарифа свои лимиты
+	s.ExtraTrafficBytes, s.ExtraTrafficUntil, s.ExtraDevices, s.ExtraDevicesUntil = 0, time.Time{}, 0, time.Time{} // у нового тарифа свои лимиты
 	s.Status, s.UpdatedAt = SubActive, now
 	if _, err := tx.SaveSub(s); err != nil {
 		return false, err

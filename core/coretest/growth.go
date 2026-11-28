@@ -72,6 +72,17 @@ func (t *tx) OpenGifts(buyerID int64) ([]core.Gift, error) {
 	return out, nil
 }
 
+func (t *tx) ExtraDevicesEnded(until time.Time) ([]core.Subscription, error) {
+	var out []core.Subscription
+	for _, s := range t.st.subs {
+		if s.Status == core.SubActive && s.ExtraDevices > 0 && !s.ExtraDevicesUntil.IsZero() && !s.ExtraDevicesUntil.After(until) {
+			out = append(out, s)
+		}
+	}
+	slices.SortFunc(out, func(a, b core.Subscription) int { return int(a.ID - b.ID) })
+	return out, nil
+}
+
 func (t *tx) ClaimGiftRow(id, userID int64, at time.Time) (bool, error) {
 	g, ok := t.st.grow.gifts[id]
 	if !ok || g.ClaimedBy != 0 || !g.RefundedAt.IsZero() {

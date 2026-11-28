@@ -124,6 +124,25 @@ func (t *coreTx) ExtraTrafficEnded(until time.Time) ([]core.Subscription, error)
 	return out, rows.Err()
 }
 
+// ExtraDevicesEnded отдаёт активные подписки, у которых докупленные устройства закончились раньше конца подписки.
+func (t *coreTx) ExtraDevicesEnded(until time.Time) ([]core.Subscription, error) {
+	rows, err := t.q.QueryContext(t.ctx,
+		"SELECT "+subCols+" FROM subscriptions WHERE status = 'active' AND extra_devices > 0 AND extra_devices_until > 0 AND extra_devices_until <= ? ORDER BY id", until.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []core.Subscription
+	for rows.Next() {
+		s, err := scanSub(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
 func (t *coreTx) SetTrialUsed(userID int64) error {
 	res, err := t.q.ExecContext(t.ctx, "UPDATE users SET trial_used = 1 WHERE id = ?", userID)
 	if err != nil {

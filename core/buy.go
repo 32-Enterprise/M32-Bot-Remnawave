@@ -73,7 +73,8 @@ func planBuy(c *Core, tx Tx, userID, tariffID int64, days int, now time.Time) (b
 	}
 	b.queue = b.live && !b.sub.Trial && !same
 	b.cost = b.period.Price
-	if same {
+	// Устройства, которые заканчиваются раньше подаренных дней, при продлении не оплачиваются: они уже не продлятся.
+	if same && b.sub.ExtraDevicesUntil.IsZero() {
 		b.cost += devicesCost(c, b.sub.ExtraDevices, days)
 	}
 	return b, nil

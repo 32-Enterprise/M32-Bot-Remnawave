@@ -280,3 +280,40 @@ func TestPayFunnel(t *testing.T) {
 		t.Errorf("показатели %+v, ждали %+v", d, want)
 	}
 }
+
+func TestSubGiftFieldsAndDevicesEnded(t *testing.T) {
+	s, uid := newCoreStore(t)
+	until := tNow.Add(24 * time.Hour)
+	var id int64
+	tx(t, s, func(tx core.Tx) error {
+		tr, err := tx.SaveTariff(core.Tariff{Name: "Месяц", Active: true, Periods: []core.Period{{Days: 30, Price: 100}}, CreatedAt: tNow})
+		if err != nil {
+			return err
+		}
+		id, err = tx.SaveSub(core.Subscription{UserID: uid, TariffID: tr, PeriodDays: 30, Price: 100, Status: core.SubActive,
+			ExpiresAt: tNow.Add(60 * 24 * time.Hour), CreatedAt: tNow, UpdatedAt: tNow, NextTariffID: tr, NextDays: 30, NextPrice: 300,
+			NextGift: true, ExtraDevices: 2, ExtraDevicesUntil: until})
+		return err
+	})
+	tx(t, s, func(tx core.Tx) error {
+		sub, err := tx.Sub(id)
+		if err != nil || !sub.NextGift || sub.NextPrice != 300 || !sub.ExtraDevicesUntil.Equal(until) {
+			t.Fatalf("поля подписки: %+v %v", sub, err)
+		}
+		if list, _ := tx.ExtraDevicesEnded(tNow); len(list) != 0 {
+			t.Errorf("до срока: %+v", list)
+		}
+		list, err := tx.ExtraDevicesEnded(until)
+		if err != nil || len(list) != 1 || list[0].ID != id {
+			t.Errorf("в срок: %+v %v", list, err)
+		}
+		sub.ExtraDevices, sub.ExtraDevicesUntil, sub.NextGift = 0, time.Time{}, false
+		if _, err := tx.SaveSub(sub); err != nil {
+			t.Fatal(err)
+		}
+		if list, _ := tx.ExtraDevicesEnded(until.Add(time.Hour)); len(list) != 0 {
+			t.Errorf("после сброса: %+v", list)
+		}
+		return nil
+	})
+}

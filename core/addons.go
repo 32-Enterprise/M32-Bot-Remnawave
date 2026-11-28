@@ -55,7 +55,7 @@ func (c *Core) buyDevice(ctx context.Context, userID int64, key string) (Subscri
 		if sub.ExtraDevices >= maxExtraDevices {
 			return 0, ErrInvalid
 		}
-		days := int((sub.ExpiresAt.Sub(now) + day - 1) / day) // неполный день считается целым
+		days := int((deviceEnd(*sub).Sub(now) + day - 1) / day) // неполный день считается целым
 		sub.ExtraDevices++
 		return devicesCost(c, 1, days), nil
 	})
@@ -139,9 +139,18 @@ func (c *Core) Addons(ctx context.Context, userID int64) (AddonOffer, error) {
 			slices.SortFunc(out.Traffic, func(a, b TrafficPack) int { return int(a.GB - b.GB) })
 		}
 		if t.Devices > 0 && sub.ExtraDevices < maxExtraDevices {
-			out.DevicePrice = devicesCost(c, 1, int((sub.ExpiresAt.Sub(now)+day-1)/day))
+			out.DevicePrice = devicesCost(c, 1, int((deviceEnd(sub).Sub(now)+day-1)/day))
 		}
 		return nil
 	})
 	return out, err
+}
+
+// deviceEnd это до какого момента живёт докупленное устройство: до конца подписки или раньше, если дальше идут
+// подаренные дни, за которые устройства не оплачены.
+func deviceEnd(s Subscription) time.Time {
+	if !s.ExtraDevicesUntil.IsZero() && s.ExtraDevicesUntil.Before(s.ExpiresAt) {
+		return s.ExtraDevicesUntil
+	}
+	return s.ExpiresAt
 }

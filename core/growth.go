@@ -29,6 +29,8 @@ type GrowthTx interface {
 	GiftByID(id int64) (Gift, error)
 	// OpenGifts отдаёт не полученные и не возвращённые подарки покупателя, новые первыми.
 	OpenGifts(buyerID int64) ([]Gift, error)
+	// ExtraDevicesEnded отдаёт активные подписки, у которых докупленные устройства закончились не позже t.
+	ExtraDevicesEnded(t time.Time) ([]Subscription, error)
 	// ClaimGiftRow отмечает подарок полученным, только если он ещё не получен и не возвращён. false значит поздно.
 	ClaimGiftRow(id, userID int64, at time.Time) (bool, error)
 	// RefundGiftRow отмечает подарок возвращённым, только если он не получен и не возвращён. false значит поздно.

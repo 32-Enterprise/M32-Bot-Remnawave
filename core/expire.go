@@ -34,7 +34,7 @@ func (c *Core) ExpireDue(ctx context.Context) (int, error) {
 					return err
 				}
 			}
-			s.ExtraTrafficBytes, s.ExtraTrafficUntil, s.ExtraDevices = 0, time.Time{}, 0 // докупленное живёт, пока идёт подписка
+			s.ExtraTrafficBytes, s.ExtraTrafficUntil, s.ExtraDevices, s.ExtraDevicesUntil = 0, time.Time{}, 0, time.Time{} // докупленное живёт, пока идёт подписка
 			s.Status, s.UpdatedAt = SubExpired, now
 			if _, err := tx.SaveSub(s); err != nil {
 				return err
@@ -52,9 +52,30 @@ func (c *Core) ExpireDue(ctx context.Context) (int, error) {
 			}
 			n++
 		}
+		if err := c.dropExtraDevices(tx, now); err != nil {
+			return err
+		}
 		return c.dropExtraTraffic(tx, now)
 	})
 	return n, err
+}
+
+// dropExtraDevices убирает докупленные устройства, оплаченный период которых кончился: дальше идут подаренные дни.
+func (c *Core) dropExtraDevices(tx Tx, now time.Time) error {
+	subs, err := tx.ExtraDevicesEnded(now)
+	if err != nil {
+		return err
+	}
+	for _, s := range subs {
+		s.ExtraDevices, s.ExtraDevicesUntil, s.UpdatedAt = 0, time.Time{}, now
+		if _, err := tx.SaveSub(s); err != nil {
+			return err
+		}
+		if err := enqueueSync(tx, s.ID, now); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // dropExtraTraffic обнуляет докупленный трафик, период которого кончился: подписку продлили, и новый

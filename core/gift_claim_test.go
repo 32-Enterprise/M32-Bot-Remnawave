@@ -381,3 +381,80 @@ func TestGiftPlanCannotBeCancelled(t *testing.T) {
 		t.Fatalf("после включения: %+v", sub)
 	}
 }
+
+// Подарок того же тарифа продлевает подписку, а докупленные устройства оплачены только до конца прежнего срока.
+func TestClaimGiftEndsExtraDevices(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	month := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	e.topup(t, 10000)
+	friend := newEnvUser(t, e, 2002)
+	e.st.SetUser(core.User{ID: friend, TgID: 2002, Lang: "ru", RefCode: "FRIENDREF", Balance: 5000, CreatedAt: t0})
+	sub, err := e.c.Buy(ctx, friend, month.ID, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub.ExtraDevices = 2
+	e.st.SetSub(sub)
+	oldEnd := sub.ExpiresAt
+
+	got, err := e.c.ClaimGift(ctx, friend, giftFor(t, e, month, 30, giftKey))
+	if err != nil || got.Queued {
+		t.Fatalf("получение: %+v %v", got, err)
+	}
+	cur, _ := e.c.Sub(ctx, friend)
+	if !cur.ExpiresAt.Equal(oldEnd.Add(30*24*time.Hour)) || cur.ExtraDevices != 2 || !cur.ExtraDevicesUntil.Equal(oldEnd) {
+		t.Fatalf("после подарка: %+v", cur)
+	}
+	// Второй подарок срок устройств не двигает.
+	if _, err := e.c.ClaimGift(ctx, friend, giftFor(t, e, month, 30, "gift-key-0000000002")); err != nil {
+		t.Fatal(err)
+	}
+	if cur, _ = e.c.Sub(ctx, friend); !cur.ExtraDevicesUntil.Equal(oldEnd) {
+		t.Fatalf("срок устройств сдвинулся: %v", cur.ExtraDevicesUntil)
+	}
+	// Продление за деньги не берёт плату за устройства, которые заканчиваются.
+	e.cfg.Set("addons.device_month", "3000")
+	before := balance(t, e.st, friend)
+	if _, err := e.c.Buy(ctx, friend, month.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	if spent := before - balance(t, e.st, friend); spent != 100 {
+		t.Errorf("продление списало %d, ждали 100 без устройств", spent)
+	}
+	// До конца оплаченного периода устройства на месте, после него их нет, а подписка идёт.
+	e.clock.Add(29 * 24 * time.Hour)
+	if _, err := e.c.ExpireDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if cur, _ = e.c.Sub(ctx, friend); cur.ExtraDevices != 2 {
+		t.Fatalf("устройства пропали раньше срока: %d", cur.ExtraDevices)
+	}
+	e.clock.Add(2 * 24 * time.Hour)
+	e.st.DropTasks()
+	if _, err := e.c.ExpireDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	cur, _ = e.c.Sub(ctx, friend)
+	if cur.ExtraDevices != 0 || !cur.ExtraDevicesUntil.IsZero() || cur.Status != core.SubActive || e.syncTasks() != 1 {
+		t.Fatalf("после срока: %+v, синхронизаций %d", cur, e.syncTasks())
+	}
+}
+
+func TestClaimGiftWithoutExtraDevicesKeepsNothing(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	month := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	e.topup(t, 10000)
+	friend := newEnvUser(t, e, 2002)
+	e.st.SetUser(core.User{ID: friend, TgID: 2002, Lang: "ru", RefCode: "FRIENDREF", Balance: 5000, CreatedAt: t0})
+	if _, err := e.c.Buy(ctx, friend, month.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.ClaimGift(ctx, friend, giftFor(t, e, month, 30, giftKey)); err != nil {
+		t.Fatal(err)
+	}
+	if cur, _ := e.c.Sub(ctx, friend); !cur.ExtraDevicesUntil.IsZero() {
+		t.Fatalf("срок устройств без устройств: %v", cur.ExtraDevicesUntil)
+	}
+}
