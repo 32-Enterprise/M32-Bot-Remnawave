@@ -37,7 +37,11 @@ func TestAdminSettingsSurviveRestart(t *testing.T) {
 	if _, err := c.SetSetting(ctx, 1, "trial.days", "9"); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.SetText(ctx, 1, "trial.done", "ru", "Готово {days}"); err != nil {
+	tr, err := c.ChangeText(ctx, 1, "trial.done", "ru", "Готово {days}")
+	if err != nil || !tr.Pending {
+		t.Fatal(tr, err)
+	}
+	if err := c.AnswerConfirm(ctx, tr.ConfirmID, 1, true); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.SetMaintenance(ctx, 1, true, "Работы"); err != nil {

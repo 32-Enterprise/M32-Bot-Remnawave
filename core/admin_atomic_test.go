@@ -22,7 +22,7 @@ func TestOwnerChangesAreAtomic(t *testing.T) {
 	e := newCfgEnv(t)
 	c := core.New(core.Deps{Store: brokenTx{e.st}, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner, Texts: e.tx})
 	before := e.tx.Raw("trial.done", "ru")
-	if err := c.SetText(ctx, owner, "trial.done", "ru", "ПОДМЕНА {days}"); err == nil {
+	if err := setText(ctx, c, owner, "trial.done", "ru", "ПОДМЕНА {days}"); err == nil {
 		t.Error("сбой базы не дошёл до вызывающего")
 	}
 	if e.tx.Raw("trial.done", "ru") != before {
@@ -40,7 +40,7 @@ func TestOwnerChangesAreAtomic(t *testing.T) {
 func TestOwnerChangesWrittenWithAudit(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
-	if err := e.c.SetText(ctx, owner, "trial.done", "ru", "Готово {days}"); err != nil {
+	if err := setText(ctx, e.c, owner, "trial.done", "ru", "Готово {days}"); err != nil {
 		t.Fatal(err)
 	}
 	if v, ok := e.st.StoredText("trial.done", "ru"); !ok || v != "Готово {days}" {

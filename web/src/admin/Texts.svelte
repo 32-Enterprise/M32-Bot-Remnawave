@@ -31,7 +31,7 @@
     try {
       const res = await api<AdminSettingResult>('POST', '/texts/set', { key, lang, value: draft[id(key, lang)] ?? '' })
       note = res.pending
-        ? 'Текст шага оплаты: подтвердите в Telegram, до «Да» действует прежний. Запрос живёт 2 минуты.'
+        ? 'Подтвердите в Telegram: до «Да» действует прежний текст. Запрос живёт 2 минуты.'
         : 'Сохранено, бот и кабинет покажут новый текст в течение 5 секунд'
       await load()
     } catch (e) {

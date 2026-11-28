@@ -32,7 +32,7 @@ func newCfgEnv(t *testing.T) *cfgEnv {
 func TestSetText(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
-	if err := e.c.SetText(ctx, owner, "trial.done", "ru", "Готово, ещё {days} дн."); err != nil {
+	if err := setText(ctx, e.c, owner, "trial.done", "ru", "Готово, ещё {days} дн."); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.tx.Render("trial.done", "ru", map[string]string{"days": "5"}); got != "Готово, ещё 5 дн." {
@@ -48,7 +48,7 @@ func TestSetTextTypoInPlaceholder(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	before := e.tx.Raw("trial.done", "ru")
-	err := e.c.SetText(ctx, owner, "trial.done", "ru", "Ещё {dayz} дн.")
+	err := setText(ctx, e.c, owner, "trial.done", "ru", "Ещё {dayz} дн.")
 	var d interface{ Detail() string }
 	if !errors.Is(err, core.ErrBadText) || !errors.As(err, &d) || !strings.Contains(d.Detail(), "{days}") {
 		t.Fatalf("ошибка должна называть допустимые подстановки: %v", err)
@@ -61,22 +61,22 @@ func TestSetTextTypoInPlaceholder(t *testing.T) {
 func TestSetTextLimits(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
-	if err := e.c.SetText(ctx, owner, "btn.ban", "ru", strings.Repeat("я", 65)); !errors.Is(err, core.ErrTooLong) {
+	if err := setText(ctx, e.c, owner, "btn.ban", "ru", strings.Repeat("я", 65)); !errors.Is(err, core.ErrTooLong) {
 		t.Errorf("подпись кнопки 65: %v", err)
 	}
-	if err := e.c.SetText(ctx, owner, "btn.ban", "ru", strings.Repeat("я", 64)); err != nil {
+	if err := setText(ctx, e.c, owner, "btn.ban", "ru", strings.Repeat("я", 64)); err != nil {
 		t.Errorf("подпись кнопки 64: %v", err)
 	}
-	if err := e.c.SetText(ctx, owner, "trial.done", "ru", strings.Repeat("я", 4097)); !errors.Is(err, core.ErrTooLong) {
+	if err := setText(ctx, e.c, owner, "trial.done", "ru", strings.Repeat("я", 4097)); !errors.Is(err, core.ErrTooLong) {
 		t.Errorf("сообщение 4097: %v", err)
 	}
-	if err := e.c.SetText(ctx, owner, "trial.done", "ru", "  "); !errors.Is(err, core.ErrBadText) {
+	if err := setText(ctx, e.c, owner, "trial.done", "ru", "  "); !errors.Is(err, core.ErrBadText) {
 		t.Errorf("пустой текст: %v", err)
 	}
-	if err := e.c.SetText(ctx, owner, "нет.такого", "ru", "x"); !errors.Is(err, core.ErrNotFound) {
+	if err := setText(ctx, e.c, owner, "нет.такого", "ru", "x"); !errors.Is(err, core.ErrNotFound) {
 		t.Errorf("неизвестный ключ: %v", err)
 	}
-	if err := e.c.SetText(ctx, owner, "trial.done", "РУ", "x"); !errors.Is(err, core.ErrInvalid) {
+	if err := setText(ctx, e.c, owner, "trial.done", "РУ", "x"); !errors.Is(err, core.ErrInvalid) {
 		t.Errorf("неверный язык: %v", err)
 	}
 }
@@ -85,7 +85,7 @@ func TestResetText(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	def := e.tx.Raw("trial.done", "ru")
-	if err := e.c.SetText(ctx, owner, "trial.done", "ru", "Другой {days}"); err != nil {
+	if err := setText(ctx, e.c, owner, "trial.done", "ru", "Другой {days}"); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.c.ResetText(ctx, owner, "trial.done", "ru"); err != nil {
@@ -105,7 +105,7 @@ func TestTextHelperDenied(t *testing.T) {
 	e := newCfgEnv(t)
 	helperWith(t, e.env, 50, core.PermUsers, core.PermBroadcast, core.PermTariffs)
 	for name, fn := range map[string]func() error{
-		"set":   func() error { return e.c.SetText(ctx, 50, "trial.done", "ru", "x {days}") },
+		"set":   func() error { return setText(ctx, e.c, 50, "trial.done", "ru", "x {days}") },
 		"reset": func() error { return e.c.ResetText(ctx, 50, "trial.done", "ru") },
 		"list":  func() error { _, err := e.c.TextList(ctx, 50); return err },
 	} {
@@ -130,7 +130,7 @@ func TestTextHelperDenied(t *testing.T) {
 func TestTextList(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
-	if err := e.c.SetText(ctx, owner, "trial.done", "en", "Paid, {days} left"); err != nil {
+	if err := setText(ctx, e.c, owner, "trial.done", "en", "Paid, {days} left"); err != nil {
 		t.Fatal(err)
 	}
 	list, err := e.c.TextList(ctx, owner)
@@ -154,17 +154,17 @@ func TestSetTextMarkupCheck(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	for _, bad := range []string{"<script>x</script> {days}", "<b>не закрыт {days}", `<a href="javascript:alert(1)">x</a> {days}`, "a < b {days}"} {
-		if err := e.c.SetText(ctx, owner, "trial.done", "ru", bad); !errors.Is(err, core.ErrBadMarkup) {
+		if err := setText(ctx, e.c, owner, "trial.done", "ru", bad); !errors.Is(err, core.ErrBadMarkup) {
 			t.Errorf("%q: %v", bad, err)
 		}
 	}
 	if e.tx.Raw("trial.done", "ru") != e.tx.Raw("trial.done", "en") && strings.Contains(e.tx.Raw("trial.done", "ru"), "script") {
 		t.Error("плохой текст сохранён")
 	}
-	if err := e.c.SetText(ctx, owner, "trial.done", "ru", "<b>Готово</b>, ещё {days} дн."); err != nil {
+	if err := setText(ctx, e.c, owner, "trial.done", "ru", "<b>Готово</b>, ещё {days} дн."); err != nil {
 		t.Errorf("верная разметка: %v", err)
 	}
-	if err := e.c.SetText(ctx, owner, "btn.ban", "ru", "A < B"); err != nil {
+	if err := setText(ctx, e.c, owner, "btn.ban", "ru", "A < B"); err != nil {
 		t.Errorf("подпись кнопки это простой текст: %v", err)
 	}
 	if err := e.c.SetMaintenance(ctx, owner, true, "<script>x</script>"); !errors.Is(err, core.ErrBadMarkup) || e.c.Maintenance() {

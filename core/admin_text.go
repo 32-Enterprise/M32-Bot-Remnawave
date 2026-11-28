@@ -45,28 +45,16 @@ func textErr(err error) error {
 		return ErrNotFound
 	case errors.Is(err, texts.ErrBadLang):
 		return ErrInvalid
-	case errors.Is(err, texts.ErrUnknownParam), errors.Is(err, texts.ErrEmptyText):
+	case errors.Is(err, texts.ErrUnknownParam), errors.Is(err, texts.ErrMissingParam), errors.Is(err, texts.ErrEmptyText):
 		return WithDetail(ErrBadText, err.Error())
 	}
 	return err
 }
 
-// PaymentTextPrefixes это тексты шагов покупки, пополнения и оплаты: что абонент читает, когда платит. Через них
-// можно подменить реквизиты, поэтому правка этих текстов идёт через «Да» владельца в Telegram. Остальные меняются сразу.
-var PaymentTextPrefixes = []string{
-	"buy.", "topup.", "pay.", "stars.", "paysupport.",
-	"btn.buy", "btn.pay", "btn.topup", "btn.check_pay",
-	"app.buy_", "app.topup_", "app.pay_", "app.stars_",
-}
-
-// PaymentText говорит, что текст относится к шагам оплаты.
-func PaymentText(key string) bool {
-	for _, p := range PaymentTextPrefixes {
-		if strings.HasPrefix(key, p) {
-			return true
-		}
-	}
-	return false
+// ProtectedText говорит, что текст не меняется из админки вовсе: подтверждения и тревоги безопасности (входы, деньги,
+// сессии, отказы). Через них можно скрыть от владельца тревогу или подменить код входа. Умолчание действует всегда.
+func ProtectedText(key string) bool {
+	return strings.HasPrefix(key, "confirm.") || strings.HasPrefix(key, "admin.")
 }
 
 // TextResult это итог правки текста. Pending: правка ждёт «Да» владельца (ConfirmID), до него действует прежний текст.
@@ -91,7 +79,7 @@ func (c *Core) SetText(ctx context.Context, actorTg int64, key, lang, value stri
 }
 
 // ChangeText меняет текст бота для языка. Только владелец. Неизвестная подстановка, подпись кнопки длиннее 64 знаков
-// и сообщение длиннее 4096 не сохраняются. Тексты шагов оплаты применяются после «Да» владельца в Telegram.
+// и сообщение длиннее 4096 не сохраняются. Любая правка применяется после «Да» владельца в Telegram.
 func (c *Core) ChangeText(ctx context.Context, actorTg int64, key, lang, value string) (TextResult, error) {
 	if c.texts == nil {
 		return TextResult{}, ErrInternal
@@ -99,8 +87,8 @@ func (c *Core) ChangeText(ctx context.Context, actorTg int64, key, lang, value s
 	if _, err := c.Require(ctx, actorTg, PermOwner, "text.set"); err != nil {
 		return TextResult{}, err
 	}
-	if !PaymentText(key) {
-		return TextResult{}, c.setText(ctx, actorTg, key, lang, value)
+	if ProtectedText(key) {
+		return TextResult{}, WithDetail(ErrBadText, "этот текст не меняется из админки")
 	}
 	if err := c.checkText(key, lang, value); err != nil {
 		return TextResult{}, err

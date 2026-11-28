@@ -13,6 +13,14 @@ func TestAdminTextsGolden(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
+	var res AdminSettingResult
+	decode(t, rec, &res)
+	if !res.Pending || res.ConfirmID == 0 {
+		t.Fatalf("правка без «Да»: %+v", res)
+	}
+	if err := e.c.AnswerConfirm(t.Context(), res.ConfirmID, adminOwner, true); err != nil {
+		t.Fatal(err)
+	}
 	rec = e.get(e.owner, "/api/admin/texts?q=trial.done")
 	golden(t, "admin_texts", rec.Body.Bytes())
 	// Опечатка в подстановке: 400, в ответе список допустимых.

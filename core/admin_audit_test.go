@@ -93,7 +93,7 @@ func TestAuditHasNoSecret(t *testing.T) {
 	}
 	// Ошибка автора: секрет попал в подробности записи. Выдача журнала его всё равно вычистит.
 	set.Add(secret)
-	if err := c.SetText(ctx, owner, "trial.done", "ru", "ключ "+secret+" {days}"); err != nil {
+	if err := setText(ctx, c, owner, "trial.done", "ru", "ключ "+secret+" {days}"); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.st.Tx(ctx, func(tx core.Tx) error {

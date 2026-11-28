@@ -3,21 +3,22 @@ package core_test
 import (
 	"context"
 	"errors"
-	"strings"
 	"testing"
 
 	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/texts"
 )
 
-// Тексты шагов оплаты меняются только через «Да» владельца, остальные сразу.
-func TestPaymentTextsNeedOwnerYes(t *testing.T) {
+// Любая правка текста применяется только после «Да» владельца.
+func TestTextsNeedOwnerYes(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 
 	res, err := e.c.ChangeText(ctx, owner, "help.text", "ru", "Новая помощь")
-	if err != nil || res.Pending || e.tx.Raw("help.text", "ru") != "Новая помощь" {
-		t.Fatalf("обычный текст: %+v %v", res, err)
+	if err != nil || !res.Pending || e.tx.Raw("help.text", "ru") == "Новая помощь" {
+		t.Fatalf("обычный текст без «Да»: %+v %v", res, err)
+	}
+	if err := e.c.AnswerConfirm(ctx, res.ConfirmID, owner, true); err != nil || e.tx.Raw("help.text", "ru") != "Новая помощь" {
+		t.Fatalf("после «Да»: %v", err)
 	}
 
 	before := e.tx.Raw("topup.manual", "ru")
@@ -43,35 +44,28 @@ func TestPaymentTextsNeedOwnerYes(t *testing.T) {
 	}
 }
 
-// Список текстов шагов оплаты: каждый ключ из таблицы существует, а ключи оплаты из набора текстов в неё попадают.
-func TestPaymentTextKeysTable(t *testing.T) {
-	have := map[string]bool{}
-	for _, d := range texts.Defs() {
-		have[d.Key] = true
+// setText меняет текст и подтверждает «Да» владельца: так тесты видят применённую правку.
+func setText(ctx context.Context, c *core.Core, actor int64, key, lang, value string) error {
+	res, err := c.ChangeText(ctx, actor, key, lang, value)
+	if err != nil || !res.Pending {
+		return err
 	}
-	for _, p := range core.PaymentTextPrefixes {
-		found := false
-		for k := range have {
-			if strings.HasPrefix(k, p) {
-				found = true
-			}
+	return c.AnswerConfirm(ctx, res.ConfirmID, owner, true)
+}
+
+// Тексты подтверждений и тревог безопасности из админки не меняются.
+func TestProtectedTexts(t *testing.T) {
+	ctx := context.Background()
+	e := newCfgEnv(t)
+	for _, key := range []string{"confirm.done", "confirm.login", "admin.login", "admin.owner_money_web", "admin.denied", "admin.helper_money"} {
+		if !core.ProtectedText(key) {
+			t.Errorf("%s должен быть защищён", key)
 		}
-		if !found {
-			t.Errorf("в таблице префикс %q, а текстов с ним нет", p)
-		}
-	}
-	for _, key := range []string{"buy.success", "buy.confirm", "topup.manual", "topup.link", "pay.status.paid", "stars.desc", "btn.pay", "btn.topup", "btn.pay_balance",
-		"app.pay_waiting", "app.topup_title", "app.buy_pay", "app.stars_title", "paysupport.text"} {
-		if !have[key] {
-			t.Fatalf("ключа %s нет среди текстов", key)
-		}
-		if !core.PaymentText(key) {
-			t.Errorf("%s должен идти через «Да»", key)
+		if _, err := e.c.ChangeText(ctx, owner, key, "ru", "x"); !errors.Is(err, core.ErrBadText) {
+			t.Errorf("%s: %v", key, err)
 		}
 	}
-	for _, key := range []string{"help.text", "menu.title", "bot.too_fast", "btn.back", "app.home_buy", "err.banned"} {
-		if core.PaymentText(key) {
-			t.Errorf("%s не должен идти через «Да»", key)
-		}
+	if core.ProtectedText("buy.success") || core.ProtectedText("help.text") {
+		t.Error("обычные тексты не защищены")
 	}
 }
