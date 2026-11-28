@@ -12,6 +12,7 @@ func TestIsMoneyAndNeedsConfirm(t *testing.T) {
 		{"yookassa.secret_key", false, true},
 		{"panel.webhook_secret", false, true},
 		{"admin.allow_ips", false, true},
+		{"http.trusted_proxies", false, true},
 		{"trial.days", false, false},
 		{"maintenance.on", false, false},
 		{"connect.apps", false, false},

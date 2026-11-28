@@ -10,20 +10,21 @@ import (
 	"time"
 )
 
-// RealIP подменяет r.RemoteAddr на адрес клиента из заголовка прокси. Заголовку верим, только если запрос
-// пришёл с локального или частного адреса, то есть от своего прокси (nginx, Caddy) на том же сервере
-// или в своей сети. Запрос напрямую из интернета подделать адрес заголовком не может.
-func RealIP(next http.Handler) http.Handler {
+// RealIP подменяет r.RemoteAddr на адрес клиента из заголовка прокси. Заголовку верим, только если запрос пришёл
+// от доверенного прокси: trusted отдаёт список его адресов и сетей через запятую (настройка http.trusted_proxies,
+// по умолчанию свой сервер). Пустой список значит «прокси нет», заголовки игнорируются. Запрос от чужого адреса
+// подделать адрес заголовком не может.
+func RealIP(trusted func() string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if ip := fromProxy(r); ip != "" {
+		if ip := fromProxy(r, trusted()); ip != "" {
 			r.RemoteAddr = net.JoinHostPort(ip, "0")
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
-func fromProxy(r *http.Request) string {
-	if !trusted(Host(r.RemoteAddr)) {
+func fromProxy(r *http.Request, trusted string) string {
+	if !Listed(trusted, r.RemoteAddr) {
 		return ""
 	}
 	if ip := strings.TrimSpace(r.Header.Get("X-Real-IP")); net.ParseIP(ip) != nil {
@@ -35,11 +36,6 @@ func fromProxy(r *http.Request) string {
 		return ip
 	}
 	return ""
-}
-
-func trusted(host string) bool {
-	ip := net.ParseIP(host)
-	return ip != nil && (ip.IsLoopback() || ip.IsPrivate())
 }
 
 // Host отдаёт IP без порта.

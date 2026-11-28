@@ -8,9 +8,9 @@ import (
 	"time"
 )
 
-func seen(remote string, headers map[string]string) string {
+func seen(trusted, remote string, headers map[string]string) string {
 	var got string
-	h := RealIP(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = Host(r.RemoteAddr) }))
+	h := RealIP(func() string { return trusted }, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = Host(r.RemoteAddr) }))
 	r := httptest.NewRequest(http.MethodPost, "/pay/x", nil)
 	r.RemoteAddr = remote
 	for k, v := range headers {
@@ -21,21 +21,27 @@ func seen(remote string, headers map[string]string) string {
 }
 
 func TestRealIP(t *testing.T) {
+	const own = "127.0.0.1, ::1"
 	cases := []struct {
-		remote  string
-		headers map[string]string
-		want    string
+		name, trusted, remote string
+		headers               map[string]string
+		want                  string
 	}{
-		{"127.0.0.1:5000", map[string]string{"X-Real-IP": "185.71.76.5"}, "185.71.76.5"},
-		{"10.0.0.2:5000", map[string]string{"X-Forwarded-For": "1.1.1.1, 185.71.76.5"}, "185.71.76.5"},
+		{"свой прокси", own, "127.0.0.1:5000", map[string]string{"X-Real-IP": "185.71.76.5"}, "185.71.76.5"},
+		{"свой прокси по IPv6", own, "[::1]:5000", map[string]string{"X-Real-IP": "185.71.76.5"}, "185.71.76.5"},
+		{"прокси в списке сетью", "10.0.0.0/8", "10.0.0.2:5000", map[string]string{"X-Forwarded-For": "1.1.1.1, 185.71.76.5"}, "185.71.76.5"},
+		// Частный адрес не в списке: заголовок не действует.
+		{"частный адрес не в списке", own, "10.0.0.2:5000", map[string]string{"X-Real-IP": "185.71.76.5"}, "10.0.0.2"},
+		{"сосед по сети", own, "192.168.1.7:5000", map[string]string{"X-Forwarded-For": "185.71.76.5"}, "192.168.1.7"},
 		// Напрямую из интернета заголовок не действует.
-		{"203.0.113.9:5000", map[string]string{"X-Real-IP": "185.71.76.5"}, "203.0.113.9"},
+		{"из интернета", own, "203.0.113.9:5000", map[string]string{"X-Real-IP": "185.71.76.5"}, "203.0.113.9"},
+		{"пустой список", "", "127.0.0.1:5000", map[string]string{"X-Real-IP": "185.71.76.5"}, "127.0.0.1"},
 		// Мусор в заголовке не действует.
-		{"127.0.0.1:5000", map[string]string{"X-Real-IP": "evil"}, "127.0.0.1"},
+		{"мусор в заголовке", own, "127.0.0.1:5000", map[string]string{"X-Real-IP": "evil"}, "127.0.0.1"},
 	}
 	for _, c := range cases {
-		if got := seen(c.remote, c.headers); got != c.want {
-			t.Errorf("%s %v: ждали %s, получили %s", c.remote, c.headers, c.want, got)
+		if got := seen(c.trusted, c.remote, c.headers); got != c.want {
+			t.Errorf("%s: ждали %s, получили %s", c.name, c.want, got)
 		}
 	}
 }

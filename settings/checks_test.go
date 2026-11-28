@@ -60,3 +60,23 @@ func TestAllowIPsCheck(t *testing.T) {
 		t.Errorf("настройка в реестре: %+v", d)
 	}
 }
+
+func TestTrustedProxiesSetting(t *testing.T) {
+	s, _ := newSettings(t)
+	if d, ok := find("http.trusted_proxies"); !ok || d.Default != "127.0.0.1,::1" || d.Secret {
+		t.Errorf("настройка в реестре: %+v", d)
+	}
+	if d, ok := find("http.addr"); !ok || d.Default != "127.0.0.1:8080" {
+		t.Errorf("адрес по умолчанию: %+v", d)
+	}
+	for _, ok := range []string{"", "127.0.0.1,::1", "10.0.0.0/8, 192.168.1.5"} {
+		if err := s.Validate("http.trusted_proxies", ok); err != nil {
+			t.Errorf("%q: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"proxy", "10.0.0.0/33", "*"} {
+		if err := s.Validate("http.trusted_proxies", bad); !errors.Is(err, ErrBadValue) {
+			t.Errorf("%q прошло: %v", bad, err)
+		}
+	}
+}

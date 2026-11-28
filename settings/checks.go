@@ -10,6 +10,7 @@ import (
 func init() {
 	SetCheck("addons.traffic", checkTrafficPacks)
 	SetCheck("admin.allow_ips", checkAllowIPs)
+	SetCheck("http.trusted_proxies", checkAllowIPs)
 }
 
 const (

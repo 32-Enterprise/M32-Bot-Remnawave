@@ -141,7 +141,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 		Keep: func() int { return int(cfg.Int("backup.keep")) }, Now: time.Now,
 	}
 	return &app{
-		db: db, cfg: cfg, texts: tx, core: c, tg: t, handler: guard.RealIP(guard.Secure(mux)), log: log,
+		db: db, cfg: cfg, texts: tx, core: c, tg: t, handler: guard.RealIP(func() string { return cfg.String("http.trusted_proxies") }, guard.Secure(mux)), log: log,
 		jobs: &jobs.Scheduler{Jobs: append(jobs.CoreJobs(c, cfg), jobs.BackupJob(bk)), Log: log},
 	}, nil
 }
