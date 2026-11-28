@@ -22,6 +22,8 @@ var growthDefs = []Def{
 		Default: "↩️ Подарок не забрали за отведённый срок, {amount} вернулись на баланс.",
 		En:      "↩️ Nobody claimed the gift in time, {amount} went back to your balance."},
 
+	{Key: "notify.gift_closed", Default: "⚠️ Подарок закрыт: платёж, которым он оплачен, возвращён. Ссылка больше не работает.",
+		En: "⚠️ A gift was closed: the payment that covered it was refunded. The link no longer works."},
 	{Key: "btn.gift", Default: "🎁 Подарить подписку", En: "🎁 Gift a subscription"},
 	{Key: "gift.tariffs", Default: "🎁 Что подарить? Выберите тариф.",
 		En: "🎁 What would you like to gift? Choose a plan."},

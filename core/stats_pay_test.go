@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"context"
+	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -219,5 +220,86 @@ func TestSummaryPayStatsEmpty(t *testing.T) {
 	v := summaryTasks(t, e)[0].Vars
 	if v["rate"] != "-" || v["rate_delta"] != "-" || v["created"] != "0" {
 		t.Fatalf("подстановки: %+v", v)
+	}
+}
+
+// Пополнил Stars, купил подарок, платёж возвращён: подарок закрыт, денег из ничего не появилось.
+func TestRefundClosesOpenGift(t *testing.T) {
+	ctx := context.Background()
+	e, c, _ := statsEnv(t)
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
+	p, inv, err := c.CreatePayment(ctx, e.user.ID, "stars", 30000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Credit(ctx, "stars", core.GatewayEvent{PaymentID: p.ID, ExternalID: "gift-ch", ExtAmount: inv.ExtAmount, Status: core.PayPaid}); err != nil {
+		t.Fatal(err)
+	}
+	out, err := c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Пока платёж не возвращён, подарок живой.
+	if err := c.RefundStars(ctx, owner, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ClaimGift(ctx, newEnvUser(t, e.env, 2002), out.Code); !errors.Is(err, core.ErrGiftGone) {
+		t.Fatalf("подарок оплаченного и возвращённого платежа получен: %v", err)
+	}
+	if b := balance(t, e.st, e.user.ID); b != 0 {
+		t.Fatalf("баланс %d, ждали 0", b)
+	}
+	hist, _ := c.History(ctx, e.user.ID, 20)
+	var plus int64
+	for _, h := range hist {
+		if h.RefType == "gift_refund" {
+			t.Errorf("подарок вернулся деньгами: %+v", h)
+		}
+		if h.Amount > 0 {
+			plus += h.Amount
+		}
+	}
+	if plus != 30000 { // только само зачисление платежа
+		t.Errorf("плюсовых движений на %d, ждали 30000", plus)
+	}
+	gifts, _ := c.MyGifts(ctx, e.user.ID)
+	if gifts[0].Status(e.clock.Now()) != "refunded" {
+		t.Errorf("статус подарка %s", gifts[0].Status(e.clock.Now()))
+	}
+}
+
+// Остаток покрывают новые подарки, а полученный подарок не закрывается.
+func TestRefundKeepsClaimedGift(t *testing.T) {
+	ctx := context.Background()
+	e, c, _ := statsEnv(t)
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 10000})
+	p, inv, _ := c.CreatePayment(ctx, e.user.ID, "stars", 30000)
+	if err := c.Credit(ctx, "stars", core.GatewayEvent{PaymentID: p.ID, ExternalID: "gift-ch2", ExtAmount: inv.ExtAmount, Status: core.PayPaid}); err != nil {
+		t.Fatal(err)
+	}
+	old, _ := c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey)
+	if _, err := c.ClaimGift(ctx, newEnvUser(t, e.env, 2002), old.Code); err != nil {
+		t.Fatal(err)
+	}
+	fresh1, _ := c.BuyGift(ctx, e.user.ID, tr.ID, 30, "gift-key-0000000002")
+	fresh2, _ := c.BuyGift(ctx, e.user.ID, tr.ID, 30, "gift-key-0000000003")
+	// На балансе 0, остаток 30000: закрываются оба открытых, полученный остаётся.
+	if err := c.RefundStars(ctx, owner, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range []core.GiftOutcome{fresh1, fresh2} {
+		if _, err := c.ClaimGift(ctx, newEnvUser(t, e.env, 3000+g.Gift.ID), g.Code); !errors.Is(err, core.ErrGiftGone) {
+			t.Errorf("открытый подарок не закрыт: %v", err)
+		}
+	}
+	gifts, _ := c.MyGifts(ctx, e.user.ID)
+	var claimed int
+	for _, g := range gifts {
+		if g.Status(e.clock.Now()) == "claimed" {
+			claimed++
+		}
+	}
+	if claimed != 1 {
+		t.Errorf("полученных подарков %d, ждали 1", claimed)
 	}
 }

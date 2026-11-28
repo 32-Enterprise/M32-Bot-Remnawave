@@ -166,9 +166,9 @@ func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 			return err
 		}
 	}
-	rest := p.Amount - take
-	if rest <= 0 {
-		return nil
+	rest, err := c.closeGifts(tx, p.UserID, p.Amount-take, now)
+	if err != nil || rest <= 0 {
+		return err
 	}
 	sub, err := tx.SubByUser(p.UserID)
 	if errors.Is(err, ErrNotFound) {
@@ -191,6 +191,35 @@ func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 		return err
 	}
 	return enqueueSync(tx, sub.ID, now)
+}
+
+// closeGifts закрывает незабранные подарки покупателя, начиная с новых, пока не покроет невозвращённый остаток:
+// деньги за них уже ушли с возвратом платежа, поэтому на баланс ничего не зачисляется. Отдаёт, сколько осталось.
+func (c *Core) closeGifts(tx Tx, userID, rest int64, now time.Time) (int64, error) {
+	if rest <= 0 {
+		return rest, nil
+	}
+	open, err := tx.OpenGifts(userID)
+	if err != nil {
+		return rest, err
+	}
+	for _, g := range open {
+		if rest <= 0 {
+			break
+		}
+		ok, err := tx.RefundGiftRow(g.ID, now)
+		if err != nil {
+			return rest, err
+		}
+		if !ok {
+			continue
+		}
+		rest -= g.Price
+		if err := enqueueNotify(tx, NotifyTask{UserID: userID, Key: "notify.gift_closed"}, now); err != nil {
+			return rest, err
+		}
+	}
+	return rest, nil
 }
 
 // StarsFor30 отдаёт цену автоподписки Stars на тариф: 30-дневный срок по текущему курсу, с округлением вверх.
