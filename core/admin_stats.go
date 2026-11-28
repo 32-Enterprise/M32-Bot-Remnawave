@@ -35,6 +35,7 @@ type Stats struct {
 	ActiveSubs int // на конец периода (или на сейчас, если период ещё идёт)
 	StuckTasks int
 	StuckUsers []int64 // абоненты, у которых зависла очередь панели
+	Pay        PaySummary
 }
 
 // Stats считает сводку за период [from, to): выручку по дням и кассам (зачисленные платежи за вычетом возвратов,
@@ -69,6 +70,9 @@ func (c *Core) stats(ctx context.Context, from, to time.Time) (Stats, error) {
 	}
 	st.NewUsers, st.Trials, st.FirstPaid, st.ActiveSubs = data.NewUsers, data.Trials, data.FirstPaid, data.ActiveSubs
 	st.StuckTasks, st.StuckUsers = data.StuckTasks, data.StuckUsers
+	if st.Pay, err = c.payPeriods(ctx, from, to); err != nil {
+		return st, err
+	}
 	byGateway := map[string]int64{}
 	for i := 0; from.AddDate(0, 0, i).Before(to); i++ {
 		day := from.AddDate(0, 0, i)

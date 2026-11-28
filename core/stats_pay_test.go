@@ -1,0 +1,185 @@
+package core_test
+
+import (
+	"context"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/bini69-oi/worker/core"
+)
+
+var payUsers atomic.Int64
+
+// makePays создаёт n платежей через ручную кассу в текущий момент часов, paid из них оплачены. Нулевой userID
+// значит «каждый от нового абонента»: на одного ядро выставляет не больше нескольких счетов в окно.
+func makePays(t *testing.T, c *core.Core, userID int64, n, paid int) {
+	t.Helper()
+	ctx := context.Background()
+	for i := range n {
+		id := userID
+		if id == 0 {
+			u, err := c.Register(ctx, 100000+payUsers.Add(1), "p", "ru")
+			if err != nil {
+				t.Fatal(err)
+			}
+			id = u.ID
+		}
+		p, _, err := c.CreatePayment(ctx, id, "manual", 10000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i < paid {
+			if err := c.ConfirmManual(ctx, owner, p.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
+// Сценарий спеки: за неделю 100 платежей, оплачено 80, неделей раньше 70 из 100: доля 80 %, +10 пунктов.
+func TestPayStatsWeekOverWeek(t *testing.T) {
+	ctx := context.Background()
+	e, c, _ := statsEnv(t)
+	e.clock.Add(-4 * 24 * time.Hour) // 28 декабря
+	makePays(t, c, 0, 100, 70)
+	e.clock.Add(7 * 24 * time.Hour) // 4 января
+	makePays(t, c, 0, 100, 80)
+
+	st, err := c.Stats(ctx, owner, janDay(1), janDay(8))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := st.Pay
+	if p.Now.Created != 100 || p.Now.Paid != 80 || !p.Now.HasRate || p.Now.RatePct != 80 {
+		t.Errorf("неделя: %+v", p.Now)
+	}
+	if p.Prev.Created != 100 || p.Prev.Paid != 70 || p.Prev.RatePct != 70 || !p.PrevFrom.Equal(janDay(1).AddDate(0, 0, -7)) {
+		t.Errorf("прошлая неделя: %+v с %v", p.Prev, p.PrevFrom)
+	}
+	if !p.HasDelta || p.RateDelta != 10 {
+		t.Errorf("разница: %+v", p)
+	}
+}
+
+func TestPayStatsTable(t *testing.T) {
+	for _, tc := range []struct {
+		name              string
+		prevN, prevPaid   int
+		nowN, nowPaid     int
+		rate, prevRate    int
+		hasRate, hasDelta bool
+		delta             int
+	}{
+		{"доля растёт", 10, 5, 10, 8, 80, 50, true, true, 30},
+		{"доля падает", 10, 9, 10, 6, 60, 90, true, true, -30},
+		{"без изменений", 4, 2, 6, 3, 50, 50, true, true, 0},
+		{"округление 2 из 3", 3, 1, 3, 2, 67, 33, true, true, 34},
+		{"нет платежей сейчас", 5, 5, 0, 0, 0, 100, false, false, 0},
+		{"нет прошлого периода", 0, 0, 4, 1, 25, 0, true, false, 0},
+		{"совсем пусто", 0, 0, 0, 0, 0, 0, false, false, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			e, c, _ := statsEnv(t)
+			e.clock.Add(-3 * 24 * time.Hour) // 29 декабря
+			makePays(t, c, 0, tc.prevN, tc.prevPaid)
+			e.clock.Add(4 * 24 * time.Hour) // 2 января
+			makePays(t, c, 0, tc.nowN, tc.nowPaid)
+			// Период 1-3 января, прошлый 29-31 декабря.
+			st, err := c.Stats(ctx, owner, janDay(1), janDay(4))
+			if err != nil {
+				t.Fatal(err)
+			}
+			p := st.Pay
+			if p.Now.HasRate != tc.hasRate || (tc.hasRate && p.Now.RatePct != tc.rate) || p.HasDelta != tc.hasDelta || (tc.hasDelta && p.RateDelta != tc.delta) {
+				t.Errorf("доля %+v, разница %d (%v), ждали %d %% и %d (%v)", p.Now, p.RateDelta, p.HasDelta, tc.rate, tc.delta, tc.hasDelta)
+			}
+			if p.Prev.Created != tc.prevN || p.Prev.Paid != tc.prevPaid || (p.Prev.HasRate && p.Prev.RatePct != tc.prevRate) {
+				t.Errorf("прошлый период %+v", p.Prev)
+			}
+		})
+	}
+}
+
+// Возвраты считаются в день возврата.
+func TestPayStatsRefunds(t *testing.T) {
+	ctx := context.Background()
+	e, c, _ := statsEnv(t)
+	u, _ := c.UserByTg(ctx, 1001)
+	p, inv, err := c.CreatePayment(ctx, u.ID, "stars", 30000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Credit(ctx, "stars", core.GatewayEvent{PaymentID: p.ID, ExternalID: "r-1", ExtAmount: inv.ExtAmount, Status: core.PayPaid}); err != nil {
+		t.Fatal(err)
+	}
+	e.clock.Add(24 * time.Hour)
+	if err := c.RefundStars(ctx, owner, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	day1, _ := c.Stats(ctx, owner, janDay(1), janDay(2))
+	day2, _ := c.Stats(ctx, owner, janDay(2), janDay(3))
+	if day1.Pay.Now.Refunds != 0 || day2.Pay.Now.Refunds != 1 || day2.Pay.Now.RefundSum != 30000 {
+		t.Errorf("возвраты: день 1 %+v, день 2 %+v", day1.Pay.Now, day2.Pay.Now)
+	}
+	// Возвращённый платёж остаётся оплаченным в день создания: возврат не портит долю.
+	if day1.Pay.Now.Paid != 1 || day1.Pay.Now.RatePct != 100 {
+		t.Errorf("доля дня 1: %+v", day1.Pay.Now)
+	}
+	// Для второго дня прошлый период это первый.
+	if day2.Pay.Prev.Refunds != 0 || day2.Pay.Prev.Paid != 1 {
+		t.Errorf("прошлый для дня 2: %+v", day2.Pay.Prev)
+	}
+}
+
+// Неудачная покупка это недостача без оплаты в течение суток после неё.
+func TestPayStatsFailedPurchases(t *testing.T) {
+	ctx := context.Background()
+	e, c, _ := statsEnv(t)
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
+	rich, _ := c.Register(ctx, 3001, "rich", "ru")
+	short := func(userID int64, key string) {
+		t.Helper()
+		out, err := c.BuyOrRemember(ctx, userID, tr.ID, 30, key)
+		if err != nil || out.Short == nil {
+			t.Fatalf("недостача не вышла: %+v %v", out, err)
+		}
+	}
+	// 1. Недостача и оплата через час: не неудача.
+	short(e.user.ID, "short-key-0000000001")
+	e.clock.Add(time.Hour)
+	makePays(t, c, e.user.ID, 1, 1)
+	// 2. Недостача и тишина: неудача. Повторные нажатия в тот же день считаются один раз.
+	short(rich.ID, "short-key-0000000002")
+	short(rich.ID, "short-key-0000000003")
+	// 3. Недостача, оплата только через двое суток: неудача.
+	other, _ := c.Register(ctx, 3002, "late", "ru")
+	short(other.ID, "short-key-0000000004")
+	e.clock.Add(48 * time.Hour)
+	makePays(t, c, other.ID, 1, 1)
+
+	st, err := c.Stats(ctx, owner, janDay(1), janDay(5))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Pay.Now.Failed != 2 {
+		t.Errorf("неудачных покупок %d, ждали 2", st.Pay.Now.Failed)
+	}
+}
+
+func TestPayStatsFromBotCart(t *testing.T) {
+	ctx := context.Background()
+	e, c, _ := statsEnv(t)
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
+	if err := c.RememberBuy(ctx, e.user.ID, tr.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.GiftQuote(ctx, e.user.ID, tr.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	st, _ := c.Stats(ctx, owner, janDay(1), janDay(2))
+	if st.Pay.Now.Failed != 2 { // подписка и подарок это разные покупки
+		t.Errorf("неудачных %d, ждали 2", st.Pay.Now.Failed)
+	}
+}
