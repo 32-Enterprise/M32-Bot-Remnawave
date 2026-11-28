@@ -36,7 +36,13 @@ type PanelDevice struct {
 	HWID      string
 	Platform  string
 	Model     string
+	UserAgent string // что приложение сообщило о себе; из него ядро выводит название приложения
 	CreatedAt time.Time
+	UpdatedAt time.Time // последнее подключение; нулевое время, если панель его не отдаёт
+
+	// Name и App ставит ядро: своё имя абонента и приложение из белого списка. Панель их не знает.
+	Name string
+	App  string
 }
 
 // Panel это панель Remnawave глазами ядра. Реализует её пакет panel, в тестах стоит фейк.

@@ -57,7 +57,9 @@ type Device struct {
 	HWID      string
 	Platform  string
 	Model     string
+	UserAgent string // что приложение сообщило о себе, например «Happ/2.5.0 (Android)»
 	CreatedAt time.Time
+	UpdatedAt time.Time // последнее подключение; нулевое время, если панель его не отдаёт
 }
 
 // Version это версия панели.

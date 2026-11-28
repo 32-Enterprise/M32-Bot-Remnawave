@@ -41,7 +41,9 @@ type User struct {
 	Squads      []string
 	Description string
 	Devices     []string
-	CreatedAt   time.Time
+	// DeviceDetails это подробности устройств по HWID. Нет записи: iOS, iPhone, без user agent.
+	DeviceDetails map[string]DeviceDetail
+	CreatedAt     time.Time
 	// TrafficResets считает обнуления счётчика трафика.
 	TrafficResets int
 }
@@ -197,4 +199,23 @@ func fail(w http.ResponseWriter, code int, msg string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(map[string]any{"message": msg, "statusCode": code})
+}
+
+// DeviceDetail это подробности устройства, как их отдаёт панель.
+type DeviceDetail struct {
+	Platform  string
+	Model     string
+	UserAgent string
+	UpdatedAt time.Time
+}
+
+// SetDevice привязывает устройство с подробностями. Возвращает false, если такого имени нет.
+func (p *Panel) SetDevice(username, hwid string, d DeviceDetail) bool {
+	return p.Edit(username, func(u *User) {
+		u.Devices = append(u.Devices, hwid)
+		if u.DeviceDetails == nil {
+			u.DeviceDetails = map[string]DeviceDetail{}
+		}
+		u.DeviceDetails[hwid] = d
+	})
 }

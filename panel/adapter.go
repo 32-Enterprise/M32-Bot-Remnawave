@@ -43,7 +43,8 @@ func (a CoreAdapter) Devices(ctx context.Context, ref string) ([]core.PanelDevic
 	list, err := a.Client.Devices(ctx, ref)
 	out := make([]core.PanelDevice, 0, len(list))
 	for _, d := range list {
-		out = append(out, core.PanelDevice{HWID: d.HWID, Platform: d.Platform, Model: d.Model, CreatedAt: d.CreatedAt})
+		out = append(out, core.PanelDevice{HWID: d.HWID, Platform: d.Platform, Model: d.Model, UserAgent: d.UserAgent,
+			CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt})
 	}
 	return out, coreErr(err)
 }

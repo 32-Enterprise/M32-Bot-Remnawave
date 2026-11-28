@@ -18,7 +18,9 @@ func (c *Client) Devices(ctx context.Context, ref string) ([]Device, error) {
 			HWID      string    `json:"hwid"`
 			Platform  string    `json:"platform"`
 			Model     string    `json:"deviceModel"`
+			UserAgent string    `json:"userAgent"`
 			CreatedAt time.Time `json:"createdAt"`
+			UpdatedAt time.Time `json:"updatedAt"`
 		} `json:"devices"`
 	}
 	if err := c.do(ctx, http.MethodGet, "/api/hwid/devices/"+url.PathEscape(ref), nil, &out); err != nil {
@@ -26,7 +28,8 @@ func (c *Client) Devices(ctx context.Context, ref string) ([]Device, error) {
 	}
 	list := make([]Device, 0, len(out.Devices))
 	for _, d := range out.Devices {
-		list = append(list, Device{HWID: d.HWID, Platform: d.Platform, Model: d.Model, CreatedAt: d.CreatedAt})
+		list = append(list, Device{HWID: d.HWID, Platform: d.Platform, Model: d.Model, UserAgent: d.UserAgent,
+			CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt})
 	}
 	return list, nil
 }

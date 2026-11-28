@@ -255,3 +255,32 @@ func TestResetTraffic(t *testing.T) {
 		})
 	}
 }
+
+// Устройство приходит с платформой, user agent и временем последнего подключения; чего панель не дала, то пусто.
+func TestDevicesDetails(t *testing.T) {
+	seen := time.Date(2026, 3, 1, 10, 30, 0, 0, time.UTC)
+	for _, g := range generations {
+		t.Run(g.name, func(t *testing.T) {
+			p := paneltest.New(t, g.gen)
+			c := newClient(p)
+			ctx := context.Background()
+			res, err := c.Sync(ctx, sampleState())
+			if err != nil {
+				t.Fatal(err)
+			}
+			p.SetDevice("user_1", "full", paneltest.DeviceDetail{Platform: "Android", Model: "Pixel 8", UserAgent: "Happ/2.5.0 (Android)", UpdatedAt: seen})
+			p.AddDevice("user_1", "bare")
+			list, err := c.Devices(ctx, res.PanelID)
+			if err != nil || len(list) != 2 {
+				t.Fatalf("%v %v", list, err)
+			}
+			full := list[0]
+			if full.Platform != "Android" || full.Model != "Pixel 8" || full.UserAgent != "Happ/2.5.0 (Android)" || !full.UpdatedAt.Equal(seen) {
+				t.Fatalf("подробности: %+v", full)
+			}
+			if bare := list[1]; bare.UserAgent != "" || !bare.UpdatedAt.IsZero() {
+				t.Fatalf("устройство без подробностей: %+v", bare)
+			}
+		})
+	}
+}
