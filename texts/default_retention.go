@@ -14,7 +14,5 @@ var retentionDefs = []Def{
 	{Key: "status.grace", Params: []string{"date"},
 		Default: "⏳ Подписка закончилась, ограниченный доступ до {date}",
 		En:      "⏳ Subscription ended, limited access until {date}"},
-	{Key: "app.status_grace", Params: []string{"date"},
-		Default: "Подписка закончилась, ограниченный доступ до {date}",
-		En:      "Subscription ended, limited access until {date}"},
+	{Key: "app.home_status_grace", Default: "Ограниченный доступ", En: "Limited access"},
 }

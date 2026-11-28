@@ -37,6 +37,9 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 		tb, dv := core.Limits(sub, t)
 		name, traffic, devices = t.Name, b.gb(r, tb), b.count(r, dv)
 	}
+	if sub.InGrace(b.now()) { // в мягком доступе трафик свой, устройства как были
+		traffic = b.gb(r, max(b.cfg.Int("grace.traffic_gb"), 1)<<30)
+	}
 	auto := b.t(r, "sub.off", nil)
 	if sub.AutoRenew {
 		auto = b.t(r, "sub.on", nil)

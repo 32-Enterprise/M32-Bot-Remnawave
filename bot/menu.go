@@ -96,6 +96,8 @@ func (b *Bot) status(r *req, s core.Subscription, hasSub bool) string {
 	switch {
 	case !hasSub:
 		return b.t(r, "status.none", nil)
+	case s.InGrace(now):
+		return b.t(r, "status.grace", map[string]string{"date": date(s.GraceUntil)})
 	case s.Status != core.SubActive || !s.ExpiresAt.After(now):
 		return b.t(r, "status.expired", map[string]string{"date": date(s.ExpiresAt)})
 	case s.Trial:

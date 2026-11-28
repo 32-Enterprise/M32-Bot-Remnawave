@@ -7,6 +7,7 @@
     "tariff": "Месяц",
     "expires_at": "2026-04-09T12:00:00Z",
     "days_left": 30,
+    "grace_until": null,
     "auto_renew": false,
     "traffic_bytes": 107374182400,
     "devices": 3,

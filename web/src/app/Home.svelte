@@ -55,7 +55,7 @@
           {#if m.sub.state !== 'expired'}
             <p class="days num"><b>{m.sub.days_left}</b> <span>{$t('app.days_unit')}</span></p>
           {/if}
-          <p class="hint">{$t('app.home_until', { date: date(m.sub.expires_at, m.lang) })}{m.sub.tariff ? ` · ${m.sub.tariff}` : ''}</p>
+          <p class="hint">{$t('app.home_until', { date: date(m.sub.grace_until ?? m.sub.expires_at, m.lang) })}{m.sub.tariff ? ` · ${m.sub.tariff}` : ''}</p>
         {:else}
           <span class="status none">{$t('app.home_status_none')}</span>
           <p class="lead">{$t('app.home_none_hint')}</p>
@@ -64,6 +64,9 @@
         <div class="actions stack">
           {#if m.sub && m.sub.state !== 'expired'}
             <button class="btn wide" type="button" onclick={() => router.go('/connect')}>{$t('app.home_connect')}</button>
+            {#if m.sub.state === 'grace'}
+              <button class="btn wide soft" type="button" onclick={() => router.go('/buy')}>{$t('app.home_renew')}</button>
+            {/if}
           {:else if m.sub}
             <button class="btn wide" type="button" onclick={() => router.go('/buy')}>{$t('app.home_renew')}</button>
           {:else}
@@ -143,7 +146,8 @@
     background: color-mix(in srgb, var(--ok) 16%, transparent);
     color: var(--ok);
   }
-  .status.trial {
+  .status.trial,
+  .status.grace {
     background: color-mix(in srgb, var(--warn) 18%, transparent);
     color: var(--warn);
   }

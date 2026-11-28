@@ -64,7 +64,7 @@ type GatewayView struct {
 	Title string `json:"title"`
 }
 
-// SubView это подписка абонента. State: active, trial или expired. Лимиты 0 значат «без лимита».
+// SubView это подписка абонента. State: active, trial, grace (мягкий доступ после окончания) или expired. Лимиты 0 значат «без лимита».
 type SubView struct {
 	State             string        `json:"state"`
 	Trial             bool          `json:"trial"`
@@ -72,7 +72,8 @@ type SubView struct {
 	TariffID          int64         `json:"tariff_id"`
 	Tariff            string        `json:"tariff"` // пусто у пробной и перенесённой подписки
 	ExpiresAt         time.Time     `json:"expires_at"`
-	DaysLeft          int           `json:"days_left"`
+	DaysLeft          int           `json:"days_left"`   // в мягком доступе дни до его конца
+	GraceUntil        *time.Time    `json:"grace_until"` // до какого числа идёт мягкий доступ, иначе null
 	AutoRenew         bool          `json:"auto_renew"`
 	TrafficBytes      int64         `json:"traffic_bytes"`
 	Devices           int           `json:"devices"`

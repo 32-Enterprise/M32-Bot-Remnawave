@@ -15,6 +15,7 @@
     "period_days": 30,
     "price": 20000,
     "expires_at": "2026-01-31T12:00:00Z",
+    "grace_until": null,
     "auto_renew": false,
     "traffic_bytes": 0,
     "device_limit": 0,

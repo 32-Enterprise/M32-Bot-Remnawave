@@ -72,6 +72,7 @@
       <dl class="kv">
         <dt>Тариф</dt><dd>{view.sub.tariff}</dd>
         <dt>До</dt><dd>{view.sub.until}</dd>
+        {#if view.sub.grace}<dt>Мягкий доступ</dt><dd>до {view.sub.grace}</dd>{/if}
         <dt>Трафик</dt><dd>{view.sub.traffic}</dd>
         <dt>Устройств</dt><dd>{view.sub.devices}</dd>
         <dt>Автопродление</dt><dd>{view.sub.autoRenew}</dd>

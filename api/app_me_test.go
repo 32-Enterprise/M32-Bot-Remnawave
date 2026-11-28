@@ -156,3 +156,27 @@ func (e *appEnv) pay(tgID, amount int64) {
 		e.t.Fatal(err)
 	}
 }
+
+// В мягком доступе кабинет показывает его конец и свой лимит трафика.
+func TestMeInGrace(t *testing.T) {
+	e := newAppEnv(t)
+	e.login(11)
+	for k, v := range map[string]string{"grace.enabled": "true", "grace.squads": "sq-grace", "grace.days": "3", "grace.traffic_gb": "2"} {
+		if err := e.cfg.Set(k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.bought(11, e.tariff("Месяц", 25000, 3, 100))
+	e.clock.Add(31 * 24 * time.Hour)
+	if _, err := e.c.ExpireDue(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	tok := e.login(11)
+	rec := e.as(tok, "GET", "/api/app/me", "")
+	var me MeResponse
+	decode(t, rec, &me)
+	if me.Sub == nil || me.Sub.State != "grace" || me.Sub.GraceUntil == nil || me.Sub.DaysLeft != 2 || me.Sub.TrafficBytes != 2<<30 {
+		t.Fatalf("подписка: %+v", me.Sub)
+	}
+	golden(t, "me_grace", rec.Body.Bytes())
+}

@@ -27,15 +27,16 @@ type AdminUserList struct {
 
 // AdminSub это подписка в карточке абонента.
 type AdminSub struct {
-	Tariff       string    `json:"tariff"` // пусто у пробного
-	Trial        bool      `json:"trial"`
-	Status       string    `json:"status"`
-	PeriodDays   int       `json:"period_days"`
-	Price        int64     `json:"price"`
-	ExpiresAt    time.Time `json:"expires_at"`
-	AutoRenew    bool      `json:"auto_renew"`
-	TrafficBytes int64     `json:"traffic_bytes"` // 0 без лимита
-	DeviceLimit  int       `json:"device_limit"`  // 0 без лимита
+	Tariff       string     `json:"tariff"` // пусто у пробного
+	Trial        bool       `json:"trial"`
+	Status       string     `json:"status"`
+	PeriodDays   int        `json:"period_days"`
+	Price        int64      `json:"price"`
+	ExpiresAt    time.Time  `json:"expires_at"`
+	GraceUntil   *time.Time `json:"grace_until"` // конец мягкого доступа, если он идёт
+	AutoRenew    bool       `json:"auto_renew"`
+	TrafficBytes int64      `json:"traffic_bytes"` // 0 без лимита
+	DeviceLimit  int        `json:"device_limit"`  // 0 без лимита
 
 	// Ждущая смена тарифа: включится, когда кончится текущий период. Цена уже списана.
 	NextTariff string `json:"next_tariff"` // пусто, если смены нет
@@ -154,7 +155,7 @@ func (a *adminAPI) userCard(_ http.ResponseWriter, r *http.Request, ad adminCtx)
 	}
 	if s := c.Sub; s != nil {
 		out.Sub = &AdminSub{Tariff: c.Tariff, Trial: s.Trial, Status: string(s.Status), PeriodDays: s.PeriodDays, Price: s.Price,
-			ExpiresAt: s.ExpiresAt, AutoRenew: s.AutoRenew, TrafficBytes: c.TrafficBytes, DeviceLimit: c.DeviceLimit,
+			ExpiresAt: s.ExpiresAt, GraceUntil: optTime(s.GraceUntil), AutoRenew: s.AutoRenew, TrafficBytes: c.TrafficBytes, DeviceLimit: c.DeviceLimit,
 			NextTariff: c.NextTariff, NextDays: s.NextDays, NextPrice: s.NextPrice, ExtraTrafficBytes: s.ExtraTrafficBytes,
 			ExtraTrafficUntil: optTime(s.ExtraTrafficUntil), ExtraDevices: s.ExtraDevices, Imported: s.Imported}
 		if s.Imported {

@@ -256,6 +256,7 @@ export interface AdminSub {
   period_days: number;
   price: number;
   expires_at: string;
+  grace_until: string | null;
   auto_renew: boolean;
   traffic_bytes: number;
   device_limit: number;
@@ -493,6 +494,7 @@ export interface SubView {
   tariff: string;
   expires_at: string;
   days_left: number;
+  grace_until: string | null;
   auto_renew: boolean;
   traffic_bytes: number;
   devices: number;

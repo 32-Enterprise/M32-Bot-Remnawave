@@ -56,7 +56,7 @@
             <span class="pill {s.state}">{$t('app.home_status_' + s.state)}</span>
           </div>
           <dl class="facts">
-            <div><dt>{$t('app.sub_until')}</dt><dd class="num">{date(s.expires_at, m.lang)}</dd></div>
+            <div><dt>{$t('app.sub_until')}</dt><dd class="num">{date(s.grace_until ?? s.expires_at, m.lang)}</dd></div>
             <div><dt>{$t('app.sub_traffic')}</dt><dd>{traffic($t, s.traffic_bytes)}</dd></div>
             <div><dt>{$t('app.sub_devices')}</dt><dd>{devices($t, s.devices)}</dd></div>
           </dl>
@@ -147,7 +147,8 @@
     background: color-mix(in srgb, var(--ok) 16%, transparent);
     color: var(--ok);
   }
-  .pill.trial {
+  .pill.trial,
+  .pill.grace {
     background: color-mix(in srgb, var(--warn) 18%, transparent);
     color: var(--warn);
   }

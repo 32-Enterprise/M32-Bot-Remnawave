@@ -394,3 +394,26 @@ func TestValuesEscaped(t *testing.T) {
 		t.Fatalf("название тарифа не экранировано: %s", got)
 	}
 }
+
+// В мягком доступе экран подписки говорит об этом, а не «закончилась».
+func TestGraceStatus(t *testing.T) {
+	e := newEnv(t)
+	u := e.start(t)
+	e.set(t, "grace.enabled", "true", "grace.squads", "sq-grace", "grace.days", "3")
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
+	e.topup(t, u.ID, 30000)
+	if _, err := e.c.Buy(context.Background(), u.ID, tr.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	e.sync(t)
+	e.clock.Add(31 * 24 * time.Hour)
+	if _, err := e.c.ExpireDue(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	e.press(t, userTg, 5, "sub")
+	golden(t, "sub_grace", e.api.take())
+	e.press(t, userTg, 5, "m")
+	if got := render(e.api.take()); !strings.Contains(got, "ограниченный доступ") {
+		t.Fatalf("меню: %s", got)
+	}
+}
