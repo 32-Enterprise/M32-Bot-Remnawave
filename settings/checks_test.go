@@ -60,3 +60,29 @@ func TestAllowIPsCheck(t *testing.T) {
 		t.Errorf("настройка в реестре: %+v", d)
 	}
 }
+
+func TestGraceChecks(t *testing.T) {
+	s, _ := newSettings(t)
+	cases := []struct {
+		key, value string
+		ok         bool
+	}{
+		{"grace.days", "3", true},
+		{"grace.days", "30", true},
+		{"grace.days", "0", false},
+		{"grace.days", "31", false},
+		{"grace.traffic_gb", "1", true},
+		{"grace.traffic_gb", "0", false}, // 0 в панели значит «без лимита»
+		{"grace.traffic_gb", "1001", false},
+		{"grace.text", "Доступны основные сайты", true},
+		{"grace.text", strings.Repeat("я", 501), false},
+	}
+	for _, c := range cases {
+		if err := s.Validate(c.key, c.value); c.ok != (err == nil) {
+			t.Errorf("%s=%q: %v", c.key, c.value, err)
+		}
+	}
+	if s.Bool("grace.enabled") || s.Int("grace.days") != 3 || s.Int("grace.traffic_gb") != 1 {
+		t.Error("умолчания мягкого доступа: выключен, 3 дня, 1 ГБ")
+	}
+}

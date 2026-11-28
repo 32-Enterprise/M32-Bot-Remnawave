@@ -5,11 +5,15 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 func init() {
 	SetCheck("addons.traffic", checkTrafficPacks)
 	SetCheck("admin.allow_ips", checkAllowIPs)
+	SetCheck("grace.days", intRange("в днях, от 1 до 30", 1, 30))
+	SetCheck("grace.traffic_gb", intRange("в гигабайтах, от 1 до 1000: 0 в панели значил бы «без лимита»", 1, 1000))
+	SetCheck("grace.text", maxRunes(500))
 }
 
 const (
@@ -65,4 +69,25 @@ func checkAllowIPs(v string) error {
 		}
 	}
 	return nil
+}
+
+// intRange проверяет целое число в пределах. Тип значения уже проверен реестром.
+func intRange(hint string, lo, hi int64) func(string) error {
+	return func(v string) error {
+		n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
+		if err != nil || n < lo || n > hi {
+			return errors.New(hint)
+		}
+		return nil
+	}
+}
+
+// maxRunes ограничивает длину текста в знаках.
+func maxRunes(limit int) func(string) error {
+	return func(v string) error {
+		if utf8.RuneCountInString(v) > limit {
+			return errors.New("не длиннее " + strconv.Itoa(limit) + " знаков")
+		}
+		return nil
+	}
 }
