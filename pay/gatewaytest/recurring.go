@@ -27,6 +27,9 @@ type RecurCase struct {
 	Declined string
 	// Saved собирает подписанный вебхук «платёж p оплачен, способ method сохранён».
 	Saved func(p core.Payment, extAmount int64, method string) *http.Request
+	// NoIdempotency говорит, что касса не умеет дедуплицировать списания по ключу. Ядро не повторяет вызов
+	// для одной попытки, поэтому такая касса допустима, но это записывается в документации кассы.
+	NoIdempotency bool
 	// Charged собирает подписанный вебхук «списание p прошло». p уже несёт номер платежа в кассе.
 	Charged func(p core.Payment, extAmount int64) *http.Request
 }
@@ -178,6 +181,9 @@ func RunRecurring(t *testing.T, tc RecurCase) {
 	})
 
 	t.Run("повтор списания с тем же ключом не списывает дважды", func(t *testing.T) {
+		if tc.NoIdempotency {
+			t.Skip("касса не дедуплицирует списания, ядро не повторяет вызов")
+		}
 		p := core.Payment{ID: 777, Amount: tc.Amount, ExtAmount: tc.Amount, ExtCurrency: "RUB"}
 		a, err := tc.Gateway.Charge(ctx, tc.Method, p, "idem-key-1")
 		if err != nil {
