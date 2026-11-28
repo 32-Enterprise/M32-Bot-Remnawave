@@ -116,7 +116,7 @@ func TestGiftRefundDue(t *testing.T) {
 	})
 }
 
-// База не даёт подарку быть и полученным, и возвращённым, даже в обход ядра.
+// База не даёт подарку быть и полученным, и возвращённым, даже прямой записью в таблицу.
 func TestGiftNotBothClaimedAndRefunded(t *testing.T) {
 	s, uid := newCoreStore(t)
 	_, gid := seedGift(t, s, uid, "hash-x", tNow)

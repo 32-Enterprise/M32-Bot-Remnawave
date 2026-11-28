@@ -34,7 +34,7 @@ export function campaignView(c: AdminCampaign) {
 // reportView это отчёт для экрана. Доля партнёра расчётная: выручка за вычетом возвратов на процент.
 export function reportView(r: AdminCampaignReport) {
   return {
-    title: `${r.campaign.name}, ${r.from} — ${r.to}`,
+    title: `${r.campaign.name}, ${r.from} по ${r.to}`,
     tiles: [
       { title: 'Запуски', value: String(r.hits) },
       { title: 'Новые', value: String(r.new_users) },
