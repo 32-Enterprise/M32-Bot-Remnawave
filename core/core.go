@@ -22,6 +22,7 @@ func (SystemClock) Now() time.Time { return time.Now() }
 // Store это хранилище ядра. Реализует его пакет store на SQLite, в тестах стоит фейк из coretest.
 type Store interface {
 	AdminStore
+	RetentionStore
 	// Tx выполняет fn в одной транзакции: либо всё, либо ничего.
 	Tx(ctx context.Context, fn func(Tx) error) error
 	User(ctx context.Context, id int64) (User, error)
@@ -60,6 +61,7 @@ type Store interface {
 type Tx interface {
 	AdminTx
 	CabinetTx
+	RetentionTx
 	User(id int64) (User, error)
 	UserByTg(tgID int64) (User, error)
 	// CreateUser создаёт абонента. Повтор Telegram ID или реферального кода даёт ErrDuplicate.

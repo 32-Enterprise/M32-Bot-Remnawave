@@ -108,6 +108,11 @@ type Subscription struct {
 	// Покупка нашего тарифа снимает признак.
 	Imported bool
 	Own      PanelLimits
+
+	// Мягкий доступ после окончания платной подписки: GraceUntil пуст, пока его нет; GraceEndedAt это
+	// когда закончился последний. ExpiresAt в мягком доступе остаётся прежней датой окончания.
+	GraceUntil   time.Time
+	GraceEndedAt time.Time
 }
 
 // PanelLimits это лимиты и имя пользователя в панели, перенесённые как есть.

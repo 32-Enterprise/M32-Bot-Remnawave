@@ -73,6 +73,7 @@ type state struct {
 	bcs       map[int64]core.Broadcast
 	kv        map[string]string // строки настроек (s:ключ) и текстов (t:ключ|язык), записанные ядром
 	cab       cabState
+	devNames  devNames // свои имена устройств
 }
 
 func (s *state) clone() *state {
@@ -99,6 +100,7 @@ func (s *state) clone() *state {
 		bcs:       maps.Clone(s.bcs),
 		kv:        maps.Clone(s.kv),
 		cab:       s.cab.clone(),
+		devNames:  cloneDevNames(s.devNames),
 		nextID:    s.nextID,
 	}
 }
