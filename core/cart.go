@@ -32,7 +32,11 @@ func (c *Core) RememberBuy(ctx context.Context, userID, tariffID int64, days int
 		if _, ok := t.period(days); !ok {
 			return ErrNoPeriod
 		}
-		return tx.SetPendingBuy(PendingBuy{UserID: userID, TariffID: tariffID, Days: days, CreatedAt: c.clock.Now()})
+		now := c.clock.Now()
+		if err := noteShort(tx, userID, itoa(tariffID), days, now); err != nil {
+			return err
+		}
+		return tx.SetPendingBuy(PendingBuy{UserID: userID, TariffID: tariffID, Days: days, CreatedAt: now})
 	})
 }
 

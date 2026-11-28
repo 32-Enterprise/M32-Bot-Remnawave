@@ -91,6 +91,9 @@ func (c *Core) BuyOrRemember(ctx context.Context, userID, tariffID int64, days i
 		if errors.As(err, &need) {
 			// Деньги не списаны и ничего не записано: выбор запоминается и транзакция завершается успешно.
 			out.Short = &Shortfall{Price: need.Price, Balance: need.Balance, Missing: need.Missing}
+			if err := noteShort(tx, userID, itoa(tariffID), days, now); err != nil {
+				return err
+			}
 			return tx.SetPendingBuy(PendingBuy{UserID: userID, TariffID: tariffID, Days: days, CreatedAt: now})
 		}
 		if err != nil {

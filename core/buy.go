@@ -84,7 +84,7 @@ func (c *Core) buyTx(tx Tx, userID, tariffID int64, days int, now time.Time) (Su
 	if err != nil {
 		return Subscription{}, err
 	}
-	buyer, t, sub, exists, live := b.buyer, b.tariff, b.sub, b.exists, b.live
+	buyer, t := b.buyer, b.tariff
 
 	var buyID int64
 	if b.cost > 0 {
@@ -100,6 +100,15 @@ func (c *Core) buyTx(tx Tx, userID, tariffID int64, days int, now time.Time) (Su
 			}
 		}
 	}
+	return c.applyBuy(tx, b, days, buyID, now)
+}
+
+// applyBuy включает купленный срок: ждущая смена при другом тарифе, иначе продление или новая подписка.
+// Её зовут покупка с баланса и получение подарка: деньги к этому моменту уже разобраны. buyID это списание
+// за ждущую смену, у подарка его нет.
+func (c *Core) applyBuy(tx Tx, b buyPlan, days int, buyID int64, now time.Time) (Subscription, error) {
+	sub, exists, live, tariffID, userID := b.sub, b.exists, b.live, b.tariff.ID, b.buyer.ID
+	var err error
 	if b.queue {
 		// Текущий тариф доживает срок, новый ждёт. Панель не меняется до дня смены.
 		sub.NextTariffID, sub.NextDays, sub.NextPrice, sub.NextBuyID, sub.UpdatedAt = tariffID, days, b.cost, buyID, now
