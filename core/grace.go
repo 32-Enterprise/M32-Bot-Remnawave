@@ -96,3 +96,32 @@ func (c *Core) graceUser(p PanelUser, s Subscription, t Tariff) PanelUser {
 	}
 	return p
 }
+
+// remindGrace напоминает один раз за сутки до конца мягкого доступа. Мягкий доступ короче двух суток
+// не напоминает: сообщение о его начале и есть напоминание.
+func (c *Core) remindGrace(tx Tx, now time.Time) (int, error) {
+	subs, err := tx.ActiveSubsUntil(now)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, s := range subs {
+		left := s.GraceUntil.Sub(now)
+		if s.GraceUntil.IsZero() || left <= 0 || left > day || s.GraceUntil.Sub(s.ExpiresAt) <= day {
+			continue
+		}
+		fresh, err := tx.AddNotice(s.UserID, "grace_remind", strconv.FormatInt(s.ID, 10)+":"+strconv.FormatInt(s.GraceUntil.Unix(), 10), now)
+		if err != nil {
+			return n, err
+		}
+		if !fresh {
+			continue
+		}
+		task := NotifyTask{UserID: s.UserID, Key: "notify.grace_remind", Vars: map[string]string{"until": s.GraceUntil.Format("02.01.2006")}}
+		if err := enqueueNotify(tx, task, now); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}

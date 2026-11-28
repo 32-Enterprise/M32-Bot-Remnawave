@@ -200,3 +200,97 @@ func TestGraceImported(t *testing.T) {
 		t.Fatalf("абонент в панели: %+v %v", pu, ok)
 	}
 }
+
+func TestGraceEnds(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	graceOn(t, e)
+	sub := e.boughtLimited(t)
+	end := sub.ExpiresAt
+	e.clock.Add(30*gDay + time.Minute)
+	e.c.ExpireDue(ctx)
+	e.process(t)
+	e.st.DropTasks()
+
+	e.clock.Add(2 * gDay) // на третий день ещё идёт
+	if n, _ := e.c.ExpireDue(ctx); n != 0 {
+		t.Fatalf("рано: %d", n)
+	}
+	e.clock.Add(gDay) // прошло больше трёх дней от окончания
+	if n, err := e.c.ExpireDue(ctx); err != nil || n != 1 {
+		t.Fatalf("ждали одну истёкшую: %d %v", n, err)
+	}
+	got, _ := e.c.Sub(ctx, e.user.ID)
+	if got.Status != core.SubExpired || !got.GraceUntil.IsZero() || !got.GraceEndedAt.Equal(end.Add(3*gDay)) {
+		t.Fatalf("после мягкого доступа: %+v", got)
+	}
+	e.process(t)
+	if pu, _ := e.panel.User("u1001"); pu.Enabled {
+		t.Fatalf("абонент в панели остался включён: %+v", pu)
+	}
+	ns := notifyTasks(t, e)
+	if len(ns) != 1 || ns[0].Key != "notify.expired" || ns[0].Vars["after_grace"] != "1" {
+		t.Fatalf("уведомления: %+v", ns)
+	}
+	// Второго мягкого доступа на то же окончание нет.
+	e.st.DropTasks()
+	if n, _ := e.c.ExpireDue(ctx); n != 0 || len(e.st.Tasks()) != 0 {
+		t.Fatalf("повторный прогон: %d", n)
+	}
+}
+
+// Один раз на окончание: подписку вернули в активные тем же сроком (админ), второго мягкого доступа нет.
+func TestGraceOncePerEnd(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	graceOn(t, e)
+	sub := e.boughtLimited(t)
+	e.clock.Add(30*gDay + time.Minute)
+	e.c.ExpireDue(ctx)
+	e.clock.Add(4 * gDay)
+	e.c.ExpireDue(ctx)
+	// Та же дата окончания, статус снова активный: на неё мягкий доступ уже был.
+	err := e.st.Tx(ctx, func(tx core.Tx) error {
+		s, err := tx.Sub(sub.ID)
+		s.Status = core.SubActive
+		_, err2 := tx.SaveSub(s)
+		if err != nil {
+			return err
+		}
+		return err2
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := e.c.ExpireDue(ctx); n != 1 {
+		t.Fatalf("должна истечь без мягкого доступа: %d", n)
+	}
+}
+
+func TestGraceRemindOnceBeforeEnd(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	graceOn(t, e)
+	e.cfg.Set("grace.days", "4")
+	e.boughtLimited(t)
+	e.clock.Add(30*gDay + time.Minute)
+	e.c.ExpireDue(ctx)
+	e.st.DropTasks()
+
+	e.clock.Add(2 * gDay) // осталось почти два дня
+	if n, _ := e.c.RemindDue(ctx); n != 0 {
+		t.Fatalf("рано: %d", n)
+	}
+	e.clock.Add(gDay) // осталось меньше суток
+	if n, err := e.c.RemindDue(ctx); err != nil || n != 1 {
+		t.Fatalf("за сутки ждали одно напоминание: %d %v", n, err)
+	}
+	e.clock.Add(time.Hour)
+	if n, _ := e.c.RemindDue(ctx); n != 0 {
+		t.Fatalf("повтор: %d", n)
+	}
+	keys := notifyKeys(t, e)
+	if !slices.Equal(keys, []string{"notify.grace_remind"}) {
+		t.Fatalf("уведомления: %v (обычного «закончится» быть не должно)", keys)
+	}
+}

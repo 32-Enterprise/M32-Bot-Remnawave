@@ -94,16 +94,22 @@ func (c *Core) dropExtraTraffic(tx Tx, now time.Time) error {
 }
 
 // RemindDue напоминает об окончании подписки. Пороги в днях берутся из настройки remind.days (например «3,1»).
+// Тем, кто в мягком доступе, обычные напоминания не шлются: им одно напоминание за сутки до его конца.
 // Абонент получает напоминание с ближайшим порогом, не меньшим оставшихся дней, и только один раз на порог
 // и дату окончания: после продления напоминания начнутся заново.
 func (c *Core) RemindDue(ctx context.Context) (int, error) {
 	marks := remindDays(c.cfg.String("remind.days"))
-	if len(marks) == 0 {
-		return 0, nil
-	}
 	n := 0
 	err := c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
+		g, err := c.remindGrace(tx, now)
+		if err != nil {
+			return err
+		}
+		n += g
+		if len(marks) == 0 {
+			return nil
+		}
 		subs, err := tx.ActiveSubsUntil(now.Add(time.Duration(marks[len(marks)-1]) * day))
 		if err != nil {
 			return err
