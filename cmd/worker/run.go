@@ -19,6 +19,7 @@ import (
 	"github.com/bini69-oi/worker/jobs"
 	"github.com/bini69-oi/worker/panel"
 	"github.com/bini69-oi/worker/pay"
+	"github.com/bini69-oi/worker/pay/paypalych"
 	"github.com/bini69-oi/worker/pay/tribute"
 	"github.com/bini69-oi/worker/redact"
 	"github.com/bini69-oi/worker/settings"
@@ -114,6 +115,9 @@ func build(env Env, base slog.Handler) (*app, error) {
 		return c.PaymentSource(ctx, id)
 	}
 	for _, g := range gws {
+		if pp, ok := g.(*paypalych.Gateway); ok {
+			pp.Bill = func(ctx context.Context, id int64) string { return c.PaymentExternalID(ctx, id) }
+		}
 		if tr, ok := g.(*tribute.Gateway); ok {
 			tr.Pending = func(ctx context.Context, tgID, amount int64, key string) (core.Payment, error) {
 				return c.FindPending(ctx, "tribute", tgID, amount, key)

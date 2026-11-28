@@ -100,6 +100,7 @@ func TestGateway(t *testing.T) {
 	defer api.Close()
 	g := New(good(), api.URL, api.Client())
 	g.Return = func(id int64) string { return "https://bot.test/paid/" + strconv.FormatInt(id, 10) }
+	g.Bill = func(context.Context, int64) string { return testBill }
 	gatewaytest.Run(t, gatewaytest.Case{
 		Gateway:      g,
 		Unconfigured: New(cfg{}, api.URL, api.Client()),
@@ -110,7 +111,10 @@ func TestGateway(t *testing.T) {
 }
 
 func TestSignature(t *testing.T) {
-	g := New(good(), "", nil)
+	api := fakeAPI(t, "status_success.json")
+	defer api.Close()
+	g := New(good(), api.URL, api.Client())
+	g.Bill = func(context.Context, int64) string { return testBill }
 	p := core.Payment{ID: 5}
 	lower := hook(p, 30000, testToken, strings.ToLower(sign("300.00", "worker:5", testToken)))
 	ev, err := g.Verify(lower)
@@ -186,6 +190,39 @@ func TestPostbackNeedsAPI(t *testing.T) {
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if ev, err := g.Verify(r); err == nil {
 		t.Fatalf("неоплаченный счёт принят по postback: %+v", ev)
+	}
+}
+
+// Postback только с номером заказа: оплата подтверждается счётом, который мы создали, а без счёта или без ответа кассы
+// не зачисляется.
+func TestPostbackWithoutBillIsConfirmedByAPI(t *testing.T) {
+	p := core.Payment{ID: 5}
+	paid := fakeAPI(t, "status_success.json")
+	defer paid.Close()
+	fresh := fakeAPI(t, "status_new.json")
+	defer fresh.Close()
+
+	g := New(good(), paid.URL, paid.Client())
+	if ev, err := g.Verify(hook(p, 30000, testToken, "")); err == nil {
+		t.Fatalf("без источника номера счёта оплата принята: %+v", ev)
+	}
+	g.Bill = func(context.Context, int64) string { return "" }
+	if _, err := g.Verify(hook(p, 30000, testToken, "")); err == nil {
+		t.Fatal("счёта нет, а оплата принята")
+	}
+	g.Bill = func(context.Context, int64) string { return testBill }
+	if ev, err := g.Verify(hook(p, 30000, testToken, "")); err != nil || ev.Status != core.PayPaid {
+		t.Fatalf("счёт оплачен у кассы: %+v %v", ev, err)
+	}
+	notPaid := New(good(), fresh.URL, fresh.Client())
+	notPaid.Bill = g.Bill
+	if ev, err := notPaid.Verify(hook(p, 30000, testToken, "")); err == nil {
+		t.Fatalf("касса не подтвердила, а оплата принята: %+v", ev)
+	}
+	down := New(good(), "http://127.0.0.1:1", nil)
+	down.Bill = g.Bill
+	if _, err := down.Verify(hook(p, 30000, testToken, "")); err == nil {
+		t.Fatal("касса недоступна, а оплата принята")
 	}
 }
 

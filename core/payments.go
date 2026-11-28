@@ -88,6 +88,18 @@ func (c *Core) CreatePayment(ctx context.Context, userID int64, gateway string, 
 	return c.CreatePaymentFrom(ctx, userID, gateway, amount, "")
 }
 
+// PaymentExternalID отдаёт номер счёта платежа в кассе (его вернула касса при создании). Неизвестный платёж: пусто.
+func (c *Core) PaymentExternalID(ctx context.Context, id int64) string {
+	ext := ""
+	_ = c.store.Tx(ctx, func(tx Tx) error {
+		if p, err := tx.Payment(id); err == nil {
+			ext = p.ExternalID
+		}
+		return nil
+	})
+	return ext
+}
+
 // PaymentSource отдаёт, откуда создан платёж (см. Payment.Source). Неизвестный платёж: пусто.
 func (c *Core) PaymentSource(ctx context.Context, id int64) string {
 	src := ""

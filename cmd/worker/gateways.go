@@ -76,6 +76,7 @@ func gateways(cfg *settings.Settings, t *telegram, publicURL string) []pay.Gatew
 	cs := cispay.New(cfg, "", nil)
 	cs.Return = t.paidURL
 	ka := kassaai.New(cfg, "", nil)
+	ka.RestrictIPs(freekassa.OfficialNets()) // Kassa AI из семейства FreeKassa: уведомления с тех же адресов
 	ka.Return, ka.Hook = t.paidURL, publicURL+"/pay/kassaai"
 	ri := riopay.New(cfg, "", nil)
 	ri.Return = t.paidURL

@@ -59,6 +59,9 @@ type Gateway struct {
 	client  *http.Client
 	// Return это адрес возврата по умолчанию, если настройка пустая. Ставит сборка: диплинк в бота.
 	Return func(paymentID int64) string
+	// Bill отдаёт номер нашего счёта в кассе по номеру платежа. Нужен, чтобы подтвердить «оплачено» у кассы:
+	// в postback обычно только номер заказа. Не подключён или счёта нет: оплата из postback не зачисляется.
+	Bill func(ctx context.Context, paymentID int64) string
 }
 
 var _ pay.Gateway = (*Gateway)(nil)
@@ -183,10 +186,18 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	if ev.ExtAmount, err = pay.Kopecks(f["OutSum"]); err != nil {
 		return ev, err
 	}
-	// Подпись закрывает только сумму и номер заказа, статус в неё не входит. Поэтому «оплачено»
-	// подтверждаем запросом счёта нашим токеном, если касса прислала номер счёта.
-	if ev.Status == core.PayPaid && ev.ExternalID != "" {
-		remote, err := g.Status(r.Context(), core.Payment{ID: ev.PaymentID, ExternalID: ev.ExternalID})
+	// Подпись закрывает только сумму и номер заказа, статус в неё не входит. Поэтому «оплачено» подтверждаем запросом
+	// счёта нашим токеном: по номеру счёта из postback, а если его нет, по счёту, который мы создали для этого заказа.
+	// Не подтвердилось (нет счёта или касса его не знает): не зачисляем.
+	if ev.Status == core.PayPaid {
+		bill := ev.ExternalID
+		if bill == "" && g.Bill != nil {
+			bill = g.Bill(r.Context(), ev.PaymentID)
+		}
+		if bill == "" {
+			return core.GatewayEvent{}, errors.New("PayPalych: счёт для оплаты не найден, оплата не подтверждена")
+		}
+		remote, err := g.Status(r.Context(), core.Payment{ID: ev.PaymentID, ExternalID: bill})
 		if err != nil {
 			return core.GatewayEvent{}, err
 		}
