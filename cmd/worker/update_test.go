@@ -533,13 +533,13 @@ func TestUpdateRollbackRestoresBackupWhenSchemaMoved(t *testing.T) {
 		return nil
 	}
 	e.u.Stop = func(context.Context) error { *e.events = append(*e.events, "stop"); return nil }
-	e.u.Restore = func(_ context.Context, path string) error {
+	e.u.Restore = func(_ context.Context, path string) (string, error) {
 		if content(t, e.bin) != oldBin {
 			t.Error("база восстанавливается до возврата прежнего бинарника")
 		}
 		*e.events = append(*e.events, "restore:"+path)
 		schema = 7
-		return nil
+		return "База восстановлена. Прежняя отложена в /var/lib/worker/worker.db.before-restore: удалите её после проверки.", nil
 	}
 	e.u.Health = func(context.Context) error {
 		*e.events = append(*e.events, "health")
@@ -556,8 +556,10 @@ func TestUpdateRollbackRestoresBackupWhenSchemaMoved(t *testing.T) {
 	if got := strings.Join(*e.events, ","); got != want {
 		t.Errorf("порядок шагов %s, ждали %s", got, want)
 	}
-	if !strings.Contains(e.out.String(), "восстановлена из бэкапа") {
-		t.Errorf("в выводе нет пояснения про базу: %s", e.out.String())
+	for _, want := range []string{"восстановлена из бэкапа", "worker.db.before-restore", "оплаты"} {
+		if !strings.Contains(e.out.String(), want) {
+			t.Errorf("в выводе нет %q: %s", want, e.out.String())
+		}
 	}
 }
 
@@ -570,9 +572,9 @@ func TestUpdateRollbackKeepsDBWhenSchemaSame(t *testing.T) {
 		t.Error("служба остановлена без нужды")
 		return nil
 	}
-	e.u.Restore = func(context.Context, string) error {
+	e.u.Restore = func(context.Context, string) (string, error) {
 		t.Error("база восстановлена без нужды")
-		return nil
+		return "", nil
 	}
 	e.u.Health = func(context.Context) error {
 		if content(t, e.bin) == "сломанная версия" {
@@ -598,10 +600,15 @@ func TestUpdateRollbackRestoreFails(t *testing.T) {
 		return nil
 	}
 	e.u.Stop = func(context.Context) error { return nil }
-	e.u.Restore = func(context.Context, string) error { return errors.New("замок базы занят") }
+	e.u.Restore = func(context.Context, string) (string, error) {
+		return "замок занят: вывод команды", errors.New("замок базы занят")
+	}
 	e.u.Health = func(context.Context) error { return errors.New("не ответил") }
 	err := e.u.Run(t.Context(), "")
 	if err == nil || !strings.Contains(err.Error(), "x.db.enc") || !strings.Contains(err.Error(), "worker restore") {
 		t.Fatalf("нет подсказки про бэкап: %v", err)
+	}
+	if !strings.Contains(e.out.String(), "вывод команды") {
+		t.Errorf("вывод restore потерян: %s", e.out.String())
 	}
 }

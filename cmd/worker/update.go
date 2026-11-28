@@ -59,7 +59,7 @@ type updater struct {
 	// Нужны для отката: новая версия могла поднять схему базы, а прежняя бинарник её не откроет. Нет (nil): откат только бинарника.
 	SchemaVersion func() (int, error)
 	Stop          func(ctx context.Context) error
-	Restore       func(ctx context.Context, backupPath string) error
+	Restore       func(ctx context.Context, backupPath string) (string, error)
 }
 
 // Run обновляет до версии tag ("" значит последняя). Порядок: подпись списка сумм, скачивание и сумма бинарника,
@@ -190,11 +190,17 @@ func (u *updater) rollback(ctx context.Context, oldPath, backupPath string, befo
 	}
 	if moved {
 		// Новая версия успела поднять схему базы, прежняя бинарник с ней не работает: база возвращается из бэкапа до обновления.
-		if err := u.Restore(ctx, backupPath); err != nil {
+		out, err := u.Restore(ctx, backupPath)
+		if out != "" {
+			fmt.Fprintln(u.Out, out)
+		}
+		if err != nil {
 			return fmt.Errorf("новая версия не поднялась (%v), прежний бинарник вернул, но схема базы уже новее его, "+
 				"а восстановить базу не вышло: %v; остановите службу и выполните: worker restore %s", cause, err, backupPath)
 		}
 		fmt.Fprintf(u.Out, "Схема базы успела измениться: база восстановлена из бэкапа %s.\n", backupPath)
+		fmt.Fprintln(u.Out, "Внимание: записи за время работы новой версии (оплаты, новые абоненты, покупки) в восстановленной базе "+
+			"отсутствуют. База новой версии лежит рядом, путь выше. Сверьте оплаты в кассах и в ней, прежде чем её удалять.")
 	}
 	if err := u.start(ctx); err != nil {
 		return fmt.Errorf("новая версия не поднялась (%v), прежнюю вернул, но и она не отвечает: %v; "+

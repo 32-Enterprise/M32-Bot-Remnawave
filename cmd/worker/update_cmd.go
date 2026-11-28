@@ -45,7 +45,9 @@ func updateCommand(env Env, args []string, out io.Writer) error {
 		Restart:       restartService,
 		SchemaVersion: func() (int, error) { return store.UserVersion(env.DBPath) },
 		Stop:          stopService,
-		Restore:       func(ctx context.Context, path string) error { return ownerRestore(ctx, exe, env.DBPath, path) },
+		Restore: func(ctx context.Context, path string) (string, error) {
+			return ownerRestore(ctx, exe, env.DBPath, path)
+		},
 		Health: func(ctx context.Context) error {
 			return waitHealthy(ctx, healthURL(env.HTTPAddr), healthTimeout, time.Second)
 		},
@@ -71,17 +73,20 @@ func ownerBackup(ctx context.Context, exe, dbPath string) (string, error) {
 }
 
 // ownerRestore запускает `<бинарник> restore <файл>` от пользователя, которому принадлежит база.
-func ownerRestore(ctx context.Context, exe, dbPath, backupPath string) error {
+// Отдаёт вывод команды: в нём путь, куда отложена прежняя база.
+func ownerRestore(ctx context.Context, exe, dbPath, backupPath string) (string, error) {
 	attr, err := asOwner(dbPath)
 	if err != nil {
-		return err
+		return "", err
 	}
 	cmd := exec.CommandContext(ctx, exe, "restore", backupPath)
 	cmd.SysProcAttr = attr
-	if b, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(b)))
+	b, err := cmd.CombinedOutput()
+	out := strings.TrimSpace(string(b))
+	if err != nil {
+		return out, fmt.Errorf("%w: %s", err, out)
 	}
-	return nil
+	return out, nil
 }
 
 func stopService(ctx context.Context) error {
