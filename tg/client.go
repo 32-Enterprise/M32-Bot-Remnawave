@@ -23,15 +23,25 @@ const (
 
 // Client это клиент Bot API. Создавать как &Client{Token: ...}, не копировать.
 type Client struct {
-	Token   string
-	BaseURL string       // по умолчанию https://api.telegram.org
-	HTTP    *http.Client // по умолчанию с таймаутом 75 секунд
+	Token string
+	// TokenFunc, если задан, отдаёт текущий токен при каждом запросе: смена токена действует без перезапуска.
+	TokenFunc func() string
+	BaseURL   string       // по умолчанию https://api.telegram.org
+	HTTP      *http.Client // по умолчанию с таймаутом 75 секунд
 	// Now и Sleep подменяются в тестах. Sleep должен вернуть ошибку, если ctx закончился.
 	Now   func() time.Time
 	Sleep func(ctx context.Context, d time.Duration) error
 
 	mu   sync.Mutex
 	sent []time.Time // моменты последних отправок для лимитера
+}
+
+// token это токен для запроса: из TokenFunc, если он задан, иначе Token.
+func (c *Client) token() string {
+	if c.TokenFunc != nil {
+		return c.TokenFunc()
+	}
+	return c.Token
 }
 
 // Error это ошибка, которую вернул Telegram.
@@ -155,7 +165,7 @@ func (c *Client) once(ctx context.Context, method string, params, out any) error
 	if base == "" {
 		base = defaultBaseURL
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/bot"+c.Token+"/"+method, body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/bot"+c.token()+"/"+method, body)
 	if err != nil {
 		return c.cleanErr(method, err)
 	}
@@ -203,8 +213,8 @@ func (c *Client) cleanErr(method string, err error) error {
 		err = ue.Err
 	}
 	msg := err.Error()
-	if c.Token != "" {
-		msg = strings.ReplaceAll(msg, c.Token, "***")
+	if tok := c.token(); tok != "" {
+		msg = strings.ReplaceAll(msg, tok, "***")
 	}
 	return errors.New("tg " + method + ": " + msg)
 }

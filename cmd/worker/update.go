@@ -55,6 +55,11 @@ type updater struct {
 	CheckDir func(dir string) error
 	// Health ждёт, пока служба ответит на /healthz. Нет (nil): проверки нет.
 	Health func(ctx context.Context) error
+	// SchemaVersion отдаёт версию схемы базы. Stop останавливает службу, Restore восстанавливает базу из бэкапа.
+	// Нужны для отката: новая версия могла поднять схему базы, а прежняя бинарник её не откроет. Нет (nil): откат только бинарника.
+	SchemaVersion func() (int, error)
+	Stop          func(ctx context.Context) error
+	Restore       func(ctx context.Context, backupPath string) (string, error)
 }
 
 // Run обновляет до версии tag ("" значит последняя). Порядок: подпись списка сумм, скачивание и сумма бинарника,
@@ -132,12 +137,12 @@ func (u *updater) Run(ctx context.Context, tag string) error {
 		return fmt.Errorf("бэкап не сделан, обновление остановлено: %w", err)
 	}
 	fmt.Fprintf(u.Out, "Бэкап готов: %s\n", backupPath)
-	return u.swap(ctx, newPath)
+	return u.swap(ctx, newPath, backupPath)
 }
 
 // swap кладёт новый бинарник на место прежнего: прежний копируется рядом, новый встаёт переименованием.
 // Потом служба перезапускается и проверяется. Не поднялась: возвращается прежний бинарник.
-func (u *updater) swap(ctx context.Context, newPath string) error {
+func (u *updater) swap(ctx context.Context, newPath, backupPath string) error {
 	if u.Guard != nil {
 		defer u.Guard()()
 	}
@@ -146,11 +151,12 @@ func (u *updater) swap(ctx context.Context, newPath string) error {
 		return fmt.Errorf("копия прежнего бинарника не сделана, ничего не заменено: %w", err)
 	}
 	defer os.Remove(oldPath)
+	before := u.schema()
 	if err := os.Rename(newPath, u.BinPath); err != nil {
 		return fmt.Errorf("бинарник не заменён: %w", err)
 	}
 	if err := u.start(ctx); err != nil {
-		return u.rollback(ctx, oldPath, err)
+		return u.rollback(ctx, oldPath, backupPath, before, err)
 	}
 	fmt.Fprintln(u.Out, "Обновлено, служба отвечает.")
 	return nil
@@ -169,18 +175,50 @@ func (u *updater) start(ctx context.Context) error {
 
 // rollback возвращает прежний бинарник и перезапускает службу. Контекст не отменяется, а сигналы на это время
 // перехвачены через Guard, поэтому откат идёт до конца, даже если владелец нажал Ctrl+C или оборвался ssh.
-func (u *updater) rollback(ctx context.Context, oldPath string, cause error) error {
+func (u *updater) rollback(ctx context.Context, oldPath, backupPath string, before int, cause error) error {
 	ctx = context.WithoutCancel(ctx)
 	fmt.Fprintf(u.Out, "Новая версия не поднялась: %v\nВозвращаю прежнюю.\n", cause)
+	moved := before > 0 && u.Restore != nil && backupPath != "" && u.schema() > before
+	if moved && u.Stop != nil {
+		if err := u.Stop(ctx); err != nil {
+			fmt.Fprintf(u.Out, "Служба не остановилась: %v\n", err)
+		}
+	}
 	if err := os.Rename(oldPath, u.BinPath); err != nil {
 		return fmt.Errorf("новая версия не поднялась (%v), а прежний бинарник вернуть не удалось: %w; "+
 			"копия лежит в %s", cause, err, oldPath)
+	}
+	if moved {
+		// Новая версия успела поднять схему базы, прежняя бинарник с ней не работает: база возвращается из бэкапа до обновления.
+		out, err := u.Restore(ctx, backupPath)
+		if out != "" {
+			fmt.Fprintln(u.Out, out)
+		}
+		if err != nil {
+			return fmt.Errorf("новая версия не поднялась (%v), прежний бинарник вернул, но схема базы уже новее его, "+
+				"а восстановить базу не вышло: %v; остановите службу и выполните: worker restore %s", cause, err, backupPath)
+		}
+		fmt.Fprintf(u.Out, "Схема базы успела измениться: база восстановлена из бэкапа %s.\n", backupPath)
+		fmt.Fprintln(u.Out, "Внимание: записи за время работы новой версии (оплаты, новые абоненты, покупки) в восстановленной базе "+
+			"отсутствуют. База новой версии лежит рядом, путь выше. Сверьте оплаты в кассах и в ней, прежде чем её удалять.")
 	}
 	if err := u.start(ctx); err != nil {
 		return fmt.Errorf("новая версия не поднялась (%v), прежнюю вернул, но и она не отвечает: %v; "+
 			"смотрите: journalctl -u %s -n 50", cause, err, serviceName)
 	}
 	return fmt.Errorf("новая версия не поднялась (%v); прежняя версия возвращена и отвечает", cause)
+}
+
+// schema отдаёт версию схемы базы, 0 если её не узнать или проверка не подключена.
+func (u *updater) schema() int {
+	if u.SchemaVersion == nil {
+		return 0
+	}
+	v, err := u.SchemaVersion()
+	if err != nil {
+		return 0
+	}
+	return v
 }
 
 // latestTag узнаёт тег последнего релиза по перенаправлению /latest. Дальше всё скачивается по этому тегу,

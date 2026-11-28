@@ -376,7 +376,7 @@ func TestGraceShortRenewalCountsFromNow(t *testing.T) {
 		e.cfg.Set("grace.days", "10")
 		sub := e.boughtLimited(t)
 		short, err := e.c.SaveTariff(ctx, owner, core.Tariff{Name: "Три дня", Active: true, Devices: 3, TrafficBytes: 100 << 30,
-			Squads: []string{"sq-main"}, Periods: []core.Period{{Days: 3, Price: 10}}})
+			Squads: []string{"sq-main"}, Periods: []core.Period{{Days: 3, Price: 100}}})
 		if err != nil {
 			t.Fatal(err)
 		}

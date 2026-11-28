@@ -1,9 +1,11 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/bini69-oi/worker/settings"
 	"slices"
 	"time"
@@ -22,6 +24,8 @@ type TelegramAPI interface {
 	CheckToken(ctx context.Context, token string) error
 	// SetWebhook ставит вебхук на новый токен.
 	SetWebhook(ctx context.Context, token string) error
+	// TokenChanged зовётся после сохранения нового токена: снять вебхук у старого бота, перезапустить опрос, узнать имя.
+	TokenChanged(ctx context.Context, token string)
 }
 
 type secretPayload struct {
@@ -174,14 +178,36 @@ func (c *Core) RequestAction(ctx context.Context, actorTg int64, kind string, pa
 	if err != nil {
 		return 0, err
 	}
-	data, err := json.Marshal(payload)
+	data, err := marshalPlain(payload)
 	if err != nil {
 		return 0, err
 	}
-	if len([]rune(string(data))) > maxDetails {
-		return 0, ErrTooLong
+	details := string(data)
+	if len([]rune(details)) > maxDetails {
+		// Значение заявки хранится целиком, а в сообщении владельцу только начало и длина. Предел относится к сообщению.
+		tp, ok := payload.(textPayload)
+		if !ok {
+			return 0, ErrTooLong
+		}
+		r := []rune(tp.Value)
+		head := string(r[:min(len(r), maxTextPreview)])
+		details = fmt.Sprintf("%s %s: %s … (всего %d знаков)", tp.Key, tp.Lang, head, len(r))
 	}
-	return c.request(ctx, actorTg, kind, actionPayload{By: actorTg, Data: data}, map[string]string{"details": string(data)}, "")
+	return c.request(ctx, actorTg, kind, actionPayload{By: actorTg, Data: data}, map[string]string{"details": details}, "")
+}
+
+// maxTextPreview это сколько знаков правки текста видно в сообщении владельцу, если правка длинная.
+const maxTextPreview = 1500
+
+// marshalPlain пишет JSON без экранирования <, > и &: владелец видит текст так, как он будет у абонента.
+func marshalPlain(v any) ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(b.Bytes(), "\n"), nil
 }
 
 // runApproved выполняет опасное действие после «Да» владельца. Идёт после транзакции подтверждения:
@@ -232,6 +258,10 @@ func (c *Core) execute(ctx context.Context, cf Confirm, now time.Time) error {
 			return ErrConfirmGone
 		}
 		c.rememberSecret(value)
+		if p.Key == "yookassa.secret_key" {
+			// ЮKassa шлёт пару «магазин:ключ» в Basic: в журнал она попадает целиком, поэтому пара тоже в фильтре.
+			c.rememberSecret(c.cfg.String("yookassa.shop_id") + ":" + value)
+		}
 		return c.saveSecret(ctx, w, p.Key, value)
 	case "bot_token":
 		token, ok := c.secrets.take(cf.ID, now)
@@ -245,7 +275,11 @@ func (c *Core) execute(ctx context.Context, cf Confirm, now time.Time) error {
 			c.log.Error("вебхук на новый токен не поставлен", "err", err)
 			return ErrBadToken
 		}
-		return c.saveSecret(ctx, w, "bot.token", token)
+		if err := c.saveSecret(ctx, w, "bot.token", token); err != nil {
+			return err
+		}
+		c.telegram.TokenChanged(ctx, token)
+		return nil
 	case "add_admin", "remove_admin":
 		var p adminPayload
 		if err := json.Unmarshal(cf.Payload, &p); err != nil {

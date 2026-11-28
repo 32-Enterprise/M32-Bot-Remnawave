@@ -155,3 +155,11 @@ func TestCreateAndStatus(t *testing.T) {
 		t.Fatal("касса без Pending считается настроенной")
 	}
 }
+
+func FuzzVerify(f *testing.F) {
+	gatewaytest.FuzzVerify(f, func(t *testing.T) gatewaytest.Verifier {
+		b := &book{byKey: map[string]int64{}}
+		g := newGateway(b)
+		return recorder{g, b}
+	})
+}

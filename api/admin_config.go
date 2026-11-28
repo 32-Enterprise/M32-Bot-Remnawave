@@ -92,7 +92,8 @@ func (a *adminAPI) textSet(w http.ResponseWriter, r *http.Request, ad adminCtx) 
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	return nil, a.d.Core.SetText(r.Context(), ad.Admin.TgID, in.Key, in.Lang, in.Value)
+	res, err := a.d.Core.ChangeText(r.Context(), ad.Admin.TgID, in.Key, in.Lang, in.Value)
+	return AdminSettingResult{Pending: res.Pending, ConfirmID: res.ConfirmID}, err
 }
 
 func (a *adminAPI) textReset(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {

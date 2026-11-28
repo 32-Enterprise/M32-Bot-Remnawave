@@ -13,6 +13,7 @@ import (
 // register связывает действия кнопок с обработчиками. Короткие имена экономят 64 байта данных кнопки.
 func (b *Bot) register() {
 	b.acts["m"] = func(ctx context.Context, r *req, _ Data) error { return b.showMenu(ctx, r) }
+	b.acts["tos"] = b.onLegal
 	b.acts["help"] = func(ctx context.Context, r *req, _ Data) error { return b.showHelp(ctx, r) }
 	b.acts["sub"] = func(ctx context.Context, r *req, _ Data) error { return b.showSub(ctx, r) }
 	b.acts["ar"] = b.onAutoRenew
@@ -124,6 +125,11 @@ func date(t time.Time) string { return t.Format("02.01.2006") }
 func daysLeft(until, now time.Time) string {
 	d := until.Sub(now).Hours() / 24
 	return strconv.Itoa(int(math.Max(0, math.Ceil(d))))
+}
+
+// showPaySupport это ответ на /paysupport: как написать о платеже и возврате. Команду требует Telegram для приёма Stars.
+func (b *Bot) showPaySupport(ctx context.Context, r *req) error {
+	return b.show(ctx, r, Screen{Text: b.t(r, "paysupport.text", nil), Rows: [][]Button{b.back(r, "m")}})
 }
 
 // showHelp показывает команды и как написать в поддержку.

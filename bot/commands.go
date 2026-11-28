@@ -22,6 +22,8 @@ func (b *Bot) onCommand(ctx context.Context, r *req, cmd, arg string) error {
 		return b.showBalance(ctx, r)
 	case "help":
 		return b.showHelp(ctx, r)
+	case "paysupport":
+		return b.showPaySupport(ctx, r)
 	}
 	return b.showMenu(ctx, r)
 }
@@ -29,6 +31,14 @@ func (b *Bot) onCommand(ctx context.Context, r *req, cmd, arg string) error {
 // onStart это вход в бота, в том числе по ссылке. Реферальный код уже учтён при регистрации.
 func (b *Bot) onStart(ctx context.Context, r *req, arg string) error {
 	kind, val := startArg(arg)
+	// Первый вход и каждый вход, пока абонент не согласился с текущей версией условий. Ссылка с рефералом уже учтена
+	// при входе, ссылка с промокодом запоминается и применяется после согласия.
+	if (kind == "" || kind == "ref" || kind == "promo") && b.core.LegalNeeded(r.user) {
+		if kind == "promo" {
+			b.rememberAfterLegal(r.from.ID, val)
+		}
+		return b.showLegal(ctx, r)
+	}
 	switch kind {
 	case "promo":
 		if err := b.applyPromo(ctx, r, val); err != nil {

@@ -248,3 +248,11 @@ func TestRefund(t *testing.T) {
 		t.Fatalf("возврат без платежа: %v", err)
 	}
 }
+
+func FuzzVerify(f *testing.F) {
+	gatewaytest.FuzzVerify(f, func(t *testing.T) gatewaytest.Verifier {
+		f := newFakeAPI(t)
+		g := newGateway(f)
+		return g
+	})
+}

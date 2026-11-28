@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -44,22 +45,82 @@ func textErr(err error) error {
 		return ErrNotFound
 	case errors.Is(err, texts.ErrBadLang):
 		return ErrInvalid
-	case errors.Is(err, texts.ErrUnknownParam), errors.Is(err, texts.ErrEmptyText):
+	case errors.Is(err, texts.ErrUnknownParam), errors.Is(err, texts.ErrMissingParam), errors.Is(err, texts.ErrEmptyText):
 		return WithDetail(ErrBadText, err.Error())
 	}
 	return err
 }
 
-// SetText меняет текст бота для языка. Только владелец. Неизвестная подстановка, подпись кнопки длиннее 64 знаков
-// и сообщение длиннее 4096 не сохраняются.
+// ProtectedText говорит, что текст не меняется из админки вовсе: подтверждения и тревоги безопасности (входы, деньги,
+// сессии, отказы). Через них можно скрыть от владельца тревогу или подменить код входа. Умолчание действует всегда.
+func ProtectedText(key string) bool {
+	return strings.HasPrefix(key, "confirm.") || strings.HasPrefix(key, "admin.")
+}
+
+// TextResult это итог правки текста. Pending: правка ждёт «Да» владельца (ConfirmID), до него действует прежний текст.
+type TextResult struct {
+	Pending   bool
+	ConfirmID int64
+}
+
+type textPayload struct {
+	Key   string `json:"key"`
+	Lang  string `json:"lang"`
+	Value string `json:"value"`
+}
+
+// SetText меняет текст бота для языка, как ChangeText, но правку, которая ждёт «Да», отдаёт ошибкой ErrConfirmPending.
 func (c *Core) SetText(ctx context.Context, actorTg int64, key, lang, value string) error {
-	if c.texts == nil {
-		return ErrInternal
+	res, err := c.ChangeText(ctx, actorTg, key, lang, value)
+	if err == nil && res.Pending {
+		err = ErrConfirmPending
 	}
+	return err
+}
+
+// ChangeText меняет текст бота для языка. Только владелец. Неизвестная подстановка, подпись кнопки длиннее 64 знаков
+// и сообщение длиннее 4096 не сохраняются. Любая правка применяется после «Да» владельца в Telegram.
+func (c *Core) ChangeText(ctx context.Context, actorTg int64, key, lang, value string) (TextResult, error) {
+	if c.texts == nil {
+		return TextResult{}, ErrInternal
+	}
+	if _, err := c.Require(ctx, actorTg, PermOwner, "text.set"); err != nil {
+		return TextResult{}, err
+	}
+	if ProtectedText(key) {
+		return TextResult{}, WithDetail(ErrBadText, "этот текст не меняется из админки")
+	}
+	if err := c.checkText(key, lang, value); err != nil {
+		return TextResult{}, err
+	}
+	id, err := c.RequestAction(ctx, actorTg, "text_set", textPayload{Key: key, Lang: lang, Value: value})
+	return TextResult{Pending: err == nil, ConfirmID: id}, err
+}
+
+// checkText проверяет правку, ничего не записывая: длина, разметка, ключ и подстановки.
+func (c *Core) checkText(key, lang, value string) error {
 	if utf8.RuneCountInString(value) > textLimit(key) {
-		if _, err := c.Require(ctx, actorTg, PermOwner, "text.set"); err != nil {
+		return ErrTooLong
+	}
+	if sentAsHTML(key) && strings.TrimSpace(value) != "" {
+		if err := CheckMarkup(value); err != nil {
 			return err
 		}
+	}
+	return textErr(c.texts.Check(key, lang, value))
+}
+
+// onTextApproved применяет правку текста после «Да» владельца.
+func (c *Core) onTextApproved(ctx context.Context, payload []byte) error {
+	var p textPayload
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return err
+	}
+	return c.setText(ctx, c.owner, p.Key, p.Lang, p.Value)
+}
+
+func (c *Core) setText(ctx context.Context, actorTg int64, key, lang, value string) error {
+	if utf8.RuneCountInString(value) > textLimit(key) {
 		return ErrTooLong
 	}
 	return c.ownerAction(ctx, actorTg, "text.set", func(tx Tx, now time.Time, res *ownerResult) error {

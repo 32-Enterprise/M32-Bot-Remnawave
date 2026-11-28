@@ -47,6 +47,17 @@ type LoginStep struct {
 type LoginInfo struct {
 	IP    string
 	Agent string
+	// Key это ключ пределов попыток: для IPv6 вся сеть /64, чтобы перебором адресов из неё предел не обойти.
+	// Пусто: ключом служит сам IP.
+	Key string
+}
+
+// limitKey это ключ пределов попыток входа с этого адреса.
+func (i LoginInfo) limitKey() string {
+	if i.Key != "" {
+		return i.Key
+	}
+	return i.IP
 }
 
 // Session это сессия админки. В базе хранится только SHA-256 токена, сам токен знает лишь браузер.
@@ -63,6 +74,7 @@ type Session struct {
 
 type loginPayload struct {
 	IP        string `json:"ip"`
+	Key       string `json:"key,omitempty"`
 	Agent     string `json:"agent"`
 	NonceHash string `json:"nonce_hash"`
 	Code      string `json:"code"`
@@ -103,7 +115,7 @@ func cleanInfo(in LoginInfo) LoginInfo {
 		}, s))
 		return string(r[:min(len(r), n)])
 	}
-	return LoginInfo{IP: clean(in.IP, 64), Agent: clean(in.Agent, 200)}
+	return LoginInfo{IP: clean(in.IP, 64), Agent: clean(in.Agent, 200), Key: clean(in.Key, 70)}
 }
 
 // dummyHash нужен, чтобы вход незнакомого админа считал хэш так же долго, как знакомого,
@@ -127,7 +139,7 @@ func (c *Core) LoginStart(ctx context.Context, tgID int64, password string, info
 		return LoginStep{}, ErrInvalid // без адреса все входы делили бы один счётчик и блокировали друг друга
 	}
 	now := c.clock.Now()
-	keys := []string{"login:" + itoa(tgID) + "@" + info.IP, "loginip:" + info.IP}
+	keys := []string{"login:" + itoa(tgID) + "@" + info.limitKey(), "loginip:" + info.limitKey()}
 	var a Admin
 	known, alarm, spread := false, false, false
 	err := c.tx(ctx, func(tx Tx) error {
@@ -201,7 +213,7 @@ func (c *Core) LoginStart(ctx context.Context, tgID int64, password string, info
 				return err
 			}
 		}
-		body, _ := json.Marshal(loginPayload{IP: info.IP, Agent: info.Agent, NonceHash: hex.EncodeToString(sha(step.Nonce)), Code: code})
+		body, _ := json.Marshal(loginPayload{IP: info.IP, Key: info.Key, Agent: info.Agent, NonceHash: hex.EncodeToString(sha(step.Nonce)), Code: code})
 		cf, err := c.newConfirm(tx, tgID, "login", body,
 			map[string]string{"ip": info.IP, "agent": info.Agent, "codes": strings.Join(options, ",")}, now)
 		step.ConfirmID = cf.ID

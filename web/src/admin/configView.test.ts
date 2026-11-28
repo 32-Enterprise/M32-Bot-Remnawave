@@ -32,7 +32,7 @@ describe('настройки бота на эталонах API', () => {
 
   it('текст: подстановки и правка рядом с умолчанием', () => {
     const t = textView(golden<AdminTextList>('admin_texts').items[0]!)
-    expect(t.key).toBe('buy.success')
+    expect(t.key).toBe('trial.done')
     expect(t.params).toEqual(['{days}'])
     expect(t.changedRu).toBe(true)
     expect(t.changedEn).toBe(false)

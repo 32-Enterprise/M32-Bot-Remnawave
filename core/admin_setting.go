@@ -126,6 +126,12 @@ func settingDef(key string) (settings.Def, bool) {
 // applySetting пишет настройку в транзакцию и отдаёт, что писать в журнал: прежнее и новое значение. Значение
 // секрета в журнал не попадает.
 func (c *Core) applySetting(tx Tx, cfg ConfigAdmin, p settingPayload, now time.Time, res *ownerResult) error {
+	if p.Key == "yookassa.shop_id" && !p.Reset {
+		// Сменился магазин: пара «магазин:ключ» для Basic меняется, новую тоже вычищаем из журнала.
+		if sec, ok := c.cfg.(interface{ Secret(string) string }); ok {
+			c.rememberSecret(p.Value + ":" + sec.Secret("yookassa.secret_key"))
+		}
+	}
 	def, _ := settingDef(p.Key)
 	old, _ := cfg.Current(p.Key)
 	var ch settings.Change

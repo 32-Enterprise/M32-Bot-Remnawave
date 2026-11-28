@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/bini69-oi/worker/install"
+	"github.com/bini69-oi/worker/store"
 )
 
 // serviceName это имя службы systemd, которую ставит install.sh.
@@ -40,8 +41,13 @@ func updateCommand(env Env, args []string, out io.Writer) error {
 	u := &updater{
 		BaseURL: releasesURL, Client: &http.Client{Timeout: 5 * time.Minute}, PubKey: install.ReleasePub,
 		Arch: runtime.GOARCH, BinPath: exe, Out: out, Current: version, AllowDowngrade: allowDowngrade, Guard: guardSignals, CheckDir: checkBinDir,
-		Backup:  func(ctx context.Context) (string, error) { return ownerBackup(ctx, exe, env.DBPath) },
-		Restart: restartService,
+		Backup:        func(ctx context.Context) (string, error) { return ownerBackup(ctx, exe, env.DBPath) },
+		Restart:       restartService,
+		SchemaVersion: func() (int, error) { return store.UserVersion(env.DBPath) },
+		Stop:          stopService,
+		Restore: func(ctx context.Context, path string) (string, error) {
+			return ownerRestore(ctx, exe, env.DBPath, path)
+		},
 		Health: func(ctx context.Context) error {
 			return waitHealthy(ctx, healthURL(env.HTTPAddr), healthTimeout, time.Second)
 		},
@@ -64,6 +70,30 @@ func ownerBackup(ctx context.Context, exe, dbPath string) (string, error) {
 		return "", fmt.Errorf("%w: %s", err, strings.TrimSpace(string(b)))
 	}
 	return strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(string(b)), "Бэкап готов:")), nil
+}
+
+// ownerRestore запускает `<бинарник> restore <файл>` от пользователя, которому принадлежит база.
+// Отдаёт вывод команды: в нём путь, куда отложена прежняя база.
+func ownerRestore(ctx context.Context, exe, dbPath, backupPath string) (string, error) {
+	attr, err := asOwner(dbPath)
+	if err != nil {
+		return "", err
+	}
+	cmd := exec.CommandContext(ctx, exe, "restore", backupPath)
+	cmd.SysProcAttr = attr
+	b, err := cmd.CombinedOutput()
+	out := strings.TrimSpace(string(b))
+	if err != nil {
+		return out, fmt.Errorf("%w: %s", err, out)
+	}
+	return out, nil
+}
+
+func stopService(ctx context.Context) error {
+	if b, err := exec.CommandContext(ctx, "systemctl", "stop", serviceName).CombinedOutput(); err != nil {
+		return fmt.Errorf("systemctl stop %s: %w: %s", serviceName, err, strings.TrimSpace(string(b)))
+	}
+	return nil
 }
 
 func restartService(ctx context.Context) error {

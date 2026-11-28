@@ -18,6 +18,7 @@ const RefreshEvery = 3 * time.Second
 var (
 	ErrUnknownKey   = errors.New("текста с таким ключом нет")
 	ErrUnknownParam = errors.New("в тексте есть неизвестная подстановка")
+	ErrMissingParam = errors.New("в тексте нет обязательной подстановки")
 	ErrEmptyText    = errors.New("текст не может быть пустым")
 	ErrBadLang      = errors.New("язык нужен в виде кода, например ru или en")
 	langRe          = regexp.MustCompile(`^[a-z]{2,3}(-[a-z0-9]{2,8})?$`)
@@ -148,6 +149,16 @@ func checkParams(def Def, value string) error {
 	for _, m := range placeholderRe.FindAllStringSubmatch(value, -1) {
 		if !allowed[m[1]] {
 			return fmt.Errorf("%w {%s}; допустимые для %s: %s", ErrUnknownParam, m[1], def.Key, listParams(def))
+		}
+	}
+	have := map[string]bool{}
+	for _, m := range placeholderRe.FindAllStringSubmatch(value, -1) {
+		have[m[1]] = true
+	}
+	// Обязательны подстановки, которые есть в тексте по умолчанию: без них пропадут реквизиты, суммы и коды.
+	for _, p := range def.Params {
+		if strings.Contains(def.Default, "{"+p+"}") && !have[p] {
+			return fmt.Errorf("%w {%s}; нужны все подстановки %s: %s", ErrMissingParam, p, def.Key, listParams(def))
 		}
 	}
 	return nil

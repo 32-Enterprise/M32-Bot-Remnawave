@@ -21,11 +21,11 @@ func TestOwnerChangesAreAtomic(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	c := core.New(core.Deps{Store: brokenTx{e.st}, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner, Texts: e.tx})
-	before := e.tx.Raw("buy.success", "ru")
-	if err := c.SetText(ctx, owner, "buy.success", "ru", "ПОДМЕНА {days}"); err == nil {
+	before := e.tx.Raw("trial.done", "ru")
+	if err := setText(ctx, c, owner, "trial.done", "ru", "ПОДМЕНА {days}"); err == nil {
 		t.Error("сбой базы не дошёл до вызывающего")
 	}
-	if e.tx.Raw("buy.success", "ru") != before {
+	if e.tx.Raw("trial.done", "ru") != before {
 		t.Error("текст изменился без записи в базе и журнал")
 	}
 	if _, err := c.SetSetting(ctx, owner, "trial.days", "9"); err == nil || e.cfg.Int("trial.days") != 3 {
@@ -40,10 +40,10 @@ func TestOwnerChangesAreAtomic(t *testing.T) {
 func TestOwnerChangesWrittenWithAudit(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
-	if err := e.c.SetText(ctx, owner, "buy.success", "ru", "Готово {days}"); err != nil {
+	if err := setText(ctx, e.c, owner, "trial.done", "ru", "Готово {days}"); err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := e.st.StoredText("buy.success", "ru"); !ok || v != "Готово {days}" {
+	if v, ok := e.st.StoredText("trial.done", "ru"); !ok || v != "Готово {days}" {
 		t.Errorf("текст в базе: %q %v", v, ok)
 	}
 	if _, err := e.c.SetSetting(ctx, owner, "trial.days", "9"); err != nil {
@@ -58,10 +58,10 @@ func TestOwnerChangesWrittenWithAudit(t *testing.T) {
 	if _, ok := e.st.StoredSetting("trial.days"); ok {
 		t.Error("после сброса строка осталась")
 	}
-	if err := e.c.ResetText(ctx, owner, "buy.success", "ru"); err != nil {
+	if err := e.c.ResetText(ctx, owner, "trial.done", "ru"); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := e.st.StoredText("buy.success", "ru"); ok {
+	if _, ok := e.st.StoredText("trial.done", "ru"); ok {
 		t.Error("после сброса правка текста осталась")
 	}
 	if err := e.c.SetMaintenance(ctx, owner, true, "Работы <b>до 15:00</b>"); err != nil {

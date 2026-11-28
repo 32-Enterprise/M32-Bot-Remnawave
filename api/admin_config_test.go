@@ -12,19 +12,27 @@ import (
 
 func TestAdminTextsGolden(t *testing.T) {
 	e := newAdminEnv(t)
-	rec := e.post(e.owner, "/api/admin/texts/set", `{"key":"buy.success","lang":"ru","value":"Готово, ещё {days} дн."}`)
+	rec := e.post(e.owner, "/api/admin/texts/set", `{"key":"trial.done","lang":"ru","value":"Готово, ещё {days} дн."}`)
 	if rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	rec = e.get(e.owner, "/api/admin/texts?q=buy.success")
+	var res AdminSettingResult
+	decode(t, rec, &res)
+	if !res.Pending || res.ConfirmID == 0 {
+		t.Fatalf("правка без «Да»: %+v", res)
+	}
+	if err := e.c.AnswerConfirm(t.Context(), res.ConfirmID, adminOwner, true); err != nil {
+		t.Fatal(err)
+	}
+	rec = e.get(e.owner, "/api/admin/texts?q=trial.done")
 	golden(t, "admin_texts", rec.Body.Bytes())
 	// Опечатка в подстановке: 400, в ответе список допустимых.
-	rec = e.post(e.owner, "/api/admin/texts/set", `{"key":"buy.success","lang":"ru","value":"ещё {dayz}"}`)
+	rec = e.post(e.owner, "/api/admin/texts/set", `{"key":"trial.done","lang":"ru","value":"ещё {dayz}"}`)
 	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "{days}") || errCode(t, rec) != core.ErrBadText.Code {
 		t.Errorf("опечатка: %d %s", rec.Code, rec.Body)
 	}
-	rec = e.post(e.owner, "/api/admin/texts/reset", `{"key":"buy.success","lang":"ru"}`)
-	if rec.Code != 200 || !strings.Contains(e.get(e.owner, "/api/admin/texts?q=buy.success").Body.String(), `"changed_ru":false`) {
+	rec = e.post(e.owner, "/api/admin/texts/reset", `{"key":"trial.done","lang":"ru"}`)
+	if rec.Code != 200 || !strings.Contains(e.get(e.owner, "/api/admin/texts?q=trial.done").Body.String(), `"changed_ru":false`) {
 		t.Errorf("сброс: %d %s", rec.Code, rec.Body)
 	}
 }
@@ -139,5 +147,17 @@ func TestAdminAppIcon(t *testing.T) {
 	decode(t, e.get(e.owner, "/api/admin/app-icon"), &st)
 	if st.Custom {
 		t.Fatalf("после сброса: %+v", st)
+	}
+}
+
+// Текст шага оплаты ждёт «Да» владельца: ответ несёт pending, текст остаётся прежним.
+func TestAdminPaymentTextPending(t *testing.T) {
+	e := newAdminEnv(t)
+	rec := e.post(e.owner, "/api/admin/texts/set", `{"key":"topup.manual","lang":"ru","value":"Переведите {amount}: {details}"}`)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"pending":true`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if got := e.get(e.owner, "/api/admin/texts?q=topup.manual").Body.String(); !strings.Contains(got, `"changed_ru":false`) {
+		t.Fatalf("текст изменился до «Да»: %s", got)
 	}
 }

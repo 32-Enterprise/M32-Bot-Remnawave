@@ -3,6 +3,8 @@ package apps
 import (
 	"context"
 	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"errors"
 	"html"
 	"net/http"
@@ -63,8 +65,16 @@ func Handler(subs Subs, key []byte, now func() time.Time, text func(key string) 
 func page(w http.ResponseWriter, status int, msg string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	w.Header().Set("Content-Security-Policy", pageCSP)
 	w.WriteHeader(status)
 	_, _ = w.Write([]byte(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">` +
-		`<p style="font:18px system-ui;margin:2em">` + html.EscapeString(msg) + `</p>`))
+		`<style>` + pageStyle + `</style><p>` + html.EscapeString(msg) + `</p>`))
 }
+
+// pageStyle это стиль страницы. Политика страницы разрешает только его, по хэшу.
+const pageStyle = `p{font:18px system-ui;margin:2em}`
+
+var pageCSP = func() string {
+	sum := sha256.Sum256([]byte(pageStyle))
+	return "default-src 'none'; style-src 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
+}()

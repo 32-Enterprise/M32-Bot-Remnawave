@@ -128,3 +128,17 @@ func TestAdminLoginPollNotInURL(t *testing.T) {
 		t.Errorf("опрос по адресу с ключом: %d", rec.Code)
 	}
 }
+
+// Предел попыток входа считает IPv6 по сети /64, а в сообщении админу остаётся настоящий адрес.
+func TestClientInfoKeyIPv6(t *testing.T) {
+	r, _ := http.NewRequest("POST", "/api/admin/login", nil)
+	r.RemoteAddr = "[2001:db8:1:2:aaaa:bbbb:cccc:dddd]:4000"
+	got := clientInfo(r)
+	if got.IP != "2001:db8:1:2:aaaa:bbbb:cccc:dddd" || got.Key != "2001:db8:1:2::/64" {
+		t.Fatalf("%+v", got)
+	}
+	r.RemoteAddr = "203.0.113.7:4000"
+	if got := clientInfo(r); got.IP != "203.0.113.7" || got.Key != "203.0.113.7" {
+		t.Fatalf("%+v", got)
+	}
+}

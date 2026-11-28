@@ -148,6 +148,9 @@ func (b *Bot) answer(ctx context.Context, r *req, text string) error {
 func (b *Bot) fail(ctx context.Context, r *req, err error) error {
 	var ce *core.Error
 	text := b.t(r, "bot.error", nil)
+	if errors.Is(err, core.ErrLegalRequired) {
+		return b.showLegal(ctx, r)
+	}
 	if errors.As(err, &ce) {
 		text = b.t(r, ce.Key, nil) + " (" + ce.Code + ")"
 	} else {

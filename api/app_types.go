@@ -57,6 +57,21 @@ type MeResponse struct {
 	TopupPresets   []int64       `json:"topup_presets"` // готовые суммы пополнения, копейки
 	Addons         AddonsView    `json:"addons"`
 	BotLink        string        `json:"bot_link"` // чат бота: поддержка и вход
+	// Legal есть, только если заданы ссылки на оферту или политику.
+	Legal *LegalView `json:"legal,omitempty"`
+}
+
+// LegalView это условия, с которыми абонент соглашается. Accepted: согласился с текущей версией.
+type LegalView struct {
+	OfferURL   string `json:"offer_url"`
+	PrivacyURL string `json:"privacy_url"`
+	Version    string `json:"version"`
+	Accepted   bool   `json:"accepted"`
+}
+
+// LegalAcceptRequest это согласие с версией условий, которую абонент видел на экране.
+type LegalAcceptRequest struct {
+	Version string `json:"version"`
 }
 
 // GatewayView это касса для абонента.

@@ -3,6 +3,8 @@ package settings
 import (
 	"errors"
 	"net/netip"
+	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
@@ -16,6 +18,10 @@ func init() {
 	SetCheck("grace.traffic_gb", intRange("в гигабайтах, от 1 до 1000: 0 в панели значил бы «без лимита»", 1, 1000))
 	SetCheck("grace.text", maxRunes(500))
 	SetCheck("app.name", checkAppName)
+	SetCheck("http.trusted_proxies", checkAllowIPs)
+	SetCheck("legal.offer_url", checkHTTPSLink)
+	SetCheck("legal.privacy_url", checkHTTPSLink)
+	SetCheck("legal.version", checkLegalVersion)
 }
 
 const (
@@ -99,6 +105,30 @@ func checkAppName(v string) error {
 	v = strings.TrimSpace(v)
 	if v == "" || utf8.RuneCountInString(v) > 45 || strings.IndexFunc(v, unicode.IsControl) >= 0 {
 		return errors.New("название от 1 до 45 знаков без переводов строки")
+	}
+	return nil
+}
+
+const maxLinkLen = 500
+
+// checkHTTPSLink проверяет ссылку на документ: пусто или адрес https без пробелов.
+func checkHTTPSLink(v string) error {
+	if v == "" {
+		return nil
+	}
+	u, err := url.Parse(v)
+	if err != nil || u.Scheme != "https" || u.Host == "" || len(v) > maxLinkLen || strings.ContainsAny(v, " \t\r\n<>\"") {
+		return errors.New("нужна ссылка вида https://example.com/offer")
+	}
+	return nil
+}
+
+var legalVersionRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
+
+// checkLegalVersion проверяет версию документов: короткая метка из букв, цифр, точки, дефиса и подчёркивания.
+func checkLegalVersion(v string) error {
+	if !legalVersionRe.MatchString(v) {
+		return errors.New("версия: до 32 символов, буквы, цифры, дефис и подчёркивание, пример 2026-12")
 	}
 	return nil
 }

@@ -136,6 +136,9 @@ func (c *Core) RefundStars(ctx context.Context, adminID, paymentID int64) error 
 		if err := c.undoPayment(tx, p, now); err != nil {
 			return err
 		}
+		if err := c.ownerWeb(ctx, tx, Admin{TgID: adminID, Owner: true}, "payment.refund", "платёж "+itoa(p.ID)+", "+itoa(p.Amount), now); err != nil {
+			return err
+		}
 		return c.audit(ctx, tx, adminID, "payment.refund", itoa(p.ID), map[string]string{"amount": itoa(p.Amount)}, now)
 	})
 	if err != nil {

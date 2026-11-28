@@ -13,6 +13,12 @@ func Allowed(list, ip string) bool {
 	if strings.TrimSpace(list) == "" {
 		return true
 	}
+	return Listed(list, ip)
+}
+
+// Listed говорит, входит ли адрес в список (IP и сети через запятую). Пустой список не содержит никого,
+// неразобранный адрес или запись тоже не совпадают.
+func Listed(list, ip string) bool {
 	addr, err := netip.ParseAddr(Host(ip))
 	if err != nil {
 		return false

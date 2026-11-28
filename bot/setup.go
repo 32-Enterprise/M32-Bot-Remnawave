@@ -17,6 +17,7 @@ func (b *Bot) Setup(ctx context.Context) error {
 			{Command: "sub", Description: b.t(r, "cmd.sub", nil)},
 			{Command: "balance", Description: b.t(r, "cmd.balance", nil)},
 			{Command: "help", Description: b.t(r, "cmd.help", nil)},
+			{Command: "paysupport", Description: b.t(r, "cmd.paysupport", nil)},
 		}
 		code := lang
 		if lang == b.lang("") {

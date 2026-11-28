@@ -1,0 +1,72 @@
+package bot
+
+import (
+	"context"
+	"errors"
+
+	"github.com/bini69-oi/worker/core"
+)
+
+// showLegal просит согласиться с офертой и политикой текущей версии. Помощь и вопрос о платеже доступны и без согласия.
+func (b *Bot) showLegal(ctx context.Context, r *req) error {
+	t, on := b.core.LegalTerms()
+	if !on {
+		return b.showMenu(ctx, r)
+	}
+	var rows [][]Button
+	if t.OfferURL != "" {
+		rows = append(rows, []Button{{Text: b.t(r, "btn.legal_offer", nil), URL: t.OfferURL}})
+	}
+	if t.PrivacyURL != "" {
+		rows = append(rows, []Button{{Text: b.t(r, "btn.legal_privacy", nil), URL: t.PrivacyURL}})
+	}
+	rows = append(rows, []Button{b.btn(r, "btn.legal_accept", data("tos", t.Version))}, []Button{b.btn(r, "btn.support", "help")})
+	_ = b.answer(ctx, r, "")
+	return b.show(ctx, r, Screen{Text: b.t(r, "legal.ask", nil), Rows: rows})
+}
+
+// onLegal принимает согласие. Версия в кнопке та, что абонент видел: если условия сменились за это время,
+// согласие не записывается и экран показывается заново с новой версией.
+func (b *Bot) onLegal(ctx context.Context, r *req, d Data) error {
+	if len(d.Args) != 1 {
+		return b.showLegal(ctx, r)
+	}
+	err := b.core.AcceptLegal(ctx, r.user.ID, d.Args[0])
+	if errors.Is(err, core.ErrInvalid) {
+		return b.showLegal(ctx, r)
+	}
+	if err != nil {
+		return err
+	}
+	r.user.LegalVersion = d.Args[0]
+	if code := b.takeAfterLegal(r.from.ID); code != "" {
+		if err := b.applyPromo(ctx, r, code); err != nil {
+			_ = b.fail(ctx, r, err)
+			return b.showMenu(ctx, r)
+		}
+		return nil
+	}
+	return b.showMenu(ctx, r)
+}
+
+// maxAfterLegal это предел памяти для начатого до согласия: промокод из ссылки.
+const maxAfterLegal = 1000
+
+// rememberAfterLegal запоминает промокод из ссылки, пока абонент не согласился.
+func (b *Bot) rememberAfterLegal(tgID int64, code string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.afterLegal == nil || len(b.afterLegal) >= maxAfterLegal {
+		b.afterLegal = map[int64]string{}
+	}
+	b.afterLegal[tgID] = code
+}
+
+// takeAfterLegal отдаёт запомненный промокод и забывает его.
+func (b *Bot) takeAfterLegal(tgID int64) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	code := b.afterLegal[tgID]
+	delete(b.afterLegal, tgID)
+	return code
+}

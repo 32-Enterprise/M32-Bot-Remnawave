@@ -58,7 +58,7 @@ export function formToTariff(f: TariffForm): { ok: AdminTariff } | { error: stri
   for (const p of f.periods) {
     const days = int(p.days)
     const price = parseRub(p.price)
-    if (days === null || days <= 0 || price === null || price < 0) return { error: 'Срок: дни целым числом и цена в рублях' }
+    if (days === null || days <= 0 || price === null || price < 100) return { error: 'Срок: дни целым числом и цена в рублях, не меньше 1 ₽' }
     periods.push({ days, price })
   }
   return {

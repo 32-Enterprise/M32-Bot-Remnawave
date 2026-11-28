@@ -143,3 +143,28 @@ func TestParseEventBad(t *testing.T) {
 		}
 	}
 }
+
+func FuzzVerifyWebhook(f *testing.F) {
+	now := time.Now()
+	f.Add(`{"scope":"user","event":"user.expired","timestamp":"`+now.UTC().Format(time.RFC3339)+`","data":{}}`, "00", now.UTC().Format(time.RFC3339))
+	f.Add("", "", "")
+	f.Fuzz(func(t *testing.T, body, sig, ts string) {
+		r := httptest.NewRequest(http.MethodPost, "/panel/webhook", strings.NewReader(body))
+		r.Header.Set(HeaderSignature, sig)
+		r.Header.Set(HeaderTimestamp, ts)
+		raw, err := VerifyWebhook(r, "fuzz-secret-0123456789", now)
+		if err == nil {
+			// Подпись угадана или совпала случайно: тело всё равно разбирается без паники.
+			_, _ = ParseEvent(raw)
+		}
+	})
+}
+
+func FuzzParseEvent(f *testing.F) {
+	f.Add([]byte(`{"scope":"user","event":"user.expired","timestamp":"2026-01-01T00:00:00Z","data":{"telegramId":1,"username":"a"}}`))
+	f.Add([]byte(`{"scope":"user","event":"user.modified","data":{"telegramId":"x"}}`))
+	f.Add([]byte(`null`))
+	f.Fuzz(func(t *testing.T, body []byte) {
+		_, _ = ParseEvent(body)
+	})
+}

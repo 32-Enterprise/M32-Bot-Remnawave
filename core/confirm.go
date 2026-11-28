@@ -118,7 +118,7 @@ func (c *Core) answer(ctx context.Context, confirmID, pressedBy int64, decide fu
 			if cf.Kind == "login" && json.Unmarshal(cf.Payload, &p) == nil && p.IP != "" {
 				vars["ip"], vars["agent"] = p.IP, p.Agent
 				// Админ сказал «не я»: с этого адреса вход для него закрыт на час, даже с верным паролем.
-				if err := tx.SetLimit("login:"+itoa(cf.AdminTg)+"@"+p.IP, loginTries, now.Add(loginMaxPause)); err != nil {
+				if err := tx.SetLimit("login:"+itoa(cf.AdminTg)+"@"+LoginInfo{IP: p.IP, Key: p.Key}.limitKey(), loginTries, now.Add(loginMaxPause)); err != nil {
 					return err
 				}
 			}

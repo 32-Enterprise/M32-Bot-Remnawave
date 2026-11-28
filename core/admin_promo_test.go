@@ -79,8 +79,24 @@ func TestMoneyPromoNeedsGrant(t *testing.T) {
 		t.Errorf("отказа нет в журнале")
 	}
 	days := core.Promo{Code: "DAYS0007", Kind: core.PromoDays, Value: 7, Active: true}
-	if _, err := e.c.SavePromo(ctx, 50, days); err != nil {
-		t.Fatalf("промокод на дни помощнику с promo: %v", err)
+	if _, err := e.c.SavePromo(ctx, 50, days); !errors.Is(err, core.ErrForbidden) {
+		t.Fatalf("промокод на дни помощнику с promo без grant: %v", err)
+	}
+	// С правом grant промокод на дни заводится, предел активаций по умолчанию 1, владелец получает тревогу.
+	saved, err := e.c.SavePromo(ctx, 51, days)
+	if err != nil || saved.MaxUses != 1 {
+		t.Fatalf("промокод на дни помощнику с grant: %+v %v", saved, err)
+	}
+	daysAlert := false
+	for _, n := range adminTasks(t, e) {
+		daysAlert = daysAlert || n.Key == "admin.helper_promo"
+	}
+	if !daysAlert {
+		t.Errorf("владелец не получил тревогу о промокоде на дни")
+	}
+	tooMany := core.Promo{Code: "DAYSMANY", Kind: core.PromoDays, Value: 7, MaxUses: 100000, Active: true}
+	if _, err := e.c.SavePromo(ctx, owner, tooMany); !errors.Is(err, core.ErrInvalid) {
+		t.Fatalf("предел активаций выше настройки: %v", err)
 	}
 	if _, err := e.c.SavePromo(ctx, 51, money); err != nil {
 		t.Fatalf("с правами promo и grant: %v", err)
@@ -108,7 +124,27 @@ func TestMoneyPromoNeedsGrant(t *testing.T) {
 			moneyID = p.ID
 		}
 	}
-	if _, err := e.c.SetPromoActive(ctx, 50, moneyID, false); !errors.Is(err, core.ErrForbidden) {
+	if _, err := e.c.SetPromoActive(ctx, 50, moneyID, true); !errors.Is(err, core.ErrForbidden) {
+		t.Errorf("включить денежный без grant: %v", err)
+	}
+	if _, err := e.c.SetPromoActive(ctx, 50, moneyID, false); err != nil {
 		t.Errorf("выключить денежный без grant: %v", err)
+	}
+}
+
+// Выключить промокод может помощник с правом promo без grant, включить обратно нельзя.
+func TestHelperCanDisablePromo(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	helperWith(t, e, 50, core.PermPromo)
+	p, err := e.c.SavePromo(ctx, owner, core.Promo{Code: "DAYS0042", Kind: core.PromoDays, Value: 7, MaxUses: 5, Active: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := e.c.SetPromoActive(ctx, 50, p.ID, false); err != nil || got.Active {
+		t.Fatalf("выключение помощником: %+v %v", got, err)
+	}
+	if _, err := e.c.SetPromoActive(ctx, 50, p.ID, true); !errors.Is(err, core.ErrForbidden) {
+		t.Fatalf("включение без grant: %v", err)
 	}
 }

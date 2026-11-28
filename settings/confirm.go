@@ -10,10 +10,10 @@ func IsMoney(key string) bool {
 }
 
 // NeedsConfirm говорит, что настройка меняется только через «Да» владельца: секрет, денежная или та, что
-// закрывает или открывает вход в админку.
+// закрывает или открывает вход в админку или решает, чьему заголовку с адресом клиента верить.
 func NeedsConfirm(key string) bool {
 	if d, ok := find(key); ok && d.Secret {
 		return true
 	}
-	return IsMoney(key) || key == "admin.allow_ips"
+	return IsMoney(key) || key == "admin.allow_ips" || key == "http.trusted_proxies"
 }

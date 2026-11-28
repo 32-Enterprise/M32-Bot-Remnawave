@@ -36,10 +36,10 @@ func (c *Core) SavePromo(ctx context.Context, actorTg int64, p Promo) (Promo, er
 		p.CreatedAt = c.clock.Now()
 	}
 	err := c.asAdmin(ctx, actorTg, PermPromo, "promo.save", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
-		return c.savePromoTx(tx, a, &p, now)
+		return c.savePromoTx(ctx, tx, a, &p, now)
 	})
 	if errors.Is(err, errNeedGrant) {
-		c.deny(ctx, actorTg, "promo.save.money")
+		c.deny(ctx, actorTg, "promo.save."+string(p.Kind))
 		return p, ErrForbidden
 	}
 	return p, err
@@ -48,18 +48,36 @@ func (c *Core) SavePromo(ctx context.Context, actorTg int64, p Promo) (Promo, er
 // maxPromoMoney это самая большая сумма денежного промокода: 10 000 ₽ в копейках.
 const maxPromoMoney = 1_000_000
 
-// errNeedGrant значит, что денежный промокод хочет сохранить админ без права grant. Наружу не выходит.
-var errNeedGrant = errors.New("денежный промокод требует права grant")
+// errNeedGrant значит, что промокод на деньги или дни хочет сохранить админ без права grant. Наружу не выходит.
+var errNeedGrant = errors.New("промокод на деньги или дни требует права grant")
 
-// savePromoTx сохраняет промокод внутри транзакции действия админа. Денежный промокод это деньги абонентам,
-// поэтому его заводит и включает только админ с правом grant, а помощник так начисляющий деньги шлёт владельцу тревогу.
-func (c *Core) savePromoTx(tx Tx, a Admin, p *Promo, now time.Time) (string, map[string]string, error) {
+// savePromoTx сохраняет промокод внутри транзакции действия админа. Промокод на деньги и на дни это ценность
+// абонентам, поэтому его заводит и включает только админ с правом grant, а помощник так начисляющий шлёт владельцу тревогу.
+// У промокода на дни предел активаций обязателен: не задан, ставится 1, больше promo.days_max_uses нельзя.
+func (c *Core) savePromoTx(ctx context.Context, tx Tx, a Admin, p *Promo, now time.Time) (string, map[string]string, error) {
+	if !a.Owner && !slices.Contains(a.Perms, PermGrant) {
+		return "", nil, errNeedGrant
+	}
 	if p.Kind == PromoMoney {
-		if !a.Owner && !slices.Contains(a.Perms, PermGrant) {
-			return "", nil, errNeedGrant
-		}
-		if err := c.helperMoney(tx, a, "promo.save", 0, p.Value, now); err != nil {
+		if err := c.helperMoney(ctx, tx, a, "promo.save", 0, p.Value, now); err != nil {
 			return "", nil, err
+		}
+	}
+	if p.Kind == PromoDays {
+		if p.MaxUses == 0 {
+			p.MaxUses = 1
+		}
+		if int64(p.MaxUses) > c.cfg.Int("promo.days_max_uses") {
+			return "", nil, ErrInvalid
+		}
+		if err := c.ownerWeb(ctx, tx, a, "promo.days", p.Code+", "+itoa(p.Value)+" дн., активаций "+itoa(int64(p.MaxUses)), now); err != nil {
+			return "", nil, err
+		}
+		if !a.Owner {
+			if err := c.alert(tx, "admin.helper_promo", map[string]string{"admin": itoa(a.TgID), "code": p.Code,
+				"days": itoa(p.Value), "max_uses": itoa(int64(p.MaxUses))}, now); err != nil {
+				return "", nil, err
+			}
 		}
 	}
 	if p.Kind == PromoMoney && p.Value > maxPromoMoney || p.Kind == PromoDays && p.Value > maxGrantDays {
@@ -83,6 +101,9 @@ func (c *Core) savePromoTx(tx Tx, a Admin, p *Promo, now time.Time) (string, map
 // отклоняются до конца окна, даже верные. Так пачка параллельных запросов счётчик не обходит.
 func (c *Core) ApplyPromo(ctx context.Context, userID int64, code string) (Promo, error) {
 	if err := c.serving(ctx, userID); err != nil {
+		return Promo{}, err
+	}
+	if err := c.legalOK(ctx, userID); err != nil {
 		return Promo{}, err
 	}
 	key := "promo:" + itoa(userID)

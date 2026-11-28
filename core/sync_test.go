@@ -236,7 +236,8 @@ func TestDevicesAndRevoke(t *testing.T) {
 func TestDevicesBeforePanel(t *testing.T) {
 	e := newEnv(t)
 	e.panel.SetDown(true)
-	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 0})
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	e.topup(t, 100)
 	if _, err := e.c.Buy(context.Background(), e.user.ID, tr.ID, 30); err != nil {
 		t.Fatal(err)
 	}

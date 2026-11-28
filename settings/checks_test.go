@@ -96,3 +96,55 @@ func TestAppNameCheck(t *testing.T) {
 		}
 	}
 }
+
+func TestTrustedProxiesSetting(t *testing.T) {
+	s, _ := newSettings(t)
+	if d, ok := find("http.trusted_proxies"); !ok || d.Default != "127.0.0.1,::1" || d.Secret {
+		t.Errorf("настройка в реестре: %+v", d)
+	}
+	if d, ok := find("http.addr"); !ok || d.Default != "127.0.0.1:8080" {
+		t.Errorf("адрес по умолчанию: %+v", d)
+	}
+	for _, ok := range []string{"", "127.0.0.1,::1", "10.0.0.0/8, 192.168.1.5"} {
+		if err := s.Validate("http.trusted_proxies", ok); err != nil {
+			t.Errorf("%q: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"proxy", "10.0.0.0/33", "*"} {
+		if err := s.Validate("http.trusted_proxies", bad); !errors.Is(err, ErrBadValue) {
+			t.Errorf("%q прошло: %v", bad, err)
+		}
+	}
+}
+
+func TestLegalSettings(t *testing.T) {
+	s, _ := newSettings(t)
+	for _, key := range []string{"legal.offer_url", "legal.privacy_url"} {
+		for _, ok := range []string{"", "https://example.com/offer"} {
+			if err := s.Validate(key, ok); err != nil {
+				t.Errorf("%s %q: %v", key, ok, err)
+			}
+		}
+		for _, bad := range []string{"http://example.com/offer", "example.com/offer", "javascript:alert(1)", "https://", "https://a b.com"} {
+			if err := s.Validate(key, bad); !errors.Is(err, ErrBadValue) {
+				t.Errorf("%s %q прошло: %v", key, bad, err)
+			}
+		}
+	}
+	for _, ok := range []string{"1", "2026-12", "v2_a"} {
+		if err := s.Validate("legal.version", ok); err != nil {
+			t.Errorf("версия %q: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"", "1.2", "two words", "очень"} {
+		if err := s.Validate("legal.version", bad); !errors.Is(err, ErrBadValue) {
+			t.Errorf("версия %q прошла: %v", bad, err)
+		}
+	}
+	if v, _ := s.Current("legal.version"); v != "1" {
+		t.Errorf("версия по умолчанию %q", v)
+	}
+	if v, _ := s.Current("legal.offer_url"); v != "" {
+		t.Errorf("ссылка по умолчанию %q", v)
+	}
+}

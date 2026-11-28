@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"sync"
@@ -23,7 +24,9 @@ const (
 )
 
 // fakeTG это Telegram для смены токена: принимает только токен good.
-type fakeTG struct{ webhook string }
+type fakeTG struct{ webhook, changed string }
+
+func (f *fakeTG) TokenChanged(_ context.Context, token string) { f.changed = token }
 
 func (f *fakeTG) CheckToken(_ context.Context, token string) error {
 	if token != "123:good" {
@@ -148,13 +151,13 @@ func TestEveryAdminActionChecksPerms(t *testing.T) {
 	if _, err := e.c.SavePromo(ctx, helper, core.Promo{Code: "FREE100K", Kind: core.PromoMoney, Value: 10_000_000, Active: true}); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("помощник с поддержкой создал промокод: %v", err)
 	}
-	if _, err := e.c.SaveTariff(ctx, helper, core.Tariff{Name: "Даром", Active: true, Periods: []core.Period{{Days: 365, Price: 0}}}); !errors.Is(err, core.ErrForbidden) {
+	if _, err := e.c.SaveTariff(ctx, helper, core.Tariff{Name: "Даром", Active: true, Periods: []core.Period{{Days: 365, Price: 100}}}); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("помощник с поддержкой создал тариф: %v", err)
 	}
 	if _, err := e.c.AllTariffs(ctx, helper); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("помощник с поддержкой видит скрытые тарифы: %v", err)
 	}
-	e.addHelperTg(t, 3, core.PermPromo)
+	e.addHelperTg(t, 3, core.PermPromo, core.PermGrant)
 	if _, err := e.c.SavePromo(ctx, 3, core.Promo{Code: "SPRING26", Kind: core.PromoDays, Value: 7, Active: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -430,6 +433,9 @@ func TestBotToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.approve(t, id)
+	if e.tg.changed != "123:good" {
+		t.Fatalf("смена токена не доведена до Telegram: %q", e.tg.changed)
+	}
 	if e.cfg.Secret("bot.token") != "123:good" || e.tg.webhook != "123:good" {
 		t.Fatalf("токен не сменён или вебхук не переставлен: %q %q", e.cfg.Secret("bot.token"), e.tg.webhook)
 	}
@@ -711,5 +717,85 @@ func TestSecretTailNotInAudit(t *testing.T) {
 		if _, ok := a.Details["tail"]; ok {
 			t.Fatalf("хвост ключа в журнале действий: %+v", a)
 		}
+	}
+}
+
+// Адреса из одной сети /64 делят один предел попыток: перебором адресов внутри сети его не обойти.
+func TestLoginLimitSharedByKey(t *testing.T) {
+	e := newSecEnv(t)
+	ctx := context.Background()
+	const net64 = "2001:db8:1:2::/64"
+	for i := range 5 {
+		ip := fmt.Sprintf("2001:db8:1:2::%x", i+1)
+		if _, err := e.c.LoginStart(ctx, owner, "wrong-password", core.LoginInfo{IP: ip, Key: net64}); !errors.Is(err, core.ErrBadLogin) {
+			t.Fatalf("попытка %d: %v", i+1, err)
+		}
+	}
+	if _, err := e.c.LoginStart(ctx, owner, ownerPw, core.LoginInfo{IP: "2001:db8:1:2::ff", Key: net64}); !errors.Is(err, core.ErrLoginLocked) {
+		t.Fatalf("шестой адрес той же сети прошёл: %v", err)
+	}
+	if _, err := e.c.LoginStart(ctx, owner, ownerPw, core.LoginInfo{IP: "2001:db8:9::1", Key: "2001:db8:9::/64"}); err != nil {
+		t.Fatalf("другая сеть заблокирована: %v", err)
+	}
+}
+
+// Деньги владельца из веб-админки дают уведомление с адресом сессии, из бота и с сервера нет.
+func TestOwnerMoneyFromWebIsReported(t *testing.T) {
+	e := newSecEnv(t)
+	ctx := context.Background()
+	if _, err := e.c.AdminAdjust(ctx, owner, e.user.ID, 500, "из бота"); err != nil {
+		t.Fatal(err)
+	}
+	e.process(t)
+	if alerts(e.env, "admin.owner_money_web") != 0 {
+		t.Fatal("уведомление ушло за действие из бота")
+	}
+	if _, err := e.c.AdminAdjust(core.WithIP(ctx, "203.0.113.9"), owner, e.user.ID, 700, "из веба"); err != nil {
+		t.Fatal(err)
+	}
+	e.process(t)
+	if alerts(e.env, "admin.owner_money_web") != 1 {
+		t.Fatalf("уведомление о деньгах из веб-админки не пришло: %+v", e.notes.ToAdmins)
+	}
+	for _, a := range e.notes.ToAdmins {
+		if a.Key == "admin.owner_money_web" && (a.Vars["ip"] != "203.0.113.9" || a.Vars["amount"] != "700") {
+			t.Fatalf("в уведомлении: %+v", a.Vars)
+		}
+	}
+}
+
+// Выдача дней, возврат Stars, промокод на дни и цены тарифа из веб-сессии владельца дают ему уведомление.
+func TestOwnerWebActionsReported(t *testing.T) {
+	e := newSecEnv(t)
+	ctx := core.WithIP(context.Background(), "203.0.113.9")
+	plain := context.Background()
+	count := func() int { e.process(t); return alerts(e.env, "admin.owner_web_action") }
+	if _, err := e.c.Trial(plain, e.user.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := e.c.GrantDays(plain, owner, e.user.ID, 3); err != nil {
+		t.Fatal(err)
+	}
+	if count() != 0 {
+		t.Fatal("уведомление за действие не из веб-сессии")
+	}
+	if _, err := e.c.GrantDays(ctx, owner, e.user.ID, 3); err != nil {
+		t.Fatal(err)
+	}
+	if count() != 1 {
+		t.Fatalf("выдача дней: %d", count())
+	}
+	if _, err := e.c.SavePromo(ctx, owner, core.Promo{Code: "WEBDAYS1", Kind: core.PromoDays, Value: 5, MaxUses: 2, Active: true}); err != nil {
+		t.Fatal(err)
+	}
+	if count() != 2 {
+		t.Fatalf("промокод на дни: %d", count())
+	}
+	if _, err := e.c.SaveTariff(ctx, owner, tariffOf(5000)); err != nil {
+		t.Fatal(err)
+	}
+	if count() != 3 {
+		t.Fatalf("цены тарифа: %d", count())
 	}
 }

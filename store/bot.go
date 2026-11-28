@@ -29,6 +29,10 @@ func (t *coreTx) SetScreenMsg(userID, msgID int64) error {
 	return t.execOne("UPDATE users SET screen_msg_id = ? WHERE id = ?", msgID, userID)
 }
 
+func (t *coreTx) AcceptLegal(userID int64, version string, at time.Time) error {
+	return t.execOne("UPDATE users SET legal_version = ?, legal_at = ? WHERE id = ?", version, at.Unix(), userID)
+}
+
 func (t *coreTx) SetBanned(userID int64, at time.Time) error {
 	return t.execOne("UPDATE users SET banned_at = ? WHERE id = ?", nullTime(at), userID)
 }

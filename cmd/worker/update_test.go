@@ -518,3 +518,97 @@ func TestDownloadMode(t *testing.T) {
 		t.Errorf("права скачанного файла %v", st.Mode())
 	}
 }
+
+// Откат после того, как новая версия успела поднять схему базы: возвращается и база из бэкапа, сделанного до обновления.
+func TestUpdateRollbackRestoresBackupWhenSchemaMoved(t *testing.T) {
+	rel := newReleases(t, "сломанная версия")
+	e := newUpdater(t, rel)
+	schema := 7
+	e.u.SchemaVersion = func() (int, error) { return schema, nil }
+	e.u.Restart = func(context.Context) error {
+		*e.events = append(*e.events, "restart")
+		if content(t, e.bin) == "сломанная версия" {
+			schema = 8 // новая версия успела применить миграцию
+		}
+		return nil
+	}
+	e.u.Stop = func(context.Context) error { *e.events = append(*e.events, "stop"); return nil }
+	e.u.Restore = func(_ context.Context, path string) (string, error) {
+		if content(t, e.bin) != oldBin {
+			t.Error("база восстанавливается до возврата прежнего бинарника")
+		}
+		*e.events = append(*e.events, "restore:"+path)
+		schema = 7
+		return "База восстановлена. Прежняя отложена в /var/lib/worker/worker.db.before-restore: удалите её после проверки.", nil
+	}
+	e.u.Health = func(context.Context) error {
+		*e.events = append(*e.events, "health")
+		if content(t, e.bin) == "сломанная версия" {
+			return errors.New("/healthz не ответил")
+		}
+		return nil
+	}
+	err := e.u.Run(t.Context(), "")
+	if err == nil || !strings.Contains(err.Error(), "прежняя версия возвращена") {
+		t.Fatalf("итог: %v", err)
+	}
+	want := "backup,restart,health,stop,restore:/var/lib/worker/backups/x.db.enc,restart,health"
+	if got := strings.Join(*e.events, ","); got != want {
+		t.Errorf("порядок шагов %s, ждали %s", got, want)
+	}
+	for _, want := range []string{"восстановлена из бэкапа", "worker.db.before-restore", "оплаты"} {
+		if !strings.Contains(e.out.String(), want) {
+			t.Errorf("в выводе нет %q: %s", want, e.out.String())
+		}
+	}
+}
+
+// Схема не менялась: база остаётся как есть, бэкап не восстанавливается.
+func TestUpdateRollbackKeepsDBWhenSchemaSame(t *testing.T) {
+	rel := newReleases(t, "сломанная версия")
+	e := newUpdater(t, rel)
+	e.u.SchemaVersion = func() (int, error) { return 7, nil }
+	e.u.Stop = func(context.Context) error {
+		t.Error("служба остановлена без нужды")
+		return nil
+	}
+	e.u.Restore = func(context.Context, string) (string, error) {
+		t.Error("база восстановлена без нужды")
+		return "", nil
+	}
+	e.u.Health = func(context.Context) error {
+		if content(t, e.bin) == "сломанная версия" {
+			return errors.New("не ответил")
+		}
+		return nil
+	}
+	if err := e.u.Run(t.Context(), ""); err == nil || !strings.Contains(err.Error(), "прежняя версия возвращена") {
+		t.Fatalf("итог: %v", err)
+	}
+}
+
+// Если база не восстановилась, об этом сказано прямо, бэкап на месте.
+func TestUpdateRollbackRestoreFails(t *testing.T) {
+	rel := newReleases(t, "сломанная версия")
+	e := newUpdater(t, rel)
+	schema := 7
+	e.u.SchemaVersion = func() (int, error) { return schema, nil }
+	e.u.Restart = func(context.Context) error {
+		if content(t, e.bin) == "сломанная версия" {
+			schema = 8
+		}
+		return nil
+	}
+	e.u.Stop = func(context.Context) error { return nil }
+	e.u.Restore = func(context.Context, string) (string, error) {
+		return "замок занят: вывод команды", errors.New("замок базы занят")
+	}
+	e.u.Health = func(context.Context) error { return errors.New("не ответил") }
+	err := e.u.Run(t.Context(), "")
+	if err == nil || !strings.Contains(err.Error(), "x.db.enc") || !strings.Contains(err.Error(), "worker restore") {
+		t.Fatalf("нет подсказки про бэкап: %v", err)
+	}
+	if !strings.Contains(e.out.String(), "вывод команды") {
+		t.Errorf("вывод restore потерян: %s", e.out.String())
+	}
+}
