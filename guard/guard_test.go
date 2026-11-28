@@ -158,3 +158,29 @@ func TestKeyFoldsIPv6(t *testing.T) {
 		t.Fatal("мусор должен остаться как есть")
 	}
 }
+
+// Заголовок адреса от недоверенного частного адреса игнорируется, и об этом один раз сообщается.
+func TestRealIPWarnsOnceAboutUntrustedPrivateProxy(t *testing.T) {
+	var warned []string
+	h := RealIPWarn(func() string { return "127.0.0.1" }, func(remote string) { warned = append(warned, remote) },
+		http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	send := func(remote string, hdr map[string]string) {
+		r := httptest.NewRequest(http.MethodGet, "/x", nil)
+		r.RemoteAddr = remote
+		for k, v := range hdr {
+			r.Header.Set(k, v)
+		}
+		h.ServeHTTP(httptest.NewRecorder(), r)
+	}
+	send("203.0.113.9:1", map[string]string{"X-Real-IP": "1.2.3.4"}) // из интернета: подделка, не наш прокси
+	send("127.0.0.1:1", map[string]string{"X-Real-IP": "1.2.3.4"})   // доверенный
+	send("10.0.0.2:1", nil)                                          // частный без заголовка
+	if len(warned) != 0 {
+		t.Fatalf("предупреждение без причины: %v", warned)
+	}
+	send("10.0.0.2:1", map[string]string{"X-Forwarded-For": "1.2.3.4"})
+	send("10.0.0.3:1", map[string]string{"X-Real-IP": "1.2.3.4"})
+	if len(warned) != 1 || warned[0] != "10.0.0.2" {
+		t.Fatalf("ждали одно предупреждение про 10.0.0.2: %v", warned)
+	}
+}

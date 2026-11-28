@@ -15,12 +15,28 @@ import (
 // по умолчанию свой сервер). Пустой список значит «прокси нет», заголовки игнорируются. Запрос от чужого адреса
 // подделать адрес заголовком не может.
 func RealIP(trusted func() string, next http.Handler) http.Handler {
+	return RealIPWarn(trusted, nil, next)
+}
+
+// RealIPWarn это RealIP с сообщением: warn зовётся один раз, когда запрос с заголовком адреса клиента пришёл от
+// частного адреса, которого нет в списке доверенных. Так владелец видит, что прокси стоит не там, где ждёт Worker.
+func RealIPWarn(trusted func() string, warn func(remote string), next http.Handler) http.Handler {
+	var once sync.Once
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if ip := fromProxy(r, trusted()); ip != "" {
+		list := trusted()
+		if ip := fromProxy(r, list); ip != "" {
 			r.RemoteAddr = net.JoinHostPort(ip, "0")
+		} else if warn != nil && !Listed(list, r.RemoteAddr) && privateAddr(Host(r.RemoteAddr)) &&
+			(r.Header.Get("X-Real-IP") != "" || r.Header.Get("X-Forwarded-For") != "") {
+			once.Do(func() { warn(Host(r.RemoteAddr)) })
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func privateAddr(host string) bool {
+	ip := net.ParseIP(host)
+	return ip != nil && (ip.IsLoopback() || ip.IsPrivate())
 }
 
 func fromProxy(r *http.Request, trusted string) string {

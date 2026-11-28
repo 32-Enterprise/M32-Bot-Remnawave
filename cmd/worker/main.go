@@ -87,7 +87,9 @@ func run(ctx context.Context, env Env, base slog.Handler) error {
 	if err != nil {
 		return err
 	}
-	ln, err := net.Listen("tcp", listenAddr(env, a.cfg.String("http.addr")))
+	addr := listenAddr(env, a.cfg.String("http.addr"))
+	warnPublicListen(addr, a.log)
+	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		a.db.Close()
 		return err

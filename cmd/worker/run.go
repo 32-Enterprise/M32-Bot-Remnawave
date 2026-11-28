@@ -146,7 +146,10 @@ func build(env Env, base slog.Handler) (*app, error) {
 		Keep: func() int { return int(cfg.Int("backup.keep")) }, Now: time.Now,
 	}
 	return &app{
-		db: db, cfg: cfg, texts: tx, core: c, tg: t, handler: guard.RealIP(func() string { return cfg.String("http.trusted_proxies") }, guard.Secure(mux)), log: log,
+		db: db, cfg: cfg, texts: tx, core: c, tg: t, handler: guard.RealIPWarn(func() string { return cfg.String("http.trusted_proxies") }, func(remote string) {
+			log.Warn("запрос с адресом клиента от прокси, которого нет в http.trusted_proxies: заголовок не учитывается, "+
+				"добавьте адрес прокси в настройку (docs/install.md)", "proxy", remote)
+		}, guard.Secure(mux)), log: log,
 		jobs: &jobs.Scheduler{Jobs: append(jobs.CoreJobs(c, cfg), jobs.BackupJob(bk)), Log: log},
 	}, nil
 }
@@ -210,4 +213,17 @@ func appAPI(c *core.Core, cfg *settings.Settings, tx *texts.Texts, t *telegram, 
 		},
 	})
 	return srv
+}
+
+// warnPublicListen предупреждает, если служба слушает не локальный адрес: она рассчитана на прокси с https перед ней.
+func warnPublicListen(addr string, log *slog.Logger) {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return
+	}
+	if ip := net.ParseIP(host); host == "localhost" || (ip != nil && ip.IsLoopback()) {
+		return
+	}
+	log.Warn("адрес http.addr не локальный: служба доступна по сети без https, "+
+		"оставьте 127.0.0.1:8080 и поставьте перед ней прокси (docs/install.md)", "addr", addr)
 }
