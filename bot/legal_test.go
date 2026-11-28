@@ -2,9 +2,13 @@ package bot
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/bini69-oi/worker/core"
+	"github.com/bini69-oi/worker/tg"
 )
 
 func TestLegalConsentInBot(t *testing.T) {
@@ -65,5 +69,63 @@ func TestLegalOffWithoutLinks(t *testing.T) {
 	e.text(t, userTg, "/start")
 	if strings.Contains(render(e.api.take()), "lg:") {
 		t.Fatal("согласие спрашивается без ссылок")
+	}
+}
+
+// Ссылка с промокодом до согласия: сначала экран согласия, после согласия промокод применяется.
+func TestLegalThenPromoFromStartLink(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	e.step = 10 * time.Second
+	if _, err := e.c.SavePromo(ctx, owner, core.Promo{Code: "BONUS7", Kind: core.PromoMoney, Value: 700, Active: true}); err != nil {
+		t.Fatal(err)
+	}
+	e.set(t, "legal.offer_url", "https://example.com/offer", "legal.version", "2026-12")
+	e.text(t, userTg, "/start promo_BONUS7")
+	golden(t, "legal_ask_promo", e.api.take())
+	if u, _ := e.c.UserByTg(ctx, userTg); u.Balance != 0 {
+		t.Fatalf("промокод применён до согласия: %d", u.Balance)
+	}
+	e.press(t, userTg, 101, "tos:2026-12")
+	if u, _ := e.c.UserByTg(ctx, userTg); u.Balance != 700 || u.LegalVersion != "2026-12" {
+		t.Fatalf("после согласия: баланс %d, версия %q", u.Balance, u.LegalVersion)
+	}
+}
+
+// Реферальная ссылка: реферал записан при входе, согласие показано, после него меню.
+func TestLegalThenReferralFromStartLink(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	e.step = 10 * time.Second
+	e.set(t, "legal.offer_url", "https://example.com/offer", "legal.version", "2026-12")
+	inviter := e.start(t)
+	_ = inviter
+	e.api.take()
+	const guest = 2002
+	m := &tg.Message{MessageID: 900, From: &tg.User{ID: guest, FirstName: "Гость", LanguageCode: "ru"},
+		Chat: tg.Chat{ID: guest, Type: "private"}, Text: "/start ref_" + inviter.RefCode}
+	if err := e.b.handle(ctx, tg.Update{UpdateID: e.next(), Message: m}); err != nil {
+		t.Fatal(err)
+	}
+	if got := render(e.api.take()); !strings.Contains(got, "tos:2026-12") {
+		t.Fatalf("согласие не показано: %s", got)
+	}
+	u, _ := e.c.UserByTg(ctx, guest)
+	if u.ReferrerID != inviter.ID {
+		t.Fatalf("реферал не записан: %+v", u)
+	}
+}
+
+// Промокод без согласия закрыт и в ядре.
+func TestApplyPromoNeedsLegal(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	u := e.start(t)
+	if _, err := e.c.SavePromo(ctx, owner, core.Promo{Code: "BONUS8", Kind: core.PromoMoney, Value: 800, Active: true}); err != nil {
+		t.Fatal(err)
+	}
+	e.set(t, "legal.offer_url", "https://example.com/offer")
+	if _, err := e.c.ApplyPromo(ctx, u.ID, "BONUS8"); !errors.Is(err, core.ErrLegalRequired) {
+		t.Fatalf("%v", err)
 	}
 }

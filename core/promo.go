@@ -100,6 +100,9 @@ func (c *Core) ApplyPromo(ctx context.Context, userID int64, code string) (Promo
 	if err := c.serving(ctx, userID); err != nil {
 		return Promo{}, err
 	}
+	if err := c.legalOK(ctx, userID); err != nil {
+		return Promo{}, err
+	}
 	key := "promo:" + itoa(userID)
 	now := c.clock.Now()
 	alarm := false
