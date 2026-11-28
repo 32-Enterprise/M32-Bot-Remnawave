@@ -284,3 +284,60 @@ func TestClaimGiftWithoutRealPaymentNoBonus(t *testing.T) {
 		t.Fatalf("бонус за подарок на деньги от админа: %d", b)
 	}
 }
+
+func TestGiftFreePeriodNotSold(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	tr := e.tariff(t, "Бесплатный", core.Period{Days: 30, Price: 0})
+	e.topup(t, 1000)
+	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey); !errors.Is(err, core.ErrInvalid) {
+		t.Errorf("покупка: %v", err)
+	}
+	if _, err := e.c.GiftQuote(ctx, e.user.ID, tr.ID, 30); !errors.Is(err, core.ErrInvalid) {
+		t.Errorf("расчёт: %v", err)
+	}
+}
+
+// Запомненный выбор получателя не покупает вторую подписку после подарка.
+func TestClaimGiftClearsCart(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
+	e.topup(t, 30000)
+	code := giftFor(t, e, tr, 30, giftKey)
+	friend := newEnvUser(t, e, 2002)
+	if err := e.c.RememberBuy(ctx, friend, tr.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.ClaimGift(ctx, friend, code); err != nil {
+		t.Fatal(err)
+	}
+	_ = e.st.Tx(ctx, func(tx core.Tx) error {
+		if _, err := tx.PendingBuy(friend); !errors.Is(err, core.ErrNotFound) {
+			t.Errorf("выбор остался в корзине: %v", err)
+		}
+		return nil
+	})
+}
+
+// Показ цены подарка не отмечает недостачу для сводки, попытка купить отмечает.
+func TestGiftShortMarkedOnlyOnAttempt(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
+	if _, err := e.c.GiftQuote(ctx, e.user.ID, tr.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	from := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	st, _ := e.c.Stats(ctx, owner, from, from.AddDate(0, 0, 1))
+	if st.Pay.Now.Failed != 0 {
+		t.Fatalf("после показа цены: %d", st.Pay.Now.Failed)
+	}
+	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey); err != nil {
+		t.Fatal(err)
+	}
+	st, _ = e.c.Stats(ctx, owner, from, from.AddDate(0, 0, 1))
+	if st.Pay.Now.Failed != 1 {
+		t.Fatalf("после попытки: %d", st.Pay.Now.Failed)
+	}
+}

@@ -109,6 +109,10 @@ func (c *Core) ClaimGift(ctx context.Context, userID int64, code string) (GiftCl
 		if err != nil {
 			return err
 		}
+		// Запомненный выбор больше не нужен: подарок уже дал подписку.
+		if err := tx.DeletePendingBuy(userID); err != nil {
+			return err
+		}
 		if ok, err := tx.ClaimGiftRow(g.ID, userID, now); err != nil {
 			return err
 		} else if !ok {

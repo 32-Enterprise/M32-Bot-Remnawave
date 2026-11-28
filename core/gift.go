@@ -99,6 +99,9 @@ func (c *Core) BuyGift(ctx context.Context, userID, tariffID int64, days int, ke
 		if !ok {
 			return ErrNoPeriod
 		}
+		if p.Price <= 0 {
+			return ErrInvalid
+		}
 		if buyer.Balance < p.Price {
 			out.Short = &Shortfall{Price: p.Price, Balance: buyer.Balance, Missing: p.Price - buyer.Balance}
 			return noteShort(tx, userID, "g"+itoa(tariffID), days, now)
@@ -108,11 +111,9 @@ func (c *Core) BuyGift(ctx context.Context, userID, tariffID int64, days int, ke
 		if g.ID, err = tx.CreateGift(g); err != nil {
 			return err
 		}
-		if p.Price > 0 {
-			if _, err := move(tx, now, LedgerEntry{UserID: userID, Amount: -p.Price, Reason: ReasonBuy,
-				RefType: "gift", RefID: g.ID, Comment: t.Name}); err != nil {
-				return needMoney(tx, userID, p.Price, err)
-			}
+		if _, err := move(tx, now, LedgerEntry{UserID: userID, Amount: -p.Price, Reason: ReasonBuy,
+			RefType: "gift", RefID: g.ID, Comment: t.Name}); err != nil {
+			return needMoney(tx, userID, p.Price, err)
 		}
 		out.Gift, out.Code = g, code
 		return claim(tx, userID, "gift", key, now)
@@ -178,13 +179,13 @@ func (c *Core) RefundDueGifts(ctx context.Context) (int, error) {
 }
 
 // GiftQuote считает цену подарка для экрана подтверждения: сколько стоит, сколько есть и сколько не хватает.
-// Ничего не списывает. Недостача отмечается для сводки так же, как при покупке подписки.
+// Ничего не списывает и не записывает.
 func (c *Core) GiftQuote(ctx context.Context, userID, tariffID int64, days int) (Shortfall, error) {
 	if !c.cfg.Bool("gifts.enabled") {
 		return Shortfall{}, ErrGiftOff
 	}
 	var q Shortfall
-	err := c.tx(ctx, func(tx Tx) error {
+	err := c.store.Tx(ctx, func(tx Tx) error {
 		buyer, err := activeUser(tx, userID)
 		if err != nil {
 			return err
@@ -200,11 +201,11 @@ func (c *Core) GiftQuote(ctx context.Context, userID, tariffID int64, days int) 
 		if !ok {
 			return ErrNoPeriod
 		}
-		q = Shortfall{Price: p.Price, Balance: buyer.Balance, Missing: max(p.Price-buyer.Balance, 0)}
-		if q.Missing == 0 {
-			return nil
+		if p.Price <= 0 {
+			return ErrInvalid
 		}
-		return noteShort(tx, userID, "g"+itoa(tariffID), days, c.clock.Now())
+		q = Shortfall{Price: p.Price, Balance: buyer.Balance, Missing: max(p.Price-buyer.Balance, 0)}
+		return nil
 	})
 	return q, err
 }

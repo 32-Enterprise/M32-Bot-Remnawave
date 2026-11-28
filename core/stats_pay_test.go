@@ -179,8 +179,8 @@ func TestPayStatsFromBotCart(t *testing.T) {
 		t.Fatal(err)
 	}
 	st, _ := c.Stats(ctx, owner, janDay(1), janDay(2))
-	if st.Pay.Now.Failed != 2 { // подписка и подарок это разные покупки
-		t.Errorf("неудачных %d, ждали 2", st.Pay.Now.Failed)
+	if st.Pay.Now.Failed != 1 { // показ цены подарка ничего не отмечает, только запомненный выбор подписки
+		t.Errorf("неудачных %d, ждали 1", st.Pay.Now.Failed)
 	}
 }
 
