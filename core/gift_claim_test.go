@@ -1,0 +1,286 @@
+package core_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/bini69-oi/worker/core"
+)
+
+// giftFor покупает подарок за счёт e.user и отдаёт его код.
+func giftFor(t *testing.T, e *env, tr core.Tariff, days int, key string) string {
+	t.Helper()
+	out, err := e.c.BuyGift(context.Background(), e.user.ID, tr.ID, days, key)
+	if err != nil || out.Code == "" {
+		t.Fatalf("подарок не куплен: %+v %v", out, err)
+	}
+	return out.Code
+}
+
+func TestClaimGiftNewSubscription(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
+	e.topup(t, 30000)
+	code := giftFor(t, e, tr, 30, giftKey)
+	friend := newEnvUser(t, e, 2002)
+	e.st.DropTasks()
+
+	got, err := e.c.ClaimGift(ctx, friend, code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub, err := e.c.Sub(ctx, friend)
+	if err != nil || sub.TariffID != tr.ID || sub.Status != core.SubActive || !sub.ExpiresAt.Equal(t0.Add(30*24*time.Hour)) || got.Queued {
+		t.Fatalf("подписка получателя: %+v %v", sub, err)
+	}
+	if got.Gift.ClaimedBy != friend || got.TariffName != "Месяц" {
+		t.Fatalf("итог: %+v", got)
+	}
+	if e.syncTasks() != 1 {
+		t.Errorf("подписка не ушла в панель: задач %d", e.syncTasks())
+	}
+	e.process(t)
+	var told bool
+	for _, n := range e.notes.ToUsers {
+		told = told || n.UserID == e.user.ID && n.Key == "notify.gift_claimed"
+	}
+	if !told {
+		t.Errorf("покупатель не получил сообщение: %+v", e.notes.ToUsers)
+	}
+	// Покупателю подарок ничего не добавил, деньги не двигались.
+	if e.balance(t) != 5000 {
+		t.Errorf("баланс покупателя %d", e.balance(t))
+	}
+}
+
+func TestClaimGiftTwice(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
+	e.topup(t, 30000)
+	code := giftFor(t, e, tr, 30, giftKey)
+	friend, second := newEnvUser(t, e, 2002), newEnvUser(t, e, 3003)
+	if _, err := e.c.ClaimGift(ctx, friend, code); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := e.c.Sub(ctx, friend)
+	if _, err := e.c.ClaimGift(ctx, friend, code); !errors.Is(err, core.ErrGiftClaimed) {
+		t.Errorf("повтор получателя: %v", err)
+	}
+	if _, err := e.c.ClaimGift(ctx, second, code); !errors.Is(err, core.ErrGiftClaimed) {
+		t.Errorf("второй человек: %v", err)
+	}
+	after, _ := e.c.Sub(ctx, friend)
+	if !after.ExpiresAt.Equal(before.ExpiresAt) {
+		t.Errorf("дни добавились второй раз: %v -> %v", before.ExpiresAt, after.ExpiresAt)
+	}
+	if _, err := e.c.Sub(ctx, second); !errors.Is(err, core.ErrNotFound) {
+		t.Errorf("у второго появилась подписка: %v", err)
+	}
+}
+
+func TestClaimGiftOwn(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	e.topup(t, 1000)
+	code := giftFor(t, e, tr, 30, giftKey)
+	if _, err := e.c.ClaimGift(ctx, e.user.ID, code); !errors.Is(err, core.ErrGiftSelf) {
+		t.Fatalf("свой подарок: %v", err)
+	}
+	// Отказ подарок не тратит: друг ещё может забрать.
+	if _, err := e.c.ClaimGift(ctx, newEnvUser(t, e, 2002), code); err != nil {
+		t.Fatalf("друг не смог забрать после попытки покупателя: %v", err)
+	}
+}
+
+func TestClaimGiftExistingSubscription(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	month := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	pro := e.tariff(t, "Про", core.Period{Days: 30, Price: 300})
+	e.topup(t, 10000)
+	friend := newEnvUser(t, e, 2002)
+
+	// Живая подписка того же тарифа продлевается от даты окончания.
+	e.st.SetUser(core.User{ID: friend, TgID: 2002, Lang: "ru", RefCode: "FRIENDREF", Balance: 1000, CreatedAt: t0})
+	if _, err := e.c.Buy(ctx, friend, month.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.c.ClaimGift(ctx, friend, giftFor(t, e, month, 30, giftKey))
+	if err != nil || got.Queued || !got.Sub.ExpiresAt.Equal(t0.Add(60*24*time.Hour)) {
+		t.Fatalf("продление: %+v %v", got, err)
+	}
+	// Другой тариф встаёт ждущей сменой, текущий срок не трогается, возвращать получателю нечего.
+	got, err = e.c.ClaimGift(ctx, friend, giftFor(t, e, pro, 30, "gift-key-0000000002"))
+	if err != nil || !got.Queued {
+		t.Fatalf("смена тарифа: %+v %v", got, err)
+	}
+	sub, _ := e.c.Sub(ctx, friend)
+	if sub.TariffID != month.ID || sub.NextTariffID != pro.ID || sub.NextDays != 30 || sub.NextPrice != 0 || sub.NextBuyID != 0 ||
+		!sub.ExpiresAt.Equal(t0.Add(60*24*time.Hour)) {
+		t.Fatalf("ждущая смена: %+v", sub)
+	}
+	// Смена уже ждёт: ещё один подарок другого тарифа не принимается и остаётся целым.
+	other := e.tariff(t, "Год", core.Period{Days: 365, Price: 900})
+	e.topup(t, 10000)
+	code := giftFor(t, e, other, 365, "gift-key-0000000003")
+	if _, err := e.c.ClaimGift(ctx, friend, code); !errors.Is(err, core.ErrPlanQueued) {
+		t.Fatalf("вторая смена: %v", err)
+	}
+	// Тот же тариф, что у текущей подписки, продлевает и при ждущей смене.
+	if _, err := e.c.ClaimGift(ctx, friend, giftFor(t, e, month, 30, "gift-key-0000000004")); err != nil {
+		t.Fatalf("продление при ждущей смене: %v", err)
+	}
+	if gifts, _ := e.c.MyGifts(ctx, e.user.ID); gifts[1].Status(t0) != "open" {
+		t.Errorf("отказ потратил подарок: %+v", gifts[1])
+	}
+}
+
+func TestClaimGiftTrialAndHiddenTariff(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	e.topup(t, 1000)
+	code := giftFor(t, e, tr, 30, giftKey)
+	tr.Active = false // владелец скрыл тариф уже после покупки подарка
+	if _, err := e.c.SaveTariff(ctx, owner, tr); err != nil {
+		t.Fatal(err)
+	}
+	friend := newEnvUser(t, e, 2002)
+	e.st.SetSub(core.Subscription{ID: 500, UserID: friend, Trial: true, PeriodDays: 3, Status: core.SubActive,
+		ExpiresAt: t0.Add(2 * 24 * time.Hour), CreatedAt: t0, UpdatedAt: t0})
+	got, err := e.c.ClaimGift(ctx, friend, code)
+	if err != nil || got.Sub.Trial || got.Queued || !got.Sub.ExpiresAt.Equal(t0.Add(32*24*time.Hour)) {
+		t.Fatalf("пробная заменена подарком, дни пробной остались: %+v %v", got.Sub, err)
+	}
+}
+
+func TestClaimGiftBadAndGone(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	e.topup(t, 1000)
+	code := giftFor(t, e, tr, 30, giftKey)
+	friend := newEnvUser(t, e, 2002)
+	for _, bad := range []string{"", "abc", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "aaaaaaaaaaaaaaaaaaaaaaaaaa", code + "a"} {
+		if _, err := e.c.ClaimGift(ctx, friend, bad); !errors.Is(err, core.ErrGiftNotFound) {
+			t.Errorf("код %q: %v", bad, err)
+		}
+	}
+	// Код в верхнем регистре и с пробелами из мессенджера подходит.
+	e.clock.Add(31 * 24 * time.Hour)
+	if _, err := e.c.ClaimGift(ctx, friend, "  "+code+" "); !errors.Is(err, core.ErrGiftGone) {
+		t.Fatalf("срок вышел, возврат ещё не прошёл: %v", err)
+	}
+}
+
+func TestClaimGiftBannedAndMaintenance(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	e.topup(t, 1000)
+	code := giftFor(t, e, tr, 30, giftKey)
+	friend := newEnvUser(t, e, 2002)
+	if err := e.c.Ban(ctx, owner, friend, "тест"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.ClaimGift(ctx, friend, code); !errors.Is(err, core.ErrBanned) {
+		t.Fatalf("забаненный получил подарок: %v", err)
+	}
+}
+
+// Перебор кодов упирается в предел: после десяти неверных попыток отказывают даже верному коду.
+func TestClaimGiftBruteForce(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	e.topup(t, 1000)
+	code := giftFor(t, e, tr, 30, giftKey)
+	guesser := newEnvUser(t, e, 2002)
+	for i := range 10 {
+		wrong := "aaaaaaaaaaaaaaaaaaaaaaaaa" + string(rune('b'+i))
+		if _, err := e.c.ClaimGift(ctx, guesser, wrong); !errors.Is(err, core.ErrGiftNotFound) {
+			t.Fatalf("попытка %d: %v", i, err)
+		}
+	}
+	if _, err := e.c.ClaimGift(ctx, guesser, code); !errors.Is(err, core.ErrTooManyTries) {
+		t.Fatalf("после десяти неверных верный код прошёл: %v", err)
+	}
+	// Другой человек не страдает, а после окна попытки возвращаются.
+	other := newEnvUser(t, e, 3003)
+	if _, err := e.c.ClaimGift(core.WithIP(ctx, "198.51.100.7"), other, code); err != nil {
+		t.Fatalf("другой абонент: %v", err)
+	}
+}
+
+func TestClaimGiftIPLimit(t *testing.T) {
+	e := newEnv(t)
+	ctx := core.WithIP(context.Background(), "198.51.100.7")
+	var ids []int64
+	for i := range 4 {
+		ids = append(ids, newEnvUser(t, e, int64(2002+i)))
+	}
+	// Три абонента по десять неверных попыток с одного IP: тридцать попыток, дальше отказ любому с этого IP.
+	for _, id := range ids[:3] {
+		for range 10 {
+			_, _ = e.c.ClaimGift(ctx, id, "aaaaaaaaaaaaaaaaaaaaaaaaaa")
+		}
+	}
+	if _, err := e.c.ClaimGift(ctx, ids[3], "aaaaaaaaaaaaaaaaaaaaaaaaaa"); !errors.Is(err, core.ErrTooManyTries) {
+		t.Fatalf("четвёртый абонент с того же IP: %v", err)
+	}
+	// С другого IP тот же абонент проходит к проверке кода.
+	if _, err := e.c.ClaimGift(core.WithIP(context.Background(), "203.0.113.9"), ids[3], "aaaaaaaaaaaaaaaaaaaaaaaaaa"); !errors.Is(err, core.ErrGiftNotFound) {
+		t.Fatalf("другой IP: %v", err)
+	}
+}
+
+// Бонус пригласившему покупателя платится в момент получения подарка, а не покупки.
+func TestClaimGiftReferralBonusOnClaim(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
+	buyer, err := e.c.RegisterRef(ctx, 2002, "petr", "ru", e.user.RefCode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.pay(t, buyer.ID, 30000)
+	out, err := e.c.BuyGift(ctx, buyer.ID, tr.ID, 30, giftKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := balance(t, e.st, e.user.ID); b != 0 {
+		t.Fatalf("бонус пришёл при покупке подарка: %d", b)
+	}
+	friend := newEnvUser(t, e, 3003)
+	if _, err := e.c.ClaimGift(ctx, friend, out.Code); err != nil {
+		t.Fatal(err)
+	}
+	if b := balance(t, e.st, e.user.ID); b != 1500 {
+		t.Fatalf("10%% от 15000 при получении: ждали 1500, получили %d", b)
+	}
+}
+
+func TestClaimGiftWithoutRealPaymentNoBonus(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
+	buyer, _ := e.c.RegisterRef(ctx, 2002, "petr", "ru", e.user.RefCode)
+	if _, err := e.c.AdminAdjust(ctx, owner, buyer.ID, 20000, "тест"); err != nil {
+		t.Fatal(err)
+	}
+	out, err := e.c.BuyGift(ctx, buyer.ID, tr.ID, 30, giftKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.ClaimGift(ctx, newEnvUser(t, e, 3003), out.Code); err != nil {
+		t.Fatal(err)
+	}
+	if b := balance(t, e.st, e.user.ID); b != 0 {
+		t.Fatalf("бонус за подарок на деньги от админа: %d", b)
+	}
+}
