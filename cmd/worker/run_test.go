@@ -113,6 +113,8 @@ func TestServeAndStop(t *testing.T) {
 	check("GET", "/api/app/me", 401)          // без сессии
 	check("POST", "/api/app/session/tg", 401) // без подписанных данных
 	check("GET", "/api/app/нет-такого", 404)
+	check("GET", "/app/manifest.webmanifest", 200) // манифест кабинета собирает сервер, а не сборка фронта
+	check("GET", "/app/icon.png", 200)
 	// Чужой адрес через наш прокси: уведомление ЮKassa отклоняется ещё до запроса к её API.
 	req, _ := http.NewRequest("POST", base+"/pay/yookassa", strings.NewReader(`{"event":"payment.succeeded","object":{"id":"x"}}`))
 	req.Header.Set("X-Real-IP", "203.0.113.9")

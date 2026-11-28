@@ -74,6 +74,7 @@ type state struct {
 	kv        map[string]string // строки настроек (s:ключ) и текстов (t:ключ|язык), записанные ядром
 	cab       cabState
 	devNames  devNames // свои имена устройств
+	icon      *appIcon // своя иконка кабинета
 }
 
 func (s *state) clone() *state {
@@ -101,6 +102,7 @@ func (s *state) clone() *state {
 		kv:        maps.Clone(s.kv),
 		cab:       s.cab.clone(),
 		devNames:  cloneDevNames(s.devNames),
+		icon:      s.icon,
 		nextID:    s.nextID,
 	}
 }

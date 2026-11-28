@@ -5,6 +5,7 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -14,6 +15,7 @@ func init() {
 	SetCheck("grace.days", intRange("в днях, от 1 до 30", 1, 30))
 	SetCheck("grace.traffic_gb", intRange("в гигабайтах, от 1 до 1000: 0 в панели значил бы «без лимита»", 1, 1000))
 	SetCheck("grace.text", maxRunes(500))
+	SetCheck("app.name", checkAppName)
 }
 
 const (
@@ -90,4 +92,13 @@ func maxRunes(limit int) func(string) error {
 		}
 		return nil
 	}
+}
+
+// checkAppName проверяет название кабинета: не пустое, до 45 знаков, без управляющих знаков.
+func checkAppName(v string) error {
+	v = strings.TrimSpace(v)
+	if v == "" || utf8.RuneCountInString(v) > 45 || strings.IndexFunc(v, unicode.IsControl) >= 0 {
+		return errors.New("название от 1 до 45 знаков без переводов строки")
+	}
+	return nil
 }

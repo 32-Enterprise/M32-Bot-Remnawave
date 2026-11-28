@@ -1,6 +1,9 @@
 package api
 
 import (
+	"bytes"
+	"encoding/base64"
+	"image/png"
 	"strings"
 	"testing"
 
@@ -90,5 +93,51 @@ func TestAdminGatewaysGolden(t *testing.T) {
 	rec = e.post(e.owner, "/api/admin/settings/set", `{"key":"manual.enabled","value":"true"}`)
 	if rec.Code != 409 || errCode(t, rec) != core.ErrNoKeys.Code {
 		t.Errorf("касса без ключей: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestAdminAppIcon(t *testing.T) {
+	e := newAdminEnv(t)
+	var st AdminAppIcon
+	decode(t, e.get(e.owner, "/api/admin/app-icon"), &st)
+	if st.Custom || st.UpdatedAt != nil {
+		t.Fatalf("до загрузки: %+v", st)
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, defaultIcon(512)); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"png_base64":"` + base64.StdEncoding.EncodeToString(buf.Bytes()) + `"}`
+	rec := e.post(e.owner, "/api/admin/app-icon", body)
+	if rec.Code != 200 {
+		t.Fatalf("загрузка: %d %s", rec.Code, rec.Body)
+	}
+	decode(t, rec, &st)
+	if !st.Custom || st.UpdatedAt == nil {
+		t.Fatalf("после загрузки: %+v", st)
+	}
+	// Мусор вместо картинки, битый base64 и слишком большое тело отвергаются, прежняя иконка остаётся.
+	for name, c := range map[string]struct {
+		body string
+		code int
+	}{
+		"не картинка":   {`{"png_base64":"` + base64.StdEncoding.EncodeToString([]byte("hello")) + `"}`, 400},
+		"битый base64":  {`{"png_base64":"@@@"}`, 400},
+		"огромное тело": {`{"png_base64":"` + strings.Repeat("A", 200<<10) + `"}`, 413},
+	} {
+		if rec := e.post(e.owner, "/api/admin/app-icon", c.body); rec.Code != c.code {
+			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+	decode(t, e.get(e.owner, "/api/admin/app-icon"), &st)
+	if !st.Custom {
+		t.Fatal("иконка пропала после неудачных загрузок")
+	}
+	if rec := e.post(e.owner, "/api/admin/app-icon/reset", `{}`); rec.Code != 200 {
+		t.Fatalf("сброс: %d", rec.Code)
+	}
+	decode(t, e.get(e.owner, "/api/admin/app-icon"), &st)
+	if st.Custom {
+		t.Fatalf("после сброса: %+v", st)
 	}
 }

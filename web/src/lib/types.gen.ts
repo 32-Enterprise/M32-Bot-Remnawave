@@ -5,6 +5,15 @@ export interface AddonsView {
   device_price: number;
 }
 
+export interface AdminAppIcon {
+  custom: boolean;
+  updated_at: string | null;
+}
+
+export interface AdminAppIconSet {
+  png_base64: string;
+}
+
 export interface AdminAudit {
   id: number;
   admin_tg: number;

@@ -166,6 +166,8 @@ var base = []Def{
 		Desc: "Приложения на экране подключения через запятую, первое главное. Лучше одно-два"},
 	{Key: "app.miniapp", Kind: KindBool, Default: "false", Group: "bot",
 		Desc: "Кнопка меню бота открывает Mini App (кабинет). Выключено: обычный список команд"},
+	{Key: "app.name", Kind: KindString, Default: "Worker", Group: "bot",
+		Desc: "Название кабинета под иконкой на экране телефона и в манифесте, до 45 знаков. Иконку загружают в разделе «Настройки» над списком"},
 	{Key: "bot.polling", Kind: KindBool, Default: "false", Group: "bot",
 		Desc: "Опрос getUpdates вместо вебхука: для запуска на своём компьютере без https. Применяется после перезапуска"},
 	{Key: "support.contact", Kind: KindString, Default: "", Group: "bot",

@@ -86,3 +86,13 @@ func TestGraceChecks(t *testing.T) {
 		t.Error("умолчания мягкого доступа: выключен, 3 дня, 1 ГБ")
 	}
 }
+
+func TestAppNameCheck(t *testing.T) {
+	s, _ := newSettings(t)
+	for v, ok := range map[string]bool{"Мой VPN": true, "": false, "   ": false, strings.Repeat("я", 45): true,
+		strings.Repeat("я", 46): false, "строка\nвторая": false} {
+		if err := s.Validate("app.name", v); ok != (err == nil) {
+			t.Errorf("%q: %v", v, err)
+		}
+	}
+}

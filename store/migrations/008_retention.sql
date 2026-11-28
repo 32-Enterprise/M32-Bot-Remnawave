@@ -13,3 +13,10 @@ CREATE TABLE device_names (
     updated_at INTEGER NOT NULL,
     PRIMARY KEY (user_id, hwid)
 ) STRICT;
+
+-- Своя иконка кабинета для экрана «Домой» телефона: одна строка, PNG до 64 КБ. Нет строки: иконка по умолчанию.
+CREATE TABLE app_icon (
+    id         INTEGER PRIMARY KEY CHECK (id = 1),
+    png        BLOB    NOT NULL,
+    updated_at INTEGER NOT NULL
+) STRICT;

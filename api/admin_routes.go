@@ -73,6 +73,9 @@ func (a *adminAPI) routes() []adminRoute {
 		{"POST /api/admin/import/apply", core.PermOwner, a.importApply},
 		{"GET /api/admin/maintenance", core.PermOwner, a.maintenanceGet},
 		{"POST /api/admin/maintenance", core.PermOwner, a.maintenanceSet},
+		{"GET /api/admin/app-icon", core.PermOwner, a.appIconGet},
+		{"POST /api/admin/app-icon", core.PermOwner, a.appIconSet},
+		{"POST /api/admin/app-icon/reset", core.PermOwner, a.appIconReset},
 		{"GET /api/admin/notifications", core.PermOwner, a.notifyGet},
 		{"POST /api/admin/notifications/code", core.PermOwner, a.notifyCode},
 

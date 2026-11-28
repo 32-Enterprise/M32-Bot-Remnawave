@@ -3,8 +3,11 @@ package coretest
 import (
 	"context"
 	"maps"
+	"slices"
 	"strconv"
 	"time"
+
+	"github.com/bini69-oi/worker/core"
 )
 
 // devNames это свои имена устройств: абонент и HWID.
@@ -48,3 +51,28 @@ func (t *tx) DeleteDeviceNames(userID int64, hwid string) error {
 }
 
 func cloneDevNames(m devNames) devNames { return maps.Clone(m) }
+
+// appIcon это своя иконка кабинета.
+type appIcon struct {
+	png []byte
+	at  time.Time
+}
+
+func (s *Store) AppIcon(_ context.Context) ([]byte, time.Time, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.st.icon == nil {
+		return nil, time.Time{}, core.ErrNotFound
+	}
+	return slices.Clone(s.st.icon.png), s.st.icon.at, nil
+}
+
+func (t *tx) SaveAppIcon(png []byte, at time.Time) error {
+	t.st.icon = &appIcon{png: slices.Clone(png), at: at}
+	return nil
+}
+
+func (t *tx) DeleteAppIcon() error {
+	t.st.icon = nil
+	return nil
+}

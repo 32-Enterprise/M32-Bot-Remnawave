@@ -126,6 +126,9 @@ func build(env Env, base slog.Handler) (*app, error) {
 	mux.Handle("POST /tg/webhook", tg.NewWebhook(t.secret, t.updates, t.bot.Urgent))
 	mux.Handle("/api/app/", appAPI(c, cfg, tx, t, env, log))
 	static := web.Handler()
+	manifest := api.Manifest(api.ManifestDeps{Name: func() string { return cfg.String("app.name") }, Icon: c.AppIcon})
+	mux.Handle("GET /app/manifest.webmanifest", manifest)
+	mux.Handle("GET /app/icon.png", manifest)
 	mountAdmin(mux, c, tx, t, cfg, static, log)
 	for _, p := range []string{"/app/", "/assets/"} {
 		mux.Handle(p, static)
