@@ -176,13 +176,14 @@ func (c *Core) grantPromo(tx Tx, p Promo, u User, now time.Time) error {
 	case err != nil:
 		return err
 	}
+	fromGrace := sub.InGrace(now)
 	base := renewBase(&sub, now)
 	sub.ExpiresAt = base.Add(time.Duration(p.Value) * day)
 	sub.Status, sub.UpdatedAt = SubActive, now
 	if sub.ID, err = tx.SaveSub(sub); err != nil {
 		return err
 	}
-	return enqueueSync(tx, sub.ID, now)
+	return syncRenewed(tx, sub.ID, fromGrace, now)
 }
 
 // countTry засчитывает попытку по ключу заранее. Больше max попыток за окно: ErrTooManyTries до конца окна.

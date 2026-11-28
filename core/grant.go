@@ -25,13 +25,14 @@ func (c *Core) GrantDays(ctx context.Context, actorTg, userID int64, days int) (
 		if err != nil {
 			return "", nil, err
 		}
+		fromGrace := sub.InGrace(now)
 		base := renewBase(&sub, now)
 		sub.ExpiresAt = base.Add(time.Duration(days) * day)
 		sub.Status, sub.UpdatedAt = SubActive, now
 		if _, err := tx.SaveSub(sub); err != nil {
 			return "", nil, err
 		}
-		if err := enqueueSync(tx, sub.ID, now); err != nil {
+		if err := syncRenewed(tx, sub.ID, fromGrace, now); err != nil {
 			return "", nil, err
 		}
 		if !a.Owner {

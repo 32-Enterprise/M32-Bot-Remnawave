@@ -125,3 +125,12 @@ func (c *Core) remindGrace(tx Tx, now time.Time) (int, error) {
 	}
 	return n, nil
 }
+
+// syncRenewed ставит синхронизацию после продления. Если подписку продлили из мягкого доступа, счётчик
+// трафика обнуляется: лимит тарифа не должен начинаться с израсходованного мягким доступом.
+func syncRenewed(tx Tx, subID int64, fromGrace bool, now time.Time) error {
+	if fromGrace {
+		return enqueueSyncReset(tx, subID, now)
+	}
+	return enqueueSync(tx, subID, now)
+}

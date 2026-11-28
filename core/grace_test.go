@@ -294,3 +294,74 @@ func TestGraceRemindOnceBeforeEnd(t *testing.T) {
 		t.Fatalf("уведомления: %v (обычного «закончится» быть не должно)", keys)
 	}
 }
+
+// Продлил на второй день: срок от старой даты, лимиты тарифа вернулись, мягкий доступ снят.
+func TestGraceBuyKeepsOldDate(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	graceOn(t, e)
+	sub := e.boughtLimited(t)
+	end := sub.ExpiresAt
+	e.clock.Add(30*gDay + time.Minute)
+	e.c.ExpireDue(ctx)
+	e.process(t)
+	e.clock.Add(gDay) // второй день мягкого доступа
+	e.st.DropTasks()
+	resets := e.panel.TrafficResets(sub.PanelUUID)
+
+	tr, _ := e.c.Tariffs(ctx)
+	got, err := e.c.Buy(ctx, e.user.ID, tr[0].ID, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := end.Add(30 * gDay); !got.ExpiresAt.Equal(want) || !got.GraceUntil.IsZero() || got.Status != core.SubActive {
+		t.Fatalf("подписка: %+v, ждали до %v", got, want)
+	}
+	if !got.GraceEndedAt.Equal(end.Add(3 * gDay)) {
+		t.Fatalf("конец мягкого доступа не запомнен: %v", got.GraceEndedAt)
+	}
+	e.process(t)
+	pu, _ := e.panel.User("u1001")
+	if !pu.Enabled || pu.TrafficBytes != 100<<30 || !slices.Equal(pu.Squads, []string{"sq-main"}) || !pu.ExpireAt.Equal(got.ExpiresAt) {
+		t.Fatalf("лимиты тарифа не вернулись: %+v", pu)
+	}
+	if e.panel.TrafficResets(sub.PanelUUID) != resets+1 {
+		t.Fatal("счётчик мягкого доступа не обнулён")
+	}
+	// Следующее окончание снова даёт мягкий доступ.
+	e.clock.Add(30 * gDay)
+	e.c.ExpireDue(ctx)
+	again, _ := e.c.Sub(ctx, e.user.ID)
+	if again.GraceUntil.IsZero() {
+		t.Fatalf("после продления мягкий доступ на новое окончание не включился: %+v", again)
+	}
+}
+
+// Покупка после конца мягкого доступа считается от сегодня, как у истёкшей подписки.
+func TestBuyAfterGraceFromToday(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	graceOn(t, e)
+	e.boughtLimited(t)
+	e.clock.Add(35 * gDay)
+	e.c.ExpireDue(ctx)
+	tr, _ := e.c.Tariffs(ctx)
+	got, err := e.c.Buy(ctx, e.user.ID, tr[0].ID, 30)
+	if err != nil || !got.ExpiresAt.Equal(e.clock.Now().Add(30*gDay)) {
+		t.Fatalf("%+v %v", got, err)
+	}
+}
+
+// Дни от админа и промокод в мягком доступе тоже считаются от старой даты и снимают его.
+func TestGraceGrantDaysFromOldDate(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	graceOn(t, e)
+	sub := e.boughtLimited(t)
+	e.clock.Add(31 * gDay)
+	e.c.ExpireDue(ctx)
+	got, err := e.c.GrantDays(ctx, owner, e.user.ID, 30)
+	if err != nil || !got.ExpiresAt.Equal(sub.ExpiresAt.Add(30*gDay)) || !got.GraceUntil.IsZero() {
+		t.Fatalf("%+v %v", got, err)
+	}
+}

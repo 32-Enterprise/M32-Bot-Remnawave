@@ -118,10 +118,7 @@ func (c *Core) buyTx(tx Tx, userID, tariffID int64, days int, now time.Time) (Su
 	if sub.ID, err = tx.SaveSub(sub); err != nil {
 		return Subscription{}, err
 	}
-	if fromGrace { // вернулись лимиты тарифа: счётчик мягкого доступа не должен их съесть
-		return sub, enqueueSyncReset(tx, sub.ID, now)
-	}
-	return sub, enqueueSync(tx, sub.ID, now)
+	return sub, syncRenewed(tx, sub.ID, fromGrace, now)
 }
 
 // needMoney превращает «не хватает денег» в ошибку с недостающей суммой.
