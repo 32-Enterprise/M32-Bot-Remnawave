@@ -177,7 +177,7 @@ func (c *Core) grantPromo(tx Tx, p Promo, u User, now time.Time) error {
 		return err
 	}
 	fromGrace := sub.InGrace(now)
-	base := renewBase(&sub, now)
+	base := renewBase(&sub, now, int(p.Value))
 	sub.ExpiresAt = base.Add(time.Duration(p.Value) * day)
 	sub.Status, sub.UpdatedAt = SubActive, now
 	if sub.ID, err = tx.SaveSub(sub); err != nil {

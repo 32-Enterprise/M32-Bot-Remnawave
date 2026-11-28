@@ -365,3 +365,168 @@ func TestGraceGrantDaysFromOldDate(t *testing.T) {
 		t.Fatalf("%+v %v", got, err)
 	}
 }
+
+// Короткое продление в мягком доступе не отнимает оплаченное: если от старой даты оно кончилось бы раньше
+// нынешнего момента, дни считаются от сегодня.
+func TestGraceShortRenewalCountsFromNow(t *testing.T) {
+	ctx := context.Background()
+	setup := func(t *testing.T) (*env, core.Subscription) {
+		e := newEnv(t)
+		graceOn(t, e)
+		e.cfg.Set("grace.days", "10")
+		sub := e.boughtLimited(t)
+		short, err := e.c.SaveTariff(ctx, owner, core.Tariff{Name: "Три дня", Active: true, Devices: 3, TrafficBytes: 100 << 30,
+			Squads: []string{"sq-main"}, Periods: []core.Period{{Days: 3, Price: 10}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = short
+		e.clock.Add(30*gDay + 5*gDay)
+		e.c.ExpireDue(ctx)
+		e.process(t)
+		return e, sub
+	}
+	e, _ := setup(t)
+	tr, _ := e.c.Tariffs(ctx)
+	var month, three core.Tariff
+	for _, x := range tr {
+		if x.Name == "Месяц" {
+			month = x
+		} else {
+			three = x
+		}
+	}
+	// Три дня на пятый день: старая дата + 3 дня уже позади, считаем от сегодня.
+	_ = month
+	got, err := e.c.Buy(ctx, e.user.ID, three.ID, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := e.clock.Now().Add(3 * gDay); !got.ExpiresAt.Equal(want) || got.Status != core.SubActive || !got.GraceUntil.IsZero() {
+		t.Fatalf("три дня: %+v, ждали до %v", got, want)
+	}
+	e.process(t)
+	if pu, _ := e.panel.User("u1001"); !pu.Enabled || !pu.ExpireAt.Equal(got.ExpiresAt) {
+		t.Fatalf("в панели: %+v", pu)
+	}
+
+	// Тридцать дней в том же положении считаются от старой даты.
+	e2, sub2 := setup(t)
+	tr2, _ := e2.c.Tariffs(ctx)
+	var month2 core.Tariff
+	for _, x := range tr2 {
+		if x.Name == "Месяц" {
+			month2 = x
+		}
+	}
+	e2.topup(t, 10000)
+	got2, err := e2.c.Buy(ctx, e2.user.ID, month2.ID, 30)
+	if err != nil || !got2.ExpiresAt.Equal(sub2.ExpiresAt.Add(30*gDay)) {
+		t.Fatalf("тридцать дней: %+v %v", got2, err)
+	}
+
+	// Дни от админа считаются так же.
+	e3, _ := setup(t)
+	g3, err := e3.c.GrantDays(ctx, owner, e3.user.ID, 2)
+	if err != nil || !g3.ExpiresAt.Equal(e3.clock.Now().Add(2*gDay)) || g3.Status != core.SubActive {
+		t.Fatalf("два дня от админа: %+v %v", g3, err)
+	}
+}
+
+// Докупленные устройства не переезжают на другой тариф; на том же они остаются и входят в цену продления.
+func TestGraceExtraDevices(t *testing.T) {
+	ctx := context.Background()
+	run := func(t *testing.T) (*env, core.Tariff, core.Tariff) {
+		e := newEnv(t)
+		graceOn(t, e)
+		e.boughtLimited(t)
+		e.topup(t, 100000)
+		if err := e.cfg.Set("addons.device_month", "3000"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.c.BuyDevice(ctx, e.user.ID); err != nil {
+			t.Fatal(err)
+		}
+		other, err := e.c.SaveTariff(ctx, owner, core.Tariff{Name: "Другой", Active: true, Devices: 2, Squads: []string{"sq-o"},
+			Periods: []core.Period{{Days: 30, Price: 100}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		tr, _ := e.c.Tariffs(ctx)
+		var same core.Tariff
+		for _, x := range tr {
+			if x.Name == "Месяц" {
+				same = x
+			}
+		}
+		e.clock.Add(31 * gDay)
+		e.c.ExpireDue(ctx)
+		if s, _ := e.c.Sub(ctx, e.user.ID); s.ExtraDevices != 1 || !s.InGrace(e.clock.Now()) {
+			t.Fatalf("в мягком доступе докупленное остаётся: %+v", s)
+		}
+		return e, same, other
+	}
+
+	e, _, other := run(t)
+	got, err := e.c.Buy(ctx, e.user.ID, other.ID, 30)
+	if err != nil || got.ExtraDevices != 0 || got.ExtraTrafficBytes != 0 {
+		t.Fatalf("другой тариф: %+v %v", got, err)
+	}
+	e.process(t)
+	if pu, _ := e.panel.User("u1001"); pu.Devices != 2 {
+		t.Fatalf("устройств в панели %d, ждали 2", pu.Devices)
+	}
+
+	e, same, _ := run(t)
+	before := e.balance(t)
+	got, err = e.c.Buy(ctx, e.user.ID, same.ID, 30)
+	if err != nil || got.ExtraDevices != 1 {
+		t.Fatalf("тот же тариф: %+v %v", got, err)
+	}
+	if spent := before - e.balance(t); spent != 100+3000 {
+		t.Fatalf("списано %d, ждали цену срока и устройство: 3100", spent)
+	}
+}
+
+// Подписка без оплаты (промокод) в мягкий доступ не уходит, перенесённая из панели уходит.
+func TestGraceOnlyPaid(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	graceOn(t, e)
+	tr := e.limitedTariff(t)
+	sub := core.Subscription{UserID: e.user.ID, TariffID: tr.ID, PeriodDays: 30, Price: 0, Status: core.SubActive,
+		ExpiresAt: t0.Add(gDay), CreatedAt: t0, UpdatedAt: t0}
+	if err := e.st.Tx(ctx, func(tx core.Tx) error { _, err := tx.SaveSub(sub); return err }); err != nil {
+		t.Fatal(err)
+	}
+	e.clock.Add(2 * gDay)
+	if n, _ := e.c.ExpireDue(ctx); n != 1 {
+		t.Fatalf("подписка без оплаты должна истечь: %d", n)
+	}
+}
+
+// Возврат Stars режет срок и не открывает второй мягкий доступ.
+func TestGraceNotAfterRefundCut(t *testing.T) {
+	ctx := context.Background()
+	e := newStarsEnv(t)
+	graceOn(t, e.env)
+	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-1", 100); err != nil {
+		t.Fatal(err)
+	}
+	var paid core.Payment
+	for id := int64(1); id < 50; id++ {
+		if p := e.st.Payment(id); p.Recurring {
+			paid = p
+		}
+	}
+	if err := e.c.RefundStars(ctx, 1, paid.ID); err != nil {
+		t.Fatal(err)
+	}
+	e.clock.Add(time.Minute)
+	if n, _ := e.c.ExpireDue(ctx); n != 1 {
+		t.Fatalf("после возврата подписка должна истечь без мягкого доступа: %d", n)
+	}
+	if s, _ := e.c.Sub(ctx, e.user.ID); !s.GraceUntil.IsZero() {
+		t.Fatalf("мягкий доступ открылся: %+v", s)
+	}
+}

@@ -40,12 +40,17 @@ func (s Subscription) Live(now time.Time) bool {
 	return s.Status == SubActive && s.EndsAt().After(now)
 }
 
-// renewBase это дата, от которой считается продление: от старой даты окончания, пока подписка идёт или
-// в мягком доступе, иначе от сегодня. Мягкий доступ снимается, а дата его конца запоминается: на это окончание
-// второго мягкого доступа не будет.
-func renewBase(s *Subscription, now time.Time) time.Time {
+// renewBase это дата, от которой считается продление на days дней: от старой даты окончания, пока подписка идёт.
+// В мягком доступе тоже от старой даты, но только если продление её переживёт: короткое продление, которое
+// кончилось бы раньше нынешнего момента, считается от сегодня, иначе оплаченные дни пропали бы.
+// Мягкий доступ снимается, а дата его конца запоминается: на это окончание второго мягкого доступа не будет.
+func renewBase(s *Subscription, now time.Time, days int) time.Time {
 	base := now
-	if s.Status == SubActive && (s.ExpiresAt.After(now) || s.InGrace(now)) {
+	switch {
+	case s.Status != SubActive:
+	case s.ExpiresAt.After(now):
+		base = s.ExpiresAt
+	case s.InGrace(now) && s.ExpiresAt.Add(time.Duration(days)*day).After(now):
 		base = s.ExpiresAt
 	}
 	if !s.GraceUntil.IsZero() {
@@ -58,11 +63,12 @@ func renewBase(s *Subscription, now time.Time) time.Time {
 func (c *Core) graceSquads() []string { return splitList(c.cfg.String("grace.squads")) }
 
 // enterGrace переводит подписку без ждущей смены в мягкий доступ, если он положен: включён, подписка платная
-// (пробный период не считается), на это окончание его ещё не было и конец мягкого доступа в будущем.
+// (пробный период и подписка без оплаты не считаются, перенесённая из панели считается), на это окончание его ещё не было и конец мягкого доступа в будущем.
 // Возвращает true, если подписка осталась активной.
 func (c *Core) enterGrace(tx Tx, s Subscription, now time.Time) (bool, error) {
 	days := c.cfg.Int("grace.days")
-	if !c.cfg.Bool("grace.enabled") || s.Trial || days < 1 || len(c.graceSquads()) == 0 {
+	// Мягкий доступ только платным и перенесённым из панели: подписка с нулевой ценой без оплаты (промокод) его не получает.
+	if !c.cfg.Bool("grace.enabled") || s.Trial || (s.Price <= 0 && !s.Imported) || days < 1 || len(c.graceSquads()) == 0 {
 		return false, nil
 	}
 	if !s.GraceEndedAt.IsZero() && !s.GraceEndedAt.Before(s.ExpiresAt) {

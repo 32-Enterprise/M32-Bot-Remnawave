@@ -111,7 +111,10 @@ func (c *Core) buyTx(tx Tx, userID, tariffID int64, days int, now time.Time) (Su
 		sub = Subscription{UserID: userID, CreatedAt: now}
 	}
 	fromGrace := sub.InGrace(now)
-	base := renewBase(&sub, now)
+	if fromGrace && sub.TariffID != tariffID { // докупленное живёт на своём тарифе и на другой не переезжает
+		sub.ExtraTrafficBytes, sub.ExtraTrafficUntil, sub.ExtraDevices = 0, time.Time{}, 0
+	}
+	base := renewBase(&sub, now, days)
 	sub.TariffID, sub.PeriodDays, sub.Price, sub.Trial, sub.Imported = tariffID, days, b.period.Price, false, false
 	sub.ExpiresAt = base.Add(time.Duration(days) * day)
 	sub.Status, sub.UpdatedAt = SubActive, now

@@ -186,6 +186,8 @@ func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 	if sub.ExpiresAt.Before(now) {
 		sub.ExpiresAt = now
 	}
+	// Срез срока после возврата не открывает новый мягкий доступ: на этот период он уже использован.
+	sub.GraceEndedAt = sub.ExpiresAt
 	sub.UpdatedAt = now
 	if _, err := tx.SaveSub(sub); err != nil {
 		return err
