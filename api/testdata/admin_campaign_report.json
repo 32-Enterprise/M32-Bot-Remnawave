@@ -1,0 +1,19 @@
+{
+  "campaign": {
+    "id": 7,
+    "code": "blog1",
+    "name": "Блог про VPN",
+    "partner_percent": 20,
+    "active": true,
+    "created_at": "2026-01-01T12:00:00Z",
+    "link": "https://t.me/test_bot?start=c_blog1"
+  },
+  "from": "2026-01-01",
+  "to": "2026-01-07",
+  "hits": 1,
+  "new_users": 1,
+  "trials": 0,
+  "payments": 1,
+  "revenue": 1000000,
+  "partner_share": 200000
+}

@@ -10,9 +10,9 @@ describe('меню по правам', () => {
     expect(visible(helper).map((s) => s.title)).toEqual(['Абоненты'])
   })
 
-  it('владелец видит все двенадцать разделов', () => {
+  it('владелец видит все разделы', () => {
     const owner = golden<AdminMe>('admin_me_owner')
-    expect(visible(owner)).toHaveLength(12)
+    expect(visible(owner)).toHaveLength(13)
     expect(visible(owner).map((s) => s.id)).toEqual(sections.map((s) => s.id))
   })
 
@@ -20,7 +20,7 @@ describe('меню по правам', () => {
     const me: AdminMe = { tg_id: 5, owner: false, perms: ['users', 'grant', 'ban', 'promo', 'tariffs', 'broadcast', 'stats', 'support', 'owner'] }
     const ids = visible(me).map((s) => s.id)
     for (const id of ['texts', 'settings', 'gateways', 'notifications', 'team', 'audit']) expect(ids).not.toContain(id)
-    expect(ids).toEqual(['overview', 'users', 'payments', 'tariffs', 'promos', 'broadcasts'])
+    expect(ids).toEqual(['overview', 'users', 'payments', 'tariffs', 'promos', 'campaigns', 'broadcasts'])
   })
 
   it('каждый раздел меню имеет экран', async () => {

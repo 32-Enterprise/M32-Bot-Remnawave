@@ -1,0 +1,13 @@
+{
+  "items": [
+    {
+      "id": 7,
+      "code": "blog1",
+      "name": "Блог про VPN",
+      "partner_percent": 20,
+      "active": true,
+      "created_at": "2026-01-01T12:00:00Z",
+      "link": "https://t.me/test_bot?start=c_blog1"
+    }
+  ]
+}

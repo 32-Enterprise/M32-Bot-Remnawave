@@ -1,6 +1,7 @@
 import type { Component } from 'svelte'
 import Audit from './Audit.svelte'
 import Broadcasts from './Broadcasts.svelte'
+import Campaigns from './Campaigns.svelte'
 import Gateways from './Gateways.svelte'
 import Notify from './Notify.svelte'
 import Overview from './Overview.svelte'
@@ -24,6 +25,7 @@ export const screens: Record<string, Screen> = {
   payments: plain(Payments),
   tariffs: plain(Tariffs),
   promos: plain(Promos),
+  campaigns: plain(Campaigns),
   broadcasts: plain(Broadcasts),
   texts: plain(Texts),
   settings: plain(Settings),

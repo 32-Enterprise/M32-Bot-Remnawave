@@ -48,6 +48,11 @@ func (a *adminAPI) routes() []adminRoute {
 		{"POST /api/admin/promos/{id}", core.PermPromo, a.promoSave},
 		{"POST /api/admin/promos/{id}/active", core.PermPromo, a.promoActive},
 
+		{"GET /api/admin/campaigns", core.PermStats, a.campaignsList},
+		{"POST /api/admin/campaigns", core.PermPromo, a.campaignSave},
+		{"POST /api/admin/campaigns/{id}", core.PermPromo, a.campaignSave},
+		{"GET /api/admin/campaigns/{id}/report", core.PermStats, a.campaignReport},
+
 		{"GET /api/admin/broadcasts", core.PermBroadcast, a.broadcastsList},
 		{"GET /api/admin/broadcasts/segment", core.PermBroadcast, a.broadcastSegment},
 		{"GET /api/admin/broadcasts/{id}", core.PermBroadcast, a.broadcastGet},

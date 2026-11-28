@@ -45,6 +45,32 @@ export interface AdminBroadcastList {
   next: number;
 }
 
+export interface AdminCampaign {
+  id: number;
+  code: string;
+  name: string;
+  partner_percent: number;
+  active: boolean;
+  created_at: string;
+  link: string;
+}
+
+export interface AdminCampaignList {
+  items: AdminCampaign[];
+}
+
+export interface AdminCampaignReport {
+  campaign: AdminCampaign;
+  from: string;
+  to: string;
+  hits: number;
+  new_users: number;
+  trials: number;
+  payments: number;
+  revenue: number;
+  partner_share: number;
+}
+
 export interface AdminChatCode {
   code: string;
 }
