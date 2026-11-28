@@ -147,3 +147,38 @@ func TestGiftMineShowAndBack(t *testing.T) {
 		t.Fatalf("повторный возврат: %s, баланс %d", got, e.balance(t))
 	}
 }
+
+// У подарочной смены тарифа в подписке свой текст и нет кнопки отмены.
+func TestSubGiftPlanHasNoCancel(t *testing.T) {
+	e := newEnv(t)
+	u := e.start(t)
+	a := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	b := e.tariff(t, "Год", core.Period{Days: 365, Price: 1000})
+	e.topup(t, u.ID, 10000)
+	if _, err := e.c.Buy(context.Background(), u.ID, a.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	e.sync(t)
+	// Друг с подпиской на Месяц получает подарок Год.
+	friend, _ := e.c.Register(context.Background(), friendTg, "friend", "ru")
+	if _, err := e.c.AdminAdjust(context.Background(), owner, friend.ID, 10000, "тест"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.Buy(context.Background(), friend.ID, a.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	e.sync(t)
+	gift, err := e.c.BuyGift(context.Background(), u.ID, b.ID, 365, "gift-key-0000000002")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.ClaimGift(context.Background(), friend.ID, gift.Code); err != nil {
+		t.Fatal(err)
+	}
+	e.api.take()
+	e.press(t, friendTg, 7, "sub")
+	got := render(e.api.take())
+	if !strings.Contains(got, "Это подарок: тариф Год включится") || strings.Contains(got, "→ pcan") {
+		t.Fatalf("экран подписки: %s", got)
+	}
+}

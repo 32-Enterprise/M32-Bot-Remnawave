@@ -513,6 +513,7 @@ export interface NextPlanView {
   tariff: string;
   days: number;
   starts_at: string;
+  gift: boolean;
 }
 
 export interface PackView {

@@ -38,6 +38,7 @@ type buyPlan struct {
 	live   bool  // и она ещё идёт
 	queue  bool  // другой тариф при живой платной подписке: включится со следующего периода
 	cost   int64 // к списанию: цена срока и докупленные устройства за этот срок
+	gift   bool  // срок пришёл подарком: денег не списывали
 }
 
 // planBuy проверяет покупку без списания. Её зовут покупка и расчёт цены, поэтому правила одни.
@@ -112,6 +113,10 @@ func (c *Core) applyBuy(tx Tx, b buyPlan, days int, buyID int64, now time.Time) 
 	if b.queue {
 		// Текущий тариф доживает срок, новый ждёт. Панель не меняется до дня смены.
 		sub.NextTariffID, sub.NextDays, sub.NextPrice, sub.NextBuyID, sub.UpdatedAt = tariffID, days, b.cost, buyID, now
+		if b.gift {
+			// Подарок: цена подарка запоминается для подписки, но это не деньги к возврату, поэтому смену отменить нельзя.
+			sub.NextPrice, sub.NextGift = b.period.Price, true
+		}
 		_, err := tx.SaveSub(sub)
 		return sub, err
 	}

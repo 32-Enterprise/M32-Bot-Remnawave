@@ -24,6 +24,12 @@ var growthDefs = []Def{
 
 	{Key: "notify.gift_closed", Default: "⚠️ Подарок закрыт: платёж, которым он оплачен, возвращён. Ссылка больше не работает.",
 		En: "⚠️ A gift was closed: the payment that covered it was refunded. The link no longer works."},
+	{Key: "err.plan_gift", Default: "Эта смена тарифа пришла подарком, отменить её нельзя. Она включится сама",
+		En: "This plan change came as a gift and can't be cancelled. It starts by itself"},
+	{Key: "sub.next_gift", Params: []string{"tariff", "date"}, Default: "🎁 Это подарок: тариф {tariff} включится {date}",
+		En: "🎁 This is a gift: the {tariff} plan starts on {date}"},
+	{Key: "app.sub_next_gift", Params: []string{"tariff", "date"}, Default: "Это подарок: тариф {tariff} включится {date}",
+		En: "This is a gift: the {tariff} plan starts on {date}"},
 	{Key: "btn.gift", Default: "🎁 Подарить подписку", En: "🎁 Gift a subscription"},
 	{Key: "gift.tariffs", Default: "🎁 Что подарить? Выберите тариф.",
 		En: "🎁 What would you like to gift? Choose a plan."},

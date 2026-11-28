@@ -149,6 +149,9 @@ func (c *Core) CancelPlanOnce(ctx context.Context, userID int64, key string) (bo
 		if sub.NextTariffID == 0 {
 			return ErrNotFound
 		}
+		if sub.NextGift {
+			return ErrPlanGift
+		}
 		now := c.clock.Now()
 		if err := c.dropPlan(tx, sub, now); err != nil {
 			return err

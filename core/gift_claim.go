@@ -41,6 +41,7 @@ func planGift(tx Tx, userID int64, g Gift, now time.Time) (buyPlan, error) {
 		return b, err
 	}
 	b.period = Period{Days: g.Days, Price: g.Price}
+	b.gift = true
 	b.sub, err = tx.SubByUser(userID)
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return b, err

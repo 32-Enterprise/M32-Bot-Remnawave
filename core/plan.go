@@ -30,6 +30,9 @@ func (c *Core) CancelPlan(ctx context.Context, userID int64) error {
 		if sub.NextTariffID == 0 {
 			return ErrNotFound
 		}
+		if sub.NextGift {
+			return ErrPlanGift
+		}
 		return c.dropPlan(tx, sub, c.clock.Now())
 	})
 }
@@ -42,7 +45,7 @@ func (c *Core) dropPlan(tx Tx, sub Subscription, now time.Time) error {
 			return err
 		}
 	}
-	sub.NextTariffID, sub.NextDays, sub.NextPrice, sub.NextBuyID, sub.UpdatedAt = 0, 0, 0, 0, now
+	sub.NextTariffID, sub.NextDays, sub.NextPrice, sub.NextBuyID, sub.NextGift, sub.UpdatedAt = 0, 0, 0, 0, false, now
 	_, err := tx.SaveSub(sub)
 	return err
 }
@@ -64,7 +67,7 @@ func (c *Core) startPlan(tx Tx, s Subscription, now time.Time) (switched bool, e
 	buyID := s.NextBuyID
 	s.TariffID, s.PeriodDays, s.Price, s.Imported = t.ID, s.NextDays, s.NextPrice, false
 	s.ExpiresAt = s.ExpiresAt.Add(time.Duration(s.NextDays) * day)
-	s.NextTariffID, s.NextDays, s.NextPrice, s.NextBuyID = 0, 0, 0, 0
+	s.NextTariffID, s.NextDays, s.NextPrice, s.NextBuyID, s.NextGift = 0, 0, 0, 0, false
 	s.ExtraTrafficBytes, s.ExtraTrafficUntil, s.ExtraDevices = 0, time.Time{}, 0 // у нового тарифа свои лимиты
 	s.Status, s.UpdatedAt = SubActive, now
 	if _, err := tx.SaveSub(s); err != nil {

@@ -91,6 +91,8 @@ type NextPlanView struct {
 	Tariff   string    `json:"tariff"`
 	Days     int       `json:"days"`
 	StartsAt time.Time `json:"starts_at"`
+	// Gift значит, что смена пришла подарком: отменить её нельзя.
+	Gift bool `json:"gift"`
 }
 
 // TextsResponse это тексты кабинета на языке абонента.

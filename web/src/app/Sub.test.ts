@@ -7,6 +7,7 @@ import Sub from './Sub.svelte'
 
 const dict = {
   'app.sub_next': 'С {date} тариф {tariff}',
+  'app.sub_next_gift': 'Подарок: с {date} тариф {tariff}',
   'app.sub_cancel': 'Отменить',
   'app.sub_cancel_confirm': 'Точно отменить?',
   'app.sub_add_traffic': '+{gb} ГБ',
@@ -52,6 +53,13 @@ describe('Sub: смена тарифа', () => {
     const { root } = await show(queued)
     expect(root.textContent).toContain('С 09.04.2026 тариф Год')
     expect(root.textContent).toContain('Отменить')
+  })
+
+  it('смена подарком: свой текст и без кнопки отмены', async () => {
+    const gift: MeResponse = { ...queued, sub: { ...queued.sub!, next: { ...queued.sub!.next!, gift: true } } }
+    const { root } = await show(gift)
+    expect(root.textContent).toContain('Подарок: с 09.04.2026 тариф Год')
+    expect(root.textContent).not.toContain('Отменить')
   })
 
   it('отмена просит второе нажатие, потом зовёт API и обновляет данные', async () => {

@@ -21,7 +21,8 @@
       "tariff_id": 2,
       "tariff": "Год",
       "days": 30,
-      "starts_at": "2026-04-09T12:00:00Z"
+      "starts_at": "2026-04-09T12:00:00Z",
+      "gift": false
     }
   },
   "gateways": [

@@ -81,7 +81,7 @@ func (a *App) subView(r *http.Request, s core.Subscription) (*SubView, error) {
 	}
 	if s.NextTariffID != 0 {
 		if t, err := a.Core.Tariff(r.Context(), s.NextTariffID); err == nil {
-			v.Next = &NextPlanView{TariffID: t.ID, Tariff: t.Name, Days: s.NextDays, StartsAt: s.ExpiresAt}
+			v.Next = &NextPlanView{TariffID: t.ID, Tariff: t.Name, Days: s.NextDays, StartsAt: s.ExpiresAt, Gift: s.NextGift}
 		}
 	}
 	return v, nil

@@ -73,8 +73,10 @@
 
         {#if s.next}
           <div class="card stack next">
-            <p>{$t('app.sub_next', { date: date(s.next.starts_at, m.lang), tariff: s.next.tariff })}</p>
-            {#if asking === 'cancel'}
+            <p>{$t(s.next.gift ? 'app.sub_next_gift' : 'app.sub_next', { date: date(s.next.starts_at, m.lang), tariff: s.next.tariff })}</p>
+            {#if s.next.gift}
+              <!-- подарок отменить нельзя -->
+            {:else if asking === 'cancel'}
               <button class="btn danger wide" type="button" disabled={busy} onclick={() => run(() => withKey(keyFor('cancel'), (k) => ep.cancelPlan(k)))}>{$t('app.sub_cancel_confirm')}</button>
             {:else}
               <button class="btn line wide" type="button" onclick={() => (asking = 'cancel')}>{$t('app.sub_cancel')}</button>

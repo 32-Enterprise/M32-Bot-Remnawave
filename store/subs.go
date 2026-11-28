@@ -13,7 +13,8 @@ import (
 const subCols = `id, user_id, tariff_id, period_days, price, trial, panel_uuid, sub_url,
 	expires_at, auto_renew, status, created_at, updated_at,
 	next_tariff_id, next_days, next_price, extra_traffic_bytes, extra_devices,
-	next_buy_id, extra_traffic_until, imported, own_username, own_traffic_bytes, own_devices, own_reset, own_squads`
+	next_buy_id, extra_traffic_until, imported, own_username, own_traffic_bytes, own_devices, own_reset, own_squads,
+	next_gift, extra_devices_until`
 
 func (s *CoreStore) SubByUser(ctx context.Context, userID int64) (core.Subscription, error) {
 	return (&coreTx{ctx: ctx, q: s.db.R}).SubByUser(userID)
@@ -53,12 +54,14 @@ func (t *coreTx) SaveSub(s core.Subscription) (int64, error) {
 			`INSERT INTO subscriptions (user_id, tariff_id, period_days, price, trial, panel_uuid, sub_url,
 				expires_at, auto_renew, status, created_at, updated_at,
 				next_tariff_id, next_days, next_price, extra_traffic_bytes, extra_devices,
-				next_buy_id, extra_traffic_until, imported, own_username, own_traffic_bytes, own_devices, own_reset, own_squads)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				next_buy_id, extra_traffic_until, imported, own_username, own_traffic_bytes, own_devices, own_reset, own_squads,
+				next_gift, extra_devices_until)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			s.UserID, nullID(s.TariffID), s.PeriodDays, s.Price, s.Trial, s.PanelUUID, s.SubURL,
 			s.ExpiresAt.Unix(), s.AutoRenew, string(s.Status), s.CreatedAt.Unix(), s.UpdatedAt.Unix(),
 			s.NextTariffID, s.NextDays, s.NextPrice, s.ExtraTrafficBytes, s.ExtraDevices,
-			s.NextBuyID, zeroUnix(s.ExtraTrafficUntil), s.Imported, s.Own.Username, s.Own.TrafficBytes, s.Own.Devices, s.Own.Reset, squadsJSON(s.Own.Squads))
+			s.NextBuyID, zeroUnix(s.ExtraTrafficUntil), s.Imported, s.Own.Username, s.Own.TrafficBytes, s.Own.Devices, s.Own.Reset, squadsJSON(s.Own.Squads),
+			s.NextGift, zeroUnix(s.ExtraDevicesUntil))
 		if err != nil {
 			return 0, mapErr(err)
 		}
@@ -68,12 +71,14 @@ func (t *coreTx) SaveSub(s core.Subscription) (int64, error) {
 		`UPDATE subscriptions SET tariff_id = ?, period_days = ?, price = ?, trial = ?, panel_uuid = ?, sub_url = ?,
 			expires_at = ?, auto_renew = ?, status = ?, updated_at = ?,
 			next_tariff_id = ?, next_days = ?, next_price = ?, extra_traffic_bytes = ?, extra_devices = ?,
-			next_buy_id = ?, extra_traffic_until = ?, imported = ?, own_username = ?, own_traffic_bytes = ?, own_devices = ?, own_reset = ?, own_squads = ?
+			next_buy_id = ?, extra_traffic_until = ?, imported = ?, own_username = ?, own_traffic_bytes = ?, own_devices = ?, own_reset = ?, own_squads = ?,
+			next_gift = ?, extra_devices_until = ?
 		 WHERE id = ?`,
 		nullID(s.TariffID), s.PeriodDays, s.Price, s.Trial, s.PanelUUID, s.SubURL,
 		s.ExpiresAt.Unix(), s.AutoRenew, string(s.Status), s.UpdatedAt.Unix(),
 		s.NextTariffID, s.NextDays, s.NextPrice, s.ExtraTrafficBytes, s.ExtraDevices,
-		s.NextBuyID, zeroUnix(s.ExtraTrafficUntil), s.Imported, s.Own.Username, s.Own.TrafficBytes, s.Own.Devices, s.Own.Reset, squadsJSON(s.Own.Squads), s.ID)
+		s.NextBuyID, zeroUnix(s.ExtraTrafficUntil), s.Imported, s.Own.Username, s.Own.TrafficBytes, s.Own.Devices, s.Own.Reset, squadsJSON(s.Own.Squads),
+		s.NextGift, zeroUnix(s.ExtraDevicesUntil), s.ID)
 	if err != nil {
 		return 0, mapErr(err)
 	}
@@ -136,11 +141,12 @@ func scanSub(r scanner) (core.Subscription, error) {
 	var status string
 	var expires, created, updated int64
 	var ownSquads string
-	var extraUntil int64
+	var extraUntil, devicesUntil int64
 	err := r.Scan(&s.ID, &s.UserID, &tariff, &s.PeriodDays, &s.Price, &s.Trial, &s.PanelUUID, &s.SubURL,
 		&expires, &s.AutoRenew, &status, &created, &updated,
 		&s.NextTariffID, &s.NextDays, &s.NextPrice, &s.ExtraTrafficBytes, &s.ExtraDevices,
-		&s.NextBuyID, &extraUntil, &s.Imported, &s.Own.Username, &s.Own.TrafficBytes, &s.Own.Devices, &s.Own.Reset, &ownSquads)
+		&s.NextBuyID, &extraUntil, &s.Imported, &s.Own.Username, &s.Own.TrafficBytes, &s.Own.Devices, &s.Own.Reset, &ownSquads,
+		&s.NextGift, &devicesUntil)
 	if err != nil {
 		return s, err
 	}
@@ -151,6 +157,9 @@ func scanSub(r scanner) (core.Subscription, error) {
 	s.UpdatedAt = time.Unix(updated, 0).UTC()
 	if extraUntil != 0 {
 		s.ExtraTrafficUntil = time.Unix(extraUntil, 0).UTC()
+	}
+	if devicesUntil != 0 {
+		s.ExtraDevicesUntil = time.Unix(devicesUntil, 0).UTC()
 	}
 	if err := json.Unmarshal([]byte(ownSquads), &s.Own.Squads); err != nil {
 		return s, err

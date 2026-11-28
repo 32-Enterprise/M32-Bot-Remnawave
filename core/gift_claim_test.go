@@ -114,13 +114,13 @@ func TestClaimGiftExistingSubscription(t *testing.T) {
 	if err != nil || got.Queued || !got.Sub.ExpiresAt.Equal(t0.Add(60*24*time.Hour)) {
 		t.Fatalf("продление: %+v %v", got, err)
 	}
-	// Другой тариф встаёт ждущей сменой, текущий срок не трогается, возвращать получателю нечего.
+	// Другой тариф встаёт ждущей сменой подарком: цена подарка запомнена, текущий срок не трогается.
 	got, err = e.c.ClaimGift(ctx, friend, giftFor(t, e, pro, 30, "gift-key-0000000002"))
 	if err != nil || !got.Queued {
 		t.Fatalf("смена тарифа: %+v %v", got, err)
 	}
 	sub, _ := e.c.Sub(ctx, friend)
-	if sub.TariffID != month.ID || sub.NextTariffID != pro.ID || sub.NextDays != 30 || sub.NextPrice != 0 || sub.NextBuyID != 0 ||
+	if sub.TariffID != month.ID || sub.NextTariffID != pro.ID || sub.NextDays != 30 || sub.NextPrice != 300 || !sub.NextGift || sub.NextBuyID != 0 ||
 		!sub.ExpiresAt.Equal(t0.Add(60*24*time.Hour)) {
 		t.Fatalf("ждущая смена: %+v", sub)
 	}
@@ -339,5 +339,45 @@ func TestGiftShortMarkedOnlyOnAttempt(t *testing.T) {
 	st, _ = e.c.Stats(ctx, owner, from, from.AddDate(0, 0, 1))
 	if st.Pay.Now.Failed != 1 {
 		t.Fatalf("после попытки: %d", st.Pay.Now.Failed)
+	}
+}
+
+// Подарочную смену тарифа отменить нельзя: она включается сама, с ценой и сроком подарка.
+func TestGiftPlanCannotBeCancelled(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	month := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	pro := e.tariff(t, "Про", core.Period{Days: 30, Price: 300})
+	e.topup(t, 10000)
+	friend := newEnvUser(t, e, 2002)
+	e.st.SetUser(core.User{ID: friend, TgID: 2002, Lang: "ru", RefCode: "FRIENDREF", Balance: 1000, CreatedAt: t0})
+	if _, err := e.c.Buy(ctx, friend, month.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.ClaimGift(ctx, friend, giftFor(t, e, pro, 30, giftKey)); err != nil {
+		t.Fatal(err)
+	}
+	before := balance(t, e.st, friend)
+	if err := e.c.CancelPlan(ctx, friend); !errors.Is(err, core.ErrPlanGift) {
+		t.Errorf("отмена: %v", err)
+	}
+	if _, err := e.c.CancelPlanOnce(ctx, friend, "cancel-key-000000001"); !errors.Is(err, core.ErrPlanGift) {
+		t.Errorf("отмена с ключом: %v", err)
+	}
+	if after := balance(t, e.st, friend); after != before {
+		t.Errorf("отмена подарка двинула деньги: %d -> %d", before, after)
+	}
+	sub, _ := e.c.Sub(ctx, friend)
+	if sub.NextTariffID != pro.ID || !sub.NextGift {
+		t.Fatalf("смена пропала: %+v", sub)
+	}
+	// Срок текущего тарифа вышел: подарочный тариф включился с ценой и сроком подарка.
+	e.clock.Add(31 * 24 * time.Hour)
+	if _, err := e.c.ExpireDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	sub, _ = e.c.Sub(ctx, friend)
+	if sub.TariffID != pro.ID || sub.Price != 300 || sub.PeriodDays != 30 || sub.NextGift || sub.NextTariffID != 0 || sub.Status != core.SubActive {
+		t.Fatalf("после включения: %+v", sub)
 	}
 }

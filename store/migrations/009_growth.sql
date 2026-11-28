@@ -42,3 +42,8 @@ CREATE TABLE campaign_hits (
     hits        INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (campaign_id, day)
 ) STRICT;
+
+-- Ждущая смена тарифа пришла подарком: её нельзя отменить, next_price это цена подарка. Докупленные устройства при
+-- подарке того же тарифа заканчиваются в extra_devices_until: подаренные дни за них не оплачены.
+ALTER TABLE subscriptions ADD COLUMN next_gift INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE subscriptions ADD COLUMN extra_devices_until INTEGER NOT NULL DEFAULT 0;
