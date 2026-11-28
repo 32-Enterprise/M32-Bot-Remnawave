@@ -62,6 +62,9 @@ func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 		s.Rows = [][]Button{{b.btn(r, btn[0], btn[1])}}
 	}
 	_, err = b.api.SendMessage(ctx, tg.SendParams{ChatID: u.TgID, Text: s.Text, ParseMode: "HTML", Markup: s.markup(), DisablePreview: true})
+	if iconRejected(err, s) {
+		_, err = b.api.SendMessage(ctx, tg.SendParams{ChatID: u.TgID, Text: s.Text, ParseMode: "HTML", Markup: s.withoutEmoji().markup(), DisablePreview: true})
+	}
 	var te *tg.Error
 	if errors.As(err, &te) && te.IsBlocked() {
 		return b.core.MarkUnreachable(ctx, u.ID)

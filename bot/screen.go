@@ -21,6 +21,8 @@ type Button struct {
 	URL    string // ссылка
 	Copy   string // текст в буфер обмена
 	WebApp string // адрес Mini App
+	// Emoji это id custom emoji для значка кнопки из настройки bot.button_emoji. Пусто: кнопка без значка.
+	Emoji string
 }
 
 func (s Screen) markup() *tg.InlineKeyboardMarkup {
@@ -31,7 +33,7 @@ func (s Screen) markup() *tg.InlineKeyboardMarkup {
 	for _, row := range s.Rows {
 		out := make([]tg.InlineKeyboardButton, 0, len(row))
 		for _, b := range row {
-			btn := tg.InlineKeyboardButton{Text: b.Text, CallbackData: b.Data, URL: b.URL}
+			btn := tg.InlineKeyboardButton{Text: b.Text, CallbackData: b.Data, URL: b.URL, IconCustomEmojiID: b.Emoji}
 			if b.Copy != "" {
 				btn.CopyText = &tg.CopyTextButton{Text: b.Copy}
 			}
@@ -45,6 +47,41 @@ func (s Screen) markup() *tg.InlineKeyboardMarkup {
 	return kb
 }
 
+// hasEmoji говорит, есть ли на экране кнопка со значком.
+func (s Screen) hasEmoji() bool {
+	for _, row := range s.Rows {
+		for _, b := range row {
+			if b.Emoji != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// withoutEmoji это тот же экран без значков на кнопках.
+func (s Screen) withoutEmoji() Screen {
+	rows := make([][]Button, len(s.Rows))
+	for i, row := range s.Rows {
+		rows[i] = make([]Button, len(row))
+		for j, b := range row {
+			b.Emoji = ""
+			rows[i][j] = b
+		}
+	}
+	s.Rows = rows
+	return s
+}
+
+// iconRejected говорит, что Telegram отказал из-за кнопок: тогда экран можно показать без значков.
+func iconRejected(err error, s Screen) bool {
+	var te *tg.Error
+	if !errors.As(err, &te) || te.Code != 400 || !s.hasEmoji() {
+		return false
+	}
+	return !te.IsNotModified() && !te.IsNotFound()
+}
+
 // show показывает экран. Нажатие кнопки правит сообщение, в котором она была. Если править нельзя
 // (сообщение удалено или старше 48 часов) или экран открыт командой, бот шлёт новое сообщение
 // и запоминает его как сообщение-экран абонента.
@@ -52,6 +89,11 @@ func (b *Bot) show(ctx context.Context, r *req, s Screen) error {
 	if r.msgID != 0 {
 		err := b.api.EditMessageText(ctx, tg.EditParams{ChatID: r.chatID, MessageID: r.msgID, Text: s.Text,
 			ParseMode: "HTML", Markup: s.markup(), DisablePreview: true})
+		if iconRejected(err, s) { // Telegram не принял значок: показываем те же кнопки без него
+			s = s.withoutEmoji()
+			err = b.api.EditMessageText(ctx, tg.EditParams{ChatID: r.chatID, MessageID: r.msgID, Text: s.Text,
+				ParseMode: "HTML", Markup: s.markup(), DisablePreview: true})
+		}
 		var te *tg.Error
 		switch {
 		case err == nil, errors.As(err, &te) && te.IsNotModified():
@@ -62,6 +104,10 @@ func (b *Bot) show(ctx context.Context, r *req, s Screen) error {
 	}
 	m, err := b.api.SendMessage(ctx, tg.SendParams{ChatID: r.chatID, Text: s.Text, ParseMode: "HTML",
 		Markup: s.markup(), DisablePreview: true})
+	if iconRejected(err, s) {
+		m, err = b.api.SendMessage(ctx, tg.SendParams{ChatID: r.chatID, Text: s.Text, ParseMode: "HTML",
+			Markup: s.withoutEmoji().markup(), DisablePreview: true})
+	}
 	if err != nil {
 		return err
 	}

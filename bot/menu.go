@@ -110,7 +110,7 @@ func (b *Bot) status(r *req, s core.Subscription, hasSub bool) string {
 
 // btn это кнопка с текстом по ключу и данными действия.
 func (b *Bot) btn(r *req, key, data string) Button {
-	return Button{Text: b.t(r, key, nil), Data: data}
+	return Button{Text: b.t(r, key, nil), Data: data, Emoji: buttonEmoji(b.cfg.String("bot.button_emoji"), key)}
 }
 
 func (b *Bot) back(r *req, data string) []Button { return []Button{b.btn(r, "btn.back", data)} }

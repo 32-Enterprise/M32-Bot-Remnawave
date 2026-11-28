@@ -168,6 +168,8 @@ var base = []Def{
 		Desc: "Кнопка меню бота открывает Mini App (кабинет). Выключено: обычный список команд"},
 	{Key: "app.name", Kind: KindString, Default: "Worker", Group: "bot",
 		Desc: "Название кабинета под иконкой на экране телефона и в манифесте, до 45 знаков. Иконку загружают в разделе «Настройки» над списком"},
+	{Key: "bot.button_emoji", Kind: KindString, Default: "", Group: "bot",
+		Desc: "Значки кнопок бота: ключ текста кнопки и id custom emoji через равно, пары через запятую, например btn.buy=5368324170671202286, btn.trial=5368324170671202287. Текст кнопки не меняется. Telegram принимает значки не от каждого бота; если не принял, кнопки идут без них"},
 	{Key: "bot.polling", Kind: KindBool, Default: "false", Group: "bot",
 		Desc: "Опрос getUpdates вместо вебхука: для запуска на своём компьютере без https. Применяется после перезапуска"},
 	{Key: "support.contact", Kind: KindString, Default: "", Group: "bot",
