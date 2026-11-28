@@ -119,6 +119,11 @@ func daysLeft(until, now time.Time) string {
 	return strconv.Itoa(int(math.Max(0, math.Ceil(d))))
 }
 
+// showPaySupport это ответ на /paysupport: как написать о платеже и возврате. Команду требует Telegram для приёма Stars.
+func (b *Bot) showPaySupport(ctx context.Context, r *req) error {
+	return b.show(ctx, r, Screen{Text: b.t(r, "paysupport.text", nil), Rows: [][]Button{b.back(r, "m")}})
+}
+
 // showHelp показывает команды и как написать в поддержку.
 func (b *Bot) showHelp(ctx context.Context, r *req) error {
 	return b.show(ctx, r, Screen{Text: b.t(r, "help.text", nil), Rows: [][]Button{b.back(r, "m")}})

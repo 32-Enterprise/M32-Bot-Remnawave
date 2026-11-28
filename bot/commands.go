@@ -22,6 +22,8 @@ func (b *Bot) onCommand(ctx context.Context, r *req, cmd, arg string) error {
 		return b.showBalance(ctx, r)
 	case "help":
 		return b.showHelp(ctx, r)
+	case "paysupport":
+		return b.showPaySupport(ctx, r)
 	}
 	return b.showMenu(ctx, r)
 }

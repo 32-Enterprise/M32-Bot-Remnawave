@@ -394,3 +394,19 @@ func TestValuesEscaped(t *testing.T) {
 		t.Fatalf("название тарифа не экранировано: %s", got)
 	}
 }
+
+func TestPaySupport(t *testing.T) {
+	e := newEnv(t)
+	e.start(t)
+	e.api.take()
+	e.text(t, userTg, "/paysupport")
+	golden(t, "paysupport", e.api.take())
+}
+
+func TestPaySupportEnglish(t *testing.T) {
+	e := newEnv(t)
+	e.startAs(t, "de")
+	e.api.take()
+	e.text(t, userTg, "/paysupport")
+	golden(t, "paysupport_en", e.api.take())
+}
