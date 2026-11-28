@@ -56,7 +56,7 @@ func TestMaintenance(t *testing.T) {
 		{"POST", "/api/app/buy", `{"tariff_id":1,"days":30}`}, {"POST", "/api/app/topup", `{"gateway":"fake","amount":30000}`},
 		{"GET", "/api/app/history", ""}, {"GET", "/api/app/ref", ""}, {"POST", "/api/app/promo", `{"code":"ABCDEF"}`},
 		{"POST", "/api/app/autorenew", `{"on":true}`}, {"GET", "/api/app/connect", ""}, {"GET", "/api/app/devices", ""},
-		{"DELETE", "/api/app/devices/x", ""}, {"POST", "/api/app/devices/reset", "{}"}, {"POST", "/api/app/link/revoke", "{}"},
+		{"DELETE", "/api/app/devices/x", ""}, {"POST", "/api/app/devices/x/name", `{"name":"a"}`}, {"POST", "/api/app/devices/reset", "{}"}, {"POST", "/api/app/link/revoke", "{}"},
 	} {
 		e.clock.Add(200 * time.Millisecond) // общий предел запросов в секунду тут не проверяется
 		rec := e.as(tok, c[0], c[1], c[2])

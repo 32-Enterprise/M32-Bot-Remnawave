@@ -17,10 +17,18 @@ func (p *Panel) listDevices(w http.ResponseWriter, ref string) {
 	}
 	list := make([]map[string]any, 0, len(u.Devices))
 	for _, h := range u.Devices {
-		list = append(list, map[string]any{
-			"hwid": h, "platform": "iOS", "deviceModel": "iPhone",
-			"createdAt": "2026-01-01T00:00:00.000Z",
-		})
+		d, ok := u.DeviceDetails[h]
+		if !ok {
+			d = DeviceDetail{Platform: "iOS", Model: "iPhone"}
+		}
+		row := map[string]any{"hwid": h, "platform": d.Platform, "deviceModel": d.Model, "createdAt": "2026-01-01T00:00:00.000Z"}
+		if d.UserAgent != "" {
+			row["userAgent"] = d.UserAgent
+		}
+		if !d.UpdatedAt.IsZero() {
+			row["updatedAt"] = d.UpdatedAt.UTC().Format("2006-01-02T15:04:05.000Z")
+		}
+		list = append(list, row)
 	}
 	reply(w, map[string]any{"devices": list, "total": len(list)})
 }

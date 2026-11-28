@@ -11,6 +11,7 @@ var (
 	ErrUnreachable   = newErr("E1056", "err.unreachable", "абонент заблокировал бота")
 	ErrAlreadyPaid   = newErr("E2050", "err.already_paid", "платёж уже зачислен")
 	ErrNoKeys        = newErr("E4050", "err.no_keys", "сначала заполните ключи кассы")
+	ErrGraceNoSquad  = newErr("E3060", "err.grace_no_squad", "сначала укажите сквады мягкого доступа")
 )
 
 // detailed это ошибка ядра с пояснением для админа: какой тег не разрешён, какие подстановки допустимы.

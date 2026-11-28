@@ -148,7 +148,7 @@ func TestBuyReplacesTrialKeepsDays(t *testing.T) {
 
 func TestBannedCannotBuy(t *testing.T) {
 	e := newEnv(t)
-	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 0})
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	u := e.user
 	u.BannedAt = t0
 	e.st.SetUser(u)

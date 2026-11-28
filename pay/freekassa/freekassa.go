@@ -78,6 +78,9 @@ func New(cfg Config, baseURL string, client *http.Client) *Gateway {
 // В RemoteAddr должен быть настоящий адрес (guard.RealIP). Без вызова фильтр выключен, как в тестах.
 func (g *Gateway) RestrictIPs(nets []*net.IPNet) { g.nets = nets }
 
+// IPRestricted говорит, включён ли фильтр адресов уведомлений.
+func (g *Gateway) IPRestricted() bool { return len(g.nets) > 0 }
+
 // OfficialNets это адреса, с которых FreeKassa шлёт уведомления (список из документации).
 func OfficialNets() []*net.IPNet {
 	var out []*net.IPNet

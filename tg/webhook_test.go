@@ -105,3 +105,25 @@ func TestWebhookUrgent(t *testing.T) {
 		t.Fatalf("обычное обновление не в очереди: %d %d", w.Code, len(ch))
 	}
 }
+
+// Любое тело обновления с верным секретом разбирается без паники, с неверным секретом не доходит до разбора.
+func FuzzWebhookUpdate(f *testing.F) {
+	for _, seed := range []string{``, `{}`, `{"update_id":1,"message":{"message_id":1,"text":"/start"}}`, `[`, `{"callback_query":null}`,
+		`{"update_id":"x"}`, `{"message":{"from":{"id":1e99}}}`} {
+		f.Add(seed, true)
+		f.Add(seed, false)
+	}
+	f.Fuzz(func(t *testing.T, body string, good bool) {
+		out := make(chan Update, 1)
+		h := NewWebhook("secret-0123456789", out, nil)
+		r := httptest.NewRequest(http.MethodPost, "/tg/webhook", strings.NewReader(body))
+		if good {
+			r.Header.Set("X-Telegram-Bot-Api-Secret-Token", "secret-0123456789")
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if !good && (w.Code != http.StatusUnauthorized || len(out) != 0) {
+			t.Fatalf("без секрета: код %d, обновлений %d", w.Code, len(out))
+		}
+	})
+}

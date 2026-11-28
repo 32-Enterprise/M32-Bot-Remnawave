@@ -48,6 +48,8 @@ type Result struct {
 	SubscriptionURL string
 	ExpireAt        time.Time
 	Enabled         bool
+	DeviceLimit     int      // лимит устройств в панели, 0 без лимита
+	Squads          []string // uuid сквадов абонента в панели
 	// Created истинно, если абонента создали при этом вызове.
 	Created bool
 }
@@ -57,7 +59,9 @@ type Device struct {
 	HWID      string
 	Platform  string
 	Model     string
+	UserAgent string // что приложение сообщило о себе, например «Happ/2.5.0 (Android)»
 	CreatedAt time.Time
+	UpdatedAt time.Time // последнее подключение; нулевое время, если панель его не отдаёт
 }
 
 // Version это версия панели.

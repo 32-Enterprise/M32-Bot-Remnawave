@@ -18,6 +18,9 @@ func (c *Core) buyTraffic(ctx context.Context, userID, gb int64, key string) (Su
 	if err := c.serving(ctx, userID); err != nil {
 		return Subscription{}, false, err
 	}
+	if err := c.legalOK(ctx, userID); err != nil {
+		return Subscription{}, false, err
+	}
 	price, ok := trafficPacks(c.cfg.String("addons.traffic"))[gb]
 	if !ok {
 		return Subscription{}, false, ErrAddonOff
@@ -43,6 +46,9 @@ func (c *Core) BuyDevice(ctx context.Context, userID int64) (Subscription, error
 
 func (c *Core) buyDevice(ctx context.Context, userID int64, key string) (Subscription, bool, error) {
 	if err := c.serving(ctx, userID); err != nil {
+		return Subscription{}, false, err
+	}
+	if err := c.legalOK(ctx, userID); err != nil {
 		return Subscription{}, false, err
 	}
 	if c.cfg.Int("addons.device_month") <= 0 {

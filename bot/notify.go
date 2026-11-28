@@ -29,6 +29,9 @@ var moneyVars = map[string]bool{"amount": true, "missing": true, "revenue": true
 var userButton = map[string][2]string{
 	"notify.remind":           {"btn.extend", "buy"},
 	"notify.expired":          {"btn.extend", "buy"},
+	"notify.expired_grace":    {"btn.extend", "buy"},
+	"notify.grace_started":    {"btn.extend", "buy"},
+	"notify.grace_remind":     {"btn.extend", "buy"},
 	"notify.recurring_failed": {"btn.extend", "buy"},
 	"notify.autorenew_off":    {"btn.extend", "buy"},
 	"notify.bought":           {"btn.connect", "con"},
@@ -50,8 +53,12 @@ func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 		return err
 	}
 	r := &req{user: u, lang: u.Lang}
-	s := Screen{Text: b.t(r, n.Key, moneyFmt(n.Vars))}
-	if btn, ok := userButton[n.Key]; ok {
+	key := n.Key
+	if key == "notify.expired" && n.Vars["after_grace"] == "1" {
+		key = "notify.expired_grace"
+	}
+	s := Screen{Text: b.t(r, key, moneyFmt(n.Vars))}
+	if btn, ok := userButton[key]; ok {
 		s.Rows = [][]Button{{b.btn(r, btn[0], btn[1])}}
 	}
 	_, err = b.api.SendMessage(ctx, tg.SendParams{ChatID: u.TgID, Text: s.Text, ParseMode: "HTML", Markup: s.markup(), DisablePreview: true})

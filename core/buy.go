@@ -16,6 +16,9 @@ func (c *Core) Buy(ctx context.Context, userID, tariffID int64, days int) (Subsc
 	if err := c.serving(ctx, userID); err != nil {
 		return Subscription{}, err
 	}
+	if err := c.legalOK(ctx, userID); err != nil {
+		return Subscription{}, err
+	}
 	var out Subscription
 	err := c.tx(ctx, func(tx Tx) error {
 		var err error
@@ -109,7 +112,7 @@ func (c *Core) buyTx(tx Tx, userID, tariffID int64, days int, now time.Time) (Su
 // Её зовут покупка с баланса и получение подарка: деньги к этому моменту уже разобраны. buyID это списание
 // за ждущую смену, у подарка его нет.
 func (c *Core) applyBuy(tx Tx, b buyPlan, days int, buyID int64, now time.Time) (Subscription, error) {
-	sub, exists, live, tariffID, userID := b.sub, b.exists, b.live, b.tariff.ID, b.buyer.ID
+	sub, exists, tariffID, userID := b.sub, b.exists, b.tariff.ID, b.buyer.ID
 	var err error
 	if b.queue {
 		// Текущий тариф доживает срок, новый ждёт. Панель не меняется до дня смены.
@@ -122,20 +125,21 @@ func (c *Core) applyBuy(tx Tx, b buyPlan, days int, buyID int64, now time.Time) 
 		return sub, err
 	}
 
-	base := now
-	if live {
-		base = sub.ExpiresAt
-	}
 	if !exists {
 		sub = Subscription{UserID: userID, CreatedAt: now}
 	}
+	fromGrace := sub.InGrace(now)
+	if fromGrace && sub.TariffID != tariffID { // докупленное живёт на своём тарифе и на другой не переезжает
+		sub.ExtraTrafficBytes, sub.ExtraTrafficUntil, sub.ExtraDevices, sub.ExtraDevicesUntil = 0, time.Time{}, 0, time.Time{}
+	}
+	base := renewBase(&sub, now, days)
 	sub.TariffID, sub.PeriodDays, sub.Price, sub.Trial, sub.Imported = tariffID, days, b.period.Price, false, false
 	sub.ExpiresAt = base.Add(time.Duration(days) * day)
 	sub.Status, sub.UpdatedAt = SubActive, now
 	if sub.ID, err = tx.SaveSub(sub); err != nil {
 		return Subscription{}, err
 	}
-	return sub, enqueueSync(tx, sub.ID, now)
+	return sub, syncRenewed(tx, sub, fromGrace, now)
 }
 
 // needMoney превращает «не хватает денег» в ошибку с недостающей суммой.

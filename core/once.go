@@ -80,6 +80,9 @@ func (c *Core) BuyOrRemember(ctx context.Context, userID, tariffID int64, days i
 	if err := c.serving(ctx, userID); err != nil {
 		return BuyOutcome{}, err
 	}
+	if err := c.legalOK(ctx, userID); err != nil {
+		return BuyOutcome{}, err
+	}
 	var out BuyOutcome
 	err := c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()

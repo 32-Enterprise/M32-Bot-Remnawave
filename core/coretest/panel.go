@@ -24,12 +24,15 @@ type Panel struct {
 	listed  []core.PanelEntry
 	squads  []core.PanelSquad
 	skipped []core.PanelSkip
-	Calls   int
+	resets  map[string]int // сколько раз сбрасывали счётчик трафика
+	// FailReset заставляет сброс счётчика трафика падать.
+	FailReset bool
+	Calls     int
 }
 
 // NewPanel возвращает пустую живую панель.
 func NewPanel() *Panel {
-	return &Panel{users: map[string]core.PanelUser{}, devices: map[string][]core.PanelDevice{}, links: map[string]int{}}
+	return &Panel{users: map[string]core.PanelUser{}, devices: map[string][]core.PanelDevice{}, links: map[string]int{}, resets: map[string]int{}}
 }
 
 // AddListed кладёт в панель пользователя для импорта: его отдаст EachUser. Sync его потом видит по Ref.
@@ -118,7 +121,7 @@ func (p *Panel) AddFullDevice(ref string, d core.PanelDevice) {
 
 func (p *Panel) result(ref string) core.PanelResult {
 	u := p.users[ref]
-	return core.PanelResult{Ref: ref, ExpireAt: u.ExpireAt, Enabled: u.Enabled,
+	return core.PanelResult{Ref: ref, ExpireAt: u.ExpireAt, Enabled: u.Enabled, Devices: u.Devices, Squads: slices.Clone(u.Squads),
 		SubURL: fmt.Sprintf("https://sub.test/%s/%d", ref, p.links[ref])}
 }
 
@@ -150,6 +153,10 @@ func (p *Panel) Sync(_ context.Context, u core.PanelUser) (core.PanelResult, err
 		ref = fmt.Sprintf("ref-%d", p.next)
 	}
 	u.Ref = ref
+	// Как настоящая панель: пустой список сквадов не отправляется и сквады не меняет.
+	if old, ok := p.users[ref]; ok && len(u.Squads) == 0 {
+		u.Squads = old.Squads
+	}
 	u.Squads = slices.Clone(u.Squads)
 	p.users[ref] = u
 	return p.result(ref), nil
@@ -259,4 +266,28 @@ func (n *Notifier) Confirm(_ context.Context, t core.ConfirmTask) error {
 	defer n.mu.Unlock()
 	n.ToConfirm = append(n.ToConfirm, t)
 	return nil
+}
+
+// ResetTraffic считает сброс счётчика трафика абонента.
+func (p *Panel) ResetTraffic(_ context.Context, ref string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.enter(); err != nil {
+		return err
+	}
+	if p.FailReset {
+		return ErrPanelDown
+	}
+	if _, ok := p.users[ref]; !ok {
+		return core.ErrNotFound
+	}
+	p.resets[ref]++
+	return nil
+}
+
+// TrafficResets говорит, сколько раз сбрасывали счётчик трафика абонента.
+func (p *Panel) TrafficResets(ref string) int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.resets[ref]
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { AdminTextList } from '../lib/types.gen'
+  import type { AdminSettingResult, AdminTextList } from '../lib/types.gen'
   import { api, errText, qs } from './api'
   import { textView } from './configView'
 
@@ -29,8 +29,10 @@
     error = ''
     note = ''
     try {
-      await api('POST', '/texts/set', { key, lang, value: draft[id(key, lang)] ?? '' })
-      note = 'Сохранено, бот и кабинет покажут новый текст в течение 5 секунд'
+      const res = await api<AdminSettingResult>('POST', '/texts/set', { key, lang, value: draft[id(key, lang)] ?? '' })
+      note = res.pending
+        ? 'Подтвердите в Telegram: до «Да» действует прежний текст. Запрос живёт 2 минуты.'
+        : 'Сохранено, бот и кабинет покажут новый текст в течение 5 секунд'
       await load()
     } catch (e) {
       error = errText(e)

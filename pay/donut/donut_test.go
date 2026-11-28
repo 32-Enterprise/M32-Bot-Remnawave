@@ -181,3 +181,10 @@ func readFile(path string) string {
 	}
 	return string(b)
 }
+
+func FuzzVerify(f *testing.F) {
+	gatewaytest.FuzzVerify(f, func(t *testing.T) gatewaytest.Verifier {
+		srv := fakeAPI(t, "status_paid.json")
+		return New(full, srv.URL, srv.Client())
+	})
+}

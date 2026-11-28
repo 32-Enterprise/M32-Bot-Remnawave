@@ -136,6 +136,9 @@ func (c *Core) RefundStars(ctx context.Context, adminID, paymentID int64) error 
 		if err := c.undoPayment(tx, p, now); err != nil {
 			return err
 		}
+		if err := c.ownerWeb(ctx, tx, Admin{TgID: adminID, Owner: true}, "payment.refund", "платёж "+itoa(p.ID)+", "+itoa(p.Amount), now); err != nil {
+			return err
+		}
 		return c.audit(ctx, tx, adminID, "payment.refund", itoa(p.ID), map[string]string{"amount": itoa(p.Amount)}, now)
 	})
 	if err != nil {
@@ -186,6 +189,8 @@ func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 	if sub.ExpiresAt.Before(now) {
 		sub.ExpiresAt = now
 	}
+	// Срез срока после возврата не открывает новый мягкий доступ: на этот период он уже использован.
+	sub.GraceEndedAt = sub.ExpiresAt
 	sub.UpdatedAt = now
 	if _, err := tx.SaveSub(sub); err != nil {
 		return err

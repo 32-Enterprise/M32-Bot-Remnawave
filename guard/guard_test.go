@@ -8,9 +8,9 @@ import (
 	"time"
 )
 
-func seen(remote string, headers map[string]string) string {
+func seen(trusted, remote string, headers map[string]string) string {
 	var got string
-	h := RealIP(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = Host(r.RemoteAddr) }))
+	h := RealIP(func() string { return trusted }, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = Host(r.RemoteAddr) }))
 	r := httptest.NewRequest(http.MethodPost, "/pay/x", nil)
 	r.RemoteAddr = remote
 	for k, v := range headers {
@@ -21,21 +21,27 @@ func seen(remote string, headers map[string]string) string {
 }
 
 func TestRealIP(t *testing.T) {
+	const own = "127.0.0.1, ::1"
 	cases := []struct {
-		remote  string
-		headers map[string]string
-		want    string
+		name, trusted, remote string
+		headers               map[string]string
+		want                  string
 	}{
-		{"127.0.0.1:5000", map[string]string{"X-Real-IP": "185.71.76.5"}, "185.71.76.5"},
-		{"10.0.0.2:5000", map[string]string{"X-Forwarded-For": "1.1.1.1, 185.71.76.5"}, "185.71.76.5"},
+		{"свой прокси", own, "127.0.0.1:5000", map[string]string{"X-Real-IP": "185.71.76.5"}, "185.71.76.5"},
+		{"свой прокси по IPv6", own, "[::1]:5000", map[string]string{"X-Real-IP": "185.71.76.5"}, "185.71.76.5"},
+		{"прокси в списке сетью", "10.0.0.0/8", "10.0.0.2:5000", map[string]string{"X-Forwarded-For": "1.1.1.1, 185.71.76.5"}, "185.71.76.5"},
+		// Частный адрес не в списке: заголовок не действует.
+		{"частный адрес не в списке", own, "10.0.0.2:5000", map[string]string{"X-Real-IP": "185.71.76.5"}, "10.0.0.2"},
+		{"сосед по сети", own, "192.168.1.7:5000", map[string]string{"X-Forwarded-For": "185.71.76.5"}, "192.168.1.7"},
 		// Напрямую из интернета заголовок не действует.
-		{"203.0.113.9:5000", map[string]string{"X-Real-IP": "185.71.76.5"}, "203.0.113.9"},
+		{"из интернета", own, "203.0.113.9:5000", map[string]string{"X-Real-IP": "185.71.76.5"}, "203.0.113.9"},
+		{"пустой список", "", "127.0.0.1:5000", map[string]string{"X-Real-IP": "185.71.76.5"}, "127.0.0.1"},
 		// Мусор в заголовке не действует.
-		{"127.0.0.1:5000", map[string]string{"X-Real-IP": "evil"}, "127.0.0.1"},
+		{"мусор в заголовке", own, "127.0.0.1:5000", map[string]string{"X-Real-IP": "evil"}, "127.0.0.1"},
 	}
 	for _, c := range cases {
-		if got := seen(c.remote, c.headers); got != c.want {
-			t.Errorf("%s %v: ждали %s, получили %s", c.remote, c.headers, c.want, got)
+		if got := seen(c.trusted, c.remote, c.headers); got != c.want {
+			t.Errorf("%s: ждали %s, получили %s", c.name, c.want, got)
 		}
 	}
 }
@@ -150,5 +156,31 @@ func TestKeyFoldsIPv6(t *testing.T) {
 	}
 	if Key("garbage") != "garbage" {
 		t.Fatal("мусор должен остаться как есть")
+	}
+}
+
+// Заголовок адреса от недоверенного частного адреса игнорируется, и об этом один раз сообщается.
+func TestRealIPWarnsOnceAboutUntrustedPrivateProxy(t *testing.T) {
+	var warned []string
+	h := RealIPWarn(func() string { return "127.0.0.1" }, func(remote string) { warned = append(warned, remote) },
+		http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	send := func(remote string, hdr map[string]string) {
+		r := httptest.NewRequest(http.MethodGet, "/x", nil)
+		r.RemoteAddr = remote
+		for k, v := range hdr {
+			r.Header.Set(k, v)
+		}
+		h.ServeHTTP(httptest.NewRecorder(), r)
+	}
+	send("203.0.113.9:1", map[string]string{"X-Real-IP": "1.2.3.4"}) // из интернета: подделка, не наш прокси
+	send("127.0.0.1:1", map[string]string{"X-Real-IP": "1.2.3.4"})   // доверенный
+	send("10.0.0.2:1", nil)                                          // частный без заголовка
+	if len(warned) != 0 {
+		t.Fatalf("предупреждение без причины: %v", warned)
+	}
+	send("10.0.0.2:1", map[string]string{"X-Forwarded-For": "1.2.3.4"})
+	send("10.0.0.3:1", map[string]string{"X-Real-IP": "1.2.3.4"})
+	if len(warned) != 1 || warned[0] != "10.0.0.2" {
+		t.Fatalf("ждали одно предупреждение про 10.0.0.2: %v", warned)
 	}
 }

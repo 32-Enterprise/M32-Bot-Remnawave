@@ -18,7 +18,9 @@ func (c *Client) Devices(ctx context.Context, ref string) ([]Device, error) {
 			HWID      string    `json:"hwid"`
 			Platform  string    `json:"platform"`
 			Model     string    `json:"deviceModel"`
+			UserAgent string    `json:"userAgent"`
 			CreatedAt time.Time `json:"createdAt"`
+			UpdatedAt time.Time `json:"updatedAt"`
 		} `json:"devices"`
 	}
 	if err := c.do(ctx, http.MethodGet, "/api/hwid/devices/"+url.PathEscape(ref), nil, &out); err != nil {
@@ -26,7 +28,8 @@ func (c *Client) Devices(ctx context.Context, ref string) ([]Device, error) {
 	}
 	list := make([]Device, 0, len(out.Devices))
 	for _, d := range out.Devices {
-		list = append(list, Device{HWID: d.HWID, Platform: d.Platform, Model: d.Model, CreatedAt: d.CreatedAt})
+		list = append(list, Device{HWID: d.HWID, Platform: d.Platform, Model: d.Model, UserAgent: d.UserAgent,
+			CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt})
 	}
 	return list, nil
 }
@@ -70,4 +73,16 @@ func (c *Client) RevokeLink(ctx context.Context, ref string) (Result, error) {
 		return Result{}, err
 	}
 	return ct.result(u, false), nil
+}
+
+// ResetTraffic обнуляет счётчик израсходованного трафика абонента. Повтор безопасен.
+func (c *Client) ResetTraffic(ctx context.Context, ref string) error {
+	ct, err := c.current(ctx)
+	if err != nil {
+		return err
+	}
+	if !ct.validRef(ref) {
+		return errors.New("panel: не указан абонент")
+	}
+	return c.do(ctx, http.MethodPost, userPath(ref)+"/actions/reset-traffic", map[string]any{}, nil)
 }

@@ -95,6 +95,9 @@ func New(cfg Config, baseURL string, client *http.Client) *Gateway {
 // В RemoteAddr должен быть настоящий адрес (guard.RealIP).
 func (g *Gateway) RestrictIPs(nets []*net.IPNet) { g.nets = nets }
 
+// IPRestricted говорит, включён ли фильтр адресов уведомлений.
+func (g *Gateway) IPRestricted() bool { return len(g.nets) > 0 }
+
 func (g *Gateway) Name() string { return "kassaai" }
 
 func (g *Gateway) Configured() bool {

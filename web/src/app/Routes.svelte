@@ -11,6 +11,7 @@
   import GiftClaim from './GiftClaim.svelte'
   import History from './History.svelte'
   import Home from './Home.svelte'
+  import Legal from './Legal.svelte'
   import Notice from './Notice.svelte'
   import Pay from './Pay.svelte'
   import Promo from './Promo.svelte'
@@ -58,10 +59,14 @@
     window.scrollTo(0, 0)
   })
   const maintenance = $derived($me.status === 'ready' && $me.data.maintenance)
+  // Пока абонент не согласился с текущей версией оферты и политики, вместо экранов согласие.
+  const needLegal = $derived($me.status === 'ready' && !!$me.data.legal && !$me.data.legal.accepted)
 </script>
 
 {#if maintenance}
   <Notice title={$t('err.maintenance')} />
+{:else if needLegal}
+  <Legal />
 {:else}
   {@const Current = found.screen}
   <Current params={found.params} />

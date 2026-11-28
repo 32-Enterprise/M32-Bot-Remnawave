@@ -61,7 +61,7 @@ func (c *Core) ProcessDue(ctx context.Context) (int, error) {
 func (c *Core) runTask(ctx context.Context, t Task) error {
 	switch t.Kind {
 	case KindPanelSync:
-		return runPanelSync(ctx, c, t.Payload)
+		return runPanelSync(ctx, c, t.Payload, t.Attempts)
 	case KindNotifyUser:
 		var n NotifyTask
 		if err := json.Unmarshal(t.Payload, &n); err != nil {

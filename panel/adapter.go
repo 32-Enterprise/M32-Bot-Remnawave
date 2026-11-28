@@ -14,7 +14,7 @@ type CoreAdapter struct {
 var _ core.Panel = CoreAdapter{}
 
 func toCore(r Result) core.PanelResult {
-	return core.PanelResult{Ref: r.PanelID, SubURL: r.SubscriptionURL, ExpireAt: r.ExpireAt, Enabled: r.Enabled}
+	return core.PanelResult{Ref: r.PanelID, SubURL: r.SubscriptionURL, ExpireAt: r.ExpireAt, Enabled: r.Enabled, Devices: r.DeviceLimit, Squads: r.Squads}
 }
 
 // coreErr переводит «не найдено» панели в ошибку ядра, остальное отдаёт как есть.
@@ -43,7 +43,8 @@ func (a CoreAdapter) Devices(ctx context.Context, ref string) ([]core.PanelDevic
 	list, err := a.Client.Devices(ctx, ref)
 	out := make([]core.PanelDevice, 0, len(list))
 	for _, d := range list {
-		out = append(out, core.PanelDevice{HWID: d.HWID, Platform: d.Platform, Model: d.Model, CreatedAt: d.CreatedAt})
+		out = append(out, core.PanelDevice{HWID: d.HWID, Platform: d.Platform, Model: d.Model, UserAgent: d.UserAgent,
+			CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt})
 	}
 	return out, coreErr(err)
 }
@@ -59,6 +60,10 @@ func (a CoreAdapter) ResetDevices(ctx context.Context, ref string) error {
 func (a CoreAdapter) RevokeLink(ctx context.Context, ref string) (core.PanelResult, error) {
 	res, err := a.Client.RevokeLink(ctx, ref)
 	return toCore(res), coreErr(err)
+}
+
+func (a CoreAdapter) ResetTraffic(ctx context.Context, ref string) error {
+	return coreErr(a.Client.ResetTraffic(ctx, ref))
 }
 
 // EachUser читает пользователей панели наибольшими страницами и отдаёт их ядру для импорта.

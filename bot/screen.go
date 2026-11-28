@@ -21,6 +21,8 @@ type Button struct {
 	URL    string // ссылка
 	Copy   string // текст в буфер обмена
 	WebApp string // адрес Mini App
+	// Emoji это id custom emoji для значка кнопки из настройки bot.button_emoji. Пусто: кнопка без значка.
+	Emoji string
 }
 
 func (s Screen) markup() *tg.InlineKeyboardMarkup {
@@ -31,7 +33,7 @@ func (s Screen) markup() *tg.InlineKeyboardMarkup {
 	for _, row := range s.Rows {
 		out := make([]tg.InlineKeyboardButton, 0, len(row))
 		for _, b := range row {
-			btn := tg.InlineKeyboardButton{Text: b.Text, CallbackData: b.Data, URL: b.URL}
+			btn := tg.InlineKeyboardButton{Text: b.Text, CallbackData: b.Data, URL: b.URL, IconCustomEmojiID: b.Emoji}
 			if b.Copy != "" {
 				btn.CopyText = &tg.CopyTextButton{Text: b.Copy}
 			}

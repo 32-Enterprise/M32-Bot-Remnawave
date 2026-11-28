@@ -64,6 +64,9 @@ func (c *Core) ClaimGift(ctx context.Context, userID int64, code string) (GiftCl
 	if err := c.serving(ctx, userID); err != nil {
 		return GiftClaim{}, err
 	}
+	if err := c.legalOK(ctx, userID); err != nil {
+		return GiftClaim{}, err
+	}
 	code = strings.ToLower(strings.TrimSpace(code))
 	now := c.clock.Now()
 	keys := []string{"gift:" + itoa(userID)}
@@ -175,7 +178,7 @@ func GiftCodeFrom(text string) string {
 // с лимитами тарифа. Если срок уже ограничен прошлым подарком, он остаётся прежним.
 func (c *Core) endGiftedDevices(tx Tx, b buyPlan, sub *Subscription, now time.Time) error {
 	same := b.exists && !b.sub.Trial && b.sub.TariffID == b.tariff.ID
-	if !same || !b.live || b.queue || sub.ExtraDevices == 0 {
+	if !same || !(b.live || b.sub.InGrace(now)) || b.queue || sub.ExtraDevices == 0 {
 		return nil
 	}
 	until := b.sub.ExtraDevicesUntil

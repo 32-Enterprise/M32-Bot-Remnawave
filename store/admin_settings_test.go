@@ -37,7 +37,11 @@ func TestAdminSettingsSurviveRestart(t *testing.T) {
 	if _, err := c.SetSetting(ctx, 1, "trial.days", "9"); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.SetText(ctx, 1, "buy.success", "ru", "Готово {days}"); err != nil {
+	tr, err := c.ChangeText(ctx, 1, "trial.done", "ru", "Готово {days}")
+	if err != nil || !tr.Pending {
+		t.Fatal(tr, err)
+	}
+	if err := c.AnswerConfirm(ctx, tr.ConfirmID, 1, true); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.SetMaintenance(ctx, 1, true, "Работы"); err != nil {
@@ -58,8 +62,8 @@ func TestAdminSettingsSurviveRestart(t *testing.T) {
 	if cfg.Int("trial.days") != 9 || !cfg.Bool("maintenance.on") || cfg.Secret("yookassa.secret_key") != "live_0123456789abcdefXYZ1" {
 		t.Errorf("настройки после перезапуска: %d %v", cfg.Int("trial.days"), cfg.Bool("maintenance.on"))
 	}
-	if tx.Raw("buy.success", "ru") != "Готово {days}" || tx.Raw("err.maintenance", "ru") != "Работы" {
-		t.Errorf("тексты после перезапуска: %q", tx.Raw("buy.success", "ru"))
+	if tx.Raw("trial.done", "ru") != "Готово {days}" || tx.Raw("err.maintenance", "ru") != "Работы" {
+		t.Errorf("тексты после перезапуска: %q", tx.Raw("trial.done", "ru"))
 	}
 	rows, err := NewCoreStore(db).AuditLog(ctx, core.AuditFilter{}, 50)
 	if err != nil {

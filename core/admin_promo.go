@@ -35,10 +35,17 @@ func (c *Core) SetPromoActive(ctx context.Context, actorTg, id int64, active boo
 		}
 		p.Active = active
 		out = p
-		return c.savePromoTx(tx, a, &out, now)
+		if !active {
+			// Выключить код может любой админ с правом promo: проверки на создание сюда не относятся.
+			if _, err := tx.SavePromo(p); err != nil {
+				return "", nil, err
+			}
+			return p.Code, map[string]string{"kind": string(p.Kind), "active": "false"}, nil
+		}
+		return c.savePromoTx(ctx, tx, a, &out, now)
 	})
 	if errors.Is(err, errNeedGrant) {
-		c.deny(ctx, actorTg, "promo.save.money")
+		c.deny(ctx, actorTg, "promo.save."+string(out.Kind))
 		return out, ErrForbidden
 	}
 	return out, err

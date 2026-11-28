@@ -12,6 +12,7 @@ func (a *App) connectRoutes() {
 	a.handle("GET /api/app/connect", a.connect)
 	a.handle("GET /api/app/devices", a.devices)
 	a.handle("DELETE /api/app/devices/{hwid}", a.deleteDevice)
+	a.handle("POST /api/app/devices/{hwid}/name", a.renameDevice)
 	a.handle("POST /api/app/devices/reset", a.resetDevices)
 	a.handle("POST /api/app/link/revoke", a.revokeLink)
 }
@@ -49,9 +50,29 @@ func (a *App) devices(_ http.ResponseWriter, r *http.Request, au Auth) (any, err
 	}
 	out := DevicesResponse{Devices: []DeviceView{}}
 	for _, d := range list {
-		out.Devices = append(out.Devices, DeviceView{HWID: d.HWID, Platform: d.Platform, Model: d.Model, CreatedAt: d.CreatedAt})
+		v := DeviceView{HWID: d.HWID, Platform: d.Platform, Model: d.Model, CreatedAt: d.CreatedAt, Name: d.Name, App: d.App}
+		if days, ok := core.DaysAgo(a.now(), d.UpdatedAt); ok {
+			v.SeenDays = &days
+		}
+		out.Devices = append(out.Devices, v)
 	}
 	return out, nil
+}
+
+// renameDevice задаёт устройству своё имя. Чужое устройство найти нельзя: имя ищется среди устройств самого абонента.
+func (a *App) renameDevice(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
+	hwid := r.PathValue("hwid")
+	if hwid == "" || len(hwid) > maxHWID {
+		return nil, core.ErrInvalid
+	}
+	var in DeviceNameRequest
+	if err := Decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	if err := a.Core.RenameDevice(r.Context(), au.User.ID, hwid, in.Name); err != nil {
+		return nil, err
+	}
+	return a.devices(w, r, au)
 }
 
 func (a *App) deleteDevice(_ http.ResponseWriter, r *http.Request, au Auth) (any, error) {

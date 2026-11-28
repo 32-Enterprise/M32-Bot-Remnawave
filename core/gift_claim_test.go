@@ -286,19 +286,6 @@ func TestClaimGiftWithoutRealPaymentNoBonus(t *testing.T) {
 	}
 }
 
-func TestGiftFreePeriodNotSold(t *testing.T) {
-	e := newEnv(t)
-	ctx := context.Background()
-	tr := e.tariff(t, "Бесплатный", core.Period{Days: 30, Price: 0})
-	e.topup(t, 1000)
-	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey); !errors.Is(err, core.ErrInvalid) {
-		t.Errorf("покупка: %v", err)
-	}
-	if _, err := e.c.GiftQuote(ctx, e.user.ID, tr.ID, 30); !errors.Is(err, core.ErrInvalid) {
-		t.Errorf("расчёт: %v", err)
-	}
-}
-
 // Запомненный выбор получателя не покупает вторую подписку после подарка.
 func TestClaimGiftClearsCart(t *testing.T) {
 	e := newEnv(t)

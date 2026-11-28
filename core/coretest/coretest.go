@@ -74,6 +74,8 @@ type state struct {
 	kv        map[string]string // строки настроек (s:ключ) и текстов (t:ключ|язык), записанные ядром
 	cab       cabState
 	grow      growState
+	devNames  devNames // свои имена устройств
+	icon      *appIcon // своя иконка кабинета
 }
 
 func (s *state) clone() *state {
@@ -101,6 +103,8 @@ func (s *state) clone() *state {
 		kv:        maps.Clone(s.kv),
 		cab:       s.cab.clone(),
 		grow:      s.grow.clone(),
+		devNames:  cloneDevNames(s.devNames),
+		icon:      s.icon,
 		nextID:    s.nextID,
 	}
 }
@@ -232,6 +236,16 @@ func (t *tx) SetScreenMsg(userID, msgID int64) error {
 		return core.ErrNotFound
 	}
 	u.ScreenMsgID = msgID
+	t.st.users[userID] = u
+	return nil
+}
+
+func (t *tx) AcceptLegal(userID int64, version string, at time.Time) error {
+	u, ok := t.st.users[userID]
+	if !ok {
+		return core.ErrNotFound
+	}
+	u.LegalVersion, u.LegalAt = version, at
 	t.st.users[userID] = u
 	return nil
 }

@@ -112,6 +112,7 @@ make build
 
 - [Установка и обновление](docs/install.md), [выпуск релизов](docs/release.md)
 - [Как добавить кассу](docs/add-gateway.md)
+- [Сообщить об уязвимости](SECURITY.md)
 
 Перед коммитом: `make check` (gofmt, vet, staticcheck, тесты с `-race`), уязвимости: `make vuln`. CI запускает обе.
 

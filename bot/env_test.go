@@ -48,6 +48,9 @@ type fakeAPI struct {
 	editErr error
 	sendErr error // ошибка на отправку нового сообщения
 	member  string
+	// rejectIcons заставляет Telegram отвечать 400 на кнопки со значком: так он отказывает, когда значок недоступен боту.
+	rejectIcons bool
+	iconRejects int // сколько запросов со значками Telegram отклонил
 }
 
 func (f *fakeAPI) add(c call) {
@@ -56,7 +59,13 @@ func (f *fakeAPI) add(c call) {
 	f.calls = append(f.calls, c)
 }
 
+var errIcon = &tg.Error{Code: 400, Description: "Bad Request: BUTTON_ICON_INVALID"}
+
 func (f *fakeAPI) SendMessage(_ context.Context, p tg.SendParams) (tg.Message, error) {
+	if f.rejectIcons && hasIcons(p.Markup) {
+		f.iconRejects++
+		return tg.Message{}, errIcon
+	}
 	f.mu.Lock()
 	if f.sendErr != nil {
 		defer f.mu.Unlock()
@@ -70,11 +79,19 @@ func (f *fakeAPI) SendMessage(_ context.Context, p tg.SendParams) (tg.Message, e
 }
 
 func (f *fakeAPI) EditMessageText(_ context.Context, p tg.EditParams) error {
+	if f.rejectIcons && hasIcons(p.Markup) {
+		f.iconRejects++
+		return errIcon
+	}
 	f.add(call{method: "edit", chat: p.ChatID, msg: p.MessageID, text: p.Text, markup: p.Markup})
 	return f.editErr
 }
 
 func (f *fakeAPI) EditMessageReplyMarkup(_ context.Context, chat int64, msg int, m *tg.InlineKeyboardMarkup) error {
+	if f.rejectIcons && hasIcons(m) {
+		f.iconRejects++
+		return errIcon
+	}
 	f.add(call{method: "edit_markup", chat: chat, msg: msg, markup: m})
 	return nil
 }
@@ -163,7 +180,11 @@ func render(calls []call) string {
 					if i > 0 {
 						sb.WriteString(" | ")
 					}
-					sb.WriteString("[" + btn.Text)
+					sb.WriteString("[")
+					if btn.IconCustomEmojiID != "" {
+						sb.WriteString("{" + btn.IconCustomEmojiID + "} ")
+					}
+					sb.WriteString(btn.Text)
 					switch {
 					case btn.CallbackData != "":
 						sb.WriteString(" → " + btn.CallbackData)

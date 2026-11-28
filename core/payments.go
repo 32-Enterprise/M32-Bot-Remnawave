@@ -88,6 +88,18 @@ func (c *Core) CreatePayment(ctx context.Context, userID int64, gateway string, 
 	return c.CreatePaymentFrom(ctx, userID, gateway, amount, "")
 }
 
+// PaymentExternalID отдаёт номер счёта платежа в кассе (его вернула касса при создании). Неизвестный платёж: пусто.
+func (c *Core) PaymentExternalID(ctx context.Context, id int64) string {
+	ext := ""
+	_ = c.store.Tx(ctx, func(tx Tx) error {
+		if p, err := tx.Payment(id); err == nil {
+			ext = p.ExternalID
+		}
+		return nil
+	})
+	return ext
+}
+
 // PaymentSource отдаёт, откуда создан платёж (см. Payment.Source). Неизвестный платёж: пусто.
 func (c *Core) PaymentSource(ctx context.Context, id int64) string {
 	src := ""
@@ -103,6 +115,9 @@ func (c *Core) PaymentSource(ctx context.Context, id int64) string {
 // CreatePaymentFrom как CreatePayment, но запоминает источник платежа: по нему касса возвращает абонента туда, откуда он пришёл.
 func (c *Core) CreatePaymentFrom(ctx context.Context, userID int64, gateway string, amount int64, source string) (Payment, Invoice, error) {
 	if err := c.serving(ctx, userID); err != nil {
+		return Payment{}, Invoice{}, err
+	}
+	if err := c.legalOK(ctx, userID); err != nil {
 		return Payment{}, Invoice{}, err
 	}
 	g, ok := c.gateway(gateway)
@@ -380,7 +395,7 @@ func (c *Core) ConfirmPayment(ctx context.Context, adminID, paymentID int64) err
 		if credited.ID == 0 {
 			return "", nil, ErrAlreadyPaid
 		}
-		if err := c.helperMoney(tx, a, "payment.confirm", p.UserID, p.Amount, now); err != nil {
+		if err := c.helperMoney(ctx, tx, a, "payment.confirm", p.UserID, p.Amount, now); err != nil {
 			return "", nil, err
 		}
 		return itoa(p.ID), map[string]string{"amount": itoa(p.Amount)}, nil

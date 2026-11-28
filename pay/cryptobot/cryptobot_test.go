@@ -143,3 +143,11 @@ func TestPaidInvoiceNeedsRublesAndAmount(t *testing.T) {
 		t.Fatalf("чужая метка не должна давать наш номер: %+v %v", ev, err)
 	}
 }
+
+func FuzzVerify(f *testing.F) {
+	gatewaytest.FuzzVerify(f, func(t *testing.T) gatewaytest.Verifier {
+		srv := fakeAPI(t)
+		good := cfg{keyToken: testToken, keyAssets: " usdt, ton "}
+		return New(good, srv.URL, srv.Client())
+	})
+}

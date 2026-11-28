@@ -40,6 +40,7 @@ func appTypes() []reflect.Type {
 		reflect.TypeFor[PromoResponse](),
 		reflect.TypeFor[ConnectResponse](),
 		reflect.TypeFor[DevicesResponse](),
+		reflect.TypeFor[DeviceNameRequest](),
 		reflect.TypeFor[TrafficRequest](),
 		reflect.TypeFor[GiftBuyResponse](),
 		reflect.TypeFor[GiftsResponse](),
@@ -60,6 +61,21 @@ type MeResponse struct {
 	TopupPresets   []int64       `json:"topup_presets"` // готовые суммы пополнения, копейки
 	Addons         AddonsView    `json:"addons"`
 	BotLink        string        `json:"bot_link"` // чат бота: поддержка и вход
+	// Legal есть, только если заданы ссылки на оферту или политику.
+	Legal *LegalView `json:"legal,omitempty"`
+}
+
+// LegalView это условия, с которыми абонент соглашается. Accepted: согласился с текущей версией.
+type LegalView struct {
+	OfferURL   string `json:"offer_url"`
+	PrivacyURL string `json:"privacy_url"`
+	Version    string `json:"version"`
+	Accepted   bool   `json:"accepted"`
+}
+
+// LegalAcceptRequest это согласие с версией условий, которую абонент видел на экране.
+type LegalAcceptRequest struct {
+	Version string `json:"version"`
 }
 
 // GatewayView это касса для абонента.
@@ -68,7 +84,7 @@ type GatewayView struct {
 	Title string `json:"title"`
 }
 
-// SubView это подписка абонента. State: active, trial или expired. Лимиты 0 значат «без лимита».
+// SubView это подписка абонента. State: active, trial, grace (мягкий доступ после окончания) или expired. Лимиты 0 значат «без лимита».
 type SubView struct {
 	State             string        `json:"state"`
 	Trial             bool          `json:"trial"`
@@ -76,7 +92,8 @@ type SubView struct {
 	TariffID          int64         `json:"tariff_id"`
 	Tariff            string        `json:"tariff"` // пусто у пробной и перенесённой подписки
 	ExpiresAt         time.Time     `json:"expires_at"`
-	DaysLeft          int           `json:"days_left"`
+	DaysLeft          int           `json:"days_left"`   // в мягком доступе дни до его конца
+	GraceUntil        *time.Time    `json:"grace_until"` // до какого числа идёт мягкий доступ, иначе null
 	AutoRenew         bool          `json:"auto_renew"`
 	TrafficBytes      int64         `json:"traffic_bytes"`
 	Devices           int           `json:"devices"`
@@ -237,12 +254,20 @@ type DevicesResponse struct {
 	Devices []DeviceView `json:"devices"`
 }
 
-// DeviceView это устройство. HWID нужен, чтобы удалить именно его.
+// DeviceView это устройство. HWID нужен, чтобы удалить или назвать именно его.
 type DeviceView struct {
 	HWID      string    `json:"hwid"`
 	Platform  string    `json:"platform"`
 	Model     string    `json:"model"`
 	CreatedAt time.Time `json:"created_at"`
+	Name      string    `json:"name"`      // своё имя абонента, пусто, если не задано
+	App       string    `json:"app"`       // приложение из белого списка, пусто, если не узнали
+	SeenDays  *int      `json:"seen_days"` // сколько суток назад подключалось (0 сегодня), null, если панель не отдаёт
+}
+
+// DeviceNameRequest это новое имя устройства. Пустое имя снимает прежнее.
+type DeviceNameRequest struct {
+	Name string `json:"name"`
 }
 
 // AddonsView это то, что можно докупить к платной подписке. DevicePrice 0 значит, что устройство докупить нельзя.

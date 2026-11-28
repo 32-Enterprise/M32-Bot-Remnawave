@@ -17,6 +17,9 @@ type User struct {
 	// UnreachableAt это когда абонент заблокировал бота. Нулевое время: бот может ему писать.
 	UnreachableAt time.Time
 	ScreenMsgID   int64 // сообщение-экран, которое бот правит; 0, если его ещё нет
+	// LegalVersion это версия оферты и политики, с которой абонент согласился; пусто, если согласия нет.
+	LegalVersion string
+	LegalAt      time.Time // когда согласился
 }
 
 // Tariff это тариф: лимиты и группы серверов в панели.
@@ -113,6 +116,15 @@ type Subscription struct {
 	// Покупка нашего тарифа снимает признак.
 	Imported bool
 	Own      PanelLimits
+
+	// Мягкий доступ после окончания платной подписки: GraceUntil пуст, пока его нет; GraceEndedAt это
+	// когда закончился последний. ExpiresAt в мягком доступе остаётся прежней датой окончания.
+	GraceUntil   time.Time
+	GraceEndedAt time.Time
+	// GraceSquads это сквады абонента в панели на входе в мягкий доступ, GraceSquadsKept говорит, что снимок снят.
+	// После мягкого доступа они возвращаются, если у тарифа своих сквадов нет.
+	GraceSquads     []string
+	GraceSquadsKept bool
 }
 
 // PanelLimits это лимиты и имя пользователя в панели, перенесённые как есть.

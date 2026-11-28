@@ -26,6 +26,9 @@ type AdminTariff struct {
 	Active       bool          `json:"active"`
 	Sort         int           `json:"sort"`
 	Periods      []AdminPeriod `json:"periods"`
+	// Pending: изменение цен ждёт «Да» владельца в Telegram (ConfirmID), тариф пока прежний. Только в ответе.
+	Pending   bool  `json:"pending,omitempty"`
+	ConfirmID int64 `json:"confirm_id,omitempty"`
 }
 
 // AdminSquad это сквад панели для выбора галочкой.
@@ -91,11 +94,13 @@ func (a *adminAPI) tariffSave(w http.ResponseWriter, r *http.Request, ad adminCt
 	for _, p := range in.Periods {
 		t.Periods = append(t.Periods, core.Period{Days: p.Days, Price: p.Price})
 	}
-	saved, err := a.d.Core.SaveTariff(r.Context(), ad.Admin.TgID, t)
+	saved, err := a.d.Core.SaveTariffAs(r.Context(), ad.Admin.TgID, t)
 	if err != nil {
 		return nil, err
 	}
-	return tariffDTO(saved), nil
+	out := tariffDTO(saved.Tariff)
+	out.Pending, out.ConfirmID = saved.Pending, saved.ConfirmID
+	return out, nil
 }
 
 // AdminPromo это промокод со ссылкой для бота.

@@ -39,6 +39,8 @@ export function cardView(c: AdminUserCard) {
       ? {
           tariff: s.trial ? 'пробный период' : s.tariff || 'без тарифа',
           until: dt(s.expires_at),
+          // Мягкий доступ после окончания: до какого числа абонент ещё на малом лимите.
+          grace: s.grace_until ? dt(s.grace_until) : '',
           traffic: gib(s.traffic_bytes),
           devices: s.device_limit > 0 ? String(s.device_limit) : 'без лимита',
           autoRenew: s.auto_renew ? 'включено' : 'выключено',

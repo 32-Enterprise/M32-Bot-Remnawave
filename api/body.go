@@ -15,7 +15,12 @@ const maxBody = 16 << 10
 // Decode разбирает тело запроса в dst. Тело это один JSON-объект не больше maxBody без неизвестных полей.
 // Больше предела: core.ErrTooLong, читать дальше предела не будет. Остальное: core.ErrInvalid.
 func Decode(w http.ResponseWriter, r *http.Request, dst any) error {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	return DecodeMax(w, r, dst, maxBody)
+}
+
+// DecodeMax это Decode с другим пределом тела, для запросов с файлом.
+func DecodeMax(w http.ResponseWriter, r *http.Request, dst any, limit int64) error {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		return bodyError(err)

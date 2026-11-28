@@ -94,8 +94,18 @@ func TestRefundStars(t *testing.T) {
 	if err := e.c.Credit(ctx, "stars", core.GatewayEvent{PaymentID: p.ID, ExternalID: "charge-9", ExtAmount: inv.ExtAmount, Status: core.PayPaid}); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.RefundStars(ctx, 1, p.ID); err != nil {
+	if err := e.c.RefundStars(core.WithIP(ctx, "203.0.113.9"), 1, p.ID); err != nil {
 		t.Fatal(err)
+	}
+	e.process(t)
+	web := 0
+	for _, n := range e.notes.ToAdmins {
+		if n.Key == "admin.owner_web_action" && n.Vars["ip"] == "203.0.113.9" {
+			web++
+		}
+	}
+	if web != 1 {
+		t.Fatalf("возврат из веб-сессии без уведомления владельцу: %d", web)
 	}
 	if len(e.asked) != 1 || e.asked[0] != "charge-9" {
 		t.Fatalf("Telegram не спросили о возврате: %v", e.asked)

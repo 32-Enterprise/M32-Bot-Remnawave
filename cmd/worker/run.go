@@ -21,6 +21,7 @@ import (
 	"github.com/bini69-oi/worker/jobs"
 	"github.com/bini69-oi/worker/panel"
 	"github.com/bini69-oi/worker/pay"
+	"github.com/bini69-oi/worker/pay/paypalych"
 	"github.com/bini69-oi/worker/pay/tribute"
 	"github.com/bini69-oi/worker/redact"
 	"github.com/bini69-oi/worker/settings"
@@ -84,7 +85,14 @@ func build(env Env, base slog.Handler) (*app, error) {
 		return nil, err
 	}
 
-	t := newTelegram(env.BotToken, env.TelegramURL, env.PublicURL, func() bool { return cfg.Bool("bot.polling") }, log)
+	// Токен бота: сохранённый в настройках (смена из админки) главнее токена из окружения и действует сразу.
+	botToken := func() string {
+		if v := cfg.Secret("bot.token"); v != "" {
+			return v
+		}
+		return env.BotToken
+	}
+	t := newTelegram(botToken, env.TelegramURL, env.PublicURL, func() bool { return cfg.Bool("bot.polling") }, log)
 	secrets.Add(t.secret)
 	gws := gateways(cfg, t, env.PublicURL)
 	notes := &notifier{}
@@ -97,7 +105,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 		Notifier: notes,
 		Sender:   casts,
 		Texts:    tx,
-		Telegram: bot.Tokens{BaseURL: env.TelegramURL, Hook: t.hook, Secret: func() string { return t.secret }},
+		Telegram: tokenAPI{t: t, base: env.TelegramURL, Tokens: bot.Tokens{BaseURL: env.TelegramURL, Hook: t.hook, Secret: func() string { return t.secret }}},
 		Channels: bot.Channels{API: t.client},
 		OwnerID:  env.OwnerID,
 		GiftKey:  giftKey(env.SecretKey),
@@ -110,6 +118,9 @@ func build(env Env, base slog.Handler) (*app, error) {
 		return c.PaymentSource(ctx, id)
 	}
 	for _, g := range gws {
+		if pp, ok := g.(*paypalych.Gateway); ok {
+			pp.Bill = func(ctx context.Context, id int64) string { return c.PaymentExternalID(ctx, id) }
+		}
 		if tr, ok := g.(*tribute.Gateway); ok {
 			tr.Pending = func(ctx context.Context, tgID, amount int64, key string) (core.Payment, error) {
 				return c.FindPending(ctx, "tribute", tgID, amount, key)
@@ -121,18 +132,22 @@ func build(env Env, base slog.Handler) (*app, error) {
 	notes.b = t.bot
 	casts.b = t.bot
 
+	if cfg.Secret("panel.webhook_secret") == "" {
+		log.Warn("секрет вебхука панели не задан: вебхуки панели отклоняются, пока он не задан в настройках")
+	}
 	hooks := &guard.Limiter{Max: hookLimit, Window: time.Minute}
 	mux := http.NewServeMux()
 	mux.Handle("POST /pay/{name}", hooks.Wrap(pay.Handler(c, gws, log)))
 	mux.Handle("POST /panel/webhook", hooks.Wrap(panel.WebhookHandler(c, func() string { return cfg.Secret("panel.webhook_secret") }, log)))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.Handle("POST /tg/webhook", tg.NewWebhook(t.secret, t.updates, t.bot.Urgent))
-	mux.Handle("/api/app/", appAPI(c, cfg, tx, t, env, log))
+	mux.Handle("/api/app/", appAPI(c, cfg, tx, t, env, botToken, log))
 	static := web.Handler()
+	manifest := api.Manifest(api.ManifestDeps{Name: func() string { return cfg.String("app.name") }, Icon: c.AppIcon})
+	mux.Handle("GET /app/manifest.webmanifest", manifest)
+	mux.Handle("GET /app/icon.png", manifest)
 	mountAdmin(mux, c, tx, t, cfg, static, log)
-	for _, p := range []string{"/app/", "/assets/"} {
-		mux.Handle(p, static)
-	}
+	mux.Handle("/app/", static)
 	mux.Handle("GET /dl/{app}/{token}", hooks.Wrap(apps.Handler(c, env.SecretKey, time.Now,
 		func(key string) string { return tx.Render(key, cfg.String("lang.default"), nil) })))
 
@@ -141,7 +156,10 @@ func build(env Env, base slog.Handler) (*app, error) {
 		Keep: func() int { return int(cfg.Int("backup.keep")) }, Now: time.Now,
 	}
 	return &app{
-		db: db, cfg: cfg, texts: tx, core: c, tg: t, handler: guard.RealIP(mux), log: log,
+		db: db, cfg: cfg, texts: tx, core: c, tg: t, handler: guard.RealIPWarn(func() string { return cfg.String("http.trusted_proxies") }, func(remote string) {
+			log.Warn("запрос с адресом клиента от прокси, которого нет в http.trusted_proxies: заголовок не учитывается, "+
+				"добавьте адрес прокси в настройку (docs/install.md)", "proxy", remote)
+		}, guard.Secure(mux)), log: log,
 		jobs: &jobs.Scheduler{Jobs: append(jobs.CoreJobs(c, cfg), jobs.BackupJob(bk)), Log: log},
 	}, nil
 }
@@ -194,10 +212,10 @@ func (a *app) serve(ctx context.Context, ln net.Listener) error {
 }
 
 // appAPI собирает HTTP API кабинета: ядро, тексты на языке абонента и счета Stars через Telegram.
-func appAPI(c *core.Core, cfg *settings.Settings, tx *texts.Texts, t *telegram, env Env, log *slog.Logger) http.Handler {
+func appAPI(c *core.Core, cfg *settings.Settings, tx *texts.Texts, t *telegram, env Env, botToken func() string, log *slog.Logger) http.Handler {
 	srv := api.New(api.Deps{Log: log, Text: func(key, lang string) string { return tx.Render(key, lang, nil) }})
 	api.RegisterApp(srv, api.AppDeps{
-		Core: c, Config: cfg, BotToken: func() string { return env.BotToken }, BotName: t.botName,
+		Core: c, Config: cfg, BotToken: botToken, BotName: t.botName,
 		PublicURL: env.PublicURL, DLKey: env.SecretKey, Texts: tx.ByPrefix,
 		StarsInvoice: func(ctx context.Context, title, desc, payload string, stars int64) (string, error) {
 			return t.client.CreateInvoiceLink(ctx, tg.InvoiceParams{Title: title, Description: desc, Payload: payload, Currency: "XTR",
@@ -212,4 +230,17 @@ func giftKey(secret []byte) []byte {
 	m := hmac.New(sha256.New, secret)
 	m.Write([]byte("worker/gifts/v1"))
 	return m.Sum(nil)
+}
+
+// warnPublicListen предупреждает, если служба слушает не локальный адрес: она рассчитана на прокси с https перед ней.
+func warnPublicListen(addr string, log *slog.Logger) {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return
+	}
+	if ip := net.ParseIP(host); host == "localhost" || (ip != nil && ip.IsLoopback()) {
+		return
+	}
+	log.Warn("адрес http.addr не локальный: служба доступна по сети без https, "+
+		"оставьте 127.0.0.1:8080 и поставьте перед ней прокси (docs/install.md)", "addr", addr)
 }

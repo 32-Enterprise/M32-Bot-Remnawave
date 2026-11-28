@@ -13,14 +13,19 @@ import (
 // register связывает действия кнопок с обработчиками. Короткие имена экономят 64 байта данных кнопки.
 func (b *Bot) register() {
 	b.acts["m"] = func(ctx context.Context, r *req, _ Data) error { return b.showMenu(ctx, r) }
+	b.acts["tos"] = b.onLegal
 	b.acts["help"] = func(ctx context.Context, r *req, _ Data) error { return b.showHelp(ctx, r) }
 	b.acts["sub"] = func(ctx context.Context, r *req, _ Data) error { return b.showSub(ctx, r) }
 	b.acts["ar"] = b.onAutoRenew
 	b.acts["rv"] = b.onRevokeAsk
 	b.acts["rvok"] = b.onRevoke
-	b.acts["dev"] = func(ctx context.Context, r *req, _ Data) error { return b.showDevices(ctx, r) }
+	b.acts["dev"] = func(ctx context.Context, r *req, d Data) error {
+		page, _ := d.Int(0)
+		return b.showDevicesPage(ctx, r, int(page), "")
+	}
 	b.acts["devdel"] = b.onDeviceDelete
 	b.acts["devrst"] = b.onDeviceReset
+	b.acts["devren"] = b.onDeviceRenameAsk
 	b.acts["trial"] = b.onTrial
 	b.acts["buy"] = func(ctx context.Context, r *req, _ Data) error { return b.showTariffs(ctx, r) }
 	b.acts["bt"] = b.onTariff
@@ -51,6 +56,7 @@ func (b *Bot) register() {
 	b.acts["gr"] = b.onGiftBack
 	b.inputs[waitPromo] = b.onPromoInput
 	b.inputs[waitAmount] = b.onAmountInput
+	b.inputs[waitDevName] = b.onDeviceNameInput
 }
 
 // showMenu показывает главное меню.
@@ -107,6 +113,8 @@ func (b *Bot) status(r *req, s core.Subscription, hasSub bool) string {
 	switch {
 	case !hasSub:
 		return b.t(r, "status.none", nil)
+	case s.InGrace(now):
+		return b.t(r, "status.grace", map[string]string{"date": date(s.GraceUntil)})
 	case s.Status != core.SubActive || !s.ExpiresAt.After(now):
 		return b.t(r, "status.expired", map[string]string{"date": date(s.ExpiresAt)})
 	case s.Trial:
@@ -117,7 +125,7 @@ func (b *Bot) status(r *req, s core.Subscription, hasSub bool) string {
 
 // btn это кнопка с текстом по ключу и данными действия.
 func (b *Bot) btn(r *req, key, data string) Button {
-	return Button{Text: b.t(r, key, nil), Data: data}
+	return Button{Text: b.t(r, key, nil), Data: data, Emoji: buttonEmoji(b.cfg.String("bot.button_emoji"), key)}
 }
 
 func (b *Bot) back(r *req, data string) []Button { return []Button{b.btn(r, "btn.back", data)} }
@@ -128,6 +136,11 @@ func date(t time.Time) string { return t.Format("02.01.2006") }
 func daysLeft(until, now time.Time) string {
 	d := until.Sub(now).Hours() / 24
 	return strconv.Itoa(int(math.Max(0, math.Ceil(d))))
+}
+
+// showPaySupport это ответ на /paysupport: как написать о платеже и возврате. Команду требует Telegram для приёма Stars.
+func (b *Bot) showPaySupport(ctx context.Context, r *req) error {
+	return b.show(ctx, r, Screen{Text: b.t(r, "paysupport.text", nil), Rows: [][]Button{b.back(r, "m")}})
 }
 
 // showHelp показывает команды и как написать в поддержку.

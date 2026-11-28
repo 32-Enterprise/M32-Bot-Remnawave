@@ -1,6 +1,9 @@
 package api
 
 import (
+	"bytes"
+	"encoding/base64"
+	"image/png"
 	"strings"
 	"testing"
 
@@ -9,19 +12,27 @@ import (
 
 func TestAdminTextsGolden(t *testing.T) {
 	e := newAdminEnv(t)
-	rec := e.post(e.owner, "/api/admin/texts/set", `{"key":"buy.success","lang":"ru","value":"Готово, ещё {days} дн."}`)
+	rec := e.post(e.owner, "/api/admin/texts/set", `{"key":"trial.done","lang":"ru","value":"Готово, ещё {days} дн."}`)
 	if rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	rec = e.get(e.owner, "/api/admin/texts?q=buy.success")
+	var res AdminSettingResult
+	decode(t, rec, &res)
+	if !res.Pending || res.ConfirmID == 0 {
+		t.Fatalf("правка без «Да»: %+v", res)
+	}
+	if err := e.c.AnswerConfirm(t.Context(), res.ConfirmID, adminOwner, true); err != nil {
+		t.Fatal(err)
+	}
+	rec = e.get(e.owner, "/api/admin/texts?q=trial.done")
 	golden(t, "admin_texts", rec.Body.Bytes())
 	// Опечатка в подстановке: 400, в ответе список допустимых.
-	rec = e.post(e.owner, "/api/admin/texts/set", `{"key":"buy.success","lang":"ru","value":"ещё {dayz}"}`)
+	rec = e.post(e.owner, "/api/admin/texts/set", `{"key":"trial.done","lang":"ru","value":"ещё {dayz}"}`)
 	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "{days}") || errCode(t, rec) != core.ErrBadText.Code {
 		t.Errorf("опечатка: %d %s", rec.Code, rec.Body)
 	}
-	rec = e.post(e.owner, "/api/admin/texts/reset", `{"key":"buy.success","lang":"ru"}`)
-	if rec.Code != 200 || !strings.Contains(e.get(e.owner, "/api/admin/texts?q=buy.success").Body.String(), `"changed_ru":false`) {
+	rec = e.post(e.owner, "/api/admin/texts/reset", `{"key":"trial.done","lang":"ru"}`)
+	if rec.Code != 200 || !strings.Contains(e.get(e.owner, "/api/admin/texts?q=trial.done").Body.String(), `"changed_ru":false`) {
 		t.Errorf("сброс: %d %s", rec.Code, rec.Body)
 	}
 }
@@ -90,5 +101,63 @@ func TestAdminGatewaysGolden(t *testing.T) {
 	rec = e.post(e.owner, "/api/admin/settings/set", `{"key":"manual.enabled","value":"true"}`)
 	if rec.Code != 409 || errCode(t, rec) != core.ErrNoKeys.Code {
 		t.Errorf("касса без ключей: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestAdminAppIcon(t *testing.T) {
+	e := newAdminEnv(t)
+	var st AdminAppIcon
+	decode(t, e.get(e.owner, "/api/admin/app-icon"), &st)
+	if st.Custom || st.UpdatedAt != nil {
+		t.Fatalf("до загрузки: %+v", st)
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, defaultIcon(512)); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"png_base64":"` + base64.StdEncoding.EncodeToString(buf.Bytes()) + `"}`
+	rec := e.post(e.owner, "/api/admin/app-icon", body)
+	if rec.Code != 200 {
+		t.Fatalf("загрузка: %d %s", rec.Code, rec.Body)
+	}
+	decode(t, rec, &st)
+	if !st.Custom || st.UpdatedAt == nil {
+		t.Fatalf("после загрузки: %+v", st)
+	}
+	// Мусор вместо картинки, битый base64 и слишком большое тело отвергаются, прежняя иконка остаётся.
+	for name, c := range map[string]struct {
+		body string
+		code int
+	}{
+		"не картинка":   {`{"png_base64":"` + base64.StdEncoding.EncodeToString([]byte("hello")) + `"}`, 400},
+		"битый base64":  {`{"png_base64":"@@@"}`, 400},
+		"огромное тело": {`{"png_base64":"` + strings.Repeat("A", 200<<10) + `"}`, 413},
+	} {
+		if rec := e.post(e.owner, "/api/admin/app-icon", c.body); rec.Code != c.code {
+			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+	decode(t, e.get(e.owner, "/api/admin/app-icon"), &st)
+	if !st.Custom {
+		t.Fatal("иконка пропала после неудачных загрузок")
+	}
+	if rec := e.post(e.owner, "/api/admin/app-icon/reset", `{}`); rec.Code != 200 {
+		t.Fatalf("сброс: %d", rec.Code)
+	}
+	decode(t, e.get(e.owner, "/api/admin/app-icon"), &st)
+	if st.Custom {
+		t.Fatalf("после сброса: %+v", st)
+	}
+}
+
+// Текст шага оплаты ждёт «Да» владельца: ответ несёт pending, текст остаётся прежним.
+func TestAdminPaymentTextPending(t *testing.T) {
+	e := newAdminEnv(t)
+	rec := e.post(e.owner, "/api/admin/texts/set", `{"key":"topup.manual","lang":"ru","value":"Переведите {amount}: {details}"}`)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"pending":true`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if got := e.get(e.owner, "/api/admin/texts?q=topup.manual").Body.String(); !strings.Contains(got, `"changed_ru":false`) {
+		t.Fatalf("текст изменился до «Да»: %s", got)
 	}
 }

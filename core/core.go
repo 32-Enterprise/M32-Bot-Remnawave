@@ -24,6 +24,7 @@ func (SystemClock) Now() time.Time { return time.Now() }
 type Store interface {
 	AdminStore
 	GrowthStore
+	RetentionStore
 	// Tx выполняет fn в одной транзакции: либо всё, либо ничего.
 	Tx(ctx context.Context, fn func(Tx) error) error
 	User(ctx context.Context, id int64) (User, error)
@@ -63,6 +64,7 @@ type Tx interface {
 	AdminTx
 	CabinetTx
 	GrowthTx
+	RetentionTx
 	User(id int64) (User, error)
 	UserByTg(tgID int64) (User, error)
 	// CreateUser создаёт абонента. Повтор Telegram ID или реферального кода даёт ErrDuplicate.
@@ -84,6 +86,8 @@ type Tx interface {
 	SetLang(userID int64, lang string) error
 	// SetScreenMsg запоминает сообщение-экран абонента.
 	SetScreenMsg(userID, msgID int64) error
+	// AcceptLegal записывает согласие абонента с офертой и политикой версии version.
+	AcceptLegal(userID int64, version string, at time.Time) error
 
 	Tariff(id int64) (Tariff, error)
 	// SaveTariff создаёт тариф (ID == 0) или заменяет его вместе с периодами.
@@ -263,6 +267,8 @@ func New(d Deps) *Core {
 	c.bcNext.Store(time.Time{})
 	c.actions["setting"] = action{perm: PermOwner, fn: c.onSettingApproved}
 	c.actions["broadcast_start"] = action{perm: PermBroadcast, fn: c.onBroadcastApproved}
+	c.actions["text_set"] = action{perm: PermOwner, fn: c.onTextApproved}
+	c.actions["tariff_save"] = action{perm: PermTariffs, fn: c.onTariffApproved}
 	c.actions["import"] = action{perm: PermOwner, fn: c.onImportApproved}
 	return c
 }

@@ -5,6 +5,15 @@ export interface AddonsView {
   device_price: number;
 }
 
+export interface AdminAppIcon {
+  custom: boolean;
+  updated_at: string | null;
+}
+
+export interface AdminAppIconSet {
+  png_base64: string;
+}
+
 export interface AdminAudit {
   id: number;
   admin_tg: number;
@@ -300,6 +309,7 @@ export interface AdminSub {
   period_days: number;
   price: number;
   expires_at: string;
+  grace_until: string | null;
   auto_renew: boolean;
   traffic_bytes: number;
   device_limit: number;
@@ -323,6 +333,8 @@ export interface AdminTariff {
   active: boolean;
   sort: number;
   periods: AdminPeriod[];
+  pending?: boolean;
+  confirm_id?: number;
 }
 
 export interface AdminTariffList {
@@ -408,11 +420,18 @@ export interface ConnectResponse {
   apps: AppView[];
 }
 
+export interface DeviceNameRequest {
+  name: string;
+}
+
 export interface DeviceView {
   hwid: string;
   platform: string;
   model: string;
   created_at: string;
+  name: string;
+  app: string;
+  seen_days: number | null;
 }
 
 export interface DevicesResponse {
@@ -474,6 +493,13 @@ export interface HistoryResponse {
   items: HistoryItem[];
 }
 
+export interface LegalView {
+  offer_url: string;
+  privacy_url: string;
+  version: string;
+  accepted: boolean;
+}
+
 export interface LimitDetails {
   min: number;
   max: number;
@@ -501,6 +527,7 @@ export interface MeResponse {
   topup_presets: number[];
   addons: AddonsView;
   bot_link: string;
+  legal?: LegalView | null;
 }
 
 export interface MoneyDetails {
@@ -570,6 +597,7 @@ export interface SubView {
   tariff: string;
   expires_at: string;
   days_left: number;
+  grace_until: string | null;
   auto_renew: boolean;
   traffic_bytes: number;
   devices: number;

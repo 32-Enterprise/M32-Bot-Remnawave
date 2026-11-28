@@ -232,3 +232,106 @@ func TestSyncRejectsEmptyState(t *testing.T) {
 		t.Fatal("expected an error")
 	}
 }
+
+func TestResetTraffic(t *testing.T) {
+	for _, g := range generations {
+		t.Run(g.name, func(t *testing.T) {
+			p := paneltest.New(t, g.gen)
+			c := newClient(p)
+			ctx := context.Background()
+			res, err := c.Sync(ctx, sampleState())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := c.ResetTraffic(ctx, res.PanelID); err != nil {
+				t.Fatal(err)
+			}
+			if got := p.Users()[0].TrafficResets; got != 1 {
+				t.Fatalf("счётчик сброшен %d раз", got)
+			}
+			if err := c.ResetTraffic(ctx, ""); err == nil {
+				t.Fatal("пустой абонент принят")
+			}
+		})
+	}
+}
+
+// Устройство приходит с платформой, user agent и временем последнего подключения; чего панель не дала, то пусто.
+func TestDevicesDetails(t *testing.T) {
+	seen := time.Date(2026, 3, 1, 10, 30, 0, 0, time.UTC)
+	for _, g := range generations {
+		t.Run(g.name, func(t *testing.T) {
+			p := paneltest.New(t, g.gen)
+			c := newClient(p)
+			ctx := context.Background()
+			res, err := c.Sync(ctx, sampleState())
+			if err != nil {
+				t.Fatal(err)
+			}
+			p.SetDevice("user_1", "full", paneltest.DeviceDetail{Platform: "Android", Model: "Pixel 8", UserAgent: "Happ/2.5.0 (Android)", UpdatedAt: seen})
+			p.AddDevice("user_1", "bare")
+			list, err := c.Devices(ctx, res.PanelID)
+			if err != nil || len(list) != 2 {
+				t.Fatalf("%v %v", list, err)
+			}
+			full := list[0]
+			if full.Platform != "Android" || full.Model != "Pixel 8" || full.UserAgent != "Happ/2.5.0 (Android)" || !full.UpdatedAt.Equal(seen) {
+				t.Fatalf("подробности: %+v", full)
+			}
+			if bare := list[1]; bare.UserAgent != "" || !bare.UpdatedAt.IsZero() {
+				t.Fatalf("устройство без подробностей: %+v", bare)
+			}
+		})
+	}
+}
+
+// Лимит устройств уходит в панель и при создании, и при каждом обновлении, в том числе ноль («без лимита»).
+func TestDeviceLimitSentOnCreateAndUpdate(t *testing.T) {
+	for _, g := range generations {
+		t.Run(g.name, func(t *testing.T) {
+			p := paneltest.New(t, g.gen)
+			c := newClient(p)
+			ctx := context.Background()
+			st := sampleState()
+			res, err := c.Sync(ctx, st)
+			if err != nil || res.DeviceLimit != 3 || p.Users()[0].DeviceLimit != 3 {
+				t.Fatalf("создание: %+v %v, в панели %d", res, err, p.Users()[0].DeviceLimit)
+			}
+			st.PanelID = res.PanelID
+			for _, want := range []int{5, 0, 2} {
+				st.DeviceLimit = want
+				if res, err = c.Sync(ctx, st); err != nil || res.DeviceLimit != want || p.Users()[0].DeviceLimit != int64(want) {
+					t.Fatalf("обновление до %d: %+v %v, в панели %d", want, res, err, p.Users()[0].DeviceLimit)
+				}
+			}
+			got, err := c.Get(ctx, res.PanelID)
+			if err != nil || got.DeviceLimit != 2 {
+				t.Fatalf("чтение: %+v %v", got, err)
+			}
+		})
+	}
+}
+
+// Сквады абонента читаются из ответа панели, пустой список в обновлении сквады не меняет.
+func TestSquadsInResultAndKeptOnEmptyUpdate(t *testing.T) {
+	for _, g := range generations {
+		t.Run(g.name, func(t *testing.T) {
+			p := paneltest.New(t, g.gen)
+			c := newClient(p)
+			ctx := context.Background()
+			st := sampleState()
+			res, err := c.Sync(ctx, st)
+			if err != nil || len(res.Squads) != 1 || res.Squads[0] != st.Squads[0] {
+				t.Fatalf("создание: %+v %v", res, err)
+			}
+			st.PanelID, st.Squads = res.PanelID, nil
+			if _, err := c.Sync(ctx, st); err != nil {
+				t.Fatal(err)
+			}
+			got, err := c.Get(ctx, res.PanelID)
+			if err != nil || len(got.Squads) != 1 {
+				t.Fatalf("после обновления без сквадов: %+v %v", got, err)
+			}
+		})
+	}
+}

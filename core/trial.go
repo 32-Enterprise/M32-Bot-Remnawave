@@ -13,6 +13,9 @@ func (c *Core) Trial(ctx context.Context, userID int64) (Subscription, error) {
 	if err := c.serving(ctx, userID); err != nil {
 		return Subscription{}, err
 	}
+	if err := c.legalOK(ctx, userID); err != nil {
+		return Subscription{}, err
+	}
 	if !c.cfg.Bool("trial.enabled") {
 		return Subscription{}, ErrTrialOff
 	}

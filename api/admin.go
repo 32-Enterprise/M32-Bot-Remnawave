@@ -81,7 +81,7 @@ func (a *adminAPI) me(_ http.ResponseWriter, _ *http.Request, ad adminCtx) (any,
 
 // clientInfo это откуда пришёл запрос: адрес соединения (или своего прокси, его ставит guard.RealIP) и браузер.
 func clientInfo(r *http.Request) core.LoginInfo {
-	return core.LoginInfo{IP: guard.Host(r.RemoteAddr), Agent: r.UserAgent()}
+	return core.LoginInfo{IP: guard.Host(r.RemoteAddr), Agent: r.UserAgent(), Key: guard.Key(r.RemoteAddr)}
 }
 
 // AdminLoginStarted это ответ на начало входа: номер шага для опроса и код, который админ выбирает в Telegram.

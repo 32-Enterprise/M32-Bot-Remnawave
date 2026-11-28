@@ -42,6 +42,13 @@ type AdminTask struct {
 // PanelSyncTask это задача синхронизации: в ней только id подписки, состояние берётся из базы в момент выполнения.
 type PanelSyncTask struct {
 	SubID int64 `json:"sub_id"`
+	// ResetTraffic просит до синхронизации обнулить счётчик трафика абонента в панели: мягкий доступ начинается
+	// и кончается с чистым счётчиком, иначе его малый лимит съели бы гигабайты платного периода. Grace это конец
+	// мягкого доступа (секунды), к которому относится сброс; Leave говорит, что сброс при выходе из него.
+	// Если к моменту выполнения подписка уже в другом положении, сброс не делается.
+	ResetTraffic bool  `json:"reset_traffic,omitempty"`
+	Grace        int64 `json:"grace,omitempty"`
+	Leave        bool  `json:"leave,omitempty"`
 }
 
 // NotifyTask это уведомление абоненту: ключ текста и подстановки.
@@ -52,7 +59,16 @@ type NotifyTask struct {
 }
 
 func enqueueSync(tx Tx, subID int64, now time.Time) error {
-	body, err := json.Marshal(PanelSyncTask{SubID: subID})
+	return enqueueSyncTask(tx, PanelSyncTask{SubID: subID}, now)
+}
+
+// enqueueSyncReset ставит синхронизацию со сбросом счётчика трафика для мягкого доступа, который кончается в grace.
+func enqueueSyncReset(tx Tx, subID int64, grace time.Time, leave bool, now time.Time) error {
+	return enqueueSyncTask(tx, PanelSyncTask{SubID: subID, ResetTraffic: true, Grace: grace.Unix(), Leave: leave}, now)
+}
+
+func enqueueSyncTask(tx Tx, t PanelSyncTask, now time.Time) error {
+	body, err := json.Marshal(t)
 	if err != nil {
 		return err
 	}

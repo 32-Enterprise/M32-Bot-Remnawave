@@ -77,3 +77,15 @@ func TestKeyboardJSON(t *testing.T) {
 		t.Fatalf("got %s", b)
 	}
 }
+
+// Значок кнопки уходит в Telegram полем icon_custom_emoji_id, без значка поля нет.
+func TestButtonIconField(t *testing.T) {
+	with, _ := json.Marshal(InlineKeyboardButton{Text: "Купить", CallbackData: "buy", IconCustomEmojiID: "123"})
+	without, _ := json.Marshal(InlineKeyboardButton{Text: "Купить", CallbackData: "buy"})
+	if string(with) != `{"text":"Купить","callback_data":"buy","icon_custom_emoji_id":"123"}` {
+		t.Errorf("со значком: %s", with)
+	}
+	if string(without) != `{"text":"Купить","callback_data":"buy"}` {
+		t.Errorf("без значка: %s", without)
+	}
+}

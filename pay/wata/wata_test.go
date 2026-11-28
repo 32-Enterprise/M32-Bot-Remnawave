@@ -296,3 +296,15 @@ func TestForeignMerchantHook(t *testing.T) {
 		t.Fatalf("вебхук без оплаты у нашего магазина принят: %+v", ev)
 	}
 }
+
+func FuzzVerify(f *testing.F) {
+	gatewaytest.FuzzVerify(f, func(t *testing.T) gatewaytest.Verifier {
+		api := &fakeAPI{t: t}
+		key := newKey(t)
+		api.key.Store(key)
+		srv := httptest.NewServer(api)
+		t.Cleanup(srv.Close)
+		g := New(cfg{"wata.token": "tok3n"}, srv.URL, srv.Client())
+		return g
+	})
+}

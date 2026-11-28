@@ -67,3 +67,12 @@ describe('деньги', () => {
     expect(parseRub('')).toBeNull()
   })
 })
+
+describe('мягкий доступ в карточке', () => {
+  it('показывает конец мягкого доступа, иначе пусто', () => {
+    const card = golden<AdminUserCard>('admin_user_card')
+    expect(cardView(card).sub!.grace).toBe('')
+    const withGrace = { ...card, sub: { ...card.sub!, grace_until: '2026-03-13T12:00:00Z' } }
+    expect(cardView(withGrace).sub!.grace).toContain('13')
+  })
+})

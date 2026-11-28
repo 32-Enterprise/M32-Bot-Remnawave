@@ -17,3 +17,8 @@ func (b *Bot) onInput(ctx context.Context, r *req, w wait, text string) error {
 func (b *Bot) expect(r *req, kind waitKind) {
 	b.waits.set(r.from.ID, kind, b.now())
 }
+
+// expectArg ставит ожидание текста с аргументом, например HWID устройства, которому дают имя.
+func (b *Bot) expectArg(r *req, kind waitKind, arg string) {
+	b.waits.setArg(r.from.ID, kind, arg, b.now())
+}

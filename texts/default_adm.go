@@ -18,6 +18,8 @@ var admDefs = []Def{
 		En: "The payment is already credited"},
 	{Key: "err.no_keys", Default: "Сначала заполните ключи",
 		En: "Fill in the keys first"},
+	{Key: "err.grace_no_squad", Default: "Сначала укажите сквады мягкого доступа",
+		En: "Set the grace access squads first"},
 	{Key: "admin.broadcast_done", Params: []string{"sent", "failed", "blocked", "total"},
 		Default: "Рассылка закончена: доставлено {sent} из {total}, не удалось {failed}, заблокировали бота {blocked}",
 		En:      "Broadcast finished: delivered {sent} of {total}, failed {failed}, blocked the bot {blocked}"},

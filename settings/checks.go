@@ -3,13 +3,25 @@ package settings
 import (
 	"errors"
 	"net/netip"
+	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 func init() {
 	SetCheck("addons.traffic", checkTrafficPacks)
 	SetCheck("admin.allow_ips", checkAllowIPs)
+	SetCheck("grace.days", intRange("в днях, от 1 до 30", 1, 30))
+	SetCheck("grace.traffic_gb", intRange("в гигабайтах, от 1 до 1000: 0 в панели значил бы «без лимита»", 1, 1000))
+	SetCheck("grace.text", maxRunes(500))
+	SetCheck("app.name", checkAppName)
+	SetCheck("http.trusted_proxies", checkAllowIPs)
+	SetCheck("legal.offer_url", checkHTTPSLink)
+	SetCheck("legal.privacy_url", checkHTTPSLink)
+	SetCheck("legal.version", checkLegalVersion)
 }
 
 const (
@@ -63,6 +75,60 @@ func checkAllowIPs(v string) error {
 		if _, err := netip.ParseAddr(item); err != nil {
 			return errors.New("не адрес и не сеть: пример 203.0.113.5, 10.0.0.0/8")
 		}
+	}
+	return nil
+}
+
+// intRange проверяет целое число в пределах. Тип значения уже проверен реестром.
+func intRange(hint string, lo, hi int64) func(string) error {
+	return func(v string) error {
+		n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
+		if err != nil || n < lo || n > hi {
+			return errors.New(hint)
+		}
+		return nil
+	}
+}
+
+// maxRunes ограничивает длину текста в знаках.
+func maxRunes(limit int) func(string) error {
+	return func(v string) error {
+		if utf8.RuneCountInString(v) > limit {
+			return errors.New("не длиннее " + strconv.Itoa(limit) + " знаков")
+		}
+		return nil
+	}
+}
+
+// checkAppName проверяет название кабинета: не пустое, до 45 знаков, без управляющих знаков.
+func checkAppName(v string) error {
+	v = strings.TrimSpace(v)
+	if v == "" || utf8.RuneCountInString(v) > 45 || strings.IndexFunc(v, unicode.IsControl) >= 0 {
+		return errors.New("название от 1 до 45 знаков без переводов строки")
+	}
+	return nil
+}
+
+const maxLinkLen = 500
+
+// checkHTTPSLink проверяет ссылку на документ: пусто или адрес https без пробелов.
+func checkHTTPSLink(v string) error {
+	if v == "" {
+		return nil
+	}
+	u, err := url.Parse(v)
+	if err != nil || u.Scheme != "https" || u.Host == "" || len(v) > maxLinkLen || strings.ContainsAny(v, " \t\r\n<>\"") {
+		return errors.New("нужна ссылка вида https://example.com/offer")
+	}
+	return nil
+}
+
+var legalVersionRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
+
+// checkLegalVersion проверяет версию документов: короткая метка из букв, цифр, точки, дефиса и подчёркивания.
+func checkLegalVersion(v string) error {
+	if !legalVersionRe.MatchString(v) {
+		return errors.New("версия: до 32 символов, буквы, цифры, дефис и подчёркивание, пример 2026-12")
 	}
 	return nil
 }

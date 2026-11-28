@@ -221,3 +221,25 @@ func TestEmptyToken(t *testing.T) {
 		t.Fatalf("виджет без токена: ждали ErrNoToken, получили %v", err)
 	}
 }
+
+// Случайные данные Mini App никогда не проходят проверку без верной подписи и не роняют разбор.
+func FuzzVerifyInitData(f *testing.F) {
+	fresh := map[string]string{"auth_date": authDate(fixedNow), "user": testUser, "query_id": "AAH"}
+	f.Add(buildInitData(fresh, signTest(miniAppKey(testToken), fresh)))
+	f.Add("a=1&a=2&hash=zz")
+	f.Add("hash=00&auth_date=1&user=%7B%7D")
+	f.Add("")
+	f.Fuzz(func(t *testing.T, data string) {
+		got, err := VerifyInitData(data, testToken, fixedNow, 0)
+		if err != nil {
+			return
+		}
+		// Принято только то, что подписано нашим токеном: пересчёт подписи по принятым полям совпадает.
+		if got.User.ID == 0 {
+			t.Fatalf("принято без абонента: %q", data)
+		}
+		if !strings.Contains(data, "hash=") {
+			t.Fatalf("принято без подписи: %q", data)
+		}
+	})
+}

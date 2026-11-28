@@ -1,9 +1,11 @@
 <script lang="ts">
-  // Устройства: список, удалить одно, сбросить все. Удаление просит второе нажатие, список обновляется после ответа сервера.
+  // Устройства: список с именем, платформой, приложением и последним подключением; переименовать, удалить одно, сбросить все.
+  // Удаление просит второе нажатие, список обновляется после ответа сервера.
   import Async from '../lib/Async.svelte'
   import { ApiError } from '../lib/api'
   import { useT } from '../lib/context'
-  import { date, devices as limitText } from '../lib/texts'
+  import { devices as limitText } from '../lib/texts'
+  import type { DeviceView } from '../lib/types.gen'
   import { createLoader } from '../lib/view'
   import { useApp } from './context'
   import Screen from './Screen.svelte'
@@ -16,10 +18,29 @@
 
   /** Что ждёт второго нажатия: hwid устройства, 'all' для сброса или ничего. */
   let asking = $state('')
+  /** Устройство, которому сейчас задают имя, и набранный текст. */
+  let editing = $state('')
+  let draft = $state('')
   let busy = $state(false)
   let failure = $state('')
-  const lang = $derived($me.status === 'ready' ? $me.data.lang : 'ru')
   const limit = $derived($me.status === 'ready' && $me.data.sub ? $me.data.sub.devices : 0)
+
+  /** Когда подключалось: сегодня, вчера или N дней назад; пусто, если панель не сказала. */
+  function seen(d: DeviceView): string {
+    if (d.seen_days === null) return ''
+    if (d.seen_days === 0) return $t('app.devices_seen_today')
+    if (d.seen_days === 1) return $t('app.devices_seen_yesterday')
+    return $t('app.devices_seen_days', { n: d.seen_days })
+  }
+  const title = (d: DeviceView) => d.name || d.model || d.platform || '?'
+  /** Платформа не повторяется, если она уже стоит в заголовке. */
+  const details = (d: DeviceView) => [d.platform !== title(d) ? d.platform : '', d.app, seen(d)].filter(Boolean).join(' · ')
+
+  function rename(d: DeviceView) {
+    editing = d.hwid
+    draft = d.name
+    asking = ''
+  }
 
   async function run(action: () => Promise<unknown>) {
     busy = true
@@ -44,15 +65,31 @@
         {#each d.devices as dev (dev.hwid)}
           <li class="card row">
             <div class="info">
-              <b>{dev.model || dev.platform || '?'}</b>
-              <span class="hint">{[dev.platform, date(dev.created_at, lang)].filter(Boolean).join(' · ')}</span>
+              <b>{title(dev)}</b>
+              <span class="hint">{details(dev)}</span>
             </div>
-            {#if asking === dev.hwid}
-              <button class="btn danger small" type="button" disabled={busy} onclick={() => run(() => ep.deleteDevice(dev.hwid))}>{$t('app.devices_confirm')}</button>
-            {:else}
-              <button class="btn line small" type="button" onclick={() => (asking = dev.hwid)}>{$t('app.devices_delete')}</button>
-            {/if}
+            <div class="acts">
+              {#if asking === dev.hwid}
+                <button class="btn danger small" type="button" disabled={busy} onclick={() => run(() => ep.deleteDevice(dev.hwid))}>{$t('app.devices_confirm')}</button>
+              {:else}
+                <button class="btn line small" type="button" onclick={() => rename(dev)}>{$t('app.devices_rename')}</button>
+                <button class="btn line small" type="button" onclick={() => ((asking = dev.hwid), (editing = ''))}>{$t('app.devices_delete')}</button>
+              {/if}
+            </div>
           </li>
+          {#if editing === dev.hwid}
+            <li class="card stack">
+              <label>
+                <span class="hint">{$t('app.devices_name_label')}</span>
+                <input type="text" maxlength="32" bind:value={draft} />
+              </label>
+              <p class="hint">{$t('app.devices_name_hint')}</p>
+              <div class="two">
+                <button class="btn soft" type="button" onclick={() => (editing = '')}>{$t('app.devices_cancel')}</button>
+                <button class="btn" type="button" disabled={busy} onclick={() => run(async () => { await ep.renameDevice(dev.hwid, draft); editing = '' })}>{$t('app.devices_save')}</button>
+              </div>
+            </li>
+          {/if}
         {/each}
       </ul>
       {#if asking === 'all'}
@@ -87,6 +124,11 @@
   }
   .info b {
     overflow-wrap: anywhere;
+  }
+  .acts {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
   }
   .small {
     min-height: 40px;

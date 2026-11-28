@@ -310,3 +310,28 @@ func TestByPrefix(t *testing.T) {
 		t.Fatal("для неизвестного языка нет текста по умолчанию")
 	}
 }
+
+func TestCheckRequiresAllParams(t *testing.T) {
+	tx, _ := newTexts(t, "ru")
+	if err := tx.Check("buy.success", "ru", "Готово"); !errors.Is(err, ErrMissingParam) {
+		t.Fatalf("нет обязательной подстановки: %v", err)
+	}
+	if err := tx.Check("buy.success", "ru", "Ещё {days} дн."); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Умолчания проходят собственную проверку: правка с тем же набором подстановок возможна.
+func TestDefaultsPassCheck(t *testing.T) {
+	tx, _ := newTexts(t, "ru")
+	for _, d := range Defs() {
+		if err := tx.Check(d.Key, "ru", d.Default); err != nil {
+			t.Errorf("%s: %v", d.Key, err)
+		}
+		if d.En != "" {
+			if err := tx.Check(d.Key, "en", d.En); err != nil {
+				t.Errorf("%s en: %v", d.Key, err)
+			}
+		}
+	}
+}

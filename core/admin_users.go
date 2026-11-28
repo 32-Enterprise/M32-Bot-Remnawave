@@ -187,7 +187,7 @@ func (c *Core) SendToUser(ctx context.Context, actorTg, userID int64, text strin
 // Работает и во время техработ: админ как раз помогает абоненту.
 func (c *Core) AdminResetDevices(ctx context.Context, actorTg, userID int64) error {
 	return c.adminPanelOp(ctx, actorTg, userID, "devices.reset", func(ref string) (func(Tx) error, error) {
-		return nil, c.panel.ResetDevices(ctx, ref)
+		return func(tx Tx) error { return tx.DeleteDeviceNames(userID, "") }, c.panel.ResetDevices(ctx, ref)
 	})
 }
 

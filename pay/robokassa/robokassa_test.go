@@ -189,3 +189,12 @@ func TestStatus(t *testing.T) {
 		t.Fatal("статус без ключей")
 	}
 }
+
+func FuzzVerify(f *testing.F) {
+	gatewaytest.FuzzVerify(f, func(t *testing.T) gatewaytest.Verifier {
+		srv := httptest.NewServer(fakeAPI(t, nil))
+		t.Cleanup(srv.Close)
+		g := New(full, srv.URL, srv.Client())
+		return g
+	})
+}

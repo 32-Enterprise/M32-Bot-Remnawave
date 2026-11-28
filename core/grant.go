@@ -25,16 +25,14 @@ func (c *Core) GrantDays(ctx context.Context, actorTg, userID int64, days int) (
 		if err != nil {
 			return "", nil, err
 		}
-		base := now
-		if sub.Status == SubActive && sub.ExpiresAt.After(now) {
-			base = sub.ExpiresAt
-		}
+		fromGrace := sub.InGrace(now)
+		base := renewBase(&sub, now, days)
 		sub.ExpiresAt = base.Add(time.Duration(days) * day)
 		sub.Status, sub.UpdatedAt = SubActive, now
 		if _, err := tx.SaveSub(sub); err != nil {
 			return "", nil, err
 		}
-		if err := enqueueSync(tx, sub.ID, now); err != nil {
+		if err := syncRenewed(tx, sub, fromGrace, now); err != nil {
 			return "", nil, err
 		}
 		if !a.Owner {
@@ -42,6 +40,9 @@ func (c *Core) GrantDays(ctx context.Context, actorTg, userID int64, days int) (
 			if err := c.alert(tx, "admin.helper_days", vars, now); err != nil {
 				return "", nil, err
 			}
+		}
+		if err := c.ownerWeb(ctx, tx, a, "grant.days", "абонент "+itoa(userID)+", "+itoa(int64(days))+" дн.", now); err != nil {
+			return "", nil, err
 		}
 		out = sub
 		return userTarget(userID), map[string]string{"days": itoa(int64(days))}, nil

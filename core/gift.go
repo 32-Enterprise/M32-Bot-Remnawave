@@ -73,6 +73,9 @@ func (c *Core) BuyGift(ctx context.Context, userID, tariffID int64, days int, ke
 	if err := c.serving(ctx, userID); err != nil {
 		return GiftOutcome{}, err
 	}
+	if err := c.legalOK(ctx, userID); err != nil {
+		return GiftOutcome{}, err
+	}
 	code := c.giftCodeFor(userID, key)
 	var out GiftOutcome
 	err := c.tx(ctx, func(tx Tx) error {

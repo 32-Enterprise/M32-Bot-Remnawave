@@ -29,6 +29,8 @@ type PanelResult struct {
 	SubURL   string
 	ExpireAt time.Time
 	Enabled  bool
+	Devices  int      // лимит устройств в панели, 0 без лимита
+	Squads   []string // сквады абонента в панели
 }
 
 // PanelDevice это устройство абонента в панели.
@@ -36,7 +38,13 @@ type PanelDevice struct {
 	HWID      string
 	Platform  string
 	Model     string
+	UserAgent string // что приложение сообщило о себе; из него ядро выводит название приложения
 	CreatedAt time.Time
+	UpdatedAt time.Time // последнее подключение; нулевое время, если панель его не отдаёт
+
+	// Name и App ставит ядро: своё имя абонента и приложение из белого списка. Панель их не знает.
+	Name string
+	App  string
 }
 
 // Panel это панель Remnawave глазами ядра. Реализует её пакет panel, в тестах стоит фейк.
@@ -48,6 +56,8 @@ type Panel interface {
 	DeleteDevice(ctx context.Context, ref, hwid string) error
 	ResetDevices(ctx context.Context, ref string) error
 	RevokeLink(ctx context.Context, ref string) (PanelResult, error)
+	// ResetTraffic обнуляет счётчик израсходованного трафика абонента.
+	ResetTraffic(ctx context.Context, ref string) error
 	// EachUser читает всех пользователей панели страницами. Только чтение, для импорта.
 	EachUser(ctx context.Context, fn func(PanelPage) error) error
 }
@@ -62,16 +72,20 @@ func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelU
 		Ref:         s.PanelUUID,
 		Username:    fmt.Sprintf("u%d", u.TgID),
 		TgID:        u.TgID,
-		ExpireAt:    s.ExpiresAt,
-		Enabled:     s.Status == SubActive && s.ExpiresAt.After(now) && u.BannedAt.IsZero(),
+		ExpireAt:    s.EndsAt(),
+		Enabled:     s.Live(now) && u.BannedAt.IsZero(),
 		Description: fmt.Sprintf("worker user %d", u.ID),
 	}
 	if s.Own.Username != "" { // перенесён из панели: имя и описание там остаются свои
 		p.Username, p.Description = s.Own.Username, ""
 	}
+	if s.InGrace(now) {
+		return c.graceUser(p, s, t)
+	}
 	if s.Imported {
 		p.Reset, p.Squads = s.Own.Reset, s.Own.Squads
 		p.TrafficBytes, p.Devices = Limits(s, t)
+		p.Squads = keptSquads(p.Squads, s)
 		return p
 	}
 	if s.Trial {
@@ -83,7 +97,17 @@ func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelU
 	}
 	p.Reset, p.Squads = t.Reset, t.Squads
 	p.TrafficBytes, p.Devices = Limits(s, t)
+	p.Squads = keptSquads(p.Squads, s)
 	return p
+}
+
+// keptSquads отдаёт сквады, которые были у абонента в панели до мягкого доступа, если у тарифа своих нет:
+// пустой список панель не меняет, и абонент остался бы на скваде мягкого доступа.
+func keptSquads(own []string, s Subscription) []string {
+	if len(own) == 0 && s.GraceSquadsKept {
+		return s.GraceSquads
+	}
+	return own
 }
 
 // Limits это лимиты трафика и устройств платной или перенесённой подписки, 0 значит без лимита.
@@ -103,9 +127,8 @@ func Limits(s Subscription, t Tariff) (trafficBytes int64, devices int) {
 	return trafficBytes, devices
 }
 
-// syncSub приводит панель к состоянию подписки из базы и запоминает ссылку и идентификатор в панели.
-// Состояние читается в момент выполнения, поэтому повтор задачи безопасен.
-func (c *Core) syncSub(ctx context.Context, subID int64) error {
+// loadWant читает подписку и собирает по ней состояние абонента в панели.
+func (c *Core) loadWant(ctx context.Context, subID int64) (PanelUser, Subscription, error) {
 	var want PanelUser
 	var sub Subscription
 	err := c.store.Tx(ctx, func(tx Tx) error {
@@ -126,6 +149,52 @@ func (c *Core) syncSub(ctx context.Context, subID int64) error {
 		want = c.panelUser(sub, u, t, c.clock.Now())
 		return nil
 	})
+	return want, sub, err
+}
+
+// keepSquads снимает сквады абонента в панели перед тем, как мягкий доступ их заменит. Снимок один на мягкий доступ.
+func (c *Core) keepSquads(ctx context.Context, sub Subscription) error {
+	var squads []string
+	if sub.PanelUUID != "" {
+		got, err := c.panel.Get(ctx, sub.PanelUUID)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		squads = got.Squads
+	}
+	return c.store.Tx(ctx, func(tx Tx) error {
+		s, err := tx.Sub(sub.ID)
+		if err != nil {
+			return err
+		}
+		s.GraceSquads, s.GraceSquadsKept = squads, true
+		_, err = tx.SaveSub(s)
+		return err
+	})
+}
+
+// dropKeptSquads стирает снимок сквадов, когда мягкий доступ кончился и панель уже приведена к тарифу.
+func (c *Core) dropKeptSquads(ctx context.Context, subID int64) error {
+	return c.store.Tx(ctx, func(tx Tx) error {
+		s, err := tx.Sub(subID)
+		if err != nil || !s.GraceSquadsKept || s.InGrace(c.clock.Now()) {
+			return err
+		}
+		s.GraceSquads, s.GraceSquadsKept = nil, false
+		_, err = tx.SaveSub(s)
+		return err
+	})
+}
+
+// syncSub приводит панель к состоянию подписки из базы и запоминает ссылку и идентификатор в панели.
+// Состояние читается в момент выполнения, поэтому повтор задачи безопасен.
+func (c *Core) syncSub(ctx context.Context, subID int64) error {
+	want, sub, err := c.loadWant(ctx, subID)
+	if err == nil && sub.InGrace(c.clock.Now()) && !sub.GraceSquadsKept {
+		if err = c.keepSquads(ctx, sub); err == nil {
+			want, sub, err = c.loadWant(ctx, subID)
+		}
+	}
 	if errors.Is(err, ErrNotFound) {
 		return nil // подписку удалили, синхронизировать нечего
 	}
@@ -136,6 +205,11 @@ func (c *Core) syncSub(ctx context.Context, subID int64) error {
 	res, err := c.panel.Sync(ctx, want)
 	if err != nil {
 		return err
+	}
+	if sub.GraceSquadsKept && !sub.InGrace(c.clock.Now()) {
+		if err := c.dropKeptSquads(ctx, subID); err != nil {
+			return err
+		}
 	}
 	if res.Ref == sub.PanelUUID && res.SubURL == sub.SubURL {
 		return nil
@@ -151,12 +225,55 @@ func (c *Core) syncSub(ctx context.Context, subID int64) error {
 	})
 }
 
-func runPanelSync(ctx context.Context, c *Core, payload []byte) error {
+// resetGiveUp это после скольких неудачных попыток задача перестаёт ждать сброса счётчика трафика: подписка
+// всё равно приводится к состоянию, а админы узнают о сбое.
+const resetGiveUp = 5
+
+func runPanelSync(ctx context.Context, c *Core, payload []byte, attempts int) error {
 	var t PanelSyncTask
 	if err := json.Unmarshal(payload, &t); err != nil {
 		return err
 	}
+	if t.ResetTraffic {
+		if err := c.resetTraffic(ctx, t, attempts); err != nil {
+			return err
+		}
+	}
 	return c.syncSub(ctx, t.SubID)
+}
+
+// resetTraffic обнуляет счётчик трафика до синхронизации, если подписка всё ещё в том положении, ради которого
+// сброс ставили: тот же мягкий доступ идёт (вход) или он тот же закончился продлением (выход). Иначе ничего не
+// делает. После resetGiveUp неудач сбрасывать перестаёт и зовёт админов.
+func (c *Core) resetTraffic(ctx context.Context, t PanelSyncTask, attempts int) error {
+	var sub Subscription
+	err := c.store.Tx(ctx, func(tx Tx) error {
+		var err error
+		sub, err = tx.Sub(t.SubID)
+		return err
+	})
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	same := sub.GraceUntil.Unix() == t.Grace
+	if t.Leave {
+		same = sub.GraceUntil.IsZero() && sub.GraceEndedAt.Unix() == t.Grace
+	}
+	if !same || sub.PanelUUID == "" {
+		return nil // положение изменилось или абонента в панели ещё нет: сбрасывать нечего
+	}
+	err = c.panel.ResetTraffic(ctx, sub.PanelUUID)
+	if err == nil || errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if attempts < resetGiveUp {
+		return err
+	}
+	c.log.Warn("счётчик трафика не сброшен", "sub", sub.ID, "err", c.shortErr(err))
+	return c.ReportError(ctx, "admin.traffic_reset_failed", map[string]string{"user_id": itoa(sub.UserID)})
 }
 
 // splitList разбирает «a, b,,c» в [a b c].

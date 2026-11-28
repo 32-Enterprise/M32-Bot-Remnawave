@@ -240,3 +240,11 @@ func TestWithdrawBoundedBySigned(t *testing.T) {
 		}
 	}
 }
+
+func FuzzVerify(f *testing.F) {
+	gatewaytest.FuzzVerify(f, func(t *testing.T) gatewaytest.Verifier {
+		srv := httptest.NewServer(fakeAPI(nil))
+		t.Cleanup(srv.Close)
+		return New(full, srv.URL, srv.Client())
+	})
+}

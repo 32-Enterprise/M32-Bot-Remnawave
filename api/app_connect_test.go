@@ -127,3 +127,44 @@ func TestRevokeLink(t *testing.T) {
 		t.Fatalf("ссылка не сменилась: %q -> %q", before.SubURL, after.SubURL)
 	}
 }
+
+func TestRenameDevice(t *testing.T) {
+	e := newAppEnv(t)
+	a, b := e.login(51), e.login(52)
+	tr := e.tariff("Месяц", 25000, 3, 100)
+	e.bought(51, tr)
+	e.bought(52, tr)
+	e.panel.AddFullDevice(e.ref(51), core.PanelDevice{HWID: "hw-a1", Platform: "Android", Model: "Pixel", CreatedAt: t0,
+		UserAgent: "Happ/2.5.0", UpdatedAt: e.clock.Now().Add(-26 * time.Hour)})
+	e.panel.AddFullDevice(e.ref(52), core.PanelDevice{HWID: "hw-b1", Platform: "Windows", Model: "PC", CreatedAt: t0})
+
+	rec := e.as(a, "POST", "/api/app/devices/hw-a1/name", `{"name":"Телефон мамы"}`)
+	if rec.Code != 200 {
+		t.Fatalf("переименование: %d %s", rec.Code, rec.Body)
+	}
+	golden(t, "devices_named", rec.Body.Bytes())
+	var out DevicesResponse
+	decode(t, rec, &out)
+	if d := out.Devices[0]; d.Name != "Телефон мамы" || d.App != "Happ" || d.SeenDays == nil || *d.SeenDays != 1 {
+		t.Fatalf("устройство: %+v", d)
+	}
+	// Чужое устройство и длинное имя отвергаются, у чужого имя не появляется.
+	if rec := e.as(a, "POST", "/api/app/devices/hw-b1/name", `{"name":"мой"}`); rec.Code != 404 {
+		t.Fatalf("чужое устройство: %d", rec.Code)
+	}
+	if rec := e.as(a, "POST", "/api/app/devices/hw-a1/name", `{"name":"`+strings.Repeat("я", 33)+`"}`); rec.Code != 413 {
+		t.Fatalf("длинное имя: %d", rec.Code)
+	}
+	if rec := e.as(a, "POST", "/api/app/devices/"+strings.Repeat("x", 300)+"/name", `{"name":"x"}`); rec.Code != 400 {
+		t.Fatalf("длинный hwid: %d", rec.Code)
+	}
+	decode(t, e.as(b, "GET", "/api/app/devices", ""), &out)
+	if out.Devices[0].Name != "" {
+		t.Fatalf("имя попало к чужому: %+v", out.Devices[0])
+	}
+	// Пустое имя снимает прежнее.
+	decode(t, e.as(a, "POST", "/api/app/devices/hw-a1/name", `{"name":""}`), &out)
+	if out.Devices[0].Name != "" {
+		t.Fatalf("имя не снято: %+v", out.Devices[0])
+	}
+}

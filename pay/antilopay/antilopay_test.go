@@ -247,3 +247,10 @@ func TestKopecks(t *testing.T) {
 		t.Error("rubles")
 	}
 }
+
+func FuzzVerify(f *testing.F) {
+	gatewaytest.FuzzVerify(f, func(t *testing.T) gatewaytest.Verifier {
+		g, _, _, _ := setup(t)
+		return g
+	})
+}

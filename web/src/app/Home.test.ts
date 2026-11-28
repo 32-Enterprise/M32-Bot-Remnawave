@@ -10,6 +10,7 @@ const dict = {
   'app.home_status_trial': 'Пробная',
   'app.home_status_expired': 'Истекла',
   'app.home_status_none': 'Нет подписки',
+  'app.home_status_grace': 'Ограниченный доступ',
   'app.home_until': 'до {date}',
   'app.days_unit': 'дн.',
   'app.home_connect': 'Подключить',
@@ -82,6 +83,15 @@ describe('Home', () => {
     expect(buttons(root)).toContain('Продлить')
     expect(buttons(root)).not.toContain('Подключить')
     expect(root.querySelector('.days')).toBeNull()
+  })
+
+  it('мягкий доступ: статус, дата конца, «Подключить» и «Продлить»', async () => {
+    const base = golden<MeResponse>('me_grace')
+    const { root } = await show(base)
+    expect(root.textContent).toContain('Ограниченный доступ')
+    expect(buttons(root)).toContain('Подключить')
+    expect(buttons(root)).toContain('Продлить')
+    expect(root.querySelector('.days')?.textContent).toContain('2')
   })
 
   it('пробный: вызывает API, обновляет главную и ведёт на подключение', async () => {
