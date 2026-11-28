@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -30,6 +31,9 @@ type RecurCase struct {
 	Charged func(p core.Payment, extAmount int64) *http.Request
 }
 
+// envSeq нумерует стенды набора.
+var envSeq atomic.Int64
+
 type recEnv struct {
 	*env
 	tariff core.Tariff
@@ -46,7 +50,8 @@ func newRecEnv(t *testing.T, tc RecurCase) *recEnv {
 		}
 	}
 	st := coretest.NewStore()
-	clock := coretest.NewClock(time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC))
+	// У каждого стенда своё время: ключи списаний, которые касса помнит, не повторяются между стендами.
+	clock := coretest.NewClock(time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC).Add(time.Duration(envSeq.Add(1)) * time.Minute))
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	const owner = 1
 	c := core.New(core.Deps{Store: st, Clock: clock, Config: cfg, Gateways: []core.Gateway{g}, Methods: cfg, OwnerID: owner, Log: log})

@@ -94,7 +94,14 @@ type apiPayment struct {
 	Confirmation struct {
 		URL string `json:"confirmation_url"`
 	} `json:"confirmation"`
-	Metadata map[string]string `json:"metadata"`
+	Metadata      map[string]string `json:"metadata"`
+	PaymentMethod struct {
+		ID    string `json:"id"`
+		Saved bool   `json:"saved"`
+	} `json:"payment_method"`
+	Cancellation struct {
+		Reason string `json:"reason"`
+	} `json:"cancellation_details"`
 }
 
 // errNotFound это «такого платежа в ЮKassa нет».
@@ -136,6 +143,11 @@ func (g *Gateway) call(ctx context.Context, method, path, idemKey string, body a
 	case resp.StatusCode/100 != 2:
 		return apiPayment{}, fmt.Errorf("ЮKassa ответила кодом %d", resp.StatusCode)
 	}
+	return decodePayment(raw)
+}
+
+// decodePayment разбирает ответ API о платеже.
+func decodePayment(raw []byte) (apiPayment, error) {
 	var p apiPayment
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return apiPayment{}, errors.New("ответ ЮKassa не разобран")
@@ -144,12 +156,24 @@ func (g *Gateway) call(ctx context.Context, method, path, idemKey string, body a
 }
 
 func (g *Gateway) Create(ctx context.Context, p core.Payment) (core.Invoice, error) {
+	return g.create(ctx, p, false)
+}
+
+// CreateSaving это счёт, при оплате которого ЮKassa сохраняет способ оплаты для автоплатежей.
+func (g *Gateway) CreateSaving(ctx context.Context, p core.Payment) (core.Invoice, error) {
+	return g.create(ctx, p, true)
+}
+
+func (g *Gateway) create(ctx context.Context, p core.Payment, save bool) (core.Invoice, error) {
 	body := map[string]any{
 		"amount":       map[string]string{"value": formatMoney(p.Amount), "currency": "RUB"},
 		"capture":      true,
 		"confirmation": map[string]string{"type": "redirect", "return_url": g.returnURL(p.ID)},
 		"description":  fmt.Sprintf("Пополнение баланса, платёж %d", p.ID),
 		"metadata":     map[string]string{"payment_id": strconv.FormatInt(p.ID, 10)},
+	}
+	if save {
+		body["save_payment_method"] = true
 	}
 	r, err := g.call(ctx, http.MethodPost, "/payments", "worker-"+strconv.FormatInt(p.ID, 10), body)
 	if err != nil {
@@ -197,6 +221,9 @@ func (g *Gateway) fetch(ctx context.Context, id string) (core.GatewayEvent, erro
 		ev.Status = core.PayFailed
 	}
 	ev.PaymentID, _ = strconv.ParseInt(r.Metadata["payment_id"], 10, 64)
+	if r.Status == "succeeded" && r.PaymentMethod.Saved && validMethod(r.PaymentMethod.ID) {
+		ev.Method = r.PaymentMethod.ID
+	}
 	return ev, nil
 }
 
