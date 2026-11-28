@@ -43,6 +43,9 @@ func (c *Core) GrantDays(ctx context.Context, actorTg, userID int64, days int) (
 				return "", nil, err
 			}
 		}
+		if err := c.ownerWeb(ctx, tx, a, "grant.days", "абонент "+itoa(userID)+", "+itoa(int64(days))+" дн.", now); err != nil {
+			return "", nil, err
+		}
 		out = sub
 		return userTarget(userID), map[string]string{"days": itoa(int64(days))}, nil
 	})

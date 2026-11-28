@@ -763,3 +763,39 @@ func TestOwnerMoneyFromWebIsReported(t *testing.T) {
 		}
 	}
 }
+
+// Выдача дней, возврат Stars, промокод на дни и цены тарифа из веб-сессии владельца дают ему уведомление.
+func TestOwnerWebActionsReported(t *testing.T) {
+	e := newSecEnv(t)
+	ctx := core.WithIP(context.Background(), "203.0.113.9")
+	plain := context.Background()
+	count := func() int { e.process(t); return alerts(e.env, "admin.owner_web_action") }
+	if _, err := e.c.Trial(plain, e.user.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := e.c.GrantDays(plain, owner, e.user.ID, 3); err != nil {
+		t.Fatal(err)
+	}
+	if count() != 0 {
+		t.Fatal("уведомление за действие не из веб-сессии")
+	}
+	if _, err := e.c.GrantDays(ctx, owner, e.user.ID, 3); err != nil {
+		t.Fatal(err)
+	}
+	if count() != 1 {
+		t.Fatalf("выдача дней: %d", count())
+	}
+	if _, err := e.c.SavePromo(ctx, owner, core.Promo{Code: "WEBDAYS1", Kind: core.PromoDays, Value: 5, MaxUses: 2, Active: true}); err != nil {
+		t.Fatal(err)
+	}
+	if count() != 2 {
+		t.Fatalf("промокод на дни: %d", count())
+	}
+	if _, err := e.c.SaveTariff(ctx, owner, tariffOf(5000)); err != nil {
+		t.Fatal(err)
+	}
+	if count() != 3 {
+		t.Fatalf("цены тарифа: %d", count())
+	}
+}

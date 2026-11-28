@@ -70,6 +70,9 @@ func (c *Core) savePromoTx(ctx context.Context, tx Tx, a Admin, p *Promo, now ti
 		if int64(p.MaxUses) > c.cfg.Int("promo.days_max_uses") {
 			return "", nil, ErrInvalid
 		}
+		if err := c.ownerWeb(ctx, tx, a, "promo.days", p.Code+", "+itoa(p.Value)+" дн., активаций "+itoa(int64(p.MaxUses)), now); err != nil {
+			return "", nil, err
+		}
 		if !a.Owner {
 			if err := c.alert(tx, "admin.helper_promo", map[string]string{"admin": itoa(a.TgID), "code": p.Code,
 				"days": itoa(p.Value), "max_uses": itoa(int64(p.MaxUses))}, now); err != nil {

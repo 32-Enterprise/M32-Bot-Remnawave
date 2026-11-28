@@ -86,8 +86,35 @@ func (c *Core) SaveTariffAs(ctx context.Context, actorTg int64, t Tariff) (Tarif
 		id, err := c.RequestAction(ctx, actorTg, "tariff_save", req)
 		return TariffSave{Tariff: t, Pending: err == nil, ConfirmID: id}, err
 	}
+	changed, err := c.pricesChange(ctx, t)
+	if err != nil {
+		return TariffSave{Tariff: t}, err
+	}
 	saved, err := c.saveTariff(ctx, actorTg, t)
+	if err == nil && changed && ipOf(ctx) != "" {
+		err = c.tx(ctx, func(tx Tx) error {
+			return c.ownerWeb(ctx, tx, Admin{TgID: actorTg, Owner: true}, "tariff.prices", saved.Name+" ("+itoa(saved.ID)+")", c.clock.Now())
+		})
+	}
 	return TariffSave{Tariff: saved}, err
+}
+
+// pricesChange говорит, меняет ли тариф цены: новый тариф, новый срок или другая цена срока.
+func (c *Core) pricesChange(ctx context.Context, t Tariff) (bool, error) {
+	if t.ID == 0 {
+		return true, nil
+	}
+	old, err := c.Tariff(ctx, t.ID)
+	if err != nil {
+		return false, err
+	}
+	for _, p := range t.Periods {
+		prev, ok := old.period(p.Days)
+		if !ok || prev.Price != p.Price {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // tariffRequest это заявка на правку тарифа: что предложено и каким был тариф при запросе (отпечаток).

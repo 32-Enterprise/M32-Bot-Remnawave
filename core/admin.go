@@ -27,6 +27,16 @@ func (c *Core) AdminAdjust(ctx context.Context, adminID, userID, amount int64, c
 	return out, err
 }
 
+// ownerWeb шлёт владельцу уведомление о действии, которое он сделал из веб-админки (есть адрес сессии): деньги, дни,
+// цены. Угнанная сессия владельца так видна. Из бота и с сервера адреса нет, уведомления тоже.
+func (c *Core) ownerWeb(ctx context.Context, tx Tx, a Admin, action, details string, now time.Time) error {
+	ip := ipOf(ctx)
+	if !a.Owner || ip == "" {
+		return nil
+	}
+	return c.alert(tx, "admin.owner_web_action", map[string]string{"action": action, "details": details, "ip": ip}, now)
+}
+
 // helperMoney шлёт владельцу тревогу, если деньги двинул помощник. Деньги самого владельца из бота и с сервера не шумят,
 // а из веб-админки приходит уведомление с адресом сессии.
 func (c *Core) helperMoney(ctx context.Context, tx Tx, a Admin, action string, userID, amount int64, now time.Time) error {
