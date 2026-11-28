@@ -65,3 +65,30 @@ func TestWebhookEmptySecretRejected(t *testing.T) {
 		t.Fatalf("событие обработано без секрета: задач %d", len(st.Tasks()))
 	}
 }
+
+// Повтор того же подписанного вебхука не обрабатывается второй раз, а ответ остаётся 200: панель не ретраит.
+func TestWebhookReplayIgnored(t *testing.T) {
+	st := coretest.NewStore()
+	now := time.Now()
+	clock := coretest.NewClock(now)
+	c := core.New(core.Deps{Store: st, Clock: clock, Config: coretest.NewConfig(t)})
+	h := panel.WebhookHandler(c, func() string { return hookSecret }, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	body := `{"scope":"node","event":"node.connection_lost","timestamp":"` + now.UTC().Format(time.RFC3339) + `","data":{}}`
+	for i := range 3 {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, signedRequest(body, hookSecret))
+		if w.Code != http.StatusOK {
+			t.Fatalf("запрос %d: код %d", i+1, w.Code)
+		}
+	}
+	if n := st.Pending(core.KindNotifyAdmin); n != 1 {
+		t.Fatalf("событие обработано %d раз, ждали один", n)
+	}
+	// Другое событие с другой подписью проходит.
+	other := strings.Replace(body, "connection_lost", "connection_restored", 1)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, signedRequest(other, hookSecret))
+	if w.Code != http.StatusOK || st.Pending(core.KindNotifyAdmin) != 2 {
+		t.Fatalf("другое событие: код %d, задач %d", w.Code, st.Pending(core.KindNotifyAdmin))
+	}
+}
