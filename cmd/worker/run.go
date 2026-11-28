@@ -82,7 +82,14 @@ func build(env Env, base slog.Handler) (*app, error) {
 		return nil, err
 	}
 
-	t := newTelegram(env.BotToken, env.TelegramURL, env.PublicURL, func() bool { return cfg.Bool("bot.polling") }, log)
+	// Токен бота: сохранённый в настройках (смена из админки) главнее токена из окружения и действует сразу.
+	botToken := func() string {
+		if v := cfg.Secret("bot.token"); v != "" {
+			return v
+		}
+		return env.BotToken
+	}
+	t := newTelegram(botToken, env.TelegramURL, env.PublicURL, func() bool { return cfg.Bool("bot.polling") }, log)
 	secrets.Add(t.secret)
 	gws := gateways(cfg, t, env.PublicURL)
 	notes := &notifier{}
@@ -127,7 +134,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 	mux.Handle("POST /panel/webhook", hooks.Wrap(panel.WebhookHandler(c, func() string { return cfg.Secret("panel.webhook_secret") }, log)))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.Handle("POST /tg/webhook", tg.NewWebhook(t.secret, t.updates, t.bot.Urgent))
-	mux.Handle("/api/app/", appAPI(c, cfg, tx, t, env, log))
+	mux.Handle("/api/app/", appAPI(c, cfg, tx, t, env, botToken, log))
 	static := web.Handler()
 	mountAdmin(mux, c, tx, t, cfg, static, log)
 	for _, p := range []string{"/app/", "/assets/"} {
@@ -194,10 +201,10 @@ func (a *app) serve(ctx context.Context, ln net.Listener) error {
 }
 
 // appAPI собирает HTTP API кабинета: ядро, тексты на языке абонента и счета Stars через Telegram.
-func appAPI(c *core.Core, cfg *settings.Settings, tx *texts.Texts, t *telegram, env Env, log *slog.Logger) http.Handler {
+func appAPI(c *core.Core, cfg *settings.Settings, tx *texts.Texts, t *telegram, env Env, botToken func() string, log *slog.Logger) http.Handler {
 	srv := api.New(api.Deps{Log: log, Text: func(key, lang string) string { return tx.Render(key, lang, nil) }})
 	api.RegisterApp(srv, api.AppDeps{
-		Core: c, Config: cfg, BotToken: func() string { return env.BotToken }, BotName: t.botName,
+		Core: c, Config: cfg, BotToken: botToken, BotName: t.botName,
 		PublicURL: env.PublicURL, DLKey: env.SecretKey, Texts: tx.ByPrefix,
 		StarsInvoice: func(ctx context.Context, title, desc, payload string, stars int64) (string, error) {
 			return t.client.CreateInvoiceLink(ctx, tg.InvoiceParams{Title: title, Description: desc, Payload: payload, Currency: "XTR",

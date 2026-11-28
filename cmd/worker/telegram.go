@@ -31,10 +31,10 @@ type telegram struct {
 	retryWait time.Duration
 }
 
-func newTelegram(token, apiURL, publicURL string, polling func() bool, log *slog.Logger) *telegram {
+func newTelegram(token func() string, apiURL, publicURL string, polling func() bool, log *slog.Logger) *telegram {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)
-	t := &telegram{client: &tg.Client{Token: token, BaseURL: apiURL}, updates: make(chan tg.Update, 256), secret: hex.EncodeToString(b),
+	t := &telegram{client: &tg.Client{TokenFunc: token, BaseURL: apiURL}, updates: make(chan tg.Update, 256), secret: hex.EncodeToString(b),
 		polling: polling, hook: publicURL + "/tg/webhook", publicURL: publicURL, log: log, retryWait: 5 * time.Second}
 	t.name.Store("")
 	return t
