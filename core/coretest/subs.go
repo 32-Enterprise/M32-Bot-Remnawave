@@ -185,12 +185,15 @@ func (t *tx) Enqueue(kind string, payload []byte, at time.Time) (int64, error) {
 	return id, nil
 }
 
-func (t *tx) AddNotice(userID int64, kind, ref string, _ time.Time) (bool, error) {
+func (t *tx) AddNotice(userID int64, kind, ref string, at time.Time) (bool, error) {
 	key := fmt.Sprintf("%d|%s|%s", userID, kind, ref)
 	if t.st.notices[key] {
 		return false, nil
 	}
 	t.st.notices[key] = true
+	if kind == "buy_short" {
+		t.st.grow.shorts = append(t.st.grow.shorts, shortRow{user: userID, at: at})
+	}
 	return true, nil
 }
 
