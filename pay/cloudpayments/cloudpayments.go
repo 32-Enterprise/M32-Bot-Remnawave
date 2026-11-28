@@ -1,6 +1,6 @@
 // Package cloudpayments это касса CloudPayments: оплата картой по ссылке на счёт (orders/create).
 // Уведомления Pay, Fail и Refund приходят формой, подпись Content-HMAC считается по точным байтам тела.
-// Рекуррентные списания не поддерживаются.
+// Автоплатёж идёт по токену карты из уведомления Pay (payments/tokens/charge), см. recurring.go.
 package cloudpayments
 
 import (
@@ -206,6 +206,9 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	if ev.Status == core.PayPaid || ev.Status == core.PayRefunded {
 		ev.ExtAmount, err = rubAmount(json.Number(f.Get("Amount")), f.Get("Currency"))
 	}
+	if ev.Status == core.PayPaid && validToken(f.Get("Token")) {
+		ev.Method = f.Get("Token")
+	}
 	return ev, err
 }
 
@@ -224,32 +227,43 @@ func validSignature(body []byte, got, secret string) bool {
 	return hmac.Equal([]byte(sign(body, secret)), []byte(strings.TrimSpace(got)))
 }
 
-// call зовёт метод API. Второе значение: платёж найден (для payments/find). Ключи идут только в заголовок
-// Basic и в ошибки не попадают.
-func (g *Gateway) call(ctx context.Context, name string, in map[string]any, model any) (bool, error) {
+// do отправляет запрос и отдаёт обёртку ответа как есть. Ключи идут только в заголовок Basic и в ошибки не попадают.
+func (g *Gateway) do(ctx context.Context, name string, in map[string]any, header map[string]string) (reply, error) {
 	id, secret := g.cfg.Secret(keyPublicID), g.cfg.Secret(keySecret)
 	if id == "" || secret == "" {
-		return false, errors.New("касса CloudPayments не настроена")
+		return reply{}, errors.New("касса CloudPayments не настроена")
 	}
 	body, err := json.Marshal(in)
 	if err != nil {
-		return false, fmt.Errorf("запрос CloudPayments %s не собран", name)
+		return reply{}, fmt.Errorf("запрос CloudPayments %s не собран", name)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, g.baseURL+"/"+name, bytes.NewReader(body))
 	if err != nil {
-		return false, fmt.Errorf("запрос CloudPayments %s не собран", name)
+		return reply{}, fmt.Errorf("запрос CloudPayments %s не собран", name)
 	}
 	req.SetBasicAuth(id, secret)
 	req.Header.Set("Content-Type", "application/json")
+	for k, v := range header {
+		req.Header.Set(k, v)
+	}
 	resp, err := g.client.Do(req)
 	if err != nil {
 		// Ошибку транспорта не отдаём как есть: в ней может быть адрес запроса.
-		return false, fmt.Errorf("касса CloudPayments не отвечает на %s", name)
+		return reply{}, fmt.Errorf("касса CloudPayments не отвечает на %s", name)
 	}
 	defer resp.Body.Close()
 	var out reply
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(&out); err != nil || resp.StatusCode >= 300 {
-		return false, fmt.Errorf("касса CloudPayments отказала в %s (код %d)", name, resp.StatusCode)
+		return reply{}, fmt.Errorf("касса CloudPayments отказала в %s (код %d)", name, resp.StatusCode)
+	}
+	return out, nil
+}
+
+// call зовёт метод API. Второе значение: платёж найден (для payments/find).
+func (g *Gateway) call(ctx context.Context, name string, in map[string]any, model any) (bool, error) {
+	out, err := g.do(ctx, name, in, nil)
+	if err != nil {
+		return false, err
 	}
 	if !out.Success {
 		if strings.Contains(strings.ToLower(out.Message), "not found") {

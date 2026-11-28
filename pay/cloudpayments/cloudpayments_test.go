@@ -10,6 +10,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/bini69-oi/worker/core"
@@ -206,5 +207,160 @@ func FuzzVerify(f *testing.F) {
 	gatewaytest.FuzzVerify(f, func(t *testing.T) gatewaytest.Verifier {
 		srv := fakeAPI(t, nil)
 		return New(good(), srv.URL, srv.Client())
+	})
+}
+
+// tokenAPI это поддельный payments/tokens/charge: помнит X-Request-ID и отвечает записанными образцами.
+type tokenAPI struct {
+	t     *testing.T
+	mu    sync.Mutex
+	seen  map[string]string
+	calls []map[string]any
+	hdrs  []string
+}
+
+func (a *tokenAPI) handler(w http.ResponseWriter, r *http.Request) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if u, p, ok := r.BasicAuth(); !ok || u != testID || p != testSecret {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	var req map[string]any
+	dec := json.NewDecoder(r.Body)
+	dec.UseNumber()
+	_ = dec.Decode(&req)
+	if r.URL.Path == "/orders/create" {
+		_, _ = io.WriteString(w, sample(a.t, "create_ok.json", 0, 0))
+		return
+	}
+	if r.URL.Path != "/payments/tokens/charge" {
+		http.NotFound(w, r)
+		return
+	}
+	a.calls = append(a.calls, req)
+	a.hdrs = append(a.hdrs, r.Header.Get("X-Request-ID"))
+	if prev, ok := a.seen[r.Header.Get("X-Request-ID")]; ok {
+		_, _ = io.WriteString(w, prev)
+		return
+	}
+	id, _ := strconv.ParseInt(req["InvoiceId"].(string), 10, 64)
+	amount, _ := pay.Kopecks(req["Amount"].(json.Number).String())
+	name := "charge_ok.json"
+	switch req["Token"] {
+	case "tok-declined-9999":
+		name = "charge_declined.json"
+	case "tok-badrequest-1":
+		name = "charge_bad_request.json"
+	}
+	out := sample(a.t, name, id, amount)
+	a.seen[r.Header.Get("X-Request-ID")] = out
+	_, _ = io.WriteString(w, out)
+}
+
+func newTokenAPI(t *testing.T) (*tokenAPI, *httptest.Server) {
+	a := &tokenAPI{t: t, seen: map[string]string{}}
+	srv := httptest.NewServer(http.HandlerFunc(a.handler))
+	t.Cleanup(srv.Close)
+	return a, srv
+}
+
+func payHook(t *testing.T, id, amount int64, token string) *http.Request {
+	t.Helper()
+	body := strings.ReplaceAll(sample(t, "notify_pay_token.form", id, amount), "{{TOKEN}}", token)
+	r := httptest.NewRequest(http.MethodPost, "/pay/cloudpayments", strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Content-HMAC", sign([]byte(body), testSecret))
+	return r
+}
+
+func TestRecurringSuite(t *testing.T) {
+	_, srv := newTokenAPI(t)
+	g := New(good(), srv.URL, srv.Client())
+	gatewaytest.RunRecurring(t, gatewaytest.RecurCase{
+		Gateway: g, Amount: 25000, Method: "tok-ok-12345678", Declined: "tok-declined-9999",
+		Saved: func(p core.Payment, ext int64, method string) *http.Request {
+			return payHook(t, p.ID, ext, method)
+		},
+		Charged: func(p core.Payment, ext int64) *http.Request { return payHook(t, p.ID, ext, "tok-ok-12345678") },
+	})
+}
+
+func TestChargeRequest(t *testing.T) {
+	a, srv := newTokenAPI(t)
+	g := New(good(), srv.URL, srv.Client())
+	res, err := g.Charge(t.Context(), "tok-ok-12345678", core.Payment{ID: 9, UserID: 1001, Amount: 25050}, "recurring:1:2:1")
+	if err != nil || res.Declined || res.ExternalID != "9" {
+		t.Fatalf("списание: %+v %v", res, err)
+	}
+	req := a.calls[0]
+	if req["Token"] != "tok-ok-12345678" || req["AccountId"] != "1001" || req["InvoiceId"] != "9" || req["Currency"] != "RUB" ||
+		req["Amount"].(json.Number).String() != "250.50" || req["TrInitiatorCode"].(json.Number).String() != "0" {
+		t.Errorf("запрос: %v", req)
+	}
+	if a.hdrs[0] != "recurring:1:2:1" {
+		t.Errorf("X-Request-ID: %q", a.hdrs[0])
+	}
+	if res, err := g.Charge(t.Context(), "tok-declined-9999", core.Payment{ID: 10, UserID: 1001, Amount: 100}, "k2"); err != nil || !res.Declined || !strings.Contains(res.Reason, "5051") {
+		t.Errorf("отказ банка: %+v %v", res, err)
+	}
+	if res, err := g.Charge(t.Context(), "tok-badrequest-1", core.Payment{ID: 11, UserID: 1001, Amount: 100}, "k3"); err == nil || res.Declined {
+		t.Errorf("запрос без Model это ошибка, не отказ абоненту: %+v %v", res, err)
+	}
+	for _, bad := range []string{"", "короткий", "tok with space 1234", "tok/12345678"} {
+		if _, err := g.Charge(t.Context(), bad, core.Payment{ID: 1, UserID: 1, Amount: 100}, "k"); err == nil {
+			t.Errorf("токен %q принят", bad)
+		}
+	}
+	if len(a.calls) != 3 {
+		t.Errorf("до кассы дошло %d запросов, ждали 3", len(a.calls))
+	}
+}
+
+func TestTokenOnlyFromSignedPay(t *testing.T) {
+	g := New(good(), "", nil)
+	ev, err := g.Verify(payHook(t, 7, 30000, "tok-ok-12345678"))
+	if err != nil || ev.Method != "tok-ok-12345678" || ev.Status != core.PayPaid {
+		t.Fatalf("токен из Pay: %+v %v", ev, err)
+	}
+	if ev, err = g.Verify(payHook(t, 7, 30000, "плохой токен")); err != nil || ev.Method != "" {
+		t.Fatalf("плохой токен принят: %+v %v", ev, err)
+	}
+	r := payHook(t, 7, 30000, "tok-ok-12345678")
+	body, _ := io.ReadAll(r.Body)
+	forged := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(strings.Replace(string(body), "tok-ok-12345678", "tok-chuzhoi-1234", 1)))
+	forged.Header.Set("Content-HMAC", r.Header.Get("Content-HMAC"))
+	if _, err := g.Verify(forged); err == nil {
+		t.Fatal("подменённый токен принят")
+	}
+}
+
+func TestChargeErrorHasNoSecrets(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, testSecret+"tok-ok-12345678", http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+	_, err := New(good(), srv.URL, srv.Client()).Charge(t.Context(), "tok-ok-12345678", core.Payment{ID: 1, Amount: 100}, "k")
+	if err == nil || strings.Contains(err.Error(), testSecret) || strings.Contains(err.Error(), "tok-ok") {
+		t.Fatalf("ошибка выдаёт секрет: %v", err)
+	}
+}
+
+func FuzzChargeResponse(f *testing.F) {
+	for _, s := range []string{`{"Success":true,"Model":{"Status":"Completed"}}`, `{"Success":false,"Model":{"ReasonCode":5051}}`, `{}`, `[`,
+		`{"Success":true,"Model":null}`, `{"Success":true,"Model":{"Status":"AwaitingAuthentication"}}`} {
+		f.Add([]byte(s), "tok-ok-12345678")
+	}
+	f.Fuzz(func(t *testing.T, raw []byte, token string) {
+		var out reply
+		if json.Unmarshal(raw, &out) == nil {
+			res, err := chargeResult("1", out)
+			if err == nil && !res.Declined && res.ExternalID == "" {
+				t.Fatal("принято списание без номера платежа")
+			}
+		}
+		if validToken(token) && strings.ContainsAny(token, "/ ?#&=%") {
+			t.Fatalf("токен %q с лишними знаками прошёл проверку", token)
+		}
 	})
 }
