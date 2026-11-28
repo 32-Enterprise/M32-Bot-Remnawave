@@ -51,6 +51,12 @@
       <section class="box"><div class="muted">{t.title}</div><strong>{t.value}</strong></section>
     {/each}
   </div>
+  <h2>Оплаты</h2>
+  <div class="row">
+    {#each view.pay as t (t.title)}
+      <section class="box"><div class="muted">{t.title}</div><strong>{t.value}</strong>{#if t.note}<div class="muted">{t.note}</div>{/if}</section>
+    {/each}
+  </div>
   <h2>По дням</h2>
   <table class="tbl">
     <thead><tr><th>День</th><th>Выручка</th><th></th></tr></thead>

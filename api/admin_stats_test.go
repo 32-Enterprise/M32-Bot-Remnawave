@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/bini69-oi/worker/core"
 )
@@ -60,5 +61,38 @@ func TestAdminStatsPeriod(t *testing.T) {
 	h := e.helper(90, core.PermStats)
 	if rec = e.get(h, "/api/admin/stats"); rec.Code != 200 {
 		t.Errorf("помощник со stats: %d", rec.Code)
+	}
+}
+
+// Показатели оплат: неделя с долей 80 % против недели раньше с 70 %.
+func TestAdminStatsPayGolden(t *testing.T) {
+	e := newAdminEnv(t)
+	mk := func(tg int64, paid bool) {
+		p := e.payment(tg, "manual", 10000)
+		if paid {
+			if err := e.c.ConfirmPayment(contextBG, adminOwner, p.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	// Неделя 1-7 января: пять платежей, четыре оплачены. Неделя 25-31 декабря: десять платежей, семь оплачены.
+	e.clock.Add(-5 * 24 * time.Hour) // 27 декабря
+	for i := range 10 {
+		mk(int64(5000+i), i < 7)
+	}
+	e.clock.Add(5 * 24 * time.Hour)
+	for i := range 5 {
+		mk(int64(6000+i), i < 4)
+	}
+	rec := e.get(e.owner, "/api/admin/stats?from=2026-01-01&to=2026-01-07")
+	if rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	golden(t, "admin_stats_pay", rec.Body.Bytes())
+	var st AdminStats
+	decode := json.Unmarshal(rec.Body.Bytes(), &st)
+	if decode != nil || st.Pay.Now.RatePct == nil || *st.Pay.Now.RatePct != 80 || st.Pay.Prev.RatePct == nil || *st.Pay.Prev.RatePct != 70 ||
+		st.Pay.RateDelta == nil || *st.Pay.RateDelta != 10 || st.Pay.PrevFrom != "2025-12-25" {
+		t.Errorf("показатели оплат: %+v (%v)", st.Pay, decode)
 	}
 }

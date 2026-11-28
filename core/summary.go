@@ -63,9 +63,10 @@ func (c *Core) SendSummary(ctx context.Context) (int, error) {
 			return err
 		}
 		sent = 1
-		return enqueueAdmin(tx, AdminTask{Topic: TopicSummary, Key: "admin.summary", Vars: map[string]string{
-			"date": yesterday.Format("02.01.2006"), "revenue": itoa(st.Revenue), "new": strconv.Itoa(st.NewUsers),
-			"trials": strconv.Itoa(st.Trials), "first_paid": strconv.Itoa(st.FirstPaid)}}, now)
+		vars := st.Pay.summaryVars()
+		vars["date"], vars["revenue"], vars["new"] = yesterday.Format("02.01.2006"), itoa(st.Revenue), strconv.Itoa(st.NewUsers)
+		vars["trials"], vars["first_paid"] = strconv.Itoa(st.Trials), strconv.Itoa(st.FirstPaid)
+		return enqueueAdmin(tx, AdminTask{Topic: TopicSummary, Key: "admin.summary", Vars: vars}, now)
 	})
 	return sent, err
 }

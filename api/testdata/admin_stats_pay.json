@@ -1,0 +1,89 @@
+{
+  "from": "2026-01-01",
+  "to": "2026-01-07",
+  "days": [
+    {
+      "day": "2026-01-01",
+      "gross": 40000,
+      "refunded": 0,
+      "revenue": 40000
+    },
+    {
+      "day": "2026-01-02",
+      "gross": 0,
+      "refunded": 0,
+      "revenue": 0
+    },
+    {
+      "day": "2026-01-03",
+      "gross": 0,
+      "refunded": 0,
+      "revenue": 0
+    },
+    {
+      "day": "2026-01-04",
+      "gross": 0,
+      "refunded": 0,
+      "revenue": 0
+    },
+    {
+      "day": "2026-01-05",
+      "gross": 0,
+      "refunded": 0,
+      "revenue": 0
+    },
+    {
+      "day": "2026-01-06",
+      "gross": 0,
+      "refunded": 0,
+      "revenue": 0
+    },
+    {
+      "day": "2026-01-07",
+      "gross": 0,
+      "refunded": 0,
+      "revenue": 0
+    }
+  ],
+  "gateways": [
+    {
+      "gateway": "manual",
+      "revenue": 40000
+    }
+  ],
+  "revenue": 40000,
+  "new_users": 5,
+  "trials": 0,
+  "first_paid": 4,
+  "active_subs": 0,
+  "stuck_tasks": 7,
+  "stuck_users": [
+    7,
+    13,
+    19,
+    25,
+    31,
+    37,
+    43
+  ],
+  "pay": {
+    "now": {
+      "created": 5,
+      "paid": 4,
+      "rate_pct": 80,
+      "failed": 0,
+      "refunds": 0,
+      "refund_sum": 0
+    },
+    "prev": {
+      "created": 10,
+      "paid": 7,
+      "rate_pct": 70,
+      "failed": 0,
+      "refunds": 0,
+      "refund_sum": 0
+    },
+    "prev_from": "2025-12-25",
+    "rate_delta": 10
+  }
+}

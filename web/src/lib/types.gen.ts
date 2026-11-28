@@ -176,6 +176,22 @@ export interface AdminOwnLimits {
   reset: string;
 }
 
+export interface AdminPayPeriod {
+  created: number;
+  paid: number;
+  rate_pct: number | null;
+  failed: number;
+  refunds: number;
+  refund_sum: number;
+}
+
+export interface AdminPayStats {
+  now: AdminPayPeriod;
+  prev: AdminPayPeriod;
+  prev_from: string;
+  rate_delta: number | null;
+}
+
 export interface AdminPayment {
   id: number;
   user_id: number;
@@ -273,6 +289,7 @@ export interface AdminStats {
   active_subs: number;
   stuck_tasks: number;
   stuck_users: number[];
+  pay: AdminPayStats;
 }
 
 export interface AdminSub {

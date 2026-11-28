@@ -34,6 +34,35 @@ type AdminStats struct {
 	ActiveSubs int                   `json:"active_subs"`
 	StuckTasks int                   `json:"stuck_tasks"`
 	StuckUsers []int64               `json:"stuck_users"`
+	Pay        AdminPayStats         `json:"pay"`
+}
+
+// AdminPayPeriod это показатели оплат одного периода. RatePct (доля оплаченных среди созданных, целые проценты)
+// null, если платежей за период не было.
+type AdminPayPeriod struct {
+	Created   int   `json:"created"`
+	Paid      int   `json:"paid"`
+	RatePct   *int  `json:"rate_pct"`
+	Failed    int   `json:"failed"`
+	Refunds   int   `json:"refunds"`
+	RefundSum int64 `json:"refund_sum"` // копейки
+}
+
+// AdminPayStats это показатели оплат периода и предыдущего периода той же длины. RateDelta это разница доли в
+// процентных пунктах, null, если доли нет в одном из периодов.
+type AdminPayStats struct {
+	Now       AdminPayPeriod `json:"now"`
+	Prev      AdminPayPeriod `json:"prev"`
+	PrevFrom  string         `json:"prev_from"`
+	RateDelta *int           `json:"rate_delta"`
+}
+
+func payPeriod(p core.PayStats) AdminPayPeriod {
+	out := AdminPayPeriod{Created: p.Created, Paid: p.Paid, Failed: p.Failed, Refunds: p.Refunds, RefundSum: p.RefundSum}
+	if p.HasRate {
+		out.RatePct = &p.RatePct
+	}
+	return out
 }
 
 const dayLayout = "2006-01-02"
@@ -67,6 +96,10 @@ func (a *adminAPI) statsGet(_ http.ResponseWriter, r *http.Request, ad adminCtx)
 	out := AdminStats{From: from.Format(dayLayout), To: to.Format(dayLayout), Days: make([]AdminDay, 0, len(st.Days)),
 		Gateways: make([]AdminGatewayRevenue, 0, len(st.Gateways)), Revenue: st.Revenue, NewUsers: st.NewUsers, Trials: st.Trials,
 		FirstPaid: st.FirstPaid, ActiveSubs: st.ActiveSubs, StuckTasks: st.StuckTasks, StuckUsers: append([]int64{}, st.StuckUsers...)}
+	out.Pay = AdminPayStats{Now: payPeriod(st.Pay.Now), Prev: payPeriod(st.Pay.Prev), PrevFrom: st.Pay.PrevFrom.Format(dayLayout)}
+	if st.Pay.HasDelta {
+		out.Pay.RateDelta = &st.Pay.RateDelta
+	}
 	for _, d := range st.Days {
 		out.Days = append(out.Days, AdminDay{Day: d.Day.Format(dayLayout), Gross: d.Gross, Refunded: d.Refunded, Revenue: d.Revenue})
 	}

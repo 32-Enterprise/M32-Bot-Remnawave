@@ -21,5 +21,25 @@
   "first_paid": 1,
   "active_subs": 2,
   "stuck_tasks": 0,
-  "stuck_users": []
+  "stuck_users": [],
+  "pay": {
+    "now": {
+      "created": 1,
+      "paid": 1,
+      "rate_pct": 100,
+      "failed": 0,
+      "refunds": 0,
+      "refund_sum": 0
+    },
+    "prev": {
+      "created": 0,
+      "paid": 0,
+      "rate_pct": null,
+      "failed": 0,
+      "refunds": 0,
+      "refund_sum": 0
+    },
+    "prev_from": "2025-12-31",
+    "rate_delta": null
+  }
 }

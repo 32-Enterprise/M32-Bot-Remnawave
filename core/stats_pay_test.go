@@ -183,3 +183,41 @@ func TestPayStatsFromBotCart(t *testing.T) {
 		t.Errorf("неудачных %d, ждали 2", st.Pay.Now.Failed)
 	}
 }
+
+// Итог дня в теме «Сводка» несёт долю оплат и разницу с позавчера.
+func TestSummaryCarriesPayStats(t *testing.T) {
+	ctx := context.Background()
+	e, c, _ := statsEnv(t)
+	e.clock.Add(-24 * time.Hour) // 31 декабря: позавчера для итога 2 января
+	makePays(t, c, 0, 4, 2)      // 50 %
+	e.clock.Add(24 * time.Hour)  // 1 января, вчера
+	makePays(t, c, 0, 5, 4)      // 80 %
+	e.st.DropTasks()
+	e.clock.Add(21 * time.Hour) // 2 января, 9:00
+	if n, err := c.SendSummary(ctx); err != nil || n != 1 {
+		t.Fatalf("итог: %d %v", n, err)
+	}
+	got := summaryTasks(t, e)
+	if len(got) != 1 {
+		t.Fatalf("итогов %d", len(got))
+	}
+	v := got[0].Vars
+	if v["paid"] != "4" || v["created"] != "5" || v["rate"] != "80 %" || v["rate_delta"] != "+30" || v["failed"] != "0" || v["refunds"] != "0" {
+		t.Fatalf("подстановки: %+v", v)
+	}
+}
+
+// Без платежей прочерк: делить не на что.
+func TestSummaryPayStatsEmpty(t *testing.T) {
+	ctx := context.Background()
+	e, c, _ := statsEnv(t)
+	e.st.DropTasks()
+	e.clock.Add(21 * time.Hour)
+	if _, err := c.SendSummary(ctx); err != nil {
+		t.Fatal(err)
+	}
+	v := summaryTasks(t, e)[0].Vars
+	if v["rate"] != "-" || v["rate_delta"] != "-" || v["created"] != "0" {
+		t.Fatalf("подстановки: %+v", v)
+	}
+}
