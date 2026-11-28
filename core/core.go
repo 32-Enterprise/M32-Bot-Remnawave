@@ -210,6 +210,8 @@ type Deps struct {
 	// Secrets это фильтр секретов журнала. Ядро добавляет в него новые ключи после их смены
 	// и пропускает через него тексты ошибок, которые пишет в базу. Может быть nil.
 	Secrets SecretFilter
+	// Methods шифрует способы оплаты автоплатежа. nil: автоплатёж выключен.
+	Methods MethodSealer
 	Log     *slog.Logger
 }
 
@@ -240,6 +242,7 @@ type Core struct {
 	kick     chan struct{}
 	secrets  pending
 	filter   SecretFilter
+	methods  MethodSealer
 	actions  map[string]action
 }
 
@@ -258,7 +261,7 @@ func New(d Deps) *Core {
 	c := &Core{
 		store: d.Store, clock: d.Clock, cfg: d.Config, panel: d.Panel,
 		notifier: d.Notifier, gateways: d.Gateways, telegram: d.Telegram, channels: d.Channels, owner: d.OwnerID, log: d.Log,
-		kick: make(chan struct{}, 1), actions: map[string]action{}, filter: d.Secrets,
+		kick: make(chan struct{}, 1), actions: map[string]action{}, filter: d.Secrets, methods: d.Methods,
 		sender: d.Sender, texts: d.Texts,
 	}
 	c.giftKey = d.GiftKey

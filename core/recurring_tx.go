@@ -99,6 +99,8 @@ type RecurringTx interface {
 	AttemptByPayment(paymentID int64) (ChargeAttempt, error)
 	// LastAttempt отдаёт последнюю попытку согласия за период. Нет: ErrNotFound.
 	LastAttempt(consentID int64, period time.Time) (ChargeAttempt, error)
-	// PendingAttempts отдаёт попытки, которые ждут подтверждения кассы.
+	// PendingAttempts отдаёт открытые попытки: ждущие подтверждения кассы и оплаченные, по которым подписка ещё не продлена.
 	PendingAttempts() ([]ChargeAttempt, error)
+	// RevokedWithMethod отдаёт отозванные согласия, способ которых ещё не отозван у кассы.
+	RevokedWithMethod() ([]Consent, error)
 }

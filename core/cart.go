@@ -168,6 +168,12 @@ func (c *Core) renewOne(ctx context.Context, s Subscription, window time.Duratio
 			skipped = true
 			return nil
 		}
+		// Автоплатёж раньше баланса: пока согласие в силе, продлевает оно. Отказы приостанавливают согласие,
+		// и тогда продление идёт с баланса, как обычно.
+		if covered, err := autopayCovers(tx, cur); err != nil || covered {
+			skipped = true
+			return err
+		}
 		sub, err = c.buyTx(tx, s.UserID, s.TariffID, s.PeriodDays, now)
 		if err != nil {
 			return err

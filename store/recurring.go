@@ -172,7 +172,7 @@ func (t *coreTx) LastAttempt(consentID int64, period time.Time) (core.ChargeAtte
 }
 
 func (t *coreTx) PendingAttempts() ([]core.ChargeAttempt, error) {
-	rows, err := t.q.QueryContext(t.ctx, "SELECT "+attemptCols+" FROM recurring_attempts WHERE status = 'pending' ORDER BY id")
+	rows, err := t.q.QueryContext(t.ctx, "SELECT "+attemptCols+" FROM recurring_attempts WHERE status = 'pending' OR (status = 'paid' AND renewed = 0) ORDER BY id")
 	if err != nil {
 		return nil, err
 	}
@@ -186,4 +186,12 @@ func (t *coreTx) PendingAttempts() ([]core.ChargeAttempt, error) {
 		out = append(out, a)
 	}
 	return out, rows.Err()
+}
+
+func (t *coreTx) RevokedWithMethod() ([]core.Consent, error) {
+	rows, err := t.q.QueryContext(t.ctx, "SELECT "+consentCols+" FROM recurring WHERE status = 'revoked' AND method_enc <> '' ORDER BY id")
+	if err != nil {
+		return nil, err
+	}
+	return scanConsents(rows)
 }

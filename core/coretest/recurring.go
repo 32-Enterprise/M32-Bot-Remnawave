@@ -153,10 +153,21 @@ func (t *tx) LastAttempt(consentID int64, period time.Time) (core.ChargeAttempt,
 func (t *tx) PendingAttempts() ([]core.ChargeAttempt, error) {
 	var out []core.ChargeAttempt
 	for _, a := range t.st.rec.attempts {
-		if a.Status == core.AttemptPending {
+		if a.Status == core.AttemptPending || (a.Status == core.AttemptPaid && !a.Renewed) {
 			out = append(out, a)
 		}
 	}
 	slices.SortFunc(out, func(a, b core.ChargeAttempt) int { return int(a.ID - b.ID) })
+	return out, nil
+}
+
+func (t *tx) RevokedWithMethod() ([]core.Consent, error) {
+	var out []core.Consent
+	for _, c := range t.st.rec.consents {
+		if c.Status == core.ConsentRevoked && c.MethodEnc != "" {
+			out = append(out, c)
+		}
+	}
+	slices.SortFunc(out, func(a, b core.Consent) int { return int(a.ID - b.ID) })
 	return out, nil
 }

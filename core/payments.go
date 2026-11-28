@@ -24,6 +24,8 @@ type GatewayEvent struct {
 	ExternalID string // номер платежа в кассе
 	ExtAmount  int64  // сколько оплачено в валюте кассы
 	Status     PayStatus
+	// Method это ссылка кассы на способ оплаты, который платёж сохранил для автоплатежа. Пусто, если не сохранён.
+	Method string
 }
 
 // Gateway это касса глазами ядра. Каждая касса лежит своим файлом в пакете pay.
@@ -114,6 +116,12 @@ func (c *Core) PaymentSource(ctx context.Context, id int64) string {
 
 // CreatePaymentFrom как CreatePayment, но запоминает источник платежа: по нему касса возвращает абонента туда, откуда он пришёл.
 func (c *Core) CreatePaymentFrom(ctx context.Context, userID int64, gateway string, amount int64, source string) (Payment, Invoice, error) {
+	return c.createPayment(ctx, userID, gateway, amount, source, nil)
+}
+
+// createPayment создаёт платёж и счёт в кассе. С offer касса просит сохранить способ оплаты, а согласие
+// на автоплатёж запоминается рядом с платежом: оно вступит в силу, только когда оплата пройдёт.
+func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, amount int64, source string, offer *ConsentOffer) (Payment, Invoice, error) {
 	if err := c.serving(ctx, userID); err != nil {
 		return Payment{}, Invoice{}, err
 	}
@@ -123,6 +131,14 @@ func (c *Core) CreatePaymentFrom(ctx context.Context, userID int64, gateway stri
 	g, ok := c.gateway(gateway)
 	if !ok || !c.visible(g) {
 		return Payment{}, Invoice{}, ErrNoGateway
+	}
+	create := g.Create
+	if offer != nil {
+		r, ok := g.(Recurrer)
+		if !ok {
+			return Payment{}, Invoice{}, ErrNotRecurring
+		}
+		create = r.CreateSaving
 	}
 	min, max := c.cfg.Int(gateway+".min"), c.cfg.Int(gateway+".max")
 	if amount <= 0 || (min > 0 && amount < min) || (max > 0 && amount > max) {
@@ -138,14 +154,21 @@ func (c *Core) CreatePaymentFrom(ctx context.Context, userID int64, gateway stri
 			return err
 		}
 		var err error
-		p.ID, err = tx.CreatePayment(p)
-		return err
+		if p.ID, err = tx.CreatePayment(p); err != nil {
+			return err
+		}
+		if offer != nil {
+			o := *offer
+			o.PaymentID, o.UserID, o.CreatedAt = p.ID, userID, p.CreatedAt
+			return tx.SaveOffer(o)
+		}
+		return nil
 	})
 	if err != nil {
 		return p, Invoice{}, err
 	}
 
-	inv, err := g.Create(ctx, p)
+	inv, err := create(ctx, p)
 	if err != nil {
 		c.log.Warn("касса не создала счёт", "gateway", gateway, "payment", p.ID, "err", err)
 		_ = c.tx(ctx, func(tx Tx) error { _, err := tx.SetPaymentStatus(p.ID, PayPending, PayFailed); return err })
@@ -181,6 +204,7 @@ func (c *Core) Credit(ctx context.Context, gateway string, ev GatewayEvent) erro
 	}
 	if err == nil && credited.ID != 0 {
 		c.log.Info("платёж зачислен", "payment", credited.ID, "gateway", gateway, "amount", credited.Amount)
+		c.afterRecurringCredit(ctx, credited)
 		c.buyFromCart(ctx, credited.UserID)
 	}
 	return err
@@ -217,6 +241,9 @@ func (c *Core) creditTx(tx Tx, gateway string, ev GatewayEvent, now time.Time) (
 		return Payment{}, p, err
 	}
 	if err := c.welcomeBonus(tx, p.UserID, now); err != nil {
+		return Payment{}, p, err
+	}
+	if err := c.consentFromOffer(tx, p, ev, now); err != nil {
 		return Payment{}, p, err
 	}
 	return p, p, c.afterTopup(tx, p, now)
