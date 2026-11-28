@@ -137,3 +137,42 @@ func noteShort(tx Tx, userID int64, what string, days int, now time.Time) error 
 func (c *Core) MyGifts(ctx context.Context, userID int64) ([]Gift, error) {
 	return c.store.GiftsByBuyer(ctx, userID, 50)
 }
+
+// refundBatch это сколько подарков возвращается за один прогон: остальные уйдут в следующем, задача идёт раз в минуту.
+const refundBatch = 200
+
+// RefundDueGifts возвращает покупателям цену подарков, которые не забрали к сроку. Подарок помечается возвращённым
+// и деньги возвращаются в одной транзакции, поэтому ссылка мертва ровно тогда, когда деньги вернулись.
+// Отдаёт, сколько подарков возвращено. Повторный прогон ничего не возвращает.
+func (c *Core) RefundDueGifts(ctx context.Context) (int, error) {
+	n := 0
+	err := c.tx(ctx, func(tx Tx) error {
+		now := c.clock.Now()
+		due, err := tx.DueGifts(now, refundBatch)
+		if err != nil {
+			return err
+		}
+		for _, g := range due {
+			ok, err := tx.RefundGiftRow(g.ID, now)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				continue
+			}
+			if g.Price > 0 {
+				if _, err := move(tx, now, LedgerEntry{UserID: g.BuyerID, Amount: g.Price, Reason: ReasonRefund,
+					RefType: "gift_refund", RefID: g.ID, Comment: "подарок не забрали"}); err != nil && !errors.Is(err, ErrDuplicate) {
+					return err
+				}
+				if err := enqueueNotify(tx, NotifyTask{UserID: g.BuyerID, Key: "notify.gift_refunded",
+					Vars: map[string]string{"amount": itoa(g.Price)}}, now); err != nil {
+					return err
+				}
+			}
+			n++
+		}
+		return nil
+	})
+	return n, err
+}
