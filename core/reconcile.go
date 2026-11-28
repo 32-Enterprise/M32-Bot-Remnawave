@@ -59,8 +59,7 @@ func (c *Core) Reconcile(ctx context.Context) (int, error) {
 
 // differs говорит, что панель не совпадает с базой. Забаненный абонент в панели выключен.
 // Срок и лимит устройств сравниваются только у живой подписки: у отключённой панель может сдвигать срок
-// из прошлого вперёд. Лимит устройств снимают руками в панели чаще всего, и тогда утёкшая ссылка пускает любые
-// устройства, поэтому он сверяется так же, как срок.
+// из прошлого вперёд.
 func differs(s Subscription, got PanelResult, banned bool, wantDevices int, now time.Time) bool {
 	want := s.Live(now) && !banned
 	if got.Enabled != want {

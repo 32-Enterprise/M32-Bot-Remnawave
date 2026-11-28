@@ -54,7 +54,7 @@ func TestDeviceLimitUnlimitedTariff(t *testing.T) {
 	}
 }
 
-// Кто-то снял лимит устройств прямо в панели: сверка возвращает его, иначе утёкшая ссылка пускала бы любые устройства.
+// Лимит устройств изменили прямо в панели: сверка возвращает тот, что в базе.
 func TestReconcileRestoresDeviceLimit(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
