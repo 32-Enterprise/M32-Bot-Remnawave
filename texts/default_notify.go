@@ -87,6 +87,8 @@ var notifyDefs = []Def{
 		En: "💸 Helper {admin} moved money: {amount}, user {user_id} ({action})"},
 	{Key: "admin.helper_promo", Params: []string{"admin", "code", "days", "max_uses"}, Default: "🎟 Помощник {admin} завёл промокод {code} на {days} дн., активаций до {max_uses}",
 		En: "🎟 Helper {admin} created promo code {code} for {days} days, up to {max_uses} uses"},
+	{Key: "admin.owner_money_web", Params: []string{"action", "user_id", "amount", "ip"}, Default: "🌐 Деньги двинули из веб-админки: {amount}, абонент {user_id} ({action}), адрес сессии {ip}. Не вы? Закройте сессии в настройках.",
+		En: "🌐 Money moved from the web admin: {amount}, user {user_id} ({action}), session address {ip}. Not you? Close the sessions in settings."},
 	{Key: "admin.helper_days", Params: []string{"admin", "user_id", "days"}, Default: "💸 Помощник {admin} выдал {days} дн. абоненту {user_id}",
 		En: "💸 Helper {admin} gave {days} days to user {user_id}"},
 	{Key: "admin.promo_bruteforce", Default: "🚨 Подбор промокодов: больше 300 попыток за 10 минут",

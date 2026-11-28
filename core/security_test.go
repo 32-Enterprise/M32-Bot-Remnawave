@@ -733,3 +733,28 @@ func TestLoginLimitSharedByKey(t *testing.T) {
 		t.Fatalf("другая сеть заблокирована: %v", err)
 	}
 }
+
+// Деньги владельца из веб-админки дают уведомление с адресом сессии, из бота и с сервера нет.
+func TestOwnerMoneyFromWebIsReported(t *testing.T) {
+	e := newSecEnv(t)
+	ctx := context.Background()
+	if _, err := e.c.AdminAdjust(ctx, owner, e.user.ID, 500, "из бота"); err != nil {
+		t.Fatal(err)
+	}
+	e.process(t)
+	if alerts(e.env, "admin.owner_money_web") != 0 {
+		t.Fatal("уведомление ушло за действие из бота")
+	}
+	if _, err := e.c.AdminAdjust(core.WithIP(ctx, "203.0.113.9"), owner, e.user.ID, 700, "из веба"); err != nil {
+		t.Fatal(err)
+	}
+	e.process(t)
+	if alerts(e.env, "admin.owner_money_web") != 1 {
+		t.Fatalf("уведомление о деньгах из веб-админки не пришло: %+v", e.notes.ToAdmins)
+	}
+	for _, a := range e.notes.ToAdmins {
+		if a.Key == "admin.owner_money_web" && (a.Vars["ip"] != "203.0.113.9" || a.Vars["amount"] != "700") {
+			t.Fatalf("в уведомлении: %+v", a.Vars)
+		}
+	}
+}

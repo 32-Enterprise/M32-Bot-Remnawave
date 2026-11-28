@@ -22,14 +22,20 @@ func (c *Core) AdminAdjust(ctx context.Context, adminID, userID, amount int64, c
 			return "", nil, err
 		}
 		details := map[string]string{"amount": itoa(amount), "comment": comment}
-		return userTarget(userID), details, c.helperMoney(tx, a, "balance.adjust", userID, amount, now)
+		return userTarget(userID), details, c.helperMoney(ctx, tx, a, "balance.adjust", userID, amount, now)
 	})
 	return out, err
 }
 
-// helperMoney шлёт владельцу тревогу, если деньги двинул помощник. Действия самого владельца не шумят.
-func (c *Core) helperMoney(tx Tx, a Admin, action string, userID, amount int64, now time.Time) error {
+// helperMoney шлёт владельцу тревогу, если деньги двинул помощник. Деньги самого владельца из бота и с сервера не шумят,
+// а из веб-админки приходит уведомление с адресом сессии.
+func (c *Core) helperMoney(ctx context.Context, tx Tx, a Admin, action string, userID, amount int64, now time.Time) error {
 	if a.Owner {
+		// Деньги из веб-админки владелец тоже видит: угнанная сессия не двинет их тихо. Из бота и с сервера адреса нет.
+		if ip := ipOf(ctx); ip != "" {
+			return c.alert(tx, "admin.owner_money_web", map[string]string{
+				"action": action, "user_id": itoa(userID), "amount": itoa(amount), "ip": ip}, now)
+		}
 		return nil
 	}
 	return c.alert(tx, "admin.helper_money", map[string]string{

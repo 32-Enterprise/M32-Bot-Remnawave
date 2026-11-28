@@ -35,7 +35,7 @@ func (c *Core) SetPromoActive(ctx context.Context, actorTg, id int64, active boo
 		}
 		p.Active = active
 		out = p
-		return c.savePromoTx(tx, a, &out, now)
+		return c.savePromoTx(ctx, tx, a, &out, now)
 	})
 	if errors.Is(err, errNeedGrant) {
 		c.deny(ctx, actorTg, "promo.save.money")

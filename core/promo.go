@@ -36,7 +36,7 @@ func (c *Core) SavePromo(ctx context.Context, actorTg int64, p Promo) (Promo, er
 		p.CreatedAt = c.clock.Now()
 	}
 	err := c.asAdmin(ctx, actorTg, PermPromo, "promo.save", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
-		return c.savePromoTx(tx, a, &p, now)
+		return c.savePromoTx(ctx, tx, a, &p, now)
 	})
 	if errors.Is(err, errNeedGrant) {
 		c.deny(ctx, actorTg, "promo.save."+string(p.Kind))
@@ -54,12 +54,12 @@ var errNeedGrant = errors.New("промокод на деньги или дни 
 // savePromoTx сохраняет промокод внутри транзакции действия админа. Промокод на деньги и на дни это ценность
 // абонентам, поэтому его заводит и включает только админ с правом grant, а помощник так начисляющий шлёт владельцу тревогу.
 // У промокода на дни предел активаций обязателен: не задан, ставится 1, больше promo.days_max_uses нельзя.
-func (c *Core) savePromoTx(tx Tx, a Admin, p *Promo, now time.Time) (string, map[string]string, error) {
+func (c *Core) savePromoTx(ctx context.Context, tx Tx, a Admin, p *Promo, now time.Time) (string, map[string]string, error) {
 	if !a.Owner && !slices.Contains(a.Perms, PermGrant) {
 		return "", nil, errNeedGrant
 	}
 	if p.Kind == PromoMoney {
-		if err := c.helperMoney(tx, a, "promo.save", 0, p.Value, now); err != nil {
+		if err := c.helperMoney(ctx, tx, a, "promo.save", 0, p.Value, now); err != nil {
 			return "", nil, err
 		}
 	}

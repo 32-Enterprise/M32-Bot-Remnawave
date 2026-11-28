@@ -383,7 +383,7 @@ func (c *Core) ConfirmPayment(ctx context.Context, adminID, paymentID int64) err
 		if credited.ID == 0 {
 			return "", nil, ErrAlreadyPaid
 		}
-		if err := c.helperMoney(tx, a, "payment.confirm", p.UserID, p.Amount, now); err != nil {
+		if err := c.helperMoney(ctx, tx, a, "payment.confirm", p.UserID, p.Amount, now); err != nil {
 			return "", nil, err
 		}
 		return itoa(p.ID), map[string]string{"amount": itoa(p.Amount)}, nil
