@@ -26,5 +26,8 @@ func (t Tokens) SetWebhook(ctx context.Context, token string) error {
 	return t.client(token).SetWebhook(ctx, t.Hook, t.Secret(), Allowed)
 }
 
+// TokenChanged ничего не делает: процесс сам доводит смену токена (см. cmd/worker).
+func (t Tokens) TokenChanged(context.Context, string) {}
+
 // Allowed это виды обновлений, которые нужны боту. Остальные Telegram не шлёт.
 var Allowed = []string{"message", "callback_query", "pre_checkout_query", "my_chat_member"}

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"log/slog"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -29,6 +30,14 @@ type telegram struct {
 	log       *slog.Logger
 	// retryWait это первая пауза между повторами шагов связи с Telegram.
 	retryWait time.Duration
+
+	// known это токен, которым процесс ходил последним: при смене токена у него снимается вебхук.
+	known string
+	// Опрос идёт в своём контексте: при смене токена цикл перезапускается и offset начинается заново.
+	pollMu     sync.Mutex
+	pollCtx    context.Context
+	pollRun    func(func())
+	pollCancel context.CancelFunc
 }
 
 func newTelegram(token func() string, apiURL, publicURL string, polling func() bool, log *slog.Logger) *telegram {
@@ -37,6 +46,7 @@ func newTelegram(token func() string, apiURL, publicURL string, polling func() b
 	t := &telegram{client: &tg.Client{TokenFunc: token, BaseURL: apiURL}, updates: make(chan tg.Update, 256), secret: hex.EncodeToString(b),
 		polling: polling, hook: publicURL + "/tg/webhook", publicURL: publicURL, log: log, retryWait: 5 * time.Second}
 	t.name.Store("")
+	t.known = token()
 	return t
 }
 
@@ -70,13 +80,70 @@ func (t *telegram) start(ctx context.Context, run func(func())) {
 		})
 		if t.polling() {
 			t.retry(ctx, "deleteWebhook", func() error { return t.client.DeleteWebhook(ctx) })
-			run(func() { _ = tg.Poll(ctx, t.client, t.updates) })
+			t.pollCtx, t.pollRun = ctx, run
+			t.startPoll()
 		} else {
 			t.retry(ctx, "setWebhook", func() error { return t.client.SetWebhook(ctx, t.hook, t.secret, bot.Allowed) })
 		}
 		t.retry(ctx, "setMyCommands", func() error { return t.bot.Setup(ctx) })
 	})
 }
+
+// startPoll запускает цикл опроса, остановив прежний.
+func (t *telegram) startPoll() {
+	t.pollMu.Lock()
+	defer t.pollMu.Unlock()
+	if t.pollCancel != nil {
+		t.pollCancel()
+	}
+	ctx, cancel := context.WithCancel(t.pollCtx)
+	t.pollCancel = cancel
+	t.pollRun(func() { _ = tg.Poll(ctx, t.client, t.updates) })
+}
+
+// TokenChanged доводит смену токена: у старого бота снимается вебхук, опрос идёт на новом токене с нуля, имя
+// бота перечитывается, чтобы ссылки оплаты, кабинет и вход через бота брали текущее.
+func (t *telegram) TokenChanged(ctx context.Context, token string) {
+	t.pollMu.Lock()
+	old := t.known
+	t.known = token
+	t.pollMu.Unlock()
+	if t.polling() {
+		if t.pollRun != nil {
+			t.startPoll()
+		}
+	} else if old != "" && old != token {
+		prev := &tg.Client{Token: old, BaseURL: t.client.BaseURL}
+		if err := prev.DeleteWebhook(ctx); err != nil {
+			t.log.Warn("вебхук у прежнего бота не снят", "err", err)
+		}
+	}
+	if me, err := t.client.GetMe(ctx); err == nil {
+		t.name.Store(me.Username)
+		if t.bot != nil {
+			t.bot.SetName(me.Username)
+		}
+	} else {
+		t.log.Warn("имя бота после смены токена не узнано", "err", err)
+	}
+}
+
+// tokenAPI это core.TelegramAPI процесса: проверка токена и вебхук как у bot.Tokens, но в режиме опроса вебхук не
+// ставится, а смена токена доводится telegram.TokenChanged.
+type tokenAPI struct {
+	t    *telegram
+	base string
+	bot.Tokens
+}
+
+func (a tokenAPI) SetWebhook(ctx context.Context, token string) error {
+	if a.t.polling() {
+		return nil
+	}
+	return a.Tokens.SetWebhook(ctx, token)
+}
+
+func (a tokenAPI) TokenChanged(ctx context.Context, token string) { a.t.TokenChanged(ctx, token) }
 
 // retry повторяет шаг с паузой от retryWait до минуты, пока он не пройдёт или процесс не остановят.
 func (t *telegram) retry(ctx context.Context, step string, fn func() error) {

@@ -102,7 +102,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 		Notifier: notes,
 		Sender:   casts,
 		Texts:    tx,
-		Telegram: bot.Tokens{BaseURL: env.TelegramURL, Hook: t.hook, Secret: func() string { return t.secret }},
+		Telegram: tokenAPI{t: t, base: env.TelegramURL, Tokens: bot.Tokens{BaseURL: env.TelegramURL, Hook: t.hook, Secret: func() string { return t.secret }}},
 		Channels: bot.Channels{API: t.client},
 		OwnerID:  env.OwnerID,
 		Secrets:  secrets,

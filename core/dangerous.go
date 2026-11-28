@@ -22,6 +22,8 @@ type TelegramAPI interface {
 	CheckToken(ctx context.Context, token string) error
 	// SetWebhook ставит вебхук на новый токен.
 	SetWebhook(ctx context.Context, token string) error
+	// TokenChanged зовётся после сохранения нового токена: снять вебхук у старого бота, перезапустить опрос, узнать имя.
+	TokenChanged(ctx context.Context, token string)
 }
 
 type secretPayload struct {
@@ -245,7 +247,11 @@ func (c *Core) execute(ctx context.Context, cf Confirm, now time.Time) error {
 			c.log.Error("вебхук на новый токен не поставлен", "err", err)
 			return ErrBadToken
 		}
-		return c.saveSecret(ctx, w, "bot.token", token)
+		if err := c.saveSecret(ctx, w, "bot.token", token); err != nil {
+			return err
+		}
+		c.telegram.TokenChanged(ctx, token)
+		return nil
 	case "add_admin", "remove_admin":
 		var p adminPayload
 		if err := json.Unmarshal(cf.Payload, &p); err != nil {

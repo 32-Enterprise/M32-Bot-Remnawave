@@ -24,7 +24,9 @@ const (
 )
 
 // fakeTG это Telegram для смены токена: принимает только токен good.
-type fakeTG struct{ webhook string }
+type fakeTG struct{ webhook, changed string }
+
+func (f *fakeTG) TokenChanged(_ context.Context, token string) { f.changed = token }
 
 func (f *fakeTG) CheckToken(_ context.Context, token string) error {
 	if token != "123:good" {
@@ -431,6 +433,9 @@ func TestBotToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.approve(t, id)
+	if e.tg.changed != "123:good" {
+		t.Fatalf("смена токена не доведена до Telegram: %q", e.tg.changed)
+	}
 	if e.cfg.Secret("bot.token") != "123:good" || e.tg.webhook != "123:good" {
 		t.Fatalf("токен не сменён или вебхук не переставлен: %q %q", e.cfg.Secret("bot.token"), e.tg.webhook)
 	}
