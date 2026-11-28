@@ -50,9 +50,18 @@ func TestWebhookEmptySecretRejected(t *testing.T) {
 	st := coretest.NewStore()
 	c := core.New(core.Deps{Store: st, Config: coretest.NewConfig(t)})
 	h := panel.WebhookHandler(c, func() string { return "" }, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, signedRequest(`{"scope":"node","event":"x"}`, ""))
-	if w.Code != http.StatusUnauthorized {
-		t.Fatalf("пустой секрет должен закрывать вебхук, код %d", w.Code)
+	body := `{"scope":"node","event":"node.connection_lost","timestamp":"` + time.Now().UTC().Format(time.RFC3339) + `","data":{}}`
+	for name, r := range map[string]*http.Request{
+		"подпись пустым ключом": signedRequest(body, ""),
+		"без подписи":           httptest.NewRequest(http.MethodPost, "/panel/webhook", strings.NewReader(body)),
+	} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusUnauthorized {
+			t.Fatalf("%s: пустой секрет должен закрывать вебхук, код %d", name, w.Code)
+		}
+	}
+	if len(st.Tasks()) != 0 {
+		t.Fatalf("событие обработано без секрета: задач %d", len(st.Tasks()))
 	}
 }

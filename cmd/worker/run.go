@@ -118,6 +118,9 @@ func build(env Env, base slog.Handler) (*app, error) {
 	notes.b = t.bot
 	casts.b = t.bot
 
+	if cfg.Secret("panel.webhook_secret") == "" {
+		log.Warn("секрет вебхука панели не задан: вебхуки панели отклоняются, пока он не задан в настройках")
+	}
 	hooks := &guard.Limiter{Max: hookLimit, Window: time.Minute}
 	mux := http.NewServeMux()
 	mux.Handle("POST /pay/{name}", hooks.Wrap(pay.Handler(c, gws, log)))
