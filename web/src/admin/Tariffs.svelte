@@ -33,8 +33,8 @@
       return
     }
     try {
-      await api('POST', form.id ? `/tariffs/${form.id}` : '/tariffs', r.ok)
-      note = 'Сохранено'
+      const res = await api<AdminTariff>('POST', form.id ? `/tariffs/${form.id}` : '/tariffs', r.ok)
+      note = res.pending ? 'Цены ждут «Да» владельца в Telegram, до него тариф прежний. Запрос живёт 2 минуты.' : 'Сохранено'
       form = null
       await load()
     } catch (e) {

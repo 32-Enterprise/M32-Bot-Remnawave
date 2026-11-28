@@ -279,6 +279,8 @@ export interface AdminTariff {
   active: boolean;
   sort: number;
   periods: AdminPeriod[];
+  pending?: boolean;
+  confirm_id?: number;
 }
 
 export interface AdminTariffList {

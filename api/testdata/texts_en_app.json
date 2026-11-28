@@ -158,6 +158,7 @@
     "err.banned": "Account is blocked",
     "err.broadcast_busy": "Wait for the current broadcast to finish",
     "err.confirm_gone": "The confirmation has expired or was already used",
+    "err.confirm_pending": "The change is waiting for the owner's approval",
     "err.forbidden": "No access",
     "err.gateway_down": "The payment provider didn't respond",
     "err.internal": "Something went wrong, please try again later",
