@@ -19,6 +19,9 @@ const dict = {
   'app.gift_until': 'до {date}',
   'app.gift_status_open': 'ждёт получателя',
   'app.gift_claim_open': 'У меня есть подарок',
+  'app.gift_show': 'Показать ссылку',
+  'app.gift_return': 'Вернуть деньги',
+  'app.gift_returned': 'Вернулось {amount}',
   'app.gift_claim_title': 'Получить подарок',
   'app.gift_claim_label': 'Ссылка или код',
   'app.gift_claim_apply': 'Получить',
@@ -140,6 +143,35 @@ describe('Gift', () => {
     click(root, 'Подарить с баланса')
     await vi.waitFor(() => expect(giftBuy).toHaveBeenCalledTimes(2))
     expect(giftBuy.mock.calls[1]?.[2]).toBe(giftBuy.mock.calls[0]?.[2])
+  })
+})
+
+describe('Gift: мои подарки', () => {
+  it('ссылка незабранного подарка показывается заново', async () => {
+    const giftShow = vi.fn(async () => golden<GiftBuyResponse>('gift_buy'))
+    const { root } = await show({}, { giftShow })
+    click(root, 'Показать ссылку')
+    await vi.waitFor(() => expect(root.textContent).toContain('Подарок готов'))
+    expect(giftShow).toHaveBeenCalledWith(golden<GiftsResponse>('gifts').gifts[0]?.id)
+    expect(root.querySelector('code')?.textContent).toBe(golden<GiftBuyResponse>('gift_buy').link)
+  })
+
+  it('возврат: деньги на баланс, список обновляется', async () => {
+    const giftCancel = vi.fn(async () => ({ refunded: 25000 }))
+    const gifts = vi.fn(async () => golden<GiftsResponse>('gifts'))
+    const { root } = await show({}, { giftCancel, gifts })
+    click(root, 'Вернуть деньги')
+    await vi.waitFor(() => expect(root.querySelector('[role=status]')?.textContent).toContain('Вернулось 250 ₽'))
+    expect(giftCancel).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(gifts).toHaveBeenCalledTimes(2))
+  })
+
+  it('ошибка возврата: текст и код', async () => {
+    const e = golden<ErrorBody>('gift_claimed_error')
+    const giftCancel = vi.fn(async () => Promise.reject(new ApiError(409, e)))
+    const { root } = await show({}, { giftCancel })
+    click(root, 'Вернуть деньги')
+    await vi.waitFor(() => expect(root.querySelector('[role=alert]')?.textContent).toContain('E5071'))
   })
 })
 

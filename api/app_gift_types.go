@@ -13,6 +13,7 @@ type GiftBuyResponse struct {
 
 // GiftView это подарок в списке покупателя. Status: open, claimed, refunded или expired.
 type GiftView struct {
+	ID        int64     `json:"id"`
 	Tariff    string    `json:"tariff"`
 	Days      int       `json:"days"`
 	Price     int64     `json:"price"` // копейки
@@ -37,4 +38,14 @@ type GiftClaimResponse struct {
 	Queued bool    `json:"queued"`
 	Tariff string  `json:"tariff"`
 	Days   int     `json:"days"`
+}
+
+// GiftIDRequest это номер подарка из списка: показать ссылку ещё раз или вернуть деньги.
+type GiftIDRequest struct {
+	ID int64 `json:"id"`
+}
+
+// GiftCancelResponse это возврат незабранного подарка: сколько вернулось на баланс, копейки.
+type GiftCancelResponse struct {
+	Refunded int64 `json:"refunded"`
 }

@@ -36,7 +36,7 @@ func (b *Bot) showGiftTariffs(ctx context.Context, r *req) error {
 	for _, t := range list {
 		s.Rows = append(s.Rows, []Button{{Text: t.Name, Data: data("gt", t.ID)}})
 	}
-	s.Rows = append(s.Rows, b.back(r, "m"))
+	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.gift_mine", "gl")}, b.back(r, "m"))
 	return b.show(ctx, r, s)
 }
 
@@ -144,4 +144,67 @@ func newKey() (string, error) {
 		return "", errors.New("нет случайных байт")
 	}
 	return strings.ToLower(hex.EncodeToString(raw)), nil
+}
+
+// showMyGifts показывает подарки, которые ждут получателя: показать ссылку заново или вернуть деньги.
+func (b *Bot) showMyGifts(ctx context.Context, r *req) error {
+	list, err := b.core.MyGifts(ctx, r.user.ID)
+	if err != nil {
+		return err
+	}
+	s := Screen{Text: b.t(r, "gift.mine", nil)}
+	now := b.now()
+	for _, g := range list {
+		if g.Status(now) != "open" {
+			continue
+		}
+		t, err := b.core.Tariff(ctx, g.TariffID)
+		if err != nil {
+			return err
+		}
+		s.Rows = append(s.Rows, []Button{
+			{Text: b.t(r, "btn.gift_show", map[string]string{"tariff": t.Name, "days": strconv.Itoa(g.Days)}), Data: data("gs", g.ID)},
+			b.btn(r, "btn.gift_back", data("gr", g.ID))})
+	}
+	if len(s.Rows) == 0 {
+		s.Text = b.t(r, "gift.mine_empty", nil)
+	}
+	s.Rows = append(s.Rows, b.back(r, "gf"))
+	return b.show(ctx, r, s)
+}
+
+// onGiftShow присылает ссылку подарка заново отдельным сообщением.
+func (b *Bot) onGiftShow(ctx context.Context, r *req, d Data) error {
+	id, ok := d.Int(0)
+	if !ok {
+		return core.ErrInvalid
+	}
+	code, g, err := b.core.GiftCode(ctx, r.user.ID, id)
+	if err != nil {
+		return err
+	}
+	link := b.giftLink(code)
+	if link == "" {
+		return core.ErrInternal
+	}
+	return b.say(ctx, r.chatID, b.t(r, "gift.again", map[string]string{"link": link, "date": date(g.ExpiresAt)}))
+}
+
+// onGiftBack возвращает деньги за подарок, который ещё не забрали.
+func (b *Bot) onGiftBack(ctx context.Context, r *req, d Data) error {
+	id, ok := d.Int(0)
+	if !ok {
+		return core.ErrInvalid
+	}
+	g, err := b.core.CancelGift(ctx, r.user.ID, id)
+	if err != nil {
+		return err
+	}
+	if err := b.say(ctx, r.chatID, b.t(r, "gift.returned", map[string]string{"amount": money(g.Price)})); err != nil {
+		return err
+	}
+	if r.user, err = b.core.UserByTg(ctx, r.from.ID); err != nil {
+		return err
+	}
+	return b.showMyGifts(ctx, r)
 }

@@ -10,6 +10,8 @@ func (a *App) giftRoutes() {
 	a.handle("POST /api/app/gift/buy", a.giftBuy)
 	a.handle("GET /api/app/gifts", a.giftList)
 	a.handle("POST /api/app/gift/claim", a.giftClaim)
+	a.handle("POST /api/app/gift/show", a.giftShow)
+	a.handle("POST /api/app/gift/cancel", a.giftCancel)
 }
 
 // giftBuy покупает подарок с баланса. Ключ повтора обязателен, как у покупки. Не хватает денег: отказ с недостачей,
@@ -54,7 +56,7 @@ func (a *App) giftList(_ http.ResponseWriter, r *http.Request, au Auth) (any, er
 			}
 			names[g.TariffID] = name
 		}
-		out.Gifts = append(out.Gifts, GiftView{Tariff: name, Days: g.Days, Price: g.Price, Status: g.Status(now),
+		out.Gifts = append(out.Gifts, GiftView{ID: g.ID, Tariff: name, Days: g.Days, Price: g.Price, Status: g.Status(now),
 			CreatedAt: g.CreatedAt, ExpiresAt: g.ExpiresAt})
 	}
 	return out, nil
@@ -80,4 +82,34 @@ func (a *App) giftClaim(w http.ResponseWriter, r *http.Request, au Auth) (any, e
 		return nil, err
 	}
 	return GiftClaimResponse{Sub: *sub, Queued: got.Queued, Tariff: got.TariffName, Days: got.Gift.Days}, nil
+}
+
+// giftShow показывает ссылку подарка, который ещё ждёт получателя, заново.
+func (a *App) giftShow(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
+	var in GiftIDRequest
+	if err := Decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	code, g, err := a.Core.GiftCode(r.Context(), au.User.ID, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := GiftBuyResponse{Code: code, ExpiresAt: g.ExpiresAt}
+	if b := a.botLink(); b != "" {
+		out.Link = b + "?start=g_" + code
+	}
+	return out, nil
+}
+
+// giftCancel возвращает деньги за подарок, который ещё не забрали: ссылка перестаёт работать.
+func (a *App) giftCancel(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
+	var in GiftIDRequest
+	if err := Decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	g, err := a.Core.CancelGift(r.Context(), au.User.ID, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	return GiftCancelResponse{Refunded: g.Price}, nil
 }

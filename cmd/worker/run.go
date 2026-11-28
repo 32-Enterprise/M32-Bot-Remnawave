@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"log/slog"
@@ -98,6 +100,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 		Telegram: bot.Tokens{BaseURL: env.TelegramURL, Hook: t.hook, Secret: func() string { return t.secret }},
 		Channels: bot.Channels{API: t.client},
 		OwnerID:  env.OwnerID,
+		GiftKey:  giftKey(env.SecretKey),
 		Secrets:  secrets,
 		Log:      log,
 	})
@@ -202,4 +205,11 @@ func appAPI(c *core.Core, cfg *settings.Settings, tx *texts.Texts, t *telegram, 
 		},
 	})
 	return srv
+}
+
+// giftKey выводит из ключа шифрования отдельный секрет для кодов подарков: ключ шифрования сам в коды не идёт.
+func giftKey(secret []byte) []byte {
+	m := hmac.New(sha256.New, secret)
+	m.Write([]byte("worker/gifts/v1"))
+	return m.Sum(nil)
 }

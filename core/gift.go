@@ -2,7 +2,7 @@ package core
 
 import (
 	"context"
-	"crypto/rand"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base32"
 	"errors"
@@ -28,12 +28,12 @@ var giftCodeEnc = base32.NewEncoding("abcdefghijklmnopqrstuvwxyz234567").WithPad
 
 const giftCodeBytes = 16
 
-func newGiftCode() (string, error) {
-	b := make([]byte, giftCodeBytes)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return giftCodeEnc.EncodeToString(b), nil
+// giftCodeFor выводит код подарка из секрета сервера, покупателя и ключа повтора: повтор покупки и «показать ссылку
+// ещё раз» получают тот же код. В базе лежит хэш кода и ключ, а без секрета сервера ключ код не открывает.
+func (c *Core) giftCodeFor(userID int64, key string) string {
+	m := hmac.New(sha256.New, c.giftKey)
+	m.Write([]byte("gift|" + itoa(userID) + "|" + key))
+	return giftCodeEnc.EncodeToString(m.Sum(nil)[:giftCodeBytes])
 }
 
 func giftHash(code string) []byte {
@@ -62,7 +62,7 @@ type GiftOutcome struct {
 
 // BuyGift покупает подарок с баланса по ключу повтора: цена тарифа на сегодня списывается, подарок записывается
 // и отдаётся его код. Не хватает денег: ничего не списано, отдаётся недостача, пополнить можно на разницу.
-// Пока подарок не забрали, он ничего не продлевает и реферальный бонус не начисляется.
+// Повтор с тем же ключом отдаёт тот же подарок и тот же код, пока подарок не забран. Пока подарок не забрали, он ничего не продлевает и реферальный бонус не начисляется.
 func (c *Core) BuyGift(ctx context.Context, userID, tariffID int64, days int, key string) (GiftOutcome, error) {
 	if err := CheckRequestKey(key); err != nil {
 		return GiftOutcome{}, err
@@ -73,12 +73,9 @@ func (c *Core) BuyGift(ctx context.Context, userID, tariffID int64, days int, ke
 	if err := c.serving(ctx, userID); err != nil {
 		return GiftOutcome{}, err
 	}
-	code, err := newGiftCode()
-	if err != nil {
-		return GiftOutcome{}, err
-	}
+	code := c.giftCodeFor(userID, key)
 	var out GiftOutcome
-	err = c.tx(ctx, func(tx Tx) error {
+	err := c.tx(ctx, func(tx Tx) error {
 		out = GiftOutcome{}
 		now := c.clock.Now()
 		if err := seen(tx, userID, "gift", key); err != nil {
@@ -106,7 +103,7 @@ func (c *Core) BuyGift(ctx context.Context, userID, tariffID int64, days int, ke
 			out.Short = &Shortfall{Price: p.Price, Balance: buyer.Balance, Missing: p.Price - buyer.Balance}
 			return noteShort(tx, userID, "g"+itoa(tariffID), days, now)
 		}
-		g := Gift{BuyerID: userID, TariffID: tariffID, Days: days, Price: p.Price, CodeHash: giftHash(code),
+		g := Gift{BuyerID: userID, TariffID: tariffID, Days: days, Price: p.Price, CodeHash: giftHash(code), ReqKey: key,
 			CreatedAt: now, ExpiresAt: now.Add(c.giftTTL())}
 		if g.ID, err = tx.CreateGift(g); err != nil {
 			return err
@@ -119,7 +116,7 @@ func (c *Core) BuyGift(ctx context.Context, userID, tariffID int64, days int, ke
 		return claim(tx, userID, "gift", key, now)
 	})
 	if errors.Is(err, errReplayed) {
-		return GiftOutcome{Replayed: true}, nil
+		return c.replayGift(ctx, code)
 	}
 	if err != nil {
 		return GiftOutcome{}, err
@@ -212,3 +209,94 @@ func (c *Core) GiftQuote(ctx context.Context, userID, tariffID int64, days int) 
 
 // GiftTTLDays отдаёт, сколько дней живёт новый подарок: для текста «не заберут, деньги вернутся».
 func (c *Core) GiftTTLDays() int { return int(c.giftTTL() / day) }
+
+// replayGift отдаёт подарок, купленный по этому ключу раньше. Код возвращается, пока подарок ждёт получателя.
+func (c *Core) replayGift(ctx context.Context, code string) (GiftOutcome, error) {
+	out := GiftOutcome{Replayed: true}
+	err := c.store.Tx(ctx, func(tx Tx) error {
+		g, err := tx.GiftByHash(giftHash(code))
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		out.Gift = g
+		if g.Status(c.clock.Now()) == "open" {
+			out.Code = code
+		}
+		return nil
+	})
+	return out, err
+}
+
+// ownGift отдаёт подарок покупателя. Чужой или несуществующий подарок одинаково ErrNotFound.
+func ownGift(tx Tx, userID, giftID int64) (Gift, error) {
+	g, err := tx.GiftByID(giftID)
+	if err != nil {
+		return g, err
+	}
+	if g.BuyerID != userID {
+		return g, ErrNotFound
+	}
+	return g, nil
+}
+
+// giftOpenErr говорит, почему подарок уже не ждёт получателя: получен или срок вышел и деньги вернулись.
+func giftOpenErr(g Gift) error {
+	switch {
+	case g.ClaimedBy != 0:
+		return ErrGiftClaimed
+	case !g.RefundedAt.IsZero():
+		return ErrGiftGone
+	}
+	return nil
+}
+
+// GiftCode отдаёт код подарка, который ждёт получателя, чтобы покупатель мог показать ссылку заново.
+func (c *Core) GiftCode(ctx context.Context, userID, giftID int64) (string, Gift, error) {
+	var g Gift
+	err := c.store.Tx(ctx, func(tx Tx) error {
+		var err error
+		if g, err = ownGift(tx, userID, giftID); err != nil {
+			return err
+		}
+		if err := giftOpenErr(g); err != nil {
+			return err
+		}
+		if !c.clock.Now().Before(g.ExpiresAt) || g.ReqKey == "" {
+			return ErrGiftGone
+		}
+		return nil
+	})
+	if err != nil {
+		return "", g, err
+	}
+	return c.giftCodeFor(userID, g.ReqKey), g, nil
+}
+
+// CancelGift возвращает покупателю цену подарка, который ещё не забрали: ссылка перестаёт работать.
+// Подарок помечается возвращённым и деньги возвращаются одной транзакцией, повтор денег не двигает.
+func (c *Core) CancelGift(ctx context.Context, userID, giftID int64) (Gift, error) {
+	var g Gift
+	err := c.tx(ctx, func(tx Tx) error {
+		var err error
+		if g, err = ownGift(tx, userID, giftID); err != nil {
+			return err
+		}
+		if err := giftOpenErr(g); err != nil {
+			return err
+		}
+		now := c.clock.Now()
+		if ok, err := tx.RefundGiftRow(g.ID, now); err != nil {
+			return err
+		} else if !ok {
+			return ErrGiftClaimed
+		}
+		g.RefundedAt = now
+		_, err = move(tx, now, LedgerEntry{UserID: userID, Amount: g.Price, Reason: ReasonRefund,
+			RefType: "gift_refund", RefID: g.ID, Comment: "подарок возвращён покупателем"})
+		return err
+	})
+	return g, err
+}

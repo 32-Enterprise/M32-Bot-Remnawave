@@ -9,6 +9,7 @@ CREATE TABLE gifts (
     days        INTEGER NOT NULL CHECK (days > 0),
     price       INTEGER NOT NULL CHECK (price >= 0),
     code_hash   BLOB    NOT NULL UNIQUE,
+    req_key     TEXT    NOT NULL DEFAULT '', -- ключ повтора покупки: по нему и секрету сервера код восстанавливается для показа
     created_at  INTEGER NOT NULL,
     expires_at  INTEGER NOT NULL,
     claimed_by  INTEGER REFERENCES users (id),

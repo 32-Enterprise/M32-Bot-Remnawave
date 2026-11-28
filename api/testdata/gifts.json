@@ -1,6 +1,7 @@
 {
   "gifts": [
     {
+      "id": 1,
       "tariff": "Месяц",
       "days": 30,
       "price": 25000,

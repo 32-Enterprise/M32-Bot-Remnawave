@@ -44,6 +44,7 @@ func appTypes() []reflect.Type {
 		reflect.TypeFor[GiftBuyResponse](),
 		reflect.TypeFor[GiftsResponse](),
 		reflect.TypeFor[GiftClaimResponse](),
+		reflect.TypeFor[GiftCancelResponse](),
 	}
 }
 

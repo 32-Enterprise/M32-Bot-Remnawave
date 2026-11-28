@@ -11,6 +11,7 @@ type Gift struct {
 	Days       int
 	Price      int64 // копейки
 	CodeHash   []byte
+	ReqKey     string // ключ повтора покупки: из него и секрета сервера выводится код
 	CreatedAt  time.Time
 	ExpiresAt  time.Time
 	ClaimedBy  int64     // 0, пока не получен

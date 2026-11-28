@@ -53,6 +53,25 @@ func (t *tx) GiftByHash(hash []byte) (core.Gift, error) {
 	return core.Gift{}, core.ErrNotFound
 }
 
+func (t *tx) GiftByID(id int64) (core.Gift, error) {
+	g, ok := t.st.grow.gifts[id]
+	if !ok {
+		return g, core.ErrNotFound
+	}
+	return g, nil
+}
+
+func (t *tx) OpenGifts(buyerID int64) ([]core.Gift, error) {
+	var out []core.Gift
+	for _, g := range t.st.grow.gifts {
+		if g.BuyerID == buyerID && g.ClaimedBy == 0 && g.RefundedAt.IsZero() {
+			out = append(out, g)
+		}
+	}
+	slices.SortFunc(out, func(a, b core.Gift) int { return int(b.ID - a.ID) })
+	return out, nil
+}
+
 func (t *tx) ClaimGiftRow(id, userID int64, at time.Time) (bool, error) {
 	g, ok := t.st.grow.gifts[id]
 	if !ok || g.ClaimedBy != 0 || !g.RefundedAt.IsZero() {

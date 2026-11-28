@@ -54,6 +54,32 @@
     }
   }
 
+  let returned = $state('')
+
+  // Ссылка незабранного подарка показывается заново: код восстанавливает сервер.
+  async function again(id: number) {
+    failure = ''
+    try {
+      bought = await ep.giftShow(id)
+    } catch (e) {
+      failure = e instanceof ApiError ? `${e.message} (${e.code})` : $t('app.offline')
+    }
+  }
+
+  // Возврат незабранного подарка: деньги на баланс, ссылка перестаёт работать.
+  async function giveBack(id: number) {
+    failure = ''
+    returned = ''
+    try {
+      const r = await ep.giftCancel(id)
+      returned = money($t, r.refunded, lang)
+      await me.refresh()
+      gifts.reload()
+    } catch (e) {
+      failure = e instanceof ApiError ? `${e.message} (${e.code})` : $t('app.offline')
+    }
+  }
+
   async function copy(text: string) {
     try {
       await win.navigator.clipboard.writeText(text)
@@ -104,14 +130,22 @@
             {#snippet children(g)}
               <h2 class="sub">{$t('app.gift_mine')}</h2>
               <ul class="mine">
-                {#each g.gifts as x, i (i)}
+                {#each g.gifts as x (x.id)}
                   <li class="card">
                     <b>{$t('app.gift_line', { tariff: x.tariff, days: x.days })}</b>
                     <span class="num">{money($t, x.price, lang)}</span>
                     <span class="hint">{$t('app.gift_status_' + x.status)}{x.status === 'open' ? ', ' + $t('app.gift_until', { date: date(x.expires_at, lang) }) : ''}</span>
+                    {#if x.status === 'open'}
+                      <span class="acts">
+                        <button class="btn soft" type="button" onclick={() => again(x.id)}>{$t('app.gift_show')}</button>
+                        <button class="btn soft" type="button" onclick={() => giveBack(x.id)}>{$t('app.gift_return')}</button>
+                      </span>
+                    {/if}
                   </li>
                 {/each}
               </ul>
+              {#if returned}<p class="ok" role="status">{$t('app.gift_returned', { amount: returned })}</p>{/if}
+              {#if failure}<p class="error" role="alert">{failure}</p>{/if}
             {/snippet}
           </Async>
         {:else if days === 0}
@@ -237,6 +271,16 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 2px 12px;
+  }
+  .acts {
+    flex-basis: 100%;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ok {
+    color: var(--ok);
+    font-weight: 650;
   }
   .mine .hint {
     flex-basis: 100%;

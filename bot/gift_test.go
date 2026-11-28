@@ -112,3 +112,38 @@ func TestGiftOff(t *testing.T) {
 		t.Fatalf("кнопка подарка при выключенных подарках: %s", got)
 	}
 }
+
+func TestGiftMineShowAndBack(t *testing.T) {
+	e := newEnv(t)
+	u := e.start(t)
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
+	e.topup(t, u.ID, 30000)
+	e.press(t, userTg, 5, "gl")
+	if got := render(e.api.take()); !strings.Contains(got, "нет") {
+		t.Fatalf("пустой список: %s", got)
+	}
+	e.press(t, userTg, 5, "gok:"+strconv.FormatInt(tr.ID, 10)+":30")
+	code := giftCode(t, e.api.take())
+	e.press(t, userTg, 5, "gl")
+	golden(t, "gift_mine", e.api.take())
+
+	e.press(t, userTg, 5, "gs:1")
+	if got := giftCode(t, e.api.take()); got != code {
+		t.Fatalf("ссылка заново другая: %s и %s", got, code)
+	}
+	e.press(t, userTg, 5, "gr:1")
+	got := render(e.api.take())
+	if !strings.Contains(got, "Подарок отменён, 250 ₽ вернулись") || !strings.Contains(got, "нет") || e.balance(t) != 30000 {
+		t.Fatalf("возврат: %s, баланс %d", got, e.balance(t))
+	}
+	// Ссылка возвращённого подарка мертва.
+	e.text(t, friendTg, "/start g_"+code)
+	if got := render(e.api.take()); !strings.Contains(got, "(E5072)") {
+		t.Fatalf("получение возвращённого: %s", got)
+	}
+	// Повторное нажатие «Вернуть» по старой кнопке денег не двигает.
+	e.press(t, userTg, 5, "gr:1")
+	if got := render(e.api.take()); !strings.Contains(got, "(E5072)") || e.balance(t) != 30000 {
+		t.Fatalf("повторный возврат: %s, баланс %d", got, e.balance(t))
+	}
+}

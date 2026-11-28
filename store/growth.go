@@ -9,13 +9,13 @@ import (
 	"github.com/bini69-oi/worker/core"
 )
 
-const giftCols = `id, buyer_id, tariff_id, days, price, code_hash, created_at, expires_at, claimed_by, claimed_at, refunded_at`
+const giftCols = `id, buyer_id, tariff_id, days, price, code_hash, req_key, created_at, expires_at, claimed_by, claimed_at, refunded_at`
 
 func scanGift(row interface{ Scan(...any) error }) (core.Gift, error) {
 	var g core.Gift
 	var created, expires int64
 	var claimedBy, claimedAt, refundedAt sql.NullInt64
-	err := row.Scan(&g.ID, &g.BuyerID, &g.TariffID, &g.Days, &g.Price, &g.CodeHash, &created, &expires,
+	err := row.Scan(&g.ID, &g.BuyerID, &g.TariffID, &g.Days, &g.Price, &g.CodeHash, &g.ReqKey, &created, &expires,
 		&claimedBy, &claimedAt, &refundedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return g, core.ErrNotFound
@@ -36,8 +36,8 @@ func scanGift(row interface{ Scan(...any) error }) (core.Gift, error) {
 
 func (t *coreTx) CreateGift(g core.Gift) (int64, error) {
 	res, err := t.q.ExecContext(t.ctx,
-		`INSERT INTO gifts (buyer_id, tariff_id, days, price, code_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		g.BuyerID, g.TariffID, g.Days, g.Price, g.CodeHash, g.CreatedAt.Unix(), g.ExpiresAt.Unix())
+		`INSERT INTO gifts (buyer_id, tariff_id, days, price, code_hash, req_key, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		g.BuyerID, g.TariffID, g.Days, g.Price, g.CodeHash, g.ReqKey, g.CreatedAt.Unix(), g.ExpiresAt.Unix())
 	if err != nil {
 		return 0, mapErr(err)
 	}
@@ -46,6 +46,18 @@ func (t *coreTx) CreateGift(g core.Gift) (int64, error) {
 
 func (t *coreTx) GiftByHash(hash []byte) (core.Gift, error) {
 	return scanGift(t.q.QueryRowContext(t.ctx, "SELECT "+giftCols+" FROM gifts WHERE code_hash = ?", hash))
+}
+
+func (t *coreTx) GiftByID(id int64) (core.Gift, error) {
+	return scanGift(t.q.QueryRowContext(t.ctx, "SELECT "+giftCols+" FROM gifts WHERE id = ?", id))
+}
+
+func (t *coreTx) OpenGifts(buyerID int64) ([]core.Gift, error) {
+	rows, err := t.q.QueryContext(t.ctx, "SELECT "+giftCols+` FROM gifts WHERE buyer_id = ? AND claimed_by IS NULL AND refunded_at IS NULL ORDER BY id DESC`, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	return scanGifts(rows)
 }
 
 func (t *coreTx) ClaimGiftRow(id, userID int64, at time.Time) (bool, error) {

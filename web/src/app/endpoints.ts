@@ -6,6 +6,7 @@ import type {
   ConnectResponse,
   DevicesResponse,
   GiftBuyResponse,
+  GiftCancelResponse,
   GiftClaimResponse,
   GiftsResponse,
   HistoryResponse,
@@ -51,6 +52,8 @@ export function endpoints(api: Api) {
     buyDevice: (key: string) => api.post<SubView>('/addons/device', { key }),
     giftBuy: (tariffId: number, days: number, key: string) => api.post<GiftBuyResponse>('/gift/buy', { tariff_id: tariffId, days, key }),
     gifts: () => api.get<GiftsResponse>('/gifts'),
+    giftShow: (id: number) => api.post<GiftBuyResponse>('/gift/show', { id }),
+    giftCancel: (id: number) => api.post<GiftCancelResponse>('/gift/cancel', { id }),
     giftClaim: (code: string) => api.post<GiftClaimResponse>('/gift/claim', { code }),
   }
 }

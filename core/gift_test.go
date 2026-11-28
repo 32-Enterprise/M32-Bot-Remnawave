@@ -88,7 +88,7 @@ func TestBuyGiftDoubleClick(t *testing.T) {
 		t.Fatal(first, err)
 	}
 	again, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey)
-	if err != nil || !again.Replayed || again.Code != "" {
+	if err != nil || !again.Replayed || again.Code != first.Code || again.Gift.ID == 0 {
 		t.Fatalf("повтор с тем же ключом: %+v %v", again, err)
 	}
 	if e.balance(t) != 75000 {

@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"crypto/rand"
 	"io"
 	"log/slog"
 	"sync"
@@ -198,6 +199,8 @@ type Deps struct {
 	Channels Channels
 	// OwnerID это Telegram ID владельца из окружения. Изнутри системы он не меняется.
 	OwnerID int64
+	// GiftKey это секрет, из которого выводятся коды подарков. Пусто: ключ случайный на время жизни процесса.
+	GiftKey []byte
 	// Secrets это фильтр секретов журнала. Ядро добавляет в него новые ключи после их смены
 	// и пропускает через него тексты ошибок, которые пишет в базу. Может быть nil.
 	Secrets SecretFilter
@@ -226,6 +229,7 @@ type Core struct {
 	bcNext   atomic.Value // time.Time: раньше этого момента пачка рассылки не уходит
 	channels Channels
 	owner    int64
+	giftKey  []byte
 	log      *slog.Logger
 	kick     chan struct{}
 	secrets  pending
@@ -250,6 +254,11 @@ func New(d Deps) *Core {
 		notifier: d.Notifier, gateways: d.Gateways, telegram: d.Telegram, channels: d.Channels, owner: d.OwnerID, log: d.Log,
 		kick: make(chan struct{}, 1), actions: map[string]action{}, filter: d.Secrets,
 		sender: d.Sender, texts: d.Texts,
+	}
+	c.giftKey = d.GiftKey
+	if len(c.giftKey) == 0 {
+		c.giftKey = make([]byte, 32)
+		_, _ = rand.Read(c.giftKey) // rand.Read в Go не возвращает ошибку
 	}
 	c.bcNext.Store(time.Time{})
 	c.actions["setting"] = action{perm: PermOwner, fn: c.onSettingApproved}

@@ -46,6 +46,9 @@ func (b *Bot) register() {
 	b.acts["gt"] = b.onGiftTariff
 	b.acts["gp"] = b.onGiftPeriod
 	b.acts["gok"] = b.onGiftBuy
+	b.acts["gl"] = func(ctx context.Context, r *req, _ Data) error { return b.showMyGifts(ctx, r) }
+	b.acts["gs"] = b.onGiftShow
+	b.acts["gr"] = b.onGiftBack
 	b.inputs[waitPromo] = b.onPromoInput
 	b.inputs[waitAmount] = b.onAmountInput
 }

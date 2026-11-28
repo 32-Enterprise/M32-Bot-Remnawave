@@ -438,6 +438,10 @@ export interface GiftBuyResponse {
   replayed: boolean;
 }
 
+export interface GiftCancelResponse {
+  refunded: number;
+}
+
 export interface GiftClaimResponse {
   sub: SubView;
   queued: boolean;
@@ -446,6 +450,7 @@ export interface GiftClaimResponse {
 }
 
 export interface GiftView {
+  id: number;
   tariff: string;
   days: number;
   price: number;

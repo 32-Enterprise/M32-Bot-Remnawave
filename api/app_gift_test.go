@@ -60,7 +60,7 @@ func TestGiftBuyReplayAndShort(t *testing.T) {
 	var a, b GiftBuyResponse
 	decode(t, first, &a)
 	decode(t, again, &b)
-	if first.Code != 200 || again.Code != 200 || a.Code == "" || !b.Replayed || b.Code != "" || b.Link != "" {
+	if first.Code != 200 || again.Code != 200 || a.Code == "" || !b.Replayed || b.Code != a.Code || b.Link != a.Link {
 		t.Fatalf("повтор: %d %+v / %d %+v", first.Code, a, again.Code, b)
 	}
 	if u, _ := e.c.UserByTg(t.Context(), 21); u.Balance != 5000 {
@@ -137,5 +137,52 @@ func TestGiftClaimOwnAndGarbage(t *testing.T) {
 		if rec.Code != 404 && rec.Code != 429 {
 			t.Errorf("код %.10q: %d %+v", code, rec.Code, bad)
 		}
+	}
+}
+
+func TestGiftShowAndCancel(t *testing.T) {
+	e := newAppEnv(t)
+	buyer, friend := e.login(21), e.login(22)
+	tr := e.tariff("Месяц", 25000, 3, 100)
+	e.topup(21, 60000)
+	var out GiftBuyResponse
+	decode(t, e.as(buyer, "POST", "/api/app/gift/buy", giftBody(tr, "")), &out)
+	var list GiftsResponse
+	decode(t, e.as(buyer, "GET", "/api/app/gifts", ""), &list)
+	if len(list.Gifts) != 1 || list.Gifts[0].ID == 0 {
+		t.Fatalf("список: %+v", list)
+	}
+	id := strconv.FormatInt(list.Gifts[0].ID, 10)
+
+	// Ссылку можно показать заново.
+	var shown GiftBuyResponse
+	rec := e.as(buyer, "POST", "/api/app/gift/show", `{"id":`+id+`}`)
+	decode(t, rec, &shown)
+	if rec.Code != 200 || shown.Code != out.Code || shown.Link != out.Link {
+		t.Fatalf("показ: %d %+v", rec.Code, shown)
+	}
+	// Чужому подарок не виден и не возвращается.
+	if rec = e.as(friend, "POST", "/api/app/gift/show", `{"id":`+id+`}`); rec.Code != 404 {
+		t.Errorf("чужой показ: %d", rec.Code)
+	}
+	if rec = e.as(friend, "POST", "/api/app/gift/cancel", `{"id":`+id+`}`); rec.Code != 404 {
+		t.Errorf("чужой возврат: %d", rec.Code)
+	}
+	// Возврат: деньги на баланс, ссылка мертва.
+	rec = e.as(buyer, "POST", "/api/app/gift/cancel", `{"id":`+id+`}`)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"refunded":25000`) {
+		t.Fatalf("возврат: %d %s", rec.Code, rec.Body)
+	}
+	if u, _ := e.c.UserByTg(t.Context(), 21); u.Balance != 60000 {
+		t.Fatalf("баланс %d", u.Balance)
+	}
+	var bad ErrorBody
+	rec = e.as(friend, "POST", "/api/app/gift/claim", `{"code":"`+out.Code+`"}`)
+	decode(t, rec, &bad)
+	if rec.Code != 410 || bad.Code != "E5072" {
+		t.Fatalf("получение возвращённого: %d %+v", rec.Code, bad)
+	}
+	if rec = e.as(buyer, "POST", "/api/app/gift/show", `{"id":`+id+`}`); rec.Code != 410 {
+		t.Errorf("показ возвращённого: %d", rec.Code)
 	}
 }
