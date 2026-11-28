@@ -3,8 +3,10 @@ package store
 import (
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path"
 	"sort"
 	"strconv"
@@ -13,6 +15,27 @@ import (
 
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
+
+// ErrSchemaNewer значит, что база создана более новой версией Worker: эта сборка её не откроет, чтобы не работать
+// на схеме, которой не знает. Обновите бинарник или восстановите базу из бэкапа до обновления.
+var ErrSchemaNewer = errors.New("база создана более новой версией worker")
+
+// UserVersion отдаёт версию схемы базы из файла, ничего не меняя (миграции не запускаются).
+func UserVersion(path string) (int, error) {
+	if _, err := os.Stat(path); err != nil {
+		return 0, err
+	}
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&_pragma=busy_timeout(5000)")
+	if err != nil {
+		return 0, err
+	}
+	defer db.Close()
+	var v int
+	if err := db.QueryRow("PRAGMA user_version").Scan(&v); err != nil {
+		return 0, err
+	}
+	return v, nil
+}
 
 // migrate применяет миграции из папки migrations по порядку номеров.
 // Номер последней применённой хранится в PRAGMA user_version, поэтому каждая применяется один раз.
@@ -26,6 +49,10 @@ func migrate(db *sql.DB, fsys fs.FS) error {
 	var current int
 	if err := db.QueryRow("PRAGMA user_version").Scan(&current); err != nil {
 		return err
+	}
+
+	if n := len(files); n > 0 && current > files[n-1].num {
+		return fmt.Errorf("%w: версия схемы базы %d, эта сборка знает до %d", ErrSchemaNewer, current, files[n-1].num)
 	}
 
 	for _, f := range files {
