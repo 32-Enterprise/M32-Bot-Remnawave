@@ -40,3 +40,13 @@ func TestRateFromSettings(t *testing.T) {
 		}
 	}
 }
+
+func FuzzVerify(f *testing.F) {
+	gatewaytest.FuzzVerify(f, func(t *testing.T) gatewaytest.Verifier {
+		off := coretest.NewConfig(t)
+		if err := off.Set("stars.rate", "0"); err != nil {
+			t.Fatal(err)
+		}
+		return New(coretest.NewConfig(t))
+	})
+}

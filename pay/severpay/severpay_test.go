@@ -169,3 +169,10 @@ func TestAck(t *testing.T) {
 		t.Fatal("не то слово в ответе")
 	}
 }
+
+func FuzzVerify(f *testing.F) {
+	gatewaytest.FuzzVerify(f, func(t *testing.T) gatewaytest.Verifier {
+		srv := fakeAPI(t, "get_paid.json")
+		return New(full, srv.URL, srv.Client())
+	})
+}

@@ -147,3 +147,14 @@ func TestChargebackAndCurrency(t *testing.T) {
 		t.Fatal("оплата без суммы принята с нашей суммой")
 	}
 }
+
+func FuzzVerify(f *testing.F) {
+	gatewaytest.FuzzVerify(f, func(t *testing.T) gatewaytest.Verifier {
+		api := &fakeAPI{txs: map[string]map[string]any{}}
+		srv := httptest.NewServer(api)
+		t.Cleanup(srv.Close)
+		full := cfg{"platega.merchant_id": "shop", "platega.secret": "s3cret", "platega.method": "2"}
+		g := New(full, srv.URL, srv.Client())
+		return g
+	})
+}

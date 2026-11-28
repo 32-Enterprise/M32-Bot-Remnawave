@@ -201,3 +201,10 @@ func TestTestModeNotCredited(t *testing.T) {
 		t.Fatalf("на тестовом стенде не зачислен: %+v %v", ev, err)
 	}
 }
+
+func FuzzVerify(f *testing.F) {
+	gatewaytest.FuzzVerify(f, func(t *testing.T) gatewaytest.Verifier {
+		srv := fakeAPI(t, nil)
+		return New(good(), srv.URL, srv.Client())
+	})
+}

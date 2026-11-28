@@ -205,3 +205,10 @@ func mustRead(name string) string {
 	}
 	return string(b)
 }
+
+func FuzzVerify(f *testing.F) {
+	gatewaytest.FuzzVerify(f, func(t *testing.T) gatewaytest.Verifier {
+		_, srv := newAPI(t, "status_charged.json")
+		return New(full, srv.URL, srv.Client())
+	})
+}

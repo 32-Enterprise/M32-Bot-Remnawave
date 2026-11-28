@@ -188,3 +188,13 @@ func TestPostbackNeedsAPI(t *testing.T) {
 		t.Fatalf("неоплаченный счёт принят по postback: %+v", ev)
 	}
 }
+
+func FuzzVerify(f *testing.F) {
+	gatewaytest.FuzzVerify(f, func(t *testing.T) gatewaytest.Verifier {
+		api := fakeAPI(t, "status_success.json")
+		t.Cleanup(api.Close)
+		g := New(good(), api.URL, api.Client())
+		g.Return = func(id int64) string { return "https://bot.test/paid/" + strconv.FormatInt(id, 10) }
+		return g
+	})
+}
