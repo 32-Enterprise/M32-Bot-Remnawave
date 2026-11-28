@@ -2,7 +2,9 @@ package core_test
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
+	_ "github.com/bini69-oi/worker/pay/yookassa"
 	"strconv"
 	"strings"
 	"testing"
@@ -113,5 +115,43 @@ func TestAuditOwnerOnly(t *testing.T) {
 	helperWith(t, e.env, 50, core.PermUsers, core.PermStats)
 	if _, err := e.c.Audit(ctx, 50, core.AuditFilter{}, 0); !errors.Is(err, core.ErrOwnerOnly) {
 		t.Errorf("помощник: %v", err)
+	}
+}
+
+// Пара «магазин:ключ» ЮKassa попадает в фильтр журнала после смены ключа и после смены магазина.
+func TestYooKassaPairInSecretFilter(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	set := &redact.Set{}
+	c := core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner,
+		Texts: coretest.NewTexts(t), Secrets: set})
+	if err := e.cfg.Set("yookassa.shop_id", "123456"); err != nil {
+		t.Fatal(err)
+	}
+	const key = "live_0123456789abcdefXYZ1"
+	res, err := c.SetSetting(ctx, owner, "yookassa.secret_key", key)
+	if err != nil || !res.Pending {
+		t.Fatal(res, err)
+	}
+	if err := c.AnswerConfirm(ctx, res.ConfirmID, owner, true); err != nil {
+		t.Fatal(err)
+	}
+	pair := base64.StdEncoding.EncodeToString([]byte("123456:" + key))
+	if got := set.String("Authorization: Basic " + pair); strings.Contains(got, pair) {
+		t.Fatalf("пара магазин:ключ не вычищена: %s", got)
+	}
+	// Магазин сменился: новая пара тоже вычищается.
+	res, err = c.SetSetting(ctx, owner, "yookassa.shop_id", "654321")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Pending {
+		if err := c.AnswerConfirm(ctx, res.ConfirmID, owner, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pair2 := base64.StdEncoding.EncodeToString([]byte("654321:" + key))
+	if got := set.String("Basic " + pair2); strings.Contains(got, pair2) {
+		t.Fatalf("новая пара не вычищена: %s", got)
 	}
 }

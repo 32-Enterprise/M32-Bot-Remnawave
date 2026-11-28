@@ -258,6 +258,10 @@ func (c *Core) execute(ctx context.Context, cf Confirm, now time.Time) error {
 			return ErrConfirmGone
 		}
 		c.rememberSecret(value)
+		if p.Key == "yookassa.secret_key" {
+			// ЮKassa шлёт пару «магазин:ключ» в Basic: в журнал она попадает целиком, поэтому пара тоже в фильтре.
+			c.rememberSecret(c.cfg.String("yookassa.shop_id") + ":" + value)
+		}
 		return c.saveSecret(ctx, w, p.Key, value)
 	case "bot_token":
 		token, ok := c.secrets.take(cf.ID, now)
