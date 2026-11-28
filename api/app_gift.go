@@ -1,0 +1,83 @@
+package api
+
+import (
+	"net/http"
+
+	"github.com/bini69-oi/worker/core"
+)
+
+func (a *App) giftRoutes() {
+	a.handle("POST /api/app/gift/buy", a.giftBuy)
+	a.handle("GET /api/app/gifts", a.giftList)
+	a.handle("POST /api/app/gift/claim", a.giftClaim)
+}
+
+// giftBuy покупает подарок с баланса. Ключ повтора обязателен, как у покупки. Не хватает денег: отказ с недостачей,
+// страница ведёт на пополнение на разницу. Код и ссылка показываются один раз: в базе остаётся только хэш.
+func (a *App) giftBuy(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
+	var in BuyRequest
+	if err := Decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	if in.TariffID <= 0 || in.Days <= 0 || in.Days > 3650 {
+		return nil, core.ErrInvalid
+	}
+	o, err := a.Core.BuyGift(r.Context(), au.User.ID, in.TariffID, in.Days, in.Key)
+	if err != nil {
+		return nil, err
+	}
+	if o.Short != nil {
+		return nil, &core.NeedMoney{Price: o.Short.Price, Balance: o.Short.Balance, Missing: o.Short.Missing}
+	}
+	out := GiftBuyResponse{Replayed: o.Replayed, Code: o.Code, ExpiresAt: o.Gift.ExpiresAt}
+	if b := a.botLink(); b != "" && o.Code != "" {
+		out.Link = b + "?start=g_" + o.Code
+	}
+	return out, nil
+}
+
+// giftList отдаёт подарки абонента: что, на сколько, за сколько и в каком состоянии. Кодов здесь нет.
+func (a *App) giftList(_ http.ResponseWriter, r *http.Request, au Auth) (any, error) {
+	list, err := a.Core.MyGifts(r.Context(), au.User.ID)
+	if err != nil {
+		return nil, err
+	}
+	now := a.now()
+	names := map[int64]string{}
+	out := GiftsResponse{Gifts: []GiftView{}}
+	for _, g := range list {
+		name, ok := names[g.TariffID]
+		if !ok {
+			t, err := a.Core.Tariff(r.Context(), g.TariffID)
+			if err == nil {
+				name = t.Name
+			}
+			names[g.TariffID] = name
+		}
+		out.Gifts = append(out.Gifts, GiftView{Tariff: name, Days: g.Days, Price: g.Price, Status: g.Status(now),
+			CreatedAt: g.CreatedAt, ExpiresAt: g.ExpiresAt})
+	}
+	return out, nil
+}
+
+// giftClaim получает подарок. В поле можно вставить и сам код, и ссылку из сообщения. Адрес запроса идёт в предел
+// попыток: перебор кодов упирается в него.
+func (a *App) giftClaim(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
+	var in GiftClaimRequest
+	if err := Decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	if len(in.Code) > 200 {
+		return nil, core.ErrGiftNotFound
+	}
+	ctx := core.WithIP(r.Context(), clientInfo(r).IP)
+	got, err := a.Core.ClaimGift(ctx, au.User.ID, core.GiftCodeFrom(in.Code))
+	if err != nil {
+		return nil, err
+	}
+	sub, err := a.subView(r, got.Sub)
+	if err != nil {
+		return nil, err
+	}
+	return GiftClaimResponse{Sub: *sub, Queued: got.Queued, Tariff: got.TariffName, Days: got.Gift.Days}, nil
+}

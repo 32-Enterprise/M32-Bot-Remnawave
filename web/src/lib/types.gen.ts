@@ -388,6 +388,33 @@ export interface GatewayView {
   title: string;
 }
 
+export interface GiftBuyResponse {
+  code: string;
+  link: string;
+  expires_at: string;
+  replayed: boolean;
+}
+
+export interface GiftClaimResponse {
+  sub: SubView;
+  queued: boolean;
+  tariff: string;
+  days: number;
+}
+
+export interface GiftView {
+  tariff: string;
+  days: number;
+  price: number;
+  status: string;
+  created_at: string;
+  expires_at: string;
+}
+
+export interface GiftsResponse {
+  gifts: GiftView[];
+}
+
 export interface HistoryItem {
   amount: number;
   reason: string;

@@ -1,0 +1,141 @@
+package api
+
+import (
+	"bytes"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/bini69-oi/worker/core"
+)
+
+const fixedGiftCode = "aaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+func giftBody(tr core.Tariff, extra string) string {
+	return `{"tariff_id":` + strconv.FormatInt(tr.ID, 10) + `,"days":30` + extra + `}`
+}
+
+func TestGiftBuyAndList(t *testing.T) {
+	e := newAppEnv(t)
+	tok := e.login(21)
+	tr := e.tariff("Месяц", 25000, 3, 100)
+	e.topup(21, 30000)
+
+	rec := e.as(tok, "POST", "/api/app/gift/buy", giftBody(tr, ""))
+	if rec.Code != 200 {
+		t.Fatalf("покупка подарка: %d %s", rec.Code, rec.Body)
+	}
+	var out GiftBuyResponse
+	decode(t, rec, &out)
+	if len(out.Code) != 26 || out.Link != "https://t.me/worker_bot?start=g_"+out.Code || out.Replayed {
+		t.Fatalf("ответ: %+v", out)
+	}
+	// Код случайный: в эталон он идёт с постоянным значением.
+	golden(t, "gift_buy", bytes.ReplaceAll(rec.Body.Bytes(), []byte(out.Code), []byte(fixedGiftCode)))
+	if u, _ := e.c.UserByTg(t.Context(), 21); u.Balance != 5000 {
+		t.Fatalf("баланс %d", u.Balance)
+	}
+
+	rec = e.as(tok, "GET", "/api/app/gifts", "")
+	if rec.Code != 200 || strings.Contains(rec.Body.String(), out.Code) {
+		t.Fatalf("список подарков: %d %s", rec.Code, rec.Body)
+	}
+	golden(t, "gifts", rec.Body.Bytes())
+}
+
+func TestGiftBuyReplayAndShort(t *testing.T) {
+	e := newAppEnv(t)
+	tok := e.login(21)
+	tr := e.tariff("Месяц", 25000, 3, 100)
+	e.topup(21, 10000)
+	rec := e.as(tok, "POST", "/api/app/gift/buy", giftBody(tr, `,"key":"gift-key-0000000001"`))
+	if rec.Code != 402 {
+		t.Fatalf("не хватает денег: %d %s", rec.Code, rec.Body)
+	}
+	golden(t, "gift_need_money", rec.Body.Bytes())
+	e.topup(21, 20000)
+	first := e.as(tok, "POST", "/api/app/gift/buy", giftBody(tr, `,"key":"gift-key-0000000001"`))
+	again := e.as(tok, "POST", "/api/app/gift/buy", giftBody(tr, `,"key":"gift-key-0000000001"`))
+	var a, b GiftBuyResponse
+	decode(t, first, &a)
+	decode(t, again, &b)
+	if first.Code != 200 || again.Code != 200 || a.Code == "" || !b.Replayed || b.Code != "" || b.Link != "" {
+		t.Fatalf("повтор: %d %+v / %d %+v", first.Code, a, again.Code, b)
+	}
+	if u, _ := e.c.UserByTg(t.Context(), 21); u.Balance != 5000 {
+		t.Fatalf("списано дважды: %d", u.Balance)
+	}
+}
+
+func TestGiftBuyBodyChecks(t *testing.T) {
+	e := newAppEnv(t)
+	tok := e.login(21)
+	for name, body := range map[string]string{
+		"лишнее поле": `{"tariff_id":1,"days":30,"user_id":5}`,
+		"пусто":       `{}`,
+		"минус":       `{"tariff_id":1,"days":-5}`,
+		"без ключа":   `{"tariff_id":1,"days":30,"key":"x"}`,
+	} {
+		if rec := e.as(tok, "POST", "/api/app/gift/buy", body); rec.Code != 400 {
+			t.Errorf("%s: %d", name, rec.Code)
+		}
+	}
+}
+
+func TestGiftClaim(t *testing.T) {
+	e := newAppEnv(t)
+	buyer, friend := e.login(21), e.login(22)
+	tr := e.tariff("Месяц", 25000, 3, 100)
+	e.topup(21, 60000)
+	var out GiftBuyResponse
+	decode(t, e.as(buyer, "POST", "/api/app/gift/buy", giftBody(tr, "")), &out)
+
+	// Ссылку из сообщения можно вставить целиком.
+	rec := e.as(friend, "POST", "/api/app/gift/claim", `{"code":"  `+out.Link+" "+`"}`)
+	if rec.Code != 200 {
+		t.Fatalf("получение: %d %s", rec.Code, rec.Body)
+	}
+	var got GiftClaimResponse
+	decode(t, rec, &got)
+	if got.Tariff != "Месяц" || got.Days != 30 || got.Queued || got.Sub.State != "active" || !got.Sub.ExpiresAt.Equal(t0.Add(30*24*time.Hour)) {
+		t.Fatalf("итог: %+v", got)
+	}
+	golden(t, "gift_claim", rec.Body.Bytes())
+	// Второй раз: отказ, дни не добавлены.
+	var bad ErrorBody
+	rec = e.as(friend, "POST", "/api/app/gift/claim", `{"code":"`+out.Code+`"}`)
+	decode(t, rec, &bad)
+	if rec.Code != 409 || bad.Code != "E5071" {
+		t.Fatalf("второй раз: %d %+v", rec.Code, bad)
+	}
+	golden(t, "gift_claimed_error", rec.Body.Bytes())
+	// Своё: отказ.
+	rec = e.as(buyer, "POST", "/api/app/gift/claim", `{"code":"`+out.Code+`"}`)
+	decode(t, rec, &bad)
+	if rec.Code != 409 || bad.Code != "E5071" { // уже получен, а значит и тут отказ
+		t.Fatalf("после получения: %d %+v", rec.Code, bad)
+	}
+}
+
+func TestGiftClaimOwnAndGarbage(t *testing.T) {
+	e := newAppEnv(t)
+	buyer := e.login(21)
+	tr := e.tariff("Месяц", 25000, 3, 100)
+	e.topup(21, 60000)
+	var out GiftBuyResponse
+	decode(t, e.as(buyer, "POST", "/api/app/gift/buy", giftBody(tr, "")), &out)
+	var bad ErrorBody
+	rec := e.as(buyer, "POST", "/api/app/gift/claim", `{"code":"`+out.Code+`"}`)
+	decode(t, rec, &bad)
+	if rec.Code != 409 || bad.Code != "E5073" {
+		t.Fatalf("свой подарок: %d %+v", rec.Code, bad)
+	}
+	for _, code := range []string{"", "мусор", strings.Repeat("a", 300)} {
+		rec = e.as(buyer, "POST", "/api/app/gift/claim", `{"code":"`+code+`"}`)
+		decode(t, rec, &bad)
+		if rec.Code != 404 && rec.Code != 429 {
+			t.Errorf("код %.10q: %d %+v", code, rec.Code, bad)
+		}
+	}
+}

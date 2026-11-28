@@ -176,3 +176,38 @@ func (c *Core) RefundDueGifts(ctx context.Context) (int, error) {
 	})
 	return n, err
 }
+
+// GiftQuote считает цену подарка для экрана подтверждения: сколько стоит, сколько есть и сколько не хватает.
+// Ничего не списывает. Недостача отмечается для сводки так же, как при покупке подписки.
+func (c *Core) GiftQuote(ctx context.Context, userID, tariffID int64, days int) (Shortfall, error) {
+	if !c.cfg.Bool("gifts.enabled") {
+		return Shortfall{}, ErrGiftOff
+	}
+	var q Shortfall
+	err := c.tx(ctx, func(tx Tx) error {
+		buyer, err := activeUser(tx, userID)
+		if err != nil {
+			return err
+		}
+		t, err := tx.Tariff(tariffID)
+		if err != nil {
+			return err
+		}
+		if !t.Active {
+			return ErrTariffHidden
+		}
+		p, ok := t.period(days)
+		if !ok {
+			return ErrNoPeriod
+		}
+		q = Shortfall{Price: p.Price, Balance: buyer.Balance, Missing: max(p.Price-buyer.Balance, 0)}
+		if q.Missing == 0 {
+			return nil
+		}
+		return noteShort(tx, userID, "g"+itoa(tariffID), days, c.clock.Now())
+	})
+	return q, err
+}
+
+// GiftTTLDays отдаёт, сколько дней живёт новый подарок: для текста «не заберут, деньги вернутся».
+func (c *Core) GiftTTLDays() int { return int(c.giftTTL() / day) }

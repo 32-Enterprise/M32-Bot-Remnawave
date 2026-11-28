@@ -196,7 +196,7 @@ var keyCounter atomic.Int64
 // каждый такой запрос это отдельное действие человека. Тесты повтора задают ключ сами.
 func (e *appEnv) withKey(target, body string) string {
 	needs := false
-	for _, p := range []string{"/api/app/buy", "/api/app/addons/", "/api/app/plan/cancel"} {
+	for _, p := range []string{"/api/app/buy", "/api/app/addons/", "/api/app/plan/cancel", "/api/app/gift/buy"} {
 		needs = needs || strings.HasPrefix(target, p)
 	}
 	if !needs || strings.Contains(body, `"key"`) || !strings.HasPrefix(strings.TrimSpace(body), "{") {

@@ -7,6 +7,8 @@
   import Buy from './Buy.svelte'
   import Connect from './Connect.svelte'
   import Devices from './Devices.svelte'
+  import Gift from './Gift.svelte'
+  import GiftClaim from './GiftClaim.svelte'
   import History from './History.svelte'
   import Home from './Home.svelte'
   import Notice from './Notice.svelte'
@@ -32,6 +34,10 @@
     ['/buy', Buy as unknown as Screen],
     ['/buy/:tariff', Buy as unknown as Screen],
     ['/buy/:tariff/:days', Buy as unknown as Screen],
+    ['/gift/claim', GiftClaim as unknown as Screen],
+    ['/gift', Gift as unknown as Screen],
+    ['/gift/:tariff', Gift as unknown as Screen],
+    ['/gift/:tariff/:days', Gift as unknown as Screen],
   ]
 
   const t = useT()

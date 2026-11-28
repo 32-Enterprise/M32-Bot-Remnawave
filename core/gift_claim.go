@@ -146,3 +146,16 @@ func (c *Core) giftBonus(tx Tx, g Gift, now time.Time) error {
 	}
 	return c.referralBonus(tx, buyer, "ref_gift", g.ID, g.Price, now)
 }
+
+// giftLinkRe находит код в ссылке подарка из сообщения: «…?start=g_<код>».
+var giftLinkRe = regexp.MustCompile(`(?i)g_([a-z2-7]{26})\b`)
+
+// GiftCodeFrom достаёт код подарка из того, что вставил человек: сам код или ссылка из сообщения. Ничего похожего
+// на ссылку нет: отдаёт текст как есть, дальше его отвергнет проверка кода.
+func GiftCodeFrom(text string) string {
+	text = strings.TrimSpace(text)
+	if m := giftLinkRe.FindStringSubmatch(text); m != nil {
+		return m[1]
+	}
+	return text
+}

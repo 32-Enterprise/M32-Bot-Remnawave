@@ -41,6 +41,9 @@ func appTypes() []reflect.Type {
 		reflect.TypeFor[ConnectResponse](),
 		reflect.TypeFor[DevicesResponse](),
 		reflect.TypeFor[TrafficRequest](),
+		reflect.TypeFor[GiftBuyResponse](),
+		reflect.TypeFor[GiftsResponse](),
+		reflect.TypeFor[GiftClaimResponse](),
 	}
 }
 

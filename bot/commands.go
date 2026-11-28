@@ -41,11 +41,13 @@ func (b *Bot) onStart(ctx context.Context, r *req, arg string) error {
 		return b.showPaid(ctx, r, id)
 	case "web":
 		return b.showWebLogin(ctx, r, val)
+	case "g":
+		return b.claimGift(ctx, r, val)
 	}
 	return b.showMenu(ctx, r)
 }
 
-// startArg разбирает параметр /start: ref_<код>, promo_<код>, paid_<число> или web_<nonce>.
+// startArg разбирает параметр /start: ref_<код>, promo_<код>, g_<код подарка>, paid_<число> или web_<nonce>.
 // Это чужой ввод: всё, что не подходит под эти виды, игнорируется.
 func startArg(arg string) (kind, val string) {
 	if arg == "" || len(arg) > maxStartArg {
@@ -59,7 +61,7 @@ func startArg(arg string) (kind, val string) {
 		return "", ""
 	}
 	switch kind {
-	case "ref", "promo":
+	case "ref", "promo", "g":
 		return kind, val
 	case "paid":
 		if n, err := strconv.ParseInt(val, 10, 64); err == nil && n > 0 {

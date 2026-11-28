@@ -42,6 +42,10 @@ func (b *Bot) register() {
 	b.acts["at"] = b.onTrafficPacks
 	b.acts["ad"] = b.onDevice
 	b.acts["wl"] = b.onWebLogin
+	b.acts["gf"] = func(ctx context.Context, r *req, _ Data) error { return b.showGiftTariffs(ctx, r) }
+	b.acts["gt"] = b.onGiftTariff
+	b.acts["gp"] = b.onGiftPeriod
+	b.acts["gok"] = b.onGiftBuy
 	b.inputs[waitPromo] = b.onPromoInput
 	b.inputs[waitAmount] = b.onAmountInput
 }
@@ -70,6 +74,10 @@ func (b *Bot) menu(ctx context.Context, r *req) (Screen, error) {
 		[]Button{b.btn(r, "btn.ref", "ref"), b.btn(r, "btn.promo", "promo")},
 		[]Button{b.btn(r, "btn.support", "help")},
 	)
+	if b.cfg.Bool("gifts.enabled") {
+		last := len(s.Rows) - 1
+		s.Rows[last] = append(s.Rows[last], b.btn(r, "btn.gift", "gf"))
+	}
 	if len(b.tx.Langs()) > 1 {
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.lang", "lang")})
 	}
