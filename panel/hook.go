@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"encoding/hex"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -31,7 +32,7 @@ func WebhookHandler(c *core.Core, secret func() string, log *slog.Logger) http.H
 			return
 		}
 		// Тот же подписанный вебхук второй раз (повтор панели или чужая копия) не обрабатывается, ответ 200.
-		sig := strings.TrimSpace(r.Header.Get(HeaderSignature))
+		sig := replayKey(r.Header.Get(HeaderSignature))
 		if !seen.first(sig, time.Now()) {
 			w.WriteHeader(http.StatusOK)
 			return
@@ -92,4 +93,14 @@ func (r *replays) forget(sig string) {
 	r.mu.Lock()
 	delete(r.seen, sig)
 	r.mu.Unlock()
+}
+
+// replayKey это ключ повтора: раскодированные байты подписи. Та же подпись другим регистром или с пробелами
+// по краям это тот же ключ.
+func replayKey(header string) string {
+	h := strings.TrimSpace(header)
+	if b, err := hex.DecodeString(h); err == nil {
+		return string(b)
+	}
+	return strings.ToLower(h)
 }

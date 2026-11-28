@@ -92,3 +92,24 @@ func TestWebhookReplayIgnored(t *testing.T) {
 		t.Fatalf("другое событие: код %d, задач %d", w.Code, st.Pending(core.KindNotifyAdmin))
 	}
 }
+
+// Та же подпись другим регистром букв это повтор.
+func TestWebhookReplayIgnoresSignatureCase(t *testing.T) {
+	st := coretest.NewStore()
+	c := core.New(core.Deps{Store: st, Clock: coretest.NewClock(time.Now()), Config: coretest.NewConfig(t)})
+	h := panel.WebhookHandler(c, func() string { return hookSecret }, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	body := `{"scope":"node","event":"node.connection_lost","timestamp":"` + time.Now().UTC().Format(time.RFC3339) + `","data":{}}`
+	r1 := signedRequest(body, hookSecret)
+	r2 := signedRequest(body, hookSecret)
+	r2.Header.Set(panel.HeaderSignature, strings.ToUpper(r1.Header.Get(panel.HeaderSignature)))
+	for _, r := range []*http.Request{r1, r2} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusOK {
+			t.Fatalf("код %d", w.Code)
+		}
+	}
+	if n := st.Pending(core.KindNotifyAdmin); n != 1 {
+		t.Fatalf("обработано %d раз", n)
+	}
+}

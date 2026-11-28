@@ -124,7 +124,27 @@ func TestMoneyPromoNeedsGrant(t *testing.T) {
 			moneyID = p.ID
 		}
 	}
-	if _, err := e.c.SetPromoActive(ctx, 50, moneyID, false); !errors.Is(err, core.ErrForbidden) {
+	if _, err := e.c.SetPromoActive(ctx, 50, moneyID, true); !errors.Is(err, core.ErrForbidden) {
+		t.Errorf("включить денежный без grant: %v", err)
+	}
+	if _, err := e.c.SetPromoActive(ctx, 50, moneyID, false); err != nil {
 		t.Errorf("выключить денежный без grant: %v", err)
+	}
+}
+
+// Выключить промокод может помощник с правом promo без grant, включить обратно нельзя.
+func TestHelperCanDisablePromo(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	helperWith(t, e, 50, core.PermPromo)
+	p, err := e.c.SavePromo(ctx, owner, core.Promo{Code: "DAYS0042", Kind: core.PromoDays, Value: 7, MaxUses: 5, Active: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := e.c.SetPromoActive(ctx, 50, p.ID, false); err != nil || got.Active {
+		t.Fatalf("выключение помощником: %+v %v", got, err)
+	}
+	if _, err := e.c.SetPromoActive(ctx, 50, p.ID, true); !errors.Is(err, core.ErrForbidden) {
+		t.Fatalf("включение без grant: %v", err)
 	}
 }
