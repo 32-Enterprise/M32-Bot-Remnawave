@@ -180,8 +180,8 @@ func TestPayStatsFromBotCart(t *testing.T) {
 		t.Fatal(err)
 	}
 	st, _ := c.Stats(ctx, owner, janDay(1), janDay(2))
-	if st.Pay.Now.Failed != 1 { // показ цены подарка ничего не отмечает, только запомненный выбор подписки
-		t.Errorf("неудачных %d, ждали 1", st.Pay.Now.Failed)
+	if st.Pay.Now.Pending != 1 { // показ цены подарка ничего не отмечает, только запомненный выбор подписки
+		t.Errorf("ждущих оплаты %d, ждали 1", st.Pay.Now.Pending)
 	}
 }
 
@@ -301,5 +301,47 @@ func TestRefundKeepsClaimedGift(t *testing.T) {
 	}
 	if claimed != 1 {
 		t.Errorf("полученных подарков %d, ждали 1", claimed)
+	}
+}
+
+// Недостача моложе суток ещё может оплатиться: она ждёт и не считается сорвавшейся, через сутки становится сорвавшейся.
+func TestPayStatsFreshShortIsPending(t *testing.T) {
+	ctx := context.Background()
+	e, c, _ := statsEnv(t)
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
+	if out, err := c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, "short-key-0000000001"); err != nil || out.Short == nil {
+		t.Fatalf("недостача: %+v %v", out, err)
+	}
+	e.clock.Add(time.Hour)
+	st, _ := c.Stats(ctx, owner, janDay(1), janDay(2))
+	if st.Pay.Now.Failed != 0 || st.Pay.Now.Pending != 1 {
+		t.Fatalf("через час: %+v", st.Pay.Now)
+	}
+	e.clock.Add(24 * time.Hour)
+	st, _ = c.Stats(ctx, owner, janDay(1), janDay(2))
+	if st.Pay.Now.Failed != 1 || st.Pay.Now.Pending != 0 {
+		t.Fatalf("через сутки: %+v", st.Pay.Now)
+	}
+}
+
+// Отметки недостач живут 30 дней, потом чистятся вместе с кабинетными.
+func TestShortMarksPruned(t *testing.T) {
+	ctx := context.Background()
+	e, c, _ := statsEnv(t)
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
+	if _, err := c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, "short-key-0000000001"); err != nil {
+		t.Fatal(err)
+	}
+	count := func() int {
+		st, _ := c.Stats(ctx, owner, janDay(1), janDay(2))
+		return st.Pay.Now.Failed + st.Pay.Now.Pending
+	}
+	e.clock.Add(29 * 24 * time.Hour)
+	if _, err := c.CleanCabinet(ctx); err != nil || count() != 1 {
+		t.Fatalf("через 29 дней: %d %v", count(), err)
+	}
+	e.clock.Add(2 * 24 * time.Hour)
+	if _, err := c.CleanCabinet(ctx); err != nil || count() != 0 {
+		t.Fatalf("через 31 день: %d %v", count(), err)
 	}
 }

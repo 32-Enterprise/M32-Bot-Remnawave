@@ -181,6 +181,7 @@ export interface AdminPayPeriod {
   paid: number;
   rate_pct: number | null;
   failed: number;
+  pending: number;
   refunds: number;
   refund_sum: number;
 }

@@ -18,12 +18,19 @@ const points = (n: number | null) => (n === null ? '' : `${n > 0 ? '+' : ''}${n}
 const count = (p: AdminPayPeriod, prev: AdminPayPeriod, pick: (x: AdminPayPeriod) => number) =>
   pick(prev) === 0 && pick(p) === 0 ? '' : `было ${pick(prev)}`
 
+// Сорвавшиеся покупки: с недостачи прошли сутки без оплаты. Свежие недостачи ещё могут оплатить, их показываем отдельно.
+function failedNote(p: AdminPayStats): string {
+  const was = count(p.now, p.prev, (x) => x.failed)
+  const pending = p.now.pending > 0 ? `ещё могут оплатить ${p.now.pending}` : ''
+  return [was, pending].filter(Boolean).join(', ')
+}
+
 // payView это показатели оплат: плитки с пометкой «к прошлому периоду той же длины».
 export function payView(p: AdminPayStats) {
   return [
     { title: 'Оплачено платежей', value: `${p.now.paid} из ${p.now.created}`, note: count(p.now, p.prev, (x) => x.paid) },
     { title: 'Доля оплат', value: pct(p.now.rate_pct), note: points(p.rate_delta) },
-    { title: 'Сорвавшиеся покупки', value: String(p.now.failed), note: count(p.now, p.prev, (x) => x.failed) },
+    { title: 'Сорвавшиеся покупки', value: String(p.now.failed), note: failedNote(p) },
     { title: 'Возвраты', value: p.now.refunds > 0 ? `${p.now.refunds} на ${rub(p.now.refund_sum)}` : '0', note: count(p.now, p.prev, (x) => x.refunds) },
   ]
 }

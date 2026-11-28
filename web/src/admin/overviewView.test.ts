@@ -57,6 +57,13 @@ describe('показатели оплат на эталоне API', () => {
     expect(v[1]).toMatchObject({ value: '-', note: '' })
   })
 
+  it('свежие недостачи показаны отдельно от сорвавшихся', () => {
+    const v = payView({ ...s.pay, now: { ...s.pay.now, failed: 2, pending: 3 } })
+    expect(v[2]).toMatchObject({ value: '2' })
+    expect(v[2]?.note).toContain('ещё могут оплатить 3')
+    expect(payView({ ...s.pay, now: { ...s.pay.now, pending: 0 } })[2]?.note).not.toContain('могут оплатить')
+  })
+
   it('возвраты с суммой', () => {
     const v = payView({ ...s.pay, now: { ...s.pay.now, refunds: 2, refund_sum: 30000 } })
     expect(v[3]?.value.replace(/\s/g, ' ')).toBe('2 на 300,00 ₽')

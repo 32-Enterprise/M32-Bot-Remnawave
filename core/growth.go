@@ -15,8 +15,8 @@ type GrowthStore interface {
 	CampaignByID(ctx context.Context, id int64) (Campaign, error)
 	// CampaignCounts считает цифры кампании за период запросом по таблицам, отдельных счётчиков нет.
 	CampaignCounts(ctx context.Context, q CampaignQuery) (CampaignCounts, error)
-	// PayFunnel считает показатели оплат за период [from, to).
-	PayFunnel(ctx context.Context, from, to time.Time) (PayFunnel, error)
+	// PayFunnel считает показатели оплат за период [from, to) на момент now: недостача моложе суток ещё не неудача.
+	PayFunnel(ctx context.Context, from, to, now time.Time) (PayFunnel, error)
 }
 
 // GrowthTx это записи подарков и кампаний внутри транзакции.

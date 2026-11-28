@@ -331,15 +331,15 @@ func TestGiftShortMarkedOnlyOnAttempt(t *testing.T) {
 	}
 	from := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	st, _ := e.c.Stats(ctx, owner, from, from.AddDate(0, 0, 1))
-	if st.Pay.Now.Failed != 0 {
-		t.Fatalf("после показа цены: %d", st.Pay.Now.Failed)
+	if st.Pay.Now.Failed+st.Pay.Now.Pending != 0 {
+		t.Fatalf("после показа цены: %+v", st.Pay.Now)
 	}
 	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey); err != nil {
 		t.Fatal(err)
 	}
 	st, _ = e.c.Stats(ctx, owner, from, from.AddDate(0, 0, 1))
-	if st.Pay.Now.Failed != 1 {
-		t.Fatalf("после попытки: %d", st.Pay.Now.Failed)
+	if st.Pay.Now.Pending != 1 || st.Pay.Now.Failed != 0 {
+		t.Fatalf("после попытки: ждут %d, сорвалось %d", st.Pay.Now.Pending, st.Pay.Now.Failed)
 	}
 }
 

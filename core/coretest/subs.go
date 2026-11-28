@@ -192,7 +192,7 @@ func (t *tx) AddNotice(userID int64, kind, ref string, at time.Time) (bool, erro
 	}
 	t.st.notices[key] = true
 	if kind == "buy_short" {
-		t.st.grow.shorts = append(t.st.grow.shorts, shortRow{user: userID, at: at})
+		t.st.grow.shorts = append(t.st.grow.shorts, shortRow{user: userID, at: at, key: key})
 	}
 	return true, nil
 }

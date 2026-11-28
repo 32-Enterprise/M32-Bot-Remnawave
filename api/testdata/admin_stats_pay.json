@@ -72,6 +72,7 @@
       "paid": 4,
       "rate_pct": 80,
       "failed": 0,
+      "pending": 0,
       "refunds": 0,
       "refund_sum": 0
     },
@@ -80,6 +81,7 @@
       "paid": 7,
       "rate_pct": 70,
       "failed": 0,
+      "pending": 0,
       "refunds": 0,
       "refund_sum": 0
     },

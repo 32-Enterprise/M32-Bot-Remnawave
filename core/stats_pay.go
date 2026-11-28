@@ -42,11 +42,12 @@ func (c *Core) payPeriods(ctx context.Context, from, to time.Time) (PaySummary, 
 	} else {
 		prevFrom = from.Add(-to.Sub(from))
 	}
-	cur, err := c.store.PayFunnel(ctx, from, to)
+	now := c.clock.Now()
+	cur, err := c.store.PayFunnel(ctx, from, to, now)
 	if err != nil {
 		return PaySummary{}, err
 	}
-	prev, err := c.store.PayFunnel(ctx, prevFrom, from)
+	prev, err := c.store.PayFunnel(ctx, prevFrom, from, now)
 	if err != nil {
 		return PaySummary{}, err
 	}
@@ -71,5 +72,5 @@ func (p PaySummary) summaryVars() map[string]string {
 		}
 	}
 	return map[string]string{"paid": strconv.Itoa(p.Now.Paid), "created": strconv.Itoa(p.Now.Created), "rate": rate,
-		"rate_delta": delta, "failed": strconv.Itoa(p.Now.Failed), "refunds": strconv.Itoa(p.Now.Refunds)}
+		"rate_delta": delta, "failed": strconv.Itoa(p.Now.Failed), "pending": strconv.Itoa(p.Now.Pending), "refunds": strconv.Itoa(p.Now.Refunds)}
 }

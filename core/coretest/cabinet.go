@@ -107,6 +107,8 @@ func (t *tx) SaveUserLogin(l core.UserLogin) error {
 }
 
 func (t *tx) PruneCabinet(before time.Time) error {
+	// Отметки недостач для сводки хранятся 30 дней: before это «сейчас минус сутки».
+	t.pruneShorts(before.Add(-29 * 24 * time.Hour))
 	for k, s := range t.st.cab.sessions {
 		if s.ExpiresAt.Before(before) || (!s.ClosedAt.IsZero() && s.ClosedAt.Before(before)) {
 			delete(t.st.cab.sessions, k)

@@ -28,6 +28,7 @@
       "paid": 1,
       "rate_pct": 100,
       "failed": 0,
+      "pending": 0,
       "refunds": 0,
       "refund_sum": 0
     },
@@ -36,6 +37,7 @@
       "paid": 0,
       "rate_pct": null,
       "failed": 0,
+      "pending": 0,
       "refunds": 0,
       "refund_sum": 0
     },

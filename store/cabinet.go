@@ -113,7 +113,11 @@ func (t *coreTx) PruneCabinet(before time.Time) error {
 		return err
 	}
 	// Отметки ключей повтора покупок нужны на время, пока страница может повторить запрос.
-	_, err := t.q.ExecContext(t.ctx, `DELETE FROM notices WHERE kind LIKE 'req\_%' ESCAPE '\' AND sent_at < ?`, before.Unix())
+	if _, err := t.q.ExecContext(t.ctx, `DELETE FROM notices WHERE kind LIKE 'req\_%' ESCAPE '\' AND sent_at < ?`, before.Unix()); err != nil {
+		return err
+	}
+	// Отметки недостач для сводки хранятся 30 дней: before это «сейчас минус сутки», поэтому отступаем ещё на 29.
+	_, err := t.q.ExecContext(t.ctx, `DELETE FROM notices WHERE kind = 'buy_short' AND sent_at < ?`, before.Add(-29*24*time.Hour).Unix())
 	return err
 }
 

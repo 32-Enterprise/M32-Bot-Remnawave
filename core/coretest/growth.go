@@ -23,6 +23,7 @@ type growState struct {
 type shortRow struct {
 	user int64
 	at   time.Time
+	key  string // ключ отметки в notices
 }
 
 func (g growState) clone() growState {
@@ -257,7 +258,7 @@ func (s *Store) CampaignCounts(_ context.Context, q core.CampaignQuery) (core.Ca
 	return d, nil
 }
 
-func (s *Store) PayFunnel(_ context.Context, from, to time.Time) (core.PayFunnel, error) {
+func (s *Store) PayFunnel(_ context.Context, from, to, now time.Time) (core.PayFunnel, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var d core.PayFunnel
@@ -285,9 +286,26 @@ func (s *Store) PayFunnel(_ context.Context, from, to time.Time) (core.PayFunnel
 				paid = true
 			}
 		}
-		if !paid {
+		switch {
+		case paid:
+		case !sh.at.After(now.Add(-24 * time.Hour)):
 			d.Failed++
+		default:
+			d.Pending++
 		}
 	}
 	return d, nil
+}
+
+// pruneShorts удаляет отметки недостач старше before вместе с ключами в notices.
+func (t *tx) pruneShorts(before time.Time) {
+	keep := t.st.grow.shorts[:0:0]
+	for _, sh := range t.st.grow.shorts {
+		if sh.at.Before(before) {
+			delete(t.st.notices, sh.key)
+			continue
+		}
+		keep = append(keep, sh)
+	}
+	t.st.grow.shorts = keep
 }

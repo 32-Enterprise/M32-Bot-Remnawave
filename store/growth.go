@@ -216,11 +216,13 @@ func (s *CoreStore) CampaignCounts(ctx context.Context, q core.CampaignQuery) (c
 	return d, nil
 }
 
-// PayFunnel считает показатели оплат. Неудачная покупка это недостача, после которой за сутки не пришла оплата:
-// отметка «buy_short» ставится ядром при недостаче.
-func (s *CoreStore) PayFunnel(ctx context.Context, from, to time.Time) (core.PayFunnel, error) {
+// PayFunnel считает показатели оплат на момент now. Неудачная покупка это недостача, после которой за сутки не пришла
+// оплата. Пока с недостачи не прошли сутки, она «ещё может оплатить», а не неудача. Отметка «buy_short» ставится ядром.
+func (s *CoreStore) PayFunnel(ctx context.Context, from, to, now time.Time) (core.PayFunnel, error) {
 	var d core.PayFunnel
-	f, t := from.Unix(), to.Unix()
+	f, t, n := from.Unix(), to.Unix(), now.Unix()
+	const unpaid = `AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.user_id = n.user_id AND p.status IN ('paid', 'refunded')
+			AND p.paid_at >= n.sent_at AND p.paid_at < n.sent_at + 86400)`
 	for _, c := range []struct {
 		dst   []any
 		query string
@@ -230,10 +232,11 @@ func (s *CoreStore) PayFunnel(ctx context.Context, from, to time.Time) (core.Pay
 		{[]any{&d.Refunds, &d.RefundSum}, `SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM payments WHERE status = 'refunded'
 			AND COALESCE(refunded_at, paid_at) >= ?1 AND COALESCE(refunded_at, paid_at) < ?2`},
 		{[]any{&d.Failed}, `SELECT COUNT(*) FROM notices n WHERE n.kind = 'buy_short' AND n.sent_at >= ?1 AND n.sent_at < ?2
-			AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.user_id = n.user_id AND p.status IN ('paid', 'refunded')
-			AND p.paid_at >= n.sent_at AND p.paid_at < n.sent_at + 86400)`},
+			AND n.sent_at <= ?3 - 86400 ` + unpaid},
+		{[]any{&d.Pending}, `SELECT COUNT(*) FROM notices n WHERE n.kind = 'buy_short' AND n.sent_at >= ?1 AND n.sent_at < ?2
+			AND n.sent_at > ?3 - 86400 ` + unpaid},
 	} {
-		if err := s.db.R.QueryRowContext(ctx, c.query, f, t).Scan(c.dst...); err != nil {
+		if err := s.db.R.QueryRowContext(ctx, c.query, f, t, n).Scan(c.dst...); err != nil {
 			return d, err
 		}
 	}

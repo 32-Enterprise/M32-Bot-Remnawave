@@ -271,13 +271,18 @@ func TestPayFunnel(t *testing.T) {
 		return nil
 	})
 	from := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	d, err := s.PayFunnel(context.Background(), from, from.AddDate(0, 0, 1))
+	d, err := s.PayFunnel(context.Background(), from, from.AddDate(0, 0, 1), tNow.Add(48*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := core.PayFunnel{Created: 3, Paid: 2, Failed: 1, Refunds: 1, RefundSum: 10000}
 	if d != want {
 		t.Errorf("показатели %+v, ждали %+v", d, want)
+	}
+	// Через 12 часов после полудня недостача в 23:00 ещё моложе суток: она ждёт оплаты, а не сорвалась.
+	d, err = s.PayFunnel(context.Background(), from, from.AddDate(0, 0, 1), tNow.Add(12*time.Hour))
+	if err != nil || d.Failed != 0 || d.Pending != 1 {
+		t.Errorf("свежая недостача: %+v %v", d, err)
 	}
 }
 
@@ -333,6 +338,34 @@ func TestPruneLimits(t *testing.T) {
 		for k, want := range map[string]bool{"gift:5": false, "gift:ip:1.2.3.4": false, "gift:6": true, "promo:5": true, "giftX5": true} {
 			if n, _, _ := tx.Limit(k); (n > 0) != want {
 				t.Errorf("%s: есть=%v, ждали %v", k, n > 0, want)
+			}
+		}
+		return nil
+	})
+}
+
+func TestShortMarksPruned(t *testing.T) {
+	s, uid := newCoreStore(t)
+	day := 24 * time.Hour
+	tx(t, s, func(tx core.Tx) error {
+		for ref, at := range map[string]time.Time{"old": tNow.Add(-31 * day), "recent": tNow.Add(-20 * day)} {
+			if _, err := tx.AddNotice(uid, "buy_short", ref, at); err != nil {
+				return err
+			}
+		}
+		// Чужие отметки той же давности остаются.
+		if _, err := tx.AddNotice(uid, "remind", "x", tNow.Add(-40*day)); err != nil {
+			return err
+		}
+		return tx.PruneCabinet(tNow.Add(-day))
+	})
+	tx(t, s, func(tx core.Tx) error {
+		for _, c := range []struct {
+			kind, ref string
+			want      bool
+		}{{"buy_short", "old", false}, {"buy_short", "recent", true}, {"remind", "x", true}} {
+			if got, _ := tx.HasNotice(uid, c.kind, c.ref); got != c.want {
+				t.Errorf("%s %s: есть=%v, ждали %v", c.kind, c.ref, got, c.want)
 			}
 		}
 		return nil

@@ -44,6 +44,7 @@ type AdminPayPeriod struct {
 	Paid      int   `json:"paid"`
 	RatePct   *int  `json:"rate_pct"`
 	Failed    int   `json:"failed"`
+	Pending   int   `json:"pending"` // недостач моложе суток: абонент ещё может оплатить
 	Refunds   int   `json:"refunds"`
 	RefundSum int64 `json:"refund_sum"` // копейки
 }
@@ -58,7 +59,7 @@ type AdminPayStats struct {
 }
 
 func payPeriod(p core.PayStats) AdminPayPeriod {
-	out := AdminPayPeriod{Created: p.Created, Paid: p.Paid, Failed: p.Failed, Refunds: p.Refunds, RefundSum: p.RefundSum}
+	out := AdminPayPeriod{Created: p.Created, Paid: p.Paid, Failed: p.Failed, Pending: p.Pending, Refunds: p.Refunds, RefundSum: p.RefundSum}
 	if p.HasRate {
 		out.RatePct = &p.RatePct
 	}
