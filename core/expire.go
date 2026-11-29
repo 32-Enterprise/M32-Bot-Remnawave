@@ -149,7 +149,7 @@ func (c *Core) RemindDue(ctx context.Context) (int, error) {
 			if !fresh {
 				continue
 			}
-			task := NotifyTask{UserID: s.UserID, Key: "notify.remind", Vars: map[string]string{"days": strconv.Itoa(mark)}}
+			task := NotifyTask{UserID: s.UserID, Key: "notify.remind", Vars: map[string]string{"days": strconv.Itoa(mark), "until": s.ExpiresAt.Format("02.01.2006")}}
 			if err := enqueueNotify(tx, task, now); err != nil {
 				return err
 			}

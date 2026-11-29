@@ -37,6 +37,8 @@ export function endpoints(api: Api) {
     emailVerify: (email: string, code: string) => api.post<Record<string, never>>('/email/verify', { email, code }),
     linkEmailStart: (email: string) => api.post<Record<string, never>>('/link/email/start', { email }),
     linkEmailVerify: (email: string, code: string) => api.post<Record<string, never>>('/link/email/verify', { email, code }),
+    notifyMail: (on: boolean) => api.post<Record<string, never>>('/notify/mail', { on }),
+    mailSubscription: (on: boolean) => api.post<Record<string, never>>('/mail/subscription', { on }),
     linkTg: () => api.post<LinkTgResponse>('/link/tg', {}),
     logout: () => api.post<Record<string, never>>('/logout'),
     logoutAll: () => api.post<Record<string, never>>('/logout-all'),

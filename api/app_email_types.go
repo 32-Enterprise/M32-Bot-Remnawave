@@ -29,3 +29,8 @@ type LinkTgResponse struct {
 	Link      string    `json:"link"`
 	ExpiresAt time.Time `json:"expires_at"`
 }
+
+// OnRequest включает или выключает настройку абонента. Поле on обязательно.
+type OnRequest struct {
+	On *bool `json:"on"`
+}

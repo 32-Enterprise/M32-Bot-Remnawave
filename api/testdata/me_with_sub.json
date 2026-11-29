@@ -39,5 +39,7 @@
   "bot_link": "https://t.me/worker_bot",
   "email": "",
   "has_telegram": true,
-  "email_on": false
+  "email_on": false,
+  "notify_mail": false,
+  "mail_off": false
 }

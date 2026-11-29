@@ -25,6 +25,11 @@ const dict = {
   'app.email_sent': 'Код отправлен на {email}.',
   'app.email_code_label': 'Код из письма',
   'app.email_other': 'Другая почта',
+  'app.link_mail_title': 'Письма',
+  'app.link_mail_copy': 'Дублировать на почту',
+  'app.link_mail_off': 'Вы отписаны от напоминаний.',
+  'app.link_mail_on': 'Вернуть напоминания',
+  'app.link_mail_unsub': 'Отписаться от напоминаний',
 }
 
 let stop: (() => void) | undefined
@@ -109,6 +114,48 @@ describe('Link: вход и аккаунт', () => {
     const { root } = await show({ ...tgUser(), email: 'a@b.cc' }, {})
     expect(root.textContent).toContain('Привязана: a@b.cc')
     expect(root.textContent).toContain('Telegram привязан')
-    expect([...root.querySelectorAll('button')].filter((b) => b.textContent?.trim())).toHaveLength(0)
+    expect([...root.querySelectorAll('button')].filter((b) => /Привязать/.test(b.textContent ?? ''))).toHaveLength(0)
   })
 })
+
+describe('Link: письма', () => {
+  const withMail = () => ({ ...golden<MeResponse>('me_with_sub'), email: 'a@b.cc', has_telegram: true, email_on: true, notify_mail: false, mail_off: false })
+
+  it('абонент с Telegram включает дублирование на почту', async () => {
+    const notifyMail = vi.fn(async () => ({}))
+    const { root, loader } = await show(withMail(), { notifyMail })
+    const refresh = vi.spyOn(loader, 'refresh')
+    const box = root.querySelector('input[type=checkbox]') as HTMLInputElement
+    box.checked = true
+    box.dispatchEvent(new Event('change', { bubbles: true }))
+    await new Promise((res) => setTimeout(res, 0))
+    expect(notifyMail).toHaveBeenCalledWith(true)
+    expect(refresh).toHaveBeenCalled()
+  })
+
+  it('почтовый аккаунт без Telegram: выбора канала нет, отписка есть', async () => {
+    const { root } = await show(golden<MeResponse>('me_email_only'), {})
+    expect(root.querySelector('input[type=checkbox]')).toBeNull()
+    expect(root.textContent).toContain('Отписаться от напоминаний')
+  })
+
+  it('отписка и возврат напоминаний', async () => {
+    const mailSubscription = vi.fn(async () => ({}))
+    const { root } = await show(withMail(), { mailSubscription })
+    click(root, 'Отписаться от напоминаний')
+    await new Promise((res) => setTimeout(res, 0))
+    expect(mailSubscription).toHaveBeenCalledWith(false)
+    const off = await show({ ...withMail(), mail_off: true }, { mailSubscription })
+    expect(off.root.textContent).toContain('Вы отписаны')
+    click(off.root, 'Вернуть напоминания')
+    await new Promise((res) => setTimeout(res, 0))
+    expect(mailSubscription).toHaveBeenCalledWith(true)
+  })
+})
+
+function click(root: HTMLElement, text: string) {
+  const b = [...root.querySelectorAll('button')].find((x) => x.textContent?.trim() === text)
+  expect(b, `нет кнопки «${text}»`).toBeDefined()
+  b?.click()
+  flushSync()
+}

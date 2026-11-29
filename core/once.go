@@ -106,6 +106,9 @@ func (c *Core) BuyOrRemember(ctx context.Context, userID, tariffID int64, days i
 			return err
 		}
 		out.Sub, out.Queued = sub, sub.NextTariffID != 0
+		if err := buyReceipt(tx, userID, days, sub, now); err != nil {
+			return err
+		}
 		return claim(tx, userID, "buy", key, now)
 	})
 	return c.replayed(ctx, userID, out, err)

@@ -56,6 +56,18 @@
     })
 
   const checkTg = () => run(() => me.refresh())
+
+  const setNotifyMail = (on: boolean) =>
+    run(async () => {
+      await ep.notifyMail(on)
+      await me.refresh()
+    })
+
+  const setSubscription = (on: boolean) =>
+    run(async () => {
+      await ep.mailSubscription(on)
+      await me.refresh()
+    })
 </script>
 
 <Screen title={$t('app.link_title')}>
@@ -103,6 +115,24 @@
       {/if}
     </section>
 
+    {#if m.email}
+      <section class="card stack">
+        <h2>{$t('app.link_mail_title')}</h2>
+        {#if m.has_telegram}
+          <label class="check">
+            <input type="checkbox" checked={m.notify_mail} disabled={busy} onchange={(e) => setNotifyMail(e.currentTarget.checked)} />
+            <span>{$t('app.link_mail_copy')}</span>
+          </label>
+        {/if}
+        {#if m.mail_off}
+          <p class="hint">{$t('app.link_mail_off')}</p>
+          <button class="btn soft wide" type="button" disabled={busy} onclick={() => setSubscription(true)}>{$t('app.link_mail_on')}</button>
+        {:else}
+          <button class="btn quiet wide" type="button" disabled={busy} onclick={() => setSubscription(false)}>{$t('app.link_mail_unsub')}</button>
+        {/if}
+      </section>
+    {/if}
+
     {#if failure}<p class="error" role="alert">{failure}</p>{/if}
   {/if}
 </Screen>
@@ -111,6 +141,11 @@
   h2 {
     margin: 0;
     font-size: 16px;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
   .code {
     font: 700 28px/1 var(--mono);

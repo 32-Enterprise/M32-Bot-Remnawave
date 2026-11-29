@@ -111,3 +111,36 @@ func TestLinkTelegramOverHTTP(t *testing.T) {
 		t.Fatalf("повторная ссылка: %d %s", rec.Code, rec.Body)
 	}
 }
+
+func TestMailPreferencesOverHTTP(t *testing.T) {
+	e := newAppEnv(t)
+	emailOn(t, e)
+	cookie := emailSession(t, e, "mail@example.com")
+	post := func(path, body string) int {
+		return e.req("POST", path, body, "Cookie", cookie, "X-Worker", "1").Code
+	}
+	var me MeResponse
+	get := func() MeResponse {
+		decode(t, e.req("GET", "/api/app/me", "", "Cookie", cookie), &me)
+		return me
+	}
+	if post("/api/app/mail/subscription", `{"on":false}`) != 200 || !get().MailOff {
+		t.Fatalf("отписка не записана: %+v", me)
+	}
+	if post("/api/app/mail/subscription", `{"on":true}`) != 200 || get().MailOff {
+		t.Fatalf("возврат не записан: %+v", me)
+	}
+	if post("/api/app/notify/mail", `{"on":true}`) != 200 || !get().NotifyMail {
+		t.Fatalf("выбор писем не записан: %+v", me)
+	}
+	for _, body := range []string{`{}`, `{"on":"yes"}`, `{"on":null}`} {
+		if c := post("/api/app/notify/mail", body); c != 400 {
+			t.Errorf("тело %s принято: %d", body, c)
+		}
+	}
+	// Без почты письма включить нельзя.
+	tok := e.login(902)
+	if rec := e.as(tok, "POST", "/api/app/notify/mail", `{"on":true}`); rec.Code != 400 {
+		t.Fatalf("письма без почты: %d %s", rec.Code, rec.Body)
+	}
+}

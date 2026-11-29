@@ -22,7 +22,11 @@ func (c *Core) Buy(ctx context.Context, userID, tariffID int64, days int) (Subsc
 	var out Subscription
 	err := c.tx(ctx, func(tx Tx) error {
 		var err error
-		if out, err = c.buyTx(tx, userID, tariffID, days, c.clock.Now()); err != nil {
+		now := c.clock.Now()
+		if out, err = c.buyTx(tx, userID, tariffID, days, now); err != nil {
+			return err
+		}
+		if err := buyReceipt(tx, userID, days, out, now); err != nil {
 			return err
 		}
 		// Купил сам: запомненная корзина больше не нужна, иначе следующее пополнение купило бы ещё раз.

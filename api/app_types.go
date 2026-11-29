@@ -68,6 +68,9 @@ type MeResponse struct {
 	Email       string `json:"email"`
 	HasTelegram bool   `json:"has_telegram"`
 	EmailOn     bool   `json:"email_on"`
+	// NotifyMail: абонент с Telegram получает уведомления ещё и на почту. MailOff: отписан от напоминаний и новостей.
+	NotifyMail bool `json:"notify_mail"`
+	MailOff    bool `json:"mail_off"`
 	// Legal есть, только если заданы ссылки на оферту или политику.
 	Legal *LegalView `json:"legal,omitempty"`
 }

@@ -11,6 +11,8 @@ func (a *App) linkRoutes() {
 	a.handle("POST /api/app/link/email/start", a.linkEmailStart)
 	a.handle("POST /api/app/link/email/verify", a.linkEmailVerify)
 	a.handle("POST /api/app/link/tg", a.linkTg)
+	a.handle("POST /api/app/notify/mail", a.notifyMail)
+	a.handle("POST /api/app/mail/subscription", a.mailSubscription)
 }
 
 // linkEmailStart отправляет код на новую почту аккаунта.
@@ -53,4 +55,34 @@ func (a *App) linkTg(w http.ResponseWriter, r *http.Request, au Auth) (any, erro
 		return nil, err
 	}
 	return LinkTgResponse{Link: bot + "?start=link_" + st.Nonce, ExpiresAt: st.ExpiresAt}, nil
+}
+
+// notifyMail включает и выключает уведомления на почту для абонента с Telegram.
+func (a *App) notifyMail(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
+	var in OnRequest
+	if err := Decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	if in.On == nil {
+		return nil, core.ErrInvalid
+	}
+	if err := a.Core.SetNotifyMail(r.Context(), au.User.ID, *in.On); err != nil {
+		return nil, err
+	}
+	return struct{}{}, nil
+}
+
+// mailSubscription возвращает напоминания и новости на почту или отписывает от них. Служебные письма идут всегда.
+func (a *App) mailSubscription(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
+	var in OnRequest
+	if err := Decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	if in.On == nil {
+		return nil, core.ErrInvalid
+	}
+	if err := a.Core.SetMailSubscription(r.Context(), au.User.ID, *in.On); err != nil {
+		return nil, err
+	}
+	return struct{}{}, nil
 }

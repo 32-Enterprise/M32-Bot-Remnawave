@@ -59,6 +59,10 @@ type LinkTx interface {
 	TgLink(id int64) (TgLink, error)
 	TgLinkByNonce(hash []byte) (TgLink, error)
 	SaveTgLink(l TgLink) error
+	// SetNotifyMail записывает выбор «слать уведомления ещё и на почту».
+	SetNotifyMail(userID int64, on bool) error
+	// SetMailOff записывает отписку от писем кроме служебных (и возврат в рассылку).
+	SetMailOff(userID int64, off bool) error
 }
 
 // autopayConsent это признак «у аккаунта есть согласие на автоплатёж». Его реализует хранилище, когда в нём

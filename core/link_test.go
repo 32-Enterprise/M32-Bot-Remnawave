@@ -37,16 +37,24 @@ func e164(tg int64, email string) string { return i64s(tg) + email }
 // linkCode запрашивает код привязки почты из кабинета аккаунта uid и достаёт его из письма.
 func (e *emailEnv) linkCode(t *testing.T, uid int64, email string) string {
 	t.Helper()
-	before := len(e.mail.Messages())
+	count := func() (n int, last core.MailMessage) {
+		for _, m := range e.mail.Messages() {
+			if m.Key == "mail.link_code" {
+				n, last = n+1, m
+			}
+		}
+		return
+	}
+	before, _ := count()
 	if err := e.c.LinkEmailStart(context.Background(), uid, email, web); err != nil {
 		t.Fatalf("запрос кода привязки: %v", err)
 	}
 	e.process(t)
-	msgs := e.mail.Messages()
-	if len(msgs) != before+1 || msgs[len(msgs)-1].Key != "mail.link_code" {
-		t.Fatalf("письмо с кодом привязки не пришло: %+v", msgs)
+	n, last := count()
+	if n != before+1 {
+		t.Fatalf("письмо с кодом привязки не пришло: %+v", e.mail.Messages())
 	}
-	return msgs[len(msgs)-1].Vars["code"]
+	return last.Vars["code"]
 }
 
 func (e *emailEnv) userByID(t *testing.T, id int64) (core.User, error) {

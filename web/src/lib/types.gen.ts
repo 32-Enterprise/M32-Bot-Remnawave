@@ -543,6 +543,8 @@ export interface MeResponse {
   email: string;
   has_telegram: boolean;
   email_on: boolean;
+  notify_mail: boolean;
+  mail_off: boolean;
   legal?: LegalView | null;
 }
 

@@ -24,5 +24,7 @@
   "bot_link": "https://t.me/worker_bot",
   "email": "mail@example.com",
   "has_telegram": false,
-  "email_on": true
+  "email_on": true,
+  "notify_mail": false,
+  "mail_off": false
 }

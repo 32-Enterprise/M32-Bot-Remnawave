@@ -25,6 +25,8 @@
   "email": "",
   "has_telegram": true,
   "email_on": false,
+  "notify_mail": false,
+  "mail_off": false,
   "legal": {
     "offer_url": "https://example.com/offer",
     "privacy_url": "https://example.com/privacy",
