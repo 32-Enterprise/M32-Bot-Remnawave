@@ -1,46 +1,252 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="560" viewBox="0 0 760 560">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#062a18"/>
-      <stop offset="1" stop-color="#03130b"/>
-    </linearGradient>
-  </defs>
-  <rect width="760" height="560" rx="28" fill="url(#bg)"/>
-
-  <g font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
-    <!-- шапка чата -->
-    <circle cx="66" cy="54" r="24" fill="#16a34a"/>
-    <text x="66" y="62" text-anchor="middle" font-size="20" font-weight="800" fill="#f0fdf4">M</text>
-    <text x="104" y="50" font-size="20" font-weight="700" fill="#f0fdf4">M32</text>
-    <text x="104" y="74" font-size="15" fill="#86efac">бот</text>
-    <line x1="32" y1="100" x2="728" y2="100" stroke="#14532d"/>
-
-    <!-- сообщение-экран -->
-    <rect x="40" y="124" width="680" height="150" rx="18" fill="#0d3a22" stroke="#166534"/>
-    <text x="68" y="166" font-size="22" font-weight="700" fill="#f0fdf4">Главное меню</text>
-    <text x="68" y="204" font-size="18" fill="#d1fae5">Подписка до 31.01, осталось 30 дн.</text>
-    <text x="68" y="238" font-size="18" fill="#d1fae5">Баланс: <tspan font-weight="700" fill="#a3e635">250 ₽</tspan></text>
-
-    <!-- кнопки -->
-    <g font-size="17" font-weight="600" fill="#ecfccb" text-anchor="middle">
-      <rect x="40" y="290" width="336" height="48" rx="12" fill="#15803d"/>
-      <text x="208" y="320">Моя подписка</text>
-      <rect x="384" y="290" width="336" height="48" rx="12" fill="#16a34a"/>
-      <text x="552" y="320">Подключить</text>
-
-      <rect x="40" y="346" width="336" height="48" rx="12" fill="#14532d"/>
-      <text x="208" y="376">Купить или продлить</text>
-      <rect x="384" y="346" width="336" height="48" rx="12" fill="#14532d"/>
-      <text x="552" y="376">Баланс</text>
-
-      <rect x="40" y="402" width="336" height="48" rx="12" fill="#14532d"/>
-      <text x="208" y="432">Пригласить друга</text>
-      <rect x="384" y="402" width="336" height="48" rx="12" fill="#14532d"/>
-      <text x="552" y="432">Промокод</text>
-
-      <rect x="40" y="458" width="680" height="48" rx="12" fill="#14532d"/>
-      <text x="380" y="488">Поддержка</text>
-    </g>
-    <text x="380" y="538" text-anchor="middle" font-size="14" fill="#4ade80" fill-opacity="0.7">одно сообщение, которое правится при каждом переходе</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="880" viewBox="0 0 440 880" role="img" aria-label="Главное меню бота M32 в Telegram">
+<rect width="440" height="880" fill="none"/>
+<g transform="translate(20,20) scale(1)" font-family="-apple-system, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<rect x="0" y="0" width="400" height="840" rx="58" fill="#0b0d10" stroke="#2a2f36" stroke-width="2"/>
+<clipPath id="scrm"><rect x="12" y="12" width="376" height="816" rx="47"/></clipPath>
+<g clip-path="url(#scrm)">
+<rect x="12" y="12" width="376" height="816" fill="#0e1621"/>
+<circle cx="30" cy="130" r="1.4" fill="#16212d"/>
+<circle cx="74" cy="130" r="1.4" fill="#16212d"/>
+<circle cx="118" cy="130" r="1.4" fill="#16212d"/>
+<circle cx="162" cy="130" r="1.4" fill="#16212d"/>
+<circle cx="206" cy="130" r="1.4" fill="#16212d"/>
+<circle cx="250" cy="130" r="1.4" fill="#16212d"/>
+<circle cx="294" cy="130" r="1.4" fill="#16212d"/>
+<circle cx="338" cy="130" r="1.4" fill="#16212d"/>
+<circle cx="382" cy="130" r="1.4" fill="#16212d"/>
+<circle cx="52" cy="164" r="1.4" fill="#16212d"/>
+<circle cx="96" cy="164" r="1.4" fill="#16212d"/>
+<circle cx="140" cy="164" r="1.4" fill="#16212d"/>
+<circle cx="184" cy="164" r="1.4" fill="#16212d"/>
+<circle cx="228" cy="164" r="1.4" fill="#16212d"/>
+<circle cx="272" cy="164" r="1.4" fill="#16212d"/>
+<circle cx="316" cy="164" r="1.4" fill="#16212d"/>
+<circle cx="360" cy="164" r="1.4" fill="#16212d"/>
+<circle cx="404" cy="164" r="1.4" fill="#16212d"/>
+<circle cx="30" cy="198" r="1.4" fill="#16212d"/>
+<circle cx="74" cy="198" r="1.4" fill="#16212d"/>
+<circle cx="118" cy="198" r="1.4" fill="#16212d"/>
+<circle cx="162" cy="198" r="1.4" fill="#16212d"/>
+<circle cx="206" cy="198" r="1.4" fill="#16212d"/>
+<circle cx="250" cy="198" r="1.4" fill="#16212d"/>
+<circle cx="294" cy="198" r="1.4" fill="#16212d"/>
+<circle cx="338" cy="198" r="1.4" fill="#16212d"/>
+<circle cx="382" cy="198" r="1.4" fill="#16212d"/>
+<circle cx="52" cy="232" r="1.4" fill="#16212d"/>
+<circle cx="96" cy="232" r="1.4" fill="#16212d"/>
+<circle cx="140" cy="232" r="1.4" fill="#16212d"/>
+<circle cx="184" cy="232" r="1.4" fill="#16212d"/>
+<circle cx="228" cy="232" r="1.4" fill="#16212d"/>
+<circle cx="272" cy="232" r="1.4" fill="#16212d"/>
+<circle cx="316" cy="232" r="1.4" fill="#16212d"/>
+<circle cx="360" cy="232" r="1.4" fill="#16212d"/>
+<circle cx="404" cy="232" r="1.4" fill="#16212d"/>
+<circle cx="30" cy="266" r="1.4" fill="#16212d"/>
+<circle cx="74" cy="266" r="1.4" fill="#16212d"/>
+<circle cx="118" cy="266" r="1.4" fill="#16212d"/>
+<circle cx="162" cy="266" r="1.4" fill="#16212d"/>
+<circle cx="206" cy="266" r="1.4" fill="#16212d"/>
+<circle cx="250" cy="266" r="1.4" fill="#16212d"/>
+<circle cx="294" cy="266" r="1.4" fill="#16212d"/>
+<circle cx="338" cy="266" r="1.4" fill="#16212d"/>
+<circle cx="382" cy="266" r="1.4" fill="#16212d"/>
+<circle cx="52" cy="300" r="1.4" fill="#16212d"/>
+<circle cx="96" cy="300" r="1.4" fill="#16212d"/>
+<circle cx="140" cy="300" r="1.4" fill="#16212d"/>
+<circle cx="184" cy="300" r="1.4" fill="#16212d"/>
+<circle cx="228" cy="300" r="1.4" fill="#16212d"/>
+<circle cx="272" cy="300" r="1.4" fill="#16212d"/>
+<circle cx="316" cy="300" r="1.4" fill="#16212d"/>
+<circle cx="360" cy="300" r="1.4" fill="#16212d"/>
+<circle cx="404" cy="300" r="1.4" fill="#16212d"/>
+<circle cx="30" cy="334" r="1.4" fill="#16212d"/>
+<circle cx="74" cy="334" r="1.4" fill="#16212d"/>
+<circle cx="118" cy="334" r="1.4" fill="#16212d"/>
+<circle cx="162" cy="334" r="1.4" fill="#16212d"/>
+<circle cx="206" cy="334" r="1.4" fill="#16212d"/>
+<circle cx="250" cy="334" r="1.4" fill="#16212d"/>
+<circle cx="294" cy="334" r="1.4" fill="#16212d"/>
+<circle cx="338" cy="334" r="1.4" fill="#16212d"/>
+<circle cx="382" cy="334" r="1.4" fill="#16212d"/>
+<circle cx="52" cy="368" r="1.4" fill="#16212d"/>
+<circle cx="96" cy="368" r="1.4" fill="#16212d"/>
+<circle cx="140" cy="368" r="1.4" fill="#16212d"/>
+<circle cx="184" cy="368" r="1.4" fill="#16212d"/>
+<circle cx="228" cy="368" r="1.4" fill="#16212d"/>
+<circle cx="272" cy="368" r="1.4" fill="#16212d"/>
+<circle cx="316" cy="368" r="1.4" fill="#16212d"/>
+<circle cx="360" cy="368" r="1.4" fill="#16212d"/>
+<circle cx="404" cy="368" r="1.4" fill="#16212d"/>
+<circle cx="30" cy="402" r="1.4" fill="#16212d"/>
+<circle cx="74" cy="402" r="1.4" fill="#16212d"/>
+<circle cx="118" cy="402" r="1.4" fill="#16212d"/>
+<circle cx="162" cy="402" r="1.4" fill="#16212d"/>
+<circle cx="206" cy="402" r="1.4" fill="#16212d"/>
+<circle cx="250" cy="402" r="1.4" fill="#16212d"/>
+<circle cx="294" cy="402" r="1.4" fill="#16212d"/>
+<circle cx="338" cy="402" r="1.4" fill="#16212d"/>
+<circle cx="382" cy="402" r="1.4" fill="#16212d"/>
+<circle cx="52" cy="436" r="1.4" fill="#16212d"/>
+<circle cx="96" cy="436" r="1.4" fill="#16212d"/>
+<circle cx="140" cy="436" r="1.4" fill="#16212d"/>
+<circle cx="184" cy="436" r="1.4" fill="#16212d"/>
+<circle cx="228" cy="436" r="1.4" fill="#16212d"/>
+<circle cx="272" cy="436" r="1.4" fill="#16212d"/>
+<circle cx="316" cy="436" r="1.4" fill="#16212d"/>
+<circle cx="360" cy="436" r="1.4" fill="#16212d"/>
+<circle cx="404" cy="436" r="1.4" fill="#16212d"/>
+<circle cx="30" cy="470" r="1.4" fill="#16212d"/>
+<circle cx="74" cy="470" r="1.4" fill="#16212d"/>
+<circle cx="118" cy="470" r="1.4" fill="#16212d"/>
+<circle cx="162" cy="470" r="1.4" fill="#16212d"/>
+<circle cx="206" cy="470" r="1.4" fill="#16212d"/>
+<circle cx="250" cy="470" r="1.4" fill="#16212d"/>
+<circle cx="294" cy="470" r="1.4" fill="#16212d"/>
+<circle cx="338" cy="470" r="1.4" fill="#16212d"/>
+<circle cx="382" cy="470" r="1.4" fill="#16212d"/>
+<circle cx="52" cy="504" r="1.4" fill="#16212d"/>
+<circle cx="96" cy="504" r="1.4" fill="#16212d"/>
+<circle cx="140" cy="504" r="1.4" fill="#16212d"/>
+<circle cx="184" cy="504" r="1.4" fill="#16212d"/>
+<circle cx="228" cy="504" r="1.4" fill="#16212d"/>
+<circle cx="272" cy="504" r="1.4" fill="#16212d"/>
+<circle cx="316" cy="504" r="1.4" fill="#16212d"/>
+<circle cx="360" cy="504" r="1.4" fill="#16212d"/>
+<circle cx="404" cy="504" r="1.4" fill="#16212d"/>
+<circle cx="30" cy="538" r="1.4" fill="#16212d"/>
+<circle cx="74" cy="538" r="1.4" fill="#16212d"/>
+<circle cx="118" cy="538" r="1.4" fill="#16212d"/>
+<circle cx="162" cy="538" r="1.4" fill="#16212d"/>
+<circle cx="206" cy="538" r="1.4" fill="#16212d"/>
+<circle cx="250" cy="538" r="1.4" fill="#16212d"/>
+<circle cx="294" cy="538" r="1.4" fill="#16212d"/>
+<circle cx="338" cy="538" r="1.4" fill="#16212d"/>
+<circle cx="382" cy="538" r="1.4" fill="#16212d"/>
+<circle cx="52" cy="572" r="1.4" fill="#16212d"/>
+<circle cx="96" cy="572" r="1.4" fill="#16212d"/>
+<circle cx="140" cy="572" r="1.4" fill="#16212d"/>
+<circle cx="184" cy="572" r="1.4" fill="#16212d"/>
+<circle cx="228" cy="572" r="1.4" fill="#16212d"/>
+<circle cx="272" cy="572" r="1.4" fill="#16212d"/>
+<circle cx="316" cy="572" r="1.4" fill="#16212d"/>
+<circle cx="360" cy="572" r="1.4" fill="#16212d"/>
+<circle cx="404" cy="572" r="1.4" fill="#16212d"/>
+<circle cx="30" cy="606" r="1.4" fill="#16212d"/>
+<circle cx="74" cy="606" r="1.4" fill="#16212d"/>
+<circle cx="118" cy="606" r="1.4" fill="#16212d"/>
+<circle cx="162" cy="606" r="1.4" fill="#16212d"/>
+<circle cx="206" cy="606" r="1.4" fill="#16212d"/>
+<circle cx="250" cy="606" r="1.4" fill="#16212d"/>
+<circle cx="294" cy="606" r="1.4" fill="#16212d"/>
+<circle cx="338" cy="606" r="1.4" fill="#16212d"/>
+<circle cx="382" cy="606" r="1.4" fill="#16212d"/>
+<circle cx="52" cy="640" r="1.4" fill="#16212d"/>
+<circle cx="96" cy="640" r="1.4" fill="#16212d"/>
+<circle cx="140" cy="640" r="1.4" fill="#16212d"/>
+<circle cx="184" cy="640" r="1.4" fill="#16212d"/>
+<circle cx="228" cy="640" r="1.4" fill="#16212d"/>
+<circle cx="272" cy="640" r="1.4" fill="#16212d"/>
+<circle cx="316" cy="640" r="1.4" fill="#16212d"/>
+<circle cx="360" cy="640" r="1.4" fill="#16212d"/>
+<circle cx="404" cy="640" r="1.4" fill="#16212d"/>
+<circle cx="30" cy="674" r="1.4" fill="#16212d"/>
+<circle cx="74" cy="674" r="1.4" fill="#16212d"/>
+<circle cx="118" cy="674" r="1.4" fill="#16212d"/>
+<circle cx="162" cy="674" r="1.4" fill="#16212d"/>
+<circle cx="206" cy="674" r="1.4" fill="#16212d"/>
+<circle cx="250" cy="674" r="1.4" fill="#16212d"/>
+<circle cx="294" cy="674" r="1.4" fill="#16212d"/>
+<circle cx="338" cy="674" r="1.4" fill="#16212d"/>
+<circle cx="382" cy="674" r="1.4" fill="#16212d"/>
+<circle cx="52" cy="708" r="1.4" fill="#16212d"/>
+<circle cx="96" cy="708" r="1.4" fill="#16212d"/>
+<circle cx="140" cy="708" r="1.4" fill="#16212d"/>
+<circle cx="184" cy="708" r="1.4" fill="#16212d"/>
+<circle cx="228" cy="708" r="1.4" fill="#16212d"/>
+<circle cx="272" cy="708" r="1.4" fill="#16212d"/>
+<circle cx="316" cy="708" r="1.4" fill="#16212d"/>
+<circle cx="360" cy="708" r="1.4" fill="#16212d"/>
+<circle cx="404" cy="708" r="1.4" fill="#16212d"/>
+<circle cx="30" cy="742" r="1.4" fill="#16212d"/>
+<circle cx="74" cy="742" r="1.4" fill="#16212d"/>
+<circle cx="118" cy="742" r="1.4" fill="#16212d"/>
+<circle cx="162" cy="742" r="1.4" fill="#16212d"/>
+<circle cx="206" cy="742" r="1.4" fill="#16212d"/>
+<circle cx="250" cy="742" r="1.4" fill="#16212d"/>
+<circle cx="294" cy="742" r="1.4" fill="#16212d"/>
+<circle cx="338" cy="742" r="1.4" fill="#16212d"/>
+<circle cx="382" cy="742" r="1.4" fill="#16212d"/>
+<circle cx="52" cy="776" r="1.4" fill="#16212d"/>
+<circle cx="96" cy="776" r="1.4" fill="#16212d"/>
+<circle cx="140" cy="776" r="1.4" fill="#16212d"/>
+<circle cx="184" cy="776" r="1.4" fill="#16212d"/>
+<circle cx="228" cy="776" r="1.4" fill="#16212d"/>
+<circle cx="272" cy="776" r="1.4" fill="#16212d"/>
+<circle cx="316" cy="776" r="1.4" fill="#16212d"/>
+<circle cx="360" cy="776" r="1.4" fill="#16212d"/>
+<circle cx="404" cy="776" r="1.4" fill="#16212d"/>
+<circle cx="30" cy="810" r="1.4" fill="#16212d"/>
+<circle cx="74" cy="810" r="1.4" fill="#16212d"/>
+<circle cx="118" cy="810" r="1.4" fill="#16212d"/>
+<circle cx="162" cy="810" r="1.4" fill="#16212d"/>
+<circle cx="206" cy="810" r="1.4" fill="#16212d"/>
+<circle cx="250" cy="810" r="1.4" fill="#16212d"/>
+<circle cx="294" cy="810" r="1.4" fill="#16212d"/>
+<circle cx="338" cy="810" r="1.4" fill="#16212d"/>
+<circle cx="382" cy="810" r="1.4" fill="#16212d"/>
+<circle cx="52" cy="844" r="1.4" fill="#16212d"/>
+<circle cx="96" cy="844" r="1.4" fill="#16212d"/>
+<circle cx="140" cy="844" r="1.4" fill="#16212d"/>
+<circle cx="184" cy="844" r="1.4" fill="#16212d"/>
+<circle cx="228" cy="844" r="1.4" fill="#16212d"/>
+<circle cx="272" cy="844" r="1.4" fill="#16212d"/>
+<circle cx="316" cy="844" r="1.4" fill="#16212d"/>
+<circle cx="360" cy="844" r="1.4" fill="#16212d"/>
+<circle cx="404" cy="844" r="1.4" fill="#16212d"/>
+<text x="52" y="46" font-size="15" font-weight="600" fill="#ffffff">9:41</text>
+<rect x="148" y="24" width="104" height="30" rx="15" fill="#000"/>
+<g fill="#ffffff"><rect x="300" y="38" width="3" height="6" rx="1"/><rect x="305" y="35" width="3" height="9" rx="1"/><rect x="310" y="32" width="3" height="12" rx="1"/><rect x="315" y="29" width="3" height="15" rx="1"/></g>
+<rect x="328" y="31" width="24" height="12" rx="3.5" fill="none" stroke="#ffffff" stroke-opacity=".5"/><rect x="330" y="33" width="17" height="8" rx="2" fill="#ffffff"/>
+<rect x="12" y="60" width="376" height="58" fill="#17212b"/>
+<path d="M34 78 l-9 11 l9 11" fill="none" stroke="#6ab2f2" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="42" y="95" font-size="16" fill="#6ab2f2">Чаты</text>
+<text x="200" y="86" text-anchor="middle" font-size="16" font-weight="600" fill="#ffffff">M32 VPN</text>
+<text x="200" y="105" text-anchor="middle" font-size="13" fill="#7f91a4">бот</text>
+<defs><linearGradient id="avm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4ade80"/><stop offset="1" stop-color="#15803d"/></linearGradient></defs>
+<circle cx="352" cy="89" r="19" fill="url(#avm)"/><text x="352" y="95" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">M</text>
+<rect x="160" y="134" width="80" height="22" rx="11" fill="#1e2c3a" fill-opacity=".9"/><text x="200" y="149" text-anchor="middle" font-size="12" font-weight="500" fill="#ffffff">Сегодня</text>
+<rect x="262" y="170" width="112" height="36" rx="16" fill="#2b5278"/>
+<text x="278" y="193" font-size="15" fill="#ffffff">/start</text>
+<text x="324" y="199" font-size="11" fill="#7da8d3">12:30</text>
+<path d="M354 194 l3 3 l6 -7 M358 197 l1 0 l6 -7" fill="none" stroke="#6ab2f2" stroke-width="1.4" stroke-linecap="round"/>
+<rect x="26" y="220" width="322" height="136" rx="16" fill="#182533"/>
+<text x="40" y="248" font-size="15" fill="#ffffff" font-weight="700">👋 Главное меню</text>
+<text x="40" y="286" font-size="15" fill="#ffffff">✅ Подписка до 31.01.2026,</text>
+<text x="40" y="308" font-size="15" fill="#ffffff">осталось 30 дн.</text>
+<text x="40" y="330" font-size="15" fill="#ffffff">💰 Баланс: <tspan font-weight="700">250 ₽</tspan></text>
+<text x="308" y="346" font-size="11" fill="#6d7f8f">12:30</text>
+<rect x="26.0" y="364" width="158.0" height="40" rx="10" fill="#22303f" fill-opacity=".92"/>
+<text x="105.0" y="389" text-anchor="middle" font-size="13.5" font-weight="500" fill="#ffffff">📱 Моя подписка</text>
+<rect x="190.0" y="364" width="158.0" height="40" rx="10" fill="#22303f" fill-opacity=".92"/>
+<text x="269.0" y="389" text-anchor="middle" font-size="13.5" font-weight="500" fill="#ffffff">🚀 Подключить</text>
+<rect x="26.0" y="410" width="158.0" height="40" rx="10" fill="#22303f" fill-opacity=".92"/>
+<text x="105.0" y="435" text-anchor="middle" font-size="12.5" font-weight="500" fill="#ffffff">🛒 Купить или продлить</text>
+<rect x="190.0" y="410" width="158.0" height="40" rx="10" fill="#22303f" fill-opacity=".92"/>
+<text x="269.0" y="435" text-anchor="middle" font-size="13.5" font-weight="500" fill="#ffffff">💰 Баланс</text>
+<rect x="26.0" y="456" width="158.0" height="40" rx="10" fill="#22303f" fill-opacity=".92"/>
+<text x="105.0" y="481" text-anchor="middle" font-size="13.5" font-weight="500" fill="#ffffff">👥 Пригласить друга</text>
+<rect x="190.0" y="456" width="158.0" height="40" rx="10" fill="#22303f" fill-opacity=".92"/>
+<text x="269.0" y="481" text-anchor="middle" font-size="13.5" font-weight="500" fill="#ffffff">🎟 Промокод</text>
+<rect x="26.0" y="502" width="158.0" height="40" rx="10" fill="#22303f" fill-opacity=".92"/>
+<text x="105.0" y="527" text-anchor="middle" font-size="13.5" font-weight="500" fill="#ffffff">💬 Поддержка</text>
+<rect x="190.0" y="502" width="158.0" height="40" rx="10" fill="#22303f" fill-opacity=".92"/>
+<text x="269.0" y="527" text-anchor="middle" font-size="13.5" font-weight="500" fill="#ffffff">🎁 Подарить подписку</text>
+<rect x="26" y="548" width="322" height="40" rx="10" fill="#22303f" fill-opacity=".92"/>
+<text x="187.0" y="573" text-anchor="middle" font-size="13.5" font-weight="500" fill="#ffffff">🌐 Язык</text>
+<rect x="12" y="738" width="376" height="90" fill="#17212b"/>
+<rect x="24" y="750" width="62" height="34" rx="17" fill="#2b5278"/><text x="55" y="772" text-anchor="middle" font-size="13" font-weight="600" fill="#ffffff">Меню</text>
+<rect x="96" y="750" width="244" height="34" rx="17" fill="#242f3d"/><text x="112" y="772" font-size="14" fill="#6d7f8f">Сообщение</text>
+<g fill="none" stroke="#7f91a4" stroke-width="2" stroke-linecap="round"><rect x="356" y="755" width="10" height="16" rx="5"/><path d="M352 768 a9 9 0 0 0 18 0 M361 777 v5"/></g>
+<rect x="150" y="808" width="100" height="4" rx="2" fill="#ffffff" fill-opacity=".6"/>
+</g></g>
 </svg>
