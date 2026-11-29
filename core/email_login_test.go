@@ -109,16 +109,42 @@ func TestEmailCodeExpires(t *testing.T) {
 	}
 }
 
-func TestEmailNewCodeReplacesOld(t *testing.T) {
+// Новый запрос не гасит прежний живой код: чужой не может закрыть вход владельцу. Живых кодов не больше трёх.
+func TestEmailLiveCodesUpToThree(t *testing.T) {
 	e := newEmailEnv(t)
 	mailOn(t, e)
-	first := e.codeFor(t, "ivan@example.com", web)
-	second := e.codeFor(t, "ivan@example.com", web)
-	if first == second {
-		t.Skip("совпали случайно")
+	ctx := context.Background()
+	var codes []string
+	for i := range 4 {
+		codes = append(codes, e.codeFor(t, "ivan@example.com", core.LoginInfo{IP: fmt.Sprintf("198.51.100.%d", i)}))
 	}
-	if _, _, err := e.c.EmailVerify(context.Background(), "ivan@example.com", first, web); !errors.Is(err, core.ErrEmailCode) {
-		t.Fatalf("прежний код подошёл после нового: %v", err)
+	// Самый старый вытеснен, остальные три подходят.
+	if codes[0] != codes[1] {
+		if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", codes[0], web); !errors.Is(err, core.ErrEmailCode) {
+			t.Fatalf("вытесненный код подошёл: %v", err)
+		}
+	}
+	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", codes[1], web); err != nil {
+		t.Fatalf("второй по возрасту живой код не подошёл: %v", err)
+	}
+	// Верный код гасит остальные: ими второй раз не войти.
+	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", codes[3], web); !errors.Is(err, core.ErrEmailCode) {
+		t.Fatalf("код после входа не погашен: %v", err)
+	}
+}
+
+func TestStrangerCannotKillOwnersCode(t *testing.T) {
+	e := newEmailEnv(t)
+	mailOn(t, e)
+	ctx := context.Background()
+	owners := e.codeFor(t, "ivan@example.com", web)
+	for i := range 2 {
+		if err := e.c.EmailStart(ctx, "ivan@example.com", "ru", core.LoginInfo{IP: fmt.Sprintf("192.0.2.%d", i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", owners, web); err != nil {
+		t.Fatalf("код владельца погашен чужими запросами: %v", err)
 	}
 }
 
@@ -149,26 +175,138 @@ func TestEmailStartSameForKnownAndUnknown(t *testing.T) {
 	}
 }
 
-func TestEmailLimitPerAddress(t *testing.T) {
+// Пара «адрес и IP»: четвёртое письмо с одного IP на адрес отказ, другой IP не задет. Всего на адрес 10 в час.
+func TestEmailLimitPerPairAndAddress(t *testing.T) {
 	e := newEmailEnv(t)
 	mailOn(t, e)
 	ctx := context.Background()
+	if err := e.cfg.Set("mail.per_minute", "1000"); err != nil {
+		t.Fatal(err)
+	}
+	a := core.LoginInfo{IP: "198.51.100.1"}
 	for i := range 3 {
-		if err := e.c.EmailStart(ctx, "ivan@example.com", "ru", core.LoginInfo{IP: fmt.Sprintf("198.51.100.%d", i)}); err != nil {
+		if err := e.c.EmailStart(ctx, "ivan@example.com", "ru", a); err != nil {
 			t.Fatalf("письмо %d: %v", i+1, err)
 		}
-		e.process(t)
 	}
-	if err := e.c.EmailStart(ctx, "ivan@example.com", "ru", core.LoginInfo{IP: "198.51.100.77"}); !errors.Is(err, core.ErrTooManyTries) {
-		t.Fatalf("четвёртое письмо на адрес: ждали ErrTooManyTries, получили %v", err)
+	if err := e.c.EmailStart(ctx, "ivan@example.com", "ru", a); !errors.Is(err, core.ErrTooManyTries) {
+		t.Fatalf("четвёртое письмо с того же IP: %v", err)
 	}
-	e.process(t)
-	if n := len(e.mail.Messages()); n != 3 {
-		t.Fatalf("ушло %d писем, ждали 3", n)
+	// Чужой IP, исчерпавший свою пару, не мешает другому IP владельца.
+	for i := range 7 {
+		if err := e.c.EmailStart(ctx, "ivan@example.com", "ru", core.LoginInfo{IP: fmt.Sprintf("203.0.113.%d", i)}); err != nil {
+			t.Fatalf("письмо с нового IP %d: %v", i+1, err)
+		}
+	}
+	if err := e.c.EmailStart(ctx, "ivan@example.com", "ru", core.LoginInfo{IP: "203.0.113.99"}); !errors.Is(err, core.ErrTooManyTries) {
+		t.Fatalf("одиннадцатое письмо на адрес: %v", err)
 	}
 	e.clock.Add(61 * time.Minute)
-	if err := e.c.EmailStart(ctx, "ivan@example.com", "ru", web); err != nil {
+	if err := e.c.EmailStart(ctx, "ivan@example.com", "ru", a); err != nil {
 		t.Fatalf("через час предел не снят: %v", err)
+	}
+}
+
+// С IP, с которого в аккаунт уже входили, общий предел на адрес не действует: владельца не запереть чужими запросами.
+func TestEmailKnownIPSkipsAddressLimit(t *testing.T) {
+	e := newEmailEnv(t)
+	mailOn(t, e)
+	ctx := context.Background()
+	if err := e.cfg.Set("mail.per_minute", "1000"); err != nil {
+		t.Fatal(err)
+	}
+	home := core.LoginInfo{IP: "198.51.100.77", Key: "198.51.100.77"}
+	if _, _, err := e.c.OpenSession(ctx, e.u.ID, core.SessionWeb, home); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 10 { // чужие запросы исчерпали общий предел
+		if err := e.c.EmailStart(ctx, "ivan@example.com", "ru", core.LoginInfo{IP: fmt.Sprintf("192.0.2.%d", i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := e.c.EmailStart(ctx, "ivan@example.com", "ru", core.LoginInfo{IP: "192.0.2.200"}); !errors.Is(err, core.ErrTooManyTries) {
+		t.Fatalf("чужой IP после исчерпания: %v", err)
+	}
+	if err := e.c.EmailStart(ctx, "ivan@example.com", "ru", home); err != nil {
+		t.Fatalf("владелец со своего IP заперт: %v", err)
+	}
+}
+
+// Десять неверных вводов за сутки по всем кодам адреса закрывают вход по адресу на сутки, владелец ящика получает письмо.
+func TestEmailDailyFailLock(t *testing.T) {
+	e := newEmailEnv(t)
+	mailOn(t, e)
+	ctx := context.Background()
+	if err := e.cfg.Set("mail.per_minute", "1000"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.cfg.Set("mail.fail_per_hour", "0"); err != nil {
+		t.Fatal(err)
+	}
+	var last string
+	for i := range 10 {
+		if i%2 == 0 { // новый код каждые два неверных ввода: сгоревшие не мешают счёту
+			last = e.codeFor(t, "ivan@example.com", core.LoginInfo{IP: fmt.Sprintf("198.51.100.%d", i)})
+		}
+		_, _, err := e.c.EmailVerify(ctx, "ivan@example.com", wrongOf(last), core.LoginInfo{IP: fmt.Sprintf("203.0.113.%d", i)})
+		if !errors.Is(err, core.ErrEmailCode) {
+			t.Fatalf("неверный ввод %d: %v", i+1, err)
+		}
+	}
+	e.process(t)
+	if _, ok := e.msg("mail.attempts"); !ok {
+		t.Fatalf("владелец ящика не получил письмо о переборе: %v", e.mailKeys())
+	}
+	if err := e.c.EmailStart(ctx, "ivan@example.com", "ru", web); !errors.Is(err, core.ErrTooManyTries) {
+		t.Fatalf("вход по закрытому адресу: %v", err)
+	}
+	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", last, web); !errors.Is(err, core.ErrTooManyTries) {
+		t.Fatalf("проверка кода по закрытому адресу: %v", err)
+	}
+	e.clock.Add(25 * time.Hour)
+	code := e.codeFor(t, "ivan@example.com", web)
+	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", code, web); err != nil {
+		t.Fatalf("через сутки вход закрыт: %v", err)
+	}
+}
+
+func wrongOf(code string) string {
+	if code == "000000" {
+		return "000001"
+	}
+	return "000000"
+}
+
+// Общий потолок неверных вводов по базе: превышение закрывает проверки до конца часа и тревожит владельца.
+func TestEmailGlobalFailCeiling(t *testing.T) {
+	e := newEmailEnv(t)
+	mailOn(t, e)
+	ctx := context.Background()
+	if err := e.cfg.Set("mail.per_minute", "1000"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.cfg.Set("mail.fail_per_hour", "3"); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 3 {
+		addr := fmt.Sprintf("user%d@example.com", i)
+		code := e.codeFor(t, addr, core.LoginInfo{IP: fmt.Sprintf("198.51.100.%d", i)})
+		if _, _, err := e.c.EmailVerify(ctx, addr, wrongOf(code), web); !errors.Is(err, core.ErrEmailCode) {
+			t.Fatalf("ввод %d: %v", i+1, err)
+		}
+	}
+	e.process(t)
+	if len(e.notes.ToOwner) != 1 || e.notes.ToOwner[0].Key != "admin.mail_bruteforce" {
+		t.Fatalf("тревога владельцу: %+v", e.notes.ToOwner)
+	}
+	code := e.codeFor(t, "user9@example.com", core.LoginInfo{IP: "198.51.100.50"})
+	if _, _, err := e.c.EmailVerify(ctx, "user9@example.com", code, web); !errors.Is(err, core.ErrTooManyTries) {
+		t.Fatalf("проверки не закрыты: %v", err)
+	}
+	e.clock.Add(61 * time.Minute)
+	code = e.codeFor(t, "user9@example.com", core.LoginInfo{IP: "198.51.100.51"})
+	if _, _, err := e.c.EmailVerify(ctx, "user9@example.com", code, web); err != nil {
+		t.Fatalf("через час проверки закрыты: %v", err)
 	}
 }
 

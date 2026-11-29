@@ -219,22 +219,22 @@ func TestEmailCodesRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	err = s.Tx(ctx, func(tx core.Tx) error {
-		c, err := tx.LatestEmailCode("a@example.com", core.CodeLogin, 0)
-		if err != nil || c.ID != id1 || string(c.Salt) != "salt1" || c.UserID != 0 || !c.Live(tNow) {
-			t.Fatalf("код входа: %+v (%v)", c, err)
+		live, err := tx.LiveEmailCodes("a@example.com", core.CodeLogin, 0, tNow)
+		if err != nil || len(live) != 1 || live[0].ID != id1 || string(live[0].Salt) != "salt1" || live[0].UserID != 0 {
+			t.Fatalf("код входа: %+v (%v)", live, err)
 		}
-		l, err := tx.LatestEmailCode("a@example.com", core.CodeLink, uid)
-		if err != nil || l.ID != id2 || l.UserID != uid {
+		l, err := tx.LiveEmailCodes("a@example.com", core.CodeLink, uid, tNow)
+		if err != nil || len(l) != 1 || l[0].ID != id2 || l[0].UserID != uid {
 			t.Fatalf("код привязки: %+v (%v)", l, err)
 		}
-		if _, err := tx.LatestEmailCode("a@example.com", core.CodeLink, 0); !errors.Is(err, core.ErrNotFound) {
-			t.Fatalf("код привязки чужого аккаунта нашёлся: %v", err)
+		if other, _ := tx.LiveEmailCodes("a@example.com", core.CodeLink, 0, tNow); len(other) != 0 {
+			t.Fatalf("код привязки чужого аккаунта нашёлся: %+v", other)
 		}
-		c.Attempts = 2
-		if err := tx.SaveEmailCode(c); err != nil {
-			return err
+		if late, _ := tx.LiveEmailCodes("a@example.com", core.CodeLogin, 0, tNow.Add(11*time.Minute)); len(late) != 0 {
+			t.Fatalf("просроченный код живой: %+v", late)
 		}
-		return tx.CloseEmailCodes("a@example.com", core.CodeLogin, 0, tNow)
+		live[0].Attempts, live[0].UsedAt = 2, tNow
+		return tx.SaveEmailCode(live[0])
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -274,5 +274,31 @@ func TestFindUsersByEmail(t *testing.T) {
 	}
 	if rows, _ = s.FindUsers(ctx, core.UserQuery{Email: "other@example.com"}, tNow, 10); len(rows) != 0 {
 		t.Fatalf("чужая почта нашла абонента: %+v", rows)
+	}
+}
+
+func TestSeenIP(t *testing.T) {
+	s, uid := newCoreStore(t)
+	ctx := context.Background()
+	if _, err := s.db.W.Exec(`INSERT INTO user_sessions (token_hash, user_id, kind, ip, created_at, seen_at, expires_at) VALUES (x'02', ?, 'web', '198.51.100.1', 0, 0, 99999999999)`, uid); err != nil {
+		t.Fatal(err)
+	}
+	err := s.Tx(ctx, func(tx core.Tx) error {
+		if ok, err := tx.SeenIP(uid, "198.51.100.1"); err != nil || !ok {
+			t.Errorf("знакомый IP: %v %v", ok, err)
+		}
+		if ok, _ := tx.SeenIP(uid, "198.51.100.2"); ok {
+			t.Error("чужой IP знаком")
+		}
+		if ok, _ := tx.SeenIP(uid+1, "198.51.100.1"); ok {
+			t.Error("IP другого аккаунта знаком")
+		}
+		if ok, _ := tx.SeenIP(uid, ""); ok {
+			t.Error("пустой IP знаком")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

@@ -3,6 +3,7 @@ package coretest
 import (
 	"context"
 	"maps"
+	"sort"
 	"time"
 
 	"github.com/bini69-oi/worker/core"
@@ -24,17 +25,15 @@ func (t *tx) CreateEmailCode(c core.EmailCode) (int64, error) {
 	return c.ID, nil
 }
 
-func (t *tx) LatestEmailCode(email, purpose string, userID int64) (core.EmailCode, error) {
-	var last core.EmailCode
+func (t *tx) LiveEmailCodes(email, purpose string, userID int64, now time.Time) ([]core.EmailCode, error) {
+	var out []core.EmailCode
 	for _, c := range t.st.mail.codes {
-		if c.Email == email && c.Purpose == purpose && c.UserID == userID && c.ID > last.ID {
-			last = c
+		if c.Email == email && c.Purpose == purpose && c.UserID == userID && c.Live(now) {
+			out = append(out, c)
 		}
 	}
-	if last.ID == 0 {
-		return last, core.ErrNotFound
-	}
-	return last, nil
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
 }
 
 func (t *tx) SaveEmailCode(c core.EmailCode) error {
@@ -45,14 +44,16 @@ func (t *tx) SaveEmailCode(c core.EmailCode) error {
 	return nil
 }
 
-func (t *tx) CloseEmailCodes(email, purpose string, userID int64, at time.Time) error {
-	for id, c := range t.st.mail.codes {
-		if c.Email == email && c.Purpose == purpose && c.UserID == userID && c.UsedAt.IsZero() {
-			c.UsedAt = at
-			t.st.mail.codes[id] = c
+func (t *tx) SeenIP(userID int64, ip string) (bool, error) {
+	if ip == "" {
+		return false, nil
+	}
+	for _, s := range t.st.cab.sessions {
+		if s.UserID == userID && s.IP == ip {
+			return true, nil
 		}
 	}
-	return nil
+	return false, nil
 }
 
 func (s *Store) EmailCode(_ context.Context, id int64) (core.EmailCode, error) {

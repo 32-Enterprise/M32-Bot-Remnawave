@@ -69,6 +69,7 @@ var serviceMail = map[string]bool{
 	"notify.link_tg":       true,
 	"mail.code":            true,
 	"mail.link_code":       true,
+	"mail.attempts":        true,
 }
 
 // IsServiceMail говорит, что письмо с этим ключом служебное: без отписки и после неё.

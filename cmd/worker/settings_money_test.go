@@ -51,12 +51,12 @@ func TestMoneySettingsNeedYes(t *testing.T) {
 // Настройки почты: адрес сервера, порт, защита, логин, отправитель и пароль меняются только через «Да»,
 // включение, имя отправителя и пределы безобидны. Проверки значений подключены вместе с пакетом mail.
 func TestMailSettings(t *testing.T) {
-	for _, key := range []string{"mail.host", "mail.port", "mail.security", "mail.user", "mail.from", "mail.password"} {
+	for _, key := range []string{"mail.host", "mail.port", "mail.security", "mail.user", "mail.from", "mail.password", "mail.per_minute", "mail.fail_per_hour", "mail.block_disposable", "mail.block_domains"} {
 		if !settings.NeedsConfirm(key) {
 			t.Errorf("%s меняется без «Да»", key)
 		}
 	}
-	for _, key := range []string{"mail.enabled", "mail.from_name", "mail.per_minute", "mail.block_disposable", "mail.block_domains", "trial.email"} {
+	for _, key := range []string{"mail.enabled", "mail.from_name", "trial.email"} {
 		if settings.NeedsConfirm(key) {
 			t.Errorf("%s требует «Да» без нужды", key)
 		}

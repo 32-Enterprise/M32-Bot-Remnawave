@@ -12,6 +12,7 @@ const (
 const (
 	emailCodeTTL      = 10 * time.Minute
 	emailCodeAttempts = 5
+	emailLiveCodes    = 3 // живых кодов на адрес: любой подходит, новый запрос не гасит прежние
 	emailCodeDigits   = 6
 )
 
@@ -36,10 +37,11 @@ func (c EmailCode) Live(now time.Time) bool { return c.UsedAt.IsZero() && now.Be
 type EmailTx interface {
 	// CreateEmailCode записывает код и отдаёт его номер.
 	CreateEmailCode(c EmailCode) (int64, error)
-	// LatestEmailCode отдаёт последний выданный код для почты, назначения и аккаунта. Нет такого: ErrNotFound.
-	LatestEmailCode(email, purpose string, userID int64) (EmailCode, error)
+	// LiveEmailCodes отдаёт живые коды для почты, назначения и аккаунта: не использованные и не истёкшие к now,
+	// старые первыми.
+	LiveEmailCodes(email, purpose string, userID int64, now time.Time) ([]EmailCode, error)
 	// SaveEmailCode записывает число неверных попыток и время использования.
 	SaveEmailCode(c EmailCode) error
-	// CloseEmailCodes гасит прежние живые коды для почты и назначения: живым остаётся только последний выданный.
-	CloseEmailCodes(email, purpose string, userID int64, at time.Time) error
+	// SeenIP говорит, открывал ли этот IP сессию аккаунта: адрес, с которого владелец уже входил.
+	SeenIP(userID int64, ip string) (bool, error)
 }

@@ -15,10 +15,9 @@ import (
 
 // Пределы запросов кода: писем на адрес за час, писем с одного IP за час, неверных вводов с IP за час.
 const (
-	emailPerAddress = 3
-	emailPerIP      = 10
-	emailVerifyIP   = 30
-	emailWindow     = time.Hour
+	emailPerIP    = 10
+	emailVerifyIP = 30
+	emailWindow   = time.Hour
 )
 
 // emailCodeFor считает код из письма. Секретный ключ сервера не лежит в базе: по одной базе код не восстановить.
@@ -43,11 +42,25 @@ func (c *Core) emailEnabled() bool { return c.cfg.Bool("mail.enabled") }
 // EmailOn говорит, что вход по почте и письма включены. Кабинет по нему показывает форму входа.
 func (c *Core) EmailOn() bool { return c.emailEnabled() }
 
-// newEmailCode выдаёт код на адрес внутри транзакции: считает пределы, гасит прежние коды, пишет строку и ставит письмо.
-// Одинаковые действия для известного и неизвестного адреса: по ответу и времени не понять, есть ли он у нас.
+// Пределы запросов кода. Письма на адрес считаются отдельно от IP: счётчик «адрес и IP» не даёт постороннему
+// исчерпать запросы владельца, а общий счётчик на адрес у IP, с которого владелец уже входил, не действует.
+const (
+	emailPerPair    = 3  // писем на пару «адрес и IP» в час
+	emailPerPairOwn = 10 // то же с IP, с которого в этот аккаунт уже входили
+	emailPerAddress = 10 // писем на адрес в час со всех IP
+)
+
+// newEmailCode выдаёт код на адрес внутри транзакции: считает пределы, держит не больше трёх живых кодов, пишет строку
+// и ставит письмо. Одинаковые действия для известного и неизвестного адреса: по ответу и времени не понять, есть ли он у нас.
 func (c *Core) newEmailCode(tx Tx, email, purpose string, userID int64, lang string, info LoginInfo, now time.Time) error {
 	if c.disposable(email) {
 		return ErrEmailBlock
+	}
+	if locked, err := c.emailLocked(tx, email, now); err != nil || locked {
+		if err == nil {
+			err = ErrTooManyTries
+		}
+		return err
 	}
 	// Общий предел писем в минуту: защита ящика сервера и репутации отправителя при распределённом переборе адресов.
 	if err := countTry(tx, "email:all", max(1, int(c.cfg.Int("mail.per_minute"))), time.Minute, now); err != nil {
@@ -56,11 +69,43 @@ func (c *Core) newEmailCode(tx Tx, email, purpose string, userID int64, lang str
 	if err := countTry(tx, "email:ip:"+info.limitKey(), emailPerIP, emailWindow, now); err != nil {
 		return err
 	}
-	if err := countTry(tx, "email:addr:"+c.emailKeyPart(email), emailPerAddress, emailWindow, now); err != nil {
+	owner := userID
+	if owner == 0 {
+		if u, err := tx.UserByEmail(email); err == nil {
+			owner = u.ID
+		}
+	}
+	known := false
+	if owner != 0 {
+		var err error
+		if known, err = tx.SeenIP(owner, info.IP); err != nil {
+			return err
+		}
+	}
+	part := c.emailKeyPart(email)
+	pair, total := emailPerPair, emailPerAddress
+	if known {
+		pair, total = emailPerPairOwn, 0
+	}
+	if err := countTry(tx, "email:pair:"+part+":"+info.limitKey(), pair, emailWindow, now); err != nil {
 		return err
 	}
-	if err := tx.CloseEmailCodes(email, purpose, userID, now); err != nil {
+	if total > 0 {
+		if err := countTry(tx, "email:addr:"+part, total, emailWindow, now); err != nil {
+			return err
+		}
+	}
+	// Живых кодов не больше трёх: новый запрос не гасит прежние, а вытесняет самый старый сверх трёх.
+	live, err := tx.LiveEmailCodes(email, purpose, userID, now)
+	if err != nil {
 		return err
+	}
+	for len(live) >= emailLiveCodes {
+		live[0].UsedAt = now
+		if err := tx.SaveEmailCode(live[0]); err != nil {
+			return err
+		}
+		live = live[1:]
 	}
 	salt := make([]byte, 16)
 	_, _ = rand.Read(salt) // rand.Read в Go не возвращает ошибку
@@ -92,27 +137,113 @@ func (c *Core) EmailStart(ctx context.Context, rawEmail, lang string, info Login
 	})
 }
 
-// checkEmailCode сверяет код с последним выданным. Неверный ввод и сгоревший код дают одну ошибку ErrEmailCode.
-// Пятый неверный ввод сжигает код. Состояние попыток записывается и при отказе, поэтому вызывающий не откатывает
-// транзакцию на ErrEmailCode, а возвращает nil и отдаёт ошибку наружу после коммита.
+// Пределы неверных вводов: на адрес за сутки, дальше вход по этому адресу закрыт на сутки; всего по базе за час.
+const (
+	emailFailPerAddress = 10
+	emailFailWindow     = 24 * time.Hour
+	emailLockFor        = 24 * time.Hour
+)
+
+// emailLocked говорит, закрыт ли вход по этому адресу после череды неверных кодов.
+func (c *Core) emailLocked(tx Tx, email string, now time.Time) (bool, error) {
+	n, until, err := tx.Limit("emaillock:" + c.emailKeyPart(email))
+	return err == nil && n > 0 && now.Before(until), err
+}
+
+// checkEmailCode сверяет код с живыми кодами адреса: подходит любой из них. Верный код гасит все. Неверный ввод
+// и отсутствие живых кодов дают одну ошибку ErrEmailCode. Пятый неверный ввод сжигает код, десятый за сутки
+// закрывает вход по адресу на сутки, а превышение общего потолка по всей базе закрывает проверки до конца часа.
+// Состояние попыток записывается и при отказе, поэтому вызывающий не откатывает транзакцию на ErrEmailCode,
+// а возвращает nil и отдаёт ошибку наружу после коммита.
 func (c *Core) checkEmailCode(tx Tx, email, purpose string, userID int64, code string, now time.Time) error {
-	ec, err := tx.LatestEmailCode(email, purpose, userID)
-	if err != nil || !ec.Live(now) {
+	if locked, err := c.emailLocked(tx, email, now); err != nil || locked {
+		if err == nil {
+			err = ErrTooManyTries
+		}
+		return err
+	}
+	if n, until, err := tx.Limit("emailfail:all"); err != nil {
+		return err
+	} else if m := int(c.cfg.Int("mail.fail_per_hour")); m > 0 && n >= m && now.Before(until) {
+		return ErrTooManyTries
+	}
+	live, err := tx.LiveEmailCodes(email, purpose, userID, now)
+	if err != nil {
+		return err
+	}
+	if len(live) == 0 {
 		return ErrEmailCode
 	}
-	want := c.emailCodeFor(ec)
-	if len(code) == len(want) && subtle.ConstantTimeCompare([]byte(code), []byte(want)) == 1 {
-		ec.UsedAt = now
-		return tx.SaveEmailCode(ec)
+	good := false
+	for _, ec := range live {
+		want := c.emailCodeFor(ec)
+		if len(code) == len(want) && subtle.ConstantTimeCompare([]byte(code), []byte(want)) == 1 {
+			good = true
+		}
 	}
-	ec.Attempts++
-	if ec.Attempts >= emailCodeAttempts {
-		ec.UsedAt = now
+	for _, ec := range live {
+		switch {
+		case good:
+			ec.UsedAt = now
+		default:
+			ec.Attempts++
+			if ec.Attempts >= emailCodeAttempts {
+				ec.UsedAt = now
+			}
+		}
+		if err := tx.SaveEmailCode(ec); err != nil {
+			return err
+		}
 	}
-	if err := tx.SaveEmailCode(ec); err != nil {
+	if good {
+		return nil
+	}
+	if err := c.noteEmailFail(tx, email, now); err != nil {
 		return err
 	}
 	return ErrEmailCode
+}
+
+// noteEmailFail считает неверный ввод: на адрес (десятый за сутки закрывает вход по нему и предупреждает владельца
+// ящика письмом) и по всей базе (потолок в час, превышение тревожит владельца сервиса).
+func (c *Core) noteEmailFail(tx Tx, email string, now time.Time) error {
+	part := c.emailKeyPart(email)
+	n, until, err := tx.Limit("emailfail:" + part)
+	if err != nil {
+		return err
+	}
+	if !now.Before(until) {
+		n, until = 0, now.Add(emailFailWindow)
+	}
+	if n++; n >= emailFailPerAddress {
+		if err := tx.SetLimit("emaillock:"+part, 1, now.Add(emailLockFor)); err != nil {
+			return err
+		}
+		n, until = 0, now
+		if u, err := tx.UserByEmail(email); err == nil {
+			if err := enqueueMail(tx, MailTask{UserID: u.ID, Key: "mail.attempts", Force: true}, now); err != nil {
+				return err
+			}
+		}
+	}
+	if err := tx.SetLimit("emailfail:"+part, n, until); err != nil {
+		return err
+	}
+	all, allUntil, err := tx.Limit("emailfail:all")
+	if err != nil {
+		return err
+	}
+	if !now.Before(allUntil) {
+		all, allUntil = 0, now.Add(time.Hour)
+	}
+	all++
+	if err := tx.SetLimit("emailfail:all", all, allUntil); err != nil {
+		return err
+	}
+	if m := int(c.cfg.Int("mail.fail_per_hour")); m > 0 && all == m {
+		return c.alert(tx, "admin.mail_bruteforce", map[string]string{"count": itoa(int64(all))}, now)
+	}
+	return nil
 }
 
 // EmailVerify проверяет код и открывает сессию кабинета в браузере. Нет аккаунта с такой почтой: он заводится.

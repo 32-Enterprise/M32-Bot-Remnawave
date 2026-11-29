@@ -33,14 +33,23 @@ func (t *coreTx) CreateEmailCode(c core.EmailCode) (int64, error) {
 	return res.LastInsertId()
 }
 
-func (t *coreTx) LatestEmailCode(email, purpose string, userID int64) (core.EmailCode, error) {
-	c, err := scanEmailCode(t.q.QueryRowContext(t.ctx,
-		"SELECT "+emailCodeCols+" FROM email_codes WHERE email = ? AND purpose = ? AND COALESCE(user_id, 0) = ? ORDER BY id DESC LIMIT 1",
-		email, purpose, userID))
-	if errors.Is(err, sql.ErrNoRows) {
-		return c, core.ErrNotFound
+func (t *coreTx) LiveEmailCodes(email, purpose string, userID int64, now time.Time) ([]core.EmailCode, error) {
+	rows, err := t.q.QueryContext(t.ctx,
+		"SELECT "+emailCodeCols+" FROM email_codes WHERE email = ? AND purpose = ? AND COALESCE(user_id, 0) = ? AND used_at IS NULL AND expires_at > ? ORDER BY id",
+		email, purpose, userID, now.Unix())
+	if err != nil {
+		return nil, err
 	}
-	return c, err
+	defer rows.Close()
+	var out []core.EmailCode
+	for rows.Next() {
+		c, err := scanEmailCode(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
 }
 
 func (t *coreTx) SaveEmailCode(c core.EmailCode) error {
@@ -48,11 +57,16 @@ func (t *coreTx) SaveEmailCode(c core.EmailCode) error {
 	return err
 }
 
-func (t *coreTx) CloseEmailCodes(email, purpose string, userID int64, at time.Time) error {
-	_, err := t.q.ExecContext(t.ctx,
-		"UPDATE email_codes SET used_at = ? WHERE email = ? AND purpose = ? AND COALESCE(user_id, 0) = ? AND used_at IS NULL",
-		at.Unix(), email, purpose, userID)
-	return err
+func (t *coreTx) SeenIP(userID int64, ip string) (bool, error) {
+	if ip == "" {
+		return false, nil
+	}
+	var one int
+	err := t.q.QueryRowContext(t.ctx, "SELECT 1 FROM user_sessions WHERE user_id = ? AND ip = ? LIMIT 1", userID, ip).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // EmailCode читает код с читающего соединения.
