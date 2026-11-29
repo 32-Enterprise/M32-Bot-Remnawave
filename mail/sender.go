@@ -46,6 +46,9 @@ func (s *Sender) Send(ctx context.Context, m core.MailMessage) error {
 	if err != nil {
 		return fmt.Errorf("адрес отправителя: %w", err)
 	}
+	if err := checkTransport(cfg); err != nil {
+		return err
+	}
 	c := s.compose(m)
 	msg, err := build(from, cfg.FromName, to, c, m.Unsubscribe, s.Now())
 	if err != nil {

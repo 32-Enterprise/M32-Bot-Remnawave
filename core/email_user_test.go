@@ -176,15 +176,27 @@ type yesChannel struct{}
 
 func (yesChannel) IsMember(context.Context, string, int64) (bool, error) { return true, nil }
 
-// Событие панели с именем e<номер> находит абонента без Telegram и не путает его с абонентом с Telegram.
+// Событие панели с именем e<номер> находит абонента без Telegram только с совпадающим пользователем панели.
 func TestPanelEventFindsEmailUser(t *testing.T) {
 	e := newEmailEnv(t)
 	ctx := context.Background()
-	if err := e.c.HandlePanelEvent(ctx, core.PanelEvent{Scope: "user", Name: core.EventTrafficLimited, Username: "e" + i64s(e.u.ID)}); err != nil {
-		t.Fatal(err)
+	e.buy30(t, e.u.ID)
+	sub, err := e.c.Sub(ctx, e.u.ID)
+	if err != nil || sub.PanelUUID == "" {
+		t.Fatalf("подписка не в панели: %+v %v", sub, err)
 	}
-	if e.st.Pending(core.KindMail) != 1 {
-		t.Fatalf("абонент без Telegram не получил письмо о трафике: %+v", e.st.Tasks())
+	name := "e" + i64s(e.u.ID)
+	for _, wrong := range []string{"", "чужой-uuid"} {
+		before := e.st.Pending(core.KindMail)
+		if err := e.c.HandlePanelEvent(ctx, core.PanelEvent{Scope: "user", Name: core.EventTrafficLimited, Username: name, PanelUUID: wrong}); err != nil {
+			t.Fatal(err)
+		}
+		if e.st.Pending(core.KindMail) != before {
+			t.Fatalf("событие с uuid %q принято по одному имени", wrong)
+		}
+	}
+	if err := e.c.HandlePanelEvent(ctx, core.PanelEvent{Scope: "user", Name: core.EventTrafficLimited, Username: name, PanelUUID: sub.PanelUUID}); err != nil {
+		t.Fatal(err)
 	}
 	var task core.MailTask
 	last := e.st.Tasks()[len(e.st.Tasks())-1]

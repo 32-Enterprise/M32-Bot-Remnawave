@@ -39,7 +39,7 @@ func WebhookHandler(c *core.Core, secret func() string, log *slog.Logger) http.H
 		}
 		ce := core.PanelEvent{Scope: ev.Scope, Name: ev.Name}
 		if ev.User != nil {
-			ce.TgID, ce.Username = ev.User.TelegramID, ev.User.Username
+			ce.TgID, ce.Username, ce.PanelUUID = ev.User.TelegramID, ev.User.Username, ev.User.UUID
 		}
 		if err := c.HandlePanelEvent(r.Context(), ce); err != nil {
 			seen.forget(sig)

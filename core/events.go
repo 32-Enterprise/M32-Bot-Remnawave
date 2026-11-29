@@ -13,6 +13,8 @@ type PanelEvent struct {
 	Name     string // например user.limited
 	TgID     int64
 	Username string
+	// PanelUUID это идентификатор пользователя в панели: по имени e<номер> абонента без Telegram находят только с ним.
+	PanelUUID string
 }
 
 // Имена событий панели, на которые ядро отвечает.
@@ -62,10 +64,16 @@ func eventUser(tx Tx, ev PanelEvent) (User, error) {
 				return User{}, ErrNotFound
 			}
 			u, err := tx.User(id)
-			if err == nil && u.TgID != 0 {
+			if err != nil || u.TgID != 0 {
 				return User{}, ErrNotFound // имя e<номер> бывает только у абонента без Telegram
 			}
-			return u, err
+			// Имя в панели может задать кто угодно, поэтому одного имени мало: пользователь в панели должен быть
+			// подпиской этого абонента.
+			s, err := tx.SubByUser(u.ID)
+			if err != nil || ev.PanelUUID == "" || s.PanelUUID != ev.PanelUUID {
+				return User{}, ErrNotFound
+			}
+			return u, nil
 		}
 		n, err := strconv.ParseInt(strings.TrimPrefix(ev.Username, "u"), 10, 64)
 		if err != nil || !strings.HasPrefix(ev.Username, "u") {

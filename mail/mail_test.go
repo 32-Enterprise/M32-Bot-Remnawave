@@ -254,3 +254,21 @@ func TestEveryMailTextHasParams(t *testing.T) {
 		}
 	}
 }
+
+// Без шифрования можно только локальному серверу: на чужой уйдут и письма, и пароль открытым текстом.
+func TestSecurityNoneOnlyLocal(t *testing.T) {
+	srv := newFakeSMTP(t, false, false)
+	s := newSender(srv, SecurityNone)
+	if err := s.Send(context.Background(), core.MailMessage{To: "a@example.com", Lang: "ru", Key: "mail.code"}); err != nil {
+		t.Fatalf("локальный сервер без шифрования: %v", err)
+	}
+	cfg := s.Config()
+	cfg.Host = "smtp.example.com"
+	s.Config = func() Config { return cfg }
+	if err := s.Send(context.Background(), core.MailMessage{To: "a@example.com", Lang: "ru", Key: "mail.code"}); err == nil || !strings.Contains(err.Error(), "mail.security=none") {
+		t.Fatalf("чужой сервер без шифрования принят: %v", err)
+	}
+	if len(srv.messages()) != 1 {
+		t.Fatal("письмо ушло на чужой сервер")
+	}
+}
