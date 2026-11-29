@@ -16,6 +16,9 @@ const dict = {
   'app.link_tg_title': 'Telegram',
   'app.link_tg_none': 'Telegram не привязан.',
   'app.link_tg_set': 'Telegram привязан',
+  'app.link_tg_named': 'Telegram привязан: @{name}',
+  'app.link_tg_undo_hint': 'Отмените до {time}.',
+  'app.link_tg_undo': 'Отменить привязку',
   'app.link_tg_button': 'Привязать Telegram',
   'app.link_tg_wait': 'Откройте бота и нажмите «Да, это я».',
   'app.link_tg_open': 'Открыть бота',
@@ -159,3 +162,23 @@ function click(root: HTMLElement, text: string) {
   b?.click()
   flushSync()
 }
+
+describe('Link: отмена привязки Telegram', () => {
+  it('свежая привязка: имя, срок и кнопка отмены', async () => {
+    const unlinkTg = vi.fn(async () => ({}))
+    const me = { ...golden<MeResponse>('me_tg_just_linked') }
+    const { root, loader } = await show(me, { unlinkTg })
+    expect(me.unlink_until).toBeTruthy()
+    expect(root.textContent).toContain('Telegram привязан: @')
+    const refresh = vi.spyOn(loader, 'refresh')
+    click(root, 'Отменить привязку')
+    await new Promise((res) => setTimeout(res, 0))
+    expect(unlinkTg).toHaveBeenCalledTimes(1)
+    expect(refresh).toHaveBeenCalled()
+  })
+
+  it('срок вышел: кнопки отмены нет', async () => {
+    const { root } = await show({ ...golden<MeResponse>('me_tg_just_linked'), unlink_until: null }, {})
+    expect([...root.querySelectorAll('button')].some((b) => b.textContent === 'Отменить привязку')).toBe(false)
+  })
+})

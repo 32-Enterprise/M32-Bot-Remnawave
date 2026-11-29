@@ -60,6 +60,12 @@ type LinkTx interface {
 	TgLink(id int64) (TgLink, error)
 	TgLinkByNonce(hash []byte) (TgLink, error)
 	SaveTgLink(l TgLink) error
+	// CloseTgLinks гасит все неиспользованные ссылки привязки Telegram этого аккаунта: живая только последняя.
+	CloseTgLinks(userID int64, at time.Time) error
+	// LastAccountLink отдаёт последнюю запись журнала связываний этого вида. Нет такой: ErrNotFound.
+	LastAccountLink(userID int64, kind string) (AccountLink, error)
+	// ClearUserTg отвязывает Telegram от аккаунта: Telegram ID и имя пустые.
+	ClearUserTg(userID int64) error
 	// SetNotifyMail записывает выбор «слать уведомления ещё и на почту».
 	SetNotifyMail(userID int64, on bool) error
 	// SetMailOff записывает отписку от писем кроме служебных (и возврат в рассылку).

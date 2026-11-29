@@ -116,6 +116,8 @@ var errDefs = []Def{
 		En: "Another email is already linked to this account"},
 	{Key: "err.link_gone", Default: "Ссылка привязки устарела или уже использована. Создайте новую в кабинете",
 		En: "The link has expired or was already used. Create a new one in your account"},
+	{Key: "err.unlink_late", Default: "Отменить привязку Telegram можно только в первые десять минут. Напишите в поддержку",
+		En: "Linking Telegram can only be cancelled in the first ten minutes. Please contact support"},
 	{Key: "err.link_has_tg", Default: "К аккаунту уже привязан Telegram",
 		En: "Telegram is already linked to this account"},
 }

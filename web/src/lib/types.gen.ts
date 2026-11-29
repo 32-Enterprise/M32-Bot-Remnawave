@@ -544,6 +544,8 @@ export interface MeResponse {
   has_telegram: boolean;
   email_on: boolean;
   notify_mail: boolean;
+  telegram_name: string;
+  unlink_until: string | null;
   mail_off: boolean;
   legal?: LegalView | null;
 }

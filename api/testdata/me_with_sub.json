@@ -41,5 +41,7 @@
   "has_telegram": true,
   "email_on": false,
   "notify_mail": false,
+  "telegram_name": "ivan11",
+  "unlink_until": null,
   "mail_off": false
 }

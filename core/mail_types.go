@@ -67,6 +67,7 @@ var serviceMail = map[string]bool{
 	"notify.support_reply": true,
 	"notify.link_email":    true,
 	"notify.link_tg":       true,
+	"notify.unlink_tg":     true,
 	"mail.code":            true,
 	"mail.link_code":       true,
 	"mail.attempts":        true,

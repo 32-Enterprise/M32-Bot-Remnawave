@@ -50,5 +50,7 @@
   "has_telegram": true,
   "email_on": false,
   "notify_mail": false,
+  "telegram_name": "ivan72",
+  "unlink_until": null,
   "mail_off": false
 }

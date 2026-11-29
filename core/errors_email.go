@@ -10,5 +10,6 @@ var (
 	ErrLinkSame    = newErr("E6055", "err.link_same", "это уже ваш аккаунт")
 	ErrLinkHasMail = newErr("E6056", "err.link_has_mail", "у аккаунта уже есть другая почта")
 	ErrLinkHasTg   = newErr("E6057", "err.link_has_tg", "у аккаунта уже есть Telegram")
+	ErrUnlinkLate  = newErr("E6059", "err.unlink_late", "отменить привязку Telegram можно только в первые десять минут")
 	ErrLinkGone    = newErr("E6058", "err.link_gone", "ссылка привязки устарела или уже использована")
 )

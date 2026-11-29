@@ -252,3 +252,32 @@ func (s *Store) GrantAutopayConsent(userID int64) {
 }
 
 func (t *tx) HasAutopayConsent(userID int64) (bool, error) { return t.st.link.consent[userID], nil }
+
+func (t *tx) CloseTgLinks(userID int64, at time.Time) error {
+	for id, l := range t.st.link.tgLinks {
+		if l.UserID == userID && l.UsedAt.IsZero() {
+			l.UsedAt = at
+			t.st.link.tgLinks[id] = l
+		}
+	}
+	return nil
+}
+
+func (t *tx) LastAccountLink(userID int64, kind string) (core.AccountLink, error) {
+	for i := len(t.st.link.log) - 1; i >= 0; i-- {
+		if l := t.st.link.log[i]; l.UserID == userID && l.Kind == kind {
+			return l, nil
+		}
+	}
+	return core.AccountLink{}, core.ErrNotFound
+}
+
+func (t *tx) ClearUserTg(userID int64) error {
+	u, ok := t.st.users[userID]
+	if !ok {
+		return core.ErrNotFound
+	}
+	u.TgID, u.Username, u.UnreachableAt, u.ScreenMsgID = 0, "", time.Time{}, 0
+	t.st.users[userID] = u
+	return nil
+}

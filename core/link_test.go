@@ -536,3 +536,70 @@ func TestNoReferralBonusToSelf(t *testing.T) {
 		t.Fatalf("баланс %d: бонус начислен самому себе", u.Balance)
 	}
 }
+
+// Новая ссылка привязки гасит старую: живая одна на аккаунт.
+func TestNewTgLinkReplacesOld(t *testing.T) {
+	e := newEmailEnv(t)
+	ctx := context.Background()
+	old, _ := e.c.LinkTgStart(ctx, e.u.ID)
+	fresh, _ := e.c.LinkTgStart(ctx, e.u.ID)
+	if _, err := e.c.LinkTgOpen(ctx, old.Nonce, 5005); !errors.Is(err, core.ErrLinkGone) {
+		t.Fatalf("старая ссылка жива: %v", err)
+	}
+	if _, err := e.c.LinkTgOpen(ctx, fresh.Nonce, 5005); err != nil {
+		t.Fatalf("новая ссылка: %v", err)
+	}
+}
+
+// Привязку Telegram можно отменить в первые десять минут; позже и без почты нельзя.
+func TestUnlinkTelegramWindow(t *testing.T) {
+	e := newEmailEnv(t)
+	ctx := context.Background()
+	link := func() core.User {
+		st, _ := e.c.LinkTgStart(ctx, e.u.ID)
+		p, err := e.c.LinkTgOpen(ctx, st.Nonce, 5005)
+		if err != nil {
+			t.Fatal(err)
+		}
+		u, err := e.c.LinkTgConfirm(ctx, p.ID, 5005, "tgname")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u
+	}
+	u := link()
+	if until := e.c.TgUnlinkUntil(ctx, u); !until.Equal(t0.Add(10 * time.Minute)) {
+		t.Fatalf("срок отмены %v", until)
+	}
+	e.clock.Add(11 * time.Minute)
+	if err := e.c.UnlinkTelegram(ctx, e.u.ID); !errors.Is(err, core.ErrUnlinkLate) {
+		t.Fatalf("отмена после срока: %v", err)
+	}
+	if !e.c.TgUnlinkUntil(ctx, u).IsZero() {
+		t.Fatal("после срока отмена предлагается")
+	}
+	// Свежая привязка другого аккаунта отменяется, об отмене узнают на почте.
+	e2 := newEmailEnv(t)
+	st, _ := e2.c.LinkTgStart(ctx, e2.u.ID)
+	p, _ := e2.c.LinkTgOpen(ctx, st.Nonce, 5006)
+	if _, err := e2.c.LinkTgConfirm(ctx, p.ID, 5006, "x"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e2.c.UnlinkTelegram(ctx, e2.u.ID); err != nil {
+		t.Fatal(err)
+	}
+	e2.process(t)
+	got, _ := e2.userByID(t, e2.u.ID)
+	if got.TgID != 0 || got.Email == "" {
+		t.Fatalf("после отмены: %+v", got)
+	}
+	if _, mails := e2.sentTo("notify.unlink_tg"); mails != 1 {
+		t.Fatalf("письмо об отмене: %d", mails)
+	}
+	if _, err := e2.st.UserByTg(ctx, 5006); !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("Telegram остался за аккаунтом: %v", err)
+	}
+	if err := e2.c.UnlinkTelegram(ctx, e2.u.ID); !errors.Is(err, core.ErrUnlinkLate) {
+		t.Fatalf("повторная отмена: %v", err)
+	}
+}

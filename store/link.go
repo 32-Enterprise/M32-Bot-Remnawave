@@ -110,3 +110,23 @@ func (t *coreTx) CreateTgLink(l core.TgLink) (int64, error) {
 func (t *coreTx) SaveTgLink(l core.TgLink) error {
 	return t.execOne("UPDATE tg_links SET tg_id = ?, used_at = ? WHERE id = ?", l.TgID, nullTime(l.UsedAt), l.ID)
 }
+
+func (t *coreTx) CloseTgLinks(userID int64, at time.Time) error {
+	_, err := t.q.ExecContext(t.ctx, "UPDATE tg_links SET used_at = ? WHERE user_id = ? AND used_at IS NULL", at.Unix(), userID)
+	return err
+}
+
+func (t *coreTx) LastAccountLink(userID int64, kind string) (core.AccountLink, error) {
+	l := core.AccountLink{UserID: userID, Kind: kind}
+	var at int64
+	err := t.q.QueryRowContext(t.ctx, "SELECT absorbed_id, created_at FROM account_links WHERE user_id = ? AND kind = ? ORDER BY id DESC LIMIT 1", userID, kind).Scan(&l.AbsorbedID, &at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return l, core.ErrNotFound
+	}
+	l.At = time.Unix(at, 0).UTC()
+	return l, err
+}
+
+func (t *coreTx) ClearUserTg(userID int64) error {
+	return t.execOne("UPDATE users SET tg_id = NULL, username = '', unreachable_at = NULL, screen_msg_id = 0 WHERE id = ?", userID)
+}

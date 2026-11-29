@@ -1,0 +1,32 @@
+{
+  "lang": "ru",
+  "username": "x",
+  "balance": 0,
+  "maintenance": false,
+  "trial_available": true,
+  "sub": null,
+  "gateways": [
+    {
+      "name": "manual",
+      "title": "Перевод по реквизитам"
+    }
+  ],
+  "topup_presets": [
+    10000,
+    25000,
+    50000,
+    100000
+  ],
+  "addons": {
+    "traffic": [],
+    "device_price": 0
+  },
+  "bot_link": "https://t.me/worker_bot",
+  "email": "mail@example.com",
+  "has_telegram": true,
+  "email_on": true,
+  "notify_mail": false,
+  "telegram_name": "x",
+  "unlink_until": "2026-03-10T12:10:00Z",
+  "mail_off": false
+}

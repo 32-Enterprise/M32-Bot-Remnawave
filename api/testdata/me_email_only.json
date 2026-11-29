@@ -26,5 +26,7 @@
   "has_telegram": false,
   "email_on": true,
   "notify_mail": false,
+  "telegram_name": "",
+  "unlink_until": null,
   "mail_off": false
 }

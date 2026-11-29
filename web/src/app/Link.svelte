@@ -3,6 +3,7 @@
   import { ApiError } from '../lib/api'
   import { useT } from '../lib/context'
   import { openChat } from '../lib/telegram'
+  import { dateTime } from '../lib/texts'
   import type { LinkTgResponse } from '../lib/types.gen'
   import { useApp } from './context'
   import Screen from './Screen.svelte'
@@ -55,6 +56,12 @@
       link = await ep.linkTg()
     })
 
+  const undoTg = () =>
+    run(async () => {
+      await ep.unlinkTg()
+      await me.refresh()
+    })
+
   const checkTg = () => run(() => me.refresh())
 
   const setNotifyMail = (on: boolean) =>
@@ -104,7 +111,11 @@
     <section class="card stack">
       <h2>{$t('app.link_tg_title')}</h2>
       {#if m.has_telegram}
-        <p>{$t('app.link_tg_set')}</p>
+        <p>{m.telegram_name ? $t('app.link_tg_named', { name: m.telegram_name }) : $t('app.link_tg_set')}</p>
+        {#if m.unlink_until}
+          <p class="hint" role="status">{$t('app.link_tg_undo_hint', { time: dateTime(m.unlink_until, m.lang) })}</p>
+          <button class="btn danger wide" type="button" disabled={busy} onclick={undoTg}>{$t('app.link_tg_undo')}</button>
+        {/if}
       {:else if link}
         <p class="hint" role="status">{$t('app.link_tg_wait')}</p>
         <button class="btn wide" type="button" onclick={() => link && openChat(tg, win, link.link)}>{$t('app.link_tg_open')}</button>

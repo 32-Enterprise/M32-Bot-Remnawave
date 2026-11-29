@@ -179,6 +179,9 @@ func (c *Core) LinkTgStart(ctx context.Context, userID int64) (LinkTgStarted, er
 		if err := countTry(tx, "linktg:"+itoa(userID), linkTgStart, emailWindow, now); err != nil {
 			return err
 		}
+		if err := tx.CloseTgLinks(userID, now); err != nil {
+			return err
+		}
 		st.ExpiresAt = now.Add(linkTgTTL)
 		_, err = tx.CreateTgLink(TgLink{NonceHash: sha(st.Nonce), UserID: userID, CreatedAt: now, ExpiresAt: st.ExpiresAt})
 		return err

@@ -11,6 +11,7 @@ func (a *App) linkRoutes() {
 	a.handle("POST /api/app/link/email/start", a.linkEmailStart)
 	a.handle("POST /api/app/link/email/verify", a.linkEmailVerify)
 	a.handle("POST /api/app/link/tg", a.linkTg)
+	a.handle("POST /api/app/link/tg/undo", a.unlinkTg)
 	a.handle("POST /api/app/notify/mail", a.notifyMail)
 	a.handle("POST /api/app/mail/subscription", a.mailSubscription)
 }
@@ -82,6 +83,18 @@ func (a *App) mailSubscription(w http.ResponseWriter, r *http.Request, au Auth) 
 		return nil, core.ErrInvalid
 	}
 	if err := a.Core.SetMailSubscription(r.Context(), au.User.ID, *in.On); err != nil {
+		return nil, err
+	}
+	return struct{}{}, nil
+}
+
+// unlinkTg отменяет привязку Telegram в первые десять минут после неё.
+func (a *App) unlinkTg(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
+	var in EmptyRequest
+	if err := Decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	if err := a.Core.UnlinkTelegram(r.Context(), au.User.ID); err != nil {
 		return nil, err
 	}
 	return struct{}{}, nil

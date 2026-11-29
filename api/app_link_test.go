@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 )
 
 // emailSession входит по почте и отдаёт cookie сессии.
@@ -103,8 +104,14 @@ func TestLinkTelegramOverHTTP(t *testing.T) {
 	}
 	var me MeResponse
 	decode(t, e.req("GET", "/api/app/me", "", "Cookie", cookie), &me)
-	if !me.HasTelegram || me.Email != "mail@example.com" {
+	if !me.HasTelegram || me.Email != "mail@example.com" || me.UnlinkUntil == nil {
 		t.Fatalf("кабинет после привязки: %+v", me)
+	}
+	// Привязку можно отменить в течение десяти минут, потом нельзя.
+	golden(t, "me_tg_just_linked", e.req("GET", "/api/app/me", "", "Cookie", cookie).Body.Bytes())
+	e.clock.Add(11 * time.Minute)
+	if rec := e.req("POST", "/api/app/link/tg/undo", "{}", "Cookie", cookie); rec.Code != 409 || !strings.Contains(rec.Body.String(), "E6059") {
+		t.Fatalf("отмена после срока: %d %s", rec.Code, rec.Body)
 	}
 	// Второй раз ссылку выдать нельзя: Telegram уже есть.
 	if rec := e.req("POST", "/api/app/link/tg", "{}", "Cookie", cookie, "X-Worker", "1"); rec.Code != 409 || !strings.Contains(rec.Body.String(), "E6057") {
@@ -142,5 +149,33 @@ func TestMailPreferencesOverHTTP(t *testing.T) {
 	tok := e.login(902)
 	if rec := e.as(tok, "POST", "/api/app/notify/mail", `{"on":true}`); rec.Code != 400 {
 		t.Fatalf("письма без почты: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestUnlinkTelegramOverHTTP(t *testing.T) {
+	e := newAppEnv(t)
+	emailOn(t, e)
+	cookie := emailSession(t, e, "mail@example.com")
+	var out LinkTgResponse
+	decode(t, e.req("POST", "/api/app/link/tg", "{}", "Cookie", cookie), &out)
+	nonce := strings.TrimPrefix(out.Link, "https://t.me/worker_bot?start=link_")
+	p, err := e.c.LinkTgOpen(t.Context(), nonce, 5005)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.LinkTgConfirm(t.Context(), p.ID, 5005, "tgname"); err != nil {
+		t.Fatal(err)
+	}
+	var me MeResponse
+	decode(t, e.req("GET", "/api/app/me", "", "Cookie", cookie), &me)
+	if me.TelegramName != "tgname" || me.UnlinkUntil == nil {
+		t.Fatalf("кабинет не показывает привязанный Telegram: %+v", me)
+	}
+	if rec := e.req("POST", "/api/app/link/tg/undo", "{}", "Cookie", cookie); rec.Code != 200 {
+		t.Fatalf("отмена: %d %s", rec.Code, rec.Body)
+	}
+	decode(t, e.req("GET", "/api/app/me", "", "Cookie", cookie), &me)
+	if me.HasTelegram || me.UnlinkUntil != nil {
+		t.Fatalf("после отмены: %+v", me)
 	}
 }
