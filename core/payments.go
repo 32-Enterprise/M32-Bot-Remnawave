@@ -202,6 +202,9 @@ func (c *Core) Credit(ctx context.Context, gateway string, ev GatewayEvent) erro
 	if errors.Is(err, ErrAmountMismatch) && seen.ID != 0 {
 		c.amountAlert(ctx, seen, ev.ExtAmount)
 	}
+	if err == nil && credited.ID == 0 && ev.Status == PayPaid && ev.Method != "" {
+		c.lateMethod(ctx, gateway, ev)
+	}
 	if err == nil && credited.ID != 0 {
 		c.log.Info("платёж зачислен", "payment", credited.ID, "gateway", gateway, "amount", credited.Amount)
 		c.afterRecurringCredit(ctx, credited)

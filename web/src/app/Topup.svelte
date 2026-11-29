@@ -30,14 +30,20 @@
   // Автоплатёж: галка и условия, которые человек видит до оплаты. Предлагается, когда есть запомненный выбор тарифа.
   let agree = $state(false)
   let terms = $state('')
+  let termsAmount = $state(0) // сумма списания из условий: уходит с согласием, сервер сверяет её с текущей
   const rec = $derived($me.status === 'ready' ? $me.data.recurring : null)
   const pending = $derived(rec?.enabled && rec.gateways.length > 0 ? rec.pending : null)
   $effect(() => {
     const p = pending
+    terms = ''
+    termsAmount = 0
     if (!p) return
     ep.recurringTerms(p.tariff_id, p.days).then(
-      (r) => (terms = r.text),
-      () => (terms = ''),
+      (r) => {
+        terms = r.text
+        termsAmount = r.amount
+      },
+      () => {},
     )
   })
 
@@ -61,7 +67,7 @@
     const popup = openPopup(tg, win)
     let used = false
     try {
-      const auto = agree && pending ? { agree: true, tariff_id: pending.tariff_id, days: pending.days, trial: pending.trial } : undefined
+      const auto = agree && pending && termsAmount > 0 ? { agree: true, amount: termsAmount, tariff_id: pending.tariff_id, days: pending.days, trial: pending.trial } : undefined
       const r = auto ? await ep.topup(gateway, amount, auto) : await ep.topup(gateway, amount)
       if (r.invoice_link && tg) {
         const status = await openInvoice(tg, r.invoice_link)
@@ -118,7 +124,7 @@
           <h2>{$t('app.topup_gateways', { amount: money($t, amount, m.lang) })}</h2>
           {#if pending}
             <label class="agree">
-              <input type="checkbox" bind:checked={agree} />
+              <input type="checkbox" bind:checked={agree} disabled={termsAmount === 0} />
               <span>{$t('app.autopay_label')}</span>
             </label>
             {#if agree}<p class="hint terms">{terms}</p>{/if}

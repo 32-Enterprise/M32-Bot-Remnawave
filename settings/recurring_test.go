@@ -23,7 +23,7 @@ func TestRecurringSettingsAreMoney(t *testing.T) {
 func TestRecurringSettingsValidated(t *testing.T) {
 	s, _ := newSettings(t)
 	bad := map[string][]string{
-		"recurring.before_hours": {"0", "241", "-1", "x"},
+		"recurring.before_hours": {"0", "47", "241", "-1", "x"},
 		"trial.paid_days":        {"0", "366", "x"},
 		"trial.mode":             {"", "Free", "paid,both", "x"},
 		"trial.price":            {"-5", "1.5", "x"},

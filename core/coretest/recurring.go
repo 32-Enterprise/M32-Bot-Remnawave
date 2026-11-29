@@ -171,3 +171,14 @@ func (t *tx) RevokedWithMethod() ([]core.Consent, error) {
 	slices.SortFunc(out, func(a, b core.Consent) int { return int(a.ID - b.ID) })
 	return out, nil
 }
+
+func (t *tx) OldOffers(before time.Time) ([]core.ConsentOffer, error) {
+	var out []core.ConsentOffer
+	for _, o := range t.st.rec.offers {
+		if o.CreatedAt.Before(before) {
+			out = append(out, o)
+		}
+	}
+	slices.SortFunc(out, func(a, b core.ConsentOffer) int { return int(a.PaymentID - b.PaymentID) })
+	return out, nil
+}

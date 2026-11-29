@@ -36,6 +36,13 @@ func (a *App) recurringView(r *http.Request, userID int64) (RecurringView, error
 	if t, err := a.Core.Tariff(r.Context(), cs.TariffID); err == nil {
 		v.Tariff = t.Name
 	}
+	if v.CanConfirm {
+		if pr, err := a.Core.ConsentProposal(r.Context(), userID); err == nil {
+			v.Proposal = &ProposalView{TariffID: pr.TariffID, Tariff: pr.Tariff, Days: pr.Days, Amount: pr.Amount}
+		} else {
+			v.CanConfirm = false // подтверждать нечего: подписки нет или тариф недоступен
+		}
+	}
 	out.Consent = v
 	return out, nil
 }
@@ -75,11 +82,14 @@ func (a *App) recurringOff(w http.ResponseWriter, r *http.Request, au Auth) (any
 
 // recurringConfirm подтверждает новые условия приостановленного согласия.
 func (a *App) recurringConfirm(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
-	var in EmptyRequest
+	var in ConfirmRequest
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	if _, err := a.Core.ConfirmConsent(r.Context(), au.User.ID); err != nil {
+	if in.TariffID <= 0 || in.Amount <= 0 {
+		return nil, core.ErrInvalid
+	}
+	if _, err := a.Core.ConfirmConsent(r.Context(), au.User.ID, in.TariffID, in.Amount); err != nil {
 		return nil, err
 	}
 	return a.recurringView(r, au.User.ID)

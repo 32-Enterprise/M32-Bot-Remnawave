@@ -75,7 +75,7 @@ func (e *recEnv) subscribe(t *testing.T, tc RecurCase, method string) {
 	t.Helper()
 	ctx := context.Background()
 	p, _, err := e.c.CreateSavingPayment(ctx, e.user.ID, tc.Gateway.Name(), tc.Amount, "",
-		core.ConsentRequest{TariffID: e.tariff.ID, Days: 30, Agree: true})
+		core.ConsentRequest{TariffID: e.tariff.ID, Days: 30, Agree: true, Amount: tc.Amount})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func RunRecurring(t *testing.T, tc RecurCase) {
 	t.Run("счёт с сохранением способа", func(t *testing.T) {
 		e := newRecEnv(t, tc)
 		_, inv, err := e.c.CreateSavingPayment(ctx, e.user.ID, tc.Gateway.Name(), tc.Amount, "",
-			core.ConsentRequest{TariffID: e.tariff.ID, Days: 30, Agree: true})
+			core.ConsentRequest{TariffID: e.tariff.ID, Days: 30, Agree: true, Amount: tc.Amount})
 		if err != nil {
 			t.Fatal(err)
 		}

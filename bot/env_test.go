@@ -260,7 +260,7 @@ func newEnv(t *testing.T) *env {
 	e.fake = e.rec.Fake
 	e.notify = &lazyNotifier{}
 	e.c = core.New(core.Deps{Store: store.NewCoreStore(db), Clock: e.clock, Config: e.cfg, Panel: e.panel,
-		Notifier: e.notify, OwnerID: owner, Channels: Channels{API: e.api},
+		Notifier: e.notify, OwnerID: owner, Channels: Channels{API: e.api}, Texts: e.tx,
 		Gateways: []core.Gateway{stars.New(e.cfg), e.rec}, Methods: e.cfg})
 	e.b = New(Options{Core: e.c, Texts: e.tx, API: e.api, Config: e.cfg, Now: e.clock.Now,
 		Name: "workerbot", URL: "https://vpn.example", Owner: owner, DLKey: []byte(strings.Repeat("d", 32))})

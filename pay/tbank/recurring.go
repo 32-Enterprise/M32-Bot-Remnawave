@@ -78,8 +78,10 @@ func (g *Gateway) Charge(ctx context.Context, method string, p core.Payment, _ s
 	if !ok || term == "" || pass == "" {
 		return core.ChargeResult{}, errors.New("нет способа оплаты или ключей Т-Банка")
 	}
+	// OperationInitiatorType R: списание по инициативе магазина (MIT, рекуррентный платёж). Значение R из таблицы
+	// сценариев Т-Банка; для Init рекуррентного списания таблица RebillId не требует, он идёт в Charge.
 	init := map[string]any{"TerminalKey": term, "Amount": p.Amount, "OrderId": strconv.FormatInt(p.ID, 10),
-		"Description": "Автоплатёж " + strconv.FormatInt(p.ID, 10)}
+		"Description": "Автоплатёж " + strconv.FormatInt(p.ID, 10), "OperationInitiatorType": "R"}
 	if hook := g.hookURL(); hook != "" {
 		init["NotificationURL"] = hook
 	}
@@ -90,13 +92,22 @@ func (g *Gateway) Charge(ctx context.Context, method string, p core.Payment, _ s
 	if res.PaymentID == "" {
 		return core.ChargeResult{}, errors.New("касса Т-Банка не вернула номер платежа")
 	}
+	// Между Init и Charge согласие могли отключить: тогда деньги не списываем.
+	if !core.ChargeAllowed(ctx) {
+		return core.ChargeResult{ExternalID: res.PaymentID.String(), Declined: true, Reason: "согласие отключено"}, nil
+	}
 	charge := map[string]any{"TerminalKey": term, "PaymentId": json.Number(res.PaymentID.String()), "RebillId": json.Number(rebill)}
 	if !safeNumber(rebill) {
 		charge["RebillId"] = rebill
 	}
 	var out reply
 	err := g.call(ctx, "/Charge", charge, pass, &out)
-	return chargeResult(res.PaymentID.String(), out, err)
+	// Номер платежа отдаём и при потерянном ответе: ядро запишет его и сверит платёж через GetState.
+	cr, cerr := chargeResult(res.PaymentID.String(), out, err)
+	if cerr != nil {
+		cr.ExternalID = res.PaymentID.String()
+	}
+	return cr, cerr
 }
 
 func safeNumber(s string) bool {

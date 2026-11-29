@@ -110,7 +110,7 @@ func TestPaidTrialWithConsent(t *testing.T) {
 		t.Fatalf("без денег: %+v %v", out, err)
 	}
 	p, _, err := e.c.CreateSavingPayment(ctx, e.user.ID, "fake", trialPrice, "",
-		core.ConsentRequest{TariffID: e.plan.ID, Days: 30, Agree: true, Trial: true})
+		core.ConsentRequest{TariffID: e.plan.ID, Days: 30, Agree: true, Amount: price, Trial: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestAfterTrialAutopay(t *testing.T) {
 	e := newTrialEnv(t, "paid")
 	ctx := context.Background()
 	p, _, err := e.c.CreateSavingPayment(ctx, e.user.ID, "fake", trialPrice, "",
-		core.ConsentRequest{TariffID: e.plan.ID, Days: 30, Agree: true, Trial: true})
+		core.ConsentRequest{TariffID: e.plan.ID, Days: 30, Agree: true, Amount: price, Trial: true})
 	if err != nil {
 		t.Fatal(err)
 	}

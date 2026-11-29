@@ -47,8 +47,8 @@ var userButton = map[string][2]string{
 	"notify.recurring_ok":            {"btn.sub", "sub"},
 	"notify.recurring_retry":         {"btn.topup", "tp"},
 	"notify.recurring_paused_fails":  {"btn.extend", "buy"},
-	"notify.recurring_paused_price":  {"btn.autopay_confirm", "rcf"},
-	"notify.recurring_paused_tariff": {"btn.autopay_confirm", "rcf"},
+	"notify.recurring_paused_price":  {"btn.autopay_confirm", "rec"},
+	"notify.recurring_paused_tariff": {"btn.autopay_confirm", "rec"},
 	"notify.after_trial":             {"btn.sub", "sub"},
 }
 

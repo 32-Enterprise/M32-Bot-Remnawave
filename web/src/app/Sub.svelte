@@ -73,11 +73,12 @@
 
         {#if m.recurring.consent}
           {@const c = m.recurring.consent}
+          {@const pr = c.can_confirm ? c.proposal : null}
           <div class="card stack">
             <h2>{$t('app.autopay_title')}</h2>
-            <p>{$t('app.autopay_' + (c.status === 'active' ? 'on' : 'paused_' + c.why), { tariff: c.tariff, amount: money($t, c.amount, m.lang), days: c.days })}</p>
-            {#if c.can_confirm}
-              <button class="btn wide" type="button" disabled={busy} onclick={() => run(() => ep.recurringConfirm())}>{$t('app.autopay_confirm')}</button>
+            <p>{$t('app.autopay_' + (c.status === 'active' ? 'on' : 'paused_' + c.why), { tariff: pr?.tariff ?? c.tariff, amount: money($t, pr?.amount ?? c.amount, m.lang), days: pr?.days ?? c.days })}</p>
+            {#if pr}
+              <button class="btn wide" type="button" disabled={busy} onclick={() => run(() => ep.recurringConfirm(pr.tariff_id, pr.amount))}>{$t('app.autopay_confirm')}</button>
             {/if}
             <button class="btn line wide" type="button" disabled={busy} onclick={() => run(() => ep.recurringOff())}>{$t('app.autopay_off')}</button>
           </div>

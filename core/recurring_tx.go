@@ -85,6 +85,8 @@ type RecurringTx interface {
 	SaveOffer(o ConsentOffer) error
 	OfferByPayment(paymentID int64) (ConsentOffer, error)
 	DeleteOffer(paymentID int64) error
+	// OldOffers отдаёт предложения, созданные раньше before.
+	OldOffers(before time.Time) ([]ConsentOffer, error)
 	// CreateConsent создаёт согласие. Второе живое согласие абонента даёт ErrDuplicate.
 	CreateConsent(c Consent) (int64, error)
 	Consent(id int64) (Consent, error)

@@ -159,6 +159,9 @@ func TestChargeInitThenCharge(t *testing.T) {
 	if _, ok := init["Recurrent"]; ok {
 		t.Error("Init списания просит сохранить карту")
 	}
+	if init["OperationInitiatorType"] != "R" {
+		t.Errorf("списание не помечено как рекуррентное по инициативе магазина: %v", init["OperationInitiatorType"])
+	}
 	if flex(charge["RebillId"]) != "5001" || flex(charge["PaymentId"]) != res.ExternalID {
 		t.Errorf("Charge: %v", charge)
 	}
@@ -216,4 +219,33 @@ func FuzzChargeResponse(f *testing.F) {
 			t.Fatalf("способ %q прошёл разбор с лишними знаками", method)
 		}
 	})
+}
+
+func TestChargeGuardBetweenInitAndCharge(t *testing.T) {
+	a, srv := newRecAPI(t)
+	g := New(full, srv.URL, srv.Client())
+	// Согласие отключают, пока идёт Init: Charge уходить не должен.
+	ctx := core.WithChargeGuard(t.Context(), func() bool { return len(a.reqs["/Init"]) == 0 })
+	res, err := g.Charge(ctx, "5001:322264:w7", core.Payment{ID: 30, Amount: 100}, "k")
+	if err != nil || !res.Declined || res.ExternalID == "" {
+		t.Fatalf("отключённое согласие: %+v %v", res, err)
+	}
+	if len(a.reqs["/Charge"]) != 0 {
+		t.Fatal("Charge ушёл по отключённому согласию")
+	}
+}
+
+func TestChargeKeepsPaymentIDOnLostResponse(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/Charge" {
+			panic(http.ErrAbortHandler) // соединение рвётся без ответа
+		}
+		_, _ = w.Write([]byte(`{"Success":true,"ErrorCode":"0","Status":"NEW","PaymentId":"7001","OrderId":"31","Amount":100,"PaymentURL":"u"}`))
+	}))
+	defer srv.Close()
+	g := New(full, srv.URL, srv.Client())
+	res, err := g.Charge(t.Context(), "5001:322264:w7", core.Payment{ID: 31, Amount: 100}, "k")
+	if err == nil || res.ExternalID != "7001" || res.Declined {
+		t.Fatalf("потерянный ответ Charge: %+v %v", res, err)
+	}
 }

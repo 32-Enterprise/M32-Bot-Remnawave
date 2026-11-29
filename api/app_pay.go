@@ -34,7 +34,7 @@ func (a *App) topup(w http.ResponseWriter, r *http.Request, au Auth) (any, error
 			return nil, core.ErrInvalid
 		}
 		p, inv, err = a.Core.CreateSavingPayment(r.Context(), au.User.ID, in.Gateway, in.Amount, paySource(au),
-			core.ConsentRequest{TariffID: in.Autopay.TariffID, Days: in.Autopay.Days, Agree: in.Autopay.Agree, Trial: in.Autopay.Trial})
+			core.ConsentRequest{TariffID: in.Autopay.TariffID, Days: in.Autopay.Days, Agree: in.Autopay.Agree, Amount: in.Autopay.Amount, Trial: in.Autopay.Trial})
 	} else {
 		p, inv, err = a.Core.CreatePaymentFrom(r.Context(), au.User.ID, in.Gateway, in.Amount, paySource(au))
 	}

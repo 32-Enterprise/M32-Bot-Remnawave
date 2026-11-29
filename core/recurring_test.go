@@ -43,7 +43,7 @@ func newRecEnv(t *testing.T) *recEnv {
 }
 
 func (e *recEnv) req(agree bool) core.ConsentRequest {
-	return core.ConsentRequest{TariffID: e.plan.ID, Days: 30, Agree: agree}
+	return core.ConsentRequest{TariffID: e.plan.ID, Days: 30, Agree: agree, Amount: price}
 }
 
 // paid проводит платёж как вебхук кассы: оплата подтверждена, способ сохранён (method пустой: не сохранён).
@@ -186,9 +186,18 @@ func TestConsentNotSavedByGateway(t *testing.T) {
 	if _, err := e.c.LiveConsent(context.Background(), e.user.ID); !errors.Is(err, core.ErrNoConsent) {
 		t.Fatal("согласие создано без способа оплаты")
 	}
+	if e.balance(t) != price {
+		t.Fatal("деньги должны остаться на балансе")
+	}
+	// Способ может прийти позже: предложение живёт сутки, потом абонент узнаёт, что автоплатёж не подключился.
 	e.process(t)
-	if e.sent("notify.recurring_not_saved") != 1 || e.balance(t) != price {
-		t.Fatal("деньги должны остаться на балансе, абонент должен узнать, что способ не сохранён")
+	if e.sent("notify.recurring_not_saved") != 0 {
+		t.Fatal("сообщили раньше срока")
+	}
+	e.clock.Add(25 * time.Hour)
+	e.charge(t)
+	if e.sent("notify.recurring_not_saved") != 1 {
+		t.Fatal("абонент не узнал, что способ не сохранён")
 	}
 }
 
@@ -331,7 +340,7 @@ func TestPriceChangePausesConsent(t *testing.T) {
 	if e.sent("notify.recurring_paused_price") != 1 {
 		t.Fatal("абонент не получил просьбу подтвердить сумму")
 	}
-	cs, err := e.c.ConfirmConsent(context.Background(), e.user.ID)
+	cs, err := e.c.ConfirmConsent(context.Background(), e.user.ID, e.plan.ID, 30000)
 	if err != nil || cs.Amount != 30000 || cs.Status != core.ConsentActive {
 		t.Fatalf("подтверждение: %+v (%v)", cs, err)
 	}

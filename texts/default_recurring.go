@@ -9,6 +9,11 @@ var recurringDefs = []Def{
 	{Key: "err.not_recurring", Default: "Эта касса не поддерживает автоплатёж, выберите другую",
 		En: "This payment method doesn't support autopay, pick another one"},
 
+	{Key: "err.consent_changed", Default: "Условия автоплатежа изменились, посмотрите их ещё раз",
+		En: "The autopay terms have changed, please review them again"},
+	{Key: "err.recurring_short", Default: "Для такого короткого срока автоплатёж не предлагается",
+		En: "Autopay isn't offered for such a short period"},
+
 	{Key: "recurring.terms", Params: []string{"tariff", "amount", "days", "hours"},
 		Default: "Автоплатёж: тариф «{tariff}», {amount} за {days} дн. Деньги списываются с карты или счёта автоматически за {hours} ч до окончания подписки. Отключить можно в любой момент одной кнопкой.",
 		En:      "Autopay: plan “{tariff}”, {amount} per {days} days. The money is charged automatically {hours} h before your subscription ends. You can turn it off at any time with one tap."},
@@ -37,6 +42,9 @@ var recurringDefs = []Def{
 	{Key: "notify.recurring_off_admin",
 		Default: "🔁 Автоплатёж отключён администратором. Списаний больше не будет.",
 		En:      "🔁 Autopay was turned off by an administrator. There will be no more charges."},
+	{Key: "notify.after_trial_unavailable", Params: []string{"tariff"},
+		Default: "⚠️ Пробный период закончился, а тариф «{tariff}» сейчас недоступен. Выберите другой тариф.",
+		En:      "⚠️ Your trial has ended, but the “{tariff}” plan isn't available right now. Please choose another plan."},
 	{Key: "notify.after_trial", Params: []string{"tariff", "until"},
 		Default: "✅ Пробный период закончился, включён тариф «{tariff}» до {until}. Оплачено с баланса.",
 		En:      "✅ Your trial has ended and the “{tariff}” plan is on until {until}. Paid from your balance."},

@@ -24,7 +24,7 @@ func subscribeAutopay(t *testing.T, e *appEnv, tgID int64) (string, core.Tariff)
 	e.enable("fake")
 	tr := e.tariff("Месяц", 25000, 1, 10)
 	tok := e.login(tgID)
-	body := `{"gateway":"fake","amount":25000,"autopay":{"agree":true,"tariff_id":` + itoa(tr.ID) + `,"days":30,"trial":false}}`
+	body := `{"gateway":"fake","amount":25000,"autopay":{"agree":true,"amount":25000,"tariff_id":` + itoa(tr.ID) + `,"days":30,"trial":false}}`
 	rec := e.as(tok, "POST", "/api/app/topup", body)
 	if rec.Code != 200 {
 		t.Fatalf("оплата с согласием: %d %s", rec.Code, rec.Body)
@@ -71,16 +71,17 @@ func TestAutopayNeedsTick(t *testing.T) {
 	tr := e.tariff("Месяц", 25000, 1, 10)
 	tok := e.login(31)
 	for name, autopay := range map[string]string{
-		"без галки":            `{"agree":false,"tariff_id":` + itoa(tr.ID) + `,"days":30,"trial":false}`,
-		"нет тарифа":           `{"agree":true,"tariff_id":0,"days":30,"trial":false}`,
-		"нет срока":            `{"agree":true,"tariff_id":` + itoa(tr.ID) + `,"days":0,"trial":false}`,
-		"чужой срок":           `{"agree":true,"tariff_id":` + itoa(tr.ID) + `,"days":11,"trial":false}`,
-		"лишнее поле":          `{"agree":true,"tariff_id":` + itoa(tr.ID) + `,"days":30,"trial":false,"amount":1}`,
+		"без галки":            `{"agree":false,"amount":25000,"tariff_id":` + itoa(tr.ID) + `,"days":30,"trial":false}`,
+		"нет тарифа":           `{"agree":true,"amount":25000,"tariff_id":0,"days":30,"trial":false}`,
+		"нет срока":            `{"agree":true,"amount":25000,"tariff_id":` + itoa(tr.ID) + `,"days":0,"trial":false}`,
+		"чужой срок":           `{"agree":true,"amount":25000,"tariff_id":` + itoa(tr.ID) + `,"days":11,"trial":false}`,
+		"лишнее поле":          `{"agree":true,"amount":25000,"tariff_id":` + itoa(tr.ID) + `,"days":30,"trial":false,"amount":1}`,
+		"чужая сумма условий":  `{"agree":true,"amount":1,"tariff_id":` + itoa(tr.ID) + `,"days":30,"trial":false}`,
 		"касса без сохранения": ``,
 	} {
 		body := `{"gateway":"fake","amount":25000,"autopay":` + autopay + `}`
 		if name == "касса без сохранения" {
-			body = `{"gateway":"manual","amount":25000,"autopay":{"agree":true,"tariff_id":` + itoa(tr.ID) + `,"days":30,"trial":false}}`
+			body = `{"gateway":"manual","amount":25000,"autopay":{"agree":true,"amount":25000,"tariff_id":` + itoa(tr.ID) + `,"days":30,"trial":false}}`
 		}
 		if rec := e.as(tok, "POST", "/api/app/topup", body); rec.Code < 400 {
 			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
@@ -137,7 +138,10 @@ func TestRecurringConfirmAfterPriceChange(t *testing.T) {
 	if cv == nil || cv.Status != "paused" || cv.Why != "price" || !cv.CanConfirm {
 		t.Fatalf("согласие после смены цены: %+v", cv)
 	}
-	rec := e.as(tok, "POST", "/api/app/recurring/confirm", `{}`)
+	if rec := e.as(tok, "POST", "/api/app/recurring/confirm", `{"tariff_id":`+itoa(tr.ID)+`,"amount":25000}`); rec.Code < 400 {
+		t.Fatalf("подтверждение старой суммы: %d %s", rec.Code, rec.Body)
+	}
+	rec := e.as(tok, "POST", "/api/app/recurring/confirm", `{"tariff_id":`+itoa(tr.ID)+`,"amount":30000}`)
 	if rec.Code != 200 {
 		t.Fatalf("подтверждение: %d %s", rec.Code, rec.Body)
 	}

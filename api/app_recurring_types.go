@@ -32,6 +32,22 @@ type ConsentView struct {
 	CreatedAt time.Time `json:"created_at"`
 	// CanConfirm значит, что приостановленное согласие можно подтвердить одной кнопкой (цена или тариф изменились).
 	CanConfirm bool `json:"can_confirm"`
+	// Proposal это условия, на которые согласие подтверждается: их абонент видит и их же присылает в подтверждении.
+	Proposal *ProposalView `json:"proposal"`
+}
+
+// ProposalView это тариф и сумма нового согласия.
+type ProposalView struct {
+	TariffID int64  `json:"tariff_id"`
+	Tariff   string `json:"tariff"`
+	Days     int    `json:"days"`
+	Amount   int64  `json:"amount"` // копейки
+}
+
+// ConfirmRequest это подтверждение условий: тариф и сумма, которые человек видел. Не совпали с текущими: ошибка и новый показ.
+type ConfirmRequest struct {
+	TariffID int64 `json:"tariff_id"`
+	Amount   int64 `json:"amount"`
 }
 
 // PaidTrialView это платный пробный период: цена в копейках и срок. FreeToo значит, что бесплатный тоже доступен.
@@ -46,6 +62,7 @@ type PaidTrialView struct {
 // тариф тогда включится после него.
 type AutopayRequest struct {
 	Agree    bool  `json:"agree"`
+	Amount   int64 `json:"amount"` // сумма списания из условий (TermsResponse.Amount), которую человек видел
 	TariffID int64 `json:"tariff_id"`
 	Days     int   `json:"days"`
 	Trial    bool  `json:"trial"`

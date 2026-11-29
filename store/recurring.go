@@ -195,3 +195,24 @@ func (t *coreTx) RevokedWithMethod() ([]core.Consent, error) {
 	}
 	return scanConsents(rows)
 }
+
+func (t *coreTx) OldOffers(before time.Time) ([]core.ConsentOffer, error) {
+	rows, err := t.q.QueryContext(t.ctx,
+		`SELECT payment_id, user_id, tariff_id, days, amount, terms, trial, created_at FROM recurring_offers WHERE created_at < ? ORDER BY payment_id`,
+		before.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []core.ConsentOffer
+	for rows.Next() {
+		var o core.ConsentOffer
+		var created int64
+		if err := rows.Scan(&o.PaymentID, &o.UserID, &o.TariffID, &o.Days, &o.Amount, &o.Terms, &o.Trial, &created); err != nil {
+			return nil, err
+		}
+		o.CreatedAt = time.Unix(created, 0).UTC()
+		out = append(out, o)
+	}
+	return out, rows.Err()
+}

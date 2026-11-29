@@ -129,18 +129,31 @@ func (c *Core) buyTrialTx(tx Tx, userID, afterTariffID int64, afterDays int, now
 }
 
 // startAfterTrial включает тариф после платного пробного, когда пробный кончился, а автоплатёж не сработал:
-// покупка с баланса. Не хватает денег или тариф недоступен: false, подписка заканчивается обычным путём
-// с напоминанием купить.
+// покупка с баланса. Пока ждёт ответа списание автоплатежа, баланс не трогаем (пробный остаётся до разбора попытки).
+// Нет денег: подписка заканчивается обычным путём с напоминанием купить. Тариф скрыт, удалён или без нужного срока:
+// ничего не списывается, абонент получает сообщение. Первое значение true значит, что подписку сейчас не заканчивать.
 func (c *Core) startAfterTrial(tx Tx, s Subscription, now time.Time) (bool, error) {
 	if !s.Trial || s.AfterTariffID == 0 {
 		return false, nil
+	}
+	if cs, err := tx.LiveConsent(s.UserID); err == nil && cs.Status == ConsentActive && cs.TariffID == s.AfterTariffID {
+		if a, err := tx.LastAttempt(cs.ID, s.ExpiresAt); err == nil && (a.Status == AttemptPending || (a.Status == AttemptPaid && !a.Renewed)) {
+			return true, nil
+		}
 	}
 	sub, err := c.buyTx(tx, s.UserID, s.AfterTariffID, s.AfterDays, now)
 	var need *NeedMoney
 	switch {
 	case err == nil:
-	case errors.As(err, &need) || permanent(err) || errors.Is(err, ErrBanned) || errors.Is(err, ErrPlanQueued):
+	case errors.As(err, &need) || errors.Is(err, ErrBanned) || errors.Is(err, ErrPlanQueued):
 		return false, nil
+	case permanent(err):
+		name := ""
+		if t, terr := tx.Tariff(s.AfterTariffID); terr == nil {
+			name = t.Name
+		}
+		return false, enqueueNotify(tx, NotifyTask{UserID: s.UserID, Key: "notify.after_trial_unavailable",
+			Vars: map[string]string{"tariff": name}}, now)
 	default:
 		return false, err
 	}

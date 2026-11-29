@@ -59,7 +59,8 @@ func (g *Gateway) Charge(ctx context.Context, method string, p core.Payment, key
 		"PaymentScheduled": 1,
 	}, map[string]string{"X-Request-ID": key})
 	if err != nil {
-		return core.ChargeResult{}, err
+		// Ответа нет, а касса могла списать: наш номер счёта это и номер платежа в кассе, ядро сверит его через payments/find.
+		return core.ChargeResult{ExternalID: id}, err
 	}
 	return chargeResult(id, out)
 }

@@ -214,7 +214,7 @@ func (e *adminEnv) consent(userID int64, method string) {
 	if err != nil || len(trs) == 0 {
 		e.t.Fatalf("тарифов нет: %v", err)
 	}
-	p, _, err := e.c.CreateSavingPayment(ctx, userID, "fake", 20000, "", core.ConsentRequest{TariffID: trs[0].ID, Days: 30, Agree: true})
+	p, _, err := e.c.CreateSavingPayment(ctx, userID, "fake", 20000, "", core.ConsentRequest{TariffID: trs[0].ID, Days: 30, Agree: true, Amount: 20000})
 	if err != nil {
 		e.t.Fatal(err)
 	}

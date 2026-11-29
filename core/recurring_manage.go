@@ -110,9 +110,10 @@ func (c *Core) revokeSweep(ctx context.Context) {
 }
 
 // ConfirmConsent подтверждает новые условия приостановленного согласия (цена или тариф изменились): сохранённый
-// способ оплаты остаётся, согласие записывается заново с новой суммой и текстом условий. Приостановленное
+// способ оплаты остаётся, согласие записывается заново с новой суммой и текстом условий. tariffID и amount это то,
+// что абонент видел на экране: не совпали с текущими, ErrConsentChanged и экран показывается заново. Приостановленное
 // двумя отказами согласие так не включить: способ мог перестать работать, нужна новая оплата с согласием.
-func (c *Core) ConfirmConsent(ctx context.Context, userID int64) (Consent, error) {
+func (c *Core) ConfirmConsent(ctx context.Context, userID, tariffID, amount int64) (Consent, error) {
 	if err := c.serving(ctx, userID); err != nil {
 		return Consent{}, err
 	}
@@ -139,23 +140,18 @@ func (c *Core) ConfirmConsent(ctx context.Context, userID int64) (Consent, error
 		if err != nil {
 			return err
 		}
-		if sub.Status != SubActive || sub.Trial || sub.NextTariffID != 0 {
+		if sub.Status != SubActive || sub.NextTariffID != 0 {
 			return ErrInvalid
 		}
-		t, err := tx.Tariff(sub.TariffID)
+		pr, err := c.proposal(tx, userID)
 		if err != nil {
 			return err
 		}
-		p, ok := t.period(sub.PeriodDays)
-		if !ok || p.Price <= 0 {
-			return ErrNoPeriod
+		if pr.TariffID != tariffID || pr.Amount != amount {
+			return ErrConsentChanged
 		}
-		u, err := tx.User(userID)
-		if err != nil {
-			return err
-		}
-		next := Consent{UserID: userID, Gateway: old.Gateway, MethodEnc: old.MethodEnc, TariffID: t.ID, Days: sub.PeriodDays,
-			Amount: p.Price, Terms: c.renderTerms(u.Lang, t.Name, p.Price, sub.PeriodDays), Status: ConsentActive, CreatedAt: now}
+		next := Consent{UserID: userID, Gateway: old.Gateway, MethodEnc: old.MethodEnc, TariffID: pr.TariffID, Days: pr.Days,
+			Amount: pr.Amount, Terms: pr.Terms, Status: ConsentActive, CreatedAt: now}
 		old.Status, old.RevokedAt, old.MethodEnc = ConsentRevoked, now, "" // способ перешёл к новому согласию: у кассы его не отзываем
 		if err := tx.SaveConsent(old); err != nil {
 			return err
@@ -165,9 +161,23 @@ func (c *Core) ConfirmConsent(ctx context.Context, userID int64) (Consent, error
 		}
 		out = next
 		return enqueueNotify(tx, NotifyTask{UserID: userID, Key: "notify.recurring_on",
-			Vars: map[string]string{"tariff": t.Name, "amount": itoa(p.Price), "days": strconv.Itoa(sub.PeriodDays)}}, now)
+			Vars: map[string]string{"tariff": pr.Tariff, "amount": itoa(pr.Amount), "days": strconv.Itoa(pr.Days)}}, now)
 	})
 	return out, err
+}
+
+// revokeConsentTx отзывает живое согласие абонента внутри транзакции. Отдаёт его номер, 0 если согласия нет.
+// Способ у кассы отзывает revokeAtGateway после коммита.
+func revokeConsentTx(tx Tx, userID int64, now time.Time) (int64, error) {
+	cs, err := tx.LiveConsent(userID)
+	if errors.Is(err, ErrNotFound) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	cs.Status, cs.RevokedAt = ConsentRevoked, now
+	return cs.ID, tx.SaveConsent(cs)
 }
 
 // autopayCovers говорит, что продлением этой подписки занимается автоплатёж, а не баланс.
@@ -179,5 +189,12 @@ func autopayCovers(tx Tx, s Subscription) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return cs.Status == ConsentActive && cs.TariffID == s.TariffID && cs.Days == s.PeriodDays, nil
+	if cs.Status != ConsentActive || cs.TariffID != s.TariffID || cs.Days != s.PeriodDays {
+		return false, nil
+	}
+	// После отказа повтор идёт через сутки: если он уже позже окончания, автоплатёж не успевает и продлевает баланс.
+	if cs.Fails > 0 && !cs.NextAt.Before(s.ExpiresAt) {
+		return false, nil
+	}
+	return true, nil
 }

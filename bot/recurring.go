@@ -39,18 +39,20 @@ func (b *Bot) onConsentAsk(ctx context.Context, r *req, d Data) error {
 	if !ok {
 		return core.ErrNotFound
 	}
-	terms, _, err := b.core.ConsentTerms(ctx, r.user.ID, pb.TariffID, pb.Days)
+	terms, price, err := b.core.ConsentTerms(ctx, r.user.ID, pb.TariffID, pb.Days)
 	if err != nil {
 		return err
 	}
+	// Кнопка несёт сумму списания из показанных условий: изменилась цена, согласие не оформится вслепую.
 	return b.show(ctx, r, Screen{Text: b.t(r, "recurring.consent_ask", map[string]string{"terms": terms}), Rows: [][]Button{
-		{b.btn(r, "btn.agree_pay", data("tpa", d.Args[0], amount))}, b.back(r, data("tp", amount))}})
+		{b.btn(r, "btn.agree_pay", data("tpa", d.Args[0], amount, price))}, b.back(r, data("tp", amount))}})
 }
 
 // onGatewaySaving создаёт платёж с сохранением способа оплаты. Согласие даёт нажатие кнопки после показа условий.
 func (b *Bot) onGatewaySaving(ctx context.Context, r *req, d Data) error {
 	amount, ok := d.Int(1)
-	if len(d.Args) != 2 || !ok {
+	shown, ok2 := d.Int(2)
+	if len(d.Args) != 3 || !ok || !ok2 {
 		return core.ErrInvalid
 	}
 	pb, ok := b.core.PendingChoice(ctx, r.user.ID)
@@ -61,7 +63,11 @@ func (b *Bot) onGatewaySaving(ctx context.Context, r *req, d Data) error {
 		return b.answer(ctx, r, b.t(r, "bot.busy", nil))
 	}
 	_, inv, err := b.core.CreateSavingPayment(ctx, r.user.ID, d.Args[0], amount, "",
-		core.ConsentRequest{TariffID: pb.TariffID, Days: pb.Days, Agree: true, Trial: pb.Trial})
+		core.ConsentRequest{TariffID: pb.TariffID, Days: pb.Days, Agree: true, Amount: shown, Trial: pb.Trial})
+	if errors.Is(err, core.ErrConsentChanged) {
+		b.forget(pressKey(r.from.ID, r.msgID, d))
+		return b.onConsentAsk(ctx, r, Data{Act: "tpc", Args: d.Args[:2]}) // условия изменились: показываем заново
+	}
 	if err != nil {
 		b.forget(pressKey(r.from.ID, r.msgID, d))
 	}
@@ -96,12 +102,20 @@ func (b *Bot) showRecurring(ctx context.Context, r *req) error {
 	}
 	vars := map[string]string{"tariff": name, "amount": money(cs.Amount), "days": strconv.Itoa(cs.Days)}
 	key := "recurring.screen_on"
+	var confirm []Button
 	if cs.Status == core.ConsentPaused {
 		key = "recurring.screen_paused_" + cs.Why
+		if cs.Why == core.PausePrice || cs.Why == core.PauseTariff {
+			// Показываем новые условия, кнопка несёт именно их.
+			if pr, err := b.core.ConsentProposal(ctx, r.user.ID); err == nil {
+				vars["tariff"], vars["amount"], vars["days"] = pr.Tariff, money(pr.Amount), strconv.Itoa(pr.Days)
+				confirm = []Button{b.btn(r, "btn.autopay_confirm", data("rcf", pr.TariffID, pr.Amount))}
+			}
+		}
 	}
 	s := Screen{Text: b.t(r, key, vars)}
-	if cs.Status == core.ConsentPaused && (cs.Why == core.PausePrice || cs.Why == core.PauseTariff) {
-		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.autopay_confirm", "rcf")})
+	if confirm != nil {
+		s.Rows = append(s.Rows, confirm)
 	}
 	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.autopay_off", "recoff")}, b.back(r, "sub"))
 	return b.show(ctx, r, s)
@@ -117,8 +131,16 @@ func (b *Bot) onRecurringOff(ctx context.Context, r *req, _ Data) error {
 	return b.showRecurring(ctx, r)
 }
 
-func (b *Bot) onRecurringConfirm(ctx context.Context, r *req, _ Data) error {
-	if _, err := b.core.ConfirmConsent(ctx, r.user.ID); err != nil {
+func (b *Bot) onRecurringConfirm(ctx context.Context, r *req, d Data) error {
+	tariff, ok := d.Int(0)
+	amount, ok2 := d.Int(1)
+	if !ok || !ok2 {
+		return core.ErrInvalid
+	}
+	if _, err := b.core.ConfirmConsent(ctx, r.user.ID, tariff, amount); errors.Is(err, core.ErrConsentChanged) {
+		_ = b.answer(ctx, r, b.t(r, "err.consent_changed", nil))
+		return b.showRecurring(ctx, r) // условия изменились: экран с новыми
+	} else if err != nil {
 		return err
 	}
 	return b.showRecurring(ctx, r)

@@ -364,3 +364,12 @@ func FuzzChargeResponse(f *testing.F) {
 		}
 	})
 }
+
+func TestChargeLostResponseKeepsInvoice(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
+	defer srv.Close()
+	res, err := New(good(), srv.URL, srv.Client()).Charge(t.Context(), "tok-ok-12345678", core.Payment{ID: 12, UserID: 1, Amount: 100}, "k")
+	if err == nil || res.ExternalID != "12" || res.Declined {
+		t.Fatalf("потерянный ответ: %+v %v", res, err)
+	}
+}

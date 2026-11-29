@@ -85,7 +85,13 @@ describe('Topup: автоплатёж', () => {
     expect(recurringTerms).toHaveBeenCalledWith(7, 30)
     click(root, 'Касса')
     await vi.waitFor(() => expect(topup).toHaveBeenCalled())
-    expect(topup).toHaveBeenCalledWith('fake', 25000, { agree: true, tariff_id: 7, days: 30, trial: false })
+    expect(topup).toHaveBeenCalledWith('fake', 25000, { agree: true, amount: terms.amount, tariff_id: 7, days: 30, trial: false })
+  })
+
+  it('пока условия не загрузились, галка недоступна', async () => {
+    const recurringTerms = vi.fn(() => new Promise<never>(() => {}))
+    const { root } = await mount(Topup, { amount: '25000' }, { ...base(), recurring: recurring() }, { recurringTerms })
+    expect((root.querySelector('input[type=checkbox]') as HTMLInputElement).disabled).toBe(true)
   })
 
   it('с галкой кассы без автоплатежа недоступны', async () => {
@@ -119,12 +125,13 @@ describe('Sub: автоплатёж', () => {
   })
 
   it('приостановленное по цене: подтверждение одной кнопкой', async () => {
-    const consent = { ...active.consent!, status: 'paused', why: 'price', can_confirm: true }
+    const proposal = { tariff_id: 7, tariff: 'Месяц', days: 30, amount: 30000 }
+    const consent = { ...active.consent!, status: 'paused', why: 'price', can_confirm: true, proposal }
     const recurringConfirm = vi.fn(async () => ({ ...active }))
     const { root } = await mount(Sub, {}, { ...withSub, recurring: { ...active, consent } }, { recurringConfirm })
     expect(root.textContent).toContain('Цена изменилась')
     click(root, 'Подтвердить автоплатёж')
-    await vi.waitFor(() => expect(recurringConfirm).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(recurringConfirm).toHaveBeenCalledWith(7, 30000)) // кнопка несёт показанные тариф и сумму
   })
 
   it('без согласия блока нет', async () => {

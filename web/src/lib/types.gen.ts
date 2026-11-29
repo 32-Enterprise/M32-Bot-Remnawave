@@ -430,6 +430,11 @@ export interface BuyResponse {
   queued: boolean;
 }
 
+export interface ConfirmRequest {
+  tariff_id: number;
+  amount: number;
+}
+
 export interface ConnectResponse {
   sub_url: string;
   apps: AppView[];
@@ -445,6 +450,7 @@ export interface ConsentView {
   gateway: string;
   created_at: string;
   can_confirm: boolean;
+  proposal: ProposalView | null;
 }
 
 export interface DeviceNameRequest {
@@ -607,6 +613,13 @@ export interface PeriodView {
 export interface PromoResponse {
   kind: string;
   value: number;
+}
+
+export interface ProposalView {
+  tariff_id: number;
+  tariff: string;
+  days: number;
+  amount: number;
 }
 
 export interface QuoteResponse {

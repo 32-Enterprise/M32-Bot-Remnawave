@@ -13,6 +13,8 @@ type ConsentRequest struct {
 	TariffID int64
 	Days     int
 	Agree    bool // галка «включить автоплатёж»: без неё согласие не создаётся
+	// Amount это сумма списания, которую человек видел в условиях. Не совпала с текущей: ErrConsentChanged.
+	Amount int64
 	// Trial значит, что платёж это платный пробный период: TariffID и Days тариф, который включится после него.
 	Trial bool
 }
@@ -34,6 +36,9 @@ func (c *Core) CreateSavingPayment(ctx context.Context, userID int64, gateway st
 	if err != nil {
 		return Payment{}, Invoice{}, err
 	}
+	if req.Amount != price {
+		return Payment{}, Invoice{}, ErrConsentChanged
+	}
 	offer := &ConsentOffer{TariffID: req.TariffID, Days: req.Days, Amount: price, Terms: terms, Trial: req.Trial}
 	return c.createPayment(ctx, userID, gateway, amount, source, offer)
 }
@@ -48,15 +53,27 @@ func (c *Core) ConsentTerms(ctx context.Context, userID, tariffID int64, days in
 }
 
 func (c *Core) consentTerms(ctx context.Context, userID, tariffID int64, days int) (string, int64, error) {
+	if days <= minAutopayDays {
+		return "", 0, ErrRecurringShort
+	}
 	var t Tariff
 	var u User
+	var sub Subscription
+	has := false
 	if err := c.store.Tx(ctx, func(tx Tx) error {
 		var err error
 		if u, err = tx.User(userID); err != nil {
 			return err
 		}
-		t, err = tx.Tariff(tariffID)
-		return err
+		if t, err = tx.Tariff(tariffID); err != nil {
+			return err
+		}
+		sub, err = tx.SubByUser(userID)
+		has = err == nil
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		return nil
 	}); err != nil {
 		return "", 0, err
 	}
@@ -64,7 +81,8 @@ func (c *Core) consentTerms(ctx context.Context, userID, tariffID int64, days in
 	if !ok || p.Price <= 0 {
 		return "", 0, ErrNoPeriod
 	}
-	return c.renderTerms(u.Lang, t.Name, p.Price, days), p.Price, nil
+	price := c.renewPrice(t, p, sub, has)
+	return c.renderTerms(u.Lang, t.Name, price, days), price, nil
 }
 
 // renderTerms собирает текст условий из текста «recurring.terms». Без редактора текстов (тесты) остаётся
@@ -106,11 +124,14 @@ func (c *Core) consentFromOffer(tx Tx, p Payment, ev GatewayEvent, now time.Time
 	if err != nil {
 		return err
 	}
+	if ev.Method == "" {
+		return nil // способ может прийти позже (вебхук после сверки): предложение живёт сутки, потом его закрывает ChargeDue
+	}
 	if err := tx.DeleteOffer(p.ID); err != nil {
 		return err
 	}
 	enc := ""
-	if ev.Method != "" && c.methods != nil {
+	if c.methods != nil {
 		if enc, err = c.methods.SealMethod(ev.Method); err != nil {
 			c.log.Error("способ оплаты не зашифрован, согласие не создано", "payment", p.ID)
 			enc = ""
@@ -168,4 +189,105 @@ func (c *Core) PendingChoice(ctx context.Context, userID int64) (PendingBuy, boo
 		return err
 	})
 	return pb, err == nil && c.clock.Now().Sub(pb.CreatedAt) <= cartTTL
+}
+
+// minAutopayDays это срок, до которого включительно автоплатёж не предлагается: повтор через сутки не успел бы до окончания.
+const minAutopayDays = 2
+
+// renewPrice это цена продления: цена срока и, для того же тарифа, оплаченные докупленные устройства.
+// Ровно столько спишет покупка (buyTx), поэтому столько же стоит в согласии и в списании.
+func (c *Core) renewPrice(t Tariff, p Period, s Subscription, has bool) int64 {
+	if has && !s.Trial && s.TariffID == t.ID && s.ExtraDevicesUntil.IsZero() {
+		return p.Price + devicesCost(c, s.ExtraDevices, p.Days)
+	}
+	return p.Price
+}
+
+// ConsentProposal это условия, на которые можно подтвердить приостановленное согласие: по текущей подписке и цене.
+type ConsentProposal struct {
+	TariffID int64
+	Tariff   string
+	Days     int
+	Amount   int64
+	Terms    string
+}
+
+// proposal считает условия по текущей подписке абонента. У платного пробного это тариф после него.
+func (c *Core) proposal(tx Tx, userID int64) (ConsentProposal, error) {
+	sub, err := tx.SubByUser(userID)
+	if err != nil {
+		return ConsentProposal{}, err
+	}
+	tid, days := sub.TariffID, sub.PeriodDays
+	if sub.Trial {
+		tid, days = sub.AfterTariffID, sub.AfterDays
+	}
+	t, err := tx.Tariff(tid)
+	if err != nil {
+		return ConsentProposal{}, err
+	}
+	p, ok := t.period(days)
+	if !ok || p.Price <= 0 {
+		return ConsentProposal{}, ErrNoPeriod
+	}
+	u, err := tx.User(userID)
+	if err != nil {
+		return ConsentProposal{}, err
+	}
+	price := c.renewPrice(t, p, sub, true)
+	return ConsentProposal{TariffID: t.ID, Tariff: t.Name, Days: days, Amount: price, Terms: c.renderTerms(u.Lang, t.Name, price, days)}, nil
+}
+
+// ConsentProposal отдаёт условия для подтверждения: их показывают абоненту, а кнопка подтверждения несёт тариф и сумму.
+func (c *Core) ConsentProposal(ctx context.Context, userID int64) (ConsentProposal, error) {
+	var out ConsentProposal
+	err := c.store.Tx(ctx, func(tx Tx) error {
+		var err error
+		out, err = c.proposal(tx, userID)
+		return err
+	})
+	return out, err
+}
+
+// offerTTL это сколько предложение согласия ждёт способ оплаты от кассы после зачисления.
+const offerTTL = 24 * time.Hour
+
+// lateMethod подключает автоплатёж, когда способ оплаты пришёл уже после зачисления платежа (вебхук после сверки).
+func (c *Core) lateMethod(ctx context.Context, gateway string, ev GatewayEvent) {
+	err := c.tx(ctx, func(tx Tx) error {
+		p, err := findPayment(tx, gateway, ev)
+		if err != nil || p.Status != PayPaid || sameExt(p, ev) != nil {
+			return nil
+		}
+		return c.consentFromOffer(tx, p, ev, c.clock.Now())
+	})
+	if err != nil {
+		c.log.Warn("способ оплаты после зачисления не сохранён", "gateway", gateway, "err", err)
+	}
+}
+
+// dropOffers закрывает предложения, которые за сутки не дождались способа оплаты: оплаченный платёж остаётся
+// деньгами на балансе, абонент узнаёт, что автоплатёж не подключился.
+func (c *Core) dropOffers(ctx context.Context) {
+	err := c.tx(ctx, func(tx Tx) error {
+		now := c.clock.Now()
+		old, err := tx.OldOffers(now.Add(-offerTTL))
+		if err != nil {
+			return err
+		}
+		for _, o := range old {
+			if err := tx.DeleteOffer(o.PaymentID); err != nil {
+				return err
+			}
+			if p, err := tx.Payment(o.PaymentID); err == nil && p.Status == PayPaid {
+				if err := enqueueNotify(tx, NotifyTask{UserID: o.UserID, Key: "notify.recurring_not_saved"}, now); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		c.log.Warn("старые предложения автоплатежа не закрыты", "err", err)
+	}
 }

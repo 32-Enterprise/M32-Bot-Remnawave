@@ -47,6 +47,7 @@ func appTypes() []reflect.Type {
 		reflect.TypeFor[GiftClaimResponse](),
 		reflect.TypeFor[GiftCancelResponse](),
 		reflect.TypeFor[TermsResponse](),
+		reflect.TypeFor[ConfirmRequest](),
 	}
 }
 

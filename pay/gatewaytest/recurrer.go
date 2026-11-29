@@ -28,6 +28,11 @@ type FakeRecurrer struct {
 	Down     bool            // касса не отвечает на списание
 	revoked  []string
 	RevokeOK bool // false: Revoke возвращает ошибку
+	// LoseResponse: касса списывает, но ответ теряется (таймаут): номер платежа и ошибка.
+	LoseResponse bool
+	// NoDedupe: касса не помнит ключи и спишет заново на каждый вызов.
+	NoDedupe bool
+	calls    int
 }
 
 // NewFakeRecurrer собирает кассу с ключом вебхука secret.
@@ -49,17 +54,22 @@ func (f *FakeRecurrer) Charge(_ context.Context, method string, p core.Payment, 
 	if method == "" {
 		return core.ChargeResult{}, errors.New("нет способа оплаты")
 	}
+	key0 := key
 	key += "|" + method
-	if res, ok := f.byKey[key]; ok {
+	f.calls++
+	if res, ok := f.byKey[key]; ok && !f.NoDedupe {
 		return res, nil // повтор с тем же ключом не списывает второй раз
 	}
 	res := core.ChargeResult{ExternalID: fmt.Sprintf("fake-ch-%d", len(f.charges)+1)}
 	if f.Decline[method] {
 		res = core.ChargeResult{Declined: true, Reason: "insufficient_funds"}
 	} else {
-		f.charges = append(f.charges, Charge{Method: method, PaymentID: p.ID, Amount: p.Amount, Key: key})
+		f.charges = append(f.charges, Charge{Method: method, PaymentID: p.ID, Amount: p.Amount, Key: key0})
 	}
 	f.byKey[key] = res
+	if f.LoseResponse {
+		return core.ChargeResult{ExternalID: res.ExternalID}, errors.New("ответ потерян")
+	}
 	return res, nil
 }
 
@@ -85,4 +95,11 @@ func (f *FakeRecurrer) Revoked() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.revoked...)
+}
+
+// Calls отдаёт, сколько раз ядро обратилось к кассе за списанием, включая отказы и потерянные ответы.
+func (f *FakeRecurrer) Calls() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.calls
 }

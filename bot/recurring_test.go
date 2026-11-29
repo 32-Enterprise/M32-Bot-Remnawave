@@ -44,7 +44,7 @@ func TestAutopayScreensAndConsent(t *testing.T) {
 	golden(t, "autopay_gateways", e.api.take())
 	e.press(t, userTg, 5, "tpc:fake:25000")
 	golden(t, "autopay_consent", e.api.take())
-	e.press(t, userTg, 5, "tpa:fake:25000")
+	e.press(t, userTg, 5, "tpa:fake:25000:25000")
 	golden(t, "autopay_link", e.api.take())
 
 	// До оплаты согласия нет, после оплаты с сохранённым способом есть и подписка куплена.
@@ -85,7 +85,7 @@ func TestAutopayPausedConfirm(t *testing.T) {
 	ctx := context.Background()
 	id := strconv.FormatInt(tr.ID, 10)
 	e.press(t, userTg, 5, "bp:"+id+":30")
-	e.press(t, userTg, 5, "tpa:fake:25000")
+	e.press(t, userTg, 5, "tpa:fake:25000:25000")
 	e.payRecurring(t, "pm-bot-2")
 	e.sync(t)
 	if _, err := e.c.SaveTariff(ctx, owner, core.Tariff{ID: tr.ID, Name: "Месяц", Active: true, TrafficBytes: 100 << 30, Devices: 3,
@@ -98,10 +98,17 @@ func TestAutopayPausedConfirm(t *testing.T) {
 	}
 	e.sync(t)
 	got := render(e.api.take())
-	if !strings.Contains(got, "Цена тарифа «Месяц» изменилась") || !strings.Contains(got, "Подтвердить автоплатёж → rcf") {
+	if !strings.Contains(got, "Цена тарифа «Месяц» изменилась: теперь 300 ₽") || !strings.Contains(got, "Подтвердить автоплатёж → rec") {
 		t.Fatalf("уведомление о новой цене: %s", got)
 	}
-	e.press(t, userTg, 5, "rcf")
+	e.press(t, userTg, 5, "rec")
+	golden(t, "autopay_paused_price", e.api.take())
+	// Кнопка несёт показанные тариф и сумму: цену поменяли, пока экран открыт, подтверждение отказывает и показывает новый экран.
+	e.press(t, userTg, 5, "rcf:"+id+":25000")
+	if got := render(e.api.take()); !strings.Contains(got, "rcf:"+id+":30000") {
+		t.Fatalf("после отказа нет экрана с новой суммой: %s", got)
+	}
+	e.press(t, userTg, 5, "rcf:"+id+":30000")
 	if got := render(e.api.take()); !strings.Contains(got, "300 ₽ за 30 дн.") {
 		t.Fatalf("после подтверждения: %s", got)
 	}
