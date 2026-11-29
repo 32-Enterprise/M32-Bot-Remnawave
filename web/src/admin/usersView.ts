@@ -21,8 +21,8 @@ export const filters: { id: string; title: string }[] = [
 export function rowView(r: AdminUserRow) {
   return {
     id: r.id,
-    name: r.username ? '@' + r.username : 'id' + r.tg_id,
-    tg: String(r.tg_id),
+    name: r.username ? '@' + r.username : r.tg_id ? 'id' + r.tg_id : r.email || 'абонент ' + r.id,
+    tg: r.tg_id ? String(r.tg_id) : r.email,
     status: r.banned ? 'забанен' : (statusTitle[r.status] ?? r.status),
     until: dt(r.expires_at),
     balance: rub(r.balance),
@@ -33,7 +33,7 @@ export function rowView(r: AdminUserRow) {
 export function cardView(c: AdminUserCard) {
   const s = c.sub
   return {
-    title: c.username ? '@' + c.username : 'id' + c.tg_id,
+    title: c.username ? '@' + c.username : c.tg_id ? 'id' + c.tg_id : c.email || 'абонент ' + c.id,
     balance: rub(c.balance),
     sub: s
       ? {

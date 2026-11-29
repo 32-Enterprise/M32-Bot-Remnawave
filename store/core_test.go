@@ -257,3 +257,22 @@ func TestEmailCodesRoundTrip(t *testing.T) {
 		t.Fatalf("старый код не стёрт: %v", err)
 	}
 }
+
+func TestFindUsersByEmail(t *testing.T) {
+	s, _ := newCoreStore(t)
+	ctx := context.Background()
+	err := s.Tx(ctx, func(tx core.Tx) error {
+		_, err := tx.CreateUser(core.User{Email: "find@example.com", EmailVerifiedAt: tNow, RefCode: "f1", CreatedAt: tNow})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := s.FindUsers(ctx, core.UserQuery{Email: "find@example.com"}, tNow, 10)
+	if err != nil || len(rows) != 1 || rows[0].User.Email != "find@example.com" || rows[0].User.TgID != 0 {
+		t.Fatalf("поиск по почте: %+v (%v)", rows, err)
+	}
+	if rows, _ = s.FindUsers(ctx, core.UserQuery{Email: "other@example.com"}, tNow, 10); len(rows) != 0 {
+		t.Fatalf("чужая почта нашла абонента: %+v", rows)
+	}
+}

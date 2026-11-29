@@ -43,7 +43,7 @@
       void load(0)
     }}
   >
-    <input placeholder="Telegram ID, @имя или код" bind:value={q} aria-label="Поиск" />
+    <input placeholder="Telegram ID, @имя, почта или код" bind:value={q} aria-label="Поиск" />
     <select bind:value={filter} aria-label="Фильтр" onchange={() => load(0)}>
       {#each filters as f (f.id)}<option value={f.id}>{f.title}</option>{/each}
     </select>
@@ -51,12 +51,12 @@
   </form>
   {#if error}<p class="err">{error}</p>{/if}
   <table class="tbl">
-    <thead><tr><th>Абонент</th><th>Telegram ID</th><th>Статус</th><th>До</th><th>Баланс</th></tr></thead>
+    <thead><tr><th>Абонент</th><th>Telegram ID или почта</th><th>Статус</th><th>До</th><th>Баланс</th></tr></thead>
     <tbody>
       {#each rows as r (r.id)}
         <tr>
           <td data-label="Абонент"><a href={'#/users/' + r.id}>{r.name}</a></td>
-          <td data-label="Telegram ID">{r.tg}</td>
+          <td data-label="Telegram ID или почта">{r.tg}</td>
           <td data-label="Статус">{r.status}</td>
           <td data-label="До">{r.until}</td>
           <td data-label="Баланс">{r.balance}</td>

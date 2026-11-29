@@ -308,3 +308,19 @@ func TestExpiredCodeMailNotSent(t *testing.T) {
 		t.Fatalf("просроченный код ушёл письмом: %d", n)
 	}
 }
+
+func TestAdminFindsUserByEmail(t *testing.T) {
+	e := newEmailEnv(t)
+	ctx := context.Background()
+	page, err := e.c.FindUsers(ctx, owner, " Ivan@Example.com ", "", 0)
+	if err != nil || len(page.Items) != 1 || page.Items[0].User.ID != e.u.ID {
+		t.Fatalf("поиск по почте: %+v (%v)", page.Items, err)
+	}
+	page, err = e.c.FindUsers(ctx, owner, "ivan@", "", 0)
+	if err != nil || len(page.Items) != 0 {
+		t.Fatalf("по началу почты искать нельзя: %+v (%v)", page.Items, err)
+	}
+	if card, err := e.c.UserCard(ctx, owner, e.u.ID); err != nil || card.User.Email != "ivan@example.com" {
+		t.Fatalf("карточка: %+v (%v)", card.User, err)
+	}
+}

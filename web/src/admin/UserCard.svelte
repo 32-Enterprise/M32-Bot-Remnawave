@@ -57,7 +57,8 @@
   <h1>{view.title}</h1>
   <section class="box">
     <dl class="kv">
-      <dt>Telegram ID</dt><dd>{card.tg_id}</dd>
+      <dt>Telegram ID</dt><dd>{card.tg_id || '—'}</dd>
+      <dt>Почта</dt><dd>{card.email || '—'}{#if card.email && card.mail_off} (отписан от напоминаний){:else if card.email && card.notify_mail} (письма включены){/if}</dd>
       <dt>Язык</dt><dd>{card.lang}</dd>
       <dt>Регистрация</dt><dd>{dt(card.created_at)}</dd>
       <dt>Пригласил</dt><dd>{card.referrer_tg || '—'}</dd>

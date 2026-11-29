@@ -10,8 +10,9 @@ import (
 // AdminUserRow это строка поиска абонентов.
 type AdminUserRow struct {
 	ID        int64      `json:"id"`
-	TgID      int64      `json:"tg_id"`
+	TgID      int64      `json:"tg_id"` // 0 у абонента без Telegram
 	Username  string     `json:"username"`
+	Email     string     `json:"email"`  // пусто, если почты нет
 	Status    string     `json:"status"` // none, trial, active, expired
 	Banned    bool       `json:"banned"`
 	Balance   int64      `json:"balance"` // копейки
@@ -101,8 +102,11 @@ type AdminDevice struct {
 // AdminUserCard это карточка абонента.
 type AdminUserCard struct {
 	ID          int64          `json:"id"`
-	TgID        int64          `json:"tg_id"`
+	TgID        int64          `json:"tg_id"` // 0 у абонента без Telegram
 	Username    string         `json:"username"`
+	Email       string         `json:"email"` // пусто, если почты нет
+	MailOff     bool           `json:"mail_off"`
+	NotifyMail  bool           `json:"notify_mail"`
 	Lang        string         `json:"lang"`
 	Balance     int64          `json:"balance"`
 	Banned      bool           `json:"banned"`
@@ -131,7 +135,7 @@ func (a *adminAPI) usersList(_ http.ResponseWriter, r *http.Request, ad adminCtx
 	out := AdminUserList{Items: make([]AdminUserRow, 0, len(page.Items)), Next: page.Next}
 	for _, row := range page.Items {
 		u := row.User
-		out.Items = append(out.Items, AdminUserRow{ID: u.ID, TgID: u.TgID, Username: u.Username, Status: row.Status,
+		out.Items = append(out.Items, AdminUserRow{ID: u.ID, TgID: u.TgID, Username: u.Username, Email: u.Email, Status: row.Status,
 			Banned: !u.BannedAt.IsZero(), Balance: u.Balance, ExpiresAt: optTime(row.ExpiresAt), CreatedAt: u.CreatedAt})
 	}
 	return out, nil
@@ -147,7 +151,7 @@ func (a *adminAPI) userCard(_ http.ResponseWriter, r *http.Request, ad adminCtx)
 		return nil, err
 	}
 	u := c.User
-	out := AdminUserCard{ID: u.ID, TgID: u.TgID, Username: u.Username, Lang: u.Lang, Balance: u.Balance,
+	out := AdminUserCard{ID: u.ID, TgID: u.TgID, Username: u.Username, Email: u.Email, MailOff: u.MailOff, NotifyMail: u.NotifyMail, Lang: u.Lang, Balance: u.Balance,
 		Banned: !u.BannedAt.IsZero(), Unreachable: !u.UnreachableAt.IsZero(), CreatedAt: u.CreatedAt,
 		Ledger: []AdminLedger{}, Payments: []AdminPayment{}, Audit: []AdminAudit{}, Devices: []AdminDevice{}, DevicesOK: c.DevicesOK}
 	if c.Referrer != nil {

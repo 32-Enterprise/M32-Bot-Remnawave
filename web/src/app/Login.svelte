@@ -5,9 +5,10 @@
   import { ApiError } from '../lib/api'
   import type { LoginStartResponse } from '../lib/types.gen'
   import type { Endpoints } from './endpoints'
+  import LoginEmail from './LoginEmail.svelte'
 
   interface Props {
-    ep: Pick<Endpoints, 'loginStart' | 'loginPoll'>
+    ep: Pick<Endpoints, 'loginStart' | 'loginPoll'> & Partial<Pick<Endpoints, 'loginMethods' | 'emailStart' | 'emailVerify'>>
     /** Бот подтвердил вход, cookie уже стоит. */
     onDone: () => void
     /** Пауза между опросами, мс. */
@@ -22,6 +23,18 @@
   let failure = $state('')
   let timer: ReturnType<typeof setTimeout> | undefined
   let alive = true
+  /** Способ входа: через бота или по почте. Вход по почте есть, только если сервер его включил. */
+  let mode = $state<'tg' | 'email'>('tg')
+  let hasEmail = $state(false)
+
+  function pick(next: 'tg' | 'email') {
+    mode = next
+    if (next === 'email') {
+      clearTimeout(timer) // пока абонент вводит почту, опрос бота не нужен
+    } else {
+      void start()
+    }
+  }
 
   async function start() {
     clearTimeout(timer)
@@ -61,7 +74,14 @@
     schedule()
   }
 
-  onMount(start)
+  onMount(() => {
+    void start()
+    // Узнать, включена ли почта, не обязательно для входа: не ответили, значит только Telegram.
+    ep.loginMethods?.().then(
+      (m) => (hasEmail = m.email && !!ep.emailStart && !!ep.emailVerify),
+      () => {},
+    )
+  })
   onDestroy(() => {
     alive = false
     clearTimeout(timer)
@@ -72,7 +92,9 @@
   <div class="mark" aria-hidden="true"></div>
   <h1>{$t('app.login_title')}</h1>
 
-  {#if phase === 'starting'}
+  {#if mode === 'email' && ep.emailStart && ep.emailVerify}
+    <LoginEmail ep={{ emailStart: ep.emailStart, emailVerify: ep.emailVerify }} {onDone} />
+  {:else if phase === 'starting'}
     <p class="hint" role="status">{$t('app.loading')}</p>
   {:else if phase === 'failed'}
     <p class="error" role="alert">{failure || $t('app.offline')}</p>
@@ -91,6 +113,12 @@
     </div>
     <a class="btn wide" href={login.link} target="_blank" rel="noopener noreferrer">{$t('app.login_button')}</a>
     <p class="hint wait" role="status"><span class="dot" aria-hidden="true"></span>{$t('app.login_waiting')}</p>
+  {/if}
+
+  {#if hasEmail}
+    <button class="btn line wide" type="button" onclick={() => pick(mode === 'tg' ? 'email' : 'tg')}>
+      {$t(mode === 'tg' ? 'app.login_use_email' : 'app.login_use_tg')}
+    </button>
   {/if}
 </main>
 

@@ -35,8 +35,8 @@ func (s *Store) FindUsers(_ context.Context, q core.UserQuery, now time.Time, li
 		if len(out) >= limit || (q.After > 0 && u.ID >= q.After) {
 			continue
 		}
-		byID := q.TgID != 0 || q.RefCode != ""
-		if byID && !((q.TgID != 0 && u.TgID == q.TgID) || (q.RefCode != "" && u.RefCode == q.RefCode)) {
+		byID := q.TgID != 0 || q.RefCode != "" || q.Email != ""
+		if byID && !((q.TgID != 0 && u.TgID == q.TgID) || (q.RefCode != "" && u.RefCode == q.RefCode) || (q.Email != "" && u.Email == q.Email)) {
 			continue
 		}
 		if q.UsernamePrefix != "" && !strings.HasPrefix(strings.ToLower(u.Username), strings.ToLower(q.UsernamePrefix)) {

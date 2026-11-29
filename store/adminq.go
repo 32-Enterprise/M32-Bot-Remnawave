@@ -73,6 +73,9 @@ func (s *CoreStore) FindUsers(ctx context.Context, q core.UserQuery, now time.Ti
 	if q.RefCode != "" {
 		or, args = append(or, "u.ref_code = ?"), append(args, q.RefCode)
 	}
+	if q.Email != "" {
+		or, args = append(or, "u.email = ?"), append(args, q.Email)
+	}
 	if len(or) > 0 {
 		where = append(where, "("+strings.Join(or, " OR ")+")")
 	}

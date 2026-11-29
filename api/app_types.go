@@ -27,6 +27,7 @@ func appTypes() []reflect.Type {
 		reflect.TypeFor[SessionResponse](),
 		reflect.TypeFor[LoginStartResponse](),
 		reflect.TypeFor[LoginPollResponse](),
+		reflect.TypeFor[LoginMethodsResponse](),
 		reflect.TypeFor[MeResponse](),
 		reflect.TypeFor[TextsResponse](),
 		reflect.TypeFor[SubView](),

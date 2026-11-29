@@ -59,6 +59,7 @@ func RegisterApp(s *Server, d AppDeps) *App {
 	s.deps.SessionID = a.sessionID
 	a.sessionRoutes()
 	a.loginRoutes()
+	a.emailRoutes()
 	a.meRoutes()
 	a.buyRoutes()
 	a.payRoutes()
@@ -176,7 +177,7 @@ func (a *App) authenticate(w http.ResponseWriter, r *http.Request) (Auth, error)
 
 // info это откуда пришёл запрос: IP из соединения (за своим прокси guard.RealIP уже подставил настоящий) и браузер.
 func info(r *http.Request) core.LoginInfo {
-	return core.LoginInfo{IP: guard.Host(r.RemoteAddr), Agent: r.UserAgent()}
+	return core.LoginInfo{IP: guard.Host(r.RemoteAddr), Agent: r.UserAgent(), Key: guard.Key(r.RemoteAddr)}
 }
 
 // sessionCookie это cookie сессии браузера: только для запросов к API кабинета, недоступна скриптам,

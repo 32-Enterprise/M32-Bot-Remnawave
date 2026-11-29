@@ -46,6 +46,7 @@ type appEnv struct {
 	panel *coretest.Panel
 	db    *store.DB
 	fake  *gatewaytest.Fake
+	mail  *coretest.Mailer
 	// invoices это счета Stars, которые API выставил через Telegram.
 	invoices []starsInvoice
 }
@@ -68,9 +69,10 @@ func newAppEnv(t *testing.T) *appEnv {
 			t.Fatal(err)
 		}
 	}
+	e.mail = &coretest.Mailer{}
 	e.fake = &gatewaytest.Fake{Secret: "s", Paid: map[string]bool{}}
 	e.c = core.New(core.Deps{Store: store.NewCoreStore(db), Clock: e.clock, Config: e.cfg, Panel: e.panel,
-		Gateways: []core.Gateway{manual.New(e.cfg), e.fake, stars.New(e.cfg)}, OwnerID: testOwner})
+		Gateways: []core.Gateway{manual.New(e.cfg), e.fake, stars.New(e.cfg)}, OwnerID: testOwner, Mailer: e.mail})
 	e.s = New(Deps{Text: fakeTexts, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: e.clock.Now})
 	RegisterApp(e.s, AppDeps{Core: e.c, Config: e.cfg, BotToken: func() string { return testBotToken },
 		BotName: func() string { return "worker_bot" }, Texts: fakeTextMap, PublicURL: "https://w.test", StarsInvoice: e.starsInvoice, DLKey: []byte(strings.Repeat("k", 32))})

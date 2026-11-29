@@ -35,6 +35,7 @@ var UserFilters = []string{FilterAll, FilterActive, FilterTrial, FilterExpired, 
 type UserQuery struct {
 	TgID           int64  // точный Telegram ID, 0 если не ищем
 	RefCode        string // точный код рефералки
+	Email          string // точная почта в нижнем регистре; по началу почту не ищем
 	UsernamePrefix string // начало @username без @, без учёта регистра
 	Filter         string // один из UserFilters, пусто как all
 	After          int64  // курсор: только абоненты с id меньше

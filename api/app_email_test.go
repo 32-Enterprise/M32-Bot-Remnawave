@@ -1,0 +1,116 @@
+package api
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+)
+
+func emailOn(t *testing.T, e *appEnv) {
+	t.Helper()
+	if err := e.cfg.Set("mail.enabled", "true"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// emailCode просит код по HTTP, прогоняет очередь и отдаёт код из письма.
+func emailCode(t *testing.T, e *appEnv, addr string) string {
+	t.Helper()
+	rec := e.req("POST", "/api/app/email/start", `{"email":"`+addr+`","lang":"ru"}`)
+	if rec.Code != 200 {
+		t.Fatalf("запрос кода: %d %s", rec.Code, rec.Body)
+	}
+	if _, err := e.c.ProcessDue(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	msgs := e.mail.Messages()
+	if len(msgs) == 0 {
+		t.Fatal("письмо не ушло")
+	}
+	return msgs[len(msgs)-1].Vars["code"]
+}
+
+func TestLoginMethods(t *testing.T) {
+	e := newAppEnv(t)
+	rec := e.req("GET", "/api/app/login/methods", "")
+	golden(t, "login_methods_telegram", rec.Body.Bytes())
+	emailOn(t, e)
+	rec = e.req("GET", "/api/app/login/methods", "")
+	golden(t, "login_methods_email", rec.Body.Bytes())
+}
+
+func TestEmailLoginOverHTTP(t *testing.T) {
+	e := newAppEnv(t)
+	emailOn(t, e)
+	code := emailCode(t, e, "Ivan@Example.com")
+	rec := e.req("POST", "/api/app/email/verify", `{"email":"ivan@example.com","code":"`+code+`"}`)
+	if rec.Code != 200 {
+		t.Fatalf("вход по коду: %d %s", rec.Code, rec.Body)
+	}
+	golden(t, "email_verify", rec.Body.Bytes())
+	c := cookieNamed(rec, SessionCookie)
+	if c == nil || !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteStrictMode || c.MaxAge != 30*24*3600 {
+		t.Fatalf("cookie сессии: %+v", c)
+	}
+	if strings.Contains(rec.Body.String(), c.Value) {
+		t.Fatal("токен попал в тело ответа")
+	}
+	me := e.req("GET", "/api/app/me", "", "Cookie", SessionCookie+"="+c.Value)
+	if me.Code != 200 {
+		t.Fatalf("кабинет после входа: %d %s", me.Code, me.Body)
+	}
+}
+
+// Запрос кода отвечает одинаково для адреса с аккаунтом и без него.
+func TestEmailStartSameResponse(t *testing.T) {
+	e := newAppEnv(t)
+	emailOn(t, e)
+	code := emailCode(t, e, "known@example.com")
+	if rec := e.req("POST", "/api/app/email/verify", `{"email":"known@example.com","code":"`+code+`"}`); rec.Code != 200 {
+		t.Fatal(rec.Body)
+	}
+	a := e.req("POST", "/api/app/email/start", `{"email":"known@example.com","lang":"ru"}`)
+	b := e.req("POST", "/api/app/email/start", `{"email":"unknown@example.com","lang":"ru"}`)
+	if a.Code != 200 || b.Code != 200 || a.Body.String() != b.Body.String() {
+		t.Fatalf("ответы различаются: %d %q и %d %q", a.Code, a.Body, b.Code, b.Body)
+	}
+	golden(t, "email_start", a.Body.Bytes())
+}
+
+func TestEmailErrors(t *testing.T) {
+	e := newAppEnv(t)
+	if rec := e.req("POST", "/api/app/email/start", `{"email":"a@example.com","lang":"ru"}`); rec.Code != 503 || !strings.Contains(rec.Body.String(), "E6052") {
+		t.Fatalf("почта выключена: %d %s", rec.Code, rec.Body)
+	}
+	emailOn(t, e)
+	rec := e.req("POST", "/api/app/email/start", `{"email":"not an email","lang":"ru"}`)
+	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "E6050") {
+		t.Fatalf("неверный адрес: %d %s", rec.Code, rec.Body)
+	}
+	golden(t, "error_bad_email", rec.Body.Bytes())
+	rec = e.req("POST", "/api/app/email/verify", `{"email":"a@example.com","code":"000000"}`)
+	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "E6051") || cookieNamed(rec, SessionCookie) != nil {
+		t.Fatalf("неверный код: %d %s", rec.Code, rec.Body)
+	}
+	if rec := e.req("POST", "/api/app/email/start", `{"email":"a@example.com","lang":"ru","extra":1}`); rec.Code != 400 {
+		t.Fatalf("неизвестное поле принято: %d", rec.Code)
+	}
+}
+
+func TestEmailStartRateLimit429(t *testing.T) {
+	e := newAppEnv(t)
+	emailOn(t, e)
+	for range 3 {
+		if rec := e.req("POST", "/api/app/email/start", `{"email":"a@example.com","lang":"ru"}`); rec.Code != 200 {
+			t.Fatal(rec.Body)
+		}
+	}
+	if rec := e.req("POST", "/api/app/email/start", `{"email":"a@example.com","lang":"ru"}`); rec.Code != 429 {
+		t.Fatalf("четвёртый запрос на адрес: %d", rec.Code)
+	}
+	e.clock.Add(time.Hour + time.Minute)
+	if rec := e.req("POST", "/api/app/email/start", `{"email":"a@example.com","lang":"ru"}`); rec.Code != 200 {
+		t.Fatalf("через час: %d", rec.Code)
+	}
+}

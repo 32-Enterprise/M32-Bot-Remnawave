@@ -113,3 +113,43 @@ describe('Login: вход в браузере', () => {
     expect(ep.loginStart).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('Login: вход по почте', () => {
+  const methodsDict = { ...dict, 'app.login_use_email': 'Войти по почте', 'app.login_use_tg': 'Войти через Telegram', 'app.email_label': 'Ваша почта' }
+
+  function showWith(email: boolean) {
+    const ep = {
+      loginStart: vi.fn(async () => start),
+      loginPoll: vi.fn(async () => golden<LoginPollResponse>('login_pending')),
+      loginMethods: vi.fn(async () => golden<{ email: boolean }>(email ? 'login_methods_email' : 'login_methods_telegram')),
+      emailStart: vi.fn(),
+      emailVerify: vi.fn(),
+    }
+    const r = render(Login, { ep, onDone: vi.fn(), every: 1000 } as never, methodsDict)
+    stop = r.unmount
+    return { ...r, ep }
+  }
+
+  it('почта выключена: переключателя нет', async () => {
+    const { root } = showWith(false)
+    await tick(0)
+    expect(root.textContent).not.toContain('Войти по почте')
+  })
+
+  it('почта включена: можно перейти к ней и вернуться к Telegram', async () => {
+    const { root, ep } = showWith(true)
+    await tick(0)
+    const toggle = () => [...root.querySelectorAll('button')].find((b) => /Войти по почте|Войти через Telegram/.test(b.textContent ?? '')) as HTMLButtonElement
+    toggle().click()
+    await tick(0)
+    expect(root.querySelector('input[type=email]')).not.toBeNull()
+    expect(root.querySelector('[data-testid=code]')).toBeNull()
+    const polls = ep.loginPoll.mock.calls.length
+    await tick(5000)
+    expect(ep.loginPoll.mock.calls.length).toBe(polls) // пока вводят почту, бота не опрашиваем
+    toggle().click()
+    await tick(0)
+    expect(root.querySelector('[data-testid=code]')).not.toBeNull()
+    expect(ep.loginStart).toHaveBeenCalledTimes(2)
+  })
+})

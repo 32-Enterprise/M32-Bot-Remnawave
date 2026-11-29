@@ -41,6 +41,14 @@ var appDefs = []Def{
 	{Key: "app.login_rejected", Default: "Вход отклонён, начните заново", En: "Sign-in rejected, please start over"},
 	{Key: "app.login_expired", Default: "Время вышло, начните заново", En: "Time ran out, please start over"},
 	{Key: "app.login_restart", Default: "Начать заново", En: "Start over"},
+	{Key: "app.login_use_email", Default: "Войти по почте", En: "Sign in with email"},
+	{Key: "app.login_use_tg", Default: "Войти через Telegram", En: "Sign in with Telegram"},
+	{Key: "app.email_label", Default: "Ваша почта", En: "Your email"},
+	{Key: "app.email_send", Default: "Получить код", En: "Send code"},
+	{Key: "app.email_sent", Params: []string{"email"}, Default: "Мы отправили код на {email}. Он действует 10 минут.", En: "We sent a code to {email}. It is valid for 10 minutes."},
+	{Key: "app.email_code_label", Default: "Код из письма", En: "Code from the email"},
+	{Key: "app.email_confirm", Default: "Войти", En: "Sign in"},
+	{Key: "app.email_other", Default: "Другая почта", En: "Use another email"},
 
 	// Главная.
 	{Key: "app.back", Default: "Назад", En: "Back"},

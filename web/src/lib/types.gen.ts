@@ -373,6 +373,9 @@ export interface AdminUserCard {
   id: number;
   tg_id: number;
   username: string;
+  email: string;
+  mail_off: boolean;
+  notify_mail: boolean;
   lang: string;
   balance: number;
   banned: boolean;
@@ -396,6 +399,7 @@ export interface AdminUserRow {
   id: number;
   tg_id: number;
   username: string;
+  email: string;
   status: string;
   banned: boolean;
   balance: number;
@@ -503,6 +507,10 @@ export interface LegalView {
 export interface LimitDetails {
   min: number;
   max: number;
+}
+
+export interface LoginMethodsResponse {
+  email: boolean;
 }
 
 export interface LoginPollResponse {

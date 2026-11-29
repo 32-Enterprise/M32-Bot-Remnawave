@@ -64,6 +64,10 @@ var statuses = map[*core.Error]int{
 	core.ErrGiftNotFound:   http.StatusNotFound,
 	core.ErrGiftGone:       http.StatusGone,
 	core.ErrLegalRequired:  http.StatusPreconditionRequired,
+	core.ErrBadEmail:       http.StatusBadRequest,
+	core.ErrEmailCode:      http.StatusBadRequest,
+	core.ErrEmailBlock:     http.StatusBadRequest,
+	core.ErrEmailOff:       http.StatusServiceUnavailable,
 }
 
 // classify превращает любую ошибку в ошибку ядра и статус. Всё, чего ядро не знает, это внутренняя ошибка.

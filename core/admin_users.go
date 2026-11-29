@@ -33,6 +33,9 @@ func (c *Core) FindUsers(ctx context.Context, actorTg int64, text, filter string
 		q.UsernamePrefix = name
 	case text != "":
 		q.RefCode = text
+		if email, err := NormalizeEmail(text); err == nil {
+			q.Email = email
+		}
 		if n, err := strconv.ParseInt(text, 10, 64); err == nil && n > 0 {
 			q.TgID = n
 		}
