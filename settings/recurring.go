@@ -1,5 +1,7 @@
 package settings
 
+import "errors"
+
 // Настройки автоплатежа. Всё это двигает деньги абонентов, поэтому меняется через «Да» владельца.
 func init() {
 	registry = append(registry,
@@ -9,4 +11,24 @@ func init() {
 			Desc: "За сколько часов до окончания подписки списывать деньги по согласию (1-240). Повтор после отказа идёт через сутки"},
 	)
 	SetCheck("recurring.before_hours", intRange("в часах, от 1 до 240", 1, 240))
+}
+
+// Платный пробный период: цена, срок и режим. Цена и срок двигают деньги абонентов, поэтому меняются через «Да» владельца.
+func init() {
+	registry = append(registry,
+		Def{Key: "trial.price", Kind: KindMoney, Default: "0", Group: "trial", Money: true,
+			Desc: "Цена платного пробного периода, копейки. 0: платного пробного нет"},
+		Def{Key: "trial.paid_days", Kind: KindInt, Default: "3", Group: "trial", Money: true,
+			Desc: "Сколько дней длится платный пробный период (1-365)"},
+		Def{Key: "trial.mode", Kind: KindString, Default: "free", Group: "trial", Money: true,
+			Desc: "Какой пробный период предлагать: free бесплатный, paid платный, both оба на выбор"},
+	)
+	SetCheck("trial.paid_days", intRange("в днях, от 1 до 365", 1, 365))
+	SetCheck("trial.mode", func(v string) error {
+		switch v {
+		case "free", "paid", "both":
+			return nil
+		}
+		return errors.New("одно из: free, paid, both")
+	})
 }
