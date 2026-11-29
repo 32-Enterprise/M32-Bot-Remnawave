@@ -69,6 +69,7 @@ type Tx interface {
 	GrowthTx
 	RetentionTx
 	EmailTx
+	LinkTx
 	User(id int64) (User, error)
 	UserByTg(tgID int64) (User, error)
 	// UserByEmail находит абонента по почте (нижний регистр). Нет такого: ErrNotFound.

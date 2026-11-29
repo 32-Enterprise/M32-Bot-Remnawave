@@ -218,6 +218,7 @@
     "err.invalid": "Invalid data",
     "err.legal_required": "Please accept the offer and the privacy policy first",
     "err.link_busy": "That account already has a subscription or money, so they can't be merged. Please contact support",
+    "err.link_gone": "The link has expired or was already used. Create a new one in your account",
     "err.link_has_mail": "Another email is already linked to this account",
     "err.link_has_tg": "Telegram is already linked to this account",
     "err.link_same": "That is already your account",

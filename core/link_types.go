@@ -1,0 +1,69 @@
+package core
+
+import "time"
+
+// Footprint это что есть у аккаунта: по нему решают, пустой ли он. Пустой аккаунт можно влить в другой,
+// непустой нельзя: слияния данных нет.
+type Footprint struct {
+	Balance  int64 // копейки на балансе
+	Ledger   int   // записей в истории денег
+	Subs     int   // подписок, в том числе закончившихся и пробных
+	Payments int   // платежей любого статуса
+	Gifts    int   // подарков, купленных или полученных
+}
+
+// Empty говорит, что у аккаунта нет денег, подписки, платежей и подарков.
+func (f Footprint) Empty() bool {
+	return f.Balance == 0 && f.Ledger == 0 && f.Subs == 0 && f.Payments == 0 && f.Gifts == 0
+}
+
+// TgLink это ссылка «привязать Telegram» (t.me/<бот>?start=link_<nonce>). В базе хэш nonce.
+type TgLink struct {
+	ID        int64
+	NonceHash []byte
+	UserID    int64 // аккаунт по почте, к которому привязывают Telegram
+	TgID      int64 // кто открыл ссылку в боте; 0, пока никто
+	CreatedAt time.Time
+	ExpiresAt time.Time
+	UsedAt    time.Time
+}
+
+// Виды связывания в журнале.
+const (
+	LinkKindEmail    = "email"
+	LinkKindTelegram = "telegram"
+)
+
+// AccountLink это запись журнала связываний: что получил аккаунт и какой пустой аккаунт влит (0, если никакой).
+type AccountLink struct {
+	UserID     int64
+	Kind       string
+	AbsorbedID int64
+	At         time.Time
+}
+
+// LinkTx это действия хранилища для связывания аккаунтов.
+type LinkTx interface {
+	// SetUserEmail записывает подтверждённую почту. Занятая другим аккаунтом почта даёт ErrDuplicate.
+	SetUserEmail(userID int64, email string, verifiedAt time.Time) error
+	// SetUserTg записывает Telegram ID и имя. Занятый другим аккаунтом Telegram ID даёт ErrDuplicate.
+	// Отметки «бот заблокирован» и сообщения-экрана сбрасываются: это новая связь с ботом.
+	SetUserTg(userID, tgID int64, username string) error
+	// UserFootprint считает, что есть у аккаунта.
+	UserFootprint(userID int64) (Footprint, error)
+	// AbsorbUser вливает пустой аккаунт from в into: приглашённые им переходят к into, пробный и использованные
+	// промокоды запоминаются, его сессии, коды и ссылки удаляются, затем удаляется он сам.
+	AbsorbUser(into, from int64) error
+	AddAccountLink(l AccountLink) error
+	CreateTgLink(l TgLink) (int64, error)
+	TgLink(id int64) (TgLink, error)
+	TgLinkByNonce(hash []byte) (TgLink, error)
+	SaveTgLink(l TgLink) error
+}
+
+// autopayConsent это признак «у аккаунта есть согласие на автоплатёж». Его реализует хранилище, когда в нём
+// есть автоплатежи (изменение recurring); пока не реализовано, проверка пропускается, а аккаунт с автоплатежом
+// всё равно непустой по платежам и подписке.
+type autopayConsent interface {
+	HasAutopayConsent(userID int64) (bool, error)
+}

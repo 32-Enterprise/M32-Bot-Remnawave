@@ -20,7 +20,9 @@ type MailTask struct {
 	Key    string            `json:"key"`
 	Vars   map[string]string `json:"vars,omitempty"`
 	CodeID int64             `json:"code_id,omitempty"`
-	Lang   string            `json:"lang,omitempty"` // язык письма с кодом: у адреса без аккаунта абонента нет
+	// Force шлёт письмо вне выбора абонента: о привязке к аккаунту нужно знать на всех его каналах.
+	Force bool   `json:"force,omitempty"`
+	Lang  string `json:"lang,omitempty"` // язык письма с кодом: у адреса без аккаунта абонента нет
 }
 
 func enqueueMail(tx Tx, t MailTask, now time.Time) error {
@@ -57,15 +59,16 @@ func (noMailer) Send(context.Context, MailMessage) error { return ErrMailOff }
 
 // serviceMail это письма, которые идут и после отписки: чек и сообщения о безопасности аккаунта.
 var serviceMail = map[string]bool{
-	"notify.bought":         true,
-	"notify.bought_queued":  true,
-	"notify.topup":          true,
-	"notify.refunded":       true,
-	"notify.pay_review":     true,
-	"notify.support_reply":  true,
-	"notify.account_linked": true,
-	"mail.code":             true,
-	"mail.link_code":        true,
+	"notify.bought":        true,
+	"notify.bought_queued": true,
+	"notify.topup":         true,
+	"notify.refunded":      true,
+	"notify.pay_review":    true,
+	"notify.support_reply": true,
+	"notify.link_email":    true,
+	"notify.link_tg":       true,
+	"mail.code":            true,
+	"mail.link_code":       true,
 }
 
 // IsServiceMail говорит, что письмо с этим ключом служебное: без отписки и после неё.

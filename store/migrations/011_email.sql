@@ -30,6 +30,7 @@ CREATE TABLE tg_links (
     id         INTEGER PRIMARY KEY,
     nonce_hash BLOB    NOT NULL UNIQUE,
     user_id    INTEGER NOT NULL REFERENCES users (id),
+    tg_id      INTEGER NOT NULL DEFAULT 0, -- кто открыл ссылку в боте; 0, пока никто
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL,
     used_at    INTEGER

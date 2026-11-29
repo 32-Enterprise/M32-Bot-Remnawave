@@ -58,7 +58,7 @@ func (c *Core) userMail(ctx context.Context, n MailTask) (MailMessage, bool, err
 	if err != nil {
 		return MailMessage{}, false, err
 	}
-	if !mailWanted(u, n.Key) {
+	if u.Email == "" || (!n.Force && !mailWanted(u, n.Key)) {
 		return MailMessage{}, false, nil
 	}
 	return MailMessage{To: u.Email, Lang: u.Lang, Key: n.Key, Vars: n.Vars}, true, nil

@@ -126,7 +126,7 @@ func (c *Core) EmailVerify(ctx context.Context, rawEmail, code string, info Logi
 		return "", User{}, err
 	}
 	info = cleanInfo(info)
-	code = strings.TrimSpace(code)
+	code = trimCode(code)
 	var token string
 	var user User
 	var verr error
@@ -172,3 +172,6 @@ func (c *Core) registerEmailTx(tx Tx, email, lang string, now time.Time) (User, 
 	}
 	return u, enqueueAdmin(tx, AdminTask{Topic: TopicNew, Key: "admin.new_user", Vars: userVars(u)}, now)
 }
+
+// trimCode убирает пробелы вокруг кода: его часто копируют из письма вместе с ними.
+func trimCode(code string) string { return strings.TrimSpace(code) }

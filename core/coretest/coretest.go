@@ -74,6 +74,7 @@ type state struct {
 	kv        map[string]string // строки настроек (s:ключ) и текстов (t:ключ|язык), записанные ядром
 	cab       cabState
 	mail      emailState
+	link      linkState
 	grow      growState
 	devNames  devNames // свои имена устройств
 	icon      *appIcon // своя иконка кабинета
@@ -104,6 +105,7 @@ func (s *state) clone() *state {
 		kv:        maps.Clone(s.kv),
 		cab:       s.cab.clone(),
 		mail:      s.mail.clone(),
+		link:      s.link.clone(),
 		grow:      s.grow.clone(),
 		devNames:  cloneDevNames(s.devNames),
 		icon:      s.icon,
