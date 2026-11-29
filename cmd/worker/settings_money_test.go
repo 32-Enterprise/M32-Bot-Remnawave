@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/bini69-oi/worker/core/coretest"
 	"github.com/bini69-oi/worker/settings"
 )
 
@@ -43,6 +44,42 @@ func TestMoneySettingsNeedYes(t *testing.T) {
 	for _, key := range []string{"trial.days", "maintenance.on", "connect.apps", "manual.title", "stars.sort", "summary.hour", "notify.payments"} {
 		if settings.NeedsConfirm(key) {
 			t.Errorf("%s требует «Да» без нужды", key)
+		}
+	}
+}
+
+// Настройки почты: адрес сервера, порт, защита, логин, отправитель и пароль меняются только через «Да»,
+// включение, имя отправителя и пределы безобидны. Проверки значений подключены вместе с пакетом mail.
+func TestMailSettings(t *testing.T) {
+	for _, key := range []string{"mail.host", "mail.port", "mail.security", "mail.user", "mail.from", "mail.password"} {
+		if !settings.NeedsConfirm(key) {
+			t.Errorf("%s меняется без «Да»", key)
+		}
+	}
+	for _, key := range []string{"mail.enabled", "mail.from_name", "mail.per_minute", "mail.block_disposable", "mail.block_domains", "trial.email"} {
+		if settings.NeedsConfirm(key) {
+			t.Errorf("%s требует «Да» без нужды", key)
+		}
+	}
+	cfg := coretest.NewConfig(t)
+	bad := map[string][]string{
+		"mail.host":      {"smtp.example.com:587", "https://smtp.example.com", "smtp example.com"},
+		"mail.port":      {"0", "70000", "почта", "587.5"},
+		"mail.security":  {"ssl", "", "STARTTLS "},
+		"mail.from":      {"no-reply", "a@b", "x y@example.com", "Имя <a@example.com>"},
+		"mail.from_name": {"имя\r\nBcc: x@y.cc", "<b>"},
+	}
+	for key, vals := range bad {
+		for _, v := range vals {
+			if err := cfg.Set(key, v); err == nil {
+				t.Errorf("%s=%q принято", key, v)
+			}
+		}
+	}
+	good := map[string]string{"mail.host": "smtp.example.com", "mail.port": "465", "mail.security": "tls", "mail.from": "no-reply@example.com", "mail.from_name": "Мой VPN"}
+	for key, v := range good {
+		if err := cfg.Set(key, v); err != nil {
+			t.Errorf("%s=%q отклонено: %v", key, v, err)
 		}
 	}
 }

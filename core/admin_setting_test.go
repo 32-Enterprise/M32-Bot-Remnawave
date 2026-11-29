@@ -293,3 +293,39 @@ func TestAllowIPsNeedsYes(t *testing.T) {
 		t.Errorf("помощник: %v", err)
 	}
 }
+
+// Пароль и адрес SMTP-сервера меняются только после «Да»: через них идут коды входа, подмена увела бы их.
+func TestSetMailSettingsNeedYes(t *testing.T) {
+	ctx := context.Background()
+	e := newCfgEnv(t)
+	const pass = "smtp-Pass-0123456789"
+	for key, val := range map[string]string{"mail.password": pass, "mail.host": "smtp.evil.example", "mail.from": "x@evil.example"} {
+		res, err := e.c.SetSetting(ctx, owner, key, val)
+		if err != nil || !res.Pending {
+			t.Fatalf("%s: %+v %v", key, res, err)
+		}
+		if e.cfg.String(key) == val || e.cfg.Secret(key) == val {
+			t.Fatalf("%s сменилась до «Да»", key)
+		}
+		confirmLast(t, e, true)
+	}
+	if e.cfg.Secret("mail.password") != pass || e.cfg.String("mail.host") != "smtp.evil.example" {
+		t.Fatal("после «Да» настройки не применились")
+	}
+	for _, a := range e.st.Audit() {
+		for _, v := range a.Details {
+			if strings.Contains(v, pass) {
+				t.Errorf("пароль в журнале: %+v", a)
+			}
+		}
+	}
+	for _, task := range e.st.Tasks() {
+		if strings.Contains(string(task.Payload), pass) {
+			t.Errorf("пароль в очереди: %s", task.Kind)
+		}
+	}
+	// Включение и имя отправителя безобидны и меняются сразу.
+	if res, err := e.c.SetSetting(ctx, owner, "mail.enabled", "true"); err != nil || res.Pending {
+		t.Fatalf("включение почты требует «Да»: %+v %v", res, err)
+	}
+}

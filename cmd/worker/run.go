@@ -19,6 +19,7 @@ import (
 	"github.com/bini69-oi/worker/core"
 	"github.com/bini69-oi/worker/guard"
 	"github.com/bini69-oi/worker/jobs"
+	"github.com/bini69-oi/worker/mail"
 	"github.com/bini69-oi/worker/panel"
 	"github.com/bini69-oi/worker/pay"
 	"github.com/bini69-oi/worker/pay/paypalych"
@@ -103,14 +104,18 @@ func build(env Env, base slog.Handler) (*app, error) {
 		Panel:    panel.CoreAdapter{Client: panel.New(env.PanelURL, env.PanelToken, nil)},
 		Gateways: pay.CoreGateways(gws),
 		Notifier: notes,
-		Sender:   casts,
-		Texts:    tx,
-		Telegram: tokenAPI{t: t, base: env.TelegramURL, Tokens: bot.Tokens{BaseURL: env.TelegramURL, Hook: t.hook, Secret: func() string { return t.secret }}},
-		Channels: bot.Channels{API: t.client},
-		OwnerID:  env.OwnerID,
-		GiftKey:  giftKey(env.SecretKey),
-		Secrets:  secrets,
-		Log:      log,
+		Mailer: &mail.Sender{Config: mail.FromSettings(cfg), Texts: tx, App: func() string { return cfg.String("app.name") },
+			Now: time.Now},
+		MailKey:   mailKey(env.SecretKey),
+		PublicURL: env.PublicURL,
+		Sender:    casts,
+		Texts:     tx,
+		Telegram:  tokenAPI{t: t, base: env.TelegramURL, Tokens: bot.Tokens{BaseURL: env.TelegramURL, Hook: t.hook, Secret: func() string { return t.secret }}},
+		Channels:  bot.Channels{API: t.client},
+		OwnerID:   env.OwnerID,
+		GiftKey:   giftKey(env.SecretKey),
+		Secrets:   secrets,
+		Log:       log,
 	})
 	t.source = func(id int64) string {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -223,6 +228,13 @@ func appAPI(c *core.Core, cfg *settings.Settings, tx *texts.Texts, t *telegram, 
 		},
 	})
 	return srv
+}
+
+// mailKey выводит из ключа шифрования отдельный секрет для кодов из писем и ссылок отписки.
+func mailKey(secret []byte) []byte {
+	m := hmac.New(sha256.New, secret)
+	m.Write([]byte("worker/mail/v1"))
+	return m.Sum(nil)
 }
 
 // giftKey выводит из ключа шифрования отдельный секрет для кодов подарков: ключ шифрования сам в коды не идёт.
