@@ -10,11 +10,12 @@ type Footprint struct {
 	Subs     int   // подписок, в том числе закончившихся и пробных
 	Payments int   // платежей любого статуса
 	Gifts    int   // подарков, купленных или полученных
+	Invited  int   // приглашённых этим аккаунтом: они остались бы без пригласившего, а он без бонусов
 }
 
-// Empty говорит, что у аккаунта нет денег, подписки, платежей и подарков.
+// Empty говорит, что у аккаунта нет денег, подписки, платежей, подарков и приглашённых.
 func (f Footprint) Empty() bool {
-	return f.Balance == 0 && f.Ledger == 0 && f.Subs == 0 && f.Payments == 0 && f.Gifts == 0
+	return f.Balance == 0 && f.Ledger == 0 && f.Subs == 0 && f.Payments == 0 && f.Gifts == 0 && f.Invited == 0
 }
 
 // TgLink это ссылка «привязать Telegram» (t.me/<бот>?start=link_<nonce>). В базе хэш nonce.

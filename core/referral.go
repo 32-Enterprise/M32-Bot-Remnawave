@@ -77,7 +77,7 @@ func (c *Core) welcomeBonus(tx Tx, userID int64, now time.Time) error {
 		return nil
 	}
 	u, err := tx.User(userID)
-	if err != nil || u.ReferrerID == 0 {
+	if err != nil || u.ReferrerID == 0 || u.ReferrerID == u.ID {
 		return err
 	}
 	_, err = move(tx, now, LedgerEntry{UserID: u.ID, Amount: bonus, Reason: ReasonReferral, RefType: "ref_welcome", RefID: u.ID})
@@ -92,7 +92,7 @@ func (c *Core) welcomeBonus(tx Tx, userID int64, now time.Time) error {
 // Бонус идёт только за абонента, который хоть раз платил настоящими деньгами: свои аккаунты по своей
 // ссылке, купившие на подарки и промокоды, ничего не приносят.
 func (c *Core) referralBonus(tx Tx, buyer User, refType string, refID, price int64, now time.Time) error {
-	if buyer.ReferrerID == 0 || price <= 0 {
+	if buyer.ReferrerID == 0 || buyer.ReferrerID == buyer.ID || price <= 0 {
 		return nil
 	}
 	if paid, err := tx.Paid(buyer.ID); err != nil || !paid {

@@ -23,8 +23,9 @@ func (t *coreTx) UserFootprint(userID int64) (core.Footprint, error) {
 		       (SELECT COUNT(*) FROM ledger WHERE user_id = u.id),
 		       (SELECT COUNT(*) FROM subscriptions WHERE user_id = u.id),
 		       (SELECT COUNT(*) FROM payments WHERE user_id = u.id),
-		       (SELECT COUNT(*) FROM gifts WHERE buyer_id = u.id OR claimed_by = u.id)
-		FROM users u WHERE u.id = ?`, userID).Scan(&f.Balance, &f.Ledger, &f.Subs, &f.Payments, &f.Gifts)
+		       (SELECT COUNT(*) FROM gifts WHERE buyer_id = u.id OR claimed_by = u.id),
+		       (SELECT COUNT(*) FROM users WHERE referrer_id = u.id)
+		FROM users u WHERE u.id = ?`, userID).Scan(&f.Balance, &f.Ledger, &f.Subs, &f.Payments, &f.Gifts, &f.Invited)
 	if errors.Is(err, sql.ErrNoRows) {
 		return f, core.ErrNotFound
 	}
@@ -39,7 +40,9 @@ func (t *coreTx) AbsorbUser(into, from int64) error {
 		q    string
 		args []any
 	}{
-		{"UPDATE users SET referrer_id = ? WHERE referrer_id = ?", []any{into, from}},
+		// Свой пригласивший у влитого переходит к результату, если у того пригласившего нет (но не он сам себе).
+		{"UPDATE users SET referrer_id = (SELECT referrer_id FROM users WHERE id = ?1) WHERE id = ?2 AND referrer_id IS NULL AND (SELECT referrer_id FROM users WHERE id = ?1) IS NOT NULL AND (SELECT referrer_id FROM users WHERE id = ?1) <> ?2", []any{from, into}},
+		{"UPDATE users SET referrer_id = ? WHERE referrer_id = ? AND id <> ?", []any{into, from, into}},
 		{"UPDATE users SET trial_used = 1 WHERE id = ? AND (SELECT trial_used FROM users WHERE id = ?) = 1", []any{into, from}},
 		{"INSERT OR IGNORE INTO promo_uses (promo_id, user_id, used_at) SELECT promo_id, ?, used_at FROM promo_uses WHERE user_id = ?", []any{into, from}},
 		{"DELETE FROM promo_uses WHERE user_id = ?", []any{from}},
@@ -51,6 +54,7 @@ func (t *coreTx) AbsorbUser(into, from int64) error {
 		{"DELETE FROM email_codes WHERE user_id = ?", []any{from}},
 		{"DELETE FROM tg_links WHERE user_id = ?", []any{from}},
 		{"DELETE FROM notices WHERE user_id = ?", []any{from}},
+		{"INSERT INTO user_id_floor (id, floor) VALUES (1, ?1) ON CONFLICT (id) DO UPDATE SET floor = MAX(floor, ?1)", []any{from}},
 		{"DELETE FROM users WHERE id = ?", []any{from}},
 	}
 	for _, s := range steps {

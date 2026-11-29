@@ -177,7 +177,7 @@ func TestLinkEmailBusyAccount(t *testing.T) {
 	}
 }
 
-// Второй аккаунт пустой: почта переходит к текущему, пустой удалён, его сессии закрыты, приглашённые им остались.
+// Второй аккаунт пустой: почта переходит к текущему, пустой удалён, его сессии закрыты.
 func TestLinkEmailAbsorbsEmptyAccount(t *testing.T) {
 	e := newEmailEnv(t)
 	mailOn(t, e)
@@ -185,15 +185,6 @@ func TestLinkEmailAbsorbsEmptyAccount(t *testing.T) {
 	u := e.botUser(t, 4001)
 	// e.u пустой: ни денег, ни подписки. У него есть сессия и приглашённый.
 	tok, _, err := e.c.OpenSession(ctx, e.u.ID, core.SessionWeb, web)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var childID int64
-	err = e.st.Tx(ctx, func(tx core.Tx) error {
-		var err error
-		childID, err = tx.CreateUser(core.User{TgID: 4999, ReferrerID: e.u.ID, Lang: "ru", RefCode: "kid", CreatedAt: t0})
-		return err
-	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,9 +198,6 @@ func TestLinkEmailAbsorbsEmptyAccount(t *testing.T) {
 	}
 	if _, _, err := e.c.SessionUser(ctx, tok); !errors.Is(err, core.ErrSessionGone) {
 		t.Fatalf("сессия влитого аккаунта жива: %v", err)
-	}
-	if kid, err := e.userByID(t, childID); err != nil || kid.ReferrerID != u.ID {
-		t.Fatalf("приглашённый остался без пригласившего: %+v (%v)", kid, err)
 	}
 	if log := e.st.AccountLinks(); len(log) != 1 || log[0].AbsorbedID != e.u.ID {
 		t.Fatalf("журнал: %+v", log)
@@ -492,5 +480,59 @@ func TestLinkTelegramExpiresAndRules(t *testing.T) {
 	}
 	if _, err := e.c.LinkTgStart(ctx, e.u.ID); !errors.Is(err, core.ErrTooManyTries) {
 		t.Fatalf("предел ссылок: %v", err)
+	}
+}
+
+// У аккаунта есть приглашённые: он не пустой, вливать его нельзя.
+func TestLinkEmailInvitedMeansNotEmpty(t *testing.T) {
+	e := newEmailEnv(t)
+	mailOn(t, e)
+	ctx := context.Background()
+	err := e.st.Tx(ctx, func(tx core.Tx) error {
+		_, err := tx.CreateUser(core.User{TgID: 4999, ReferrerID: e.u.ID, Lang: "ru", RefCode: "kid", CreatedAt: t0})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := e.botUser(t, 4001)
+	code := e.linkCode(t, u.ID, "ivan@example.com")
+	if _, err := e.c.LinkEmailConfirm(ctx, u.ID, "ivan@example.com", code, web); !errors.Is(err, core.ErrLinkBusy) {
+		t.Fatalf("аккаунт с приглашёнными влит: %v", err)
+	}
+	if _, err := e.userByID(t, e.u.ID); err != nil {
+		t.Fatalf("аккаунт пропал: %v", err)
+	}
+}
+
+// Бонус не начисляется, если пригласивший совпадает с покупателем.
+func TestNoReferralBonusToSelf(t *testing.T) {
+	e := newEmailEnv(t)
+	ctx := context.Background()
+	if err := e.cfg.Set("ref.first_percent", "50"); err != nil {
+		t.Fatal(err)
+	}
+	var self int64
+	err := e.st.Tx(ctx, func(tx core.Tx) error {
+		dummy, err := tx.CreateUser(core.User{TgID: 6000, Lang: "ru", RefCode: "d", CreatedAt: t0})
+		if err != nil {
+			return err
+		}
+		self, err = tx.CreateUser(core.User{TgID: 6001, Lang: "ru", RefCode: "self", CreatedAt: t0, ReferrerID: dummy + 1})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := e.userByID(t, self); u.ReferrerID != self {
+		t.Fatalf("подготовка: пригласивший %d, номер %d", u.ReferrerID, self)
+	}
+	e.pay(t, self, 20000)
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 10000})
+	if _, err := e.c.Buy(ctx, self, tr.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := e.userByID(t, self); u.Balance != 10000 {
+		t.Fatalf("баланс %d: бонус начислен самому себе", u.Balance)
 	}
 }

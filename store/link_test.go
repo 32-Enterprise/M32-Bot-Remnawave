@@ -190,3 +190,44 @@ func TestTgLinkRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestAbsorbKeepsReferrerAndNeverReusesID(t *testing.T) {
+	s, into := newCoreStore(t)
+	ctx := context.Background()
+	inviter := mkUser(t, s, core.User{TgID: 31, RefCode: "inv"})
+	from := mkUser(t, s, core.User{TgID: 32, RefCode: "frm", ReferrerID: inviter})
+	err := s.Tx(ctx, func(tx core.Tx) error { return tx.AbsorbUser(into, from) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := s.User(ctx, into)
+	if err != nil || u.ReferrerID != inviter {
+		t.Fatalf("пригласивший влитого не перешёл к результату: %+v (%v)", u, err)
+	}
+	// У результата уже есть пригласивший: он остаётся.
+	other := mkUser(t, s, core.User{TgID: 33, RefCode: "o", ReferrerID: inviter})
+	from2 := mkUser(t, s, core.User{TgID: 34, RefCode: "f2", ReferrerID: other})
+	if err := s.Tx(ctx, func(tx core.Tx) error { return tx.AbsorbUser(other, from2) }); err != nil {
+		t.Fatal(err)
+	}
+	if o, _ := s.User(ctx, other); o.ReferrerID != inviter {
+		t.Fatalf("пригласивший результата заменён: %+v", o)
+	}
+	// Номер самого большого влитого аккаунта новому абоненту не достаётся.
+	if _, err := s.User(ctx, from2); !errors.Is(err, core.ErrNotFound) {
+		t.Fatal("влитый остался")
+	}
+	fresh := mkUser(t, s, core.User{TgID: 99, RefCode: "fresh"})
+	if fresh <= from2 {
+		t.Fatalf("новый абонент получил номер %d, не выше удалённого %d", fresh, from2)
+	}
+	// Влитый в себя же через приглашённого: приглашённые влитого не становятся приглашёнными самого результата.
+	kid := mkUser(t, s, core.User{TgID: 77, RefCode: "kid", ReferrerID: into})
+	from3 := mkUser(t, s, core.User{TgID: 78, RefCode: "f3"})
+	if err := s.Tx(ctx, func(tx core.Tx) error { return tx.AbsorbUser(kid, from3) }); err != nil {
+		t.Fatal(err)
+	}
+	if k, _ := s.User(ctx, kid); k.ReferrerID == kid {
+		t.Fatal("абонент стал сам себе пригласившим")
+	}
+}

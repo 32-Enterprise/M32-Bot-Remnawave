@@ -64,7 +64,7 @@ func (c *Core) userMail(ctx context.Context, n MailTask) (MailMessage, bool, err
 	m := MailMessage{To: u.Email, Lang: u.Lang, Key: n.Key, Vars: n.Vars}
 	// Служебные письма без отписки; остальные несут ссылку в один клик (RFC 8058).
 	if !serviceMail[n.Key] && c.pubURL != "" {
-		m.Unsubscribe = c.pubURL + "/app/unsub?t=" + c.unsubToken(u.ID, c.clock.Now())
+		m.Unsubscribe = c.pubURL + "/app/unsub?t=" + c.unsubToken(u, c.clock.Now())
 	}
 	return m, true, nil
 }

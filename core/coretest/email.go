@@ -136,6 +136,11 @@ func (t *tx) UserFootprint(userID int64) (core.Footprint, error) {
 			f.Gifts++
 		}
 	}
+	for _, o := range t.st.users {
+		if o.ReferrerID == userID {
+			f.Invited++
+		}
+	}
 	return f, nil
 }
 
@@ -149,10 +154,13 @@ func (t *tx) AbsorbUser(into, from int64) error {
 		return core.ErrNotFound
 	}
 	for id, u := range t.st.users {
-		if u.ReferrerID == from {
+		if u.ReferrerID == from && id != into {
 			u.ReferrerID = into
 			t.st.users[id] = u
 		}
+	}
+	if dst.ReferrerID == 0 && src.ReferrerID != 0 && src.ReferrerID != into {
+		dst.ReferrerID = src.ReferrerID
 	}
 	dst.TrialUsed = dst.TrialUsed || src.TrialUsed
 	t.st.users[into] = dst

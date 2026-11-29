@@ -149,7 +149,7 @@ func FuzzParseUnsubToken(f *testing.F) {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
-		id, nonce, err := c.ParseUnsubToken(s)
+		id, nonce, _, err := c.ParseUnsubToken(s)
 		if err != nil {
 			if !errors.Is(err, core.ErrInvalid) {
 				t.Fatalf("ошибка не ErrInvalid: %v", err)
@@ -159,4 +159,22 @@ func FuzzParseUnsubToken(f *testing.F) {
 		// Случайная строка не может иметь верную подпись: принятое значит, что подпись сошлась.
 		t.Fatalf("подделка принята: %q -> %d %s", s, id, nonce)
 	})
+}
+
+// Ссылка привязана к адресу: после смены почты и тем более у другого абонента с тем же номером она не действует.
+func TestUnsubscribeLinkBoundToEmail(t *testing.T) {
+	e := newEmailEnv(t)
+	e.withURL()
+	ctx := context.Background()
+	tok := remindToken(t, e)
+	err := e.st.Tx(ctx, func(tx core.Tx) error { return tx.SetUserEmail(e.u.ID, "new@example.com", t0) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.Unsubscribe(ctx, tok); !errors.Is(err, core.ErrInvalid) {
+		t.Fatalf("ссылка со старой почтой подошла: %v", err)
+	}
+	if u, _ := e.st.User(ctx, e.u.ID); u.MailOff {
+		t.Fatal("абонент отписан чужой ссылкой")
+	}
 }

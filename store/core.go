@@ -132,9 +132,10 @@ func scanUser(row *sql.Row) (core.User, error) {
 }
 
 func (t *coreTx) CreateUser(u core.User) (int64, error) {
+	// Номер выше и наибольшего из живых абонентов, и границы, которую оставили влитые аккаунты: номера не переиспользуются.
 	res, err := t.q.ExecContext(t.ctx,
-		`INSERT INTO users (tg_id, username, lang, referrer_id, ref_code, created_at, email, email_verified_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO users (id, tg_id, username, lang, referrer_id, ref_code, created_at, email, email_verified_at)
+		 VALUES (MAX((SELECT COALESCE(MAX(id), 0) FROM users), (SELECT COALESCE(MAX(floor), 0) FROM user_id_floor)) + 1, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		nullID(u.TgID), u.Username, u.Lang, nullID(u.ReferrerID), u.RefCode, u.CreatedAt.Unix(), nullStr(u.Email), nullTime(u.EmailVerifiedAt))
 	if err != nil {
 		return 0, mapErr(err)
