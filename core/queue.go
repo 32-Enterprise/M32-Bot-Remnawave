@@ -85,8 +85,6 @@ func enqueueAdmin(tx Tx, n AdminTask, now time.Time) error {
 	return err
 }
 
-// enqueueNotify ставит уведомление абоненту. Абоненту, который заблокировал бота, не ставит:
-// Telegram всё равно откажет, а очередь будет повторять задачу впустую.
 func enqueueOwner(tx Tx, n AdminTask, now time.Time) error {
 	body, err := json.Marshal(n)
 	if err != nil {
@@ -96,18 +94,30 @@ func enqueueOwner(tx Tx, n AdminTask, now time.Time) error {
 	return err
 }
 
+// enqueueNotify ставит уведомление абоненту в Telegram и письмом, смотря где его можно достать. В Telegram не ставит
+// абоненту без Telegram и тому, кто заблокировал бота: Telegram всё равно откажет, а очередь будет повторять задачу впустую.
+// Письмо ставится тому, у кого нет Telegram, и тому, кто выбрал письма.
 func enqueueNotify(tx Tx, n NotifyTask, now time.Time) error {
 	u, err := tx.User(n.UserID)
 	if err != nil {
 		return err
 	}
-	if !u.UnreachableAt.IsZero() {
+	if u.TgID != 0 && u.UnreachableAt.IsZero() {
+		body, err := json.Marshal(n)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Enqueue(KindNotifyUser, body, now); err != nil {
+			return err
+		}
+	}
+	if !mailWanted(u, n.Key) {
 		return nil
 	}
-	body, err := json.Marshal(n)
+	body, err := json.Marshal(MailTask(n))
 	if err != nil {
 		return err
 	}
-	_, err = tx.Enqueue(KindNotifyUser, body, now)
+	_, err = tx.Enqueue(KindMail, body, now)
 	return err
 }

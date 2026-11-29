@@ -291,3 +291,27 @@ func (p *Panel) TrafficResets(ref string) int {
 	defer p.mu.Unlock()
 	return p.resets[ref]
 }
+
+// Mailer запоминает отправленные письма. Fail заставляет отправку падать, как упавший SMTP.
+type Mailer struct {
+	mu   sync.Mutex
+	Sent []core.MailMessage
+	Fail error
+}
+
+func (m *Mailer) Send(_ context.Context, msg core.MailMessage) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.Fail != nil {
+		return m.Fail
+	}
+	m.Sent = append(m.Sent, msg)
+	return nil
+}
+
+// Messages отдаёт копию отправленных писем.
+func (m *Mailer) Messages() []core.MailMessage {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]core.MailMessage(nil), m.Sent...)
+}

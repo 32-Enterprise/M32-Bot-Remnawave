@@ -69,7 +69,10 @@ func (c *Core) runningBroadcast(ctx context.Context) (Broadcast, error) {
 // закончить: рассылку отменили, Telegram просит подождать или процесс останавливается.
 func (c *Core) sendOne(ctx context.Context, b Broadcast, u User) (stop bool, err error) {
 	var wait *RetryAfter
-	sendErr := c.sender.Send(ctx, u.TgID, b.Text, b.ButtonText, b.ButtonURL)
+	sendErr := ErrRecipientGone // абонент без Telegram: сообщению некуда идти, считаем его недоступным
+	if u.TgID != 0 {
+		sendErr = c.sender.Send(ctx, u.TgID, b.Text, b.ButtonText, b.ButtonURL)
+	}
 	var sent, failed, blocked int
 	switch {
 	case sendErr == nil:

@@ -52,6 +52,9 @@ func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 	if err != nil {
 		return err
 	}
+	if u.TgID == 0 {
+		return nil // абонент без Telegram получает письмо, бот ему не пишет
+	}
 	r := &req{user: u, lang: u.Lang}
 	key := n.Key
 	if key == "notify.expired" && n.Vars["after_grace"] == "1" {
@@ -85,6 +88,9 @@ func moneyFmt(vars map[string]string) map[string]string {
 
 // mention это ссылка на абонента: по ней админ открывает его профиль в Telegram.
 func mention(u core.User) string {
+	if u.TgID == 0 { // абонент без Telegram: ссылки на профиль нет, в журнале и в теме он виден по номеру
+		return html.EscapeString("e" + itoa(u.ID))
+	}
 	name := u.Username
 	if name == "" {
 		name = "id" + itoa(u.TgID)

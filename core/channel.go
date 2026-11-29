@@ -17,6 +17,9 @@ func (c *Core) checkChannel(ctx context.Context, userID int64) error {
 	if err != nil || u.TrialUsed {
 		return err // кто уже брал пробный, услышит об этом, а не о канале
 	}
+	if u.TgID == 0 {
+		return ErrNotSubscribed // подписку на канал Telegram проверяет по Telegram ID, а его у абонента нет
+	}
 	ok, checkErr := c.channels.IsMember(ctx, channel, u.TgID)
 	if checkErr == nil {
 		if !ok {

@@ -128,6 +128,9 @@ func (c *Core) RefundStars(ctx context.Context, adminID, paymentID int64) error 
 	if !ok || !can {
 		return ErrNoGateway
 	}
+	if u.TgID == 0 {
+		return ErrInvalid // звёзды платят из Telegram: у абонента без Telegram такого платежа быть не может
+	}
 	if err := r.Refund(ctx, p, u.TgID); err != nil && !errors.Is(err, ErrAlreadyRefunded) {
 		return fmt.Errorf("%w: %v", ErrRefundFailed, err)
 	}

@@ -98,6 +98,8 @@ var base = []Def{
 		Desc: "Через сколько часов неоплаченный платёж считается истёкшим"},
 	{Key: "trial.enabled", Kind: KindBool, Default: "true", Group: "trial",
 		Desc: "Выдавать ли пробный период новым абонентам"},
+	{Key: "trial.email", Kind: KindBool, Default: "false", Group: "trial",
+		Desc: "Выдавать ли пробный период абонентам без Telegram (вход по почте). Завести почту проще, чем Telegram, поэтому по умолчанию выключено. Если задан канал пробного периода, таким абонентам пробный не выдаётся: подписку на канал по почте не проверить"},
 	{Key: "trial.days", Kind: KindInt, Default: "3", Group: "trial",
 		Desc: "Сколько дней длится пробный период"},
 	{Key: "trial.traffic_gb", Kind: KindInt, Default: "5", Group: "trial",

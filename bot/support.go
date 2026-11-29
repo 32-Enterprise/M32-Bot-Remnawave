@@ -168,6 +168,9 @@ func (b *Bot) fromSupportChat(ctx context.Context, m *tg.Message) error {
 	if err != nil {
 		return err
 	}
+	if u.TgID == 0 {
+		return b.replyIn(ctx, m, "support.blocked") // абонент без Telegram: ответ копией сообщения ему не дойдёт
+	}
 	_, err = b.api.CopyMessage(ctx, u.TgID, 0, m.Chat.ID, m.MessageID, 0)
 	var te *tg.Error
 	if errors.As(err, &te) && te.IsBlocked() {

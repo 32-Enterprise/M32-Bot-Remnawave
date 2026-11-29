@@ -196,6 +196,8 @@ type Deps struct {
 	Config   Config
 	Panel    Panel
 	Notifier Notifier
+	// Mailer шлёт письма. Может быть nil: письма не уходят, задачи писем считаются выполненными.
+	Mailer   Mailer
 	Gateways []Gateway
 	Telegram TelegramAPI
 	// Sender шлёт сообщения рассылки. Может быть nil: рассылки не отправляются.
@@ -227,6 +229,7 @@ type Core struct {
 	cfg      Config
 	panel    Panel
 	notifier Notifier
+	mailer   Mailer
 	gateways []Gateway
 	telegram TelegramAPI
 	sender   BroadcastSender
@@ -256,8 +259,11 @@ func New(d Deps) *Core {
 	if d.Log == nil {
 		d.Log = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
+	if d.Mailer == nil {
+		d.Mailer = noMailer{}
+	}
 	c := &Core{
-		store: d.Store, clock: d.Clock, cfg: d.Config, panel: d.Panel,
+		mailer: d.Mailer, store: d.Store, clock: d.Clock, cfg: d.Config, panel: d.Panel,
 		notifier: d.Notifier, gateways: d.Gateways, telegram: d.Telegram, channels: d.Channels, owner: d.OwnerID, log: d.Log,
 		kick: make(chan struct{}, 1), actions: map[string]action{}, filter: d.Secrets,
 		sender: d.Sender, texts: d.Texts,

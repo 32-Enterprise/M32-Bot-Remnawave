@@ -70,7 +70,7 @@ const gib = 1 << 30
 func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelUser {
 	p := PanelUser{
 		Ref:         s.PanelUUID,
-		Username:    fmt.Sprintf("u%d", u.TgID),
+		Username:    panelName(u),
 		TgID:        u.TgID,
 		ExpireAt:    s.EndsAt(),
 		Enabled:     s.Live(now) && u.BannedAt.IsZero(),
@@ -285,4 +285,14 @@ func splitList(raw string) []string {
 		}
 	}
 	return out
+}
+
+// panelName это имя абонента в панели: u<Telegram ID>, а у абонента без Telegram e<номер>.
+// После связывания с Telegram имя меняется на u<Telegram ID> при ближайшей синхронизации: подписку в панели
+// находят по её uuid, не по имени. У перенесённой подписки имя своё и остаётся.
+func panelName(u User) string {
+	if u.TgID == 0 {
+		return fmt.Sprintf("e%d", u.ID)
+	}
+	return fmt.Sprintf("u%d", u.TgID)
 }

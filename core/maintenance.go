@@ -24,6 +24,9 @@ func (c *Core) serving(ctx context.Context, userID int64) error {
 
 // IsStaff говорит, админ ли это: владелец или помощник хоть с одним правом.
 func (c *Core) IsStaff(ctx context.Context, tgID int64) bool {
+	if tgID == 0 {
+		return false // у абонента без Telegram админских прав быть не может
+	}
 	staff := false
 	_ = c.store.Tx(ctx, func(tx Tx) error {
 		_, err := c.admin(tx, tgID)

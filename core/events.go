@@ -51,10 +51,22 @@ func (c *Core) HandlePanelEvent(ctx context.Context, ev PanelEvent) error {
 	return nil
 }
 
-// eventUser находит абонента события: по Telegram ID, а если его нет, по имени вида u<Telegram ID>.
+// eventUser находит абонента события: по Telegram ID, а если его нет, по имени вида u<Telegram ID>
+// или e<номер> (абонент без Telegram).
 func eventUser(tx Tx, ev PanelEvent) (User, error) {
 	tg := ev.TgID
 	if tg == 0 {
+		if rest, ok := strings.CutPrefix(ev.Username, "e"); ok {
+			id, err := strconv.ParseInt(rest, 10, 64)
+			if err != nil || id <= 0 {
+				return User{}, ErrNotFound
+			}
+			u, err := tx.User(id)
+			if err == nil && u.TgID != 0 {
+				return User{}, ErrNotFound // имя e<номер> бывает только у абонента без Telegram
+			}
+			return u, err
+		}
 		n, err := strconv.ParseInt(strings.TrimPrefix(ev.Username, "u"), 10, 64)
 		if err != nil || !strings.HasPrefix(ev.Username, "u") {
 			return User{}, ErrNotFound
