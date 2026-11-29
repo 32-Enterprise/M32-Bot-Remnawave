@@ -46,6 +46,7 @@ type appEnv struct {
 	panel *coretest.Panel
 	db    *store.DB
 	fake  *gatewaytest.Fake
+	rec   *gatewaytest.FakeRecurrer
 	// invoices это счета Stars, которые API выставил через Telegram.
 	invoices []starsInvoice
 }
@@ -68,9 +69,10 @@ func newAppEnv(t *testing.T) *appEnv {
 			t.Fatal(err)
 		}
 	}
-	e.fake = &gatewaytest.Fake{Secret: "s", Paid: map[string]bool{}}
+	e.rec = gatewaytest.NewFakeRecurrer("s")
+	e.fake = e.rec.Fake
 	e.c = core.New(core.Deps{Store: store.NewCoreStore(db), Clock: e.clock, Config: e.cfg, Panel: e.panel,
-		Gateways: []core.Gateway{manual.New(e.cfg), e.fake, stars.New(e.cfg)}, OwnerID: testOwner})
+		Gateways: []core.Gateway{manual.New(e.cfg), e.rec, stars.New(e.cfg)}, OwnerID: testOwner, Methods: e.cfg})
 	e.s = New(Deps{Text: fakeTexts, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: e.clock.Now})
 	RegisterApp(e.s, AppDeps{Core: e.c, Config: e.cfg, BotToken: func() string { return testBotToken },
 		BotName: func() string { return "worker_bot" }, Texts: fakeTextMap, PublicURL: "https://w.test", StarsInvoice: e.starsInvoice, DLKey: []byte(strings.Repeat("k", 32))})
@@ -196,7 +198,7 @@ var keyCounter atomic.Int64
 // каждый такой запрос это отдельное действие человека. Тесты повтора задают ключ сами.
 func (e *appEnv) withKey(target, body string) string {
 	needs := false
-	for _, p := range []string{"/api/app/buy", "/api/app/addons/", "/api/app/plan/cancel", "/api/app/gift/buy"} {
+	for _, p := range []string{"/api/app/buy", "/api/app/addons/", "/api/app/plan/cancel", "/api/app/gift/buy", "/api/app/trial/paid"} {
 		needs = needs || strings.HasPrefix(target, p)
 	}
 	if !needs || strings.Contains(body, `"key"`) || !strings.HasPrefix(strings.TrimSpace(body), "{") {

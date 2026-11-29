@@ -36,6 +36,10 @@ func (a *App) me(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
 		return nil, err
 	}
 	out.TrialAvailable = a.Core.TrialOpen(au.User, hasSub)
+	out.PaidTrial = paidTrialView(a.Core)
+	if out.Recurring, err = a.recurringView(r, au.User.ID); err != nil {
+		return nil, err
+	}
 	if t, on := a.Core.LegalTerms(); on {
 		out.Legal = &LegalView{OfferURL: t.OfferURL, PrivacyURL: t.PrivacyURL, Version: t.Version, Accepted: !a.Core.LegalNeeded(au.User)}
 	}

@@ -27,6 +27,19 @@
   let busy = $state(false)
   let failure = $state('')
   let manual = $state<TopupResponse | null>(null)
+  // Автоплатёж: галка и условия, которые человек видит до оплаты. Предлагается, когда есть запомненный выбор тарифа.
+  let agree = $state(false)
+  let terms = $state('')
+  const rec = $derived($me.status === 'ready' ? $me.data.recurring : null)
+  const pending = $derived(rec?.enabled && rec.gateways.length > 0 ? rec.pending : null)
+  $effect(() => {
+    const p = pending
+    if (!p) return
+    ep.recurringTerms(p.tariff_id, p.days).then(
+      (r) => (terms = r.text),
+      () => (terms = ''),
+    )
+  })
 
   function ownAmount(): number {
     const n = Number(own)
@@ -48,7 +61,8 @@
     const popup = openPopup(tg, win)
     let used = false
     try {
-      const r = await ep.topup(gateway, amount)
+      const auto = agree && pending ? { agree: true, tariff_id: pending.tariff_id, days: pending.days, trial: pending.trial } : undefined
+      const r = auto ? await ep.topup(gateway, amount, auto) : await ep.topup(gateway, amount)
       if (r.invoice_link && tg) {
         const status = await openInvoice(tg, r.invoice_link)
         if (status === 'paid' || status === 'pending') router.go(`/pay/${r.payment_id}`)
@@ -102,8 +116,15 @@
         {@const list = gateways(m)}
         <div class="card stack">
           <h2>{$t('app.topup_gateways', { amount: money($t, amount, m.lang) })}</h2>
+          {#if pending}
+            <label class="agree">
+              <input type="checkbox" bind:checked={agree} />
+              <span>{$t('app.autopay_label')}</span>
+            </label>
+            {#if agree}<p class="hint terms">{terms}</p>{/if}
+          {/if}
           {#each list as g (g.name)}
-            <button class="gw" type="button" disabled={busy} onclick={() => create(g.name)}>{g.title}</button>
+            <button class="gw" type="button" disabled={busy || (agree && !m.recurring.gateways.includes(g.name))} onclick={() => create(g.name)}>{g.title}</button>
           {:else}
             <p class="hint">{$t('app.topup_no_gateways')}</p>
           {/each}
@@ -139,6 +160,15 @@
   }
   .gw:disabled {
     opacity: 0.5;
+  }
+  .agree {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    font: 600 16px/1.3 var(--font);
+  }
+  .terms {
+    overflow-wrap: anywhere;
   }
   .details {
     white-space: pre-wrap;

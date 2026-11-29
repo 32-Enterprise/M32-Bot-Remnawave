@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "gateways": [
+    "fake"
+  ],
+  "consent": {
+    "status": "active",
+    "why": "",
+    "tariff_id": 1,
+    "tariff": "Месяц",
+    "days": 30,
+    "amount": 25000,
+    "gateway": "fake",
+    "created_at": "2026-03-10T12:00:00Z",
+    "can_confirm": false
+  },
+  "pending": null
+}

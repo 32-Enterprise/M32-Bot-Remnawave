@@ -28,8 +28,8 @@ func (c *Core) PaidTrial() (PaidTrialOffer, bool) {
 	return o, on
 }
 
-// freeTrialOn говорит, что бесплатный пробный предлагается: включён, срок задан, режим free или both.
-func (c *Core) freeTrialOn() bool {
+// FreeTrialOn говорит, что бесплатный пробный предлагается: включён, срок задан, режим free или both.
+func (c *Core) FreeTrialOn() bool {
 	mode := c.cfg.String("trial.mode")
 	return c.cfg.Bool("trial.enabled") && c.cfg.Int("trial.days") > 0 && (mode == TrialFree || mode == TrialBoth || mode == "")
 }

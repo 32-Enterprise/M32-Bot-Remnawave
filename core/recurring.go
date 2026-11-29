@@ -157,3 +157,15 @@ func (c *Core) LiveConsent(ctx context.Context, userID int64) (Consent, error) {
 	}
 	return cs, err
 }
+
+// PendingChoice отдаёт запомненный выбор абонента (что купится после пополнения), если он свежий.
+// Бот и кабинет по нему предлагают оплату с автоплатежом: тариф и срок для согласия известны.
+func (c *Core) PendingChoice(ctx context.Context, userID int64) (PendingBuy, bool) {
+	var pb PendingBuy
+	err := c.store.Tx(ctx, func(tx Tx) error {
+		var err error
+		pb, err = tx.PendingBuy(userID)
+		return err
+	})
+	return pb, err == nil && c.clock.Now().Sub(pb.CreatedAt) <= cartTTL
+}

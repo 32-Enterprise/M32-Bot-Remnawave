@@ -71,8 +71,11 @@
           {:else if m.sub}
             <button class="btn wide" type="button" onclick={() => router.go('/buy')}>{$t('app.home_renew')}</button>
           {:else}
-            {#if m.trial_available}
+            {#if m.trial_available && (!m.paid_trial || m.paid_trial.free_too)}
               <button class="btn wide" type="button" disabled={busy} onclick={startTrial}>{$t('app.home_trial')}</button>
+            {/if}
+            {#if m.trial_available && m.paid_trial}
+              <button class="btn wide" type="button" onclick={() => router.go('/trial')}>{$t('app.home_trial_paid', { price: money($t, m.paid_trial.price, m.lang) })}</button>
             {/if}
             <button class="btn wide" class:soft={m.trial_available} type="button" onclick={() => router.go('/buy')}>{$t('app.home_buy')}</button>
           {/if}

@@ -36,5 +36,12 @@
     "traffic": [],
     "device_price": 0
   },
-  "bot_link": "https://t.me/worker_bot"
+  "bot_link": "https://t.me/worker_bot",
+  "recurring": {
+    "enabled": false,
+    "gateways": [],
+    "consent": null,
+    "pending": null
+  },
+  "paid_trial": null
 }

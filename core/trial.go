@@ -16,7 +16,7 @@ func (c *Core) Trial(ctx context.Context, userID int64) (Subscription, error) {
 	if err := c.legalOK(ctx, userID); err != nil {
 		return Subscription{}, err
 	}
-	if !c.freeTrialOn() {
+	if !c.FreeTrialOn() {
 		return Subscription{}, ErrTrialOff
 	}
 	days := int(c.cfg.Int("trial.days"))
@@ -82,5 +82,5 @@ func (c *Core) Trial(ctx context.Context, userID int64) (Subscription, error) {
 // Бот и кабинет показывают кнопку по этому правилу, а выдаёт и проверяет Trial.
 func (c *Core) TrialOpen(u User, hasSub bool) bool {
 	_, paid := c.PaidTrial()
-	return (c.freeTrialOn() || paid) && !u.TrialUsed && !hasSub
+	return (c.FreeTrialOn() || paid) && !u.TrialUsed && !hasSub
 }

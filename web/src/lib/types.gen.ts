@@ -420,6 +420,18 @@ export interface ConnectResponse {
   apps: AppView[];
 }
 
+export interface ConsentView {
+  status: string;
+  why: string;
+  tariff_id: number;
+  tariff: string;
+  days: number;
+  amount: number;
+  gateway: string;
+  created_at: string;
+  can_confirm: boolean;
+}
+
 export interface DeviceNameRequest {
   name: string;
 }
@@ -528,6 +540,8 @@ export interface MeResponse {
   addons: AddonsView;
   bot_link: string;
   legal?: LegalView | null;
+  recurring: RecurringView;
+  paid_trial: PaidTrialView | null;
 }
 
 export interface MoneyDetails {
@@ -549,6 +563,12 @@ export interface PackView {
   price: number;
 }
 
+export interface PaidTrialView {
+  price: number;
+  days: number;
+  free_too: boolean;
+}
+
 export interface PaymentResponse {
   id: number;
   gateway: string;
@@ -556,6 +576,12 @@ export interface PaymentResponse {
   status: string;
   created_at: string;
   paid_at: string | null;
+}
+
+export interface PendingView {
+  tariff_id: number;
+  days: number;
+  trial: boolean;
 }
 
 export interface PeriodView {
@@ -574,6 +600,13 @@ export interface QuoteResponse {
   missing: number;
   queued: boolean;
   starts_at: string | null;
+}
+
+export interface RecurringView {
+  enabled: boolean;
+  gateways: string[];
+  consent: ConsentView | null;
+  pending: PendingView | null;
 }
 
 export interface RefResponse {
@@ -616,6 +649,11 @@ export interface TariffView {
 
 export interface TariffsResponse {
   tariffs: TariffView[];
+}
+
+export interface TermsResponse {
+  text: string;
+  amount: number;
 }
 
 export interface TextsResponse {

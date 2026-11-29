@@ -26,7 +26,18 @@ func (a *App) topup(w http.ResponseWriter, r *http.Request, au Auth) (any, error
 	if in.Gateway == "stars" && a.StarsInvoice == nil {
 		return nil, core.ErrNoGateway
 	}
-	p, inv, err := a.Core.CreatePaymentFrom(r.Context(), au.User.ID, in.Gateway, in.Amount, paySource(au))
+	var p core.Payment
+	var inv core.Invoice
+	var err error
+	if in.Autopay != nil {
+		if in.Autopay.TariffID <= 0 || in.Autopay.Days <= 0 || in.Autopay.Days > 3650 {
+			return nil, core.ErrInvalid
+		}
+		p, inv, err = a.Core.CreateSavingPayment(r.Context(), au.User.ID, in.Gateway, in.Amount, paySource(au),
+			core.ConsentRequest{TariffID: in.Autopay.TariffID, Days: in.Autopay.Days, Agree: in.Autopay.Agree, Trial: in.Autopay.Trial})
+	} else {
+		p, inv, err = a.Core.CreatePaymentFrom(r.Context(), au.User.ID, in.Gateway, in.Amount, paySource(au))
+	}
 	if err != nil {
 		return nil, err
 	}
