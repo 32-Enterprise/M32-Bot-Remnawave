@@ -10,6 +10,8 @@ import (
 
 	"github.com/bini69-oi/worker/core"
 	"github.com/bini69-oi/worker/core/coretest"
+	"github.com/bini69-oi/worker/pay/manual"
+	"github.com/bini69-oi/worker/pay/stars"
 )
 
 // emailEnv это окружение с абонентом без Telegram и подключённой почтой.
@@ -192,3 +194,39 @@ func TestPanelEventFindsEmailUser(t *testing.T) {
 }
 
 func i64s(n int64) string { return strconv.FormatInt(n, 10) }
+
+// Кассы, привязанные к Telegram, не показываются абоненту без Telegram и не создают платёж.
+func TestTelegramOnlyGatewaysHiddenFromEmailUser(t *testing.T) {
+	e := newEmailEnv(t)
+	ctx := context.Background()
+	if err := e.cfg.Set("manual.enabled", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.cfg.Set("manual.details", "Карта 0000"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.cfg.Set("stars.enabled", "true"); err != nil {
+		t.Fatal(err)
+	}
+	c := core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes,
+		Gateways: []core.Gateway{manual.New(e.cfg), stars.New(e.cfg)}, OwnerID: owner})
+	tgUser := e.newUser(t, 1234, "")
+	names := func(u core.User) (out []string) {
+		for _, g := range c.GatewaysFor(u) {
+			out = append(out, g.Name)
+		}
+		return
+	}
+	if got := names(e.u); len(got) != 1 || got[0] != "manual" {
+		t.Fatalf("почтовому абоненту показаны кассы %v", got)
+	}
+	if got := names(tgUser); len(got) != 2 {
+		t.Fatalf("абоненту с Telegram показаны кассы %v", got)
+	}
+	if _, _, err := c.CreatePayment(ctx, e.u.ID, "stars", 10000); !errors.Is(err, core.ErrNoGateway) {
+		t.Fatalf("платёж Stars без Telegram: %v", err)
+	}
+	if _, _, err := c.CreatePayment(ctx, e.u.ID, "manual", 10000); err != nil {
+		t.Fatalf("ручная касса почтовому абоненту: %v", err)
+	}
+}

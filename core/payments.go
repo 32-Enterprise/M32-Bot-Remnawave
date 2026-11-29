@@ -64,6 +64,22 @@ func (c *Core) Gateways() []GatewayInfo {
 	return out
 }
 
+// telegramOnly это кассы, которые знают плательщика только по Telegram: звёзды платятся в Telegram, а донат Tribute
+// сопоставляется по Telegram ID. Абоненту без Telegram они не показываются и не создают платёж: деньги не нашли бы его.
+var telegramOnly = map[string]bool{"stars": true, "tribute": true}
+
+// GatewaysFor отдаёт кассы, доступные этому абоненту: все видимые, а абоненту без Telegram без касс, привязанных к Telegram.
+func (c *Core) GatewaysFor(u User) []GatewayInfo {
+	var out []GatewayInfo
+	for _, g := range c.Gateways() {
+		if u.TgID == 0 && telegramOnly[g.Name] {
+			continue
+		}
+		out = append(out, g)
+	}
+	return out
+}
+
 func (c *Core) visible(g Gateway) bool {
 	return c.cfg.Bool(g.Name()+".enabled") && g.Configured()
 }
@@ -123,6 +139,14 @@ func (c *Core) CreatePaymentFrom(ctx context.Context, userID int64, gateway stri
 	g, ok := c.gateway(gateway)
 	if !ok || !c.visible(g) {
 		return Payment{}, Invoice{}, ErrNoGateway
+	}
+	if telegramOnly[gateway] {
+		if u, err := c.store.User(ctx, userID); err != nil || u.TgID == 0 {
+			if err != nil {
+				return Payment{}, Invoice{}, err
+			}
+			return Payment{}, Invoice{}, ErrNoGateway
+		}
 	}
 	min, max := c.cfg.Int(gateway+".min"), c.cfg.Int(gateway+".max")
 	if amount <= 0 || (min > 0 && amount < min) || (max > 0 && amount > max) {

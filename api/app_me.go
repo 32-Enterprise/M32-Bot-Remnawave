@@ -26,7 +26,7 @@ func (a *App) me(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
 		NotifyMail: au.User.NotifyMail, MailOff: au.User.MailOff,
 		Gateways: []GatewayView{}, BotLink: a.botLink(), TopupPresets: append([]int64{}, a.Core.TopupPresets()...)}
 	out.Maintenance = errors.Is(a.Core.Serving(ctx, au.User.ID), core.ErrMaintenance)
-	for _, g := range a.Core.Gateways() {
+	for _, g := range a.Core.GatewaysFor(au.User) {
 		out.Gateways = append(out.Gateways, GatewayView{Name: g.Name, Title: g.Title})
 	}
 	sub, err := a.Core.Sub(ctx, au.User.ID)
