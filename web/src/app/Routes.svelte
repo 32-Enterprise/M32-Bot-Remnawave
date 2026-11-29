@@ -12,6 +12,7 @@
   import History from './History.svelte'
   import Home from './Home.svelte'
   import Legal from './Legal.svelte'
+  import Link from './Link.svelte'
   import Notice from './Notice.svelte'
   import Pay from './Pay.svelte'
   import Promo from './Promo.svelte'
@@ -32,6 +33,7 @@
     ['/ref', Ref as unknown as Screen],
     ['/promo', Promo as unknown as Screen],
     ['/history', History as unknown as Screen],
+    ['/link', Link as unknown as Screen],
     ['/buy', Buy as unknown as Screen],
     ['/buy/:tariff', Buy as unknown as Screen],
     ['/buy/:tariff/:days', Buy as unknown as Screen],

@@ -424,3 +424,18 @@ func (e *env) groupIn(t *testing.T, chat, from int64, thread, reply int, text st
 		t.Fatal(err)
 	}
 }
+
+// emailUser заводит абонента без Telegram с подтверждённой почтой и отдаёт его номер.
+func (e *env) emailUser(t *testing.T, email string) int64 {
+	t.Helper()
+	var id int64
+	err := store.NewCoreStore(e.db).Tx(context.Background(), func(tx core.Tx) error {
+		var err error
+		id, err = tx.CreateUser(core.User{Email: email, EmailVerifiedAt: e.clock.Now(), Lang: "ru", RefCode: "mailref", CreatedAt: e.clock.Now()})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}

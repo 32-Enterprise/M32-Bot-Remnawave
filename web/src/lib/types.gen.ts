@@ -509,6 +509,11 @@ export interface LimitDetails {
   max: number;
 }
 
+export interface LinkTgResponse {
+  link: string;
+  expires_at: string;
+}
+
 export interface LoginMethodsResponse {
   email: boolean;
 }
@@ -535,6 +540,9 @@ export interface MeResponse {
   topup_presets: number[];
   addons: AddonsView;
   bot_link: string;
+  email: string;
+  has_telegram: boolean;
+  email_on: boolean;
   legal?: LegalView | null;
 }
 

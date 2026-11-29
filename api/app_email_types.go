@@ -1,5 +1,7 @@
 package api
 
+import "time"
+
 // LoginMethodsResponse говорит, какими способами можно войти в браузере. Telegram есть всегда.
 type LoginMethodsResponse struct {
 	Email bool `json:"email"`
@@ -15,4 +17,15 @@ type EmailStartRequest struct {
 type EmailVerifyRequest struct {
 	Email string `json:"email"`
 	Code  string `json:"code"`
+}
+
+// LinkEmailStartRequest просит код на новую почту аккаунта.
+type LinkEmailStartRequest struct {
+	Email string `json:"email"`
+}
+
+// LinkTgResponse это ссылка в бота для привязки Telegram к аккаунту по почте.
+type LinkTgResponse struct {
+	Link      string    `json:"link"`
+	ExpiresAt time.Time `json:"expires_at"`
 }

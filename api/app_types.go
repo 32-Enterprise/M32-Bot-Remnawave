@@ -28,6 +28,7 @@ func appTypes() []reflect.Type {
 		reflect.TypeFor[LoginStartResponse](),
 		reflect.TypeFor[LoginPollResponse](),
 		reflect.TypeFor[LoginMethodsResponse](),
+		reflect.TypeFor[LinkTgResponse](),
 		reflect.TypeFor[MeResponse](),
 		reflect.TypeFor[TextsResponse](),
 		reflect.TypeFor[SubView](),
@@ -62,6 +63,11 @@ type MeResponse struct {
 	TopupPresets   []int64       `json:"topup_presets"` // готовые суммы пополнения, копейки
 	Addons         AddonsView    `json:"addons"`
 	BotLink        string        `json:"bot_link"` // чат бота: поддержка и вход
+	// Email это почта аккаунта; пусто, если не привязана. HasTelegram: у аккаунта есть Telegram. EmailOn: вход по почте
+	// и привязка почты включены.
+	Email       string `json:"email"`
+	HasTelegram bool   `json:"has_telegram"`
+	EmailOn     bool   `json:"email_on"`
 	// Legal есть, только если заданы ссылки на оферту или политику.
 	Legal *LegalView `json:"legal,omitempty"`
 }

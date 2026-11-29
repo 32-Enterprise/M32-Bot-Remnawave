@@ -51,20 +51,23 @@ func (b *Bot) onStart(ctx context.Context, r *req, arg string) error {
 		return b.showPaid(ctx, r, id)
 	case "web":
 		return b.showWebLogin(ctx, r, val)
+	case "link":
+		return b.showLink(ctx, r, val)
 	case "g":
 		return b.claimGift(ctx, r, val)
 	}
 	return b.showMenu(ctx, r)
 }
 
-// startArg разбирает параметр /start: ref_<код>, promo_<код>, g_<код подарка>, c_<код кампании>, paid_<число> или web_<nonce>.
+// startArg разбирает параметр /start: ref_<код>, promo_<код>, g_<код подарка>, c_<код кампании>, paid_<число>,
+// web_<nonce> или link_<nonce>.
 // Это чужой ввод: всё, что не подходит под эти виды, игнорируется.
 func startArg(arg string) (kind, val string) {
 	if arg == "" || len(arg) > maxStartArg {
 		return "", ""
 	}
 	kind, val, ok := strings.Cut(arg, "_")
-	if kind == "web" && ok && word(val, 1, 60, true) { // nonce входа на сайт длиннее обычных кодов
+	if (kind == "web" || kind == "link") && ok && word(val, 1, 60, true) { // nonce входа и привязки длиннее обычных кодов
 		return kind, val
 	}
 	if !ok || !word(val, 1, 32, true) {

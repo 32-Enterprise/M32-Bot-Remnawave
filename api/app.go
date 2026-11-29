@@ -60,6 +60,7 @@ func RegisterApp(s *Server, d AppDeps) *App {
 	a.sessionRoutes()
 	a.loginRoutes()
 	a.emailRoutes()
+	a.linkRoutes()
 	a.meRoutes()
 	a.buyRoutes()
 	a.payRoutes()

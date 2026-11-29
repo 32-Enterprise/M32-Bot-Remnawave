@@ -47,6 +47,7 @@ func (b *Bot) register() {
 	b.acts["at"] = b.onTrafficPacks
 	b.acts["ad"] = b.onDevice
 	b.acts["wl"] = b.onWebLogin
+	b.acts["lk"] = b.onLink
 	b.acts["gf"] = func(ctx context.Context, r *req, _ Data) error { return b.showGiftTariffs(ctx, r) }
 	b.acts["gt"] = b.onGiftTariff
 	b.acts["gp"] = b.onGiftPeriod

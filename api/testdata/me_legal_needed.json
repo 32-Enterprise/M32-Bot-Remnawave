@@ -22,6 +22,9 @@
     "device_price": 0
   },
   "bot_link": "https://t.me/worker_bot",
+  "email": "",
+  "has_telegram": true,
+  "email_on": false,
   "legal": {
     "offer_url": "https://example.com/offer",
     "privacy_url": "https://example.com/privacy",

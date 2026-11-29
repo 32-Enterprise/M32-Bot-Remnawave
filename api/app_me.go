@@ -22,6 +22,7 @@ const gib = 1 << 30
 func (a *App) me(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
 	ctx := r.Context()
 	out := MeResponse{Lang: au.User.Lang, Username: au.User.Username, Balance: au.User.Balance,
+		Email: au.User.Email, HasTelegram: au.User.TgID != 0, EmailOn: a.Core.EmailOn(),
 		Gateways: []GatewayView{}, BotLink: a.botLink(), TopupPresets: append([]int64{}, a.Core.TopupPresets()...)}
 	out.Maintenance = errors.Is(a.Core.Serving(ctx, au.User.ID), core.ErrMaintenance)
 	for _, g := range a.Core.Gateways() {
