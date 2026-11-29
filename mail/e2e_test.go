@@ -50,6 +50,9 @@ func TestRemindLetterEndToEnd(t *testing.T) {
 			t.Errorf("в письме нет %q:\n%s", want, p.text)
 		}
 	}
+	if lu := p.h.Get("List-Unsubscribe"); !strings.HasPrefix(lu, "<https://vpn.example/app/unsub?t=") || p.h.Get("List-Unsubscribe-Post") != "List-Unsubscribe=One-Click" {
+		t.Errorf("нет отписки в один клик: %q", lu)
+	}
 	if !strings.Contains(p.html, `<a href="https://vpn.example/app/">`) {
 		t.Errorf("ссылка на кабинет не ссылка:\n%s", p.html)
 	}

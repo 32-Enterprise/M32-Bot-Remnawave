@@ -72,7 +72,7 @@ func newAppEnv(t *testing.T) *appEnv {
 	e.mail = &coretest.Mailer{}
 	e.fake = &gatewaytest.Fake{Secret: "s", Paid: map[string]bool{}}
 	e.c = core.New(core.Deps{Store: store.NewCoreStore(db), Clock: e.clock, Config: e.cfg, Panel: e.panel,
-		Gateways: []core.Gateway{manual.New(e.cfg), e.fake, stars.New(e.cfg)}, OwnerID: testOwner, Mailer: e.mail})
+		Gateways: []core.Gateway{manual.New(e.cfg), e.fake, stars.New(e.cfg)}, OwnerID: testOwner, Mailer: e.mail, PublicURL: "https://w.test"})
 	e.s = New(Deps{Text: fakeTexts, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: e.clock.Now})
 	RegisterApp(e.s, AppDeps{Core: e.c, Config: e.cfg, BotToken: func() string { return testBotToken },
 		BotName: func() string { return "worker_bot" }, Texts: fakeTextMap, PublicURL: "https://w.test", StarsInvoice: e.starsInvoice, DLKey: []byte(strings.Repeat("k", 32))})
@@ -211,3 +211,6 @@ func (e *appEnv) withKey(target, body string) string {
 	}
 	return "{" + key + "," + trimmed[1:]
 }
+
+// db2 отдаёт хранилище ядра: тесты кладут в него данные напрямую.
+func (e *appEnv) db2() *store.CoreStore { return store.NewCoreStore(e.db) }

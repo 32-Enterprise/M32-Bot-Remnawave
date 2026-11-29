@@ -18,6 +18,7 @@ var requiredFuzz = []struct{ dir, name string }{
 	{"bot", "FuzzStartArg"},
 	{"apps", "FuzzParse"},
 	{"core", "FuzzNormalizeEmail"},
+	{"core", "FuzzParseUnsubToken"},
 }
 
 func hasFuzz(dir, name string) bool {

@@ -148,10 +148,13 @@ func build(env Env, base slog.Handler) (*app, error) {
 	mux.Handle("POST /tg/webhook", tg.NewWebhook(t.secret, t.updates, t.bot.Urgent))
 	mux.Handle("/api/app/", appAPI(c, cfg, tx, t, env, botToken, log))
 	static := web.Handler()
+	unsub := api.Unsub(api.UnsubDeps{Core: c, Text: func(key, lang string) string { return tx.Render(key, lang, nil) }})
 	manifest := api.Manifest(api.ManifestDeps{Name: func() string { return cfg.String("app.name") }, Icon: c.AppIcon})
 	mux.Handle("GET /app/manifest.webmanifest", manifest)
 	mux.Handle("GET /app/icon.png", manifest)
 	mountAdmin(mux, c, tx, t, cfg, static, log)
+	mux.Handle("GET /app/unsub", hooks.Wrap(unsub))
+	mux.Handle("POST /app/unsub", hooks.Wrap(unsub))
 	mux.Handle("/app/", static)
 	mux.Handle("GET /dl/{app}/{token}", hooks.Wrap(apps.Handler(c, env.SecretKey, time.Now,
 		func(key string) string { return tx.Render(key, cfg.String("lang.default"), nil) })))

@@ -61,7 +61,12 @@ func (c *Core) userMail(ctx context.Context, n MailTask) (MailMessage, bool, err
 	if u.Email == "" || (!n.Force && !mailWanted(u, n.Key)) {
 		return MailMessage{}, false, nil
 	}
-	return MailMessage{To: u.Email, Lang: u.Lang, Key: n.Key, Vars: n.Vars}, true, nil
+	m := MailMessage{To: u.Email, Lang: u.Lang, Key: n.Key, Vars: n.Vars}
+	// Служебные письма без отписки; остальные несут ссылку в один клик (RFC 8058).
+	if !serviceMail[n.Key] && c.pubURL != "" {
+		m.Unsubscribe = c.pubURL + "/app/unsub?t=" + c.unsubToken(u.ID, c.clock.Now())
+	}
+	return m, true, nil
 }
 
 // codeMail собирает письмо с кодом: код считается здесь из строки кода. Истёкший или использованный код не шлётся.
