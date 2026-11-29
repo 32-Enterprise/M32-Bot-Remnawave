@@ -114,3 +114,56 @@ func TestEmailStartRateLimit429(t *testing.T) {
 		t.Fatalf("через час: %d", rec.Code)
 	}
 }
+
+// Форма с чужого сайта (text/plain, без X-Worker) не может запросить письмо с кодом, даже без cookie сессии.
+func TestEmailEndpointsRejectForeignForm(t *testing.T) {
+	e := newAppEnv(t)
+	emailOn(t, e)
+	for _, path := range []string{"/api/app/email/start", "/api/app/email/verify", "/api/app/login", "/api/app/session/tg"} {
+		for _, h := range [][]string{
+			{"Content-Type", "text/plain"},
+			{"Content-Type", "application/x-www-form-urlencoded"},
+			{"X-Worker", ""},
+			{"Content-Type", ""},
+		} {
+			e.clock.Add(time.Second) // не упираться в частоту запросов
+			rec := e.req("POST", path, `{"email":"a@example.com","code":"123456","lang":"ru"}`, h...)
+			if rec.Code != 403 {
+				t.Errorf("%s с заголовками %v: %d, ждали 403", path, h, rec.Code)
+			}
+		}
+	}
+	if _, err := e.c.ProcessDue(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(e.mail.Messages()) != 0 {
+		t.Fatal("чужая форма заставила отправить письмо")
+	}
+}
+
+func TestDecodeRejectsDuplicateKeys(t *testing.T) {
+	e := newAppEnv(t)
+	emailOn(t, e)
+	for _, body := range []string{
+		`{"email":"a@example.com","email":"b@example.com","lang":"ru"}`,
+		`{"lang":"ru","email":"a@example.com","lang":"en"}`,
+	} {
+		if rec := e.req("POST", "/api/app/email/start", body); rec.Code != 400 {
+			t.Errorf("дубль ключа принят: %d %s", rec.Code, body)
+		}
+	}
+	if rec := e.req("POST", "/api/app/email/start", `{"email":"a@example.com","lang":"ru"}`); rec.Code != 200 {
+		t.Fatalf("обычный запрос: %d", rec.Code)
+	}
+}
+
+func TestHasDuplicateKey(t *testing.T) {
+	for body, want := range map[string]bool{
+		`{"a":1,"b":2}`: false, `{"a":1,"a":2}`: true, `{"a":{"x":1},"b":{"x":2}}`: false, `{"a":{"x":1,"x":2}}`: true,
+		`{"a":[{"x":1},{"x":2}]}`: false, `{"a":[1,2],"a":3}`: true, `[]`: false, ``: false, `{"a"`: false,
+	} {
+		if got := hasDuplicateKey([]byte(body)); got != want {
+			t.Errorf("%s: %v, ждали %v", body, got, want)
+		}
+	}
+}

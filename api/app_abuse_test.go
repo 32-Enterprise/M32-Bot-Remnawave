@@ -57,6 +57,7 @@ func TestJunkBearerRepelled(t *testing.T) {
 	// С другого IP честный абонент входит как обычно.
 	body := tgBody(initData(78, "ru", e.clock.Now()))
 	r := httptest.NewRequest("POST", "/api/app/session/tg", strings.NewReader(body))
+	asPage(r)
 	r.RemoteAddr = "198.51.100.7:1"
 	rec := httptest.NewRecorder()
 	e.s.ServeHTTP(rec, r)
@@ -88,6 +89,7 @@ func TestLoginIPv6NetworkFolded(t *testing.T) {
 	e := newAppEnv(t)
 	for i := range 300 {
 		r := httptest.NewRequest("POST", "/api/app/login", strings.NewReader("{}"))
+		asPage(r)
 		r.RemoteAddr = fmt.Sprintf("[2001:db8:1:2::%x]:1", i+1)
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("Authorization", fmt.Sprintf("Bearer x%d", i))
@@ -140,7 +142,7 @@ func TestCookieNeedsXWorkerEvenWithAuthorization(t *testing.T) {
 	e := newAppEnv(t)
 	tok := e.login(9)
 	for _, auth := range []string{"Bearer " + tok, "Basic abc", "x"} {
-		rec := e.req("POST", "/api/app/promo", `{"code":"ABCDEF"}`, "Authorization", auth, "Cookie", SessionCookie+"=z")
+		rec := e.req("POST", "/api/app/promo", `{"code":"ABCDEF"}`, "Authorization", auth, "Cookie", SessionCookie+"=z", "X-Worker", "")
 		if rec.Code != 403 {
 			t.Errorf("Authorization %q с cookie без X-Worker: %d, ждали 403", auth, rec.Code)
 		}

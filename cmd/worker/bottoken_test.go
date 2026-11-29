@@ -73,6 +73,8 @@ func TestBotTokenSettingOverridesEnv(t *testing.T) {
 		body, _ := jsonBody(map[string]string{"init_data": signedInitData(token, time.Now())})
 		r := httptest.NewRequest("POST", "/api/app/session/tg", strings.NewReader(body))
 		r.RemoteAddr = "203.0.113.9:4000"
+		r.Header.Set("X-Worker", "1")
+		r.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
 		a.handler.ServeHTTP(rec, r)
 		return rec.Code

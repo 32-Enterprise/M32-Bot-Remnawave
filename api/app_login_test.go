@@ -68,7 +68,7 @@ func TestLoginBrowserFlow(t *testing.T) {
 		t.Fatal("токен попал в тело ответа")
 	}
 	// Cookie даёт вход: выход с ней требует X-Worker, как любой изменяющий запрос.
-	if out := e.req("POST", "/api/app/logout", "{}", "Cookie", SessionCookie+"="+c.Value); out.Code != 403 {
+	if out := e.req("POST", "/api/app/logout", "{}", "Cookie", SessionCookie+"="+c.Value, "X-Worker", ""); out.Code != 403 {
 		t.Fatalf("выход без X-Worker: %d", out.Code)
 	}
 	out := e.req("POST", "/api/app/logout", "{}", "Cookie", SessionCookie+"="+c.Value, "X-Worker", "1")
@@ -144,6 +144,7 @@ func TestLoginStartLimitPerIP(t *testing.T) {
 	}
 	// С другого адреса вход открыт, через 10 минут с первого тоже.
 	r := httptest.NewRequest("POST", "/api/app/login", strings.NewReader("{}"))
+	asPage(r)
 	r.RemoteAddr = "10.0.0.2:1"
 	rec := httptest.NewRecorder()
 	e.s.ServeHTTP(rec, r)

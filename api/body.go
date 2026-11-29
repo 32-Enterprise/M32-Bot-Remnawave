@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -20,7 +21,15 @@ func Decode(w http.ResponseWriter, r *http.Request, dst any) error {
 
 // DecodeMax это Decode с другим пределом тела, для запросов с файлом.
 func DecodeMax(w http.ResponseWriter, r *http.Request, dst any, limit int64) error {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+	if err != nil {
+		return bodyError(err)
+	}
+	// Повтор ключа в объекте: разные разборщики берут разное значение, а мы не берём никакое.
+	if hasDuplicateKey(raw) {
+		return core.ErrInvalid
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		return bodyError(err)
@@ -33,6 +42,49 @@ func DecodeMax(w http.ResponseWriter, r *http.Request, dst any, limit int64) err
 		return bodyError(err)
 	}
 	return nil
+}
+
+// hasDuplicateKey говорит, что в каком-то объекте JSON ключ повторяется. Неразборчивый JSON тут не ошибка:
+// его отклонит основной разбор.
+func hasDuplicateKey(raw []byte) bool {
+	type level struct {
+		keys    map[string]bool // nil у массива
+		wantKey bool
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	var stack []level
+	valueDone := func() { // готовое значение: объект выше снова ждёт ключ
+		if n := len(stack); n > 0 && stack[n-1].keys != nil {
+			stack[n-1].wantKey = true
+		}
+	}
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		if d, ok := tok.(json.Delim); ok {
+			switch d {
+			case '{':
+				stack = append(stack, level{keys: map[string]bool{}, wantKey: true})
+			case '[':
+				stack = append(stack, level{})
+			default:
+				stack = stack[:len(stack)-1]
+				valueDone()
+			}
+			continue
+		}
+		if n := len(stack); n > 0 && stack[n-1].keys != nil && stack[n-1].wantKey {
+			k, _ := tok.(string)
+			if stack[n-1].keys[k] {
+				return true
+			}
+			stack[n-1].keys[k], stack[n-1].wantKey = true, false
+			continue
+		}
+		valueDone()
+	}
 }
 
 func bodyError(err error) error {

@@ -60,7 +60,7 @@ func TestEnglishCabinet(t *testing.T) {
 	}
 
 	b, _ := json.Marshal(map[string]string{"init_data": initData(91, "en-GB", e.clock.Now())})
-	rec := do("POST", "/api/app/session/tg", string(b), "Content-Type", "application/json")
+	rec := do("POST", "/api/app/session/tg", string(b), "Content-Type", "application/json", "X-Worker", "1")
 	var sess SessionResponse
 	decode(t, rec, &sess)
 	if sess.Lang != "en" {
@@ -88,7 +88,7 @@ func TestEnglishCabinet(t *testing.T) {
 	golden(t, "texts_ru_app", ru.Body.Bytes())
 
 	// Ошибки тоже на языке абонента.
-	rec = do("POST", "/api/app/buy", `{"tariff_id":999,"days":30,"key":"abcdefabcdefabcdef"}`, append(auth, "Content-Type", "application/json")...)
+	rec = do("POST", "/api/app/buy", `{"tariff_id":999,"days":30,"key":"abcdefabcdefabcdef"}`, append(auth, "Content-Type", "application/json", "X-Worker", "1")...)
 	var bad ErrorBody
 	decode(t, rec, &bad)
 	if bad.Code != "E1001" || bad.Text != "Not found" {

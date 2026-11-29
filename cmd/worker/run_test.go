@@ -86,6 +86,8 @@ func TestServeAndStop(t *testing.T) {
 	check := func(method, path string, want int) {
 		t.Helper()
 		req, _ := http.NewRequest(method, base+path, strings.NewReader("{}"))
+		req.Header.Set("X-Worker", "1")
+		req.Header.Set("Content-Type", "application/json")
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)

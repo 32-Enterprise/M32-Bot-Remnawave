@@ -197,6 +197,7 @@ func TestGiftClaimIPv6Network(t *testing.T) {
 	}
 	claim := func(tok, addr string) int {
 		r := httptest.NewRequest("POST", "/api/app/gift/claim", strings.NewReader(`{"code":"aaaaaaaaaaaaaaaaaaaaaaaaaa"}`))
+		asPage(r)
 		r.RemoteAddr = addr
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("Authorization", "Bearer "+tok)

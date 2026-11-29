@@ -3,6 +3,7 @@ package api
 import (
 	"mime"
 	"net/http"
+	"strings"
 
 	"github.com/bini69-oi/worker/core"
 	"github.com/bini69-oi/worker/guard"
@@ -42,12 +43,15 @@ func checkOrigin(r *http.Request) error {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
 		return nil
 	}
-	// Cookie сессии есть: браузер приложит её к любому запросу, в том числе чужому, поэтому X-Worker обязателен
-	// всегда, с заголовком Authorization или без. Нет cookie сессии: подделывать нечего.
-	_, errApp := r.Cookie(SessionCookie)
-	_, errAdmin := r.Cookie(AdminCookie)
-	if errApp != nil && errAdmin != nil {
-		return nil
+	// Кабинет: заголовок и тип нужны всегда, и без cookie. Вход по почте и запуск входа не имеют сессии, но чужая форма
+	// text/plain с другого сайта всё равно могла бы запросить письмо с кодом на чужой адрес от имени посетителя.
+	// Админка: cookie сессии браузер приложит к любому запросу, без cookie подделывать нечего.
+	if !strings.HasPrefix(r.URL.Path, "/api/app/") {
+		_, errApp := r.Cookie(SessionCookie)
+		_, errAdmin := r.Cookie(AdminCookie)
+		if errApp != nil && errAdmin != nil {
+			return nil
+		}
 	}
 	mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if r.Header.Get("X-Worker") != "1" || mt != "application/json" {

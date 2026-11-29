@@ -114,10 +114,16 @@ func (e *appEnv) req(method, target, body string, headers ...string) *httptest.R
 	r := httptest.NewRequest(method, target, strings.NewReader(body))
 	r.RemoteAddr = "10.0.0.1:5555"
 	r.Header.Set("User-Agent", "TestBrowser")
-	if body != "" {
+	if method != "GET" {
+		// Как настоящая страница: заголовок и тип есть всегда. Тест, проверяющий их отсутствие, задаёт пустое значение.
 		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("X-Worker", "1")
 	}
 	for i := 0; i+1 < len(headers); i += 2 {
+		if headers[i+1] == "" {
+			r.Header.Del(headers[i])
+			continue
+		}
 		r.Header.Set(headers[i], headers[i+1])
 	}
 	rec := httptest.NewRecorder()
@@ -214,3 +220,9 @@ func (e *appEnv) withKey(target, body string) string {
 
 // db2 отдаёт хранилище ядра: тесты кладут в него данные напрямую.
 func (e *appEnv) db2() *store.CoreStore { return store.NewCoreStore(e.db) }
+
+// asPage делает запрос таким, каким его шлёт страница кабинета: тип JSON и заголовок X-Worker.
+func asPage(r *http.Request) {
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("X-Worker", "1")
+}
