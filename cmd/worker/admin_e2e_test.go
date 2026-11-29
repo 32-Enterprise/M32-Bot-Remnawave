@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/settings"
+	"github.com/32-Enterprise/worker/settings"
 )
 
 // recordingTelegram отвечает «ок» на любой метод Bot API и запоминает отправленные сообщения.

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/settings"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/settings"
 )
 
 func init() {

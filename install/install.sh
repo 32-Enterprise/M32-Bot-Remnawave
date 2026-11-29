@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Установщик Worker для Debian 12+ и Ubuntu 22.04+ (нужен OpenSSL 3). Запуск от root:
 #
-#   curl -fsSL https://raw.githubusercontent.com/bini69-oi/worker/main/install/install.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/32-Enterprise/Worker/main/install/install.sh | sudo bash
 #
 # Что делает: скачивает релиз, проверяет подпись и сумму ДО установки, ставит бинарник и службу systemd от
 # пользователя worker. Ничего лишнего не ставит и чужие службы не трогает.
@@ -12,7 +12,7 @@
 #   --allow-downgrade  разрешить версию ниже установленной (вместе с --update-binary)
 set -euo pipefail
 
-RELEASES_URL="${WORKER_RELEASES_URL:-https://github.com/bini69-oi/worker/releases}"
+RELEASES_URL="${WORKER_RELEASES_URL:-https://github.com/32-Enterprise/Worker/releases}"
 OS_RELEASE="${WORKER_OS_RELEASE:-/etc/os-release}"
 BIN=/usr/local/bin/worker
 ETC_DIR=/etc/worker
@@ -190,7 +190,7 @@ install_unit() {
   cat >"$UNIT_FILE" <<'UNIT'
 [Unit]
 Description=Worker: бот продажи VPN поверх Remnawave
-Documentation=https://github.com/bini69-oi/worker
+Documentation=https://github.com/32-Enterprise/Worker
 After=network-online.target
 Wants=network-online.target
 

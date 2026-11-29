@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // Gateway это касса: общий набор действий ядра и проверка вебхука.

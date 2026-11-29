@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // Повтор покупки после обрыва отдаёт ту же ссылку, а после получения подарка только факт повтора.

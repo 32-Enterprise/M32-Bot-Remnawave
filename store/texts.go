@@ -3,7 +3,7 @@ package store
 import (
 	"fmt"
 
-	"github.com/bini69-oi/worker/texts"
+	"github.com/32-Enterprise/worker/texts"
 )
 
 // TextsStore хранит правки текстов в таблице texts.

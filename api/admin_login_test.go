@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 func startLoginAPI(t *testing.T, e *adminEnv) (AdminLoginStarted, int64) {

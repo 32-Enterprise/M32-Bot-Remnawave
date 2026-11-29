@@ -7,7 +7,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 const userSessionCols = `token_hash, user_id, kind, ip, agent, created_at, seen_at, expires_at, closed_at`

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/tg"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 // TestWholeFlow проходит путь абонента целиком: /start, пробный период, подключение, пополнение звёздами,

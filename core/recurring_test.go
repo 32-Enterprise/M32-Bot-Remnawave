@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/pay/gatewaytest"
-	"github.com/bini69-oi/worker/pay/manual"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/pay/gatewaytest"
+	"github.com/32-Enterprise/worker/pay/manual"
 )
 
 const (

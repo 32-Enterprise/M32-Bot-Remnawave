@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 func tx(t *testing.T, s *CoreStore, fn func(core.Tx) error) {

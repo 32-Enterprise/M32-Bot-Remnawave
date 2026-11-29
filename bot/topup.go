@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/tg"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 // maxTopupRub это предел своей суммы пополнения в рублях: защита от опечатки «1000000000».

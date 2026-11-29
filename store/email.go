@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 const emailCodeCols = `id, purpose, email, user_id, salt, attempts, created_at, expires_at, used_at`

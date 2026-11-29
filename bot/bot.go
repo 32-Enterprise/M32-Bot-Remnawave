@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/texts"
-	"github.com/bini69-oi/worker/tg"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/texts"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 // Options это всё, что нужно боту.

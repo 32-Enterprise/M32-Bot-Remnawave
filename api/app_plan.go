@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 func (a *App) planRoutes() {

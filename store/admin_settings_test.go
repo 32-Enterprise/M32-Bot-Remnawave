@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/core/coretest"
-	"github.com/bini69-oi/worker/settings"
-	"github.com/bini69-oi/worker/texts"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
+	"github.com/32-Enterprise/worker/settings"
+	"github.com/32-Enterprise/worker/texts"
 )
 
 // Правка настроек и текстов из админки переживает перезапуск: ядро пишет их в базу вместе с журналом.

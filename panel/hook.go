@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // WebhookHandler принимает вебхуки панели: проверяет подпись секретом из настроек и передаёт событие ядру.

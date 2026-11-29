@@ -1,6 +1,6 @@
 package coretest
 
-import "github.com/bini69-oi/worker/core"
+import "github.com/32-Enterprise/worker/core"
 
 func (t *tx) SetPendingBuy(pb core.PendingBuy) error {
 	t.st.carts[pb.UserID] = pb

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 const emojiBuy = "5368324170671202286"

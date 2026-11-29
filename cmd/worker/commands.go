@@ -14,9 +14,9 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/settings"
-	"github.com/bini69-oi/worker/store"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/settings"
+	"github.com/32-Enterprise/worker/store"
 )
 
 // command выполняет служебную команду. Это действия только с сервера: из бота и админки их не сделать.

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // Verifier это то, что общий fuzz-тест требует от кассы: проверку вебхука.

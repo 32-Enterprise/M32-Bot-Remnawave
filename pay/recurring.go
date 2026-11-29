@@ -1,6 +1,6 @@
 package pay
 
-import "github.com/bini69-oi/worker/core"
+import "github.com/32-Enterprise/worker/core"
 
 // Recurrer это касса с автоплатежом: Gateway и сохранение способа оплаты, списание по нему и отзыв.
 // Интерфейс необязательный: касса, которая его не реализует, просто не предлагает автоплатёж.

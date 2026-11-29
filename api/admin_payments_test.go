@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 func (e *adminEnv) payment(tg int64, gateway string, amount int64) core.Payment {

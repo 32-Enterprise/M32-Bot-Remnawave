@@ -1,4 +1,4 @@
-module github.com/bini69-oi/worker
+module github.com/32-Enterprise/worker
 
 go 1.26.11
 

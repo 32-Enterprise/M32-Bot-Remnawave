@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // onceTTL это сколько бот помнит нажатую кнопку оплаты: второй клик по той же кнопке не платит второй раз.

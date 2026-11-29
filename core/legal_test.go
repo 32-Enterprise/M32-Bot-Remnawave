@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 func setLegal(t *testing.T, e *payEnv, kv ...string) {

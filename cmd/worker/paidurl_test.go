@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // Куда касса вернёт абонента: платёж из браузера на страницу кабинета, остальные в бота.

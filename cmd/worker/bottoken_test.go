@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/settings"
+	"github.com/32-Enterprise/worker/settings"
 )
 
 // signedInitData подписывает данные Mini App токеном бота.

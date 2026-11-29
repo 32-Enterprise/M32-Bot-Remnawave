@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/pay/manual"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/pay/manual"
 )
 
 // manualEnv включает ручную кассу и возвращает ядро с ней.

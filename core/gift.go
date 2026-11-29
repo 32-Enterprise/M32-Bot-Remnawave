@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/bini69-oi/worker/settings"
+	"github.com/32-Enterprise/worker/settings"
 )
 
 func init() {

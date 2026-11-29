@@ -6,9 +6,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/bini69-oi/worker/settings"
-	"github.com/bini69-oi/worker/texts"
-	"github.com/bini69-oi/worker/tg"
+	"github.com/32-Enterprise/worker/settings"
+	"github.com/32-Enterprise/worker/texts"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 // noIcon это кнопки, которым значок не ставится никогда: подтверждения, вход, бан и дни от админа. Опасное

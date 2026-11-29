@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // AdminTopic это тема админ-группы. Locked значит, что выключателя нет (тема «Безопасность»).

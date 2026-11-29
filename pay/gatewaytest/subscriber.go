@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // FakeSubscriber это фейковая касса, у которой автоплатёж это подписка на стороне кассы: она сама списывает раз в период.

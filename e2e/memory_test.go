@@ -5,7 +5,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // TestMemory10k кладёт 10 тысяч абонентов с подписками, прогоняет фоновые задачи и проверяет,

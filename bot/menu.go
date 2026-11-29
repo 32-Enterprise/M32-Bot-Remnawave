@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // register связывает действия кнопок с обработчиками. Короткие имена экономят 64 байта данных кнопки.

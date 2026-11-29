@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/bini69-oi/Worker/actions/workflows/ci.yml"><img src="https://github.com/bini69-oi/Worker/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/32-Enterprise/Worker/actions/workflows/ci.yml"><img src="https://github.com/32-Enterprise/Worker/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Go-1.26-16a34a?logo=go&logoColor=white" alt="Go 1.26">
   <img src="https://img.shields.io/badge/Remnawave-2.x%20%7C%203.x-15803d" alt="Remnawave 2.x и 3.x">
   <img src="https://img.shields.io/badge/кассы-32-166534" alt="32 кассы">
@@ -118,7 +118,7 @@ flowchart LR
 Нужен сервер с Debian 12+ или Ubuntu 22.04+ и домен.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/bini69-oi/worker/main/install/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/32-Enterprise/Worker/main/install/install.sh | sudo bash
 ```
 
 Установщик проверяет подпись релиза, спрашивает токен бота, ваш Telegram ID, домен и адрес панели и проверяет ответы,
@@ -137,7 +137,7 @@ curl -fsSL https://raw.githubusercontent.com/bini69-oi/worker/main/install/insta
 ## Разработка
 
 ```bash
-git clone https://github.com/bini69-oi/Worker.git && cd Worker
+git clone https://github.com/32-Enterprise/Worker.git && cd Worker
 cp .env.example .env && chmod 600 .env
 make build && ./bin/worker
 ```

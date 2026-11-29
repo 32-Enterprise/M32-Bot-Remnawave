@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/core/coretest"
-	"github.com/bini69-oi/worker/pay/manual"
-	"github.com/bini69-oi/worker/settings"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
+	"github.com/32-Enterprise/worker/pay/manual"
+	"github.com/32-Enterprise/worker/settings"
 )
 
 // owner это Telegram ID владельца в тестах ядра.

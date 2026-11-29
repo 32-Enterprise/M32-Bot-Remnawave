@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // showLegal просит согласиться с офертой и политикой текущей версии. Помощь и вопрос о платеже доступны и без согласия.

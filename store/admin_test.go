@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/core/coretest"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
 )
 
 // TestLoginOnSQLite проходит вход на настоящей базе и проверяет, что в файлах базы нет самого токена.

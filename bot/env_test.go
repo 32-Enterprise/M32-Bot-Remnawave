@@ -11,14 +11,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/core/coretest"
-	"github.com/bini69-oi/worker/pay/gatewaytest"
-	"github.com/bini69-oi/worker/pay/stars"
-	"github.com/bini69-oi/worker/settings"
-	"github.com/bini69-oi/worker/store"
-	"github.com/bini69-oi/worker/texts"
-	"github.com/bini69-oi/worker/tg"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
+	"github.com/32-Enterprise/worker/pay/gatewaytest"
+	"github.com/32-Enterprise/worker/pay/stars"
+	"github.com/32-Enterprise/worker/settings"
+	"github.com/32-Enterprise/worker/store"
+	"github.com/32-Enterprise/worker/texts"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 var update = flag.Bool("update", false, "переписать эталоны экранов в testdata")

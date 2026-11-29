@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/guard"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/guard"
 )
 
 // SessionCookie это имя cookie сессии. Кабинет и админка ставят её на свои пути (/api/app, /api/admin).

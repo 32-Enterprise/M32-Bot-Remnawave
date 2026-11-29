@@ -4,7 +4,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // ErrorBody это тело любого ответа с ошибкой. Текст на языке абонента, код по нему находят запись в журнале.

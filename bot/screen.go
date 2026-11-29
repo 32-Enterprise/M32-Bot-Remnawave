@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/bini69-oi/worker/tg"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 // Screen это один экран бота: текст и кнопки рядами. Экран собирает функция без побочных действий,

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bini69-oi/worker/settings"
+	"github.com/32-Enterprise/worker/settings"
 )
 
 // ConfigAdmin это настройки глазами админки: список, проверка, запись и сброс. Реализует его пакет settings.

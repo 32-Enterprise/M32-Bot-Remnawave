@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/texts"
+	"github.com/32-Enterprise/worker/texts"
 )
 
 // memTexts это хранилище правок текстов в памяти.

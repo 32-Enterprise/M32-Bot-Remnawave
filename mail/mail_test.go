@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/texts"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/texts"
 )
 
 var fixed = time.Date(2026, 3, 4, 10, 0, 0, 0, time.UTC)

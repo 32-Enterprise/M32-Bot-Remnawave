@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/pay"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/pay"
 )
 
 // tolerance это окно метки времени в подписи: старше или новее не принимаем (защита от повтора).

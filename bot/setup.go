@@ -3,7 +3,7 @@ package bot
 import (
 	"context"
 
-	"github.com/bini69-oi/worker/tg"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 // Setup ставит список команд на каждом языке бота и кнопку меню. Зовётся при старте процесса.

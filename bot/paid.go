@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // showPaid показывает статус платежа после возврата из кассы. Чужой или несуществующий платёж: меню.

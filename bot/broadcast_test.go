@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/tg"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 func TestBroadcastSend(t *testing.T) {

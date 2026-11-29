@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // giftLink собирает ссылку подарка. Имя бота ещё не известно: ссылки нет, и отдавать подарок нельзя.

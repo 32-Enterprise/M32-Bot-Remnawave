@@ -10,9 +10,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/bini69-oi/worker/bot"
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/tg"
+	"github.com/32-Enterprise/worker/bot"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 // telegram это всё, что связывает процесс с Telegram: клиент, бот, канал обновлений и секрет вебхука.

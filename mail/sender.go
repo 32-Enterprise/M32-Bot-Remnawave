@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // Texts отдаёт текст по ключу без подстановок. Неизвестный ключ отдаёт сам ключ. Реализует его пакет texts.

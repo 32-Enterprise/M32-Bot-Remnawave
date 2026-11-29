@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // pathID читает числовой {id} из адреса. Не число: ErrInvalid.

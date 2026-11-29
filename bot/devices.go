@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // devicesPerPage это сколько устройств на одном экране: у каждого две кнопки, а в сообщении Telegram их не больше ста.

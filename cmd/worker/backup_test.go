@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bini69-oi/worker/settings"
-	"github.com/bini69-oi/worker/store"
+	"github.com/32-Enterprise/worker/settings"
+	"github.com/32-Enterprise/worker/store"
 )
 
 func backupEnv(t *testing.T) Env {

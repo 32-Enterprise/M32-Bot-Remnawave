@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // giftFor покупает подарок за счёт e.user и отдаёт его код.

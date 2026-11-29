@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/settings"
+	"github.com/32-Enterprise/worker/settings"
 )
 
 // syncBuf это буфер журнала, безопасный для записи из разных горутин.

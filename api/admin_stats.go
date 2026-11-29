@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // AdminDay это выручка одного дня за вычетом возвратов дня, копейки.

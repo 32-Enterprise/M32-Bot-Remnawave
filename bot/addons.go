@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // onCancelPlanAsk спрашивает, отменить ли ждущую смену тарифа.

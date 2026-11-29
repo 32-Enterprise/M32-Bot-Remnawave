@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // TestSecurityJourney: владелец задаёт пароль, входит в два шага, меняет ключ кассы через «Да» в Telegram.

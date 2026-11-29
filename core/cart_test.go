@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // pay пополняет баланс через кассу, как настоящий платёж.

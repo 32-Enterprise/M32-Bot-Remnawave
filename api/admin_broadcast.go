@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // AdminBroadcast это рассылка со счётчиками: страница опрашивает её, пока идёт отправка.

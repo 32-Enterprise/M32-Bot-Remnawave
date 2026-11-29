@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // AdminText это текст бота для редактора: умолчание рядом с правкой и список подстановок.

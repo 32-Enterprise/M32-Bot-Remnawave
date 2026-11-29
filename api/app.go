@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/guard"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/guard"
 )
 
 // AppDeps это то, что нужно кабинету снаружи.

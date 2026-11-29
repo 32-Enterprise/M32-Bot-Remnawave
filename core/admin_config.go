@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/bini69-oi/worker/settings"
+	"github.com/32-Enterprise/worker/settings"
 )
 
 // ownerResult это что действие владельца отдаёт ядру: над чем оно, подробности для журнала и то, что надо

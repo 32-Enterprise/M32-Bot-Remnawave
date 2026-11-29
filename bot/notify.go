@@ -5,9 +5,9 @@ import (
 	"errors"
 	"html"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/settings"
-	"github.com/bini69-oi/worker/tg"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/settings"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 func init() {

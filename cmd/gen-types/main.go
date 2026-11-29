@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/bini69-oi/worker/api"
+	"github.com/32-Enterprise/worker/api"
 )
 
 func main() {

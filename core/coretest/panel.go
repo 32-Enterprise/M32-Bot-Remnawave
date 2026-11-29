@@ -7,7 +7,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // ErrPanelDown это ответ фейковой панели, когда она «лежит».

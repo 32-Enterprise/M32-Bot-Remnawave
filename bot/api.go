@@ -3,7 +3,7 @@ package bot
 import (
 	"context"
 
-	"github.com/bini69-oi/worker/tg"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 // API это методы Telegram, которые зовёт бот. Реализует *tg.Client, в тестах стоит фейк, который записывает вызовы.

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bini69-oi/worker/tgsign"
+	"github.com/32-Enterprise/worker/tgsign"
 )
 
 func post(h http.Handler, secret, body string) *httptest.ResponseRecorder {

@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bini69-oi/worker/core/coretest"
-	"github.com/bini69-oi/worker/settings"
+	"github.com/32-Enterprise/worker/core/coretest"
+	"github.com/32-Enterprise/worker/settings"
 )
 
 // Какие настройки требуют «Да» владельца: всё, что касса настраивает сама, кроме названия и порядка,

@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/panel"
-	"github.com/bini69-oi/worker/panel/paneltest"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/panel"
+	"github.com/32-Enterprise/worker/panel/paneltest"
 )
 
 func TestAdapterNotFound(t *testing.T) {

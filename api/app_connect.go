@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/bini69-oi/worker/apps"
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/apps"
+	"github.com/32-Enterprise/worker/core"
 )
 
 func (a *App) connectRoutes() {

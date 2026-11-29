@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 func (s *CoreStore) DeviceNames(ctx context.Context, userID int64) (map[string]string, error) {

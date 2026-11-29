@@ -4,15 +4,15 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
-	_ "github.com/bini69-oi/worker/pay/yookassa"
+	_ "github.com/32-Enterprise/worker/pay/yookassa"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/core/coretest"
-	"github.com/bini69-oi/worker/redact"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
+	"github.com/32-Enterprise/worker/redact"
 )
 
 func TestAuditFilterByAction(t *testing.T) {

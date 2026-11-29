@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // Clock это часы для тестов.

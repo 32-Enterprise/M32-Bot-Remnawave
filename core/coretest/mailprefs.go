@@ -1,6 +1,6 @@
 package coretest
 
-import "github.com/bini69-oi/worker/core"
+import "github.com/32-Enterprise/worker/core"
 
 func (t *tx) SetNotifyMail(userID int64, on bool) error {
 	u, ok := t.st.users[userID]

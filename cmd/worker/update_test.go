@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/release"
+	"github.com/32-Enterprise/worker/release"
 )
 
 const oldBin = "старый бинарник v1"

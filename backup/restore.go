@@ -7,7 +7,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/bini69-oi/worker/store"
+	"github.com/32-Enterprise/worker/store"
 )
 
 // suffixes это файлы, из которых состоит база SQLite в режиме WAL.

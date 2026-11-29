@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 func (e *adminEnv) listed(ref, username string, tg int64) {

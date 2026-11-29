@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/core/coretest"
-	"github.com/bini69-oi/worker/texts"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
+	"github.com/32-Enterprise/worker/texts"
 )
 
 // cfgEnv это ядро с редактором текстов.

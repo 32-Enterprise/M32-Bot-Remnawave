@@ -6,8 +6,8 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/pay"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/pay"
 )
 
 var _ core.Recurrer = (*Gateway)(nil)

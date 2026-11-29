@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // Config это настройки, из которых берутся паузы.

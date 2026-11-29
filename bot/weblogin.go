@@ -3,7 +3,7 @@ package bot
 import (
 	"context"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // showWebLogin отвечает на ссылку входа на сайт t.me/<бот>?start=web_<nonce>: откуда входят и три кода.

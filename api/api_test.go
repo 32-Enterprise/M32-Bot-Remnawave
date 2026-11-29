@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // fakeTexts отдаёт текст «<язык>:<ключ>», чтобы тест видел, что текст взят по ключу и на нужном языке.

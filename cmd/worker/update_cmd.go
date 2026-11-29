@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bini69-oi/worker/install"
-	"github.com/bini69-oi/worker/store"
+	"github.com/32-Enterprise/worker/install"
+	"github.com/32-Enterprise/worker/store"
 )
 
 // serviceName это имя службы systemd, которую ставит install.sh.

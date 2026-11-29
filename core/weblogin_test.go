@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // webLogin начинает вход в браузере и открывает ссылку в боте от имени абонента tgID.

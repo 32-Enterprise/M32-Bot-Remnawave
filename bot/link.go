@@ -3,7 +3,7 @@ package bot
 import (
 	"context"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // showLink отвечает на ссылку привязки t.me/<бот>?start=link_<nonce> из кабинета: к какой почте привяжется

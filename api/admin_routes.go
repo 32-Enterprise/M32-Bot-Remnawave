@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // adminRoute это строка таблицы прав: адрес, право на него и обработчик. Пустое право значит любого

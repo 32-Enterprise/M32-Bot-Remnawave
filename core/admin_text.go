@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/bini69-oi/worker/texts"
+	"github.com/32-Enterprise/worker/texts"
 )
 
 // TextEditor это правка текстов бота. Реализует её пакет texts.

@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // emailState это коды из писем.

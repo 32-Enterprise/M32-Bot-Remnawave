@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/bini69-oi/worker/release"
+	"github.com/32-Enterprise/worker/release"
 )
 
 // Пока владелец не положил настоящий ключ, вшитый ключ заглушка и проверка отказывает.

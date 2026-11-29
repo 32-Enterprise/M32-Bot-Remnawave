@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // seedUsers заводит абонентов для поиска: имя, код, подписка (nil без неё) и бан.

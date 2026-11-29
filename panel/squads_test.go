@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/bini69-oi/worker/panel"
+	"github.com/32-Enterprise/worker/panel"
 )
 
 func TestSquads(t *testing.T) {

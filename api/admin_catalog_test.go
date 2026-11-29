@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 const tariffBody = `{"name":"Месяц","traffic_bytes":107374182400,"devices":3,"reset":"MONTH","squads":["sq-1"],"active":true,"sort":1,

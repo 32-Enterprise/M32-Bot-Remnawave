@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/panel"
+	"github.com/32-Enterprise/worker/panel"
 )
 
 const listToken = "list-token-value"

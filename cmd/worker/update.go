@@ -16,14 +16,14 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bini69-oi/worker/release"
+	"github.com/32-Enterprise/worker/release"
 )
 
 // version задаётся при сборке релиза (-X main.version=vX.Y.Z).
 var version = "dev"
 
 // releasesURL это адрес релизов проекта на GitHub.
-const releasesURL = "https://github.com/bini69-oi/worker/releases"
+const releasesURL = "https://github.com/32-Enterprise/Worker/releases"
 
 const (
 	maxSums   = 1 << 20

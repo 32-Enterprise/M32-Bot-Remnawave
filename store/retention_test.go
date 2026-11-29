@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // Поля мягкого доступа подписки пишутся и читаются как есть, пустые остаются нулевым временем.

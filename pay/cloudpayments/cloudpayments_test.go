@@ -3,7 +3,7 @@ package cloudpayments
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/bini69-oi/worker/pay"
+	"github.com/32-Enterprise/worker/pay"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,8 +13,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/pay/gatewaytest"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/pay/gatewaytest"
 )
 
 const (

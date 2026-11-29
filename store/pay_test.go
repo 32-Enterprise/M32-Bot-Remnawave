@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/core/coretest"
-	"github.com/bini69-oi/worker/pay/gatewaytest"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
+	"github.com/32-Enterprise/worker/pay/gatewaytest"
 )
 
 func payCore(t *testing.T) (*core.Core, *CoreStore, int64, *gatewaytest.Fake) {

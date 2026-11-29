@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // maxIconBody это предел тела запроса с иконкой: 64 КБ картинки в base64 и немного на обёртку.

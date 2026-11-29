@@ -3,7 +3,7 @@ package bot
 import (
 	"context"
 
-	"github.com/bini69-oi/worker/tg"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 // Tokens проверяет новый токен бота и ставит на него вебхук. Это реализация core.TelegramAPI.

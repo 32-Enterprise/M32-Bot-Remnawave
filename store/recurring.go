@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 const consentCols = `id, user_id, gateway, method_enc, tariff_id, days, amount, terms, status, why, fails, next_at, created_at, paused_at, revoked_at, scheduled, ref_hash`

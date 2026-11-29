@@ -10,10 +10,10 @@ import (
 	"slices"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/panel"
-	"github.com/bini69-oi/worker/settings"
-	"github.com/bini69-oi/worker/store"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/panel"
+	"github.com/32-Enterprise/worker/settings"
+	"github.com/32-Enterprise/worker/store"
 )
 
 // importPanel переносит пользователей панели в абонентов. Без apply только считает и печатает отчёт.

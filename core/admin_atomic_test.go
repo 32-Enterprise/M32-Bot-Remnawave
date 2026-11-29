@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/core/coretest"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
 )
 
 // brokenTx это хранилище, у которого транзакции записи не проходят: так выглядит сбой базы при правке.

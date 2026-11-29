@@ -16,9 +16,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/pay"
-	"github.com/bini69-oi/worker/settings"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/pay"
+	"github.com/32-Enterprise/worker/settings"
 )
 
 // DefaultBaseURL это адрес ЮMoney: форма Quickpay и API истории операций.

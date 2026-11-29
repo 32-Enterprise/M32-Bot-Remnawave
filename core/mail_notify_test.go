@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // withURL пересобирает ядро окружения с публичным адресом: письма ведут по нему в кабинет.

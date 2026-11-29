@@ -5,8 +5,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/core/coretest"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
 )
 
 func sqlCore(t *testing.T) (*core.Core, *CoreStore) {

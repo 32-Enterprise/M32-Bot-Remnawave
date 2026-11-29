@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/store"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/store"
 )
 
 func recEnv(t *testing.T) (*env, core.Tariff) {

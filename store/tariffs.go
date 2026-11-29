@@ -7,7 +7,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 const tariffCols = `id, name, traffic_bytes, devices, reset, squads, active, sort, created_at`

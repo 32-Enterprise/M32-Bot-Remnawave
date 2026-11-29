@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // Цвета манифеста взяты из светлой темы страницы (web/src/lib/theme.css): манифест не знает о тёмной.

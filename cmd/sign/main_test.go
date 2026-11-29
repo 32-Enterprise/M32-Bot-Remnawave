@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/bini69-oi/worker/release"
+	"github.com/32-Enterprise/worker/release"
 )
 
 func TestSignFile(t *testing.T) {

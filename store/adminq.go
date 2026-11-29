@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // escapeLike экранирует знаки LIKE: имя пользователя `a%_` ищется как есть, а не как маска.

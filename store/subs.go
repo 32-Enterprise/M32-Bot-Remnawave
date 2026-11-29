@@ -7,7 +7,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 const subCols = `id, user_id, tariff_id, period_days, price, trial, panel_uuid, sub_url,

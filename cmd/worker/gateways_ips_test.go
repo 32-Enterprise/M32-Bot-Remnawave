@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/bini69-oi/worker/core/coretest"
+	"github.com/32-Enterprise/worker/core/coretest"
 )
 
 // Кассы семейства FreeKassa принимают уведомления только с адресов кассы.

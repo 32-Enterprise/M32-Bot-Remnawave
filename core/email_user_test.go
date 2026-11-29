@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/core/coretest"
-	"github.com/bini69-oi/worker/pay/manual"
-	"github.com/bini69-oi/worker/pay/stars"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
+	"github.com/32-Enterprise/worker/pay/manual"
+	"github.com/32-Enterprise/worker/pay/stars"
 )
 
 // emailEnv это окружение с абонентом без Telegram и подключённой почтой.

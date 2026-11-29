@@ -5,8 +5,8 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/tg"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 // onPreCheckout отвечает Telegram, можно ли проводить оплату Stars. «Да» только если платёж наш, этого абонента,

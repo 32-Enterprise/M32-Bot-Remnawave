@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // remindLink доводит напоминание почтовому абоненту и отдаёт ссылку отписки из письма.

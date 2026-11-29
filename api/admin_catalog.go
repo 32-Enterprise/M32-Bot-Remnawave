@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // AdminPeriod это срок тарифа и цена в копейках.

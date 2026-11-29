@@ -6,7 +6,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/bini69-oi/worker/tgsign"
+	"github.com/32-Enterprise/worker/tgsign"
 )
 
 const maxWebhookBody = 1 << 20

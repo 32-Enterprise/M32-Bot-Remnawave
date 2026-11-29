@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/panel"
-	"github.com/bini69-oi/worker/panel/paneltest"
+	"github.com/32-Enterprise/worker/panel"
+	"github.com/32-Enterprise/worker/panel/paneltest"
 )
 
 var generations = []struct {

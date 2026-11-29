@@ -10,7 +10,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // pngOf рисует PNG w на h. noisy делает его тяжёлым: случайные точки плохо сжимаются.

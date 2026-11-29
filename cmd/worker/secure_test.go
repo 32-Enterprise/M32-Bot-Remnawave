@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bini69-oi/worker/settings"
+	"github.com/32-Enterprise/worker/settings"
 )
 
 // Каждый адрес процесса отвечает с заголовками безопасности и без заголовка Server.

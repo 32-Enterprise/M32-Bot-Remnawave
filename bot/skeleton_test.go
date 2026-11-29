@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/tg"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 func TestSameUserInOrder(t *testing.T) {

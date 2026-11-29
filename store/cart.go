@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // SetPendingBuy запоминает выбор абонента. Новый выбор заменяет старый.

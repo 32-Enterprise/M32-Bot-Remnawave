@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 const bcCols = `id, segment, text, button_text, button_url, status, total, sent, failed, blocked, cursor_user_id,

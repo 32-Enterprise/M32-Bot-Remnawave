@@ -3,7 +3,7 @@ package panel
 import (
 	"context"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // CoreAdapter подключает клиента панели к ядру: переводит типы ядра в типы панели и обратно.

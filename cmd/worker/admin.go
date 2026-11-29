@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bini69-oi/worker/api"
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/guard"
-	"github.com/bini69-oi/worker/texts"
+	"github.com/32-Enterprise/worker/api"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/guard"
+	"github.com/32-Enterprise/worker/texts"
 )
 
 // mountAdmin подключает API админки на /api/admin/. Тексты ошибок берутся из редактора текстов, поэтому

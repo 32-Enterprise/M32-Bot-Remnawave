@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 var web = core.LoginInfo{IP: "203.0.113.5", Agent: "test"}

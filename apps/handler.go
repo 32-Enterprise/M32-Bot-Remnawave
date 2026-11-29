@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // Subs это то, что переходу нужно от ядра: текущая подписка абонента.

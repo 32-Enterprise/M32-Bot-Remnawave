@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/guard"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/guard"
 )
 
 // Handler это обработчик адреса. Вернул значение: оно уйдёт JSON с кодом 200 (nil даёт `{}`).

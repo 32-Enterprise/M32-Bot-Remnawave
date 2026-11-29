@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/tg"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 // joinWait это сколько бот ждёт код привязки в группе, куда его добавили. Потом выходит.

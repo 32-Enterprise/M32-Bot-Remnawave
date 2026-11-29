@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 const campaignBody = `{"code":"blog1","name":"Блог про VPN","partner_percent":20}`

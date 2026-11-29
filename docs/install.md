@@ -14,7 +14,7 @@ Worker ставится одной командой на чистый серве
 ## Команда
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/bini69-oi/worker/main/install/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/32-Enterprise/Worker/main/install/install.sh | sudo bash
 ```
 
 Запускайте в терминале: установщик задаёт вопросы. Если подключаетесь по ssh, добавьте `-t`.

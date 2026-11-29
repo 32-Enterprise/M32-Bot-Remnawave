@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // Устройство из панели: платформа, приложение из белого списка, последнее подключение и своё имя.

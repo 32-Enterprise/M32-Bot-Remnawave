@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 const giftCols = `id, buyer_id, tariff_id, days, price, code_hash, req_key, created_at, expires_at, claimed_by, claimed_at, refunded_at`

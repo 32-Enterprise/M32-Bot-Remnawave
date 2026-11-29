@@ -3,7 +3,7 @@ package bot
 import (
 	"context"
 
-	"github.com/bini69-oi/worker/apps"
+	"github.com/32-Enterprise/worker/apps"
 )
 
 // showConnect показывает подключение: одно-два приложения, где скачать и кнопку «Добавить подписку».

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/texts"
+	"github.com/32-Enterprise/worker/texts"
 )
 
 func newTexts(t *testing.T, db *DB) *texts.Texts {

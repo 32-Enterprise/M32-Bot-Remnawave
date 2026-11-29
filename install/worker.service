@@ -1,6 +1,6 @@
 [Unit]
 Description=Worker: бот продажи VPN поверх Remnawave
-Documentation=https://github.com/bini69-oi/worker
+Documentation=https://github.com/32-Enterprise/Worker
 After=network-online.target
 Wants=network-online.target
 

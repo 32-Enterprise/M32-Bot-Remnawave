@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/settings"
+	"github.com/32-Enterprise/worker/settings"
 )
 
 // memSettings это хранилище строк настроек в памяти.

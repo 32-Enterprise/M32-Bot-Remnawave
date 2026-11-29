@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 const promoCols = `id, code, kind, value, tariff_id, max_uses, uses, new_only, expires_at, active, created_at`

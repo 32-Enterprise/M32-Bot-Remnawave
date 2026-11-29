@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bini69-oi/worker/settings"
-	"github.com/bini69-oi/worker/store"
+	"github.com/32-Enterprise/worker/settings"
+	"github.com/32-Enterprise/worker/store"
 )
 
 const marker = "СЕКРЕТНАЯ-СТРОКА-ИЗ-БАЗЫ-7731"

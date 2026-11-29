@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // Enqueue кладёт задачу в очередь в той же транзакции, что и изменение, ради которого она появилась.

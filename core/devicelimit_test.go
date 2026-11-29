@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // Лимит устройств тарифа всегда уходит в панель: пробный, платный, с докупленным, перенесённый, мягкий доступ.

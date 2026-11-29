@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bini69-oi/worker/core"
-	"github.com/bini69-oi/worker/guard"
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/guard"
 )
 
 // AdminCookie это имя cookie сессии админки. Оно не совпадает с cookie кабинета (SessionCookie),

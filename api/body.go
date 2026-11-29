@@ -7,7 +7,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/bini69-oi/worker/core"
+	"github.com/32-Enterprise/worker/core"
 )
 
 // maxBody это предел тела запроса в байтах. Телу кабинета и админки хватает пары строк.

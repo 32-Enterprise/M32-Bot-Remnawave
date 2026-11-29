@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/bini69-oi/worker/release"
+	"github.com/32-Enterprise/worker/release"
 )
 
 // signCommand это `worker sign keygen`: делает пару ключей подписи релизов. Работает без .env, это разовое
