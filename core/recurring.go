@@ -1,0 +1,299 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// ConsentRequest это согласие абонента при оплате: на какой тариф и срок, и явная галка.
+type ConsentRequest struct {
+	TariffID int64
+	Days     int
+	Agree    bool // галка «включить автоплатёж»: без неё согласие не создаётся
+	// Amount это сумма списания, которую человек видел в условиях. Не совпала с текущей: ErrConsentChanged.
+	Amount int64
+	// Trial значит, что платёж это платный пробный период: TariffID и Days тариф, который включится после него.
+	Trial bool
+}
+
+// CreateSavingPayment создаёт платёж, при котором касса сохранит способ оплаты, если абонент дал согласие.
+// Автоплатёж включится только после того, как касса подтвердит оплату. Условия, которые абонент видел до оплаты,
+// сохраняются вместе с согласием. Без галки возвращается ErrConsentRequired.
+func (c *Core) CreateSavingPayment(ctx context.Context, userID int64, gateway string, amount int64, source string, req ConsentRequest) (Payment, Invoice, error) {
+	if !c.RecurringOn() {
+		return Payment{}, Invoice{}, ErrRecurringOff
+	}
+	if !req.Agree {
+		return Payment{}, Invoice{}, ErrConsentRequired
+	}
+	_, rec := c.recurrer(gateway)
+	_, sub := c.subscriber(gateway)
+	if !rec && !sub {
+		return Payment{}, Invoice{}, ErrNotRecurring
+	}
+	terms, price, err := c.consentTerms(ctx, userID, req.TariffID, req.Days)
+	if err != nil {
+		return Payment{}, Invoice{}, err
+	}
+	if req.Amount != price {
+		return Payment{}, Invoice{}, ErrConsentChanged
+	}
+	offer := &ConsentOffer{TariffID: req.TariffID, Days: req.Days, Amount: price, Terms: terms, Trial: req.Trial}
+	return c.createPayment(ctx, userID, gateway, amount, source, offer)
+}
+
+// ConsentTerms отдаёт текст условий автоплатежа, который абонент видит до оплаты, и сумму списания.
+// Тот же текст сохраняется в журнале согласия.
+func (c *Core) ConsentTerms(ctx context.Context, userID, tariffID int64, days int) (string, int64, error) {
+	if !c.RecurringOn() {
+		return "", 0, ErrRecurringOff
+	}
+	return c.consentTerms(ctx, userID, tariffID, days)
+}
+
+func (c *Core) consentTerms(ctx context.Context, userID, tariffID int64, days int) (string, int64, error) {
+	if days <= minAutopayDays {
+		return "", 0, ErrRecurringShort
+	}
+	var t Tariff
+	var u User
+	var sub Subscription
+	has := false
+	if err := c.store.Tx(ctx, func(tx Tx) error {
+		var err error
+		if u, err = tx.User(userID); err != nil {
+			return err
+		}
+		if t, err = tx.Tariff(tariffID); err != nil {
+			return err
+		}
+		sub, err = tx.SubByUser(userID)
+		has = err == nil
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		return nil
+	}); err != nil {
+		return "", 0, err
+	}
+	p, ok := t.period(days)
+	if !ok || p.Price <= 0 {
+		return "", 0, ErrNoPeriod
+	}
+	price := c.renewPrice(t, p, sub, has)
+	return c.renderTerms(u.Lang, t.Name, price, days), price, nil
+}
+
+// renderTerms собирает текст условий из текста «recurring.terms». Без редактора текстов (тесты) остаётся
+// строка из тех же значений: журнал согласия не остаётся пустым.
+func (c *Core) renderTerms(lang, tariff string, amount int64, days int) string {
+	vars := map[string]string{"tariff": tariff, "amount": moneyText(amount), "days": strconv.Itoa(days),
+		"hours": strconv.FormatInt(c.cfg.Int("recurring.before_hours"), 10)}
+	raw := ""
+	if c.texts != nil {
+		raw = c.texts.Raw("recurring.terms", lang)
+	}
+	if raw == "" {
+		raw = "tariff={tariff} amount={amount} days={days} hours={hours}"
+	}
+	pairs := make([]string, 0, len(vars)*2)
+	for k, v := range vars {
+		pairs = append(pairs, "{"+k+"}", v)
+	}
+	return strings.NewReplacer(pairs...).Replace(raw)
+}
+
+// moneyText пишет копейки рублями: 25000 это «250 ₽», 25050 это «250,50 ₽».
+func moneyText(kop int64) string {
+	rub := strconv.FormatInt(kop/100, 10)
+	if k := kop % 100; k != 0 {
+		rub += "," + strconv.FormatInt(k/10, 10) + strconv.FormatInt(k%10, 10)
+	}
+	return rub + " ₽"
+}
+
+// consentFromOffer превращает согласие при оплате в согласие на автоплатёж, когда касса подтвердила платёж.
+// Деньги уже зачислены, поэтому сбой здесь деньги не отменяет: нет способа от кассы или он не зашифровался,
+// согласие просто не создаётся, абонент узнаёт об этом.
+func (c *Core) consentFromOffer(tx Tx, p Payment, ev GatewayEvent, now time.Time) error {
+	o, err := tx.OfferByPayment(p.ID)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if ev.Method == "" {
+		return nil // способ может прийти позже (вебхук после сверки): предложение живёт сутки, потом его закрывает ChargeDue
+	}
+	if err := tx.DeleteOffer(p.ID); err != nil {
+		return err
+	}
+	enc := ""
+	if c.methods != nil {
+		if enc, err = c.methods.SealMethod(ev.Method); err != nil {
+			c.log.Error("способ оплаты не зашифрован, согласие не создано", "payment", p.ID)
+			enc = ""
+		}
+	}
+	if enc == "" {
+		return enqueueNotify(tx, NotifyTask{UserID: p.UserID, Key: "notify.recurring_not_saved"}, now)
+	}
+	if old, err := tx.LiveConsent(p.UserID); err == nil {
+		old.Status, old.RevokedAt = ConsentRevoked, now // старый способ отзовёт у кассы фоновая задача
+		if err := tx.SaveConsent(old); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	cs := Consent{UserID: p.UserID, Gateway: p.Gateway, MethodEnc: enc, TariffID: o.TariffID,
+		Days: o.Days, Amount: o.Amount, Terms: o.Terms, Status: ConsentActive, CreatedAt: now}
+	if _, ok := c.subscriber(p.Gateway); ok {
+		cs.Scheduled, cs.RefHash = true, refHash(p.Gateway, ev.Method)
+	}
+	if _, err := tx.CreateConsent(cs); err != nil {
+		return err
+	}
+	t, err := tx.Tariff(o.TariffID)
+	if err != nil {
+		return err
+	}
+	return enqueueNotify(tx, NotifyTask{UserID: p.UserID, Key: "notify.recurring_on",
+		Vars: map[string]string{"tariff": t.Name, "amount": itoa(o.Amount), "days": strconv.Itoa(o.Days)}}, now)
+}
+
+// Consents отдаёт согласия абонента, новые первыми, вместе с отозванными: это журнал согласий.
+func (c *Core) Consents(ctx context.Context, userID int64) ([]Consent, error) {
+	return c.store.UserConsents(ctx, userID)
+}
+
+// LiveConsent отдаёт текущее согласие абонента (подключённое или приостановленное). Нет согласия: ErrNoConsent.
+func (c *Core) LiveConsent(ctx context.Context, userID int64) (Consent, error) {
+	var cs Consent
+	err := c.store.Tx(ctx, func(tx Tx) error {
+		var err error
+		cs, err = tx.LiveConsent(userID)
+		return err
+	})
+	if errors.Is(err, ErrNotFound) {
+		return Consent{}, ErrNoConsent
+	}
+	return cs, err
+}
+
+// PendingChoice отдаёт запомненный выбор абонента (что купится после пополнения), если он свежий.
+// Бот и кабинет по нему предлагают оплату с автоплатежом: тариф и срок для согласия известны.
+func (c *Core) PendingChoice(ctx context.Context, userID int64) (PendingBuy, bool) {
+	var pb PendingBuy
+	err := c.store.Tx(ctx, func(tx Tx) error {
+		var err error
+		pb, err = tx.PendingBuy(userID)
+		return err
+	})
+	return pb, err == nil && c.clock.Now().Sub(pb.CreatedAt) <= cartTTL
+}
+
+// minAutopayDays это срок, до которого включительно автоплатёж не предлагается: повтор через сутки не успел бы до окончания.
+const minAutopayDays = 2
+
+// renewPrice это цена продления: цена срока и, для того же тарифа, оплаченные докупленные устройства.
+// Ровно столько спишет покупка (buyTx), поэтому столько же стоит в согласии и в списании.
+func (c *Core) renewPrice(t Tariff, p Period, s Subscription, has bool) int64 {
+	if has && !s.Trial && s.TariffID == t.ID && s.ExtraDevicesUntil.IsZero() {
+		return p.Price + devicesCost(c, s.ExtraDevices, p.Days)
+	}
+	return p.Price
+}
+
+// ConsentProposal это условия, на которые можно подтвердить приостановленное согласие: по текущей подписке и цене.
+type ConsentProposal struct {
+	TariffID int64
+	Tariff   string
+	Days     int
+	Amount   int64
+	Terms    string
+}
+
+// proposal считает условия по текущей подписке абонента. У платного пробного это тариф после него.
+func (c *Core) proposal(tx Tx, userID int64) (ConsentProposal, error) {
+	sub, err := tx.SubByUser(userID)
+	if err != nil {
+		return ConsentProposal{}, err
+	}
+	tid, days := sub.TariffID, sub.PeriodDays
+	if sub.Trial {
+		tid, days = sub.AfterTariffID, sub.AfterDays
+	}
+	t, err := tx.Tariff(tid)
+	if err != nil {
+		return ConsentProposal{}, err
+	}
+	p, ok := t.period(days)
+	if !ok || p.Price <= 0 {
+		return ConsentProposal{}, ErrNoPeriod
+	}
+	u, err := tx.User(userID)
+	if err != nil {
+		return ConsentProposal{}, err
+	}
+	price := c.renewPrice(t, p, sub, true)
+	return ConsentProposal{TariffID: t.ID, Tariff: t.Name, Days: days, Amount: price, Terms: c.renderTerms(u.Lang, t.Name, price, days)}, nil
+}
+
+// ConsentProposal отдаёт условия для подтверждения: их показывают абоненту, а кнопка подтверждения несёт тариф и сумму.
+func (c *Core) ConsentProposal(ctx context.Context, userID int64) (ConsentProposal, error) {
+	var out ConsentProposal
+	err := c.store.Tx(ctx, func(tx Tx) error {
+		var err error
+		out, err = c.proposal(tx, userID)
+		return err
+	})
+	return out, err
+}
+
+// offerTTL это сколько предложение согласия ждёт способ оплаты от кассы после зачисления.
+const offerTTL = 24 * time.Hour
+
+// lateMethod подключает автоплатёж, когда способ оплаты пришёл уже после зачисления платежа (вебхук после сверки).
+func (c *Core) lateMethod(ctx context.Context, gateway string, ev GatewayEvent) {
+	err := c.tx(ctx, func(tx Tx) error {
+		p, err := findPayment(tx, gateway, ev)
+		if err != nil || p.Status != PayPaid || sameExt(p, ev) != nil {
+			return nil
+		}
+		return c.consentFromOffer(tx, p, ev, c.clock.Now())
+	})
+	if err != nil {
+		c.log.Warn("способ оплаты после зачисления не сохранён", "gateway", gateway, "err", err)
+	}
+}
+
+// dropOffers закрывает предложения, которые за сутки не дождались способа оплаты: оплаченный платёж остаётся
+// деньгами на балансе, абонент узнаёт, что автоплатёж не подключился.
+func (c *Core) dropOffers(ctx context.Context) {
+	err := c.tx(ctx, func(tx Tx) error {
+		now := c.clock.Now()
+		old, err := tx.OldOffers(now.Add(-offerTTL))
+		if err != nil {
+			return err
+		}
+		for _, o := range old {
+			if err := tx.DeleteOffer(o.PaymentID); err != nil {
+				return err
+			}
+			if p, err := tx.Payment(o.PaymentID); err == nil && p.Status == PayPaid {
+				if err := enqueueNotify(tx, NotifyTask{UserID: o.UserID, Key: "notify.recurring_not_saved"}, now); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		c.log.Warn("старые предложения автоплатежа не закрыты", "err", err)
+	}
+}

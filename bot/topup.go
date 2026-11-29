@@ -58,6 +58,7 @@ func (b *Bot) showGateways(ctx context.Context, r *req, amount int64) error {
 	if len(s.Rows) == 0 {
 		s.Text = b.t(r, "topup.no_gateways", nil)
 	}
+	b.autopayRows(ctx, r, &s, amount)
 	s.Rows = append(s.Rows, b.back(r, "tp"))
 	return b.show(ctx, r, s)
 }

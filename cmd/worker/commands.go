@@ -128,8 +128,10 @@ func rotate(env Env, out io.Writer) error {
 		return err
 	}
 	defer db.Close()
-	err = store.NewSettingsStore(db).Rotate(func(rows map[string]string) (map[string]string, error) {
+	err = store.NewSettingsStore(db).RotateAll(func(rows map[string]string) (map[string]string, error) {
 		return settings.Reencrypt(rows, env.SecretKey, newKey)
+	}, func(rows map[int64]string) (map[int64]string, error) {
+		return settings.ReencryptMethods(rows, env.SecretKey, newKey)
 	})
 	if err != nil {
 		// Файл создан этим запуском, а транзакция откатилась: база на прежнем ключе, новый ключ не нужен.

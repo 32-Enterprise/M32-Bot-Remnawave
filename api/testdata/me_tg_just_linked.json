@@ -28,5 +28,12 @@
   "notify_mail": false,
   "telegram_name": "x",
   "unlink_until": "2026-03-10T12:10:00Z",
-  "mail_off": false
+  "mail_off": false,
+  "recurring": {
+    "enabled": false,
+    "gateways": [],
+    "consent": null,
+    "pending": null
+  },
+  "paid_trial": null
 }

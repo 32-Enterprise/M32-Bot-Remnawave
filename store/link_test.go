@@ -231,3 +231,47 @@ func TestAbsorbKeepsReferrerAndNeverReusesID(t *testing.T) {
 		t.Fatal("абонент стал сам себе пригласившим")
 	}
 }
+
+// Любая запись автоплатежа, даже отозванное согласие, делает аккаунт непустым: на его номер ссылаются записи.
+func TestHasAutopayConsent(t *testing.T) {
+	s, uid := newCoreStore(t)
+	ctx := context.Background()
+	has := func() bool {
+		var ok bool
+		err := s.Tx(ctx, func(tx core.Tx) error {
+			var err error
+			ok, err = tx.HasAutopayConsent(uid)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	if has() {
+		t.Fatal("у нового аккаунта есть автоплатёж")
+	}
+	var tariff int64
+	err := s.Tx(ctx, func(tx core.Tx) error {
+		var err error
+		tariff, err = tx.SaveTariff(core.Tariff{Name: "T", Active: true, Periods: []core.Period{{Days: 30, Price: 100}}})
+		if err != nil {
+			return err
+		}
+		_, err = tx.CreateConsent(core.Consent{UserID: uid, Gateway: "g", TariffID: tariff, Days: 30, Amount: 100, Terms: "t",
+			Status: core.ConsentRevoked, CreatedAt: tNow, RevokedAt: tNow})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !has() {
+		t.Fatal("отозванное согласие не считается следом")
+	}
+	// Сама попытка влить такой аккаунт отказывает, а не падает ошибкой внешнего ключа.
+	other := mkUser(t, s, core.User{Email: "x@example.com", RefCode: "x"})
+	err = s.Tx(ctx, func(tx core.Tx) error { return tx.AbsorbUser(other, uid) })
+	if err == nil {
+		t.Fatal("аккаунт с записями автоплатежа удалён")
+	}
+}

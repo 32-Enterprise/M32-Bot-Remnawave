@@ -120,6 +120,23 @@ type AdminUserCard struct {
 	Devices     []AdminDevice  `json:"devices"`
 	// DevicesOK ложно, если панель не ответила: фронт пишет «Панель не ответила».
 	DevicesOK bool `json:"devices_ok"`
+	// Consents это журнал согласий на автоплатёж, новые первыми.
+	Consents []AdminConsent `json:"consents"`
+}
+
+// AdminConsent это согласие на автоплатёж в карточке: условия, которые абонент видел, и состояние. Способ оплаты не отдаётся.
+type AdminConsent struct {
+	ID        int64      `json:"id"`
+	Status    string     `json:"status"` // active, paused, revoked
+	Why       string     `json:"why"`    // причина приостановки
+	Gateway   string     `json:"gateway"`
+	TariffID  int64      `json:"tariff_id"`
+	Days      int        `json:"days"`
+	Amount    int64      `json:"amount"` // копейки
+	Terms     string     `json:"terms"`
+	Fails     int        `json:"fails"`
+	CreatedAt time.Time  `json:"created_at"`
+	RevokedAt *time.Time `json:"revoked_at"`
 }
 
 func (a *adminAPI) usersList(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
@@ -153,7 +170,8 @@ func (a *adminAPI) userCard(_ http.ResponseWriter, r *http.Request, ad adminCtx)
 	u := c.User
 	out := AdminUserCard{ID: u.ID, TgID: u.TgID, Username: u.Username, Email: u.Email, MailOff: u.MailOff, NotifyMail: u.NotifyMail, Lang: u.Lang, Balance: u.Balance,
 		Banned: !u.BannedAt.IsZero(), Unreachable: !u.UnreachableAt.IsZero(), CreatedAt: u.CreatedAt,
-		Ledger: []AdminLedger{}, Payments: []AdminPayment{}, Audit: []AdminAudit{}, Devices: []AdminDevice{}, DevicesOK: c.DevicesOK}
+		Ledger: []AdminLedger{}, Payments: []AdminPayment{}, Audit: []AdminAudit{}, Devices: []AdminDevice{}, DevicesOK: c.DevicesOK,
+		Consents: []AdminConsent{}}
 	if c.Referrer != nil {
 		out.ReferrerTg = c.Referrer.TgID
 	}
@@ -179,7 +197,25 @@ func (a *adminAPI) userCard(_ http.ResponseWriter, r *http.Request, ad adminCtx)
 	for _, d := range c.Devices {
 		out.Devices = append(out.Devices, AdminDevice{HWID: d.HWID, Platform: d.Platform, Model: d.Model})
 	}
+	for _, cs := range c.Consents {
+		out.Consents = append(out.Consents, AdminConsent{ID: cs.ID, Status: string(cs.Status), Why: cs.Why, Gateway: cs.Gateway,
+			TariffID: cs.TariffID, Days: cs.Days, Amount: cs.Amount, Terms: cs.Terms, Fails: cs.Fails, CreatedAt: cs.CreatedAt,
+			RevokedAt: optTime(cs.RevokedAt)})
+	}
 	return out, nil
+}
+
+// userRecurringOff отключает автоплатёж абонента: админ видит его согласие в карточке.
+func (a *adminAPI) userRecurringOff(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	var in EmptyRequest
+	if err := Decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	return nil, a.d.Core.AdminDisableRecurring(r.Context(), ad.Admin.TgID, id)
 }
 
 func paymentDTO(p core.Payment, username string) AdminPayment {

@@ -27,6 +27,8 @@ type remote struct {
 	value    string
 	meta     string
 	refunded string
+	method   string // сохранённый способ оплаты
+	charge   bool   // автоплатёж: ссылки на оплату у него нет
 }
 
 // fakeAPI это поддельный API ЮKassa.
@@ -61,10 +63,23 @@ func (f *fakeAPI) serve(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		f.created = append(f.created, body)
 		f.idem = append(f.idem, r.Header.Get("Idempotence-Key"))
-		f.nextID++
-		id := fmt.Sprintf("yk-%d", f.nextID)
 		amount := body["amount"].(map[string]any)["value"].(string)
 		meta := body["metadata"].(map[string]any)["payment_id"].(string)
+		if method, ok := body["payment_method_id"].(string); ok {
+			// Автоплатёж: тот же ключ даёт тот же платёж, способ declined-pm отклоняется.
+			id := "yk-ch-" + r.Header.Get("Idempotence-Key")
+			if _, seen := f.pays[id]; !seen {
+				status := "succeeded"
+				if method == "declined-pm" {
+					status = "canceled"
+				}
+				f.pays[id] = remote{status: status, value: amount, meta: meta, method: method, charge: true}
+			}
+			writePay(w, id, f.pays[id])
+			return
+		}
+		f.nextID++
+		id := fmt.Sprintf("yk-%d", f.nextID)
 		f.pays[id] = remote{status: "pending", value: amount, meta: meta}
 		writePay(w, id, f.pays[id])
 	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/payments/"):
@@ -81,13 +96,22 @@ func (f *fakeAPI) serve(w http.ResponseWriter, r *http.Request) {
 }
 
 func writePay(w http.ResponseWriter, id string, p remote) {
-	_ = json.NewEncoder(w).Encode(map[string]any{
+	out := map[string]any{
 		"id": id, "status": p.status,
 		"amount":          map[string]string{"value": p.value, "currency": "RUB"},
-		"confirmation":    map[string]string{"type": "redirect", "confirmation_url": "https://pay.test/" + id},
 		"metadata":        map[string]string{"payment_id": p.meta},
 		"refunded_amount": map[string]string{"value": p.refunded, "currency": "RUB"},
-	})
+	}
+	if !p.charge {
+		out["confirmation"] = map[string]string{"type": "redirect", "confirmation_url": "https://pay.test/" + id}
+	}
+	if p.method != "" {
+		out["payment_method"] = map[string]any{"type": "bank_card", "id": p.method, "saved": true}
+	}
+	if p.status == "canceled" {
+		out["cancellation_details"] = map[string]string{"party": "payment_network", "reason": "insufficient_funds"}
+	}
+	_ = json.NewEncoder(w).Encode(out)
 }
 
 func (f *fakeAPI) set(id string, p remote) {
@@ -254,5 +278,120 @@ func FuzzVerify(f *testing.F) {
 		f := newFakeAPI(t)
 		g := newGateway(f)
 		return g
+	})
+}
+
+func TestRecurringSuite(t *testing.T) {
+	f := newFakeAPI(t)
+	g := newGateway(f)
+	gatewaytest.RunRecurring(t, gatewaytest.RecurCase{
+		Gateway: g, Amount: 25000, Method: "22e18a2f-000f-5000-a000-1db6312b7767", Declined: "declined-pm",
+		Saved: func(p core.Payment, ext int64, method string) *http.Request {
+			f.set(p.ExternalID, remote{status: "succeeded", value: formatMoney(ext), meta: strconv.FormatInt(p.ID, 10), method: method})
+			return hook("payment.succeeded", p.ExternalID)
+		},
+		Charged: func(p core.Payment, ext int64) *http.Request {
+			// Касса подтверждает списание: сумма в ответе API та, что пришла в вебхуке.
+			cur := f.get(p.ExternalID)
+			cur.value = formatMoney(ext)
+			f.set(p.ExternalID, cur)
+			return hook("payment.succeeded", p.ExternalID)
+		},
+	})
+}
+
+func (f *fakeAPI) get(id string) remote {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.pays[id]
+}
+
+func TestCreateSavingAsksToSave(t *testing.T) {
+	f := newFakeAPI(t)
+	g := newGateway(f)
+	if _, err := g.CreateSaving(t.Context(), core.Payment{ID: 3, Amount: 25000}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.Create(t.Context(), core.Payment{ID: 4, Amount: 25000}); err != nil {
+		t.Fatal(err)
+	}
+	if f.created[0]["save_payment_method"] != true {
+		t.Error("счёт с автоплатежом не просит сохранить способ")
+	}
+	if _, ok := f.created[1]["save_payment_method"]; ok {
+		t.Error("обычный счёт просит сохранить способ оплаты")
+	}
+}
+
+func TestSavedMethodOnlyFromSucceeded(t *testing.T) {
+	f := newFakeAPI(t)
+	g := newGateway(f)
+	f.set("a", remote{status: "pending", value: "1.00", meta: "1", method: "pm-a"})
+	f.set("b", remote{status: "succeeded", value: "1.00", meta: "1", method: "pm-b"})
+	f.set("c", remote{status: "succeeded", value: "1.00", meta: "1", method: "плохой/способ"})
+	for id, want := range map[string]string{"a": "", "b": "pm-b", "c": ""} {
+		ev, err := g.Status(t.Context(), core.Payment{ExternalID: id})
+		if err != nil || ev.Method != want {
+			t.Errorf("%s: способ %q, ждали %q (%v)", id, ev.Method, want, err)
+		}
+	}
+}
+
+func TestChargeRequest(t *testing.T) {
+	f := newFakeAPI(t)
+	g := newGateway(f)
+	res, err := g.Charge(t.Context(), "pm-ok", core.Payment{ID: 9, Amount: 25050}, "recurring:1:2:1")
+	if err != nil || res.Declined || res.ExternalID == "" {
+		t.Fatalf("списание: %+v %v", res, err)
+	}
+	body := f.created[0]
+	if body["payment_method_id"] != "pm-ok" || body["capture"] != true || body["amount"].(map[string]any)["value"] != "250.50" {
+		t.Errorf("тело списания: %v", body)
+	}
+	if _, ok := body["confirmation"]; ok {
+		t.Error("автоплатёж просит подтверждения абонента")
+	}
+	if f.idem[0] != "recurring:1:2:1" {
+		t.Errorf("ключ идемпотентности: %q", f.idem[0])
+	}
+	if res, err := g.Charge(t.Context(), "declined-pm", core.Payment{ID: 10, Amount: 100}, "k2"); err != nil || !res.Declined || res.Reason == "" {
+		t.Errorf("отказ: %+v %v", res, err)
+	}
+	for _, bad := range []string{"", "a/b", "с пробелом "} {
+		if _, err := g.Charge(t.Context(), bad, core.Payment{ID: 1, Amount: 100}, "k"); err == nil {
+			t.Errorf("способ %q принят", bad)
+		}
+	}
+	if len(f.created) != 2 {
+		t.Errorf("в API ушло %d запросов, ждали 2", len(f.created))
+	}
+}
+
+func TestChargeErrorHasNoMethod(t *testing.T) {
+	f := newFakeAPI(t)
+	g := New(cfg{"yookassa.shop_id": "shop1", "yookassa.secret_key": "wrong"}, f.srv.URL, nil)
+	_, err := g.Charge(t.Context(), "pm-secret-xyz", core.Payment{ID: 1, Amount: 100}, "k")
+	if err == nil || strings.Contains(err.Error(), "pm-secret-xyz") || strings.Contains(err.Error(), "wrong") {
+		t.Fatalf("ошибка выдаёт секрет: %v", err)
+	}
+}
+
+func FuzzChargeResponse(f *testing.F) {
+	for _, s := range []string{`{"id":"a","status":"succeeded"}`, `{"id":"a","status":"canceled","cancellation_details":{"reason":"x"}}`,
+		`{"id":"a","confirmation":{"confirmation_url":"u"}}`, `{}`, `[`, `{"id":1}`} {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		r, err := decodePayment(raw)
+		if err != nil {
+			return
+		}
+		res := chargeResult(r)
+		if !res.Declined && res.ExternalID == "" {
+			t.Fatalf("принято списание без номера платежа: %q", raw)
+		}
+		if ev := r.PaymentMethod.ID; ev != "" && validMethod(ev) && strings.ContainsAny(ev, "/ ?#") {
+			t.Fatalf("способ с лишними знаками прошёл проверку: %q", ev)
+		}
 	})
 }

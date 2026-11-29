@@ -240,8 +240,7 @@ func (t *tx) SaveTgLink(l core.TgLink) error {
 	return nil
 }
 
-// GrantAutopayConsent отмечает у абонента согласие на автоплатёж. Фейк хранит его так, как будет хранить настоящее
-// хранилище после слияния с изменением recurring: ядро спрашивает через необязательный интерфейс HasAutopayConsent.
+// GrantAutopayConsent отмечает у абонента согласие на автоплатёж без настоящих записей автоплатежа.
 func (s *Store) GrantAutopayConsent(userID int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -251,7 +250,22 @@ func (s *Store) GrantAutopayConsent(userID int64) {
 	s.st.link.consent[userID] = true
 }
 
-func (t *tx) HasAutopayConsent(userID int64) (bool, error) { return t.st.link.consent[userID], nil }
+func (t *tx) HasAutopayConsent(userID int64) (bool, error) {
+	if t.st.link.consent[userID] {
+		return true, nil
+	}
+	for _, c := range t.st.rec.consents {
+		if c.UserID == userID {
+			return true, nil
+		}
+	}
+	for _, o := range t.st.rec.offers {
+		if o.UserID == userID {
+			return true, nil
+		}
+	}
+	return false, nil
+}
 
 func (t *tx) CloseTgLinks(userID int64, at time.Time) error {
 	for id, l := range t.st.link.tgLinks {

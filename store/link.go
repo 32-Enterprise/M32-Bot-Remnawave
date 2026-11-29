@@ -130,3 +130,9 @@ func (t *coreTx) LastAccountLink(userID int64, kind string) (core.AccountLink, e
 func (t *coreTx) ClearUserTg(userID int64) error {
 	return t.execOne("UPDATE users SET tg_id = NULL, username = '', unreachable_at = NULL, screen_msg_id = 0 WHERE id = ?", userID)
 }
+
+func (t *coreTx) HasAutopayConsent(userID int64) (bool, error) {
+	var n int
+	err := t.q.QueryRowContext(t.ctx, `SELECT (SELECT COUNT(*) FROM recurring WHERE user_id = ?1) + (SELECT COUNT(*) FROM recurring_offers WHERE user_id = ?1)`, userID).Scan(&n)
+	return n > 0, err
+}

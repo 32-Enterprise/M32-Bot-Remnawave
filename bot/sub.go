@@ -82,6 +82,9 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 			s.Rows = append(s.Rows, []Button{b.btn(r, "btn.autorenew_on", "ar:1")})
 		}
 	}
+	if _, err := b.core.LiveConsent(ctx, r.user.ID); err == nil || b.core.RecurringOn() {
+		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.autopay", "rec")})
+	}
 	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.devices", "dev"), b.btn(r, "btn.revoke", "rv")}, b.back(r, "m"))
 	return b.show(ctx, r, s)
 }

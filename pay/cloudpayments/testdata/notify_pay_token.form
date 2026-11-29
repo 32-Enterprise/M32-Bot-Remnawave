@@ -1,0 +1,1 @@
+TransactionId=1520001234&Amount={{AMOUNT}}&Currency=RUB&PaymentAmount={{AMOUNT}}&PaymentCurrency=RUB&OperationType=Payment&InvoiceId={{ID}}&AccountId=1001&Email=user%40example.com&DateTime=2026-11-27+10%3A15%3A30&Status=Completed&TestMode=0&Token={{TOKEN}}

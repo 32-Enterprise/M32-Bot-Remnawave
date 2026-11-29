@@ -16,16 +16,13 @@ func (c *Core) Trial(ctx context.Context, userID int64) (Subscription, error) {
 	if err := c.legalOK(ctx, userID); err != nil {
 		return Subscription{}, err
 	}
-	if !c.cfg.Bool("trial.enabled") {
+	if !c.FreeTrialOn() {
 		return Subscription{}, ErrTrialOff
 	}
 	if err := c.trialForEmail(ctx, userID); err != nil {
 		return Subscription{}, err
 	}
 	days := int(c.cfg.Int("trial.days"))
-	if days <= 0 {
-		return Subscription{}, ErrTrialOff
-	}
 	// Канал проверяется до транзакции: это запрос в Telegram, базу он держать не должен.
 	if err := c.checkChannel(ctx, userID); err != nil {
 		return Subscription{}, err
@@ -90,7 +87,8 @@ func (c *Core) TrialOpen(u User, hasSub bool) bool {
 	if u.TgID == 0 && !c.cfg.Bool("trial.email") {
 		return false
 	}
-	return c.cfg.Bool("trial.enabled") && c.cfg.Int("trial.days") > 0 && !u.TrialUsed && !hasSub
+	_, paid := c.PaidTrial()
+	return (c.FreeTrialOn() || paid) && !u.TrialUsed && !hasSub
 }
 
 // trialForEmail не даёт пробный абоненту без Telegram, пока он не включён настройкой trial.email:

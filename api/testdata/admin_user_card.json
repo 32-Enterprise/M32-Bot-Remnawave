@@ -69,5 +69,6 @@
       "model": ""
     }
   ],
-  "devices_ok": true
+  "devices_ok": true,
+  "consents": []
 }

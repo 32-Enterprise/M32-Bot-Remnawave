@@ -33,6 +33,7 @@ func (c *Core) setBan(ctx context.Context, actorTg, userID int64, on bool, comme
 	if len([]rune(comment)) > maxComment {
 		return ErrTooLong
 	}
+	var consentID int64
 	err := c.asAdmin(ctx, actorTg, PermBan, action, func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
 		u, err := tx.User(userID)
 		if err != nil {
@@ -52,8 +53,12 @@ func (c *Core) setBan(ctx context.Context, actorTg, userID int64, on bool, comme
 		if err := tx.SetBanned(userID, at); err != nil {
 			return "", nil, err
 		}
-		if on { // бан закрывает все сессии кабинета сразу
+		if on { // бан закрывает все сессии кабинета сразу и отключает автоплатёж: после разбана его подключают заново
 			if err := tx.CloseUserSessions(userID, now); err != nil {
+				return "", nil, err
+			}
+			var err error
+			if consentID, err = revokeConsentTx(tx, userID, now); err != nil {
 				return "", nil, err
 			}
 		}
@@ -68,6 +73,9 @@ func (c *Core) setBan(ctx context.Context, actorTg, userID int64, on bool, comme
 	})
 	if errors.Is(err, errSame) {
 		return nil
+	}
+	if err == nil && consentID != 0 {
+		c.revokeAtGateway(ctx, consentID) // способ забывает и касса
 	}
 	return err
 }

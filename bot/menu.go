@@ -26,7 +26,6 @@ func (b *Bot) register() {
 	b.acts["devdel"] = b.onDeviceDelete
 	b.acts["devrst"] = b.onDeviceReset
 	b.acts["devren"] = b.onDeviceRenameAsk
-	b.acts["trial"] = b.onTrial
 	b.acts["buy"] = func(ctx context.Context, r *req, _ Data) error { return b.showTariffs(ctx, r) }
 	b.acts["bt"] = b.onTariff
 	b.acts["bp"] = b.onPeriod
@@ -41,6 +40,8 @@ func (b *Bot) register() {
 	b.acts["tp"] = b.onTopup
 	b.acts["tpown"] = b.onOwnAmount
 	b.acts["tpg"] = b.onGateway
+	b.registerRecurring()
+	b.registerPaidTrial()
 	b.acts["ss"] = b.onStarsSub
 	b.acts["pcan"] = b.onCancelPlanAsk
 	b.acts["pcanok"] = b.onCancelPlan

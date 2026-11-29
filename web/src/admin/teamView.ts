@@ -19,6 +19,7 @@ export const actionTitles: Record<string, string> = {
   'balance.adjust': 'правка баланса',
   'user.ban': 'бан',
   'user.unban': 'разбан',
+  'recurring.disable': 'отключение автоплатежа',
   'user.message': 'сообщение абоненту',
   'payment.confirm': 'подтверждён платёж',
   'payment.refund': 'возврат платежа',

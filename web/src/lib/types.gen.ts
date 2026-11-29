@@ -84,6 +84,20 @@ export interface AdminChatCode {
   code: string;
 }
 
+export interface AdminConsent {
+  id: number;
+  status: string;
+  why: string;
+  gateway: string;
+  tariff_id: number;
+  days: number;
+  amount: number;
+  terms: string;
+  fails: number;
+  created_at: string;
+  revoked_at: string | null;
+}
+
 export interface AdminDay {
   day: string;
   gross: number;
@@ -388,6 +402,7 @@ export interface AdminUserCard {
   audit: AdminAudit[];
   devices: AdminDevice[];
   devices_ok: boolean;
+  consents: AdminConsent[];
 }
 
 export interface AdminUserList {
@@ -419,9 +434,27 @@ export interface BuyResponse {
   queued: boolean;
 }
 
+export interface ConfirmRequest {
+  tariff_id: number;
+  amount: number;
+}
+
 export interface ConnectResponse {
   sub_url: string;
   apps: AppView[];
+}
+
+export interface ConsentView {
+  status: string;
+  why: string;
+  tariff_id: number;
+  tariff: string;
+  days: number;
+  amount: number;
+  gateway: string;
+  created_at: string;
+  can_confirm: boolean;
+  proposal: ProposalView | null;
 }
 
 export interface DeviceNameRequest {
@@ -548,6 +581,8 @@ export interface MeResponse {
   unlink_until: string | null;
   mail_off: boolean;
   legal?: LegalView | null;
+  recurring: RecurringView;
+  paid_trial: PaidTrialView | null;
 }
 
 export interface MoneyDetails {
@@ -569,6 +604,12 @@ export interface PackView {
   price: number;
 }
 
+export interface PaidTrialView {
+  price: number;
+  days: number;
+  free_too: boolean;
+}
+
 export interface PaymentResponse {
   id: number;
   gateway: string;
@@ -576,6 +617,12 @@ export interface PaymentResponse {
   status: string;
   created_at: string;
   paid_at: string | null;
+}
+
+export interface PendingView {
+  tariff_id: number;
+  days: number;
+  trial: boolean;
 }
 
 export interface PeriodView {
@@ -588,12 +635,26 @@ export interface PromoResponse {
   value: number;
 }
 
+export interface ProposalView {
+  tariff_id: number;
+  tariff: string;
+  days: number;
+  amount: number;
+}
+
 export interface QuoteResponse {
   price: number;
   balance: number;
   missing: number;
   queued: boolean;
   starts_at: string | null;
+}
+
+export interface RecurringView {
+  enabled: boolean;
+  gateways: string[];
+  consent: ConsentView | null;
+  pending: PendingView | null;
 }
 
 export interface RefResponse {
@@ -636,6 +697,11 @@ export interface TariffView {
 
 export interface TariffsResponse {
   tariffs: TariffView[];
+}
+
+export interface TermsResponse {
+  text: string;
+  amount: number;
 }
 
 export interface TextsResponse {

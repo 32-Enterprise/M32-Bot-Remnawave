@@ -25,14 +25,12 @@ func absorbable(tx Tx, other User) error {
 	if !f.Empty() {
 		return ErrLinkBusy
 	}
-	if ac, ok := tx.(autopayConsent); ok {
-		consent, err := ac.HasAutopayConsent(other.ID)
-		if err != nil {
-			return err
-		}
-		if consent {
-			return ErrLinkBusy
-		}
+	consent, err := tx.HasAutopayConsent(other.ID)
+	if err != nil {
+		return err
+	}
+	if consent {
+		return ErrLinkBusy
 	}
 	return nil
 }

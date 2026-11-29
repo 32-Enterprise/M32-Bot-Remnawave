@@ -603,3 +603,23 @@ func TestUnlinkTelegramWindow(t *testing.T) {
 		t.Fatalf("повторная отмена: %v", err)
 	}
 }
+
+// Согласие автоплатежа в любом состоянии делает аккаунт непустым: ErrLinkBusy, а не внутренняя ошибка.
+func TestLinkEmailAutopayRecordsMeanNotEmpty(t *testing.T) {
+	e := newEmailEnv(t)
+	mailOn(t, e)
+	ctx := context.Background()
+	err := e.st.Tx(ctx, func(tx core.Tx) error {
+		_, err := tx.CreateConsent(core.Consent{UserID: e.u.ID, Gateway: "g", TariffID: 1, Days: 30, Amount: 100, Terms: "t",
+			Status: core.ConsentRevoked, CreatedAt: t0, RevokedAt: t0})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := e.botUser(t, 4001)
+	code := e.linkCode(t, u.ID, "ivan@example.com")
+	if _, err := e.c.LinkEmailConfirm(ctx, u.ID, "ivan@example.com", code, web); !errors.Is(err, core.ErrLinkBusy) {
+		t.Fatalf("ждали ErrLinkBusy, получили %v", err)
+	}
+}

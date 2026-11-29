@@ -43,5 +43,12 @@
   "notify_mail": false,
   "telegram_name": "ivan11",
   "unlink_until": null,
-  "mail_off": false
+  "mail_off": false,
+  "recurring": {
+    "enabled": false,
+    "gateways": [],
+    "consent": null,
+    "pending": null
+  },
+  "paid_trial": null
 }

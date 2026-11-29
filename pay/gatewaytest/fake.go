@@ -34,6 +34,9 @@ type fakeHook struct {
 	ID        string `json:"id"`
 	Amount    int64  `json:"amount"`
 	Status    string `json:"status"`
+	Method    string `json:"method,omitempty"`
+	// Subscription это номер подписки кассы в уведомлении о списании.
+	Subscription string `json:"subscription,omitempty"`
 }
 
 func (f *Fake) Name() string     { return "fake" }
@@ -63,7 +66,7 @@ func (f *Fake) Verify(r *http.Request) (core.GatewayEvent, error) {
 	if err := json.Unmarshal(body, &h); err != nil {
 		return core.GatewayEvent{}, err
 	}
-	ev := core.GatewayEvent{PaymentID: h.PaymentID, ExternalID: h.ID, ExtAmount: h.Amount, Status: core.PayPending}
+	ev := core.GatewayEvent{PaymentID: h.PaymentID, ExternalID: h.ID, ExtAmount: h.Amount, Status: core.PayPending, Method: h.Method, Subscription: h.Subscription}
 	if h.Status == "paid" {
 		ev.Status = core.PayPaid
 	}
@@ -85,5 +88,13 @@ func (f *Fake) Hook(p core.Payment, amount int64, forged bool) *http.Request {
 		sig = (&Fake{Secret: "чужой"}).sign(body)
 	}
 	r.Header.Set("X-Signature", sig)
+	return r
+}
+
+// HookMethod собирает вебхук об оплате, в котором касса сообщает сохранённый способ оплаты.
+func (f *Fake) HookMethod(p core.Payment, amount int64, method string) *http.Request {
+	body, _ := json.Marshal(fakeHook{PaymentID: p.ID, ID: p.ExternalID, Amount: amount, Status: "paid", Method: method})
+	r := httptest.NewRequest(http.MethodPost, "/pay/fake", strings.NewReader(string(body)))
+	r.Header.Set("X-Signature", f.sign(body))
 	return r
 }

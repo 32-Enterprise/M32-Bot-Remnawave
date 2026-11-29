@@ -1,6 +1,9 @@
 package store
 
-import "fmt"
+import (
+	"database/sql"
+	"fmt"
+)
 
 // SettingsStore хранит настройки в таблице settings.
 type SettingsStore struct{ db *DB }
@@ -48,6 +51,13 @@ func (s *SettingsStore) Delete(key string) error {
 // Нужен для смены мастер-ключа, когда все секреты перешифровываются разом.
 // Строки читаются внутри той же транзакции, поэтому запись в это время не испортит перешифровку.
 func (s *SettingsStore) Rotate(fn func(rows map[string]string) (map[string]string, error)) error {
+	return s.RotateAll(fn, nil)
+}
+
+// RotateAll как Rotate, но вместе с настройками перешифровывает способы оплаты согласий на автоплатёж (methods).
+// Всё идёт одной транзакцией: ключ либо сменился целиком, либо не сменился нигде. methods может быть nil.
+func (s *SettingsStore) RotateAll(fn func(rows map[string]string) (map[string]string, error),
+	methods func(rows map[int64]string) (map[int64]string, error)) error {
 	tx, err := s.db.W.Begin()
 	if err != nil {
 		return err
@@ -82,5 +92,44 @@ func (s *SettingsStore) Rotate(fn func(rows map[string]string) (map[string]strin
 			return fmt.Errorf("settings: %w", err)
 		}
 	}
+	if methods != nil {
+		if err := rotateMethods(tx, methods); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
+}
+
+func rotateMethods(tx *sql.Tx, fn func(rows map[int64]string) (map[int64]string, error)) error {
+	rows := map[int64]string{}
+	list, err := tx.Query("SELECT id, method_enc FROM recurring WHERE method_enc <> ''")
+	if err != nil {
+		return err
+	}
+	for list.Next() {
+		var id int64
+		var v string
+		if err := list.Scan(&id, &v); err != nil {
+			list.Close()
+			return err
+		}
+		rows[id] = v
+	}
+	list.Close()
+	if err := list.Err(); err != nil {
+		return err
+	}
+	next, err := fn(rows)
+	if err != nil {
+		return err
+	}
+	for id, value := range next {
+		if value == rows[id] {
+			continue
+		}
+		if _, err := tx.Exec("UPDATE recurring SET method_enc = ? WHERE id = ?", value, id); err != nil {
+			return fmt.Errorf("recurring: %w", err)
+		}
+	}
+	return nil
 }

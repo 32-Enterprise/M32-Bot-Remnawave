@@ -66,15 +66,11 @@ type LinkTx interface {
 	LastAccountLink(userID int64, kind string) (AccountLink, error)
 	// ClearUserTg отвязывает Telegram от аккаунта: Telegram ID и имя пустые.
 	ClearUserTg(userID int64) error
+	// HasAutopayConsent говорит, есть ли у аккаунта хоть одна запись в таблицах автоплатежа: согласие в любом состоянии
+	// или предложение согласия при оплате. Такой аккаунт не пустой: на его номер ссылаются записи, и вливать его нельзя.
+	HasAutopayConsent(userID int64) (bool, error)
 	// SetNotifyMail записывает выбор «слать уведомления ещё и на почту».
 	SetNotifyMail(userID int64, on bool) error
 	// SetMailOff записывает отписку от писем кроме служебных (и возврат в рассылку).
 	SetMailOff(userID int64, off bool) error
-}
-
-// autopayConsent это признак «у аккаунта есть согласие на автоплатёж». Его реализует хранилище, когда в нём
-// есть автоплатежи (изменение recurring); пока не реализовано, проверка пропускается, а аккаунт с автоплатежом
-// всё равно непустой по платежам и подписке.
-type autopayConsent interface {
-	HasAutopayConsent(userID int64) (bool, error)
 }

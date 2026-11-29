@@ -48,6 +48,8 @@ func appTypes() []reflect.Type {
 		reflect.TypeFor[GiftsResponse](),
 		reflect.TypeFor[GiftClaimResponse](),
 		reflect.TypeFor[GiftCancelResponse](),
+		reflect.TypeFor[TermsResponse](),
+		reflect.TypeFor[ConfirmRequest](),
 	}
 }
 
@@ -76,6 +78,10 @@ type MeResponse struct {
 	MailOff      bool       `json:"mail_off"`
 	// Legal есть, только если заданы ссылки на оферту или политику.
 	Legal *LegalView `json:"legal,omitempty"`
+	// Recurring это автоплатёж: доступен ли и текущее согласие.
+	Recurring RecurringView `json:"recurring"`
+	// PaidTrial есть, если предлагается платный пробный период.
+	PaidTrial *PaidTrialView `json:"paid_trial"`
 }
 
 // LegalView это условия, с которыми абонент соглашается. Accepted: согласился с текущей версией.
@@ -189,6 +195,8 @@ type BuyResponse struct {
 type TopupRequest struct {
 	Gateway string `json:"gateway"`
 	Amount  int64  `json:"amount"`
+	// Autopay просит сохранить способ оплаты и подключить автоплатёж после оплаты. Без него платёж обычный.
+	Autopay *AutopayRequest `json:"autopay,omitempty"`
 }
 
 // TopupResponse это созданный платёж. URL есть у касс со ссылкой, InvoiceLink у Stars, Details у ручной кассы.

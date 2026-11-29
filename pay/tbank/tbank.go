@@ -139,7 +139,18 @@ type reply struct {
 	PaymentURL string      `json:"PaymentURL"`
 }
 
+// refusal это ответ кассы «нет» с кодом ошибки: запрос дошёл и был разобран, касса отказала по существу.
+type refusal struct{ code string }
+
+func (e *refusal) Error() string {
+	return "касса Т-Банка отказала, код " + e.code
+}
+
 func (g *Gateway) Create(ctx context.Context, p core.Payment) (core.Invoice, error) {
+	return g.create(ctx, p, false)
+}
+
+func (g *Gateway) create(ctx context.Context, p core.Payment, save bool) (core.Invoice, error) {
 	term, pass := g.cfg.Secret(keyTerminal), g.cfg.Secret(keyPassword)
 	if term == "" || pass == "" {
 		return core.Invoice{}, errors.New("касса Т-Банка не настроена")
@@ -150,11 +161,11 @@ func (g *Gateway) Create(ctx context.Context, p core.Payment) (core.Invoice, err
 		"OrderId":     strconv.FormatInt(p.ID, 10),
 		"Description": fmt.Sprintf("Пополнение %d", p.ID),
 	}
-	hook := strings.TrimSpace(g.cfg.String(keyHook))
-	if hook == "" {
-		hook = g.Hook
+	if save {
+		// Родительский платёж: Т-Банк сохранит карту и пришлёт RebillId в уведомлении.
+		req["Recurrent"], req["CustomerKey"], req["OperationInitiatorType"] = "Y", customerKey(p.ID), "1"
 	}
-	if hook != "" {
+	if hook := g.hookURL(); hook != "" {
 		req["NotificationURL"] = hook
 	}
 	if back := pay.ReturnURL(g.cfg.String(keyReturn), g.Return, p.ID); back != "" {
@@ -168,6 +179,13 @@ func (g *Gateway) Create(ctx context.Context, p core.Payment) (core.Invoice, err
 		return core.Invoice{}, errors.New("касса Т-Банка не вернула номер платежа или ссылку")
 	}
 	return core.Invoice{ExternalID: res.PaymentID.String(), URL: res.PaymentURL, ExtAmount: p.Amount, ExtCurrency: "RUB"}, nil
+}
+
+func (g *Gateway) hookURL() string {
+	if hook := strings.TrimSpace(g.cfg.String(keyHook)); hook != "" {
+		return hook
+	}
+	return g.Hook
 }
 
 // call подписывает запрос, отправляет и разбирает ответ. Текст сетевых ошибок не отдаём: в нём бывает адрес с ключом.
@@ -195,7 +213,7 @@ func (g *Gateway) call(ctx context.Context, path string, req map[string]any, pas
 		return errors.New("ответ Т-Банка не разобран")
 	}
 	if !out.Success || out.ErrorCode != "0" {
-		return fmt.Errorf("касса Т-Банка отказала, код %s", out.ErrorCode)
+		return &refusal{code: out.ErrorCode}
 	}
 	return nil
 }
@@ -263,7 +281,11 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 		return core.GatewayEvent{}, pay.ErrBadSignature
 	}
 	status, _ := fields["Status"].(string)
-	return event(reply{Status: status, Amount: cents}, id, pid.String()), nil
+	ev := event(reply{Status: status, Amount: cents}, id, pid.String())
+	if ev.Status == core.PayPaid {
+		ev.Method = methodFrom(fields, id)
+	}
+	return ev, nil
 }
 
 // Ack это ответ на уведомление: без текста OK касса шлёт его повторно.

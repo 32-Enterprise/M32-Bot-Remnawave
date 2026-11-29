@@ -78,6 +78,7 @@ type state struct {
 	grow      growState
 	devNames  devNames // свои имена устройств
 	icon      *appIcon // своя иконка кабинета
+	rec       recState // автоплатёж
 }
 
 func (s *state) clone() *state {
@@ -109,6 +110,7 @@ func (s *state) clone() *state {
 		grow:      s.grow.clone(),
 		devNames:  cloneDevNames(s.devNames),
 		icon:      s.icon,
+		rec:       s.rec.clone(),
 		nextID:    s.nextID,
 	}
 }

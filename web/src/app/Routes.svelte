@@ -19,6 +19,7 @@
   import Ref from './Ref.svelte'
   import Sub from './Sub.svelte'
   import Topup from './Topup.svelte'
+  import Trial from './Trial.svelte'
 
   type Screen = Component<{ params: Record<string, string> }>
   // Образец маршрута и экран. Экраны добавляются сюда по одной строке.
@@ -37,6 +38,9 @@
     ['/buy', Buy as unknown as Screen],
     ['/buy/:tariff', Buy as unknown as Screen],
     ['/buy/:tariff/:days', Buy as unknown as Screen],
+    ['/trial', Trial as unknown as Screen],
+    ['/trial/:tariff', Trial as unknown as Screen],
+    ['/trial/:tariff/:days', Trial as unknown as Screen],
     ['/gift/claim', GiftClaim as unknown as Screen],
     ['/gift', Gift as unknown as Screen],
     ['/gift/:tariff', Gift as unknown as Screen],

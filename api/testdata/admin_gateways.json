@@ -164,6 +164,72 @@
           "confirm": true
         }
       ]
+    },
+    {
+      "name": "fake",
+      "title": "Тестовая касса",
+      "enabled": true,
+      "configured": true,
+      "sort": 0,
+      "last_paid_at": null,
+      "pending": 0,
+      "settings": [
+        {
+          "key": "fake.enabled",
+          "kind": "bool",
+          "group": "pay.fake",
+          "desc": "Показывать ли кассу абонентам",
+          "default": "false",
+          "value": "true",
+          "changed": true,
+          "secret": false,
+          "confirm": true
+        },
+        {
+          "key": "fake.title",
+          "kind": "string",
+          "group": "pay.fake",
+          "desc": "Название кассы для абонента",
+          "default": "Тестовая касса",
+          "value": "Тестовая касса",
+          "changed": false,
+          "secret": false,
+          "confirm": false
+        },
+        {
+          "key": "fake.sort",
+          "kind": "int",
+          "group": "pay.fake",
+          "desc": "Порядок в списке касс, меньше значит выше",
+          "default": "0",
+          "value": "0",
+          "changed": false,
+          "secret": false,
+          "confirm": false
+        },
+        {
+          "key": "fake.min",
+          "kind": "money",
+          "group": "pay.fake",
+          "desc": "Минимальная сумма пополнения, копейки, 0 без предела",
+          "default": "0",
+          "value": "0",
+          "changed": false,
+          "secret": false,
+          "confirm": true
+        },
+        {
+          "key": "fake.max",
+          "kind": "money",
+          "group": "pay.fake",
+          "desc": "Максимальная сумма пополнения, копейки, 0 без предела",
+          "default": "0",
+          "value": "0",
+          "changed": false,
+          "secret": false,
+          "confirm": true
+        }
+      ]
     }
   ]
 }

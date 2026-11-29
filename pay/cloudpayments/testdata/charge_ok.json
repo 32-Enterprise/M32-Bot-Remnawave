@@ -1,0 +1,1 @@
+{"Model":{"TransactionId":1520005678,"Amount":{{AMOUNT}},"Currency":"RUB","InvoiceId":"{{ID}}","AccountId":"1001","Status":"Completed","StatusCode":3,"ReasonCode":0,"Reason":"Approved","TestMode":false},"Success":true,"Message":null}

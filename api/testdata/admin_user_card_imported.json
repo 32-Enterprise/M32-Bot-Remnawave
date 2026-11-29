@@ -40,5 +40,6 @@
   "payments": [],
   "audit": [],
   "devices": [],
-  "devices_ok": true
+  "devices_ok": true,
+  "consents": []
 }

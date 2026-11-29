@@ -41,6 +41,12 @@ func (c *Core) ExpireDue(ctx context.Context) (int, error) {
 					return err
 				}
 			}
+			// Платный пробный кончился: автоплатёж уже сработал бы раньше, дальше тариф после него с баланса.
+			if started, err := c.startAfterTrial(tx, s, now); err != nil {
+				return err
+			} else if started {
+				continue
+			}
 			if !afterGrace {
 				if inGrace, err := c.enterGrace(tx, s, now); err != nil {
 					return err

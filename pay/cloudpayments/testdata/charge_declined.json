@@ -1,0 +1,1 @@
+{"Model":{"TransactionId":1520005679,"Amount":{{AMOUNT}},"Currency":"RUB","InvoiceId":"{{ID}}","AccountId":"1001","Status":"Declined","StatusCode":5,"ReasonCode":5051,"Reason":"InsufficientFunds","TestMode":false},"Success":false,"Message":null}

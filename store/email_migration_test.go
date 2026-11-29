@@ -131,8 +131,8 @@ func TestEmailMigrationFailsLoudlyOnDifferentDefinition(t *testing.T) {
 		t.Fatalf("ждали понятную ошибку про 011, получили %v", err)
 	}
 	var v int
-	if err := raw.QueryRow("PRAGMA user_version").Scan(&v); err != nil || v != 9 {
-		t.Fatalf("версия после отката %d (%v), ждали 9", v, err)
+	if err := raw.QueryRow("PRAGMA user_version").Scan(&v); err != nil || v != 10 {
+		t.Fatalf("версия после отката %d (%v), ждали 10", v, err)
 	}
 	var n int
 	if err := raw.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE name = 'email_codes'").Scan(&n); err != nil || n != 0 {

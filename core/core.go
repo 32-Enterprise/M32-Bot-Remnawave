@@ -28,6 +28,7 @@ type Store interface {
 	RetentionStore
 	// EmailCode читает код из письма с читающего соединения: письмо собирается вне транзакции.
 	EmailCode(ctx context.Context, id int64) (EmailCode, error)
+	RecurringStore
 	// Tx выполняет fn в одной транзакции: либо всё, либо ничего.
 	Tx(ctx context.Context, fn func(Tx) error) error
 	User(ctx context.Context, id int64) (User, error)
@@ -70,6 +71,7 @@ type Tx interface {
 	RetentionTx
 	EmailTx
 	LinkTx
+	RecurringTx
 	User(id int64) (User, error)
 	UserByTg(tgID int64) (User, error)
 	// UserByEmail находит абонента по почте (нижний регистр). Нет такого: ErrNotFound.
@@ -223,6 +225,8 @@ type Deps struct {
 	// Secrets это фильтр секретов журнала. Ядро добавляет в него новые ключи после их смены
 	// и пропускает через него тексты ошибок, которые пишет в базу. Может быть nil.
 	Secrets SecretFilter
+	// Methods шифрует способы оплаты автоплатежа. nil: автоплатёж выключен.
+	Methods MethodSealer
 	Log     *slog.Logger
 }
 
@@ -256,6 +260,7 @@ type Core struct {
 	kick     chan struct{}
 	secrets  pending
 	filter   SecretFilter
+	methods  MethodSealer
 	actions  map[string]action
 }
 
@@ -277,7 +282,7 @@ func New(d Deps) *Core {
 	c := &Core{
 		mailer: d.Mailer, store: d.Store, clock: d.Clock, cfg: d.Config, panel: d.Panel,
 		notifier: d.Notifier, gateways: d.Gateways, telegram: d.Telegram, channels: d.Channels, owner: d.OwnerID, log: d.Log,
-		kick: make(chan struct{}, 1), actions: map[string]action{}, filter: d.Secrets,
+		kick: make(chan struct{}, 1), actions: map[string]action{}, filter: d.Secrets, methods: d.Methods,
 		sender: d.Sender, texts: d.Texts,
 	}
 	c.giftKey = d.GiftKey
