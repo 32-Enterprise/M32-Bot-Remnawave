@@ -1,0 +1,26 @@
+name: Ошибка
+description: Что-то работает не так, как описано
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Что случилось
+      description: Что делали, что ожидали, что получили. Без токенов, паролей и ключей касс.
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes:
+      label: Версия
+      description: Вывод `worker version`
+    validations: {required: true}
+  - type: input
+    id: panel
+    attributes:
+      label: Версия Remnawave
+  - type: textarea
+    id: log
+    attributes:
+      label: Журнал
+      description: Строки из `journalctl -u worker` вокруг ошибки, секреты в журнал не попадают, но проверьте.
+      render: text

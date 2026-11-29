@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Сообщить об уязвимости
+    url: https://github.com/32-Enterprise/Worker/security/advisories/new
+    about: Приватно, без публичной заявки. Порядок в SECURITY.md.
+  - name: Вопрос или идея
+    url: https://t.me/+ZUQKZrLu4F83NTYy
+    about: Сообщество M32 в Telegram.
