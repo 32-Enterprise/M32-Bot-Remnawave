@@ -41,25 +41,25 @@ func filterSQL(filter string, now time.Time) (string, []any) {
 
 func scanUserRow(r scanner) (core.UserRow, error) {
 	var row core.UserRow
-	var referrer, banned, unreachable, subID, expires, legalAt sql.NullInt64
+	var x userExtra
+	var subID, expires sql.NullInt64
 	var status sql.NullString
 	var trial sql.NullBool
 	var created int64
 	u := &row.User
-	if err := r.Scan(&u.ID, &u.TgID, &u.Username, &u.Lang, &referrer, &u.RefCode, &u.Balance, &u.TrialUsed, &banned, &created,
-		&unreachable, &u.ScreenMsgID, &u.LegalVersion, &legalAt, &subID, &status, &trial, &expires); err != nil {
+	if err := r.Scan(&u.ID, &x.tg, &u.Username, &u.Lang, &x.referrer, &u.RefCode, &u.Balance, &u.TrialUsed, &x.banned, &created,
+		&x.unreachable, &u.ScreenMsgID, &u.LegalVersion, &x.legalAt, &x.email, &x.emailAt, &u.MailOff, &u.NotifyMail,
+		&subID, &status, &trial, &expires); err != nil {
 		return row, err
 	}
-	u.LegalAt = unix(legalAt)
-	u.ReferrerID = referrer.Int64
-	u.BannedAt, u.UnreachableAt, u.CreatedAt = unix(banned), unix(unreachable), time.Unix(created, 0).UTC()
+	x.fill(u, created)
 	row.HasSub = subID.Valid
 	row.SubStatus, row.Trial, row.ExpiresAt = core.SubStatus(status.String), trial.Bool, unix(expires)
 	return row, nil
 }
 
 const userRowCols = `u.id, u.tg_id, u.username, u.lang, u.referrer_id, u.ref_code, u.balance, u.trial_used, u.banned_at, u.created_at,
-	u.unreachable_at, u.screen_msg_id, u.legal_version, u.legal_at, s.id, s.status, s.trial, s.expires_at`
+	u.unreachable_at, u.screen_msg_id, u.legal_version, u.legal_at, u.email, u.email_verified_at, u.mail_off, u.notify_mail, s.id, s.status, s.trial, s.expires_at`
 
 func (s *CoreStore) FindUsers(ctx context.Context, q core.UserQuery, now time.Time, limit int) ([]core.UserRow, error) {
 	where, args := []string{"1 = 1"}, []any{}

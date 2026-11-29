@@ -83,7 +83,8 @@ func (t *coreTx) FinishBroadcast(id int64, at time.Time) (bool, error) {
 
 // segmentWhere это получатели сегмента: без забаненных и недоступных плюс условие сегмента.
 func segmentWhere(segment string, now time.Time) (string, []any) {
-	where := "u.banned_at IS NULL AND u.unreachable_at IS NULL"
+	// Рассылка идёт сообщениями бота: абонент без Telegram её не получает.
+	where := "u.tg_id IS NOT NULL AND u.banned_at IS NULL AND u.unreachable_at IS NULL"
 	if segment == core.SegAll {
 		return where, nil
 	}

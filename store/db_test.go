@@ -195,3 +195,14 @@ func TestDBFilesPrivate(t *testing.T) {
 		}
 	}
 }
+
+// rawDBAt как rawDB, но по заданному пути: базу потом открывает Open.
+func rawDBAt(t *testing.T, path string) *sql.DB {
+	t.Helper()
+	w, err := sql.Open("sqlite", dsn(path, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.SetMaxOpenConns(1)
+	return w
+}

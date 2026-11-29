@@ -179,7 +179,16 @@ func (t *tx) User(id int64) (core.User, error) {
 
 func (t *tx) UserByTg(tgID int64) (core.User, error) {
 	for _, u := range t.st.users {
-		if u.TgID == tgID {
+		if tgID != 0 && u.TgID == tgID {
+			return u, nil
+		}
+	}
+	return core.User{}, core.ErrNotFound
+}
+
+func (t *tx) UserByEmail(email string) (core.User, error) {
+	for _, u := range t.st.users {
+		if email != "" && u.Email == email {
 			return u, nil
 		}
 	}
@@ -188,6 +197,9 @@ func (t *tx) UserByTg(tgID int64) (core.User, error) {
 
 func (t *tx) CreateUser(u core.User) (int64, error) {
 	if _, err := t.UserByTg(u.TgID); err == nil {
+		return 0, core.ErrDuplicate
+	}
+	if _, err := t.UserByEmail(u.Email); err == nil {
 		return 0, core.ErrDuplicate
 	}
 	if _, err := t.UserByRef(u.RefCode); err == nil || u.RefCode == "" {

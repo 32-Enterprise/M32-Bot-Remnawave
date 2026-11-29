@@ -47,7 +47,7 @@ func (s *CoreStore) Payments(ctx context.Context, f core.PaymentFilter, limit in
 		add("p.created_at < ?", f.To.Unix())
 	}
 	rows, err := s.db.R.QueryContext(ctx,
-		"SELECT p.id, p.user_id, p.gateway, p.amount, p.ext_amount, p.ext_currency, p.recurring, p.status, p.external_id, p.created_at, p.paid_at, p.refunded_at, u.username, u.tg_id "+
+		"SELECT p.id, p.user_id, p.gateway, p.amount, p.ext_amount, p.ext_currency, p.recurring, p.status, p.external_id, p.created_at, p.paid_at, p.refunded_at, u.username, COALESCE(u.tg_id, 0) "+
 			"FROM payments p JOIN users u ON u.id = p.user_id WHERE "+strings.Join(where, " AND ")+" ORDER BY p.id DESC LIMIT ?",
 		append(args, limit)...)
 	if err != nil {

@@ -78,7 +78,7 @@ type coreTx struct {
 	q   querier
 }
 
-const userCols = `id, tg_id, username, lang, referrer_id, ref_code, balance, trial_used, banned_at, created_at, unreachable_at, screen_msg_id, legal_version, legal_at`
+const userCols = `id, tg_id, username, lang, referrer_id, ref_code, balance, trial_used, banned_at, created_at, unreachable_at, screen_msg_id, legal_version, legal_at, email, email_verified_at, mail_off, notify_mail`
 
 func (t *coreTx) User(id int64) (core.User, error) {
 	return scanUser(t.q.QueryRowContext(t.ctx, "SELECT "+userCols+" FROM users WHERE id = ?", id))
@@ -88,40 +88,54 @@ func (t *coreTx) UserByTg(tgID int64) (core.User, error) {
 	return scanUser(t.q.QueryRowContext(t.ctx, "SELECT "+userCols+" FROM users WHERE tg_id = ?", tgID))
 }
 
+// UserByEmail находит абонента по почте (нижний регистр). Пустая почта никого не находит.
+func (t *coreTx) UserByEmail(email string) (core.User, error) {
+	if email == "" {
+		return core.User{}, core.ErrNotFound
+	}
+	return scanUser(t.q.QueryRowContext(t.ctx, "SELECT "+userCols+" FROM users WHERE email = ?", email))
+}
+
 func (t *coreTx) UserByRef(code string) (core.User, error) {
 	return scanUser(t.q.QueryRowContext(t.ctx, "SELECT "+userCols+" FROM users WHERE ref_code = ? AND ref_code <> ''", code))
 }
 
+// userExtra это колонки абонента, которые в базе допускают NULL или лежат отдельно от остальных.
+type userExtra struct {
+	tg, referrer, banned, unreachable, legalAt, emailAt sql.NullInt64
+	email                                               sql.NullString
+}
+
+// fill переносит прочитанное в абонента.
+func (x userExtra) fill(u *core.User, created int64) {
+	u.TgID = x.tg.Int64
+	u.ReferrerID = x.referrer.Int64
+	u.BannedAt, u.UnreachableAt, u.LegalAt, u.EmailVerifiedAt = unix(x.banned), unix(x.unreachable), unix(x.legalAt), unix(x.emailAt)
+	u.Email = x.email.String
+	u.CreatedAt = time.Unix(created, 0).UTC()
+}
+
 func scanUser(row *sql.Row) (core.User, error) {
 	var u core.User
-	var referrer, banned, unreachable, legalAt sql.NullInt64
+	var x userExtra
 	var created int64
-	err := row.Scan(&u.ID, &u.TgID, &u.Username, &u.Lang, &referrer, &u.RefCode, &u.Balance, &u.TrialUsed, &banned, &created,
-		&unreachable, &u.ScreenMsgID, &u.LegalVersion, &legalAt)
+	err := row.Scan(&u.ID, &x.tg, &u.Username, &u.Lang, &x.referrer, &u.RefCode, &u.Balance, &u.TrialUsed, &x.banned, &created,
+		&x.unreachable, &u.ScreenMsgID, &u.LegalVersion, &x.legalAt, &x.email, &x.emailAt, &u.MailOff, &u.NotifyMail)
 	if errors.Is(err, sql.ErrNoRows) {
 		return u, core.ErrNotFound
 	}
 	if err != nil {
 		return u, err
 	}
-	u.ReferrerID = referrer.Int64
-	if banned.Valid {
-		u.BannedAt = time.Unix(banned.Int64, 0).UTC()
-	}
-	if unreachable.Valid {
-		u.UnreachableAt = time.Unix(unreachable.Int64, 0).UTC()
-	}
-	if legalAt.Valid {
-		u.LegalAt = time.Unix(legalAt.Int64, 0).UTC()
-	}
-	u.CreatedAt = time.Unix(created, 0).UTC()
+	x.fill(&u, created)
 	return u, nil
 }
 
 func (t *coreTx) CreateUser(u core.User) (int64, error) {
 	res, err := t.q.ExecContext(t.ctx,
-		`INSERT INTO users (tg_id, username, lang, referrer_id, ref_code, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		u.TgID, u.Username, u.Lang, nullID(u.ReferrerID), u.RefCode, u.CreatedAt.Unix())
+		`INSERT INTO users (tg_id, username, lang, referrer_id, ref_code, created_at, email, email_verified_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		nullID(u.TgID), u.Username, u.Lang, nullID(u.ReferrerID), u.RefCode, u.CreatedAt.Unix(), nullStr(u.Email), nullTime(u.EmailVerifiedAt))
 	if err != nil {
 		return 0, mapErr(err)
 	}
@@ -153,6 +167,14 @@ func (t *coreTx) AddLedger(e core.LedgerEntry) (int64, error) {
 		return 0, core.ErrNotFound
 	}
 	return id, nil
+}
+
+// nullStr превращает пустую строку в NULL.
+func nullStr(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
 }
 
 // nullID превращает 0 в NULL: так в базе видно, что ссылки нет.

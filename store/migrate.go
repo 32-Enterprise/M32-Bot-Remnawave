@@ -70,6 +70,10 @@ func migrate(db *sql.DB, fsys fs.FS) error {
 	return nil
 }
 
+// schemaEditMark в файле миграции говорит, что она правит sqlite_master напрямую (снять NOT NULL с колонки).
+// SQLite разрешает это при writable_schema, если после правки поднять schema_version, а данные остаются прежними.
+const schemaEditMark = "-- worker:edit-schema"
+
 func applyMigration(db *sql.DB, num int, body string) error {
 	tx, err := db.Begin()
 	if err != nil {
@@ -77,14 +81,38 @@ func applyMigration(db *sql.DB, num int, body string) error {
 	}
 	defer tx.Rollback()
 
+	edit := strings.Contains(body, schemaEditMark)
+	if edit {
+		if _, err := tx.Exec("PRAGMA writable_schema = ON"); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.Exec(body); err != nil {
 		return err
+	}
+	if edit {
+		if err := bumpSchemaVersion(tx); err != nil {
+			return err
+		}
 	}
 	// PRAGMA не принимает параметры, поэтому число подставляем само. Это наше число, не ввод пользователя.
 	if _, err := tx.Exec("PRAGMA user_version = " + strconv.Itoa(num)); err != nil {
 		return err
 	}
 	return tx.Commit()
+}
+
+// bumpSchemaVersion поднимает счётчик схемы, чтобы все соединения перечитали правку, и выключает writable_schema.
+func bumpSchemaVersion(tx *sql.Tx) error {
+	var v int
+	if err := tx.QueryRow("PRAGMA schema_version").Scan(&v); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("PRAGMA schema_version = " + strconv.Itoa(v+1)); err != nil {
+		return err
+	}
+	_, err := tx.Exec("PRAGMA writable_schema = OFF")
+	return err
 }
 
 type migrationFile struct {

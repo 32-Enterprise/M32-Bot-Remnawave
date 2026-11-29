@@ -67,7 +67,10 @@ type Tx interface {
 	RetentionTx
 	User(id int64) (User, error)
 	UserByTg(tgID int64) (User, error)
-	// CreateUser создаёт абонента. Повтор Telegram ID или реферального кода даёт ErrDuplicate.
+	// UserByEmail находит абонента по почте (нижний регистр). Нет такого: ErrNotFound.
+	UserByEmail(email string) (User, error)
+	// CreateUser создаёт абонента. Повтор Telegram ID, почты или реферального кода даёт ErrDuplicate.
+	// TgID 0 значит абонента без Telegram, пустая Email значит абонента без почты.
 	CreateUser(u User) (int64, error)
 	UserByRef(code string) (User, error)
 	// AddLedger пишет строку истории и меняет кэш баланса. Повтор пары (RefType, RefID) даёт ErrDuplicate,

@@ -4,7 +4,8 @@ import "time"
 
 // User это абонент бота.
 type User struct {
-	ID         int64
+	ID int64
+	// TgID это Telegram ID; 0, если у абонента нет Telegram (аккаунт по почте).
 	TgID       int64
 	Username   string
 	Lang       string
@@ -20,6 +21,13 @@ type User struct {
 	// LegalVersion это версия оферты и политики, с которой абонент согласился; пусто, если согласия нет.
 	LegalVersion string
 	LegalAt      time.Time // когда согласился
+	// Email это подтверждённый адрес почты в нижнем регистре; пусто, если почты нет.
+	Email           string
+	EmailVerifiedAt time.Time
+	// MailOff это отписка от писем кроме служебных (код входа, чек): напоминания и новости на почту не идут.
+	MailOff bool
+	// NotifyMail это выбор абонента с Telegram получать уведомления ещё и на почту.
+	NotifyMail bool
 }
 
 // Tariff это тариф: лимиты и группы серверов в панели.

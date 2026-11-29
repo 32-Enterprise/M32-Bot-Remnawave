@@ -137,3 +137,68 @@ func TestLedgerOrderAndFields(t *testing.T) {
 		t.Fatalf("история прочитана не так: %+v", hist)
 	}
 }
+
+func TestUserWithoutTelegramAndEmail(t *testing.T) {
+	s, _ := newCoreStore(t)
+	ctx := context.Background()
+	var id int64
+	err := s.Tx(ctx, func(tx core.Tx) error {
+		var err error
+		id, err = tx.CreateUser(core.User{Email: "a@example.com", EmailVerifiedAt: tNow, Lang: "ru", RefCode: "e1", CreatedAt: tNow})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := s.User(ctx, id)
+	if err != nil || u.TgID != 0 || u.Email != "a@example.com" || !u.EmailVerifiedAt.Equal(tNow) {
+		t.Fatalf("почтовый абонент прочитан не так: %+v (%v)", u, err)
+	}
+	if _, err := s.UserByTg(ctx, 0); !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("Telegram ID 0 нашёл абонента: %v", err)
+	}
+	// Второй абонент без Telegram и без почты не мешает первому.
+	err = s.Tx(ctx, func(tx core.Tx) error {
+		_, err := tx.CreateUser(core.User{Lang: "ru", RefCode: "e2", CreatedAt: tNow})
+		return err
+	})
+	if err != nil {
+		t.Fatalf("второй абонент без Telegram: %v", err)
+	}
+	err = s.Tx(ctx, func(tx core.Tx) error {
+		_, err := tx.CreateUser(core.User{Email: "a@example.com", RefCode: "e3", CreatedAt: tNow})
+		return err
+	})
+	if !errors.Is(err, core.ErrDuplicate) {
+		t.Fatalf("повтор почты: ждали ErrDuplicate, получили %v", err)
+	}
+	err = s.Tx(ctx, func(tx core.Tx) error {
+		got, err := tx.UserByEmail("a@example.com")
+		if err != nil || got.ID != id {
+			t.Errorf("по почте: %+v (%v)", got, err)
+		}
+		if _, err := tx.UserByEmail(""); !errors.Is(err, core.ErrNotFound) {
+			t.Errorf("пустая почта нашла абонента: %v", err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestBroadcastSkipsUsersWithoutTelegram(t *testing.T) {
+	s, _ := newCoreStore(t)
+	ctx := context.Background()
+	err := s.Tx(ctx, func(tx core.Tx) error {
+		_, err := tx.CreateUser(core.User{Email: "b@example.com", Lang: "ru", RefCode: "e1", CreatedAt: tNow})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := s.SegmentCount(ctx, core.SegAll, tNow)
+	if err != nil || n != 1 {
+		t.Fatalf("в рассылке %d получателей, ждали 1 (%v)", n, err)
+	}
+}
