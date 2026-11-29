@@ -55,6 +55,17 @@ func migrate(db *sql.DB, fsys fs.FS) error {
 		return fmt.Errorf("%w: версия схемы базы %d, эта сборка знает до %d", ErrSchemaNewer, current, files[n-1].num)
 	}
 
+	applied, err := appliedMigrations(db, current)
+	if err != nil {
+		return err
+	}
+	// Файл с номером меньше версии базы, который не применялся, значит, что база пошла дальше мимо него (например,
+	// миграцию с этим номером добавили в код позже). Молча пропускать его нельзя: схема окажется неполной.
+	for _, f := range files {
+		if f.num <= current && !applied[f.num] {
+			return fmt.Errorf("%w: миграция %s не применена, а база уже на версии %d; восстановите базу из бэкапа до обновления или обратитесь к разработчикам", ErrMigrationGap, f.path, current)
+		}
+	}
 	for _, f := range files {
 		if f.num <= current {
 			continue
@@ -70,8 +81,45 @@ func migrate(db *sql.DB, fsys fs.FS) error {
 	return nil
 }
 
+// ErrMigrationGap значит, что в базе пропущена миграция: версия схемы выше её номера, а применена она не была.
+var ErrMigrationGap = errors.New("в базе пропущена миграция")
+
+// appliedMigrations читает, какие миграции применены. Таблицу ведёт сам migrate. У базы, созданной до неё, применёнными
+// считаются все номера до текущей версии: прошлое проверить нельзя, дальше пропуск не пройдёт молча.
+func appliedMigrations(db *sql.DB, current int) (map[int]bool, error) {
+	var exists int
+	if err := db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'").Scan(&exists); err != nil {
+		return nil, err
+	}
+	if exists == 0 {
+		if _, err := db.Exec("CREATE TABLE schema_migrations (num INTEGER PRIMARY KEY) STRICT"); err != nil {
+			return nil, err
+		}
+		for n := 1; n <= current; n++ {
+			if _, err := db.Exec("INSERT INTO schema_migrations (num) VALUES (?)", n); err != nil {
+				return nil, err
+			}
+		}
+	}
+	rows, err := db.Query("SELECT num FROM schema_migrations")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int]bool{}
+	for rows.Next() {
+		var n int
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		out[n] = true
+	}
+	return out, rows.Err()
+}
+
 // schemaEditMark в файле миграции говорит, что она правит sqlite_master напрямую (снять NOT NULL с колонки).
 // SQLite разрешает это при writable_schema, если после правки поднять schema_version, а данные остаются прежними.
+// Метка ищется только в первой строке файла: упоминание в комментарии ниже или в тексте запроса её не включает.
 const schemaEditMark = "-- worker:edit-schema"
 
 func applyMigration(db *sql.DB, num int, body string) error {
@@ -81,7 +129,8 @@ func applyMigration(db *sql.DB, num int, body string) error {
 	}
 	defer tx.Rollback()
 
-	edit := strings.Contains(body, schemaEditMark)
+	first, _, _ := strings.Cut(body, "\n")
+	edit := strings.TrimSpace(first) == schemaEditMark
 	if edit {
 		if _, err := tx.Exec("PRAGMA writable_schema = ON"); err != nil {
 			return err
@@ -94,12 +143,54 @@ func applyMigration(db *sql.DB, num int, body string) error {
 		if err := bumpSchemaVersion(tx); err != nil {
 			return err
 		}
+		if err := verifySchemaEdit(tx); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec("INSERT INTO schema_migrations (num) VALUES (?)", num); err != nil {
+		return err
 	}
 	// PRAGMA не принимает параметры, поэтому число подставляем само. Это наше число, не ввод пользователя.
 	if _, err := tx.Exec("PRAGMA user_version = " + strconv.Itoa(num)); err != nil {
 		return err
 	}
 	return tx.Commit()
+}
+
+// verifySchemaEdit проверяет итог правки схемы в той же транзакции: tg_id в users допускает NULL (замена текста
+// определения нашла то, что искала, а не промолчала) и база целая. Иначе ошибка и откат миграции.
+func verifySchemaEdit(tx *sql.Tx) error {
+	rows, err := tx.Query("PRAGMA table_info(users)")
+	if err != nil {
+		return err
+	}
+	found, notNull := false, true
+	for rows.Next() {
+		var cid, nn, pk int
+		var name, typ string
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &typ, &nn, &dflt, &pk); err != nil {
+			rows.Close()
+			return err
+		}
+		if name == "tg_id" {
+			found, notNull = true, nn != 0
+		}
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if !found || notNull {
+		return errors.New("правка схемы не сняла NOT NULL с users.tg_id: определение таблицы users отличается от ожидаемого, миграция отменена")
+	}
+	var res string
+	if err := tx.QueryRow("PRAGMA integrity_check").Scan(&res); err != nil {
+		return err
+	}
+	if res != "ok" {
+		return fmt.Errorf("после правки схемы проверка целостности: %s", res)
+	}
+	return nil
 }
 
 // bumpSchemaVersion поднимает счётчик схемы, чтобы все соединения перечитали правку, и выключает writable_schema.

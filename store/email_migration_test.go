@@ -1,8 +1,10 @@
 package store
 
 import (
+	"errors"
 	"io/fs"
 	"path/filepath"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
@@ -113,5 +115,68 @@ func TestEmailUniqueAmongNonEmpty(t *testing.T) {
 	}
 	if err := ins("d", "x@example.com"); err == nil {
 		t.Fatal("повтор почты прошёл")
+	}
+}
+
+// Другие пробелы в определении users: правка не находит текст, миграция падает понятной ошибкой и откатывается.
+func TestEmailMigrationFailsLoudlyOnDifferentDefinition(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "odd.db")
+	raw := rawDBAt(t, path)
+	defer raw.Close()
+	fsys := subsetFS(t, 11).(fstest.MapFS)
+	init := fsys["migrations/001_init.sql"]
+	init.Data = []byte(strings.Replace(string(init.Data), "tg_id       INTEGER NOT NULL UNIQUE", "tg_id INTEGER NOT NULL UNIQUE", 1))
+	err := migrate(raw, fsys)
+	if err == nil || !strings.Contains(err.Error(), "NOT NULL") || !strings.Contains(err.Error(), "011_email.sql") {
+		t.Fatalf("ждали понятную ошибку про 011, получили %v", err)
+	}
+	var v int
+	if err := raw.QueryRow("PRAGMA user_version").Scan(&v); err != nil || v != 9 {
+		t.Fatalf("версия после отката %d (%v), ждали 9", v, err)
+	}
+	var n int
+	if err := raw.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE name = 'email_codes'").Scan(&n); err != nil || n != 0 {
+		t.Fatalf("таблицы миграции остались после отката (%v)", err)
+	}
+}
+
+// Метка правки схемы действует только в первой строке: в комментарии ниже она ничего не включает.
+func TestSchemaEditMarkOnlyOnFirstLine(t *testing.T) {
+	raw := rawDBAt(t, filepath.Join(t.TempDir(), "mark.db"))
+	defer raw.Close()
+	fsys := fstest.MapFS{"migrations/001_a.sql": {Data: []byte("-- обычная миграция\n-- worker:edit-schema\nCREATE TABLE t (id INTEGER) STRICT;\n")}}
+	if err := migrate(raw, fsys); err != nil {
+		t.Fatal(err)
+	}
+	var w int
+	if err := raw.QueryRow("PRAGMA writable_schema").Scan(&w); err != nil || w != 0 {
+		t.Fatalf("writable_schema включён меткой не в первой строке: %d (%v)", w, err)
+	}
+}
+
+// Пропуск: база ушла на версию 11 мимо миграции 10, потом файл 10 появился в коде. Старт останавливается понятной ошибкой.
+func TestMigrationGapIsAnError(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "gap.db")
+	raw := rawDBAt(t, path)
+	defer raw.Close()
+	withGap := fstest.MapFS{}
+	all := subsetFS(t, 11).(fstest.MapFS)
+	for p, f := range all {
+		if !strings.Contains(p, "010_") {
+			withGap[p] = f
+		}
+	}
+	if err := migrate(raw, withGap); err != nil {
+		t.Fatal(err)
+	}
+	full := subsetFS(t, 11).(fstest.MapFS)
+	full["migrations/010_recurring.sql"] = &fstest.MapFile{Data: []byte("CREATE TABLE recurring_probe (id INTEGER) STRICT;\n")}
+	err := migrate(raw, full)
+	if !errors.Is(err, ErrMigrationGap) || !strings.Contains(err.Error(), "010_recurring.sql") {
+		t.Fatalf("ждали ErrMigrationGap про 010, получили %v", err)
+	}
+	// Без пропуска повторный запуск ничего не меняет.
+	if err := migrate(raw, withGap); err != nil {
+		t.Fatalf("повторный запуск: %v", err)
 	}
 }

@@ -1,3 +1,4 @@
+-- worker:edit-schema
 -- Абонент без Telegram: почта, коды входа, связывание аккаунтов. Только добавляет, на таблицы других изменений не ссылается.
 
 -- Почта абонента: нижний регистр, одна на аккаунт. NULL значит, что почты нет.
@@ -49,5 +50,4 @@ CREATE INDEX account_links_user ON account_links (user_id, id);
 -- tg_id допускает NULL. Уникальность остаётся: в SQLite два NULL друг другу не равны, поэтому
 -- уникальный индекс держит единственность только среди непустых. Правка схемы по рецепту из документации SQLite (без пересоздания
 -- таблицы и без отключения проверки ссылок). Строку правит migrate.go: после неё он поднимает schema_version.
--- worker:edit-schema
 UPDATE sqlite_master SET sql = replace(sql, 'tg_id       INTEGER NOT NULL UNIQUE', 'tg_id       INTEGER UNIQUE') WHERE type = 'table' AND name = 'users';
