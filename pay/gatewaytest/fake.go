@@ -35,6 +35,8 @@ type fakeHook struct {
 	Amount    int64  `json:"amount"`
 	Status    string `json:"status"`
 	Method    string `json:"method,omitempty"`
+	// Subscription это номер подписки кассы в уведомлении о списании.
+	Subscription string `json:"subscription,omitempty"`
 }
 
 func (f *Fake) Name() string     { return "fake" }
@@ -64,7 +66,7 @@ func (f *Fake) Verify(r *http.Request) (core.GatewayEvent, error) {
 	if err := json.Unmarshal(body, &h); err != nil {
 		return core.GatewayEvent{}, err
 	}
-	ev := core.GatewayEvent{PaymentID: h.PaymentID, ExternalID: h.ID, ExtAmount: h.Amount, Status: core.PayPending, Method: h.Method}
+	ev := core.GatewayEvent{PaymentID: h.PaymentID, ExternalID: h.ID, ExtAmount: h.Amount, Status: core.PayPending, Method: h.Method, Subscription: h.Subscription}
 	if h.Status == "paid" {
 		ev.Status = core.PayPaid
 	}

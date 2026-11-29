@@ -26,6 +26,8 @@ type GatewayEvent struct {
 	Status     PayStatus
 	// Method это ссылка кассы на способ оплаты, который платёж сохранил для автоплатежа. Пусто, если не сохранён.
 	Method string
+	// Subscription это номер подписки в кассе, если уведомление о списании идёт от подписки, которую ведёт касса.
+	Subscription string
 }
 
 // Gateway это касса глазами ядра. Каждая касса лежит своим файлом в пакете pay.
@@ -134,11 +136,15 @@ func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, 
 	}
 	create := g.Create
 	if offer != nil {
-		r, ok := g.(Recurrer)
-		if !ok {
+		switch r := g.(type) {
+		case Recurrer:
+			create = r.CreateSaving
+		case Subscriber:
+			days := offer.Days
+			create = func(ctx context.Context, p Payment) (Invoice, error) { return r.CreateSubscription(ctx, p, days) }
+		default:
 			return Payment{}, Invoice{}, ErrNotRecurring
 		}
-		create = r.CreateSaving
 	}
 	min, max := c.cfg.Int(gateway+".min"), c.cfg.Int(gateway+".max")
 	if amount <= 0 || (min > 0 && amount < min) || (max > 0 && amount > max) {
@@ -183,6 +189,11 @@ func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, 
 // платёж переводится в «оплачен» условным обновлением, а строка истории денег уникальна для платежа.
 // Возврат или оспаривание оплаты (PayRefunded) отменяет зачисление.
 func (c *Core) Credit(ctx context.Context, gateway string, ev GatewayEvent) error {
+	if ev.Status == PayPaid && ev.Subscription != "" {
+		if handled, err := c.subscriptionCharge(ctx, gateway, ev); handled {
+			return err
+		}
+	}
 	switch ev.Status {
 	case PayPaid:
 	case PayRefunded:

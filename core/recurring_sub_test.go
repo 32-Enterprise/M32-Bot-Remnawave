@@ -1,0 +1,167 @@
+package core_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/bini69-oi/worker/core"
+	"github.com/bini69-oi/worker/pay/gatewaytest"
+)
+
+const subRef = "sub-ref-777"
+
+type subEnv struct {
+	*recEnv
+	sg *gatewaytest.FakeSubscriber
+}
+
+// newSubEnv это ядро с кассой, у которой автоплатёж ведёт сама касса.
+func newSubEnv(t *testing.T) *subEnv {
+	t.Helper()
+	e := newRecEnv(t)
+	sg := gatewaytest.NewFakeSubscriber("s")
+	e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner,
+		Gateways: []core.Gateway{sg}, Methods: e.cfg})
+	return &subEnv{recEnv: e, sg: sg}
+}
+
+// subscribe оформляет подписку кассы: оплата первого периода уведомлением с номером подписки и покупка тарифа.
+func (e *subEnv) subscribe(t *testing.T) {
+	t.Helper()
+	ctx := context.Background()
+	p, _, err := e.c.CreateSavingPayment(ctx, e.user.ID, "fake", price, "", e.req(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := e.st.Payment(p.ID)
+	if err := e.c.Credit(ctx, "fake", core.GatewayEvent{PaymentID: p.ID, ExternalID: saved.ExternalID, ExtAmount: price,
+		Status: core.PayPaid, Method: subRef, Subscription: subRef}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.Buy(ctx, e.user.ID, e.plan.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	e.process(t)
+}
+
+// renewal это уведомление кассы о списании очередного периода.
+func (e *subEnv) renewal(chargeID string, amount int64) error {
+	return e.c.Credit(context.Background(), "fake", core.GatewayEvent{ExternalID: chargeID, ExtAmount: amount,
+		Status: core.PayPaid, Method: subRef, Subscription: subRef})
+}
+
+func TestSubscriptionCreatedAndRenewed(t *testing.T) {
+	e := newSubEnv(t)
+	e.subscribe(t)
+	if got := e.sg.Created(); len(got) != 1 || got[0] != 30 {
+		t.Fatalf("подписка у кассы: %v", got)
+	}
+	cs := e.consent(t)
+	if !cs.Scheduled || cs.RefHash == "" || cs.RefHash == subRef {
+		t.Fatalf("согласие подписки кассы: %+v", cs)
+	}
+	e.beforeEnd(t, 40)
+	if n := e.charge(t); n != 0 {
+		t.Fatal("ядро само списывает по подписке, которую ведёт касса")
+	}
+	end := e.sub(t).ExpiresAt
+	e.clock.Add(end.Sub(e.clock.Now()))
+	if err := e.renewal("charge-2", price); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.sub(t).ExpiresAt; !got.Equal(end.Add(month)) {
+		t.Fatalf("срок после списания %v", got)
+	}
+	e.process(t)
+	if e.sent("notify.recurring_ok") != 1 || e.balance(t) != 0 {
+		t.Fatalf("уведомление %d, баланс %d", e.sent("notify.recurring_ok"), e.balance(t))
+	}
+	if err := e.renewal("charge-2", price); err != nil { // повтор уведомления
+		t.Fatal(err)
+	}
+	if got := e.sub(t).ExpiresAt; !got.Equal(end.Add(month)) {
+		t.Fatalf("повтор уведомления продлил второй раз: %v", got)
+	}
+}
+
+func TestSubscriptionWrongAmountAndUnknown(t *testing.T) {
+	e := newSubEnv(t)
+	e.subscribe(t)
+	end := e.sub(t).ExpiresAt
+	if err := e.renewal("charge-3", price-1); !errors.Is(err, core.ErrAmountMismatch) {
+		t.Fatalf("неверная сумма: %v", err)
+	}
+	if !e.sub(t).ExpiresAt.Equal(end) || e.balance(t) != 0 {
+		t.Fatal("списание на другую сумму зачислено")
+	}
+	err := e.c.Credit(context.Background(), "fake", core.GatewayEvent{ExternalID: "charge-4", ExtAmount: price,
+		Status: core.PayPaid, Subscription: "чужая-подписка"})
+	if !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("чужая подписка: %v", err)
+	}
+}
+
+// Цена выросла: подписка у кассы отменяется, абонента просят оформить заново.
+func TestSubscriptionCancelledOnPriceChange(t *testing.T) {
+	e := newSubEnv(t)
+	e.subscribe(t)
+	if _, err := e.c.SaveTariff(context.Background(), owner, core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: true,
+		Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}}); err != nil {
+		t.Fatal(err)
+	}
+	e.beforeEnd(t, 40)
+	e.charge(t)
+	if got := e.sg.Revoked(); len(got) != 1 || got[0] != subRef {
+		t.Fatalf("подписка у кассы не отменена: %v", got)
+	}
+	if e.sent("notify.recurring_resubscribe") != 1 {
+		t.Fatal("абонент не получил просьбу оформить заново")
+	}
+	if _, err := e.c.LiveConsent(context.Background(), e.user.ID); !errors.Is(err, core.ErrNoConsent) {
+		t.Fatal("согласие живо после отмены подписки")
+	}
+	// Списание, которое касса успела провести: деньги на балансе, подписка не продлена, админы знают.
+	end := e.sub(t).ExpiresAt
+	if err := e.renewal("charge-5", price); err != nil {
+		t.Fatal(err)
+	}
+	if !e.sub(t).ExpiresAt.Equal(end) || e.balance(t) != price {
+		t.Fatalf("после отмены: срок %v, баланс %d", e.sub(t).ExpiresAt, e.balance(t))
+	}
+}
+
+func TestSubscriptionRenewalFailsKeepsMoney(t *testing.T) {
+	e := newSubEnv(t)
+	e.subscribe(t)
+	if _, err := e.c.SaveTariff(context.Background(), owner, core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: false,
+		Periods: []core.Period{{Days: 30, Price: price}}, Squads: []string{"a", "b"}}); err != nil {
+		t.Fatal(err)
+	}
+	// Тариф скрыт, но у абонента он уже есть: продление идёт. Отключаем тариф полностью другим способом: бан.
+	if err := e.c.Ban(context.Background(), owner, e.user.ID, "тест"); err != nil {
+		t.Fatal(err)
+	}
+	end := e.sub(t).ExpiresAt
+	if got := e.sg.Revoked(); len(got) != 1 {
+		t.Fatalf("бан не отменил подписку у кассы: %v", got)
+	}
+	if err := e.renewal("charge-6", price); err != nil {
+		t.Fatal(err)
+	}
+	e.process(t)
+	if !e.sub(t).ExpiresAt.Equal(end) || e.balance(t) != price {
+		t.Fatalf("забаненному продлили: срок %v, баланс %d", e.sub(t).ExpiresAt, e.balance(t))
+	}
+}
+
+func TestSubscriptionDisableCancelsAtGateway(t *testing.T) {
+	e := newSubEnv(t)
+	e.subscribe(t)
+	if err := e.c.DisableRecurring(context.Background(), e.user.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.sg.Revoked(); len(got) != 1 || got[0] != subRef {
+		t.Fatalf("отмена у кассы: %v", got)
+	}
+}

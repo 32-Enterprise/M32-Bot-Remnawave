@@ -29,7 +29,9 @@ func (c *Core) CreateSavingPayment(ctx context.Context, userID int64, gateway st
 	if !req.Agree {
 		return Payment{}, Invoice{}, ErrConsentRequired
 	}
-	if _, ok := c.recurrer(gateway); !ok {
+	_, rec := c.recurrer(gateway)
+	_, sub := c.subscriber(gateway)
+	if !rec && !sub {
 		return Payment{}, Invoice{}, ErrNotRecurring
 	}
 	terms, price, err := c.consentTerms(ctx, userID, req.TariffID, req.Days)
@@ -148,8 +150,12 @@ func (c *Core) consentFromOffer(tx Tx, p Payment, ev GatewayEvent, now time.Time
 	} else if !errors.Is(err, ErrNotFound) {
 		return err
 	}
-	if _, err := tx.CreateConsent(Consent{UserID: p.UserID, Gateway: p.Gateway, MethodEnc: enc, TariffID: o.TariffID,
-		Days: o.Days, Amount: o.Amount, Terms: o.Terms, Status: ConsentActive, CreatedAt: now}); err != nil {
+	cs := Consent{UserID: p.UserID, Gateway: p.Gateway, MethodEnc: enc, TariffID: o.TariffID,
+		Days: o.Days, Amount: o.Amount, Terms: o.Terms, Status: ConsentActive, CreatedAt: now}
+	if _, ok := c.subscriber(p.Gateway); ok {
+		cs.Scheduled, cs.RefHash = true, refHash(p.Gateway, ev.Method)
+	}
+	if _, err := tx.CreateConsent(cs); err != nil {
 		return err
 	}
 	t, err := tx.Tariff(o.TariffID)

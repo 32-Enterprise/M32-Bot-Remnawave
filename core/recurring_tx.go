@@ -38,6 +38,10 @@ type Consent struct {
 	CreatedAt time.Time
 	PausedAt  time.Time
 	RevokedAt time.Time
+	// Scheduled значит, что подписку ведёт касса: она сама списывает раз в период, а мы принимаем её уведомления.
+	// RefHash это хэш номера подписки в кассе.
+	Scheduled bool
+	RefHash   string
 }
 
 // ConsentOffer это согласие, данное при создании платежа. Станет согласием, когда касса подтвердит оплату и вернёт способ.
@@ -92,6 +96,8 @@ type RecurringTx interface {
 	Consent(id int64) (Consent, error)
 	// LiveConsent отдаёт живое (не отозванное) согласие абонента. Нет: ErrNotFound.
 	LiveConsent(userID int64) (Consent, error)
+	// ConsentByRef находит согласие подписки кассы по хэшу номера подписки, в любом состоянии.
+	ConsentByRef(gateway, refHash string) (Consent, error)
 	SaveConsent(c Consent) error
 	// LiveConsents отдаёт все согласия в состоянии active или paused.
 	LiveConsents() ([]Consent, error)

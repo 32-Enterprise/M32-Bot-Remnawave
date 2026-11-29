@@ -182,3 +182,16 @@ func (t *tx) OldOffers(before time.Time) ([]core.ConsentOffer, error) {
 	slices.SortFunc(out, func(a, b core.ConsentOffer) int { return int(a.PaymentID - b.PaymentID) })
 	return out, nil
 }
+
+func (t *tx) ConsentByRef(gateway, refHash string) (core.Consent, error) {
+	var out core.Consent
+	for _, c := range t.st.rec.consents {
+		if refHash != "" && c.Gateway == gateway && c.RefHash == refHash && c.ID > out.ID {
+			out = c
+		}
+	}
+	if out.ID == 0 {
+		return out, core.ErrNotFound
+	}
+	return out, nil
+}

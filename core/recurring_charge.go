@@ -100,7 +100,12 @@ func (c *Core) review(tx Tx, cs Consent, now time.Time) (Subscription, bool, err
 // pause приостанавливает согласие и говорит об этом абоненту: уведомление несёт новые тариф и сумму,
 // на которые согласие можно подтвердить.
 func (c *Core) pause(tx Tx, cs Consent, why string, now time.Time) error {
-	cs.Status, cs.Why, cs.PausedAt = ConsentPaused, why, now
+	if cs.Scheduled {
+		// Подписку ведёт касса с прежней суммой: её отменяет revokeSweep, абонента просим оформить заново.
+		cs.Status, cs.RevokedAt, cs.Why = ConsentRevoked, now, why
+	} else {
+		cs.Status, cs.Why, cs.PausedAt = ConsentPaused, why, now
+	}
 	if err := tx.SaveConsent(cs); err != nil {
 		return err
 	}
@@ -110,7 +115,11 @@ func (c *Core) pause(tx Tx, cs Consent, why string, now time.Time) error {
 	} else if t, err := tx.Tariff(cs.TariffID); err == nil {
 		name = t.Name
 	}
-	return enqueueNotify(tx, NotifyTask{UserID: cs.UserID, Key: "notify.recurring_paused_" + why,
+	key := "notify.recurring_paused_" + why
+	if cs.Scheduled {
+		key = "notify.recurring_resubscribe"
+	}
+	return enqueueNotify(tx, NotifyTask{UserID: cs.UserID, Key: key,
 		Vars: map[string]string{"tariff": name, "amount": itoa(amount)}}, now)
 }
 
@@ -143,6 +152,9 @@ func (c *Core) chargeOne(ctx context.Context, id int64) (bool, error) {
 		sub, ok, err := c.review(tx, cs, now)
 		if err != nil || !ok {
 			return err
+		}
+		if cs.Scheduled {
+			return nil // списывает касса, нам остаётся принять уведомление
 		}
 		before := time.Duration(c.cfg.Int("recurring.before_hours")) * time.Hour
 		window := min(before, time.Duration(sub.PeriodDays)*day/2)

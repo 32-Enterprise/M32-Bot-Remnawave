@@ -228,3 +228,30 @@ func TestPaidTrialColumns(t *testing.T) {
 		return nil
 	})
 }
+
+func TestConsentByRef(t *testing.T) {
+	s, uid := newCoreStore(t)
+	c, tid := seedConsent(t, s, uid)
+	tx(t, s, func(tx core.Tx) error {
+		c.Status, c.RevokedAt = core.ConsentRevoked, tNow
+		if err := tx.SaveConsent(c); err != nil {
+			return err
+		}
+		id, err := tx.CreateConsent(core.Consent{UserID: uid, Gateway: "lava", TariffID: tid, Days: 30, Amount: 25000, Terms: "t",
+			Status: core.ConsentActive, CreatedAt: tNow, Scheduled: true, RefHash: "h1"})
+		if err != nil {
+			return err
+		}
+		got, err := tx.ConsentByRef("lava", "h1")
+		if err != nil || got.ID != id || !got.Scheduled || got.RefHash != "h1" {
+			t.Fatalf("согласие по номеру подписки: %+v (%v)", got, err)
+		}
+		if _, err := tx.ConsentByRef("other", "h1"); !errors.Is(err, core.ErrNotFound) {
+			t.Errorf("чужая касса: %v", err)
+		}
+		if _, err := tx.ConsentByRef("lava", ""); !errors.Is(err, core.ErrNotFound) {
+			t.Errorf("пустой номер: %v", err)
+		}
+		return nil
+	})
+}

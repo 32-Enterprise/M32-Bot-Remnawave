@@ -70,7 +70,7 @@ func (c *Core) revokeAtGateway(ctx context.Context, id int64) {
 	}); err != nil || cs.Status != ConsentRevoked || cs.MethodEnc == "" {
 		return
 	}
-	if r, ok := c.recurrer(cs.Gateway); ok && c.methods != nil {
+	if r, ok := c.revoker(cs.Gateway); ok && c.methods != nil {
 		method, err := c.methods.OpenMethod(cs.MethodEnc)
 		if err != nil {
 			c.log.Error("способ оплаты не расшифрован, отзыв у кассы не сделан", "consent", cs.ID)

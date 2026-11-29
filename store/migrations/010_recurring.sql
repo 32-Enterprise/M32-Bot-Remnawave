@@ -17,8 +17,11 @@ CREATE TABLE recurring (
     next_at    INTEGER NOT NULL DEFAULT 0, -- когда можно пробовать списание снова
     created_at INTEGER NOT NULL,
     paused_at  INTEGER NOT NULL DEFAULT 0,
-    revoked_at INTEGER NOT NULL DEFAULT 0
+    revoked_at INTEGER NOT NULL DEFAULT 0,
+    scheduled  INTEGER NOT NULL DEFAULT 0, -- подписка на стороне кассы: она сама списывает раз в период
+    ref_hash   TEXT    NOT NULL DEFAULT ''  -- хэш номера подписки кассы: по нему находится согласие при списании кассы
 ) STRICT;
+CREATE INDEX recurring_ref ON recurring (gateway, ref_hash) WHERE ref_hash <> '';
 CREATE UNIQUE INDEX recurring_live ON recurring (user_id) WHERE status <> 'revoked';
 
 -- Согласие, данное при оплате: становится согласием, когда касса подтвердила платёж и вернула способ оплаты.

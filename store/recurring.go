@@ -9,14 +9,14 @@ import (
 	"github.com/bini69-oi/worker/core"
 )
 
-const consentCols = `id, user_id, gateway, method_enc, tariff_id, days, amount, terms, status, why, fails, next_at, created_at, paused_at, revoked_at`
+const consentCols = `id, user_id, gateway, method_enc, tariff_id, days, amount, terms, status, why, fails, next_at, created_at, paused_at, revoked_at, scheduled, ref_hash`
 
 func scanConsent(row interface{ Scan(...any) error }) (core.Consent, error) {
 	var c core.Consent
 	var status string
 	var next, created, paused, revoked int64
 	err := row.Scan(&c.ID, &c.UserID, &c.Gateway, &c.MethodEnc, &c.TariffID, &c.Days, &c.Amount, &c.Terms, &status, &c.Why,
-		&c.Fails, &next, &created, &paused, &revoked)
+		&c.Fails, &next, &created, &paused, &revoked, &c.Scheduled, &c.RefHash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return c, core.ErrNotFound
 	}
@@ -89,9 +89,9 @@ func (t *coreTx) DeleteOffer(paymentID int64) error {
 func (t *coreTx) CreateConsent(c core.Consent) (int64, error) {
 	res, err := t.q.ExecContext(t.ctx,
 		`INSERT INTO recurring (user_id, gateway, method_enc, tariff_id, days, amount, terms, status, why, fails, next_at,
-			created_at, paused_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			created_at, paused_at, revoked_at, scheduled, ref_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		c.UserID, c.Gateway, c.MethodEnc, c.TariffID, c.Days, c.Amount, c.Terms, string(c.Status), c.Why, c.Fails,
-		zeroUnix(c.NextAt), c.CreatedAt.Unix(), zeroUnix(c.PausedAt), zeroUnix(c.RevokedAt))
+		zeroUnix(c.NextAt), c.CreatedAt.Unix(), zeroUnix(c.PausedAt), zeroUnix(c.RevokedAt), c.Scheduled, c.RefHash)
 	if err != nil {
 		return 0, mapErr(err)
 	}
@@ -215,4 +215,12 @@ func (t *coreTx) OldOffers(before time.Time) ([]core.ConsentOffer, error) {
 		out = append(out, o)
 	}
 	return out, rows.Err()
+}
+
+func (t *coreTx) ConsentByRef(gateway, refHash string) (core.Consent, error) {
+	if refHash == "" {
+		return core.Consent{}, core.ErrNotFound
+	}
+	return scanConsent(t.q.QueryRowContext(t.ctx,
+		"SELECT "+consentCols+" FROM recurring WHERE gateway = ? AND ref_hash = ? ORDER BY id DESC LIMIT 1", gateway, refHash))
 }

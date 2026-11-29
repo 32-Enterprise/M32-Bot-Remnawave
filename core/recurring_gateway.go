@@ -1,6 +1,10 @@
 package core
 
-import "context"
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+)
 
 // Recurrer это касса, которая умеет автоплатёж: сохранить способ оплаты, списать по нему и отозвать его.
 // Способ оплаты это строка, которую выдала касса (номер способа, RebillId, токен), номера карты в ней нет.
@@ -19,6 +23,17 @@ type Recurrer interface {
 	Revoke(ctx context.Context, method string) error
 }
 
+// Subscriber это касса, у которой автоплатёж это подписка на стороне кассы: она сама списывает раз в период,
+// а мы принимаем её уведомления о списаниях (как у автоподписки Stars). Сумма подписки у кассы равна полной цене
+// продления, при её изменении подписка отменяется и абонента просят оформить заново.
+type Subscriber interface {
+	// CreateSubscription оформляет подписку: ссылка, по которой абонент подтверждает её и платит первый период.
+	// p.Amount это сумма каждого списания, days период. Номер подписки касса вернёт в уведомлении (GatewayEvent.Method).
+	CreateSubscription(ctx context.Context, p Payment, days int) (Invoice, error)
+	// Revoke отменяет подписку у кассы по её номеру. Если её уже нет, это не ошибка.
+	Revoke(ctx context.Context, ref string) error
+}
+
 // ChargeResult это ответ кассы на списание.
 type ChargeResult struct {
 	ExternalID string // номер платежа в кассе, если касса его выдала
@@ -32,6 +47,26 @@ type MethodSealer interface {
 	OpenMethod(stored string) (string, error)
 }
 
+// revoker отдаёт кассу, которая умеет отозвать способ оплаты или подписку.
+func (c *Core) revoker(name string) (interface {
+	Revoke(context.Context, string) error
+}, bool) {
+	g, ok := c.gateway(name)
+	if !ok {
+		return nil, false
+	}
+	r, ok := g.(interface {
+		Revoke(context.Context, string) error
+	})
+	return r, ok
+}
+
+// refHash это хэш номера подписки кассы: по нему находится согласие, сам номер лежит только зашифрованным.
+func refHash(gateway, ref string) string {
+	sum := sha256.Sum256([]byte("recurring-ref/" + gateway + "/" + ref))
+	return hex.EncodeToString(sum[:])
+}
+
 // recurrer отдаёт кассу, если она умеет автоплатёж.
 func (c *Core) recurrer(name string) (Recurrer, bool) {
 	g, ok := c.gateway(name)
@@ -40,6 +75,16 @@ func (c *Core) recurrer(name string) (Recurrer, bool) {
 	}
 	r, ok := g.(Recurrer)
 	return r, ok
+}
+
+// subscriber отдаёт кассу, если автоплатёж у неё подписка на стороне кассы.
+func (c *Core) subscriber(name string) (Subscriber, bool) {
+	g, ok := c.gateway(name)
+	if !ok {
+		return nil, false
+	}
+	s, ok := g.(Subscriber)
+	return s, ok
 }
 
 // RecurringOn говорит, включён ли автоплатёж: настройка и ключ шифрования способов оплаты.
@@ -52,7 +97,9 @@ func (c *Core) RecurringGateways() []GatewayInfo {
 	}
 	var out []GatewayInfo
 	for _, g := range c.Gateways() {
-		if _, ok := c.recurrer(g.Name); ok {
+		_, rec := c.recurrer(g.Name)
+		_, sub := c.subscriber(g.Name)
+		if rec || sub {
 			out = append(out, g)
 		}
 	}
