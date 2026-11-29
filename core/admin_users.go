@@ -68,6 +68,8 @@ type UserCard struct {
 	Payments   []Payment
 	Audit      []AuditRow
 	Devices    []PanelDevice
+	// Consents это журнал согласий на автоплатёж, новые первыми, с отозванными.
+	Consents []Consent
 	// TrafficBytes и DeviceLimit это лимиты подписки сейчас, 0 значит без лимита.
 	TrafficBytes int64
 	DeviceLimit  int
@@ -110,6 +112,9 @@ func (c *Core) UserCard(ctx context.Context, actorTg, userID int64) (UserCard, e
 		return card, err
 	}
 	c.cleanAudit(card.Audit)
+	if card.Consents, err = c.store.UserConsents(ctx, userID); err != nil {
+		return card, err
+	}
 	card.Devices, card.DevicesOK = c.cardDevices(ctx, userID)
 	return card, nil
 }

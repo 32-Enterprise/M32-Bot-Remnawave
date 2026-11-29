@@ -76,3 +76,27 @@ describe('мягкий доступ в карточке', () => {
     expect(cardView(withGrace).sub!.grace).toContain('13')
   })
 })
+
+describe('автоплатёж в карточке', () => {
+  const base = golden<AdminUserCard>('admin_user_card')
+
+  it('без согласий: пусто и кнопки нет', () => {
+    const v = cardView(base)
+    expect(v.consents).toEqual([])
+    expect(v.hasLiveConsent).toBe(false)
+  })
+
+  it('живое и отозванное согласие', () => {
+    const consent = (over: Partial<AdminUserCard['consents'][number]>) => ({
+      id: 1, status: 'active', why: '', gateway: 'yookassa', tariff_id: 1, days: 30, amount: 25000, terms: 'условия', fails: 0,
+      created_at: '2026-03-10T12:00:00Z', revoked_at: null, ...over,
+    })
+    const v = cardView({ ...base, consents: [consent({ id: 2, status: 'paused', why: 'price' }), consent({ id: 1, status: 'revoked', revoked_at: '2026-03-11T12:00:00Z' })] })
+    expect(v.consents[0]?.title).toContain('приостановлено (цена изменилась)')
+    expect(v.consents[0]?.title).toContain('250')
+    expect(v.consents[0]?.terms).toBe('условия')
+    expect(v.consents[1]?.when).toContain('отозвано')
+    expect(v.hasLiveConsent).toBe(true)
+    expect(cardView({ ...base, consents: [consent({ status: 'revoked', revoked_at: '2026-03-11T12:00:00Z' })] }).hasLiveConsent).toBe(false)
+  })
+})

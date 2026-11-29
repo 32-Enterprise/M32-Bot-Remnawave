@@ -173,3 +173,45 @@ func TestAdminUserCardExtrasGolden(t *testing.T) {
 		t.Errorf("перенесённая: %+v %v", card.Sub, err)
 	}
 }
+
+func TestAdminRecurringConsentAndDisable(t *testing.T) {
+	e := newAdminEnv(t)
+	u := e.subscriber(2001, "ivan")
+	rec := e.get(e.owner, fmt.Sprintf("/api/admin/users/%d", u.ID))
+	if !strings.Contains(rec.Body.String(), `"consents":[]`) {
+		t.Fatalf("согласий нет, а в карточке не пустой список: %s", rec.Body)
+	}
+	if rec = e.do(e.owner, "POST", fmt.Sprintf("/api/admin/users/%d/recurring/off", u.ID), `{}`); rec.Code != 404 && rec.Code < 400 {
+		t.Fatalf("отключение без согласия: %d %s", rec.Code, rec.Body)
+	}
+	e.consent(u.ID, "pm-admin-1")
+	rec = e.get(e.owner, fmt.Sprintf("/api/admin/users/%d", u.ID))
+	var card AdminUserCard
+	if err := json.Unmarshal(rec.Body.Bytes(), &card); err != nil || len(card.Consents) != 1 {
+		t.Fatalf("карточка: %v %s", err, rec.Body)
+	}
+	cv := card.Consents[0]
+	if cv.Status != "active" || cv.Amount != 20000 || cv.Terms == "" || strings.Contains(rec.Body.String(), "pm-admin-1") || strings.Contains(rec.Body.String(), "enc1:") {
+		t.Fatalf("согласие в карточке: %+v", cv)
+	}
+	golden(t, "admin_user_consent", mustJSON(t, cv))
+	if rec = e.do(e.owner, "POST", fmt.Sprintf("/api/admin/users/%d/recurring/off", u.ID), `{}`); rec.Code != 200 {
+		t.Fatalf("отключение: %d %s", rec.Code, rec.Body)
+	}
+	if got := e.rec.Revoked(); len(got) != 1 || got[0] != "pm-admin-1" {
+		t.Fatalf("касса не получила отзыв: %v", got)
+	}
+	rec = e.get(e.owner, fmt.Sprintf("/api/admin/users/%d", u.ID))
+	if !strings.Contains(rec.Body.String(), `"status":"revoked"`) || !strings.Contains(rec.Body.String(), "recurring.disable") {
+		t.Fatalf("журнал согласий и действий: %s", rec.Body)
+	}
+}
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}

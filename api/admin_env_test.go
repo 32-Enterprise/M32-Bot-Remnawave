@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/bini69-oi/worker/core"
 	"github.com/bini69-oi/worker/core/coretest"
+	"github.com/bini69-oi/worker/pay/gatewaytest"
 	"github.com/bini69-oi/worker/pay/manual"
 	"github.com/bini69-oi/worker/pay/stars"
 	"github.com/bini69-oi/worker/settings"
@@ -38,6 +40,7 @@ type adminEnv struct {
 	panel  *coretest.Panel
 	notes  *coretest.Notifier
 	stars  *stars.Gateway
+	rec    *gatewaytest.FakeRecurrer
 	sender *coretest.Sender
 	owner  string // cookie владельца
 }
@@ -46,7 +49,7 @@ func newAdminEnv(t *testing.T) *adminEnv {
 	t.Helper()
 	e := &adminEnv{t: t, st: coretest.NewStore(), clock: coretest.NewClock(adminT0), cfg: coretest.NewConfig(t),
 		panel: coretest.NewPanel(), notes: &coretest.Notifier{}}
-	for k, v := range map[string]string{"manual.enabled": "true", "manual.details": "Карта 0000", "stars.enabled": "true"} {
+	for k, v := range map[string]string{"manual.enabled": "true", "manual.details": "Карта 0000", "stars.enabled": "true", "fake.enabled": "true", "recurring.enabled": "true"} {
 		if err := e.cfg.Set(k, v); err != nil {
 			t.Fatal(err)
 		}
@@ -55,9 +58,10 @@ func newAdminEnv(t *testing.T) *adminEnv {
 		t.Fatal(err)
 	}
 	e.stars = stars.New(e.cfg)
+	e.rec = gatewaytest.NewFakeRecurrer("s")
 	e.sender = &coretest.Sender{}
 	e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: adminOwner, Sender: e.sender, Texts: coretest.NewTexts(t),
-		Gateways: []core.Gateway{manual.New(e.cfg), e.stars}})
+		Gateways: []core.Gateway{manual.New(e.cfg), e.stars, e.rec}, Methods: e.cfg})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	// Часы лимита запросов идут вперёд сами: тесты шлют много запросов подряд, а часы ядра стоят на месте.
 	var tick atomic.Int64
@@ -198,6 +202,24 @@ func (e *adminEnv) confirmLast(yes bool) {
 		e.t.Fatal("нет подтверждения владельцу")
 	}
 	if err := e.c.AnswerConfirm(context.Background(), last, adminOwner, yes); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// consent подключает автоплатёж абоненту: оплата с согласием на его тариф и вебхук кассы со способом оплаты.
+func (e *adminEnv) consent(userID int64, method string) {
+	e.t.Helper()
+	ctx := context.Background()
+	trs, err := e.c.Tariffs(ctx)
+	if err != nil || len(trs) == 0 {
+		e.t.Fatalf("тарифов нет: %v", err)
+	}
+	p, _, err := e.c.CreateSavingPayment(ctx, userID, "fake", 20000, "", core.ConsentRequest{TariffID: trs[0].ID, Days: 30, Agree: true})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if err := e.c.Credit(ctx, "fake", core.GatewayEvent{PaymentID: p.ID, ExternalID: "fake-" + strconv.FormatInt(p.ID, 10),
+		ExtAmount: 20000, Status: core.PayPaid, Method: method}); err != nil {
 		e.t.Fatal(err)
 	}
 }

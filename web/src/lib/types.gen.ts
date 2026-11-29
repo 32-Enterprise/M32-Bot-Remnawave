@@ -84,6 +84,20 @@ export interface AdminChatCode {
   code: string;
 }
 
+export interface AdminConsent {
+  id: number;
+  status: string;
+  why: string;
+  gateway: string;
+  tariff_id: number;
+  days: number;
+  amount: number;
+  terms: string;
+  fails: number;
+  created_at: string;
+  revoked_at: string | null;
+}
+
 export interface AdminDay {
   day: string;
   gross: number;
@@ -385,6 +399,7 @@ export interface AdminUserCard {
   audit: AdminAudit[];
   devices: AdminDevice[];
   devices_ok: boolean;
+  consents: AdminConsent[];
 }
 
 export interface AdminUserList {

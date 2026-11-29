@@ -8,6 +8,9 @@ export const statusTitle: Record<string, string> = {
   expired: 'истекла',
 }
 
+const consentStatus: Record<string, string> = { active: 'подключено', paused: 'приостановлено', revoked: 'отключено' }
+const consentWhy: Record<string, string> = { price: 'цена изменилась', tariff: 'сменили тариф', fails: 'два отказа' }
+
 export const filters: { id: string; title: string }[] = [
   { id: '', title: 'все' },
   { id: 'active', title: 'с подпиской' },
@@ -58,5 +61,13 @@ export function cardView(c: AdminUserCard) {
     flags: [c.banned ? 'забанен' : '', c.unreachable ? 'заблокировал бота' : ''].filter(Boolean),
     devices: c.devices_ok ? c.devices.map((d) => `${d.platform} ${d.model}`.trim() || d.hwid) : null,
     devicesNote: c.devices_ok ? '' : 'Панель не ответила',
+    // Журнал согласий на автоплатёж: что абонент видел, сколько и как закончилось.
+    consents: c.consents.map((x) => ({
+      id: x.id,
+      title: `${consentStatus[x.status] ?? x.status}${x.why ? ` (${consentWhy[x.why] ?? x.why})` : ''}, ${x.gateway}, ${rub(x.amount)} за ${x.days} дн.`,
+      terms: x.terms,
+      when: `${dt(x.created_at)}${x.revoked_at ? ` — отозвано ${dt(x.revoked_at)}` : ''}`,
+    })),
+    hasLiveConsent: c.consents.some((x) => x.status !== 'revoked'),
   }
 }

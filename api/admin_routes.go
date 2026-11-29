@@ -33,6 +33,7 @@ func (a *adminAPI) routes() []adminRoute {
 		{"POST /api/admin/users/{id}/days", core.PermGrant, a.userDays},
 		{"POST /api/admin/users/{id}/ban", core.PermBan, a.userBan(true)},
 		{"POST /api/admin/users/{id}/unban", core.PermBan, a.userBan(false)},
+		{"POST /api/admin/users/{id}/recurring/off", core.PermGrant, a.userRecurringOff},
 		{"POST /api/admin/users/{id}/message", core.PermSupport, a.userMessage},
 		{"POST /api/admin/users/{id}/devices/reset", core.PermGrant, a.userDevicesReset},
 		{"POST /api/admin/users/{id}/link/revoke", core.PermGrant, a.userLinkRevoke},

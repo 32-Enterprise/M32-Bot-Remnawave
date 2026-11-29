@@ -85,6 +85,22 @@
     {/if}
   </section>
 
+  <h2>Автоплатёж</h2>
+  <section class="box">
+    {#if view.consents.length === 0}
+      <p class="muted">Согласий нет.</p>
+    {:else}
+      <ul>
+        {#each view.consents as x (x.id)}
+          <li><b>{x.title}</b><br /><span class="muted">{x.when}</span><br /><span class="muted">{x.terms}</span></li>
+        {/each}
+      </ul>
+    {/if}
+    {#if view.hasLiveConsent}
+      <div class="row"><button class="danger" onclick={() => act('recurring/off', {}, 'Автоплатёж отключён')}>Отключить автоплатёж</button></div>
+    {/if}
+  </section>
+
   <h2>Устройства</h2>
   <section class="box">
     {#if view.devices === null}

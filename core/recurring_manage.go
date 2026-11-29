@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"time"
 )
 
 // DisableRecurring отключает автоплатёж абонента одним действием: списаний больше нет, способ оплаты отзывается
@@ -27,6 +28,35 @@ func (c *Core) DisableRecurring(ctx context.Context, userID int64) error {
 	}
 	c.revokeAtGateway(ctx, id)
 	return nil
+}
+
+// AdminDisableRecurring отключает автоплатёж абонента от имени админа: списаний больше нет, способ оплаты отзывается
+// у кассы, абонент получает сообщение. Нужно право grant: действие влияет на деньги абонента. Запись в журнале
+// действий идёт в той же транзакции.
+func (c *Core) AdminDisableRecurring(ctx context.Context, actorTg, userID int64) error {
+	var id int64
+	err := c.asAdmin(ctx, actorTg, PermGrant, "recurring.disable", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
+		cs, err := tx.LiveConsent(userID)
+		if errors.Is(err, ErrNotFound) {
+			return "", nil, ErrNoConsent
+		}
+		if err != nil {
+			return "", nil, err
+		}
+		cs.Status, cs.RevokedAt = ConsentRevoked, now
+		if err := tx.SaveConsent(cs); err != nil {
+			return "", nil, err
+		}
+		id = cs.ID
+		if err := enqueueNotify(tx, NotifyTask{UserID: userID, Key: "notify.recurring_off_admin"}, now); err != nil {
+			return "", nil, err
+		}
+		return userTarget(userID), map[string]string{"consent": itoa(cs.ID), "amount": itoa(cs.Amount)}, nil
+	})
+	if err == nil {
+		c.revokeAtGateway(ctx, id)
+	}
+	return err
 }
 
 // revokeAtGateway отзывает способ оплаты отозванного согласия у кассы и стирает его у нас.
