@@ -10,9 +10,11 @@ import (
 
 // PendingBuy это запомненный выбор абонента: что купить, когда придут деньги.
 type PendingBuy struct {
-	UserID    int64
-	TariffID  int64
-	Days      int
+	UserID   int64
+	TariffID int64
+	Days     int
+	// Trial значит, что выбор это платный пробный период: TariffID и Days тогда тариф, который включится после него.
+	Trial     bool
 	CreatedAt time.Time
 }
 
@@ -58,15 +60,23 @@ func (c *Core) buyFromCart(ctx context.Context, userID int64) {
 	}
 	err = c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
-		sub, err := c.buyTx(tx, userID, pb.TariffID, pb.Days, now)
+		buy := c.buyTx
+		if pb.Trial {
+			buy = c.buyTrialTx
+		}
+		sub, err := buy(tx, userID, pb.TariffID, pb.Days, now)
 		if err != nil {
 			return err
 		}
 		if err := tx.DeletePendingBuy(userID); err != nil {
 			return err
 		}
+		days := pb.Days
+		if pb.Trial {
+			days = sub.PeriodDays
+		}
 		n := NotifyTask{UserID: userID, Key: "notify.bought",
-			Vars: map[string]string{"days": strconv.Itoa(pb.Days), "until": sub.ExpiresAt.Format("02.01.2006")}}
+			Vars: map[string]string{"days": strconv.Itoa(days), "until": sub.ExpiresAt.Format("02.01.2006")}}
 		if sub.NextTariffID != 0 { // встало сменой: срок пока прежний
 			n = NotifyTask{UserID: userID, Key: "notify.bought_queued",
 				Vars: map[string]string{"days": strconv.Itoa(pb.Days), "from": sub.ExpiresAt.Format("02.01.2006")}}

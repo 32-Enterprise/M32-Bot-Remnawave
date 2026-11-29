@@ -15,7 +15,7 @@ const subCols = `id, user_id, tariff_id, period_days, price, trial, panel_uuid, 
 	next_tariff_id, next_days, next_price, extra_traffic_bytes, extra_devices,
 	next_buy_id, extra_traffic_until, imported, own_username, own_traffic_bytes, own_devices, own_reset, own_squads,
 	grace_until, grace_ended_at, grace_squads, grace_squads_kept,
-	next_gift, extra_devices_until`
+	next_gift, extra_devices_until, after_tariff_id, after_days`
 
 func (s *CoreStore) SubByUser(ctx context.Context, userID int64) (core.Subscription, error) {
 	return (&coreTx{ctx: ctx, q: s.db.R}).SubByUser(userID)
@@ -56,14 +56,14 @@ func (t *coreTx) SaveSub(s core.Subscription) (int64, error) {
 				expires_at, auto_renew, status, created_at, updated_at,
 				next_tariff_id, next_days, next_price, extra_traffic_bytes, extra_devices,
 				next_buy_id, extra_traffic_until, imported, own_username, own_traffic_bytes, own_devices, own_reset, own_squads, grace_until, grace_ended_at, grace_squads, grace_squads_kept,
-				next_gift, extra_devices_until)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				next_gift, extra_devices_until, after_tariff_id, after_days)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			s.UserID, nullID(s.TariffID), s.PeriodDays, s.Price, s.Trial, s.PanelUUID, s.SubURL,
 			s.ExpiresAt.Unix(), s.AutoRenew, string(s.Status), s.CreatedAt.Unix(), s.UpdatedAt.Unix(),
 			s.NextTariffID, s.NextDays, s.NextPrice, s.ExtraTrafficBytes, s.ExtraDevices,
 			s.NextBuyID, zeroUnix(s.ExtraTrafficUntil), s.Imported, s.Own.Username, s.Own.TrafficBytes, s.Own.Devices, s.Own.Reset, squadsJSON(s.Own.Squads),
 			zeroUnix(s.GraceUntil), zeroUnix(s.GraceEndedAt), squadsJSON(s.GraceSquads), s.GraceSquadsKept,
-			s.NextGift, zeroUnix(s.ExtraDevicesUntil))
+			s.NextGift, zeroUnix(s.ExtraDevicesUntil), s.AfterTariffID, s.AfterDays)
 		if err != nil {
 			return 0, mapErr(err)
 		}
@@ -75,14 +75,14 @@ func (t *coreTx) SaveSub(s core.Subscription) (int64, error) {
 			next_tariff_id = ?, next_days = ?, next_price = ?, extra_traffic_bytes = ?, extra_devices = ?,
 			next_buy_id = ?, extra_traffic_until = ?, imported = ?, own_username = ?, own_traffic_bytes = ?, own_devices = ?, own_reset = ?, own_squads = ?,
 			grace_until = ?, grace_ended_at = ?, grace_squads = ?, grace_squads_kept = ?,
-			next_gift = ?, extra_devices_until = ?
+			next_gift = ?, extra_devices_until = ?, after_tariff_id = ?, after_days = ?
 		 WHERE id = ?`,
 		nullID(s.TariffID), s.PeriodDays, s.Price, s.Trial, s.PanelUUID, s.SubURL,
 		s.ExpiresAt.Unix(), s.AutoRenew, string(s.Status), s.UpdatedAt.Unix(),
 		s.NextTariffID, s.NextDays, s.NextPrice, s.ExtraTrafficBytes, s.ExtraDevices,
 		s.NextBuyID, zeroUnix(s.ExtraTrafficUntil), s.Imported, s.Own.Username, s.Own.TrafficBytes, s.Own.Devices, s.Own.Reset, squadsJSON(s.Own.Squads),
 		zeroUnix(s.GraceUntil), zeroUnix(s.GraceEndedAt), squadsJSON(s.GraceSquads), s.GraceSquadsKept,
-		s.NextGift, zeroUnix(s.ExtraDevicesUntil), s.ID)
+		s.NextGift, zeroUnix(s.ExtraDevicesUntil), s.AfterTariffID, s.AfterDays, s.ID)
 	if err != nil {
 		return 0, mapErr(err)
 	}
@@ -169,7 +169,7 @@ func scanSub(r scanner) (core.Subscription, error) {
 		&expires, &s.AutoRenew, &status, &created, &updated,
 		&s.NextTariffID, &s.NextDays, &s.NextPrice, &s.ExtraTrafficBytes, &s.ExtraDevices,
 		&s.NextBuyID, &extraUntil, &s.Imported, &s.Own.Username, &s.Own.TrafficBytes, &s.Own.Devices, &s.Own.Reset, &ownSquads, &graceUntil, &graceEnded, &graceSquads, &s.GraceSquadsKept,
-		&s.NextGift, &devicesUntil)
+		&s.NextGift, &devicesUntil, &s.AfterTariffID, &s.AfterDays)
 	if err != nil {
 		return s, err
 	}

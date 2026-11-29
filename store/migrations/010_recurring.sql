@@ -50,3 +50,6 @@ CREATE INDEX recurring_attempts_payment ON recurring_attempts (payment_id) WHERE
 -- Платный пробный период: тариф, который включится после него (пусто у обычного).
 ALTER TABLE subscriptions ADD COLUMN after_tariff_id INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE subscriptions ADD COLUMN after_days INTEGER NOT NULL DEFAULT 0;
+
+-- Умная корзина может хранить покупку платного пробного периода: tariff_id и days тогда тариф после него.
+ALTER TABLE pending_buys ADD COLUMN trial INTEGER NOT NULL DEFAULT 0;

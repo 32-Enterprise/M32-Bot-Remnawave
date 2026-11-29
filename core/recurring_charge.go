@@ -53,7 +53,13 @@ func (c *Core) ChargeDue(ctx context.Context) (int, error) {
 
 // consentFits говорит, что подписка по тарифу и сроку та, на которую дано согласие.
 func consentFits(cs Consent, s Subscription) bool {
-	return s.Status == SubActive && !s.Trial && s.TariffID == cs.TariffID && s.PeriodDays == cs.Days && s.NextTariffID == 0
+	if s.Status != SubActive || s.NextTariffID != 0 {
+		return false
+	}
+	if s.Trial { // платный пробный: согласие на тариф, который включится после него
+		return s.AfterTariffID == cs.TariffID && s.AfterDays == cs.Days
+	}
+	return s.TariffID == cs.TariffID && s.PeriodDays == cs.Days
 }
 
 // review сверяет согласие с подпиской и ценой. Условия изменились: согласие приостанавливается

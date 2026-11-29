@@ -34,4 +34,7 @@ var recurringDefs = []Def{
 	{Key: "notify.recurring_paused_tariff", Params: []string{"tariff"},
 		Default: "⚠️ Вы сменили тариф, автоплатёж на «{tariff}» приостановлен. Подтвердите автоплатёж на новый тариф или отключите его.",
 		En:      "⚠️ You changed your plan, so autopay for “{tariff}” is paused. Confirm autopay for the new plan or turn it off."},
+	{Key: "notify.after_trial", Params: []string{"tariff", "until"},
+		Default: "✅ Пробный период закончился, включён тариф «{tariff}» до {until}. Оплачено с баланса.",
+		En:      "✅ Your trial has ended and the “{tariff}” plan is on until {until}. Paid from your balance."},
 }

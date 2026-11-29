@@ -134,6 +134,7 @@ func (c *Core) applyBuy(tx Tx, b buyPlan, days int, buyID int64, now time.Time) 
 	}
 	base := renewBase(&sub, now, days)
 	sub.TariffID, sub.PeriodDays, sub.Price, sub.Trial, sub.Imported = tariffID, days, b.period.Price, false, false
+	sub.AfterTariffID, sub.AfterDays = 0, 0
 	sub.ExpiresAt = base.Add(time.Duration(days) * day)
 	sub.Status, sub.UpdatedAt = SubActive, now
 	if sub.ID, err = tx.SaveSub(sub); err != nil {

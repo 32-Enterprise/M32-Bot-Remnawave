@@ -16,13 +16,10 @@ func (c *Core) Trial(ctx context.Context, userID int64) (Subscription, error) {
 	if err := c.legalOK(ctx, userID); err != nil {
 		return Subscription{}, err
 	}
-	if !c.cfg.Bool("trial.enabled") {
+	if !c.freeTrialOn() {
 		return Subscription{}, ErrTrialOff
 	}
 	days := int(c.cfg.Int("trial.days"))
-	if days <= 0 {
-		return Subscription{}, ErrTrialOff
-	}
 	// Канал проверяется до транзакции: это запрос в Telegram, базу он держать не должен.
 	if err := c.checkChannel(ctx, userID); err != nil {
 		return Subscription{}, err
@@ -84,5 +81,6 @@ func (c *Core) Trial(ctx context.Context, userID int64) (Subscription, error) {
 // TrialOpen говорит, предлагать ли абоненту пробный период: он включён, абонент его не брал и подписки не было.
 // Бот и кабинет показывают кнопку по этому правилу, а выдаёт и проверяет Trial.
 func (c *Core) TrialOpen(u User, hasSub bool) bool {
-	return c.cfg.Bool("trial.enabled") && c.cfg.Int("trial.days") > 0 && !u.TrialUsed && !hasSub
+	_, paid := c.PaidTrial()
+	return (c.freeTrialOn() || paid) && !u.TrialUsed && !hasSub
 }

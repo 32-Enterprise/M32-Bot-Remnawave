@@ -13,6 +13,8 @@ type ConsentRequest struct {
 	TariffID int64
 	Days     int
 	Agree    bool // галка «включить автоплатёж»: без неё согласие не создаётся
+	// Trial значит, что платёж это платный пробный период: TariffID и Days тариф, который включится после него.
+	Trial bool
 }
 
 // CreateSavingPayment создаёт платёж, при котором касса сохранит способ оплаты, если абонент дал согласие.
@@ -32,7 +34,7 @@ func (c *Core) CreateSavingPayment(ctx context.Context, userID int64, gateway st
 	if err != nil {
 		return Payment{}, Invoice{}, err
 	}
-	offer := &ConsentOffer{TariffID: req.TariffID, Days: req.Days, Amount: price, Terms: terms}
+	offer := &ConsentOffer{TariffID: req.TariffID, Days: req.Days, Amount: price, Terms: terms, Trial: req.Trial}
 	return c.createPayment(ctx, userID, gateway, amount, source, offer)
 }
 

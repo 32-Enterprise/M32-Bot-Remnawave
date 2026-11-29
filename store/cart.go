@@ -11,17 +11,18 @@ import (
 // SetPendingBuy запоминает выбор абонента. Новый выбор заменяет старый.
 func (t *coreTx) SetPendingBuy(pb core.PendingBuy) error {
 	_, err := t.q.ExecContext(t.ctx,
-		`INSERT INTO pending_buys (user_id, tariff_id, days, created_at) VALUES (?, ?, ?, ?)
-		 ON CONFLICT (user_id) DO UPDATE SET tariff_id = excluded.tariff_id, days = excluded.days, created_at = excluded.created_at`,
-		pb.UserID, pb.TariffID, pb.Days, pb.CreatedAt.Unix())
+		`INSERT INTO pending_buys (user_id, tariff_id, days, trial, created_at) VALUES (?, ?, ?, ?, ?)
+		 ON CONFLICT (user_id) DO UPDATE SET tariff_id = excluded.tariff_id, days = excluded.days, trial = excluded.trial,
+			created_at = excluded.created_at`,
+		pb.UserID, pb.TariffID, pb.Days, pb.Trial, pb.CreatedAt.Unix())
 	return mapErr(err)
 }
 
 func (t *coreTx) PendingBuy(userID int64) (core.PendingBuy, error) {
 	pb := core.PendingBuy{UserID: userID}
 	var created int64
-	err := t.q.QueryRowContext(t.ctx, "SELECT tariff_id, days, created_at FROM pending_buys WHERE user_id = ?", userID).
-		Scan(&pb.TariffID, &pb.Days, &created)
+	err := t.q.QueryRowContext(t.ctx, "SELECT tariff_id, days, trial, created_at FROM pending_buys WHERE user_id = ?", userID).
+		Scan(&pb.TariffID, &pb.Days, &pb.Trial, &created)
 	if errors.Is(err, sql.ErrNoRows) {
 		return pb, core.ErrNotFound
 	}

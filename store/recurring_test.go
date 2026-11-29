@@ -193,3 +193,38 @@ func mustUser(t *testing.T, s *CoreStore) int64 {
 	})
 	return uid
 }
+
+func TestPaidTrialColumns(t *testing.T) {
+	s, uid := newCoreStore(t)
+	_, tid := seedConsent(t, s, uid)
+	tx(t, s, func(tx core.Tx) error {
+		id, err := tx.SaveSub(core.Subscription{UserID: uid, PeriodDays: 3, Trial: true, Status: core.SubActive, ExpiresAt: tNow.Add(72 * time.Hour),
+			CreatedAt: tNow, UpdatedAt: tNow, AfterTariffID: tid, AfterDays: 30})
+		if err != nil {
+			return err
+		}
+		got, err := tx.Sub(id)
+		if err != nil || got.AfterTariffID != tid || got.AfterDays != 30 || !got.Trial {
+			t.Fatalf("подписка: %+v (%v)", got, err)
+		}
+		got.AfterTariffID, got.AfterDays = 0, 0
+		if _, err := tx.SaveSub(got); err != nil {
+			return err
+		}
+		again, _ := tx.Sub(id)
+		if again.AfterTariffID != 0 || again.AfterDays != 0 {
+			t.Errorf("тариф после пробного не стёрт: %+v", again)
+		}
+		return nil
+	})
+	tx(t, s, func(tx core.Tx) error {
+		if err := tx.SetPendingBuy(core.PendingBuy{UserID: uid, TariffID: tid, Days: 30, Trial: true, CreatedAt: tNow}); err != nil {
+			return err
+		}
+		pb, err := tx.PendingBuy(uid)
+		if err != nil || !pb.Trial || pb.TariffID != tid {
+			t.Errorf("корзина пробного: %+v (%v)", pb, err)
+		}
+		return nil
+	})
+}
