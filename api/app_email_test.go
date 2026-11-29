@@ -157,12 +157,13 @@ func TestDecodeRejectsDuplicateKeys(t *testing.T) {
 	}
 }
 
-func TestHasDuplicateKey(t *testing.T) {
+func TestBadKeys(t *testing.T) {
 	for body, want := range map[string]bool{
 		`{"a":1,"b":2}`: false, `{"a":1,"a":2}`: true, `{"a":{"x":1},"b":{"x":2}}`: false, `{"a":{"x":1,"x":2}}`: true,
 		`{"a":[{"x":1},{"x":2}]}`: false, `{"a":[1,2],"a":3}`: true, `[]`: false, ``: false, `{"a"`: false,
+		`{"A":1}`: true, `{"a":1,"A":2}`: true, `{"tari\u017f":1}`: true, `{"a-b":1}`: true, `{"tariff_id":1}`: false,
 	} {
-		if got := hasDuplicateKey([]byte(body)); got != want {
+		if got := badKeys([]byte(body)); got != want {
 			t.Errorf("%s: %v, ждали %v", body, got, want)
 		}
 	}

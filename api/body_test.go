@@ -98,7 +98,7 @@ func (c *countReader) Read(p []byte) (int, error) {
 }
 
 func FuzzDecode(f *testing.F) {
-	for _, seed := range []string{``, `{}`, `{"tariff":1}`, `{"user_id":1}`, `[`, `{"tariff":1}{`, "\x00", `{"tariff":1e999}`, `null`} {
+	for _, seed := range []string{``, `{}`, `{"tariff":1}`, `{"user_id":1}`, `[`, `{"tariff":1}{`, "\x00", `{"tariff":1e999}`, `null`, `{"tAriff":1}`, `{"tariff":1,"TARIFF":2}`, "{\"tari\u017f\":1}"} {
 		f.Add([]byte(seed))
 	}
 	f.Fuzz(func(t *testing.T, body []byte) {

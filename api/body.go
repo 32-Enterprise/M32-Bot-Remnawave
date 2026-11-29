@@ -26,7 +26,9 @@ func DecodeMax(w http.ResponseWriter, r *http.Request, dst any, limit int64) err
 		return bodyError(err)
 	}
 	// Повтор ключа в объекте: разные разборщики берут разное значение, а мы не берём никакое.
-	if hasDuplicateKey(raw) {
+	// Ключи только строчной латиницей: encoding/json сопоставляет поля без учёта регистра,
+	// и «tariff» с «TARIFF» иначе стали бы одним полем мимо проверки повторов.
+	if badKeys(raw) {
 		return core.ErrInvalid
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -44,9 +46,9 @@ func DecodeMax(w http.ResponseWriter, r *http.Request, dst any, limit int64) err
 	return nil
 }
 
-// hasDuplicateKey говорит, что в каком-то объекте JSON ключ повторяется. Неразборчивый JSON тут не ошибка:
-// его отклонит основной разбор.
-func hasDuplicateKey(raw []byte) bool {
+// badKeys говорит, что в каком-то объекте JSON ключ повторяется или записан не строчной латиницей,
+// цифрами и «_». Неразборчивый JSON тут не ошибка: его отклонит основной разбор.
+func badKeys(raw []byte) bool {
 	type level struct {
 		keys    map[string]bool // nil у массива
 		wantKey bool
@@ -77,7 +79,7 @@ func hasDuplicateKey(raw []byte) bool {
 		}
 		if n := len(stack); n > 0 && stack[n-1].keys != nil && stack[n-1].wantKey {
 			k, _ := tok.(string)
-			if stack[n-1].keys[k] {
+			if stack[n-1].keys[k] || !plainKey(k) {
 				return true
 			}
 			stack[n-1].keys[k], stack[n-1].wantKey = true, false
@@ -85,6 +87,20 @@ func hasDuplicateKey(raw []byte) bool {
 		}
 		valueDone()
 	}
+}
+
+// plainKey это ключ из строчных латинских букв, цифр и «_», от 1 до 64 знаков.
+func plainKey(k string) bool {
+	if k == "" || len(k) > 64 {
+		return false
+	}
+	for i := 0; i < len(k); i++ {
+		c := k[i]
+		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_') {
+			return false
+		}
+	}
+	return true
 }
 
 func bodyError(err error) error {
