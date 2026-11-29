@@ -43,4 +43,5 @@ jobs:
       # Типы фронта пишутся из структур Go. Файл в git устарел: правка в Go без make types.
       - run: make types
       - name: Типы устарели
-        run: git diff --exit-code web/src/lib/types.gen.ts || { echo "типы устарели: make types"; exit 1; }
+        run: |
+          git diff --exit-code web/src/lib/types.gen.ts || { echo "типы устарели: make types"; exit 1; }

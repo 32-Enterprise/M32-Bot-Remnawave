@@ -97,7 +97,8 @@ jobs:
       - name: Подпись
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
-        run: "$RUNNER_TEMP/sign" dist/SHA256SUMS dist/SHA256SUMS.sig
+        run: |
+          "$RUNNER_TEMP/sign" dist/SHA256SUMS dist/SHA256SUMS.sig
 
       - name: Подпись сходится с ключом в репозитории
         run: openssl pkeyutl -verify -pubin -inkey install/release.pub -rawin -in dist/SHA256SUMS -sigfile dist/SHA256SUMS.sig

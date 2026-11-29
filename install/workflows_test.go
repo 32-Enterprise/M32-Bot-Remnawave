@@ -98,3 +98,44 @@ func TestReleaseWorkflowShape(t *testing.T) {
 		}
 	}
 }
+
+// inlineRunOK говорит, разберёт ли YAML однострочную команду `run:`: в простом значении нельзя ": " и " #",
+// а значение в кавычках должно кавычкой и заканчиваться. Иначе GitHub не запустит workflow вовсе.
+func inlineRunOK(v string) bool {
+	switch {
+	case v == "" || v == "|" || v == ">" || strings.HasPrefix(v, "|") || strings.HasPrefix(v, ">"):
+		return true
+	case v[0] == '"' || v[0] == '\'':
+		return len(v) > 1 && v[len(v)-1] == v[0]
+	}
+	return !strings.Contains(v, ": ") && !strings.Contains(v, " #") && !strings.HasPrefix(v, "{") && !strings.HasPrefix(v, "[")
+}
+
+// Однострочные команды workflow записаны так, что YAML их разбирает.
+func TestWorkflowRunLinesParse(t *testing.T) {
+	files, _ := filepath.Glob("../.github/workflows/*.yml")
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(b), "\n") {
+			s := strings.TrimPrefix(strings.TrimSpace(line), "- ")
+			if v, ok := strings.CutPrefix(s, "run:"); ok && !inlineRunOK(strings.TrimSpace(v)) {
+				t.Errorf("%s:%d: команду записать блоком `run: |`: %s", f, i+1, strings.TrimSpace(v))
+			}
+		}
+	}
+}
+
+func TestInlineRunCheck(t *testing.T) {
+	for v, ok := range map[string]bool{
+		"make check": true, "|": true, `"$RUNNER_TEMP/sign"`: true,
+		`git diff || { echo "типы: make types"; exit 1; }`: false,
+		`"$RUNNER_TEMP/sign" dist/SHA256SUMS`:              false,
+	} {
+		if inlineRunOK(v) != ok {
+			t.Errorf("%q: ждали %v", v, ok)
+		}
+	}
+}
