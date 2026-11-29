@@ -114,6 +114,11 @@ func (t *tx) PruneCabinet(before time.Time) error {
 			delete(t.st.cab.sessions, k)
 		}
 	}
+	for id, c := range t.st.mail.codes {
+		if c.ExpiresAt.Before(before) {
+			delete(t.st.mail.codes, id)
+		}
+	}
 	for id, l := range t.st.cab.logins {
 		if l.ExpiresAt.Before(before) {
 			delete(t.st.cab.logins, id)

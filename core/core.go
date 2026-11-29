@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"io"
 	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -25,6 +26,8 @@ type Store interface {
 	AdminStore
 	GrowthStore
 	RetentionStore
+	// EmailCode читает код из письма с читающего соединения: письмо собирается вне транзакции.
+	EmailCode(ctx context.Context, id int64) (EmailCode, error)
 	// Tx выполняет fn в одной транзакции: либо всё, либо ничего.
 	Tx(ctx context.Context, fn func(Tx) error) error
 	User(ctx context.Context, id int64) (User, error)
@@ -65,6 +68,7 @@ type Tx interface {
 	CabinetTx
 	GrowthTx
 	RetentionTx
+	EmailTx
 	User(id int64) (User, error)
 	UserByTg(tgID int64) (User, error)
 	// UserByEmail находит абонента по почте (нижний регистр). Нет такого: ErrNotFound.
@@ -210,6 +214,11 @@ type Deps struct {
 	OwnerID int64
 	// GiftKey это секрет, из которого выводятся коды подарков. Пусто: ключ случайный на время жизни процесса.
 	GiftKey []byte
+	// MailKey это секрет, из которого считаются коды из писем и подписи ссылок отписки. Пусто: ключ случайный
+	// на время жизни процесса, и коды, выданные до перезапуска, перестают подходить.
+	MailKey []byte
+	// PublicURL это публичный адрес сервиса: письма ведут по нему в кабинет и на отписку.
+	PublicURL string
 	// Secrets это фильтр секретов журнала. Ядро добавляет в него новые ключи после их смены
 	// и пропускает через него тексты ошибок, которые пишет в базу. Может быть nil.
 	Secrets SecretFilter
@@ -240,6 +249,8 @@ type Core struct {
 	channels Channels
 	owner    int64
 	giftKey  []byte
+	mailKey  []byte
+	pubURL   string
 	log      *slog.Logger
 	kick     chan struct{}
 	secrets  pending
@@ -272,6 +283,11 @@ func New(d Deps) *Core {
 	if len(c.giftKey) == 0 {
 		c.giftKey = make([]byte, 32)
 		_, _ = rand.Read(c.giftKey) // rand.Read в Go не возвращает ошибку
+	}
+	c.mailKey, c.pubURL = d.MailKey, strings.TrimRight(d.PublicURL, "/")
+	if len(c.mailKey) == 0 {
+		c.mailKey = make([]byte, 32)
+		_, _ = rand.Read(c.mailKey)
 	}
 	c.bcNext.Store(time.Time{})
 	c.actions["setting"] = action{perm: PermOwner, fn: c.onSettingApproved}

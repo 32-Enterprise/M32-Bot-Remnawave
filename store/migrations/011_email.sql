@@ -8,14 +8,15 @@ ALTER TABLE users ADD COLUMN mail_off INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN notify_mail INTEGER NOT NULL DEFAULT 0;
 CREATE UNIQUE INDEX users_email ON users (email) WHERE email IS NOT NULL;
 
--- Коды из писем: в базе только хэш, у каждого код из 6 цифр, срок и счётчик неверных попыток.
--- purpose: login (вход) или link (почта привязывается к аккаунту user_id).
+-- Коды из писем: 6 цифр, срок и счётчик неверных попыток. Сам код в базе не лежит: он считается из соли и секретного
+-- ключа сервера, поэтому по одной базе код не восстановить. purpose: login (вход) или link (почта привязывается
+-- к аккаунту user_id).
 CREATE TABLE email_codes (
     id         INTEGER PRIMARY KEY,
     purpose    TEXT    NOT NULL CHECK (purpose IN ('login', 'link')),
     email      TEXT    NOT NULL,
     user_id    INTEGER REFERENCES users (id),
-    code_hash  BLOB    NOT NULL,
+    salt       BLOB    NOT NULL,
     attempts   INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL,

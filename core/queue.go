@@ -114,10 +114,5 @@ func enqueueNotify(tx Tx, n NotifyTask, now time.Time) error {
 	if !mailWanted(u, n.Key) {
 		return nil
 	}
-	body, err := json.Marshal(MailTask(n))
-	if err != nil {
-		return err
-	}
-	_, err = tx.Enqueue(KindMail, body, now)
-	return err
+	return enqueueMail(tx, MailTask{UserID: n.UserID, Key: n.Key, Vars: n.Vars}, now)
 }

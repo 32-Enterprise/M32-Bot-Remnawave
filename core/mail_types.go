@@ -2,7 +2,9 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"time"
 )
 
 // KindMail это задача очереди: письмо абоненту. В ней номер абонента, ключ текста и подстановки;
@@ -10,10 +12,24 @@ import (
 const KindMail = "notify.mail"
 
 // MailTask это письмо по уведомлению: тот же ключ и подстановки, что у сообщения бота.
+//
+// Письмо с кодом входа или привязки несёт номер кода CodeID: адрес и сам код берутся из строки кода при отправке.
+// Так код не лежит в очереди открытым текстом, а истёкший или использованный код письмом уже не уходит.
 type MailTask struct {
-	UserID int64             `json:"user_id"`
+	UserID int64             `json:"user_id,omitempty"`
 	Key    string            `json:"key"`
 	Vars   map[string]string `json:"vars,omitempty"`
+	CodeID int64             `json:"code_id,omitempty"`
+	Lang   string            `json:"lang,omitempty"` // язык письма с кодом: у адреса без аккаунта абонента нет
+}
+
+func enqueueMail(tx Tx, t MailTask, now time.Time) error {
+	body, err := json.Marshal(t)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Enqueue(KindMail, body, now)
+	return err
 }
 
 // MailMessage это письмо, готовое к отправке: текст по ключу и языку собирает отправитель.

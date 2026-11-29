@@ -112,6 +112,9 @@ func (t *coreTx) PruneCabinet(before time.Time) error {
 	if _, err := t.q.ExecContext(t.ctx, "DELETE FROM user_logins WHERE expires_at < ?", before.Unix()); err != nil {
 		return err
 	}
+	if _, err := t.q.ExecContext(t.ctx, "DELETE FROM email_codes WHERE expires_at < ?", before.Unix()); err != nil {
+		return err
+	}
 	// Отметки ключей повтора покупок нужны на время, пока страница может повторить запрос.
 	if _, err := t.q.ExecContext(t.ctx, `DELETE FROM notices WHERE kind LIKE 'req\_%' ESCAPE '\' AND sent_at < ?`, before.Unix()); err != nil {
 		return err

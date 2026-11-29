@@ -202,3 +202,58 @@ func TestBroadcastSkipsUsersWithoutTelegram(t *testing.T) {
 		t.Fatalf("в рассылке %d получателей, ждали 1 (%v)", n, err)
 	}
 }
+
+func TestEmailCodesRoundTrip(t *testing.T) {
+	s, uid := newCoreStore(t)
+	ctx := context.Background()
+	var id1, id2 int64
+	err := s.Tx(ctx, func(tx core.Tx) error {
+		var err error
+		if id1, err = tx.CreateEmailCode(core.EmailCode{Purpose: core.CodeLogin, Email: "a@example.com", Salt: []byte("salt1"), CreatedAt: tNow, ExpiresAt: tNow.Add(10 * time.Minute)}); err != nil {
+			return err
+		}
+		id2, err = tx.CreateEmailCode(core.EmailCode{Purpose: core.CodeLink, Email: "a@example.com", UserID: uid, Salt: []byte("salt2"), CreatedAt: tNow, ExpiresAt: tNow.Add(10 * time.Minute)})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = s.Tx(ctx, func(tx core.Tx) error {
+		c, err := tx.LatestEmailCode("a@example.com", core.CodeLogin, 0)
+		if err != nil || c.ID != id1 || string(c.Salt) != "salt1" || c.UserID != 0 || !c.Live(tNow) {
+			t.Fatalf("код входа: %+v (%v)", c, err)
+		}
+		l, err := tx.LatestEmailCode("a@example.com", core.CodeLink, uid)
+		if err != nil || l.ID != id2 || l.UserID != uid {
+			t.Fatalf("код привязки: %+v (%v)", l, err)
+		}
+		if _, err := tx.LatestEmailCode("a@example.com", core.CodeLink, 0); !errors.Is(err, core.ErrNotFound) {
+			t.Fatalf("код привязки чужого аккаунта нашёлся: %v", err)
+		}
+		c.Attempts = 2
+		if err := tx.SaveEmailCode(c); err != nil {
+			return err
+		}
+		return tx.CloseEmailCodes("a@example.com", core.CodeLogin, 0, tNow)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := s.EmailCode(ctx, id1)
+	if err != nil || c.Attempts != 2 || c.Live(tNow) {
+		t.Fatalf("после закрытия: %+v (%v)", c, err)
+	}
+	if l, err := s.EmailCode(ctx, id2); err != nil || !l.Live(tNow) {
+		t.Fatalf("закрытие одного назначения задело другое: %+v (%v)", l, err)
+	}
+	if _, err := s.EmailCode(ctx, 9999); !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("неизвестный код: %v", err)
+	}
+	err = s.Tx(ctx, func(tx core.Tx) error { return tx.PruneCabinet(tNow.Add(time.Hour)) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.EmailCode(ctx, id2); !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("старый код не стёрт: %v", err)
+	}
+}

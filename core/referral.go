@@ -35,7 +35,12 @@ func (c *Core) registerTx(tx Tx, tgID int64, username, lang, refCode string, now
 
 // createUserTx заводит абонента без события «новый абонент»: импорт заводит тысячи и шлёт один итог.
 func createUserTx(tx Tx, tgID int64, username, lang, refCode string, now time.Time) (User, error) {
-	u := User{TgID: tgID, Username: username, Lang: lang, CreatedAt: now}
+	return newUserTx(tx, User{TgID: tgID, Username: username, Lang: lang, CreatedAt: now}, refCode)
+}
+
+// newUserTx записывает абонента: u это его Telegram ID и (или) почта, имя, язык и время создания. Заводит личный
+// реферальный код и запоминает пригласившего по refCode.
+func newUserTx(tx Tx, u User, refCode string) (User, error) {
 	if refCode != "" {
 		if r, err := tx.UserByRef(refCode); err == nil {
 			u.ReferrerID = r.ID
@@ -49,7 +54,10 @@ func createUserTx(tx Tx, tgID int64, username, lang, refCode string, now time.Ti
 		if u.ID, err = tx.CreateUser(u); !errors.Is(err, ErrDuplicate) {
 			break
 		}
-		if _, terr := tx.UserByTg(tgID); terr == nil {
+		if _, terr := tx.UserByTg(u.TgID); terr == nil {
+			return u, ErrDuplicate
+		}
+		if _, terr := tx.UserByEmail(u.Email); terr == nil {
 			return u, ErrDuplicate
 		}
 	}
