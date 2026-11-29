@@ -11,6 +11,10 @@ updates:
     schedule: {interval: weekly}
     groups:
       web: {patterns: ["*"], update-types: [minor, patch]}
+    ignore:
+      # svelte-check поддерживает только TypeScript 6
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
