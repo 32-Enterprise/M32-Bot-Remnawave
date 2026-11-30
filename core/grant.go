@@ -26,6 +26,7 @@ func (c *Core) GrantDays(ctx context.Context, actorTg, userID int64, days int) (
 			return "", nil, err
 		}
 		fromGrace := sub.InGrace(now)
+		endPaidDevices(&sub, now)
 		base := renewBase(&sub, now, days)
 		sub.ExpiresAt = base.Add(time.Duration(days) * day)
 		sub.Status, sub.UpdatedAt = SubActive, now
@@ -48,4 +49,14 @@ func (c *Core) GrantDays(ctx context.Context, actorTg, userID int64, days int) (
 		return userTarget(userID), map[string]string{"days": itoa(int64(days))}, nil
 	})
 	return out, err
+}
+
+// endPaidDevices ограничивает докупленные устройства оплаченным сроком перед бесплатным продлением (дни от админа,
+// промокод): эти дни идут с лимитами тарифа. Срок, уже ограниченный раньше, остаётся прежним.
+func endPaidDevices(sub *Subscription, now time.Time) {
+	live := sub.Status == SubActive && sub.ExpiresAt.After(now)
+	if sub.ExtraDevices == 0 || !sub.ExtraDevicesUntil.IsZero() || !(live || sub.InGrace(now)) {
+		return
+	}
+	sub.ExtraDevicesUntil = sub.ExpiresAt
 }
