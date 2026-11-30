@@ -70,8 +70,8 @@ func (g *Gateway) CreateSaving(ctx context.Context, p core.Payment) (core.Invoic
 }
 
 // Charge списывает по RebillId: сначала Init нового платежа, потом Charge по его PaymentId. Подтверждение
-// придёт обычным уведомлением. У Т-Банка нет ключа идемпотентности: повторять вызов для одной попытки нельзя,
-// ядро этого и не делает, один платёж ядра это один Init.
+// придёт обычным уведомлением. У Т-Банка нет ключа идемпотентности: Charge идёт только после того, как ядро
+// записало номер платежа (RecordChargeExt), а с записанным номером ядро вызов не повторяет.
 func (g *Gateway) Charge(ctx context.Context, method string, p core.Payment, _ string) (core.ChargeResult, error) {
 	rebill, _, _, ok := splitMethod(method)
 	term, pass := g.cfg.Secret(keyTerminal), g.cfg.Secret(keyPassword)
@@ -91,6 +91,11 @@ func (g *Gateway) Charge(ctx context.Context, method string, p core.Payment, _ s
 	}
 	if res.PaymentID == "" {
 		return core.ChargeResult{}, errors.New("касса Т-Банка не вернула номер платежа")
+	}
+	// Номер платежа записывается до Charge: ядро с записанным номером Init не повторяет, а сверяет GetState.
+	// Не записался: Charge не идёт, денег не взято, ядро повторит попытку новым Init.
+	if err := core.RecordChargeExt(ctx, res.PaymentID.String()); err != nil {
+		return core.ChargeResult{}, errors.New("номер платежа Т-Банка не записан, списание не отправлено")
 	}
 	// Между Init и Charge согласие могли отключить: тогда деньги не списываем.
 	if !core.ChargeAllowed(ctx) {

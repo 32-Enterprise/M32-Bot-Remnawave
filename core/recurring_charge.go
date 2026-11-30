@@ -209,6 +209,25 @@ func WithChargeGuard(ctx context.Context, allowed func() bool) context.Context {
 	return context.WithValue(ctx, chargeGuardKey{}, allowed)
 }
 
+// chargeExtKey ключ записи номера платежа кассы в контексте вызова кассы.
+type chargeExtKey struct{}
+
+// RecordChargeExt записывает номер платежа кассы до списания. Касса без ключа повтора, у которой списание идёт
+// в несколько запросов (Т-Банк: Init и Charge), зовёт его между ними. Ошибка значит «не списывать»: денег не взято,
+// ядро повторит попытку новым Init. Записанный номер ядро уже не повторяет, а сверяет статус у кассы, поэтому
+// второго списания нет. Вне ядра всегда nil.
+func RecordChargeExt(ctx context.Context, ext string) error {
+	if f, ok := ctx.Value(chargeExtKey{}).(func(string) error); ok {
+		return f(ext)
+	}
+	return nil
+}
+
+// WithChargeExt задаёт запись номера платежа кассы для вызова кассы. Её ставит ядро; тесты касс ставят свою.
+func WithChargeExt(ctx context.Context, record func(ext string) error) context.Context {
+	return context.WithValue(ctx, chargeExtKey{}, record)
+}
+
 // consentActive перечитывает согласие в короткой транзакции: отключено или забанен абонент, списывать нельзя.
 func (c *Core) consentActive(ctx context.Context, id int64) bool {
 	ok := false
@@ -236,7 +255,8 @@ func (c *Core) recordExt(ctx context.Context, p Payment, ext string) {
 
 // sendCharge отправляет списание кассе. Отказ кассы закрывает попытку. Неизвестный ответ (сеть, таймаут) оставляет
 // её ждать: касса могла списать, повтор идёт с тем же ключом, а подтверждение придёт вебхуком или сверкой.
-// Номер платежа кассы, если она его выдала до ошибки, записывается всегда. Перед вызовом согласие перечитывается:
+// Номер платежа кассы, если она его выдала до ошибки, записывается всегда; касса без ключа повтора записывает его
+// до списания (RecordChargeExt), и с записанным номером повтора нет. Перед вызовом согласие перечитывается:
 // отключённое не списывает, попытка закрывается без отказа.
 func (c *Core) sendCharge(ctx context.Context, cs Consent, p Payment, a ChargeAttempt) error {
 	r, ok := c.recurrer(cs.Gateway)
@@ -252,6 +272,9 @@ func (c *Core) sendCharge(ctx context.Context, cs Consent, p Payment, a ChargeAt
 		return c.failAttempt(ctx, a.ID, "способ оплаты не расшифрован")
 	}
 	guard := WithChargeGuard(ctx, func() bool { return c.consentActive(ctx, cs.ID) })
+	guard = WithChargeExt(guard, func(ext string) error {
+		return c.tx(ctx, func(tx Tx) error { return tx.SetPaymentExt(p.ID, ext, p.Amount, "RUB") })
+	})
 	res, err := r.Charge(guard, method, p, attemptKey(cs, a))
 	c.recordExt(ctx, p, res.ExternalID)
 	if err != nil {
@@ -418,7 +441,9 @@ func (c *Core) settleOne(ctx context.Context, paymentID int64) error {
 	case "renew":
 		return c.renewAttempt(ctx, paymentID)
 	case "resend":
-		return c.sendCharge(ctx, cs, p, a) // тот же ключ: касса с идемпотентностью второй раз не спишет
+		// Тот же ключ: касса с идемпотентностью второй раз не спишет. Касса без ключа повтора номер записывает
+		// до списания, поэтому пустой номер значит, что списания не было.
+		return c.sendCharge(ctx, cs, p, a)
 	case "check":
 		return c.expireAttempt(ctx, a, p)
 	}

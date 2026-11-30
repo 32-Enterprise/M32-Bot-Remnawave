@@ -3,6 +3,7 @@ package tbank
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -247,5 +248,30 @@ func TestChargeKeepsPaymentIDOnLostResponse(t *testing.T) {
 	res, err := g.Charge(t.Context(), "5001:322264:w7", core.Payment{ID: 31, Amount: 100}, "k")
 	if err == nil || res.ExternalID != "7001" || res.Declined {
 		t.Fatalf("потерянный ответ Charge: %+v %v", res, err)
+	}
+}
+
+// Номер платежа из Init уходит ядру до Charge. Ядро его не записало: Charge не идёт, денег не взято.
+func TestChargeRecordsPaymentIDBeforeCharge(t *testing.T) {
+	a, srv := newRecAPI(t)
+	g := New(full, srv.URL, srv.Client())
+	var got string
+	var chargesSeen int
+	ctx := core.WithChargeExt(t.Context(), func(ext string) error {
+		got, chargesSeen = ext, len(a.reqs["/Charge"])
+		return nil
+	})
+	res, err := g.Charge(ctx, "5001:322264:w7", core.Payment{ID: 40, Amount: 100}, "k")
+	if err != nil || got == "" || got != res.ExternalID || chargesSeen != 0 {
+		t.Fatalf("номер не отдан до Charge: %q %+v %v (Charge до записи: %d)", got, res, err, chargesSeen)
+	}
+
+	ctx = core.WithChargeExt(t.Context(), func(string) error { return errors.New("база недоступна") })
+	res, err = g.Charge(ctx, "5001:322264:w7", core.Payment{ID: 41, Amount: 100}, "k")
+	if err == nil || res.Declined || res.ExternalID != "" {
+		t.Fatalf("запись не прошла, а ответ как у списания: %+v %v", res, err)
+	}
+	if n := len(a.reqs["/Charge"]); n != 1 {
+		t.Fatalf("Charge ушёл без записанного номера: запросов %d", n)
 	}
 }
