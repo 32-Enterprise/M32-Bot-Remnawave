@@ -197,15 +197,11 @@ func (c *Core) grantPromo(tx Tx, p Promo, u User, now time.Time) error {
 		if p.TariffID == 0 {
 			return ErrPromoNeedSub
 		}
-		sub = Subscription{UserID: u.ID, TariffID: p.TariffID, PeriodDays: int(p.Value), CreatedAt: now, ExpiresAt: now}
+		sub = Subscription{UserID: u.ID, TariffID: p.TariffID, PeriodDays: int(p.Value), CreatedAt: now}
 	case err != nil:
 		return err
 	}
-	fromGrace := sub.InGrace(now)
-	endPaidDevices(&sub, now)
-	base := renewBase(&sub, now, int(p.Value))
-	sub.ExpiresAt = base.Add(time.Duration(p.Value) * day)
-	sub.Status, sub.UpdatedAt = SubActive, now
+	fromGrace := sub.addFreeDays(int(p.Value), now)
 	if sub.ID, err = tx.SaveSub(sub); err != nil {
 		return err
 	}

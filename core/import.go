@@ -162,13 +162,9 @@ func (c *Core) importOne(tx Tx, e PanelEntry, seen map[int64]bool, rep *ImportRe
 			return err
 		}
 	}
-	status := SubExpired
-	if e.Status != panelExpired && e.ExpireAt.After(now) {
-		status = SubActive
-	}
-	sub := Subscription{UserID: u.ID, PanelUUID: e.Ref, SubURL: e.SubURL, ExpiresAt: e.ExpireAt, Status: status,
-		CreatedAt: now, UpdatedAt: now, Imported: true,
-		Own: PanelLimits{Username: e.Username, TrafficBytes: e.TrafficBytes, Devices: e.Devices, Reset: e.Reset, Squads: e.Squads}}
+	sub := importedSub(u.ID, e.ExpireAt, e.Status != panelExpired, now)
+	sub.PanelUUID, sub.SubURL = e.Ref, e.SubURL
+	sub.Own = PanelLimits{Username: e.Username, TrafficBytes: e.TrafficBytes, Devices: e.Devices, Reset: e.Reset, Squads: e.Squads}
 	if _, err := tx.SaveSub(sub); err != nil {
 		return err
 	}

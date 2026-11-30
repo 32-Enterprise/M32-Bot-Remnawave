@@ -194,8 +194,8 @@ const minAutopayDays = 2
 // renewPrice это цена продления: цена срока и, для того же тарифа, оплаченные докупленные устройства.
 // Ровно столько спишет покупка (buyTx), поэтому столько же стоит в согласии и в списании.
 func (c *Core) renewPrice(t Tariff, p Period, s Subscription, has bool) int64 {
-	if has && !s.Trial && s.TariffID == t.ID && s.ExtraDevicesUntil.IsZero() {
-		return p.Price + devicesCost(c, s.ExtraDevices, p.Days)
+	if has {
+		return p.Price + devicesCost(c, s.renewDevices(t.ID), p.Days)
 	}
 	return p.Price
 }

@@ -64,7 +64,7 @@ func (c *Core) expireOne(tx Tx, s Subscription, now time.Time) (bool, error) {
 		if now.Before(s.GraceUntil) {
 			return false, nil // мягкий доступ ещё идёт
 		}
-		s.GraceEndedAt, s.GraceUntil, afterGrace = s.GraceUntil, time.Time{}, true
+		afterGrace = s.endGrace()
 	}
 	if s.NextTariffID != 0 {
 		switched, err := c.startPlan(tx, s, now)
@@ -84,8 +84,7 @@ func (c *Core) expireOne(tx Tx, s Subscription, now time.Time) (bool, error) {
 			return false, err
 		}
 	}
-	s.ExtraTrafficBytes, s.ExtraTrafficUntil, s.ExtraDevices, s.ExtraDevicesUntil = 0, time.Time{}, 0, time.Time{} // докупленное живёт, пока идёт подписка
-	s.Status, s.UpdatedAt = SubExpired, now
+	s.expire(now)
 	if _, err := tx.SaveSub(s); err != nil {
 		return false, err
 	}
@@ -128,7 +127,7 @@ func (c *Core) dropExtraDevices(tx Tx, now time.Time) error {
 		return err
 	}
 	for _, s := range subs {
-		s.ExtraDevices, s.ExtraDevicesUntil, s.UpdatedAt = 0, time.Time{}, now
+		s.endExtraDevices(now)
 		if _, err := tx.SaveSub(s); err != nil {
 			return err
 		}
@@ -147,7 +146,7 @@ func (c *Core) dropExtraTraffic(tx Tx, now time.Time) error {
 		return err
 	}
 	for _, s := range subs {
-		s.ExtraTrafficBytes, s.ExtraTrafficUntil, s.UpdatedAt = 0, time.Time{}, now
+		s.endExtraTraffic(now)
 		if _, err := tx.SaveSub(s); err != nil {
 			return err
 		}

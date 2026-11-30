@@ -74,8 +74,7 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 			return nil
 		}
 		// Автоплатёж звёздами продлевает только свой тариф. Абонент перешёл на другой: смену назад он не ставит.
-		if cur, err := tx.SubByUser(userID); err == nil && !cur.Trial && cur.TariffID != tariffID &&
-			cur.Status == SubActive && cur.ExpiresAt.After(now) {
+		if cur, err := tx.SubByUser(userID); err == nil && cur.switchWaits(tariffID, now) {
 			return ErrOtherTariff
 		} else if err != nil && !errors.Is(err, ErrNotFound) {
 			return err
@@ -195,18 +194,9 @@ func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	if sub.Trial || sub.Price <= 0 || sub.PeriodDays <= 0 {
+	if !sub.cutForRefund(rest, now) {
 		return nil
 	}
-	// Срезаем столько дней, сколько стоит невозвращённый остаток по цене подписки.
-	cut := (rest*int64(sub.PeriodDays) + sub.Price - 1) / sub.Price
-	sub.ExpiresAt = sub.ExpiresAt.Add(-time.Duration(cut) * day)
-	if sub.ExpiresAt.Before(now) {
-		sub.ExpiresAt = now
-	}
-	// Срез срока после возврата не открывает новый мягкий доступ: на этот период он уже использован.
-	sub.GraceEndedAt = sub.ExpiresAt
-	sub.UpdatedAt = now
 	if _, err := tx.SaveSub(sub); err != nil {
 		return err
 	}

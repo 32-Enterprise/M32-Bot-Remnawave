@@ -91,8 +91,7 @@ func (c *Core) renewSubscription(ctx context.Context, cs Consent, chargeID strin
 		if cur.Status != ConsentActive {
 			return ErrNoConsent
 		}
-		if sub, err := tx.SubByUser(cs.UserID); err == nil && !sub.Trial && sub.TariffID != cs.TariffID &&
-			sub.Status == SubActive && sub.ExpiresAt.After(now) {
+		if sub, err := tx.SubByUser(cs.UserID); err == nil && sub.switchWaits(cs.TariffID, now) {
 			return ErrOtherTariff
 		} else if err != nil && !errors.Is(err, ErrNotFound) {
 			return err

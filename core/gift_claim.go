@@ -46,13 +46,13 @@ func planGift(tx Tx, userID int64, g Gift, now time.Time) (buyPlan, error) {
 		return b, err
 	}
 	b.exists = err == nil
-	b.live = b.exists && b.sub.Status == SubActive && b.sub.ExpiresAt.After(now)
+	b.live = b.exists && b.sub.running(now)
 	same := b.exists && !b.sub.Trial && b.sub.TariffID == g.TariffID
 	// Ждущая смена одна. Тот же тариф её не трогает и просто продлевается, другой подождёт: подарок остаётся целым.
 	if b.exists && b.sub.NextTariffID != 0 && !same {
 		return b, ErrPlanQueued
 	}
-	b.queue = b.live && !b.sub.Trial && !same
+	b.queue = b.exists && b.sub.switchWaits(g.TariffID, now)
 	// Денег подарок не списывает, поэтому в ждущей смене нечего возвращать на баланс получателя.
 	return b, nil
 }
@@ -124,9 +124,6 @@ func (c *Core) ClaimGift(ctx context.Context, userID int64, code string) (GiftCl
 		if out.Sub, err = c.applyBuy(tx, b, g.Days, 0, now); err != nil {
 			return err
 		}
-		if err := c.endGiftedDevices(tx, b, &out.Sub, now); err != nil {
-			return err
-		}
 		g.ClaimedBy, g.ClaimedAt = userID, now
 		out.Gift, out.TariffName, out.Queued = g, b.tariff.Name, b.queue
 		if err := c.giftBonus(tx, g, now); err != nil {
@@ -168,23 +165,6 @@ func GiftCodeFrom(text string) string {
 		return m[1]
 	}
 	return text
-}
-
-// endGiftedDevices ограничивает докупленные устройства оплаченным периодом: подарок того же тарифа продлевает
-// подписку, но не устройства. Они заканчиваются, когда кончается срок, за который заплачено, а подаренные дни идут
-// с лимитами тарифа. Если срок уже ограничен прошлым подарком, он остаётся прежним.
-func (c *Core) endGiftedDevices(tx Tx, b buyPlan, sub *Subscription, now time.Time) error {
-	same := b.exists && !b.sub.Trial && b.sub.TariffID == b.tariff.ID
-	if !same || !(b.live || b.sub.InGrace(now)) || b.queue || sub.ExtraDevices == 0 {
-		return nil
-	}
-	until := b.sub.ExtraDevicesUntil
-	if until.IsZero() {
-		until = b.sub.ExpiresAt
-	}
-	sub.ExtraDevicesUntil, sub.UpdatedAt = until, now
-	_, err := tx.SaveSub(*sub)
-	return err
 }
 
 // giftAlarm сообщает владельцу, что коды подарков перебирают: один раз за час.

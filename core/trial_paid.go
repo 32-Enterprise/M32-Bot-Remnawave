@@ -102,9 +102,8 @@ func (c *Core) buyTrialTx(tx Tx, userID, afterTariffID int64, afterDays int, now
 	if err := c.referralBonus(tx, u, RefRefBuy, buy.ID, offer.Price, now); err != nil {
 		return Subscription{}, err
 	}
-	sub := Subscription{UserID: userID, PeriodDays: offer.Days, Trial: true, Status: SubActive,
-		ExpiresAt: now.Add(time.Duration(offer.Days) * day), CreatedAt: now, UpdatedAt: now,
-		AfterTariffID: afterTariffID, AfterDays: afterDays}
+	sub := newTrialSub(userID, offer.Days, now)
+	sub.AfterTariffID, sub.AfterDays = afterTariffID, afterDays
 	if sub.ID, err = tx.SaveSub(sub); err != nil {
 		return Subscription{}, err
 	}

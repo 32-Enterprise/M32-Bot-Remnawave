@@ -19,10 +19,7 @@ func (c *Core) buyTraffic(ctx context.Context, userID, gb int64, key string) (Su
 		if t.TrafficBytes <= 0 {
 			return 0, ErrUnlimited
 		}
-		// Пакет живёт до конца текущего периода. Пакет прошлого периода, ещё не сгоревший после
-		// продления, продлевается вместе с новым: два срока у одного числа не хранятся.
-		sub.ExtraTrafficBytes += gb * gib
-		sub.ExtraTrafficUntil = sub.ExpiresAt
+		sub.addTraffic(gb*gib, now)
 		return price, nil
 	})
 }
@@ -41,8 +38,8 @@ func (c *Core) buyDevice(ctx context.Context, userID int64, key string) (Subscri
 		if sub.ExtraDevices >= maxExtraDevices {
 			return 0, ErrInvalid
 		}
-		days := int((deviceEnd(*sub).Sub(now) + day - 1) / day) // неполный день считается целым
-		sub.ExtraDevices++
+		days := sub.deviceDays(now)
+		sub.addDevice(now)
 		return devicesCost(c, 1, days), nil
 	})
 }
@@ -60,7 +57,7 @@ func (c *Core) addon(ctx context.Context, userID int64, kind RefType, key string
 		if err != nil && !errors.Is(err, ErrNotFound) {
 			return false, err
 		}
-		if err != nil || sub.Trial || sub.Imported || sub.Status != SubActive || !sub.ExpiresAt.After(now) {
+		if err != nil || !sub.addonsOpen(now) {
 			return false, ErrNoSub
 		}
 		t, err := tx.Tariff(sub.TariffID)
@@ -112,7 +109,7 @@ func (c *Core) Addons(ctx context.Context, userID int64) (AddonOffer, error) {
 		if err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
-		if err != nil || sub.Trial || sub.Imported || sub.Status != SubActive || !sub.ExpiresAt.After(now) {
+		if err != nil || !sub.addonsOpen(now) {
 			return nil
 		}
 		t, err := tx.Tariff(sub.TariffID)
@@ -126,18 +123,9 @@ func (c *Core) Addons(ctx context.Context, userID int64) (AddonOffer, error) {
 			slices.SortFunc(out.Traffic, func(a, b TrafficPack) int { return int(a.GB - b.GB) })
 		}
 		if t.Devices > 0 && sub.ExtraDevices < maxExtraDevices {
-			out.DevicePrice = devicesCost(c, 1, int((deviceEnd(sub).Sub(now)+day-1)/day))
+			out.DevicePrice = devicesCost(c, 1, sub.deviceDays(now))
 		}
 		return nil
 	})
 	return out, err
-}
-
-// deviceEnd это до какого момента живёт докупленное устройство: до конца подписки или раньше, если дальше идут
-// подаренные дни, за которые устройства не оплачены.
-func deviceEnd(s Subscription) time.Time {
-	if !s.ExtraDevicesUntil.IsZero() && s.ExtraDevicesUntil.Before(s.ExpiresAt) {
-		return s.ExtraDevicesUntil
-	}
-	return s.ExpiresAt
 }

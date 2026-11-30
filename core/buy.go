@@ -37,7 +37,7 @@ func planBuy(c *Core, tx Tx, userID, tariffID int64, days int, now time.Time) (b
 		return b, err
 	}
 	b.exists = err == nil
-	b.live = b.exists && b.sub.Status == SubActive && b.sub.ExpiresAt.After(now)
+	b.live = b.exists && b.sub.running(now)
 	same := b.exists && !b.sub.Trial && b.sub.TariffID == tariffID
 
 	// Скрытый тариф продлевает только тот, у кого он уже есть.
@@ -48,11 +48,11 @@ func planBuy(c *Core, tx Tx, userID, tariffID int64, days int, now time.Time) (b
 	if b.exists && b.sub.NextTariffID != 0 {
 		return b, ErrPlanQueued
 	}
-	b.queue = b.live && !b.sub.Trial && !same
+	b.queue = b.exists && b.sub.switchWaits(tariffID, now)
 	b.cost = b.period.Price
-	// Устройства, которые заканчиваются раньше подаренных дней, при продлении не оплачиваются: они уже не продлятся.
-	if same && b.sub.ExtraDevicesUntil.IsZero() {
-		b.cost += devicesCost(c, b.sub.ExtraDevices, days)
+	// Докупленные устройства своего тарифа продлеваются за деньги вместе со сроком (renewDevices).
+	if b.exists {
+		b.cost += devicesCost(c, b.sub.renewDevices(tariffID), days)
 	}
 	return b, nil
 }
@@ -91,11 +91,12 @@ func (c *Core) applyBuy(tx Tx, b buyPlan, days int, buyID int64, now time.Time) 
 	var err error
 	if b.queue {
 		// Текущий тариф доживает срок, новый ждёт. Панель не меняется до дня смены.
-		sub.NextTariffID, sub.NextDays, sub.NextPrice, sub.NextBuyID, sub.UpdatedAt = tariffID, days, b.cost, buyID, now
+		price := b.cost
 		if b.gift {
 			// Подарок: цена подарка запоминается для подписки, но это не деньги к возврату, поэтому смену отменить нельзя.
-			sub.NextPrice, sub.NextGift = b.period.Price, true
+			price = b.period.Price
 		}
+		sub.queuePlan(tariffID, days, price, buyID, b.gift, now)
 		_, err := tx.SaveSub(sub)
 		return sub, err
 	}
@@ -103,15 +104,12 @@ func (c *Core) applyBuy(tx Tx, b buyPlan, days int, buyID int64, now time.Time) 
 	if !exists {
 		sub = Subscription{UserID: userID, CreatedAt: now}
 	}
-	fromGrace := sub.InGrace(now)
-	if fromGrace && sub.TariffID != tariffID { // докупленное живёт на своём тарифе и на другой не переезжает
-		sub.ExtraTrafficBytes, sub.ExtraTrafficUntil, sub.ExtraDevices, sub.ExtraDevicesUntil = 0, time.Time{}, 0, time.Time{}
+	var fromGrace bool
+	if b.gift {
+		fromGrace = sub.addGiftDays(tariffID, days, b.period.Price, now)
+	} else {
+		fromGrace = sub.addPaidDays(tariffID, days, b.period.Price, now)
 	}
-	base := renewBase(&sub, now, days)
-	sub.TariffID, sub.PeriodDays, sub.Price, sub.Trial, sub.Imported = tariffID, days, b.period.Price, false, false
-	sub.AfterTariffID, sub.AfterDays = 0, 0
-	sub.ExpiresAt = base.Add(time.Duration(days) * day)
-	sub.Status, sub.UpdatedAt = SubActive, now
 	if sub.ID, err = tx.SaveSub(sub); err != nil {
 		return Subscription{}, err
 	}

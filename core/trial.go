@@ -47,10 +47,7 @@ func (c *Core) Trial(ctx context.Context, userID int64) (Subscription, error) {
 				return err
 			}
 		}
-		out = Subscription{
-			UserID: userID, PeriodDays: days, Trial: true, Status: SubActive,
-			ExpiresAt: now.Add(time.Duration(days) * day), CreatedAt: now, UpdatedAt: now,
-		}
+		out = newTrialSub(userID, days, now)
 		if out.ID, err = tx.SaveSub(out); err != nil {
 			return err
 		}
