@@ -11,76 +11,114 @@ import (
 )
 
 // ExpireDue отключает подписки, срок которых вышел, ставит задачу отключить абонента в панели
-// и говорит абоненту, что подписка закончилась.
+// и говорит абоненту, что подписка закончилась. Каждая подписка идёт своей транзакцией: ошибка одной
+// пишется в журнал и тревогой админам, а остальные истекают как обычно.
 // Возвращает, сколько подписок отключено. Повторный запуск ничего не делает.
 func (c *Core) ExpireDue(ctx context.Context) (int, error) {
+	var subs []Subscription
+	if err := c.store.Tx(ctx, func(tx Tx) error {
+		var err error
+		subs, err = tx.ActiveSubsUntil(c.clock.Now())
+		return err
+	}); err != nil {
+		return 0, err
+	}
 	n := 0
-	err := c.tx(ctx, func(tx Tx) error {
-		now := c.clock.Now()
-		subs, err := tx.ActiveSubsUntil(now)
-		if err != nil {
+	for _, s := range subs {
+		expired := false
+		err := c.tx(ctx, func(tx Tx) error {
+			now := c.clock.Now()
+			fresh, err := tx.Sub(s.ID)
+			if err != nil {
+				return err
+			}
+			if fresh.Status != SubActive || fresh.ExpiresAt.After(now) {
+				return nil // продлили, пока шёл прогон
+			}
+			expired, err = c.expireOne(tx, fresh, now)
 			return err
+		})
+		if err != nil {
+			c.expireFailed(ctx, s, err)
+			continue
 		}
-		for _, s := range subs {
-			afterGrace := false
-			if !s.GraceUntil.IsZero() {
-				if now.Before(s.GraceUntil) {
-					continue // мягкий доступ ещё идёт
-				}
-				s.GraceEndedAt, s.GraceUntil, afterGrace = s.GraceUntil, time.Time{}, true
-			}
-			if s.NextTariffID != 0 {
-				switched, err := c.startPlan(tx, s, now)
-				if err != nil {
-					return err
-				}
-				if switched {
-					continue
-				}
-				if s, err = tx.Sub(s.ID); err != nil { // смена отменена: истекает уже без неё
-					return err
-				}
-			}
-			// Платный пробный кончился: автоплатёж уже сработал бы раньше, дальше тариф после него с баланса.
-			if started, err := c.startAfterTrial(tx, s, now); err != nil {
-				return err
-			} else if started {
-				continue
-			}
-			if !afterGrace {
-				if inGrace, err := c.enterGrace(tx, s, now); err != nil {
-					return err
-				} else if inGrace {
-					continue
-				}
-			}
-			s.ExtraTrafficBytes, s.ExtraTrafficUntil, s.ExtraDevices, s.ExtraDevicesUntil = 0, time.Time{}, 0, time.Time{} // докупленное живёт, пока идёт подписка
-			s.Status, s.UpdatedAt = SubExpired, now
-			if _, err := tx.SaveSub(s); err != nil {
-				return err
-			}
-			if err := enqueueSync(tx, s.ID, now); err != nil {
-				return err
-			}
-			// Статус «истекла» ставится один раз за срок, поэтому и сообщение уходит один раз.
-			vars := map[string]string{"trial": "0"}
-			if s.Trial {
-				vars["trial"] = "1"
-			}
-			if afterGrace {
-				vars["after_grace"] = "1"
-			}
-			if err := enqueueNotify(tx, NotifyTask{UserID: s.UserID, Key: "notify.expired", Vars: vars}, now); err != nil {
-				return err
-			}
+		if expired {
 			n++
 		}
+	}
+	err := c.tx(ctx, func(tx Tx) error {
+		now := c.clock.Now()
 		if err := c.dropExtraDevices(tx, now); err != nil {
 			return err
 		}
 		return c.dropExtraTraffic(tx, now)
 	})
 	return n, err
+}
+
+// expireOne доводит одну подписку с вышедшим сроком: включает оплаченную смену тарифа, тариф после платного
+// пробного, мягкий доступ или отключает её. true значит, что подписка отключена.
+func (c *Core) expireOne(tx Tx, s Subscription, now time.Time) (bool, error) {
+	afterGrace := false
+	if !s.GraceUntil.IsZero() {
+		if now.Before(s.GraceUntil) {
+			return false, nil // мягкий доступ ещё идёт
+		}
+		s.GraceEndedAt, s.GraceUntil, afterGrace = s.GraceUntil, time.Time{}, true
+	}
+	if s.NextTariffID != 0 {
+		switched, err := c.startPlan(tx, s, now)
+		if err != nil || switched {
+			return false, err
+		}
+		if s, err = tx.Sub(s.ID); err != nil { // смена отменена: истекает уже без неё
+			return false, err
+		}
+	}
+	// Платный пробный кончился: автоплатёж уже сработал бы раньше, дальше тариф после него с баланса.
+	if started, err := c.startAfterTrial(tx, s, now); err != nil || started {
+		return false, err
+	}
+	if !afterGrace {
+		if inGrace, err := c.enterGrace(tx, s, now); err != nil || inGrace {
+			return false, err
+		}
+	}
+	s.ExtraTrafficBytes, s.ExtraTrafficUntil, s.ExtraDevices, s.ExtraDevicesUntil = 0, time.Time{}, 0, time.Time{} // докупленное живёт, пока идёт подписка
+	s.Status, s.UpdatedAt = SubExpired, now
+	if _, err := tx.SaveSub(s); err != nil {
+		return false, err
+	}
+	if err := enqueueSync(tx, s.ID, now); err != nil {
+		return false, err
+	}
+	// Статус «истекла» ставится один раз за срок, поэтому и сообщение уходит один раз.
+	vars := map[string]string{"trial": "0"}
+	if s.Trial {
+		vars["trial"] = "1"
+	}
+	if afterGrace {
+		vars["after_grace"] = "1"
+	}
+	return true, enqueueNotify(tx, NotifyTask{UserID: s.UserID, Key: "notify.expired", Vars: vars}, now)
+}
+
+// expireFailed пишет в журнал, что подписка не истекла, и шлёт тревогу в тему «Ошибки»: один раз на подписку
+// и её срок, прогон каждую минуту не заваливает админов. Подписка повторится следующим прогоном.
+func (c *Core) expireFailed(ctx context.Context, s Subscription, cause error) {
+	c.log.Error("подписка не истекла", "sub", s.ID, "user", s.UserID, "err", c.shortErr(cause))
+	err := c.tx(ctx, func(tx Tx) error {
+		now := c.clock.Now()
+		first, err := tx.AddNotice(s.UserID, "expire_failed", fmt.Sprintf("%d:%d", s.ID, s.ExpiresAt.Unix()), now)
+		if err != nil || !first {
+			return err
+		}
+		return enqueueAdmin(tx, AdminTask{Topic: TopicErrors, Key: "admin.expire_failed",
+			Vars: map[string]string{"user_id": itoa(s.UserID), "error": c.shortErr(cause)}}, now)
+	})
+	if err != nil {
+		c.log.Error("тревога о неистёкшей подписке не записана", "sub", s.ID, "err", c.shortErr(err))
+	}
 }
 
 // dropExtraDevices убирает докупленные устройства, оплаченный период которых кончился: дальше идут подаренные дни.

@@ -60,6 +60,8 @@ var notifyDefs = []Def{
 		En: "🛰 Panel event: {event}"},
 	{Key: "admin.traffic_reset_failed", Params: []string{"user_id"}, Default: "⚠️ Не удалось обнулить счётчик трафика абонента {user_id} при смене мягкого доступа. Подписка приведена к нужному состоянию, счётчик проверьте в панели.",
 		En: "⚠️ Could not reset the traffic counter for user {user_id} at a grace access change. The subscription was synced, check the counter in the panel."},
+	{Key: "admin.expire_failed", Params: []string{"user_id", "error"}, Default: "⚠️ Подписка абонента {user_id} не истекла: {error}. Остальные истекают, эта повторяется каждую минуту.",
+		En: "⚠️ The subscription of user {user_id} did not expire: {error}. Others expire as usual, this one is retried every minute."},
 	{Key: "admin.tasks_stuck", Params: []string{"count", "kinds"}, Default: "⚠️ Задач, которые не проходят больше часа: {count} ({kinds}). Проверьте панель.",
 		En: "⚠️ Tasks failing for over an hour: {count} ({kinds}). Check the panel."},
 	{Key: "admin.channel_check", Params: []string{"channel", "error"}, Default: "⚠️ Не проверить подписку на канал {channel}: {error}. Бот должен быть админом канала.",
