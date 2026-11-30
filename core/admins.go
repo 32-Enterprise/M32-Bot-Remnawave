@@ -66,7 +66,11 @@ func (c *Core) admin(tx Tx, tgID int64) (Admin, error) {
 }
 
 // resolveAdmin решает по строке таблицы (или её отсутствию), админ ли это и с какими правами.
+// Сбой базы это не отказ: он уходит наверх, чтобы не стать ни тревогой «нет прав», ни «не админ».
 func (c *Core) resolveAdmin(a Admin, err error, tgID int64) (Admin, error) {
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return Admin{}, err
+	}
 	if c.isOwner(tgID) {
 		a.TgID, a.Owner, a.Perms = tgID, true, HelperPerms
 		return a, nil

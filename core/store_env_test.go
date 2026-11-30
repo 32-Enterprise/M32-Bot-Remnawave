@@ -12,8 +12,17 @@ import (
 )
 
 // newStore отдаёт хранилище ядра по WORKER_CORE_STORE: пусто или mem это фейк в памяти, sqlite это настоящая
-// база во временной папке теста. make check гоняет тесты ядра на обоих.
+// база во временной папке теста. make check гоняет тесты ядра на обоих. Внутри sweep хранилище умеет падать.
 func newStore(t testing.TB) coretest.Inspect {
+	t.Helper()
+	st := baseStore(t)
+	if f, ok := faults.Load(t); ok {
+		return faultStore{Inspect: st, f: f.(*fault)}
+	}
+	return st
+}
+
+func baseStore(t testing.TB) coretest.Inspect {
 	t.Helper()
 	switch v := os.Getenv("WORKER_CORE_STORE"); v {
 	case "", "mem":

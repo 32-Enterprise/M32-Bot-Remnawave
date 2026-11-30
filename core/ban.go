@@ -40,7 +40,11 @@ func (c *Core) setBan(ctx context.Context, actorTg, userID int64, on bool, comme
 			return "", nil, err
 		}
 		// Владельца не банит никто, админа банит только владелец: помощник не выключит VPN команде.
-		if _, staff := c.admin(tx, u.TgID); c.isOwner(u.TgID) || (staff == nil && !a.Owner) {
+		_, staff := c.admin(tx, u.TgID)
+		if staff != nil && !errors.Is(staff, ErrForbidden) {
+			return "", nil, staff // не прочитали строку админа: не знаем, можно ли банить
+		}
+		if c.isOwner(u.TgID) || (staff == nil && !a.Owner) {
 			return "", nil, ErrForbidden
 		}
 		if !u.BannedAt.IsZero() == on {
