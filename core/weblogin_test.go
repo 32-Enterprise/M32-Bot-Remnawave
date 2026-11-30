@@ -201,6 +201,7 @@ func TestWebLoginThreeFailuresLock(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	var last core.LoginAnswer
+	earlySt, early := webLogin(t, e, e.user.TgID)
 	for i := 1; i <= 3; i++ {
 		st, p := webLogin(t, e, e.user.TgID)
 		a, err := e.c.WebLoginAnswer(ctx, p.ID, e.user.TgID, wrongCode(p, st.Code))
@@ -216,7 +217,11 @@ func TestWebLoginThreeFailuresLock(t *testing.T) {
 	if !last.Locked {
 		t.Fatal("третья неудача не закрыла вход")
 	}
-	// Вход закрыт: ссылка не открывается, даже новая.
+	// Вход закрыт: верный код на входе, открытом до блока, тоже не проходит.
+	if _, err := e.c.WebLoginAnswer(ctx, early.ID, e.user.TgID, earlySt.Code); !errors.Is(err, core.ErrLoginLocked) {
+		t.Fatalf("верный код при блоке: %v", err)
+	}
+	// Ссылка не открывается, даже новая.
 	st, _ := e.c.WebLoginStart(ctx, webInfo)
 	if _, err := e.c.WebLoginOpen(ctx, st.Nonce, e.user.TgID); !errors.Is(err, core.ErrLoginLocked) {
 		t.Fatalf("открытие при блоке: %v", err)

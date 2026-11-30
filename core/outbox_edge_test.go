@@ -57,6 +57,21 @@ func TestOutboxOddTasks(t *testing.T) {
 	}
 }
 
+// Письмо абоненту, которого уже нет, и письмо с кодом, которого уже нет, не нужны: задача закрывается без отправки.
+func TestMailForGoneTargets(t *testing.T) {
+	for _, payload := range []string{`{"user_id":999,"key":"notify.remind"}`, `{"code_id":999,"key":"mail.code"}`} {
+		e := mailEnv(t)
+		e.st.DropTasks()
+		enqueue(t, e.st, core.KindMail, payload)
+		if n, err := e.c.ProcessDue(context.Background()); err != nil || n != 1 {
+			t.Fatalf("%s: выполнено %d (%v)", payload, n, err)
+		}
+		if len(e.mail.Messages()) != 0 {
+			t.Fatalf("%s: письмо ушло", payload)
+		}
+	}
+}
+
 // Без подключённого бота уведомления админам, владельцу и подтверждения ждут в очереди, а не теряются.
 func TestOutboxWithoutNotifier(t *testing.T) {
 	ctx := context.Background()
