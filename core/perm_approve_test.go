@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -78,5 +79,22 @@ func (f *permFix) ownerYes(t *testing.T) func(int64, error) {
 		if err := f.c.AnswerConfirm(context.Background(), id, owner, true); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// Повторное добавление помощника с другими правами меняет права, а дата добавления остаётся прежней, как в SQLite.
+func TestHelperReaddedKeepsCreatedAt(t *testing.T) {
+	ctx := context.Background()
+	f := newPermFix(t)
+	f.ownerYes(t)(f.c.RequestAddHelper(ctx, owner, 50, []core.Perm{core.PermStats}, helpPw))
+	added := f.clock.Now()
+	f.clock.Add(24 * time.Hour)
+	f.ownerYes(t)(f.c.RequestAddHelper(ctx, owner, 50, []core.Perm{core.PermUsers}, helpPw))
+	team, err := f.c.Team(ctx, owner)
+	if err != nil || len(team) != 2 {
+		t.Fatalf("команда: %d %v", len(team), err)
+	}
+	if h := team[1]; !h.CreatedAt.Equal(added) || len(h.Perms) != 1 || h.Perms[0] != core.PermUsers {
+		t.Fatalf("помощник после повторного добавления: права %v, дата %v, добавлен %v", h.Perms, h.CreatedAt, added)
 	}
 }

@@ -67,6 +67,10 @@ func (t *tx) Admin(tgID int64) (core.Admin, error) {
 
 func (t *tx) SaveAdmin(a core.Admin) error {
 	a.Perms = slices.Clone(a.Perms)
+	// Как в SQLite: у уже записанного админа дата добавления не меняется.
+	if old, ok := t.st.admins[a.TgID]; ok {
+		a.CreatedAt = old.CreatedAt
+	}
 	t.st.admins[a.TgID] = a
 	return nil
 }

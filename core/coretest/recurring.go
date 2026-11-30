@@ -57,6 +57,12 @@ func (t *tx) DeleteOffer(paymentID int64) error {
 }
 
 func (t *tx) CreateConsent(c core.Consent) (int64, error) {
+	// Как внешние ключи SQLite: согласие только на существующего абонента и тариф.
+	_, user := t.st.users[c.UserID]
+	_, tariff := t.st.tariffs[c.TariffID]
+	if !user || !tariff {
+		return 0, core.ErrNotFound
+	}
 	if c.Status != core.ConsentRevoked {
 		if _, err := t.LiveConsent(c.UserID); err == nil {
 			return 0, core.ErrDuplicate

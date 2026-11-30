@@ -236,7 +236,16 @@ func TestLinkEmailNotEmptyReasons(t *testing.T) {
 				t.Fatal(err)
 			}
 		},
-		"согласие на автоплатёж": func(e *emailEnv, id int64, _ *testing.T) { e.st.GrantAutopayConsent(id) },
+		"согласие на автоплатёж": func(e *emailEnv, id int64, t *testing.T) {
+			tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+			if err := e.st.Tx(ctx, func(tx core.Tx) error {
+				_, err := tx.CreateConsent(core.Consent{UserID: id, Gateway: "tbank", MethodEnc: "x", TariffID: tr.ID, Days: 30,
+					Amount: 100, Terms: "условия", Status: core.ConsentActive, CreatedAt: t0})
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+		},
 	}
 	for name, mark := range reasons {
 		t.Run(name, func(t *testing.T) {
@@ -609,8 +618,9 @@ func TestLinkEmailAutopayRecordsMeanNotEmpty(t *testing.T) {
 	e := newEmailEnv(t)
 	mailOn(t, e)
 	ctx := context.Background()
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	err := e.st.Tx(ctx, func(tx core.Tx) error {
-		_, err := tx.CreateConsent(core.Consent{UserID: e.u.ID, Gateway: "g", TariffID: 1, Days: 30, Amount: 100, Terms: "t",
+		_, err := tx.CreateConsent(core.Consent{UserID: e.u.ID, Gateway: "g", TariffID: tr.ID, Days: 30, Amount: 100, Terms: "t",
 			Status: core.ConsentRevoked, CreatedAt: t0, RevokedAt: t0})
 		return err
 	})

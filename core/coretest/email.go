@@ -66,15 +66,14 @@ func (s *Store) EmailCode(_ context.Context, id int64) (core.EmailCode, error) {
 	return c, nil
 }
 
-// linkState это ссылки привязки Telegram, журнал связываний и согласия на автоплатёж.
+// linkState это ссылки привязки Telegram и журнал связываний.
 type linkState struct {
 	tgLinks map[int64]core.TgLink
 	log     []core.AccountLink
-	consent map[int64]bool
 }
 
 func (l linkState) clone() linkState {
-	return linkState{tgLinks: maps.Clone(l.tgLinks), log: append([]core.AccountLink(nil), l.log...), consent: maps.Clone(l.consent)}
+	return linkState{tgLinks: maps.Clone(l.tgLinks), log: append([]core.AccountLink(nil), l.log...)}
 }
 
 // AccountLinks отдаёт журнал связываний: тесты проверяют, что связывание записано.
@@ -240,20 +239,7 @@ func (t *tx) SaveTgLink(l core.TgLink) error {
 	return nil
 }
 
-// GrantAutopayConsent отмечает у абонента согласие на автоплатёж без настоящих записей автоплатежа.
-func (s *Store) GrantAutopayConsent(userID int64) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.st.link.consent == nil {
-		s.st.link.consent = map[int64]bool{}
-	}
-	s.st.link.consent[userID] = true
-}
-
 func (t *tx) HasAutopayConsent(userID int64) (bool, error) {
-	if t.st.link.consent[userID] {
-		return true, nil
-	}
 	for _, c := range t.st.rec.consents {
 		if c.UserID == userID {
 			return true, nil
