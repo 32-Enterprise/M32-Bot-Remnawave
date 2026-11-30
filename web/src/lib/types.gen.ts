@@ -33,6 +33,37 @@ export interface AdminBalance {
   balance: number;
 }
 
+export interface AdminBotImportReport {
+  source: string;
+  created: number;
+  filled: number;
+  kept: number;
+  balances: number;
+  balance_sum: number;
+  subs: number;
+  referrals: number;
+  promos: number;
+  promos_off: number;
+  promo_uses: number;
+  bans: number;
+  reasons: AdminImportReason[];
+  skipped: AdminBotSkip[];
+  warnings: AdminBotWarning[];
+  warning_count: number;
+}
+
+export interface AdminBotSkip {
+  ref: number;
+  promo: boolean;
+  reason: string;
+}
+
+export interface AdminBotWarning {
+  table: string;
+  ref: number;
+  reason: string;
+}
+
 export interface AdminBroadcast {
   id: number;
   segment: string;

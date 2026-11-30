@@ -5,6 +5,7 @@
   import AppIcon from './AppIcon.svelte'
   import Import from './Import.svelte'
   import Maintenance from './Maintenance.svelte'
+  import Migrate from './Migrate.svelte'
   import SettingRow from './SettingRow.svelte'
 
   let q = $state('')
@@ -36,6 +37,7 @@
 <Maintenance />
 <AppIcon />
 <Import />
+<Migrate />
 <form class="row" onsubmit={(e) => { e.preventDefault(); void load() }}>
   <input placeholder="Поиск по ключу или описанию" aria-label="Поиск" bind:value={q} />
   <select aria-label="Группа" bind:value={group} onchange={load}>

@@ -35,6 +35,10 @@ func (s *Server) sessionKey(r *http.Request) string {
 	return "ip:" + guard.Key(r.RemoteAddr)
 }
 
+// uploadPaths это адреса, куда страница шлёт файл как есть, с типом application/octet-stream. Такой тип, как и
+// JSON, чужая форма без разрешения CORS не поставит; X-Worker обязателен и здесь.
+var uploadPaths = map[string]bool{"/api/admin/migrate/preview": true, "/api/admin/migrate/apply": true}
+
 // checkOrigin защищает от запроса с чужого сайта. Браузер сам прикладывает cookie, поэтому изменяющий запрос
 // с cookie обязан нести X-Worker: 1 и Content-Type: application/json. Чужая форма не может поставить ни то, ни другое
 // без разрешения CORS.
@@ -54,7 +58,8 @@ func checkOrigin(r *http.Request) error {
 		}
 	}
 	mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if r.Header.Get("X-Worker") != "1" || mt != "application/json" {
+	upload := mt == "application/octet-stream" && uploadPaths[r.URL.Path]
+	if r.Header.Get("X-Worker") != "1" || (mt != "application/json" && !upload) {
 		return core.ErrForbidden
 	}
 	return nil

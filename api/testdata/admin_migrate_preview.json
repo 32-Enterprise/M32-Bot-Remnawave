@@ -1,0 +1,44 @@
+{
+  "source": "bedolaga",
+  "created": 2,
+  "filled": 0,
+  "kept": 0,
+  "balances": 1,
+  "balance_sum": 15050,
+  "subs": 1,
+  "referrals": 1,
+  "promos": 1,
+  "promos_off": 0,
+  "promo_uses": 0,
+  "bans": 1,
+  "reasons": [
+    {
+      "reason": "промокод не поддерживается: тип промокода discount не поддерживается: скидок по коду нет",
+      "count": 1
+    },
+    {
+      "reason": "удалён в боте",
+      "count": 1
+    }
+  ],
+  "skipped": [
+    {
+      "ref": 2,
+      "promo": false,
+      "reason": "удалён в боте"
+    },
+    {
+      "ref": 21,
+      "promo": true,
+      "reason": "промокод не поддерживается: тип промокода discount не поддерживается: скидок по коду нет"
+    }
+  ],
+  "warnings": [
+    {
+      "table": "promocodes",
+      "ref": 21,
+      "reason": "тип промокода discount не поддерживается: скидок по коду нет"
+    }
+  ],
+  "warning_count": 1
+}

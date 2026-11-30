@@ -35,6 +35,7 @@ func Types() []reflect.Type {
 		reflect.TypeFor[AdminStats](),
 		reflect.TypeFor[AdminPayStats](),
 		reflect.TypeFor[AdminImportReport](),
+		reflect.TypeFor[AdminBotImportReport](),
 		reflect.TypeFor[AdminBalance](),
 		reflect.TypeFor[AdminExpires](),
 		reflect.TypeFor[AdminCampaignList](),

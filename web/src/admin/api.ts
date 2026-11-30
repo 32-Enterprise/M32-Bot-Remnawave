@@ -23,21 +23,34 @@ export function client(f: Fetch = (...a) => fetch(...a)) {
       init.headers = { 'X-Worker': '1', 'Content-Type': 'application/json' }
       init.body = JSON.stringify(body ?? {})
     }
-    const res = await f('/api/admin' + path, init)
-    const text = await res.text()
-    let data: unknown = {}
-    try {
-      data = text ? JSON.parse(text) : {}
-    } catch {
-      throw new ApiError(res.status, { code: '', text: 'Ответ сервера не разобран' })
-    }
-    if (!res.ok) throw new ApiError(res.status, data as ErrorBody)
-    return data as T
+    return parse<T>(await f('/api/admin' + path, init))
   }
+}
+
+// uploader шлёт файл как есть, без JSON: application/octet-stream и X-Worker, длину ставит браузер.
+// Так принимают файлы адреса переезда, файл в сотни мегабайт не раздувается в base64.
+export function uploader(f: Fetch = (...a) => fetch(...a)) {
+  return async function upload<T>(path: string, file: Blob): Promise<T> {
+    const headers = { 'X-Worker': '1', 'Content-Type': 'application/octet-stream' }
+    return parse<T>(await f('/api/admin' + path, { method: 'POST', credentials: 'same-origin', headers, body: file }))
+  }
+}
+
+async function parse<T>(res: Response): Promise<T> {
+  const text = await res.text()
+  let data: unknown = {}
+  try {
+    data = text ? JSON.parse(text) : {}
+  } catch {
+    throw new ApiError(res.status, { code: '', text: 'Ответ сервера не разобран' })
+  }
+  if (!res.ok) throw new ApiError(res.status, data as ErrorBody)
+  return data as T
 }
 
 export type Api = ReturnType<typeof client>
 export const api: Api = client()
+export const upload = uploader()
 
 // qs собирает строку запроса без пустых значений.
 export function qs(params: Record<string, string | number | undefined>): string {

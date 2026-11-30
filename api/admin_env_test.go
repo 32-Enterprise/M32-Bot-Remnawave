@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/core/coretest"
+	"github.com/32-Enterprise/worker/migrate"
 	"github.com/32-Enterprise/worker/pay/gatewaytest"
 	"github.com/32-Enterprise/worker/pay/manual"
 	"github.com/32-Enterprise/worker/pay/stars"
@@ -31,18 +33,19 @@ var adminT0 = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
 // adminEnv это сервер админки на фейках: ядро, часы, хранилище, панель.
 type adminEnv struct {
-	t      *testing.T
-	s      *Server
-	c      *core.Core
-	st     *coretest.Store
-	clock  *coretest.Clock
-	cfg    *settings.Settings
-	panel  *coretest.Panel
-	notes  *coretest.Notifier
-	stars  *stars.Gateway
-	rec    *gatewaytest.FakeRecurrer
-	sender *coretest.Sender
-	owner  string // cookie владельца
+	t       *testing.T
+	s       *Server
+	c       *core.Core
+	st      *coretest.Store
+	clock   *coretest.Clock
+	cfg     *settings.Settings
+	panel   *coretest.Panel
+	notes   *coretest.Notifier
+	stars   *stars.Gateway
+	rec     *gatewaytest.FakeRecurrer
+	sender  *coretest.Sender
+	owner   string // cookie владельца
+	backups string // каталог бэкапов переезда
 }
 
 func newAdminEnv(t *testing.T) *adminEnv {
@@ -60,8 +63,10 @@ func newAdminEnv(t *testing.T) *adminEnv {
 	e.stars = stars.New(e.cfg)
 	e.rec = gatewaytest.NewFakeRecurrer("s")
 	e.sender = &coretest.Sender{}
+	e.backups = filepath.Join(t.TempDir(), "import")
 	e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: adminOwner, Sender: e.sender, Texts: coretest.NewTexts(t),
-		Gateways: []core.Gateway{manual.New(e.cfg), e.stars, e.rec}, Methods: e.cfg})
+		Gateways: []core.Gateway{manual.New(e.cfg), e.stars, e.rec}, Methods: e.cfg,
+		BotBackups: migrate.Files{Dir: e.backups, Max: core.MaxBotBackup}})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	// Часы лимита запросов идут вперёд сами: тесты шлют много запросов подряд, а часы ядра стоят на месте.
 	var tick atomic.Int64
