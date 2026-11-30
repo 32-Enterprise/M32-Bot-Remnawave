@@ -299,6 +299,7 @@ func New(d Deps) *Core {
 	c.actions["setting"] = action{perm: PermOwner, fn: c.onSettingApproved}
 	c.actions["broadcast_start"] = action{perm: PermBroadcast, fn: c.onBroadcastApproved}
 	c.actions["text_set"] = action{perm: PermOwner, fn: c.onTextApproved}
+	c.actions["maintenance_text"] = action{perm: PermOwner, fn: c.onMaintenanceTextApproved}
 	c.actions["tariff_save"] = action{perm: PermTariffs, fn: c.onTariffApproved}
 	c.actions["import"] = action{perm: PermOwner, fn: c.onImportApproved}
 	return c

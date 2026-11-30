@@ -16,5 +16,12 @@ describe('техработы на эталоне API', () => {
     const v = maintenanceView({ on: false, text: 'x' })
     expect(v.button).toBe('Включить техработы')
     expect(v.next).toBe(true)
+    expect(v.note).toBe('')
+  })
+
+  it('новый текст ждёт «Да» в Telegram', () => {
+    const v = maintenanceView({ on: true, text: 'старый', pending: true, confirm_id: 5 })
+    expect(v.note).toContain('подтвердите в Telegram')
+    expect(v.text).toBe('старый')
   })
 })

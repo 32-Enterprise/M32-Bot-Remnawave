@@ -12,16 +12,37 @@ import (
 func TestSetMaintenance(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
-	if err := e.c.SetMaintenance(ctx, owner, true, "Обновляем серверы, вернёмся в 15:00"); err != nil {
+	before := e.tx.Raw("bot.maintenance", "ru")
+	res, err := e.c.SetMaintenance(ctx, owner, true, "Обновляем серверы, вернёмся в 15:00")
+	if err != nil {
 		t.Fatal(err)
 	}
 	if !e.c.Maintenance() {
 		t.Fatal("техработы не включились")
 	}
+	// Текст видят все абоненты, поэтому он меняется только после «Да» владельца в Telegram.
+	if !res.Pending || res.ConfirmID == 0 {
+		t.Fatalf("текст техработ не ждёт «Да»: %+v", res)
+	}
+	for _, key := range []string{"bot.maintenance", "err.maintenance"} {
+		if got := e.tx.Raw(key, "ru"); got == "Обновляем серверы, вернёмся в 15:00" {
+			t.Fatalf("%s: абонент видит новый текст без «Да»", key)
+		}
+	}
+	if e.tx.Raw("bot.maintenance", "ru") != before {
+		t.Fatal("текст изменился без «Да»")
+	}
+	if err := e.c.AnswerConfirm(ctx, res.ConfirmID, owner, true); err != nil {
+		t.Fatal(err)
+	}
 	for _, key := range []string{"bot.maintenance", "err.maintenance"} {
 		if got := e.tx.Raw(key, "ru"); got != "Обновляем серверы, вернёмся в 15:00" {
-			t.Errorf("%s: абонент видит %q", key, got)
+			t.Errorf("%s после «Да»: абонент видит %q", key, got)
 		}
+	}
+	// Тот же текст ещё раз: просить «Да» не о чем.
+	if res, err := e.c.SetMaintenance(ctx, owner, true, "Обновляем серверы, вернёмся в 15:00"); err != nil || res.Pending {
+		t.Fatalf("тот же текст: %+v %v", res, err)
 	}
 	// Абонент во время техработ получает отказ, админ нет.
 	if err := e.c.Serving(ctx, e.user.ID); !errors.Is(err, core.ErrMaintenance) {
@@ -32,7 +53,7 @@ func TestSetMaintenance(t *testing.T) {
 		t.Errorf("состояние: %+v %v", st, err)
 	}
 
-	if err := e.c.SetMaintenance(ctx, owner, false, ""); err != nil {
+	if _, err := e.c.SetMaintenance(ctx, owner, false, ""); err != nil {
 		t.Fatal(err)
 	}
 	if e.c.Maintenance() {
@@ -44,7 +65,8 @@ func TestSetMaintenance(t *testing.T) {
 			actions = append(actions, a.Action)
 		}
 	}
-	if len(actions) != 2 || actions[0] != "maintenance.on" || actions[1] != "maintenance.off" {
+	want := []string{"maintenance.on", "maintenance.text", "maintenance.on", "maintenance.off"}
+	if strings.Join(actions, " ") != strings.Join(want, " ") {
 		t.Errorf("журнал: %v", actions)
 	}
 }
@@ -53,18 +75,18 @@ func TestSetMaintenanceRefusals(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	helperWith(t, e.env, 50, core.PermUsers, core.PermSupport)
-	if err := e.c.SetMaintenance(ctx, 50, true, "x"); !errors.Is(err, core.ErrOwnerOnly) || e.c.Maintenance() {
+	if _, err := e.c.SetMaintenance(ctx, 50, true, "x"); !errors.Is(err, core.ErrOwnerOnly) || e.c.Maintenance() {
 		t.Errorf("помощник: %v", err)
 	}
-	if err := e.c.SetMaintenance(ctx, owner, true, strings.Repeat("я", 4097)); !errors.Is(err, core.ErrTooLong) || e.c.Maintenance() {
+	if _, err := e.c.SetMaintenance(ctx, owner, true, strings.Repeat("я", 4097)); !errors.Is(err, core.ErrTooLong) || e.c.Maintenance() {
 		t.Errorf("длинный текст: %v", err)
 	}
-	if err := e.c.SetMaintenance(ctx, owner, true, "ещё {days}"); !errors.Is(err, core.ErrBadText) || e.c.Maintenance() {
+	if _, err := e.c.SetMaintenance(ctx, owner, true, "ещё {days}"); !errors.Is(err, core.ErrBadText) || e.c.Maintenance() {
 		t.Errorf("подстановка в тексте: %v", err)
 	}
 	// Включение без текста оставляет прежний текст.
 	before := e.tx.Raw("bot.maintenance", "ru")
-	if err := e.c.SetMaintenance(ctx, owner, true, ""); err != nil || e.tx.Raw("bot.maintenance", "ru") != before {
+	if _, err := e.c.SetMaintenance(ctx, owner, true, ""); err != nil || e.tx.Raw("bot.maintenance", "ru") != before {
 		t.Errorf("без текста: %v", err)
 	}
 }

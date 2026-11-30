@@ -172,6 +172,8 @@ export interface AdminLoginState {
 export interface AdminMaintenance {
   on: boolean;
   text: string;
+  pending?: boolean;
+  confirm_id?: number;
 }
 
 export interface AdminMe {

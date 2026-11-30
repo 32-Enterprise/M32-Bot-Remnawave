@@ -44,7 +44,11 @@ func TestAdminSettingsSurviveRestart(t *testing.T) {
 	if err := c.AnswerConfirm(ctx, tr.ConfirmID, 1, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.SetMaintenance(ctx, 1, true, "Работы"); err != nil {
+	mt, err := c.SetMaintenance(ctx, 1, true, "Работы")
+	if err != nil || !mt.Pending {
+		t.Fatal(mt, err)
+	}
+	if err := c.AnswerConfirm(ctx, mt.ConfirmID, 1, true); err != nil {
 		t.Fatal(err)
 	}
 	res, err := c.SetSetting(ctx, 1, "yookassa.secret_key", "live_0123456789abcdefXYZ1")

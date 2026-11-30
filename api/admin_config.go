@@ -182,6 +182,9 @@ func (a *adminAPI) gatewaysList(_ http.ResponseWriter, r *http.Request, ad admin
 type AdminMaintenance struct {
 	On   bool   `json:"on"`
 	Text string `json:"text"`
+	// Pending: новый текст ждёт «Да» владельца в Telegram (ConfirmID), абоненты пока видят прежний. Только в ответе.
+	Pending   bool  `json:"pending,omitempty"`
+	ConfirmID int64 `json:"confirm_id,omitempty"`
 }
 
 func (a *adminAPI) maintenanceGet(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
@@ -194,8 +197,10 @@ func (a *adminAPI) maintenanceSet(w http.ResponseWriter, r *http.Request, ad adm
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	if err := a.d.Core.SetMaintenance(r.Context(), ad.Admin.TgID, in.On, in.Text); err != nil {
+	res, err := a.d.Core.SetMaintenance(r.Context(), ad.Admin.TgID, in.On, in.Text)
+	if err != nil {
 		return nil, err
 	}
-	return a.maintenanceGet(w, r, ad)
+	m, err := a.d.Core.MaintenanceState(r.Context(), ad.Admin.TgID)
+	return AdminMaintenance{On: m.On, Text: m.Text, Pending: res.Pending, ConfirmID: res.ConfirmID}, err
 }

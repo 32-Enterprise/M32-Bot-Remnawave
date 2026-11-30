@@ -31,7 +31,7 @@ func TestOwnerChangesAreAtomic(t *testing.T) {
 	if _, err := c.SetSetting(ctx, owner, "trial.days", "9"); err == nil || e.cfg.Int("trial.days") != 3 {
 		t.Errorf("настройка изменилась без записи: %v", err)
 	}
-	if err := c.SetMaintenance(ctx, owner, true, "Работы"); err == nil || c.Maintenance() || e.tx.Raw("bot.maintenance", "ru") == "Работы" {
+	if _, err := c.SetMaintenance(ctx, owner, true, "Работы"); err == nil || c.Maintenance() || e.tx.Raw("bot.maintenance", "ru") == "Работы" {
 		t.Errorf("техработы включились без записи: %v", err)
 	}
 }
@@ -64,7 +64,11 @@ func TestOwnerChangesWrittenWithAudit(t *testing.T) {
 	if _, ok := e.st.StoredText("trial.done", "ru"); ok {
 		t.Error("после сброса правка текста осталась")
 	}
-	if err := e.c.SetMaintenance(ctx, owner, true, "Работы <b>до 15:00</b>"); err != nil {
+	res, err := e.c.SetMaintenance(ctx, owner, true, "Работы <b>до 15:00</b>")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.c.AnswerConfirm(ctx, res.ConfirmID, owner, true); err != nil {
 		t.Fatal(err)
 	}
 	if v, ok := e.st.StoredSetting("maintenance.on"); !ok || v != "true" {

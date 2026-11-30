@@ -40,6 +40,7 @@
     <label for="mt">Текст для абонентов</label>
     <textarea id="mt" bind:value={text}></textarea>
     <div class="row"><button class={view.next ? 'danger' : 'primary'} onclick={press}>{view.button}</button></div>
+    {#if view.note}<p>{view.note}</p>{/if}
     {#if error}<p class="err">{error}</p>{/if}
   </section>
 {/if}

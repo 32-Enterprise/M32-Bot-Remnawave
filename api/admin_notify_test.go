@@ -52,8 +52,16 @@ func TestAdminNotifications(t *testing.T) {
 func TestAdminMaintenance(t *testing.T) {
 	e := newAdminEnv(t)
 	rec := e.post(e.owner, "/api/admin/maintenance", `{"on":true,"text":"Работы до 15:00"}`)
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"on":true`) {
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"on":true`) || !strings.Contains(rec.Body.String(), `"pending":true`) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	// Текст о работах видят все абоненты: он меняется после «Да» владельца.
+	var out AdminMaintenance
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || out.ConfirmID == 0 || out.Text == "Работы до 15:00" {
+		t.Fatalf("текст без «Да»: %+v %v", out, err)
+	}
+	if err := e.c.AnswerConfirm(t.Context(), out.ConfirmID, adminOwner, true); err != nil {
+		t.Fatal(err)
 	}
 	golden(t, "admin_maintenance", e.get(e.owner, "/api/admin/maintenance").Body.Bytes())
 	if !e.c.Maintenance() {

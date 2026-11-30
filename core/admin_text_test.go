@@ -167,10 +167,10 @@ func TestSetTextMarkupCheck(t *testing.T) {
 	if err := setText(ctx, e.c, owner, "btn.ban", "ru", "A < B"); err != nil {
 		t.Errorf("подпись кнопки это простой текст: %v", err)
 	}
-	if err := e.c.SetMaintenance(ctx, owner, true, "<script>x</script>"); !errors.Is(err, core.ErrBadMarkup) || e.c.Maintenance() {
+	if _, err := e.c.SetMaintenance(ctx, owner, true, "<script>x</script>"); !errors.Is(err, core.ErrBadMarkup) || e.c.Maintenance() {
 		t.Errorf("техработы с чужим тегом: %v", err)
 	}
-	if err := e.c.SetMaintenance(ctx, owner, true, "Вернёмся в <b>15:00</b>"); err != nil {
+	if _, err := e.c.SetMaintenance(ctx, owner, true, "Вернёмся в <b>15:00</b>"); err != nil {
 		t.Errorf("техработы с разметкой: %v", err)
 	}
 }
