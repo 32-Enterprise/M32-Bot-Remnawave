@@ -13,7 +13,7 @@ var admDefs = []Def{
 	{Key: "err.broadcast_busy", Default: "Дождитесь конца текущей рассылки",
 		En: "Wait for the current broadcast to finish"},
 	{Key: "err.unreachable", Default: "Абонент заблокировал бота, сообщение не уйдёт",
-		En: "The subscriber blocked the bot, the message will not be delivered"},
+		En: "The user blocked the bot, the message will not be delivered"},
 	{Key: "err.already_paid", Default: "Платёж уже зачислен",
 		En: "The payment is already credited"},
 	{Key: "err.no_keys", Default: "Сначала заполните ключи",

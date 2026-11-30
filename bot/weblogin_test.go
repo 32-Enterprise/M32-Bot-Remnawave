@@ -102,7 +102,7 @@ func TestWebLoginExpiredAndUsed(t *testing.T) {
 	e.press(t, userTg, 101, right)
 	e.api.take()
 	e.text(t, userTg, "/start web_"+st2.Nonce)
-	if got := render(e.api.take()); !strings.Contains(got, "Ссылка уже использована") {
+	if got := render(e.api.take()); !strings.Contains(got, "Эта ссылка уже использована") || !strings.Contains(got, "E6042") {
 		t.Fatalf("использованная ссылка: %s", got)
 	}
 }

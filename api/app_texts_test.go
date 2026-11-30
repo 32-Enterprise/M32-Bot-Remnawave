@@ -91,7 +91,7 @@ func TestEnglishCabinet(t *testing.T) {
 	rec = do("POST", "/api/app/buy", `{"tariff_id":999,"days":30,"price":100,"key":"abcdefabcdefabcdef"}`, append(auth, "Content-Type", "application/json", "X-Worker", "1")...)
 	var bad ErrorBody
 	decode(t, rec, &bad)
-	if bad.Code != "E1001" || bad.Text != "Not found" {
+	if bad.Code != "E1001" || bad.Text != "This is no longer available. Open the menu and try again" {
 		t.Fatalf("ошибка на английском: %+v", bad)
 	}
 }

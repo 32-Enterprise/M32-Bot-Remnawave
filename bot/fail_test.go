@@ -180,3 +180,70 @@ func TestFailForStaffIsAlert(t *testing.T) {
 		t.Fatalf("ошибка админа: %s", render(calls))
 	}
 }
+
+// noStepNeeded это ошибки, после которых абоненту делать нечего: текст только говорит, что случилось.
+var noStepNeeded = map[string]string{
+	"E1002": "доступа нет, просить его не у кого",
+	"E3013": "тариф и так без лимита, докупать нечего",
+	"E3014": "докупка выключена админом, вернётся сама",
+	"E3015": "вместо текста бот показывает экран согласия",
+	"E3070": "автоплатёж выключен админом",
+	"E3072": "автоплатёж и так не подключён",
+	"E3075": "для короткого срока автоплатежа нет, оплата обычная",
+	"E4003": "поддержка проверит платёж и напишет сама",
+	"E5002": "промокод уже активирован, бонус получен",
+	"E5003": "срок промокода вышел",
+	"E5004": "активации промокода закончились",
+	"E5005": "промокод не для этого абонента",
+	"E5074": "подарки выключены админом",
+	"E5075": "смена тарифа подарком включится сама",
+	"E6052": "вход по почте выключен, вход через Telegram остаётся на экране",
+	"E6055": "аккаунт уже этот, делать нечего",
+	"E6056": "к аккаунту уже привязана другая почта, второй не бывает",
+}
+
+var (
+	stepRu = []string{"выберите", "пополните", "попробуйте", "напишите", "откройте", "пришлите", "подождите", "оформите",
+		"загляните", "подпишитесь", "проверьте", "подтвердите", "отметьте", "посмотрите", "попросите", "отправьте", "войдите",
+		"закройте", "начните", "запросите", "укажите", "создайте", "сократите", "возьмите"}
+	stepEn = []string{"choose", "top up", "try", "contact", "open", "send", "wait", "get one", "check", "confirm", "tick",
+		"review", "ask", "sign in", "close", "start", "request", "use another", "create", "shorten", "join", "see it"}
+)
+
+func hasStep(s string, verbs []string) bool {
+	s = strings.ToLower(s)
+	for _, v := range verbs {
+		if strings.Contains(s, v) {
+			return true
+		}
+	}
+	return false
+}
+
+// Текст ошибки абонента говорит, что делать: глагол шага в тексте Ru и En или кнопка шага в errNext.
+// Без шага только ошибки из noStepNeeded, где делать нечего.
+func TestErrTextsSayWhatToDo(t *testing.T) {
+	for _, ce := range core.Errors() {
+		if adminCodes[ce.Code] {
+			continue
+		}
+		button := false
+		for _, n := range strings.Fields(errNext[ce.Code]) {
+			_, ok := nextButtons[n]
+			button = button || ok || n == nextRetry
+		}
+		d := defOf(ce.Key)
+		if _, ok := noStepNeeded[ce.Code]; ok {
+			if hasStep(d.Default, stepRu) || button {
+				t.Errorf("%s: шаг есть, уберите код из noStepNeeded", ce.Code)
+			}
+			continue
+		}
+		if !button && !hasStep(d.Default, stepRu) {
+			t.Errorf("%s: в тексте %q нет шага и нет кнопки шага", ce.Code, d.Default)
+		}
+		if !button && !hasStep(d.En, stepEn) {
+			t.Errorf("%s: в En %q нет шага и нет кнопки шага", ce.Code, d.En)
+		}
+	}
+}

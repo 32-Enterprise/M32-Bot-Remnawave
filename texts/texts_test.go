@@ -293,7 +293,7 @@ func TestOverride(t *testing.T) {
 func TestByPrefix(t *testing.T) {
 	tx, f := newTexts(t, "ru")
 	got := tx.ByPrefix("en", "err.", "bot.web_")
-	if got["err.not_found"] != "Not found" || got["bot.web_login_ok"] == "" {
+	if got["err.not_found"] != "This is no longer available. Open the menu and try again" || got["bot.web_login_ok"] == "" {
 		t.Fatalf("английские тексты: %v", got)
 	}
 	if _, ok := got["notify.remind"]; ok {
