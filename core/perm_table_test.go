@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -85,10 +86,22 @@ func newPermFix(t *testing.T) *permFix {
 	f.session = list[0].ID
 	f.chatCode, err = f.c.NewChatCode(ctx, owner)
 	must(err)
-	f.icon = pngOf(t, 512, 512, false)
+	f.icon = permIcon(t)
 	must(f.c.LinkSupport(ctx, supportChat, supportMsg, f.user.ID))
 	return f
 }
+
+// permIcon это иконка кабинета для таблицы прав. Она одна на все тесты: картинка собирается долго, а тесты сбоев
+// собирают окружение прав сотни раз.
+func permIcon(t *testing.T) []byte {
+	permIconOnce.Do(func() { permIconPNG = pngOf(t, 512, 512, false) })
+	return permIconPNG
+}
+
+var (
+	permIconOnce sync.Once
+	permIconPNG  []byte
+)
 
 // supportChat и supportMsg это сообщение абонента в группе поддержки, на которое отвечает админ.
 const supportChat, supportMsg = -5, 77
