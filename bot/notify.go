@@ -25,7 +25,8 @@ var _ core.Notifier = (*Bot)(nil)
 // moneyVars это подстановки, в которых ядро передаёт копейки: бот пишет их рублями.
 var moneyVars = map[string]bool{"amount": true, "missing": true, "revenue": true}
 
-// userButton это кнопка под уведомлением абоненту: куда ведёт и какой текст.
+// userButton это кнопка следующего шага под уведомлением абоненту: куда ведёт и какой текст. Уведомление без
+// кнопки тест пропускает, только если оно в списке noticeNoButton с причиной.
 var userButton = map[string][2]string{
 	"notify.remind":                  {"btn.extend", "buy"},
 	"notify.expired":                 {"btn.extend", "buy"},
@@ -50,6 +51,14 @@ var userButton = map[string][2]string{
 	"notify.recurring_paused_price":  {"btn.autopay_confirm", "rec"},
 	"notify.recurring_paused_tariff": {"btn.autopay_confirm", "rec"},
 	"notify.after_trial":             {"btn.sub", "sub"},
+	"notify.after_trial_unavailable": {"btn.choose_tariff", "buy"},
+	"notify.plan_dropped":            {"btn.balance", "bal"},
+	"notify.gift_refunded":           {"btn.balance", "bal"},
+	"notify.gift_plan_dropped":       {"btn.buy", "buy"},
+	"notify.bought_queued":           {"btn.sub", "sub"},
+	"notify.plan_started":            {"btn.sub", "sub"},
+	"notify.recurring_not_saved":     {"btn.topup", "tp"},
+	"notify.recurring_off_admin":     {"btn.sub", "sub"},
 }
 
 // User шлёт уведомление абоненту новым сообщением, экран не трогает. Абонент заблокировал бота:
