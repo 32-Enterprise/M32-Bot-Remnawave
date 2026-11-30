@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"errors"
 	"strconv"
 	"time"
 
@@ -10,15 +9,15 @@ import (
 )
 
 func init() {
-	settings.SetCheck("summary.tz", func(v string) error {
+	settings.SetCheck("summary.tz", func(v string) *settings.Hint {
 		if _, err := time.LoadLocation(v); err != nil {
-			return errors.New("неизвестный часовой пояс, пример Europe/Moscow")
+			return settings.Bad("неизвестный часовой пояс, пример Europe/Moscow")
 		}
 		return nil
 	})
-	settings.SetCheck("summary.hour", func(v string) error {
+	settings.SetCheck("summary.hour", func(v string) *settings.Hint {
 		if n, err := strconv.Atoi(v); err != nil || n < 0 || n > 23 {
-			return errors.New("час от 0 до 23")
+			return settings.Bad("час от 0 до 23")
 		}
 		return nil
 	})

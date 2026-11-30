@@ -120,16 +120,26 @@ func (c *Core) alertStuck(ctx context.Context, now time.Time) error {
 	})
 }
 
-// shortErr чистит текст ошибки от секретов и обрезает его: он ложится в базу как подсказка админу.
+// shortErr это подсказка админу об ошибке, которая ложится в базу: текст, очищенный фильтром секретов, и не длиннее
+// 300 байт. Без фильтра текст чужой ошибки в базу не идёт, только код: в нём мог оказаться секрет.
 func (c *Core) shortErr(err error) string {
-	s := err.Error()
-	if c.filter != nil {
-		s = c.filter.String(s)
+	if c.filter == nil {
+		return errCode(err)
 	}
+	s := c.filter.String(err.Error())
 	if len(s) > 300 {
 		s = s[:300]
 	}
 	return s
+}
+
+// errCode это код ошибки ядра. У ошибки без кода (сеть, база, чужой пакет) код внутренней ошибки.
+func errCode(err error) string {
+	var e *Error
+	if errors.As(err, &e) {
+		return e.Code
+	}
+	return ErrInternal.Code
 }
 
 // errNoNotifier значит, что уведомлять пока некому: бот не подключён.

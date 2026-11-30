@@ -51,11 +51,11 @@ func buttonEmoji(raw, key string) string {
 
 // checkButtonEmoji проверяет настройку: ключи это тексты кнопок (btn.*), id это число из цифр, повторов нет.
 // Опечатка не молчит: значок просто не появился бы, а админ не понял бы почему.
-func checkButtonEmoji(v string) error {
+func checkButtonEmoji(v string) *settings.Hint {
 	if strings.TrimSpace(v) == "" {
 		return nil
 	}
-	bad := errors.New("формат: ключ кнопки и id через равно, пары через запятую, пример btn.buy=5368324170671202286")
+	bad := settings.Bad("формат: ключ кнопки и id через равно, пары через запятую, пример btn.buy=5368324170671202286")
 	items := strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == '\n' })
 	pairs := emojiPairs(v)
 	if len(items) != len(pairs) || len(pairs) > maxEmojiPairs {
@@ -68,13 +68,13 @@ func checkButtonEmoji(v string) error {
 	seen := map[string]bool{}
 	for _, p := range pairs {
 		if noIcon[p[0]] {
-			return errors.New("кнопке " + p[0] + " значок не ставится: подтверждения и опасные действия идут без значков")
+			return settings.Bad("подтверждения и опасные действия идут без значков")
 		}
 		if !strings.HasPrefix(p[0], "btn.") || !known[p[0]] {
-			return errors.New("нет кнопки с ключом " + p[0] + ": ключи вида btn.buy берутся из раздела «Тексты»")
+			return settings.Bad("ключ не кнопка: ключи вида btn.buy берутся из раздела «Тексты»")
 		}
 		if seen[p[0]] {
-			return errors.New("кнопка " + p[0] + " повторяется")
+			return settings.Bad("кнопка повторяется: у каждой кнопки один значок")
 		}
 		seen[p[0]] = true
 		if len(p[1]) > 32 || strings.Trim(p[1], "0123456789") != "" {

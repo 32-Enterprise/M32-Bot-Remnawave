@@ -14,9 +14,9 @@ import (
 )
 
 func init() {
-	settings.SetCheck("gifts.ttl_days", func(v string) error {
+	settings.SetCheck("gifts.ttl_days", func(v string) *settings.Hint {
 		if n, err := strconv.Atoi(v); err != nil || n < 1 || n > 365 {
-			return errors.New("дней от 1 до 365")
+			return settings.Bad("дней от 1 до 365")
 		}
 		return nil
 	})

@@ -51,10 +51,17 @@ func settingErr(err error) error {
 		return nil
 	case errors.Is(err, settings.ErrUnknownKey):
 		return ErrNotFound
-	case errors.Is(err, settings.ErrBadValue):
-		return WithDetail(ErrBadSetting, err.Error())
 	}
-	return err
+	// Пояснение ядро собирает из типа настройки или подсказки её проверки, а подсказка у settings только константой:
+	// значения настройки (оно может быть секретом) в ответе нет.
+	var bad *settings.BadValue
+	switch {
+	case !errors.As(err, &bad):
+		return err
+	case bad.Hint != "":
+		return WithDetail(ErrBadSetting, bad.Hint)
+	}
+	return WithDetail(ErrBadSetting, "нужен тип "+bad.Kind.String())
 }
 
 // SetSetting меняет настройку. Только владелец. Значение проверяется по типу и своей проверке настройки.

@@ -83,7 +83,7 @@ func (c *Core) checkMaintenanceText(text string) error {
 	}
 	for _, key := range maintenanceKeys {
 		if err := c.texts.Check(key, "ru", text); err != nil {
-			return textErr(err)
+			return textErr(key, err)
 		}
 	}
 	return nil

@@ -3,7 +3,6 @@
 package apps
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/32-Enterprise/worker/settings"
@@ -76,12 +75,11 @@ func List(setting string) []App {
 	return out
 }
 
+// knownIDs это id известных приложений для подсказки админу: подсказка пишется константой, тест сверяет её с all.
+const knownIDs = "happ, v2raytun, hiddify, streisand"
+
 // Check проверяет настройку connect.apps: хотя бы одно приложение, все id известны.
-func Check(setting string) error {
-	var ids []string
-	for _, a := range all {
-		ids = append(ids, a.ID)
-	}
+func Check(setting string) *settings.Hint {
 	n := 0
 	for _, id := range strings.Split(setting, ",") {
 		id = strings.TrimSpace(id)
@@ -89,12 +87,12 @@ func Check(setting string) error {
 			continue
 		}
 		if _, ok := Find(id); !ok {
-			return fmt.Errorf("неизвестное приложение %q, можно: %s", id, strings.Join(ids, ", "))
+			return settings.Bad("неизвестное приложение, можно: " + knownIDs)
 		}
 		n++
 	}
 	if n == 0 {
-		return fmt.Errorf("нужно хотя бы одно приложение: %s", strings.Join(ids, ", "))
+		return settings.Bad("нужно хотя бы одно приложение: " + knownIDs)
 	}
 	return nil
 }

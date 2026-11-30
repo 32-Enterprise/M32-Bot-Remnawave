@@ -23,7 +23,7 @@ func TestListAndCheck(t *testing.T) {
 	if got := List(" hiddify , nope"); len(got) != 1 || got[0].ID != "hiddify" {
 		t.Fatalf("неизвестный id не пропущен: %+v", got)
 	}
-	if err := Check("happ,nope"); err == nil || !strings.Contains(err.Error(), "happ") {
+	if err := Check("happ,nope"); err == nil || !strings.Contains(err.String(), "happ") {
 		t.Fatalf("неизвестный id принят или нет подсказки: %v", err)
 	}
 	if err := Check(" , "); err == nil {
@@ -31,6 +31,17 @@ func TestListAndCheck(t *testing.T) {
 	}
 	if err := Check("happ"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Подсказка с известными приложениями написана константой: она совпадает со списком all.
+func TestKnownIDs(t *testing.T) {
+	var ids []string
+	for _, a := range all {
+		ids = append(ids, a.ID)
+	}
+	if got := strings.Join(ids, ", "); got != knownIDs {
+		t.Fatalf("подсказка %q, а приложения %q", knownIDs, got)
 	}
 }
 

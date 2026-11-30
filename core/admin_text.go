@@ -36,8 +36,9 @@ func textLimit(key string) int {
 	return maxMessage
 }
 
-// textErr переводит ошибку пакета texts в ошибку ядра. Пояснение для владельца несёт список допустимых подстановок.
-func textErr(err error) error {
+// textErr переводит ошибку пакета texts в ошибку ядра. Пояснение для владельца ядро пишет само: что не так
+// и список допустимых подстановок ключа из реестра текстов. Текст чужой ошибки наружу не идёт.
+func textErr(key string, err error) error {
 	switch {
 	case err == nil:
 		return nil
@@ -45,10 +46,32 @@ func textErr(err error) error {
 		return ErrNotFound
 	case errors.Is(err, texts.ErrBadLang):
 		return ErrInvalid
-	case errors.Is(err, texts.ErrUnknownParam), errors.Is(err, texts.ErrMissingParam), errors.Is(err, texts.ErrEmptyText):
-		return WithDetail(ErrBadText, err.Error())
+	case errors.Is(err, texts.ErrUnknownParam):
+		return WithDetail(ErrBadText, "в тексте неизвестная подстановка; допустимые: "+textParams(key))
+	case errors.Is(err, texts.ErrMissingParam):
+		return WithDetail(ErrBadText, "в тексте нет обязательной подстановки; нужны все: "+textParams(key))
+	case errors.Is(err, texts.ErrEmptyText):
+		return WithDetail(ErrBadText, "текст не может быть пустым")
 	}
 	return err
+}
+
+// textParams перечисляет подстановки ключа из реестра текстов: {days}, {amount}.
+func textParams(key string) string {
+	for _, d := range texts.Defs() {
+		if d.Key != key {
+			continue
+		}
+		if len(d.Params) == 0 {
+			return "подстановок нет"
+		}
+		out := make([]string, len(d.Params))
+		for i, p := range d.Params {
+			out[i] = "{" + p + "}"
+		}
+		return strings.Join(out, ", ")
+	}
+	return "подстановок нет"
 }
 
 // ProtectedText говорит, что текст не меняется из админки вовсе: подтверждения и тревоги безопасности (входы, деньги,
@@ -107,7 +130,7 @@ func (c *Core) checkText(key, lang, value string) error {
 			return err
 		}
 	}
-	return textErr(c.texts.Check(key, lang, value))
+	return textErr(key, c.texts.Check(key, lang, value))
 }
 
 // onTextApproved применяет правку текста после «Да» владельца.
@@ -130,7 +153,7 @@ func (c *Core) setText(ctx context.Context, actor Actor, key, lang, value string
 			}
 		}
 		if err := c.texts.Check(key, lang, value); err != nil {
-			return textErr(err)
+			return textErr(key, err)
 		}
 		if err := tx.SaveText(key, lang, value, now); err != nil {
 			return err
@@ -148,7 +171,7 @@ func (c *Core) ResetText(ctx context.Context, actor Actor, key, lang string) err
 	}
 	return c.ownerAction(ctx, actor, "text.reset", func(tx Tx, _ time.Time, res *ownerResult) error {
 		if err := c.texts.CheckKey(key); err != nil {
-			return textErr(err)
+			return textErr(key, err)
 		}
 		if err := tx.DeleteText(key, lang); err != nil {
 			return err

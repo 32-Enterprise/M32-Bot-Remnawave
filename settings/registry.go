@@ -2,7 +2,6 @@ package settings
 
 import (
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -58,13 +57,6 @@ var (
 
 // registry это весь список настроек. Новые ключи добавляют сюда.
 var registry = base
-
-// checks это свои проверки значений по ключу. Их добавляют пакеты, которые знают правила, например
-// список приложений для подключения. Тип значения реестр проверяет сам.
-var checks = map[string]func(string) error{}
-
-// SetCheck добавляет проверку значения настройки. Зовётся только при старте программы, до чтения настроек.
-func SetCheck(key string, fn func(string) error) { checks[key] = fn }
 
 // AddGateway добавляет в реестр общие настройки кассы (включена, название, порядок, пределы) и её собственные,
 // например ключи. Касса зовёт его в init своего файла, поэтому новая касса не правит этот реестр.
@@ -258,7 +250,7 @@ func find(key string) (Def, bool) {
 const maxMoney = 10_000_000_000
 
 func normalize(k Kind, raw string) (string, error) {
-	bad := fmt.Errorf("%w: нужен тип %s", ErrBadValue, k)
+	bad := &BadValue{Kind: k}
 	switch k {
 	case KindBool:
 		b, err := strconv.ParseBool(raw)

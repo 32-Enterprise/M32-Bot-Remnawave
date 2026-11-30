@@ -1,7 +1,5 @@
 package settings
 
-import "errors"
-
 // Настройки автоплатежа. Всё это двигает деньги абонентов, поэтому меняется через «Да» владельца.
 func init() {
 	registry = append(registry,
@@ -24,11 +22,11 @@ func init() {
 			Desc: "Какой пробный период предлагать: free бесплатный, paid платный, both оба на выбор"},
 	)
 	SetCheck("trial.paid_days", intRange("в днях, от 1 до 365", 1, 365))
-	SetCheck("trial.mode", func(v string) error {
+	SetCheck("trial.mode", func(v string) *Hint {
 		switch v {
 		case "free", "paid", "both":
 			return nil
 		}
-		return errors.New("одно из: free, paid, both")
+		return Bad("одно из: free, paid, both")
 	})
 }

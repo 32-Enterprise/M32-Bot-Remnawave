@@ -353,6 +353,10 @@ func TestNoUserStringsInCode(t *testing.T) {
 					if x, isX := sel.X.(*ast.Ident); isX && x.Name == "errors" && sel.Sel.Name == "New" {
 						return false
 					}
+					// Подсказку к своей проверке настройки видит админ в админке, а не абонент.
+					if x, isX := sel.X.(*ast.Ident); isX && x.Name == "settings" && sel.Sel.Name == "Bad" {
+						return false
+					}
 				}
 				if sel, isSel := call.Fun.(*ast.SelectorExpr); isSel && (sel.Sel.Name == "t" || sel.Sel.Name == "btn") && len(call.Args) > 1 {
 					if lit, isLit := call.Args[1].(*ast.BasicLit); isLit {

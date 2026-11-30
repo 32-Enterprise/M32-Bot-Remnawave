@@ -12,9 +12,9 @@ import (
 
 func init() {
 	// Тему «Безопасность» выключить нельзя: о входах и смене ключей владелец узнаёт всегда.
-	settings.SetCheck("notify.security", func(v string) error {
+	settings.SetCheck("notify.security", func(v string) *settings.Hint {
 		if v != "true" {
-			return errors.New("тему безопасности выключить нельзя")
+			return settings.Bad("тему безопасности выключить нельзя")
 		}
 		return nil
 	})

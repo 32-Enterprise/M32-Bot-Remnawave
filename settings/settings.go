@@ -169,12 +169,10 @@ func (s *Settings) prepare(def Def, raw string) (Change, error) {
 	key := def.Key
 	norm, err := normalize(def.Kind, raw)
 	if err != nil {
-		return Change{}, fmt.Errorf("%s: %w", key, err)
+		return Change{}, keyed(key, err)
 	}
-	if check := checks[key]; check != nil {
-		if err := check(norm); err != nil {
-			return Change{}, fmt.Errorf("%s: %w: %w", key, ErrBadValue, err)
-		}
+	if err := check(def, norm); err != nil {
+		return Change{}, err
 	}
 	ch := Change{Key: key, Value: norm, Secret: def.Secret}
 	if norm == def.Default {
@@ -294,14 +292,9 @@ func (s *Settings) Validate(key, raw string) error {
 	}
 	norm, err := normalize(def.Kind, raw)
 	if err != nil {
-		return fmt.Errorf("%s: %w", key, err)
+		return keyed(key, err)
 	}
-	if check := checks[key]; check != nil {
-		if err := check(norm); err != nil {
-			return fmt.Errorf("%s: %w: %w", key, ErrBadValue, err)
-		}
-	}
-	return nil
+	return check(def, norm)
 }
 
 // Current отдаёт текущее значение и признак «изменено» (в базе есть строка, а не умолчание). Секрет отдаёт

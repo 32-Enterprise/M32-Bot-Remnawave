@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"errors"
 	"net/netip"
 	"net/url"
 	"regexp"
@@ -16,7 +15,7 @@ func init() {
 	SetCheck("admin.allow_ips", checkAllowIPs)
 	SetCheck("grace.days", intRange("в днях, от 1 до 30", 1, 30))
 	SetCheck("grace.traffic_gb", intRange("в гигабайтах, от 1 до 1000: 0 в панели значил бы «без лимита»", 1, 1000))
-	SetCheck("grace.text", maxRunes(500))
+	SetCheck("grace.text", maxRunes(500, "не длиннее 500 знаков"))
 	SetCheck("app.name", checkAppName)
 	SetCheck("http.trusted_proxies", checkAllowIPs)
 	SetCheck("legal.offer_url", checkHTTPSLink)
@@ -32,15 +31,15 @@ const (
 
 // checkTrafficPacks проверяет пакеты докупки трафика: «гигабайты:цена в копейках» через запятую. Пусто это «докупки нет».
 // Строка с опечаткой не молчит и не пропускается: админ видит пример формата.
-func checkTrafficPacks(v string) error {
+func checkTrafficPacks(v string) *Hint {
 	if strings.TrimSpace(v) == "" {
 		return nil
 	}
-	bad := errors.New("формат пакета: гигабайты:цена в копейках, пакеты через запятую, пример 10:15000,50:50000")
+	bad := Bad("формат пакета: гигабайты:цена в копейках, пакеты через запятую, пример 10:15000,50:50000")
 	seen := map[int64]bool{}
 	items := strings.Split(v, ",")
 	if len(items) > maxPacks {
-		return errors.New("пакетов не больше 10, пример 10:15000,50:50000")
+		return Bad("пакетов не больше 10, пример 10:15000,50:50000")
 	}
 	for _, item := range items {
 		gb, price, ok := strings.Cut(strings.TrimSpace(item), ":")
@@ -50,7 +49,7 @@ func checkTrafficPacks(v string) error {
 			return bad
 		}
 		if seen[g] {
-			return errors.New("пакет на " + gb + " ГБ повторяется, пример 10:15000,50:50000")
+			return Bad("пакеты на одинаковый объём повторяются, пример 10:15000,50:50000")
 		}
 		seen[g] = true
 	}
@@ -59,13 +58,13 @@ func checkTrafficPacks(v string) error {
 
 // checkAllowIPs проверяет список адресов админки: IP или сети через запятую. Опечатка в списке заперла бы владельца
 // или открыла лишнее, поэтому неразобранное не принимается.
-func checkAllowIPs(v string) error {
+func checkAllowIPs(v string) *Hint {
 	if strings.TrimSpace(v) == "" {
 		return nil
 	}
 	items := strings.Split(v, ",")
 	if len(items) > maxAllowIPs {
-		return errors.New("адресов не больше 50")
+		return Bad("адресов не больше 50")
 	}
 	for _, item := range items {
 		item = strings.TrimSpace(item)
@@ -73,38 +72,38 @@ func checkAllowIPs(v string) error {
 			continue
 		}
 		if _, err := netip.ParseAddr(item); err != nil {
-			return errors.New("не адрес и не сеть: пример 203.0.113.5, 10.0.0.0/8")
+			return Bad("не адрес и не сеть: пример 203.0.113.5, 10.0.0.0/8")
 		}
 	}
 	return nil
 }
 
 // intRange проверяет целое число в пределах. Тип значения уже проверен реестром.
-func intRange(hint string, lo, hi int64) func(string) error {
-	return func(v string) error {
+func intRange(hint hintText, lo, hi int64) Check {
+	return func(v string) *Hint {
 		n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
 		if err != nil || n < lo || n > hi {
-			return errors.New(hint)
+			return Bad(hint)
 		}
 		return nil
 	}
 }
 
 // maxRunes ограничивает длину текста в знаках.
-func maxRunes(limit int) func(string) error {
-	return func(v string) error {
+func maxRunes(limit int, hint hintText) Check {
+	return func(v string) *Hint {
 		if utf8.RuneCountInString(v) > limit {
-			return errors.New("не длиннее " + strconv.Itoa(limit) + " знаков")
+			return Bad(hint)
 		}
 		return nil
 	}
 }
 
 // checkAppName проверяет название кабинета: не пустое, до 45 знаков, без управляющих знаков.
-func checkAppName(v string) error {
+func checkAppName(v string) *Hint {
 	v = strings.TrimSpace(v)
 	if v == "" || utf8.RuneCountInString(v) > 45 || strings.IndexFunc(v, unicode.IsControl) >= 0 {
-		return errors.New("название от 1 до 45 знаков без переводов строки")
+		return Bad("название от 1 до 45 знаков без переводов строки")
 	}
 	return nil
 }
@@ -112,13 +111,13 @@ func checkAppName(v string) error {
 const maxLinkLen = 500
 
 // checkHTTPSLink проверяет ссылку на документ: пусто или адрес https без пробелов.
-func checkHTTPSLink(v string) error {
+func checkHTTPSLink(v string) *Hint {
 	if v == "" {
 		return nil
 	}
 	u, err := url.Parse(v)
 	if err != nil || u.Scheme != "https" || u.Host == "" || len(v) > maxLinkLen || strings.ContainsAny(v, " \t\r\n<>\"") {
-		return errors.New("нужна ссылка вида https://example.com/offer")
+		return Bad("нужна ссылка вида https://example.com/offer")
 	}
 	return nil
 }
@@ -126,9 +125,9 @@ func checkHTTPSLink(v string) error {
 var legalVersionRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
 
 // checkLegalVersion проверяет версию документов: короткая метка из букв, цифр, точки, дефиса и подчёркивания.
-func checkLegalVersion(v string) error {
+func checkLegalVersion(v string) *Hint {
 	if !legalVersionRe.MatchString(v) {
-		return errors.New("версия: до 32 символов, буквы, цифры, дефис и подчёркивание, пример 2026-12")
+		return Bad("версия: до 32 символов, буквы, цифры, дефис и подчёркивание, пример 2026-12")
 	}
 	return nil
 }

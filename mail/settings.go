@@ -1,7 +1,6 @@
 package mail
 
 import (
-	"errors"
 	"strings"
 	"unicode/utf8"
 
@@ -10,27 +9,37 @@ import (
 )
 
 func init() {
-	settings.SetCheck("mail.host", CheckHost)
-	settings.SetCheck("mail.security", CheckSecurity)
-	settings.SetCheck("mail.port", func(v string) error {
-		n, ok := atoi(v)
-		if !ok || n < 1 || n > 65535 {
-			return errors.New("порт от 1 до 65535")
+	settings.SetCheck("mail.host", func(v string) *settings.Hint {
+		if CheckHost(v) != nil {
+			return settings.Bad("адрес SMTP-сервера: имя или IP без пробелов и двоеточий")
 		}
 		return nil
 	})
-	settings.SetCheck("mail.from", func(v string) error {
+	settings.SetCheck("mail.security", func(v string) *settings.Hint {
+		if CheckSecurity(v) != nil {
+			return settings.Bad("защита соединения: starttls, tls или none")
+		}
+		return nil
+	})
+	settings.SetCheck("mail.port", func(v string) *settings.Hint {
+		n, ok := atoi(v)
+		if !ok || n < 1 || n > 65535 {
+			return settings.Bad("порт от 1 до 65535")
+		}
+		return nil
+	})
+	settings.SetCheck("mail.from", func(v string) *settings.Hint {
 		if v == "" {
 			return nil
 		}
 		if _, err := core.NormalizeEmail(v); err != nil {
-			return errors.New("адрес отправителя должен выглядеть как no-reply@example.com")
+			return settings.Bad("адрес отправителя должен выглядеть как no-reply@example.com")
 		}
 		return nil
 	})
-	settings.SetCheck("mail.from_name", func(v string) error {
+	settings.SetCheck("mail.from_name", func(v string) *settings.Hint {
 		if utf8.RuneCountInString(v) > 80 || strings.ContainsAny(v, "\r\n<>") {
-			return errors.New("имя отправителя до 80 знаков, без угловых скобок и переводов строк")
+			return settings.Bad("имя отправителя до 80 знаков, без угловых скобок и переводов строк")
 		}
 		return nil
 	})
