@@ -229,18 +229,22 @@ func WithChargeExt(ctx context.Context, record func(ext string) error) context.C
 }
 
 // consentActive перечитывает согласие в короткой транзакции: отключено или забанен абонент, списывать нельзя.
-func (c *Core) consentActive(ctx context.Context, id int64) bool {
+// Сбой базы уходит ошибкой: это не «отключено», попытку закрывать нельзя.
+func (c *Core) consentActive(ctx context.Context, id int64) (bool, error) {
 	ok := false
-	_ = c.store.Tx(ctx, func(tx Tx) error {
+	err := c.store.Tx(ctx, func(tx Tx) error {
 		cs, err := tx.Consent(id)
 		if err != nil || cs.Status != ConsentActive {
-			return nil
+			return err
 		}
 		u, err := tx.User(cs.UserID)
-		ok = err == nil && u.BannedAt.IsZero()
+		if err != nil {
+			return err
+		}
+		ok = u.BannedAt.IsZero()
 		return nil
 	})
-	return ok
+	return ok, err
 }
 
 // recordExt запоминает номер платежа кассы: по нему ядро сверяет платёж с кассой, если ответ потерялся.
@@ -263,7 +267,10 @@ func (c *Core) sendCharge(ctx context.Context, cs Consent, p Payment, a ChargeAt
 	if !ok || c.methods == nil {
 		return c.failAttempt(ctx, a.ID, "касса не поддерживает автоплатёж")
 	}
-	if !c.consentActive(ctx, cs.ID) {
+	// Сбой базы оставляет попытку ждать: settleOne повторит отправку тем же ключом, попытка не расходуется.
+	if active, err := c.consentActive(ctx, cs.ID); err != nil {
+		return err
+	} else if !active {
 		return c.cancelAttempt(ctx, a.ID)
 	}
 	method, err := c.methods.OpenMethod(cs.MethodEnc)
@@ -271,7 +278,11 @@ func (c *Core) sendCharge(ctx context.Context, cs Consent, p Payment, a ChargeAt
 		c.log.Error("способ оплаты не расшифрован: ключ шифрования не тот", "consent", cs.ID)
 		return c.failAttempt(ctx, a.ID, "способ оплаты не расшифрован")
 	}
-	guard := WithChargeGuard(ctx, func() bool { return c.consentActive(ctx, cs.ID) })
+	// Между шагами кассы сбой базы значит «не списывать»: без проверки денег не берём.
+	guard := WithChargeGuard(ctx, func() bool {
+		active, err := c.consentActive(ctx, cs.ID)
+		return err == nil && active
+	})
 	guard = WithChargeExt(guard, func(ext string) error {
 		return c.tx(ctx, func(tx Tx) error { return tx.SetPaymentExt(p.ID, ext, p.Amount, "RUB") })
 	})

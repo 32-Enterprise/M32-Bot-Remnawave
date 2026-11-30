@@ -1,6 +1,7 @@
 package core_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -171,4 +172,40 @@ func TestFaultJobs(t *testing.T) {
 			return e.st, func() error { return e.c.RefundStars(ctxBg, owner, p.ID) }
 		}},
 	})
+}
+
+// Сбой базы, когда согласие перечитывается перед вызовом кассы, не расходует попытку: она ждёт, и следующий прогон
+// отправляет списание тем же ключом первой попытки. Отказ кассы после этого ещё оставляет вторую попытку через сутки.
+func TestFaultConsentRecheckKeepsAttempt(t *testing.T) {
+	f := &fault{}
+	faults.Store(t, f)
+	t.Cleanup(func() { faults.Delete(t) })
+	e := recCharged(t)
+	e.gw.Decline[pmRef] = true
+	f.armName("Tx.Consent", 1) // первое чтение согласия в chargeOne, второе перед кассой
+	if _, err := e.c.ChargeDue(ctxBg); err != nil {
+		t.Fatal(err)
+	}
+	if where, ok := f.fired(); !ok || where != "Tx.Consent" {
+		t.Fatalf("сбой не сработал на перечитывании согласия: %q", where)
+	}
+	f.arm(0)
+	if n := e.gw.Calls(); n != 0 {
+		t.Fatalf("при сбое касса получила %d списаний", n)
+	}
+	if got := e.payments()[core.PayPending]; got != 1 {
+		t.Fatalf("ждущих платежей %d, ждали 1: попытка закрыта сбоем", got)
+	}
+	e.clock.Add(2 * time.Minute)
+	e.charge(t) // первая попытка уходит кассе и получает отказ
+	if n := e.gw.Calls(); n != 1 {
+		t.Fatalf("после сбоя ждали одно обращение к кассе, было %d", n)
+	}
+	e.gw.Decline[pmRef] = false
+	e.clock.Add(25 * time.Hour)
+	e.charge(t)
+	list := e.gw.Charges()
+	if len(list) != 1 || !strings.HasSuffix(list[0].Key, ":2") {
+		t.Fatalf("после отказа ждали списание второй попытки, получили %+v", list)
+	}
 }
