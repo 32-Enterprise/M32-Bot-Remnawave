@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "build": "node scripts/clean.mjs && vite build",
+    "build": "node scripts/clean.mjs && node scripts/build.mjs",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run",
     "size": "node scripts/size.mjs",

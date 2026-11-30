@@ -1,4 +1,5 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte'
+import { defaultClientConditions } from 'vite'
 import { defineConfig } from 'vitest/config'
 
 // Две точки входа в одной сборке: кабинет (/app/) и админка (/admin/). Общие куски лежат в src/lib
@@ -23,7 +24,8 @@ export default defineConfig({
     environment: 'happy-dom', // компоненты и адрес страницы тестируются без браузера
   },
   resolve: {
-    // В тестах Svelte берётся браузерной сборкой: в серверной нет mount.
-    conditions: process.env.VITEST ? ['browser'] : [],
+    // Svelte и в сборке, и в тестах берётся браузерной сборкой: в серверной нет mount, а в бандл кабинета
+    // попал бы серверный код с node:async_hooks. Пустой список стирал бы browser из условий Vite по умолчанию.
+    conditions: [...defaultClientConditions],
   },
 })
