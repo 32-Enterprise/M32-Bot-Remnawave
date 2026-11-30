@@ -42,13 +42,14 @@ func (t *tx) Payment(id int64) (core.Payment, error) {
 	return p, nil
 }
 
-func (t *tx) Paid(userID int64) (bool, error) {
+func (t *tx) PaidSum(userID int64) (int64, error) {
+	var sum int64
 	for _, p := range t.st.pays {
 		if p.UserID == userID && p.Status == core.PayPaid {
-			return true, nil
+			sum += p.Amount
 		}
 	}
-	return false, nil
+	return sum, nil
 }
 
 func (t *tx) PaymentByExt(gateway, externalID string) (core.Payment, error) {

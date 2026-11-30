@@ -69,7 +69,17 @@ func userVars(u User) map[string]string {
 	return map[string]string{"user_id": itoa(u.ID), "tg_id": itoa(u.TgID), "username": u.Username}
 }
 
-// welcomeBonus начисляет приглашённому бонус после его первой настоящей оплаты, а не при входе:
+// paidEnough говорит, что абонент заплатил настоящими деньгами не меньше ref.min_paid (и хоть что-то при нуле):
+// с этого момента за него идут реферальные бонусы. Копеечная оплата своего аккаунта их не открывает.
+func (c *Core) paidEnough(tx Tx, userID int64) (bool, error) {
+	sum, err := tx.PaidSum(userID)
+	if err != nil {
+		return false, err
+	}
+	return sum > 0 && sum >= c.cfg.Int("ref.min_paid"), nil
+}
+
+// welcomeBonus начисляет приглашённому бонус, когда его настоящие оплаты дошли до ref.min_paid, а не при входе:
 // иначе пачка новых аккаунтов по своей ссылке давала бы бесплатные деньги. Бонус уникален для абонента.
 func (c *Core) welcomeBonus(tx Tx, userID int64, now time.Time) error {
 	bonus := c.cfg.Int("ref.welcome_bonus")
@@ -78,6 +88,9 @@ func (c *Core) welcomeBonus(tx Tx, userID int64, now time.Time) error {
 	}
 	u, err := tx.User(userID)
 	if err != nil || u.ReferrerID == 0 || u.ReferrerID == u.ID {
+		return err
+	}
+	if ok, err := c.paidEnough(tx, userID); err != nil || !ok {
 		return err
 	}
 	_, err = move(tx, now, LedgerEntry{UserID: u.ID, Amount: bonus, Reason: ReasonReferral, RefType: "ref_welcome", RefID: u.ID})
@@ -89,13 +102,13 @@ func (c *Core) welcomeBonus(tx Tx, userID int64, now time.Time) error {
 
 // referralBonus начисляет пригласившему бонус за покупку приглашённого. За первую покупку действуют
 // ref.first_percent и ref.first_fixed, за следующие ref.each_percent. Бонус уникален для каждой покупки.
-// Бонус идёт только за абонента, который хоть раз платил настоящими деньгами: свои аккаунты по своей
-// ссылке, купившие на подарки и промокоды, ничего не приносят.
+// Бонус идёт только за абонента, который заплатил настоящими деньгами не меньше ref.min_paid: свои аккаунты
+// по своей ссылке, купившие на подарки, промокоды или после копеечной оплаты, ничего не приносят.
 func (c *Core) referralBonus(tx Tx, buyer User, refType string, refID, price int64, now time.Time) error {
 	if buyer.ReferrerID == 0 || buyer.ReferrerID == buyer.ID || price <= 0 {
 		return nil
 	}
-	if paid, err := tx.Paid(buyer.ID); err != nil || !paid {
+	if ok, err := c.paidEnough(tx, buyer.ID); err != nil || !ok {
 		return err
 	}
 	first, err := tx.AddNotice(buyer.ID, "ref_first_buy", "1", now)

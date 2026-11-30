@@ -99,3 +99,36 @@ func TestPaymentExternalUnique(t *testing.T) {
 		t.Fatalf("тот же номер оплаты Telegram на другом платеже: ждали ErrDuplicate, получили %v", err)
 	}
 }
+
+// PaidSum считает только оплаченные платежи: ожидающий и возвращённый не в счёт.
+func TestPaidSum(t *testing.T) {
+	_, s, uid, _ := payCore(t)
+	tx(t, s, func(tx core.Tx) error {
+		if sum, err := tx.PaidSum(uid); err != nil || sum != 0 {
+			t.Errorf("без оплат: %d %v", sum, err)
+		}
+		var ids [3]int64
+		for i, amount := range []int64{100, 9900, 5000} {
+			id, err := tx.CreatePayment(core.Payment{UserID: uid, Gateway: "fake", Amount: amount, Status: core.PayPending, CreatedAt: tNow})
+			if err != nil {
+				return err
+			}
+			ids[i] = id
+		}
+		for _, id := range ids {
+			if _, err := tx.MarkPaid(id, "", tNow); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.MarkRefunded(ids[2], tNow); err != nil {
+			return err
+		}
+		if _, err := tx.CreatePayment(core.Payment{UserID: uid, Gateway: "fake", Amount: 700, Status: core.PayPending, CreatedAt: tNow}); err != nil {
+			return err
+		}
+		if sum, err := tx.PaidSum(uid); err != nil || sum != 10000 {
+			t.Errorf("сумма оплат %d, ждали 10000 (%v)", sum, err)
+		}
+		return nil
+	})
+}
