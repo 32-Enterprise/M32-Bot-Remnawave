@@ -140,13 +140,16 @@ func (c *Core) answer(ctx context.Context, confirmID, pressedBy int64, decide fu
 		if cf.Kind == "login" {
 			return nil // вход заканчивает браузер через LoginFinish
 		}
-		if ok, err := tx.UseConfirm(confirmID, now); err != nil || !ok {
+		if ok, err := tx.UseConfirm(confirmID, now); err != nil {
+			return err
+		} else if !ok {
 			return ErrConfirmGone
 		}
 		return c.audit(ctx, tx, pressedBy, "approve:"+cf.Kind, itoa(cf.ID), nil, now)
 	})
 	if err != nil || !yes || cf.Kind == "login" {
-		c.secrets.drop(confirmID, !yes)
+		// Секрет выбрасывается только после записанного «Нет»: сбой базы его не теряет, «Да» можно нажать снова.
+		c.secrets.drop(confirmID, err == nil && !yes)
 		return yes && err == nil, err
 	}
 	return true, c.runApproved(ctx, cf)
