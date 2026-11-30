@@ -145,7 +145,7 @@ func (a *adminAPI) usersList(_ http.ResponseWriter, r *http.Request, ad adminCtx
 		return nil, err
 	}
 	q := r.URL.Query()
-	page, err := a.d.Core.FindUsers(r.Context(), ad.Admin.TgID, q.Get("q"), q.Get("filter"), cur)
+	page, err := a.d.Core.FindUsers(r.Context(), ad.Actor, q.Get("q"), q.Get("filter"), cur)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +163,7 @@ func (a *adminAPI) userCard(_ http.ResponseWriter, r *http.Request, ad adminCtx)
 	if err != nil {
 		return nil, err
 	}
-	c, err := a.d.Core.UserCard(r.Context(), ad.Admin.TgID, id)
+	c, err := a.d.Core.UserCard(r.Context(), ad.Actor, id)
 	if err != nil {
 		return nil, err
 	}
@@ -215,7 +215,7 @@ func (a *adminAPI) userRecurringOff(w http.ResponseWriter, r *http.Request, ad a
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	return nil, a.d.Core.AdminDisableRecurring(r.Context(), ad.Admin.TgID, id)
+	return nil, a.d.Core.AdminDisableRecurring(r.Context(), ad.Actor, id)
 }
 
 func paymentDTO(p core.Payment, username string) AdminPayment {
@@ -249,7 +249,7 @@ func (a *adminAPI) userBalance(w http.ResponseWriter, r *http.Request, ad adminC
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	if _, _, err := a.d.Core.AdminAdjustOnce(r.Context(), ad.Admin.TgID, id, in.Amount, in.Comment, in.Key); err != nil {
+	if _, _, err := a.d.Core.AdminAdjustOnce(r.Context(), ad.Actor, id, in.Amount, in.Comment, in.Key); err != nil {
 		return nil, err
 	}
 	u, err := a.d.Core.User(r.Context(), id)
@@ -273,7 +273,7 @@ func (a *adminAPI) userDays(w http.ResponseWriter, r *http.Request, ad adminCtx)
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	sub, _, err := a.d.Core.GrantDaysOnce(r.Context(), ad.Admin.TgID, id, in.Days, in.Key)
+	sub, _, err := a.d.Core.GrantDaysOnce(r.Context(), ad.Actor, id, in.Days, in.Key)
 	return AdminExpires{ExpiresAt: sub.ExpiresAt}, err
 }
 
@@ -290,9 +290,9 @@ func (a *adminAPI) userBan(on bool) adminHandler {
 			return nil, err
 		}
 		if on {
-			return nil, a.d.Core.Ban(r.Context(), ad.Admin.TgID, id, in.Comment)
+			return nil, a.d.Core.Ban(r.Context(), ad.Actor, id, in.Comment)
 		}
-		return nil, a.d.Core.Unban(r.Context(), ad.Admin.TgID, id, in.Comment)
+		return nil, a.d.Core.Unban(r.Context(), ad.Actor, id, in.Comment)
 	}
 }
 
@@ -307,7 +307,7 @@ func (a *adminAPI) userMessage(w http.ResponseWriter, r *http.Request, ad adminC
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	return nil, a.d.Core.SendToUser(r.Context(), ad.Admin.TgID, id, in.Text)
+	return nil, a.d.Core.SendToUser(r.Context(), ad.Actor, id, in.Text)
 }
 
 func (a *adminAPI) userDevicesReset(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
@@ -315,7 +315,7 @@ func (a *adminAPI) userDevicesReset(_ http.ResponseWriter, r *http.Request, ad a
 	if err != nil {
 		return nil, err
 	}
-	return nil, a.d.Core.AdminResetDevices(r.Context(), ad.Admin.TgID, id)
+	return nil, a.d.Core.AdminResetDevices(r.Context(), ad.Actor, id)
 }
 
 func (a *adminAPI) userLinkRevoke(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
@@ -323,5 +323,5 @@ func (a *adminAPI) userLinkRevoke(_ http.ResponseWriter, r *http.Request, ad adm
 	if err != nil {
 		return nil, err
 	}
-	return nil, a.d.Core.AdminRevokeLink(r.Context(), ad.Admin.TgID, id)
+	return nil, a.d.Core.AdminRevokeLink(r.Context(), ad.Actor, id)
 }

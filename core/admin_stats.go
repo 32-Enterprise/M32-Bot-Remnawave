@@ -42,8 +42,8 @@ type Stats struct {
 // копейки), новых абонентов, взятые пробные периоды, оплативших впервые, активные подписки на конец периода
 // и зависшие задачи очереди. Нужно право stats. Период до 90 дней, иначе ErrPeriodTooLong и ничего не считается.
 // Дни считаются в часовом поясе from.
-func (c *Core) Stats(ctx context.Context, actorTg int64, from, to time.Time) (Stats, error) {
-	if _, err := c.readAs(ctx, actorTg, PermStats, "stats.get"); err != nil {
+func (c *Core) Stats(ctx context.Context, actor Actor, from, to time.Time) (Stats, error) {
+	if _, err := c.readAs(ctx, actor, PermStats, "stats.get"); err != nil {
 		return Stats{From: from, To: to}, err
 	}
 	return c.stats(ctx, from, to)

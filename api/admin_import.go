@@ -26,7 +26,7 @@ type AdminImportReport struct {
 }
 
 func (a *adminAPI) importPreview(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
-	rep, err := a.d.Core.PreviewImport(r.Context(), ad.Admin.TgID)
+	rep, err := a.d.Core.PreviewImport(r.Context(), ad.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -43,6 +43,6 @@ func (a *adminAPI) importPreview(_ http.ResponseWriter, r *http.Request, ad admi
 
 // importApply просит владельца нажать «Да» в Telegram: запись идёт только после него.
 func (a *adminAPI) importApply(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
-	id, err := a.d.Core.RequestImport(r.Context(), ad.Admin.TgID)
+	id, err := a.d.Core.RequestImport(r.Context(), ad.Actor)
 	return AdminSettingResult{Pending: true, ConfirmID: id}, err
 }

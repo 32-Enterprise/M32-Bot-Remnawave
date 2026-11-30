@@ -11,7 +11,7 @@ import (
 
 func newCampaign(t *testing.T, e *env, code string, percent int) core.Campaign {
 	t.Helper()
-	c, err := e.c.SaveCampaign(context.Background(), owner, core.Campaign{Code: code, Name: "Кампания " + code, PartnerPercent: percent, Active: true})
+	c, err := e.c.SaveCampaign(context.Background(), core.AsActor(owner), core.Campaign{Code: code, Name: "Кампания " + code, PartnerPercent: percent, Active: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestCampaignCodeVariants(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	blog := newCampaign(t, e, "blog1", 20)
-	off, err := e.c.SaveCampaign(ctx, owner, core.Campaign{Code: "off", Name: "Выключена", Active: false})
+	off, err := e.c.SaveCampaign(ctx, core.AsActor(owner), core.Campaign{Code: "off", Name: "Выключена", Active: false})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestCampaignReport(t *testing.T) {
 	_, _ = e.c.RegisterCampaign(ctx, 2002, "a", "ru", "")
 
 	from := time.Date(2026, 1, 1, 0, 0, 0, 0, e.c.Location())
-	rep, err := e.c.CampaignReport(ctx, owner, blog.ID, from, from.AddDate(0, 0, 7))
+	rep, err := e.c.CampaignReport(ctx, core.AsActor(owner), blog.ID, from, from.AddDate(0, 0, 7))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestCampaignReport(t *testing.T) {
 	}
 	// Период без этих событий пуст.
 	later := from.AddDate(0, 0, 30)
-	rep, err = e.c.CampaignReport(ctx, owner, blog.ID, later, later.AddDate(0, 0, 7))
+	rep, err = e.c.CampaignReport(ctx, core.AsActor(owner), blog.ID, later, later.AddDate(0, 0, 7))
 	if err != nil || rep.Hits+rep.New+rep.Trials+rep.Payments != 0 || rep.Revenue != 0 || rep.PartnerShare != 0 {
 		t.Fatalf("пустой период: %+v %v", rep, err)
 	}
@@ -122,8 +122,8 @@ func TestCampaignHitsByLocalDay(t *testing.T) {
 	}
 	loc := e.c.Location()
 	first, second := time.Date(2026, 1, 1, 0, 0, 0, 0, loc), time.Date(2026, 1, 2, 0, 0, 0, 0, loc)
-	r1, _ := e.c.CampaignReport(ctx, owner, blog.ID, first, second)
-	r2, _ := e.c.CampaignReport(ctx, owner, blog.ID, second, second.AddDate(0, 0, 1))
+	r1, _ := e.c.CampaignReport(ctx, core.AsActor(owner), blog.ID, first, second)
+	r2, _ := e.c.CampaignReport(ctx, core.AsActor(owner), blog.ID, second, second.AddDate(0, 0, 1))
 	if r1.Hits != 0 || r2.Hits != 1 {
 		t.Fatalf("первое января %d, второе %d запусков", r1.Hits, r2.Hits)
 	}
@@ -152,12 +152,12 @@ func TestCampaignPermissions(t *testing.T) {
 	} {
 		var err error
 		if tc.read {
-			_, err = e.c.Campaigns(ctx, tc.tg)
+			_, err = e.c.Campaigns(ctx, core.AsActor(tc.tg))
 			if err == nil {
-				_, err = e.c.CampaignReport(ctx, tc.tg, blog.ID, from, from.AddDate(0, 0, 1))
+				_, err = e.c.CampaignReport(ctx, core.AsActor(tc.tg), blog.ID, from, from.AddDate(0, 0, 1))
 			}
 		} else {
-			_, err = e.c.SaveCampaign(ctx, tc.tg, core.Campaign{Code: "x" + string(rune('a'+tc.tg%20)), Name: "Новая"})
+			_, err = e.c.SaveCampaign(ctx, core.AsActor(tc.tg), core.Campaign{Code: "x" + string(rune('a'+tc.tg%20)), Name: "Новая"})
 		}
 		if !errors.Is(err, tc.want) {
 			t.Errorf("%s: %v, ждали %v", tc.name, err, tc.want)
@@ -169,7 +169,7 @@ func TestSaveCampaign(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	blog := newCampaign(t, e, "blog1", 20)
-	if _, err := e.c.SaveCampaign(ctx, owner, core.Campaign{Code: "BLOG1", Name: "Дубль"}); !errors.Is(err, core.ErrCampaignCode) {
+	if _, err := e.c.SaveCampaign(ctx, core.AsActor(owner), core.Campaign{Code: "BLOG1", Name: "Дубль"}); !errors.Is(err, core.ErrCampaignCode) {
 		t.Errorf("дубль кода: %v", err)
 	}
 	for name, in := range map[string]core.Campaign{
@@ -181,16 +181,16 @@ func TestSaveCampaign(t *testing.T) {
 		"пустой код":     {Name: "x"},
 		"длинный код":    {Code: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Name: "x"},
 	} {
-		if _, err := e.c.SaveCampaign(ctx, owner, in); !errors.Is(err, core.ErrInvalid) {
+		if _, err := e.c.SaveCampaign(ctx, core.AsActor(owner), in); !errors.Is(err, core.ErrInvalid) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
 	// Правка меняет имя, долю и признак, но не код.
-	got, err := e.c.SaveCampaign(ctx, owner, core.Campaign{ID: blog.ID, Code: "changed", Name: "Новое имя", PartnerPercent: 35, Active: false})
+	got, err := e.c.SaveCampaign(ctx, core.AsActor(owner), core.Campaign{ID: blog.ID, Code: "changed", Name: "Новое имя", PartnerPercent: 35, Active: false})
 	if err != nil || got.Code != "blog1" || got.Name != "Новое имя" || got.PartnerPercent != 35 || got.Active {
 		t.Fatalf("после правки: %+v %v", got, err)
 	}
-	if _, err := e.c.SaveCampaign(ctx, owner, core.Campaign{ID: 999, Name: "нет"}); !errors.Is(err, core.ErrNotFound) {
+	if _, err := e.c.SaveCampaign(ctx, core.AsActor(owner), core.Campaign{ID: 999, Name: "нет"}); !errors.Is(err, core.ErrNotFound) {
 		t.Errorf("чужой номер: %v", err)
 	}
 	// Выключенная кампания новых не закрепляет.
@@ -215,13 +215,13 @@ func TestCampaignReportLimits(t *testing.T) {
 	ctx := context.Background()
 	blog := newCampaign(t, e, "blog1", 20)
 	from := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	if _, err := e.c.CampaignReport(ctx, owner, blog.ID, from, from.AddDate(0, 0, 91)); !errors.Is(err, core.ErrPeriodTooLong) {
+	if _, err := e.c.CampaignReport(ctx, core.AsActor(owner), blog.ID, from, from.AddDate(0, 0, 91)); !errors.Is(err, core.ErrPeriodTooLong) {
 		t.Errorf("91 день: %v", err)
 	}
-	if _, err := e.c.CampaignReport(ctx, owner, blog.ID, from, from); !errors.Is(err, core.ErrInvalid) {
+	if _, err := e.c.CampaignReport(ctx, core.AsActor(owner), blog.ID, from, from); !errors.Is(err, core.ErrInvalid) {
 		t.Errorf("пустой период: %v", err)
 	}
-	if _, err := e.c.CampaignReport(ctx, owner, 999, from, from.AddDate(0, 0, 1)); !errors.Is(err, core.ErrNotFound) {
+	if _, err := e.c.CampaignReport(ctx, core.AsActor(owner), 999, from, from.AddDate(0, 0, 1)); !errors.Is(err, core.ErrNotFound) {
 		t.Errorf("нет кампании: %v", err)
 	}
 }

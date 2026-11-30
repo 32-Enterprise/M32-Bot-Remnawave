@@ -50,10 +50,15 @@ func (b *Bot) bindChat(ctx context.Context, m *tg.Message, code string) error {
 	if !m.Chat.IsForum {
 		return reply("chat.need_forum")
 	}
-	if err := b.core.BindChat(ctx, m.Chat.ID, m.From.ID, code); err != nil {
-		if errors.Is(err, core.ErrForbidden) {
-			return reply("chat.bad_code")
-		}
+	// Привязать может только владелец: кому ядро не выдало Actor, тот получает тот же ответ, что и с чужим кодом.
+	actor, err := b.core.StaffActor(ctx, m.From.ID)
+	if err == nil {
+		err = b.core.BindChat(ctx, actor, m.Chat.ID, code)
+	}
+	if errors.Is(err, core.ErrForbidden) {
+		return reply("chat.bad_code")
+	}
+	if err != nil {
 		return err
 	}
 	b.mu.Lock()
@@ -200,8 +205,10 @@ func (b *Bot) onUserAction(ctx context.Context, r *req, q *tg.CallbackQuery, d D
 	if !ok || len(d.Args) < 3 {
 		return b.answer(ctx, r, "")
 	}
-	// Посторонний в группе не доходит до ядра: иначе каждое его нажатие писало бы в журнал и слало тревогу.
-	if !b.core.IsStaff(ctx, q.From.ID) {
+	// Постороннему ядро Actor не выдаёт, и до функций админа он не доходит: иначе каждое его нажатие писало бы
+	// в журнал и слало тревогу.
+	actor, err := b.core.StaffActor(ctx, q.From.ID)
+	if err != nil {
 		return b.api.AnswerCallbackQuery(ctx, q.ID, b.t(r, "adm.no_rights", nil), true)
 	}
 	// «+7 дней» под одним событием срабатывает один раз, кто бы и сколько ни нажал.
@@ -210,16 +217,15 @@ func (b *Bot) onUserAction(ctx context.Context, r *req, q *tg.CallbackQuery, d D
 		return b.answer(ctx, r, b.t(r, "bot.busy", nil))
 	}
 	topic := topicOf[d.Args[2]]
-	var err error
 	banned := false
 	switch d.Args[0] {
 	case "ban":
-		err, banned = b.core.Ban(ctx, q.From.ID, uid, ""), true
+		err, banned = b.core.Ban(ctx, actor, uid, ""), true
 	case "unban":
-		err = b.core.Unban(ctx, q.From.ID, uid, "")
+		err = b.core.Unban(ctx, actor, uid, "")
 	case "days":
 		topic = core.TopicPayments
-		_, _, err = b.core.GrantDaysOnce(ctx, q.From.ID, uid, 7, eventKey(key))
+		_, _, err = b.core.GrantDaysOnce(ctx, actor, uid, 7, eventKey(key))
 	default:
 		return b.answer(ctx, r, "")
 	}

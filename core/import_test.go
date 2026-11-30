@@ -29,7 +29,7 @@ func TestImportDryRunWritesNothing(t *testing.T) {
 	e.panel.AddListed(core.PanelEntry{Ref: "r3", Username: "banned_there", TgID: 2003, Status: "DISABLED", ExpireAt: t0.AddDate(0, 1, 0)})
 	e.panel.AddSkipped(core.PanelSkip{Username: "junk", Reason: "плохая дата окончания"})
 
-	rep, err := e.c.ImportPanel(ctx, owner, false)
+	rep, err := e.c.ImportPanel(ctx, core.AsActor(owner), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestImportKeepsLimitsAfterSync(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 	en := e.listed("r1", "old_one", 2001, 0)
-	if _, err := e.c.ImportPanel(ctx, owner, true); err != nil {
+	if _, err := e.c.ImportPanel(ctx, core.AsActor(owner), true); err != nil {
 		t.Fatal(err)
 	}
 	u, err := e.c.UserByTg(ctx, 2001)
@@ -89,10 +89,10 @@ func TestImportTwiceNoDuplicates(t *testing.T) {
 	e := newEnv(t)
 	e.listed("r1", "a", 2001, 0)
 	e.listed("r2", "b", 2002, 1)
-	if _, err := e.c.ImportPanel(ctx, owner, true); err != nil {
+	if _, err := e.c.ImportPanel(ctx, core.AsActor(owner), true); err != nil {
 		t.Fatal(err)
 	}
-	rep, err := e.c.ImportPanel(ctx, owner, true)
+	rep, err := e.c.ImportPanel(ctx, core.AsActor(owner), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestImportMatching(t *testing.T) {
 	e.listed("has", "has_sub", 1001, 2)
 	e.listed("free", "free_user", 3001, 3)
 
-	rep, err := e.c.ImportPanel(ctx, owner, true)
+	rep, err := e.c.ImportPanel(ctx, core.AsActor(owner), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestImportOwnerOnly(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 	e.listed("r1", "a", 2001, 0)
-	if _, err := e.c.ImportPanel(ctx, 777, true); !errors.Is(err, core.ErrOwnerOnly) {
+	if _, err := e.c.ImportPanel(ctx, core.AsActor(777), true); !errors.Is(err, core.ErrOwnerOnly) {
 		t.Fatalf("помощник запустил импорт: %v", err)
 	}
 	if _, err := e.c.UserByTg(ctx, 2001); !errors.Is(err, core.ErrNotFound) {
@@ -154,7 +154,7 @@ func TestImportAuditAndAlert(t *testing.T) {
 	e := newEnv(t)
 	e.listed("r1", "a", 2001, 0)
 	e.listed("r2", "b", 0, 1)
-	if _, err := e.c.ImportPanel(ctx, owner, true); err != nil {
+	if _, err := e.c.ImportPanel(ctx, core.AsActor(owner), true); err != nil {
 		t.Fatal(err)
 	}
 	a := e.st.Audit()
@@ -177,7 +177,7 @@ func TestImportedBuyQueuesPlan(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 	en := e.listed("r1", "old_one", 1001, 0) // ivan
-	if _, err := e.c.ImportPanel(ctx, owner, true); err != nil {
+	if _, err := e.c.ImportPanel(ctx, core.AsActor(owner), true); err != nil {
 		t.Fatal(err)
 	}
 	month := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})

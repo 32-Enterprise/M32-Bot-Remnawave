@@ -162,7 +162,7 @@ func TestSubGiftPlanHasNoCancel(t *testing.T) {
 	e.sync(t)
 	// Друг с подпиской на Месяц получает подарок Год.
 	friend, _ := e.c.Register(context.Background(), friendTg, "friend", "ru")
-	if _, err := e.c.AdminAdjust(context.Background(), owner, friend.ID, 10000, "тест"); err != nil {
+	if _, err := e.c.AdminAdjust(context.Background(), e.c.ConsoleActor(), friend.ID, 10000, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.Buy(context.Background(), friend.ID, a.ID, 30); err != nil {

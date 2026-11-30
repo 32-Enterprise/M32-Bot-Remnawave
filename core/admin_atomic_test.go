@@ -28,10 +28,10 @@ func TestOwnerChangesAreAtomic(t *testing.T) {
 	if e.tx.Raw("trial.done", "ru") != before {
 		t.Error("текст изменился без записи в базе и журнал")
 	}
-	if _, err := c.SetSetting(ctx, owner, "trial.days", "9"); err == nil || e.cfg.Int("trial.days") != 3 {
+	if _, err := c.SetSetting(ctx, core.AsActor(owner), "trial.days", "9"); err == nil || e.cfg.Int("trial.days") != 3 {
 		t.Errorf("настройка изменилась без записи: %v", err)
 	}
-	if _, err := c.SetMaintenance(ctx, owner, true, "Работы"); err == nil || c.Maintenance() || e.tx.Raw("bot.maintenance", "ru") == "Работы" {
+	if _, err := c.SetMaintenance(ctx, core.AsActor(owner), true, "Работы"); err == nil || c.Maintenance() || e.tx.Raw("bot.maintenance", "ru") == "Работы" {
 		t.Errorf("техработы включились без записи: %v", err)
 	}
 }
@@ -46,25 +46,25 @@ func TestOwnerChangesWrittenWithAudit(t *testing.T) {
 	if v, ok := e.st.StoredText("trial.done", "ru"); !ok || v != "Готово {days}" {
 		t.Errorf("текст в базе: %q %v", v, ok)
 	}
-	if _, err := e.c.SetSetting(ctx, owner, "trial.days", "9"); err != nil {
+	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "trial.days", "9"); err != nil {
 		t.Fatal(err)
 	}
 	if v, ok := e.st.StoredSetting("trial.days"); !ok || v != "9" {
 		t.Errorf("настройка в базе: %q %v", v, ok)
 	}
-	if _, err := e.c.ResetSetting(ctx, owner, "trial.days"); err != nil {
+	if _, err := e.c.ResetSetting(ctx, core.AsActor(owner), "trial.days"); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := e.st.StoredSetting("trial.days"); ok {
 		t.Error("после сброса строка осталась")
 	}
-	if err := e.c.ResetText(ctx, owner, "trial.done", "ru"); err != nil {
+	if err := e.c.ResetText(ctx, core.AsActor(owner), "trial.done", "ru"); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := e.st.StoredText("trial.done", "ru"); ok {
 		t.Error("после сброса правка текста осталась")
 	}
-	res, err := e.c.SetMaintenance(ctx, owner, true, "Работы <b>до 15:00</b>")
+	res, err := e.c.SetMaintenance(ctx, core.AsActor(owner), true, "Работы <b>до 15:00</b>")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestConfirmedSecretStoredWithAudit(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	const secret = "live_0123456789abcdefXYZ1"
-	res, err := e.c.SetSetting(ctx, owner, "yookassa.secret_key", secret)
+	res, err := e.c.SetSetting(ctx, core.AsActor(owner), "yookassa.secret_key", secret)
 	if err != nil {
 		t.Fatal(err)
 	}

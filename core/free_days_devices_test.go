@@ -16,7 +16,7 @@ func TestFreeDaysEndExtraDevices(t *testing.T) {
 		grant func(t *testing.T, e *env, n int)
 	}{
 		{"дни от админа", func(t *testing.T, e *env, _ int) {
-			if _, err := e.c.GrantDays(context.Background(), owner, e.user.ID, 7); err != nil {
+			if _, err := e.c.GrantDays(context.Background(), core.AsActor(owner), e.user.ID, 7); err != nil {
 				t.Fatal(err)
 			}
 		}},

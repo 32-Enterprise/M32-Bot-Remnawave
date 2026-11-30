@@ -10,7 +10,7 @@ import (
 func TestSupportReplyEscapedOnce(t *testing.T) {
 	e := newEnv(t)
 	u := e.start(t)
-	if err := e.c.SendToUser(context.Background(), owner, u.ID, `Ответ "да" & <ok>`); err != nil {
+	if err := e.c.SendToUser(context.Background(), e.c.ConsoleActor(), u.ID, `Ответ "да" & <ok>`); err != nil {
 		t.Fatal(err)
 	}
 	e.sync(t)

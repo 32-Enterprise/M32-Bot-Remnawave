@@ -67,7 +67,7 @@ type AdminGatewayList struct {
 }
 
 func (a *adminAPI) textsList(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
-	list, err := a.d.Core.TextList(r.Context(), ad.Admin.TgID)
+	list, err := a.d.Core.TextList(r.Context(), ad.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +92,7 @@ func (a *adminAPI) textSet(w http.ResponseWriter, r *http.Request, ad adminCtx) 
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	res, err := a.d.Core.ChangeText(r.Context(), ad.Admin.TgID, in.Key, in.Lang, in.Value)
+	res, err := a.d.Core.ChangeText(r.Context(), ad.Actor, in.Key, in.Lang, in.Value)
 	return AdminSettingResult{Pending: res.Pending, ConfirmID: res.ConfirmID}, err
 }
 
@@ -104,7 +104,7 @@ func (a *adminAPI) textReset(w http.ResponseWriter, r *http.Request, ad adminCtx
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	return nil, a.d.Core.ResetText(r.Context(), ad.Admin.TgID, in.Key, in.Lang)
+	return nil, a.d.Core.ResetText(r.Context(), ad.Actor, in.Key, in.Lang)
 }
 
 func settingDTO(s core.SettingInfo) AdminSetting {
@@ -113,7 +113,7 @@ func settingDTO(s core.SettingInfo) AdminSetting {
 }
 
 func (a *adminAPI) settingsList(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
-	list, err := a.d.Core.SettingList(r.Context(), ad.Admin.TgID)
+	list, err := a.d.Core.SettingList(r.Context(), ad.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +142,7 @@ func (a *adminAPI) settingSet(w http.ResponseWriter, r *http.Request, ad adminCt
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	return settingResult(a.d.Core.SetSetting(r.Context(), ad.Admin.TgID, in.Key, in.Value))
+	return settingResult(a.d.Core.SetSetting(r.Context(), ad.Actor, in.Key, in.Value))
 }
 
 func (a *adminAPI) settingReset(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
@@ -152,15 +152,15 @@ func (a *adminAPI) settingReset(w http.ResponseWriter, r *http.Request, ad admin
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	return settingResult(a.d.Core.ResetSetting(r.Context(), ad.Admin.TgID, in.Key))
+	return settingResult(a.d.Core.ResetSetting(r.Context(), ad.Actor, in.Key))
 }
 
 func (a *adminAPI) gatewaysList(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
-	states, err := a.d.Core.GatewayStates(r.Context(), ad.Admin.TgID)
+	states, err := a.d.Core.GatewayStates(r.Context(), ad.Actor)
 	if err != nil {
 		return nil, err
 	}
-	all, err := a.d.Core.SettingList(r.Context(), ad.Admin.TgID)
+	all, err := a.d.Core.SettingList(r.Context(), ad.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +188,7 @@ type AdminMaintenance struct {
 }
 
 func (a *adminAPI) maintenanceGet(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
-	m, err := a.d.Core.MaintenanceState(r.Context(), ad.Admin.TgID)
+	m, err := a.d.Core.MaintenanceState(r.Context(), ad.Actor)
 	return AdminMaintenance{On: m.On, Text: m.Text}, err
 }
 
@@ -197,10 +197,10 @@ func (a *adminAPI) maintenanceSet(w http.ResponseWriter, r *http.Request, ad adm
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	res, err := a.d.Core.SetMaintenance(r.Context(), ad.Admin.TgID, in.On, in.Text)
+	res, err := a.d.Core.SetMaintenance(r.Context(), ad.Actor, in.On, in.Text)
 	if err != nil {
 		return nil, err
 	}
-	m, err := a.d.Core.MaintenanceState(r.Context(), ad.Admin.TgID)
+	m, err := a.d.Core.MaintenanceState(r.Context(), ad.Actor)
 	return AdminMaintenance{On: m.On, Text: m.Text, Pending: res.Pending, ConfirmID: res.ConfirmID}, err
 }

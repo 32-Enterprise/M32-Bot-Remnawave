@@ -77,17 +77,17 @@ func TestFaultRecurring(t *testing.T) {
 		{name: "отключение админом", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newRecEnv(t)
 			e.subscribe(t, pmRef)
-			return e.st, func() error { return e.c.AdminDisableRecurring(ctxBg, owner, e.user.ID) }
+			return e.st, func() error { return e.c.AdminDisableRecurring(ctxBg, core.AsActor(owner), e.user.ID) }
 		}},
 		{name: "бан отзывает согласие", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newRecEnv(t)
 			e.subscribe(t, pmRef)
-			return e.st, func() error { return e.c.Ban(ctxBg, owner, e.user.ID, "тест") }
+			return e.st, func() error { return e.c.Ban(ctxBg, core.AsActor(owner), e.user.ID, "тест") }
 		}},
 		{name: "согласие на новую цену", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newRecEnv(t)
 			e.subscribe(t, pmRef)
-			if _, err := e.c.SaveTariff(ctxBg, owner, core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: true,
+			if _, err := e.c.SaveTariff(ctxBg, core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: true,
 				Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}}); err != nil {
 				t.Fatal(err)
 			}
@@ -157,7 +157,7 @@ func TestFaultJobs(t *testing.T) {
 		}},
 		{name: "звёзды: продление и отмена при бане", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e, _ := newStarSubsEnv(t)
-			return e.st, func() error { return e.c.Ban(ctxBg, owner, e.user.ID, "тест") }
+			return e.st, func() error { return e.c.Ban(ctxBg, core.AsActor(owner), e.user.ID, "тест") }
 		}},
 		{name: "звёзды: возврат с подарком", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newStarsEnv(t)
@@ -169,7 +169,7 @@ func TestFaultJobs(t *testing.T) {
 				t.Fatal(err)
 			}
 			giftFor(t, e.env, e.tariff, 30, giftKey)
-			return e.st, func() error { return e.c.RefundStars(ctxBg, owner, p.ID) }
+			return e.st, func() error { return e.c.RefundStars(ctxBg, core.AsActor(owner), p.ID) }
 		}},
 	})
 }

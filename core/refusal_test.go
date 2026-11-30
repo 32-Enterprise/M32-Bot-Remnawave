@@ -149,7 +149,7 @@ func TestCoreInputRefusals(t *testing.T) {
 		}, core.ErrInvalid},
 		{"кампания без Telegram", func(e *recEnv) error { _, err := e.c.RegisterCampaign(ctx, 0, "x", "ru", "blog1"); return err }, core.ErrInvalid},
 		{"длинный комментарий бана", func(e *recEnv) error {
-			return e.c.Ban(ctx, owner, e.user.ID, strings.Repeat("я", 1001))
+			return e.c.Ban(ctx, core.AsActor(owner), e.user.ID, strings.Repeat("я", 1001))
 		}, core.ErrTooLong},
 		{"короткий ключ докупки", func(e *recEnv) error { _, _, err := e.c.BuyDeviceOnce(ctx, e.user.ID, "k"); return err }, core.ErrInvalid},
 		{"короткий ключ отмены смены", func(e *recEnv) error { _, err := e.c.CancelPlanOnce(ctx, e.user.ID, "k"); return err }, core.ErrInvalid},

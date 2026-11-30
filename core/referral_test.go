@@ -122,7 +122,7 @@ func TestReferralNothingForUnpaidAccounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.AdminAdjust(ctx, owner, twin.ID, 5000, "подарок"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), twin.ID, 5000, "подарок"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.Buy(ctx, twin.ID, tr.ID, 30); err != nil {

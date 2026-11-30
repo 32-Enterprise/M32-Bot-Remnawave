@@ -86,7 +86,7 @@ func (e *secEnv) addHelper(t *testing.T, perms ...core.Perm) {
 
 func (e *secEnv) addHelperTg(t *testing.T, tg int64, perms ...core.Perm) {
 	t.Helper()
-	id, err := e.c.RequestAddHelper(context.Background(), owner, tg, perms, helpPw)
+	id, err := e.c.RequestAddHelper(context.Background(), core.AsActor(owner), tg, perms, helpPw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,13 +126,13 @@ func TestHelperPerms(t *testing.T) {
 	e := newSecEnv(t)
 	ctx := context.Background()
 	e.addHelper(t, core.PermStats)
-	if _, err := e.c.AdminAdjust(ctx, helper, e.user.ID, 100, "подарок"); !errors.Is(err, core.ErrForbidden) {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(helper), e.user.ID, 100, "подарок"); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("помощник без права выдавать деньги: ждали ErrForbidden, получили %v", err)
 	}
-	if _, err := e.c.RequestSecret(ctx, helper, "yookassa.secret_key", "live_x"); !errors.Is(err, core.ErrOwnerOnly) {
+	if _, err := e.c.RequestSecret(ctx, core.AsActor(helper), "yookassa.secret_key", "live_x"); !errors.Is(err, core.ErrOwnerOnly) {
 		t.Fatalf("помощник меняет ключ кассы: ждали ErrOwnerOnly, получили %v", err)
 	}
-	if _, err := e.c.RequestAddHelper(ctx, helper, 3, nil, "password-123"); !errors.Is(err, core.ErrOwnerOnly) {
+	if _, err := e.c.RequestAddHelper(ctx, core.AsActor(helper), 3, nil, "password-123"); !errors.Is(err, core.ErrOwnerOnly) {
 		t.Fatalf("помощник меняет список админов: ждали ErrOwnerOnly, получили %v", err)
 	}
 	e.process(t)
@@ -154,17 +154,17 @@ func TestEveryAdminActionChecksPerms(t *testing.T) {
 	e := newSecEnv(t)
 	ctx := context.Background()
 	e.addHelper(t, core.PermSupport)
-	if _, err := e.c.SavePromo(ctx, helper, core.Promo{Code: "FREE100K", Kind: core.PromoMoney, Value: 10_000_000, MaxUses: 1000, Active: true}); !errors.Is(err, core.ErrForbidden) {
+	if _, err := e.c.SavePromo(ctx, core.AsActor(helper), core.Promo{Code: "FREE100K", Kind: core.PromoMoney, Value: 10_000_000, MaxUses: 1000, Active: true}); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("помощник с поддержкой создал промокод: %v", err)
 	}
-	if _, err := e.c.SaveTariff(ctx, helper, core.Tariff{Name: "Даром", Active: true, Periods: []core.Period{{Days: 365, Price: 100}}}); !errors.Is(err, core.ErrForbidden) {
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(helper), core.Tariff{Name: "Даром", Active: true, Periods: []core.Period{{Days: 365, Price: 100}}}); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("помощник с поддержкой создал тариф: %v", err)
 	}
-	if _, err := e.c.AllTariffs(ctx, helper); !errors.Is(err, core.ErrForbidden) {
+	if _, err := e.c.AllTariffs(ctx, core.AsActor(helper)); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("помощник с поддержкой видит скрытые тарифы: %v", err)
 	}
 	e.addHelperTg(t, 3, core.PermPromo, core.PermGrant)
-	if _, err := e.c.SavePromo(ctx, 3, core.Promo{Code: "SPRING26", Kind: core.PromoDays, Value: 7, Active: true}); err != nil {
+	if _, err := e.c.SavePromo(ctx, core.AsActor(3), core.Promo{Code: "SPRING26", Kind: core.PromoDays, Value: 7, Active: true}); err != nil {
 		t.Fatal(err)
 	}
 	actions := map[string]int{}
@@ -180,10 +180,10 @@ func TestHelperMoneyAlertsOwner(t *testing.T) {
 	e := newSecEnv(t)
 	ctx := context.Background()
 	e.addHelper(t, core.PermGrant)
-	if _, err := e.c.AdminAdjust(ctx, owner, e.user.ID, 500, "владелец"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), e.user.ID, 500, "владелец"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.AdminAdjust(ctx, helper, e.user.ID, 700, "помощник"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(helper), e.user.ID, 700, "помощник"); err != nil {
 		t.Fatal(err)
 	}
 	e.process(t)
@@ -229,7 +229,7 @@ func TestLoginTwoSteps(t *testing.T) {
 	if _, _, err := e.c.LoginFinish(ctx, id, nonce, core.LoginInfo{IP: info}); err == nil {
 		t.Fatal("одно подтверждение дало вторую сессию")
 	}
-	a, _, err := e.c.SessionAdmin(ctx, token, core.LoginInfo{})
+	_, a, _, err := e.c.SessionAdmin(ctx, token, core.LoginInfo{})
 	if err != nil || !a.Owner {
 		t.Fatalf("сессия не работает: %+v %v", a, err)
 	}
@@ -319,22 +319,22 @@ func TestSessionsCloseAndExpire(t *testing.T) {
 	ctx := context.Background()
 	e.addHelper(t, core.PermStats)
 	helperToken := e.login(t, helper, helpPw)
-	list, _ := e.c.Sessions(ctx, owner)
+	list, _ := e.c.Sessions(ctx, core.AsActor(owner))
 	if len(list) != 1 || list[0].AdminTg != helper {
 		t.Fatalf("владелец не видит сессию помощника: %+v", list)
 	}
-	if mine, _ := e.c.Sessions(ctx, helper); len(mine) != 1 {
+	if mine, _ := e.c.Sessions(ctx, core.AsActor(helper)); len(mine) != 1 {
 		t.Fatal("помощник не видит свою сессию")
 	}
-	if err := e.c.CloseSession(ctx, owner, list[0].ID); err != nil {
+	if err := e.c.CloseSession(ctx, core.AsActor(owner), list[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := e.c.SessionAdmin(ctx, helperToken, core.LoginInfo{}); !errors.Is(err, core.ErrSessionGone) {
+	if _, _, _, err := e.c.SessionAdmin(ctx, helperToken, core.LoginInfo{}); !errors.Is(err, core.ErrSessionGone) {
 		t.Fatalf("закрытая сессия работает: %v", err)
 	}
 	token := e.login(t, owner, ownerPw)
 	e.clock.Add(12*time.Hour + time.Second)
-	if _, _, err := e.c.SessionAdmin(ctx, token, core.LoginInfo{}); !errors.Is(err, core.ErrSessionGone) {
+	if _, _, _, err := e.c.SessionAdmin(ctx, token, core.LoginInfo{}); !errors.Is(err, core.ErrSessionGone) {
 		t.Fatalf("сессия старше 12 часов работает: %v", err)
 	}
 }
@@ -342,7 +342,7 @@ func TestSessionsCloseAndExpire(t *testing.T) {
 func TestDangerousNeedsOwnerYes(t *testing.T) {
 	e := newSecEnv(t)
 	ctx := context.Background()
-	id, err := e.c.RequestSecret(ctx, owner, "yookassa.secret_key", "live_new_key")
+	id, err := e.c.RequestSecret(ctx, core.AsActor(owner), "yookassa.secret_key", "live_new_key")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +353,7 @@ func TestDangerousNeedsOwnerYes(t *testing.T) {
 	if got := e.cfg.Secret("yookassa.secret_key"); got != "live_new_key" {
 		t.Fatalf("после «Да» ключ не сменился: %q", got)
 	}
-	if _, err := e.c.RequestSecret(ctx, owner, "trial.days", "5"); !errors.Is(err, core.ErrInvalid) {
+	if _, err := e.c.RequestSecret(ctx, core.AsActor(owner), "trial.days", "5"); !errors.Is(err, core.ErrInvalid) {
 		t.Fatalf("обычная настройка не опасное действие: ждали ErrInvalid, получили %v", err)
 	}
 	e.process(t)
@@ -367,15 +367,15 @@ func TestHelperRemovedLosesSessions(t *testing.T) {
 	ctx := context.Background()
 	e.addHelper(t, core.PermGrant)
 	token := e.login(t, helper, helpPw)
-	id, err := e.c.RequestRemoveHelper(ctx, owner, helper)
+	id, err := e.c.RequestRemoveHelper(ctx, core.AsActor(owner), helper)
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.approve(t, id)
-	if _, _, err := e.c.SessionAdmin(ctx, token, core.LoginInfo{}); err == nil {
+	if _, _, _, err := e.c.SessionAdmin(ctx, token, core.LoginInfo{}); err == nil {
 		t.Fatal("отключённый помощник остался в админке")
 	}
-	if _, err := e.c.AdminAdjust(ctx, helper, e.user.ID, 100, "x"); !errors.Is(err, core.ErrForbidden) {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(helper), e.user.ID, 100, "x"); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("отключённый помощник выдаёт деньги: %v", err)
 	}
 }
@@ -383,7 +383,7 @@ func TestHelperRemovedLosesSessions(t *testing.T) {
 func TestAuditAndAlertsCannotBeOff(t *testing.T) {
 	e := newSecEnv(t)
 	e.addHelper(t, core.PermGrant)
-	if _, err := e.c.AdminAdjust(core.WithIP(context.Background(), info), helper, e.user.ID, 3000, "компенсация"); err != nil {
+	if _, err := e.c.AdminAdjust(core.WithIP(context.Background(), info), core.AsActor(helper), e.user.ID, 3000, "компенсация"); err != nil {
 		t.Fatal(err)
 	}
 	var found bool
@@ -428,13 +428,13 @@ func TestForeignPayment(t *testing.T) {
 func TestBotToken(t *testing.T) {
 	e := newSecEnv(t)
 	ctx := context.Background()
-	if _, err := e.c.RequestBotToken(ctx, owner, "123:bad"); !errors.Is(err, core.ErrBadToken) {
+	if _, err := e.c.RequestBotToken(ctx, core.AsActor(owner), "123:bad"); !errors.Is(err, core.ErrBadToken) {
 		t.Fatalf("неверный токен: ждали ErrBadToken, получили %v", err)
 	}
 	if e.cfg.Secret("bot.token") != "" || e.tg.webhook != "" {
 		t.Fatal("неверный токен сохранён")
 	}
-	id, err := e.c.RequestBotToken(ctx, owner, "123:good")
+	id, err := e.c.RequestBotToken(ctx, core.AsActor(owner), "123:good")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -451,33 +451,36 @@ func TestAdminChatBinding(t *testing.T) {
 	e := newSecEnv(t)
 	ctx := context.Background()
 	e.addHelper(t, core.PermSupport)
-	if _, err := e.c.NewChatCode(ctx, helper); !errors.Is(err, core.ErrOwnerOnly) {
+	if _, err := e.c.NewChatCode(ctx, core.AsActor(helper)); !errors.Is(err, core.ErrOwnerOnly) {
 		t.Fatalf("код привязки помощнику: %v", err)
 	}
-	code, err := e.c.NewChatCode(ctx, owner)
+	code, err := e.c.NewChatCode(ctx, core.AsActor(owner))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.BindChat(ctx, -100500, owner, "не-тот-код"); !errors.Is(err, core.ErrForbidden) {
+	if err := e.c.BindChat(ctx, core.AsActor(owner), -100500, "не-тот-код"); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("бота добавили в группу без кода: %v", err)
 	}
-	if err := e.c.BindChat(ctx, -100500, helper, code); !errors.Is(err, core.ErrForbidden) {
+	if err := e.c.BindChat(ctx, core.AsActor(helper), -100500, code); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("привязывает не владелец: %v", err)
 	}
 	if _, err := e.c.AdminChat(ctx); !errors.Is(err, core.ErrNotFound) {
 		t.Fatal("группа привязана без верного кода")
 	}
-	if err := e.c.BindChat(ctx, -100500, owner, code); err != nil {
+	if err := e.c.BindChat(ctx, core.AsActor(owner), -100500, code); err != nil {
 		t.Fatal(err)
 	}
 	if ch, err := e.c.AdminChat(ctx); err != nil || ch.ChatID != -100500 {
 		t.Fatalf("группа не привязана: %+v %v", ch, err)
 	}
-	if err := e.c.BindChat(ctx, -999, owner, code); !errors.Is(err, core.ErrForbidden) {
+	if err := e.c.BindChat(ctx, core.AsActor(owner), -999, code); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("код сработал второй раз: %v", err)
 	}
-	if !e.c.IsAdmin(ctx, helper, core.PermSupport) || e.c.IsAdmin(ctx, 777, core.PermSupport) {
-		t.Fatal("проверка админов в группе не та")
+	if _, err := e.c.StaffActor(ctx, helper); err != nil {
+		t.Fatalf("помощнику в группе не выдан Actor: %v", err)
+	}
+	if _, err := e.c.StaffActor(ctx, 777); !errors.Is(err, core.ErrForbidden) {
+		t.Fatalf("постороннему в группе выдан Actor: %v", err)
 	}
 }
 
@@ -610,11 +613,11 @@ func TestSessionIdleAndNewAddress(t *testing.T) {
 	ctx := context.Background()
 	token := e.login(t, owner, ownerPw)
 	e.clock.Add(50 * time.Minute)
-	if _, _, err := e.c.SessionAdmin(ctx, token, core.LoginInfo{IP: info}); err != nil {
+	if _, _, _, err := e.c.SessionAdmin(ctx, token, core.LoginInfo{IP: info}); err != nil {
 		t.Fatalf("сессия через 50 минут: %v", err)
 	}
 	for range 2 {
-		if _, _, err := e.c.SessionAdmin(ctx, token, core.LoginInfo{IP: "8.8.8.8"}); err != nil {
+		if _, _, _, err := e.c.SessionAdmin(ctx, token, core.LoginInfo{IP: "8.8.8.8"}); err != nil {
 			t.Fatalf("смена адреса не закрывает сессию: %v", err)
 		}
 	}
@@ -623,18 +626,18 @@ func TestSessionIdleAndNewAddress(t *testing.T) {
 		t.Fatalf("тревог о новом адресе сессии не одна: %+v", e.notes.ToAdmins)
 	}
 	e.clock.Add(61 * time.Minute)
-	if _, _, err := e.c.SessionAdmin(ctx, token, core.LoginInfo{IP: info}); !errors.Is(err, core.ErrSessionGone) {
+	if _, _, _, err := e.c.SessionAdmin(ctx, token, core.LoginInfo{IP: info}); !errors.Is(err, core.ErrSessionGone) {
 		t.Fatalf("сессия после часа простоя: %v", err)
 	}
 }
 
 func TestHelperNeedsPermsAndHashHidden(t *testing.T) {
 	e := newSecEnv(t)
-	if _, err := e.c.RequestAddHelper(context.Background(), owner, 5, nil, helpPw); !errors.Is(err, core.ErrInvalid) {
+	if _, err := e.c.RequestAddHelper(context.Background(), core.AsActor(owner), 5, nil, helpPw); !errors.Is(err, core.ErrInvalid) {
 		t.Fatalf("помощник без прав: %v", err)
 	}
 	e.addHelper(t, core.PermStats)
-	list, err := e.c.Admins(context.Background(), owner)
+	list, err := e.c.Admins(context.Background(), core.AsActor(owner))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -668,11 +671,11 @@ func TestExternalActionRechecksAuthor(t *testing.T) {
 		return nil
 	})
 	e.addHelper(t, core.PermBroadcast)
-	if _, err := e.c.RequestAction(ctx, helper, "broadcast", strings.Repeat("я", 3001)); !errors.Is(err, core.ErrTooLong) {
+	if _, err := e.c.RequestAction(ctx, core.AsActor(helper), "broadcast", strings.Repeat("я", 3001)); !errors.Is(err, core.ErrTooLong) {
 		t.Fatalf("текст длиннее сообщения владельцу: %v", err)
 	}
 	text := "Скидка " + strings.Repeat("!", 400) + " https://phish.example"
-	id, err := e.c.RequestAction(ctx, helper, "broadcast", text)
+	id, err := e.c.RequestAction(ctx, core.AsActor(helper), "broadcast", text)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -685,11 +688,11 @@ func TestExternalActionRechecksAuthor(t *testing.T) {
 	}
 
 	// Помощника отключили, пока владелец не нажал «Да»: действие не выполняется.
-	id, err = e.c.RequestAction(ctx, helper, "broadcast", "ещё")
+	id, err = e.c.RequestAction(ctx, core.AsActor(helper), "broadcast", "ещё")
 	if err != nil {
 		t.Fatal(err)
 	}
-	rm, err := e.c.RequestRemoveHelper(ctx, owner, helper)
+	rm, err := e.c.RequestRemoveHelper(ctx, core.AsActor(owner), helper)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -706,14 +709,14 @@ func TestExternalActionNeedsItsPerm(t *testing.T) {
 	e := newSecEnv(t)
 	e.c.OnApproved("export", core.PermStats, func(context.Context, []byte) error { return nil })
 	e.addHelper(t, core.PermBroadcast)
-	if _, err := e.c.RequestAction(context.Background(), helper, "export", nil); !errors.Is(err, core.ErrForbidden) {
+	if _, err := e.c.RequestAction(context.Background(), core.AsActor(helper), "export", nil); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("выгрузка без права: %v", err)
 	}
 }
 
 func TestSecretTailNotInAudit(t *testing.T) {
 	e := newSecEnv(t)
-	if _, err := e.c.RequestSecret(context.Background(), owner, "yookassa.secret_key", "live_0123456789abcdef"); err != nil {
+	if _, err := e.c.RequestSecret(context.Background(), core.AsActor(owner), "yookassa.secret_key", "live_0123456789abcdef"); err != nil {
 		t.Fatal(err)
 	}
 	if e.lastConfirm(t).Vars["tail"] != "cdef" {
@@ -749,14 +752,14 @@ func TestLoginLimitSharedByKey(t *testing.T) {
 func TestOwnerMoneyFromWebIsReported(t *testing.T) {
 	e := newSecEnv(t)
 	ctx := context.Background()
-	if _, err := e.c.AdminAdjust(ctx, owner, e.user.ID, 500, "из бота"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), e.user.ID, 500, "из бота"); err != nil {
 		t.Fatal(err)
 	}
 	e.process(t)
 	if alerts(e.env, "admin.owner_money_web") != 0 {
 		t.Fatal("уведомление ушло за действие из бота")
 	}
-	if _, err := e.c.AdminAdjust(core.WithIP(ctx, "203.0.113.9"), owner, e.user.ID, 700, "из веба"); err != nil {
+	if _, err := e.c.AdminAdjust(core.WithIP(ctx, "203.0.113.9"), core.AsActor(owner), e.user.ID, 700, "из веба"); err != nil {
 		t.Fatal(err)
 	}
 	e.process(t)
@@ -780,25 +783,25 @@ func TestOwnerWebActionsReported(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := e.c.GrantDays(plain, owner, e.user.ID, 3); err != nil {
+	if _, err := e.c.GrantDays(plain, core.AsActor(owner), e.user.ID, 3); err != nil {
 		t.Fatal(err)
 	}
 	if count() != 0 {
 		t.Fatal("уведомление за действие не из веб-сессии")
 	}
-	if _, err := e.c.GrantDays(ctx, owner, e.user.ID, 3); err != nil {
+	if _, err := e.c.GrantDays(ctx, core.AsActor(owner), e.user.ID, 3); err != nil {
 		t.Fatal(err)
 	}
 	if count() != 1 {
 		t.Fatalf("выдача дней: %d", count())
 	}
-	if _, err := e.c.SavePromo(ctx, owner, core.Promo{Code: "WEBDAYS1", Kind: core.PromoDays, Value: 5, MaxUses: 2, Active: true}); err != nil {
+	if _, err := e.c.SavePromo(ctx, core.AsActor(owner), core.Promo{Code: "WEBDAYS1", Kind: core.PromoDays, Value: 5, MaxUses: 2, Active: true}); err != nil {
 		t.Fatal(err)
 	}
 	if count() != 2 {
 		t.Fatalf("промокод на дни: %d", count())
 	}
-	if _, err := e.c.SaveTariff(ctx, owner, tariffOf(5000)); err != nil {
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), tariffOf(5000)); err != nil {
 		t.Fatal(err)
 	}
 	if count() != 3 {

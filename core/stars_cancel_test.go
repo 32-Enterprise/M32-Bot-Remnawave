@@ -56,7 +56,7 @@ func TestStarSubCanceled(t *testing.T) {
 		do   func(t *testing.T, e *starsEnv)
 	}{
 		{"бан", func(t *testing.T, e *starsEnv) {
-			if err := e.c.Ban(ctx, owner, e.user.ID, ""); err != nil {
+			if err := e.c.Ban(ctx, core.AsActor(owner), e.user.ID, ""); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -69,7 +69,7 @@ func TestStarSubCanceled(t *testing.T) {
 			}
 		}},
 		{"админ отключил автоплатёж", func(t *testing.T, e *starsEnv) {
-			if err := e.c.AdminDisableRecurring(ctx, owner, e.user.ID); err != nil {
+			if err := e.c.AdminDisableRecurring(ctx, core.AsActor(owner), e.user.ID); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -102,7 +102,7 @@ func TestStarSubCanceled(t *testing.T) {
 				t.Fatalf("отмена в Telegram: %v, ждали [%s]", got, want)
 			}
 			// Отменённую второй раз не отменяем.
-			_ = e.c.Ban(ctx, owner, e.user.ID, "")
+			_ = e.c.Ban(ctx, core.AsActor(owner), e.user.ID, "")
 			if _, err := e.c.ProcessDue(ctx); err != nil {
 				t.Fatal(err)
 			}
@@ -123,7 +123,7 @@ func TestNoStarSubNothingToCancel(t *testing.T) {
 	if err := e.c.DisableRecurring(ctx, e.user.ID); !errors.Is(err, core.ErrNoConsent) {
 		t.Fatalf("отключение без автоплатежа: %v", err)
 	}
-	if err := e.c.Ban(ctx, owner, e.user.ID, ""); err != nil {
+	if err := e.c.Ban(ctx, core.AsActor(owner), e.user.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.ProcessDue(ctx); err != nil {

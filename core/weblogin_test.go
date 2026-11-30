@@ -141,7 +141,7 @@ func TestWebLoginBannedAndUnknownID(t *testing.T) {
 	if _, err := e.c.WebLoginAnswer(ctx, p.ID, e.user.TgID, st.Code); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.Ban(ctx, owner, e.user.ID, ""); err != nil {
+	if err := e.c.Ban(ctx, core.AsActor(owner), e.user.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if res, err := e.c.WebLoginPoll(ctx, st.ID, webInfo); !errors.Is(err, core.ErrBanned) || res.Token != "" {

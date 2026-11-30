@@ -35,18 +35,18 @@ func TestBroadcastSurvivesRestart(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	b, err := c.CreateBroadcast(ctx, 1, core.Broadcast{Segment: core.SegAll, Text: "Привет"})
+	b, err := c.CreateBroadcast(ctx, c.ConsoleActor(), core.Broadcast{Segment: core.SegAll, Text: "Привет"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	cid, err := c.StartBroadcast(ctx, 1, b.ID)
+	cid, err := c.StartBroadcast(ctx, c.ConsoleActor(), b.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := c.AnswerConfirm(ctx, cid, 1, true); err != nil {
 		t.Fatal(err)
 	}
-	if b, err = c.BroadcastByID(ctx, 1, b.ID); err != nil || b.Total != 1000 {
+	if b, err = c.BroadcastByID(ctx, c.ConsoleActor(), b.ID); err != nil || b.Total != 1000 {
 		t.Fatalf("старт: %+v %v", b, err)
 	}
 
@@ -73,7 +73,7 @@ func TestBroadcastSurvivesRestart(t *testing.T) {
 	c, db = coreOn(t, path, clock, sender)
 	defer db.Close()
 	for i := 0; i < 100; i++ {
-		got, err := c.BroadcastByID(ctx, 1, b.ID)
+		got, err := c.BroadcastByID(ctx, c.ConsoleActor(), b.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -85,7 +85,7 @@ func TestBroadcastSurvivesRestart(t *testing.T) {
 		}
 		clock.Add(time.Second)
 	}
-	got, err := c.BroadcastByID(ctx, 1, b.ID)
+	got, err := c.BroadcastByID(ctx, c.ConsoleActor(), b.ID)
 	if err != nil || got.Status != core.BcDone {
 		t.Fatalf("после перезапуска: %+v %v", got, err)
 	}

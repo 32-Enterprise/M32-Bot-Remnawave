@@ -30,7 +30,7 @@ func TestSummaryOncePerDay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.ConfirmManual(ctx, owner, p.ID); err != nil {
+	if err := c.ConfirmManual(ctx, core.AsActor(owner), p.ID); err != nil {
 		t.Fatal(err)
 	}
 	e.st.DropTasks()
@@ -84,11 +84,11 @@ func TestSummaryHourCheck(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	for _, bad := range []string{"24", "-1", "девять"} {
-		if _, err := e.c.SetSetting(ctx, owner, "summary.hour", bad); !errors.Is(err, core.ErrBadSetting) {
+		if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "summary.hour", bad); !errors.Is(err, core.ErrBadSetting) {
 			t.Errorf("%q: %v", bad, err)
 		}
 	}
-	if _, err := e.c.SetSetting(ctx, owner, "summary.hour", "7"); err != nil || e.cfg.Int("summary.hour") != 7 {
+	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "summary.hour", "7"); err != nil || e.cfg.Int("summary.hour") != 7 {
 		t.Errorf("7: %v", err)
 	}
 }
@@ -149,7 +149,7 @@ func TestSummaryTimezone(t *testing.T) {
 	if n, _ := c.SendSummary(ctx); n != 1 {
 		t.Fatalf("итога в 9:00 по Москве нет")
 	}
-	if _, err := e.c.SetSetting(ctx, owner, "summary.tz", "Нигде/Никак"); !errors.Is(err, core.ErrBadSetting) {
+	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "summary.tz", "Нигде/Никак"); !errors.Is(err, core.ErrBadSetting) {
 		t.Errorf("неверный пояс: %v", err)
 	}
 }

@@ -34,24 +34,24 @@ func TestAdminSettingsSurviveRestart(t *testing.T) {
 		return c, db, cfg, tx
 	}
 	c, db, cfg, _ := open()
-	if _, err := c.SetSetting(ctx, 1, "trial.days", "9"); err != nil {
+	if _, err := c.SetSetting(ctx, c.ConsoleActor(), "trial.days", "9"); err != nil {
 		t.Fatal(err)
 	}
-	tr, err := c.ChangeText(ctx, 1, "trial.done", "ru", "Готово {days}")
+	tr, err := c.ChangeText(ctx, c.ConsoleActor(), "trial.done", "ru", "Готово {days}")
 	if err != nil || !tr.Pending {
 		t.Fatal(tr, err)
 	}
 	if err := c.AnswerConfirm(ctx, tr.ConfirmID, 1, true); err != nil {
 		t.Fatal(err)
 	}
-	mt, err := c.SetMaintenance(ctx, 1, true, "Работы")
+	mt, err := c.SetMaintenance(ctx, c.ConsoleActor(), true, "Работы")
 	if err != nil || !mt.Pending {
 		t.Fatal(mt, err)
 	}
 	if err := c.AnswerConfirm(ctx, mt.ConfirmID, 1, true); err != nil {
 		t.Fatal(err)
 	}
-	res, err := c.SetSetting(ctx, 1, "yookassa.secret_key", "live_0123456789abcdefXYZ1")
+	res, err := c.SetSetting(ctx, c.ConsoleActor(), "yookassa.secret_key", "live_0123456789abcdefXYZ1")
 	if err != nil || !res.Pending {
 		t.Fatal(res, err)
 	}

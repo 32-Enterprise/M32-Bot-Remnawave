@@ -12,14 +12,14 @@ import (
 // start просит запуск и отвечает «Да» владельца: без него рассылка не идёт.
 func (e *bcEnv) start(actor, id int64) (core.Broadcast, error) {
 	ctx := context.Background()
-	cid, err := e.c.StartBroadcast(ctx, actor, id)
+	cid, err := e.c.StartBroadcast(ctx, core.AsActor(actor), id)
 	if err != nil {
 		return core.Broadcast{}, err
 	}
 	if err := e.c.AnswerConfirm(ctx, cid, owner, true); err != nil {
 		return core.Broadcast{}, err
 	}
-	return e.c.BroadcastByID(ctx, owner, id)
+	return e.c.BroadcastByID(ctx, core.AsActor(owner), id)
 }
 
 // bigEnv заводит n абонентов (с Telegram ID 10000+i), запускает рассылку всем и отдаёт её.
@@ -51,7 +51,7 @@ func (e *bcEnv) tick(t *testing.T) int {
 
 func (e *bcEnv) state(t *testing.T, id int64) core.Broadcast {
 	t.Helper()
-	b, err := e.c.BroadcastByID(context.Background(), owner, id)
+	b, err := e.c.BroadcastByID(context.Background(), core.AsActor(owner), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestBroadcastThousand(t *testing.T) {
 		t.Errorf("счётчики: %+v при %d получателях", got, b.Total)
 	}
 	// Заблокировавшие бота отмечены недоступными и больше не получают рассылок.
-	if n, _ := e.c.CountSegment(context.Background(), owner, core.SegAll); n != b.Total-50 {
+	if n, _ := e.c.CountSegment(context.Background(), core.AsActor(owner), core.SegAll); n != b.Total-50 {
 		t.Errorf("после рассылки в сегменте %d", n)
 	}
 	seen := map[int64]int{}
@@ -171,7 +171,7 @@ func TestBroadcastCancel(t *testing.T) {
 	b := e.running(t, 1000)
 	e.sender.OnSend = func(n int) {
 		if n == 300 {
-			if err := e.c.CancelBroadcast(context.Background(), owner, b.ID); err != nil {
+			if err := e.c.CancelBroadcast(context.Background(), core.AsActor(owner), b.ID); err != nil {
 				t.Error(err)
 			}
 		}

@@ -6,9 +6,9 @@ import (
 )
 
 // Promos отдаёт промокоды с числом активаций страницами по PageSize, новые первыми. Нужно право promo.
-func (c *Core) Promos(ctx context.Context, actorTg, cursor int64) (Page[Promo], error) {
+func (c *Core) Promos(ctx context.Context, actor Actor, cursor int64) (Page[Promo], error) {
 	var page Page[Promo]
-	if _, err := c.readAs(ctx, actorTg, PermPromo, "promo.list"); err != nil {
+	if _, err := c.readAs(ctx, actor, PermPromo, "promo.list"); err != nil {
 		return page, err
 	}
 	list, err := c.store.PromoList(ctx, cursor, PageSize+1)
@@ -25,9 +25,9 @@ func (c *Core) Promos(ctx context.Context, actorTg, cursor int64) (Page[Promo], 
 
 // SetPromoActive включает или выключает промокод. Нужно право promo (для денежного ещё grant). Чтение и запись
 // идут одной транзакцией. Выключенный код не работает, число активаций остаётся.
-func (c *Core) SetPromoActive(ctx context.Context, actorTg, id int64, active bool) (Promo, error) {
+func (c *Core) SetPromoActive(ctx context.Context, actor Actor, id int64, active bool) (Promo, error) {
 	var out Promo
-	err := c.asAdmin(ctx, actorTg, PermPromo, "promo.save", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
+	err := c.asAdmin(ctx, actor, PermPromo, "promo.save", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
 		p, err := tx.PromoByID(id)
 		if err != nil {
 			return "", nil, err
@@ -61,8 +61,8 @@ type SquadLister interface {
 
 // PanelSquads отдаёт сквады панели для выбора в тарифе. Нужно право tariffs. Панель не ответила: ErrPanelDown,
 // страница тарифов при этом работает и без списка. Панель без этой возможности отдаёт пустой список.
-func (c *Core) PanelSquads(ctx context.Context, actorTg int64) ([]PanelSquad, error) {
-	if _, err := c.readAs(ctx, actorTg, PermTariffs, "tariff.squads"); err != nil {
+func (c *Core) PanelSquads(ctx context.Context, actor Actor) ([]PanelSquad, error) {
+	if _, err := c.readAs(ctx, actor, PermTariffs, "tariff.squads"); err != nil {
 		return nil, err
 	}
 	l, ok := c.panel.(SquadLister)

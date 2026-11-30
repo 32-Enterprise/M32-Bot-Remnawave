@@ -57,10 +57,10 @@ func TestPanelOpsGoThroughQueue(t *testing.T) {
 	if err != nil || fresh.SubURL == sub.SubURL {
 		t.Fatalf("ссылка: %v %v", fresh.SubURL, err)
 	}
-	if err := e.c.AdminResetDevices(ctx, owner, e.user.ID); err != nil {
+	if err := e.c.AdminResetDevices(ctx, core.AsActor(owner), e.user.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.AdminRevokeLink(ctx, owner, e.user.ID); err != nil {
+	if err := e.c.AdminRevokeLink(ctx, core.AsActor(owner), e.user.ID); err != nil {
 		t.Fatal(err)
 	}
 	if len(spy.queued) != 5 {
@@ -156,10 +156,10 @@ func TestPanelReadsDownGiveCode(t *testing.T) {
 	if err := e.c.RenameDevice(ctx, e.user.ID, "a", "Ноутбук"); !errors.Is(err, core.ErrPanelDown) {
 		t.Fatalf("имя: %v", err)
 	}
-	if _, err := e.c.PanelSquads(ctx, owner); !errors.Is(err, core.ErrPanelDown) {
+	if _, err := e.c.PanelSquads(ctx, core.AsActor(owner)); !errors.Is(err, core.ErrPanelDown) {
 		t.Fatalf("сквады: %v", err)
 	}
-	if _, err := e.c.ImportPanel(ctx, owner, true); err == nil {
+	if _, err := e.c.ImportPanel(ctx, core.AsActor(owner), true); err == nil {
 		t.Fatal("импорт без панели прошёл")
 	}
 	e.panel.SetDown(false)

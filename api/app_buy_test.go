@@ -32,7 +32,7 @@ func TestTariffs(t *testing.T) {
 	e.tariff("Месяц", 25000, 3, 100)
 	hidden := e.tariff("Старый", 100, 1, 0)
 	hidden.Active = false
-	if _, err := e.c.SaveTariff(t.Context(), testOwner, hidden); err != nil {
+	if _, err := e.c.SaveTariff(t.Context(), e.c.ConsoleActor(), hidden); err != nil {
 		t.Fatal(err)
 	}
 	rec := e.as(tok, "GET", "/api/app/tariffs", "")

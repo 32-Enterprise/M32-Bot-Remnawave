@@ -17,7 +17,7 @@ func TestAdminWithoutParts(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 	bare := core.New(core.Deps{Store: e.st, Clock: e.clock, Config: plainConfig{e.cfg}, Panel: e.panel, Notifier: e.notes, OwnerID: owner})
-	b, err := e.c.CreateBroadcast(ctx, owner, core.Broadcast{Segment: core.SegAll, Text: "Привет"})
+	b, err := e.c.CreateBroadcast(ctx, core.AsActor(owner), core.Broadcast{Segment: core.SegAll, Text: "Привет"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,12 +26,12 @@ func TestAdminWithoutParts(t *testing.T) {
 		name string
 		do   func() error
 	}{
-		{"правка текста", func() error { _, err := bare.ChangeText(ctx, owner, "trial.done", "ru", "x"); return err }},
-		{"сброс текста", func() error { return bare.ResetText(ctx, owner, "trial.done", "ru") }},
-		{"список текстов", func() error { _, err := bare.TextList(ctx, owner); return err }},
-		{"настройка", func() error { _, err := bare.SetSetting(ctx, owner, "trial.days", "7"); return err }},
+		{"правка текста", func() error { _, err := bare.ChangeText(ctx, core.AsActor(owner), "trial.done", "ru", "x"); return err }},
+		{"сброс текста", func() error { return bare.ResetText(ctx, core.AsActor(owner), "trial.done", "ru") }},
+		{"список текстов", func() error { _, err := bare.TextList(ctx, core.AsActor(owner)); return err }},
+		{"настройка", func() error { _, err := bare.SetSetting(ctx, core.AsActor(owner), "trial.days", "7"); return err }},
 		{"сброс адресов с сервера", func() error { return bare.AllowAllAdminIPs(ctx) }},
-		{"тест рассылки", func() error { return bare.TestBroadcast(ctx, owner, b.ID) }},
+		{"тест рассылки", func() error { return bare.TestBroadcast(ctx, core.AsActor(owner), b.ID) }},
 	}
 	for _, tc := range cases {
 		if err := tc.do(); !errors.Is(err, core.ErrInternal) {
@@ -47,7 +47,7 @@ func TestAdminWithoutParts(t *testing.T) {
 func TestAllowAllAdminIPs(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
-	if _, err := e.c.SetSetting(ctx, owner, "admin.allow_ips", "203.0.113.5"); err != nil {
+	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "admin.allow_ips", "203.0.113.5"); err != nil {
 		t.Fatal(err)
 	}
 	confirmLast(t, e, true)
@@ -73,14 +73,14 @@ func TestOwnerRequestRefusals(t *testing.T) {
 		do   func() error
 		want error
 	}{
-		{"неизвестная настройка", func() error { _, err := e.c.SetSetting(ctx, owner, "no.such", "1"); return err }, core.ErrNotFound},
-		{"сброс неизвестной настройки", func() error { _, err := e.c.ResetSetting(ctx, owner, "no.such"); return err }, core.ErrNotFound},
-		{"сброс неизвестного текста", func() error { return e.c.ResetText(ctx, owner, "no.such", "ru") }, core.ErrNotFound},
+		{"неизвестная настройка", func() error { _, err := e.c.SetSetting(ctx, core.AsActor(owner), "no.such", "1"); return err }, core.ErrNotFound},
+		{"сброс неизвестной настройки", func() error { _, err := e.c.ResetSetting(ctx, core.AsActor(owner), "no.such"); return err }, core.ErrNotFound},
+		{"сброс неизвестного текста", func() error { return e.c.ResetText(ctx, core.AsActor(owner), "no.such", "ru") }, core.ErrNotFound},
 		{"помощник с неизвестным правом", func() error {
-			_, err := e.c.RequestAddHelper(ctx, owner, 60, []core.Perm{"root"}, helpPw)
+			_, err := e.c.RequestAddHelper(ctx, core.AsActor(owner), 60, []core.Perm{"root"}, helpPw)
 			return err
 		}, core.ErrInvalid},
-		{"неизвестное действие", func() error { _, err := e.c.RequestAction(ctx, owner, "nope", nil); return err }, core.ErrInvalid},
+		{"неизвестное действие", func() error { _, err := e.c.RequestAction(ctx, core.AsActor(owner), "nope", nil); return err }, core.ErrInvalid},
 	}
 	for _, tc := range cases {
 		if err := tc.do(); !errors.Is(err, tc.want) {
@@ -97,7 +97,7 @@ func TestBotTokenWebhookFails(t *testing.T) {
 	ctx := context.Background()
 	e := newSecEnv(t)
 	e.tg.hookErr = errors.New("Bad Request: bad webhook")
-	id, err := e.c.RequestBotToken(ctx, owner, "123:good")
+	id, err := e.c.RequestBotToken(ctx, core.AsActor(owner), "123:good")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,14 +119,14 @@ func TestBroadcastStateRefusals(t *testing.T) {
 	if _, err := e.start(owner, second.ID); !errors.Is(err, core.ErrBroadcastBusy) {
 		t.Fatalf("вторая рассылка при идущей: %v", err)
 	}
-	if err := e.c.CancelBroadcast(ctx, owner, first.ID); err != nil {
+	if err := e.c.CancelBroadcast(ctx, core.AsActor(owner), first.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.CancelBroadcast(ctx, owner, first.ID); !errors.Is(err, core.ErrInvalid) {
+	if err := e.c.CancelBroadcast(ctx, core.AsActor(owner), first.ID); !errors.Is(err, core.ErrInvalid) {
 		t.Fatalf("повторная отмена: %v", err)
 	}
 	e.sender.Fail = map[int64]error{owner: errors.New("Bad Request")}
-	if err := e.c.TestBroadcast(ctx, owner, second.ID); !errors.Is(err, core.ErrInternal) {
+	if err := e.c.TestBroadcast(ctx, core.AsActor(owner), second.ID); !errors.Is(err, core.ErrInternal) {
 		t.Fatalf("тест, который не ушёл: %v", err)
 	}
 }
@@ -138,11 +138,11 @@ func TestChatTopics(t *testing.T) {
 	if err := c.SetChatTopics(ctx, map[string]int64{"payments": 3}); !errors.Is(err, core.ErrNotFound) {
 		t.Fatalf("без группы: %v", err)
 	}
-	code, err := c.NewChatCode(ctx, owner)
+	code, err := c.NewChatCode(ctx, core.AsActor(owner))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.BindChat(ctx, -100, owner, code); err != nil {
+	if err := c.BindChat(ctx, core.AsActor(owner), -100, code); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.SetChatTopics(ctx, map[string]int64{"payments": 3, "security": 7}); err != nil {

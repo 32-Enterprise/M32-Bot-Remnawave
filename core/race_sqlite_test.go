@@ -76,7 +76,7 @@ func raceResult(t *testing.T, w *world, done []bool, errs []error) {
 
 func (w *world) topupOnce(t *testing.T, uid, amount int64) {
 	t.Helper()
-	if _, _, err := w.c.AdminAdjustOnce(w.ctx, owner, uid, amount, "гонка", "race-topup-000000001"); err != nil {
+	if _, _, err := w.c.AdminAdjustOnce(w.ctx, core.AsActor(owner), uid, amount, "гонка", "race-topup-000000001"); err != nil {
 		t.Fatal(err)
 	}
 	w.adjusts[uid]++
@@ -139,7 +139,7 @@ func TestRaceBuySameKey(t *testing.T) {
 
 func TestRacePromoLimitOne(t *testing.T) {
 	w := raceWorld(t, racers)
-	if _, err := w.c.SavePromo(w.ctx, owner, core.Promo{Code: "ONLY-ONE", Kind: core.PromoMoney, Value: 7000, MaxUses: 1, Active: true}); err != nil {
+	if _, err := w.c.SavePromo(w.ctx, core.AsActor(owner), core.Promo{Code: "ONLY-ONE", Kind: core.PromoMoney, Value: 7000, MaxUses: 1, Active: true}); err != nil {
 		t.Fatal(err)
 	}
 	done := make([]bool, racers)
@@ -173,7 +173,7 @@ func TestRaceAdminAdjustSameKey(t *testing.T) {
 	uid := w.users[0].ID
 	done := make([]bool, racers)
 	errs := race(func(i int) error {
-		_, replayed, err := w.c.AdminAdjustOnce(w.ctx, owner, uid, 12000, "гонка", "race-adjust-0000001")
+		_, replayed, err := w.c.AdminAdjustOnce(w.ctx, core.AsActor(owner), uid, 12000, "гонка", "race-adjust-0000001")
 		done[i] = err == nil && !replayed
 		return err
 	})

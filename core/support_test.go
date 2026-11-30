@@ -36,14 +36,14 @@ func TestSupportLinks(t *testing.T) {
 	if err := e.c.LinkSupport(ctx, -5, 77, e.user.ID); err != nil {
 		t.Fatal(err)
 	}
-	if uid, err := e.c.SupportUser(ctx, owner, -5, 77); err != nil || uid != e.user.ID {
+	if uid, err := e.c.SupportUser(ctx, core.AsActor(owner), -5, 77); err != nil || uid != e.user.ID {
 		t.Fatalf("связь: %d %v", uid, err)
 	}
-	if _, err := e.c.SupportUser(ctx, owner, -5, 78); !errors.Is(err, core.ErrNotFound) {
+	if _, err := e.c.SupportUser(ctx, core.AsActor(owner), -5, 78); !errors.Is(err, core.ErrNotFound) {
 		t.Fatalf("нет связи: %v", err)
 	}
 	e.clock.Add(31 * 24 * time.Hour)
-	if _, err := e.c.SupportUser(ctx, owner, -5, 77); !errors.Is(err, core.ErrNotFound) {
+	if _, err := e.c.SupportUser(ctx, core.AsActor(owner), -5, 77); !errors.Is(err, core.ErrNotFound) {
 		t.Fatalf("связь старше 30 дней работает: %v", err)
 	}
 	if n, err := e.c.CleanSupport(ctx); err != nil || n != 1 {
@@ -87,7 +87,7 @@ func TestSupportUserNeedsPerm(t *testing.T) {
 	}
 	for _, c := range cases {
 		was := denied(c.tg)
-		uid, err := e.c.SupportUser(ctx, c.tg, -5, c.msg)
+		uid, err := e.c.SupportUser(ctx, core.AsActor(c.tg), -5, c.msg)
 		if !errors.Is(err, c.err) || uid != 0 {
 			t.Errorf("%s: %d %v, ждали %v", c.name, uid, err, c.err)
 		}

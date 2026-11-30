@@ -131,7 +131,7 @@ func errCode(t *testing.T, rec *httptest.ResponseRecorder) string {
 func (e *adminEnv) helper(tg int64, perms ...core.Perm) string {
 	e.t.Helper()
 	ctx := context.Background()
-	id, err := e.c.RequestAddHelper(ctx, adminOwner, tg, perms, "helper password 1")
+	id, err := e.c.RequestAddHelper(ctx, e.c.ConsoleActor(), tg, perms, "helper password 1")
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -149,12 +149,13 @@ func (e *adminEnv) subscriber(tg int64, name string) core.User {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	tr, err := e.c.SaveTariff(ctx, adminOwner, core.Tariff{Name: "Месяц", Active: true, Squads: []string{"a"},
+	tr, err := e.c.SaveTariff(ctx, e.c.ConsoleActor(), core.Tariff{Name: "Месяц", Active: true, Squads: []string{"a"},
 		Periods: []core.Period{{Days: 30, Price: 20000}}})
+
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	if _, err := e.c.AdminAdjust(ctx, adminOwner, u.ID, 50000, "тест"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, e.c.ConsoleActor(), u.ID, 50000, "тест"); err != nil {
 		e.t.Fatal(err)
 	}
 	if _, err := e.c.Buy(ctx, u.ID, tr.ID, 30); err != nil {

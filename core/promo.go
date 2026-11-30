@@ -29,7 +29,7 @@ var promoLookRe = regexp.MustCompile(`^[A-Z0-9_-]{3,32}$`)
 func normCode(code string) string { return strings.ToUpper(strings.TrimSpace(code)) }
 
 // SavePromo создаёт или меняет промокод от имени админа с правом «промокоды».
-func (c *Core) SavePromo(ctx context.Context, actorTg int64, p Promo) (Promo, error) {
+func (c *Core) SavePromo(ctx context.Context, actor Actor, p Promo) (Promo, error) {
 	p.Code = normCode(p.Code)
 	if !promoCodeRe.MatchString(p.Code) || p.Value <= 0 || p.MaxUses < 0 ||
 		(p.Kind != PromoMoney && p.Kind != PromoDays) || (p.Kind == PromoMoney && p.TariffID != 0) {
@@ -38,7 +38,7 @@ func (c *Core) SavePromo(ctx context.Context, actorTg int64, p Promo) (Promo, er
 	if p.ID == 0 {
 		p.CreatedAt = c.clock.Now()
 	}
-	err := c.asAdmin(ctx, actorTg, PermPromo, "promo.save", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
+	err := c.asAdmin(ctx, actor, PermPromo, "promo.save", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
 		return c.savePromoTx(ctx, tx, a, &p, now)
 	})
 	return p, err

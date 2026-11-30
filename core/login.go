@@ -282,10 +282,19 @@ func (c *Core) LoginFinish(ctx context.Context, confirmID int64, nonce string, i
 	return token, s, nil
 }
 
-// SessionAdmin проверяет токен сессии на каждом запросе админки и отдаёт админа с его правами сейчас.
-// Сессия без запросов дольше часа закрыта. Запрос с другого IP пропускается (у телефона адрес меняется),
-// но владелец получает тревогу: так видна украденная cookie.
-func (c *Core) SessionAdmin(ctx context.Context, token string, info LoginInfo) (Admin, Session, error) {
+// SessionAdmin проверяет токен сессии на каждом запросе админки и отдаёт Actor для функций админа, админа
+// с его правами сейчас и сессию. Это вход админки: Actor выдаётся только по живой сессии, открытой паролем
+// и подтверждением в Telegram. Сессия без запросов дольше часа закрыта. Запрос с другого IP пропускается
+// (у телефона адрес меняется), но владелец получает тревогу: так видна украденная cookie.
+func (c *Core) SessionAdmin(ctx context.Context, token string, info LoginInfo) (Actor, Admin, Session, error) {
+	a, s, err := c.sessionAdmin(ctx, token, info)
+	if err != nil {
+		return Actor{}, Admin{}, Session{}, err
+	}
+	return actorOf(s.AdminTg), a, s, nil
+}
+
+func (c *Core) sessionAdmin(ctx context.Context, token string, info LoginInfo) (Admin, Session, error) {
 	info = cleanInfo(info)
 	// Быстрый путь: сессия живая, виделась меньше минуты назад и пришла с того же адреса. Тогда ничего писать не надо,
 	// и обычный запрос страницы идёт чтением без транзакции записи.
@@ -325,8 +334,8 @@ func (c *Core) SessionAdmin(ctx context.Context, token string, info LoginInfo) (
 
 // Sessions отдаёт открытые сессии: владельцу все, помощнику только свои. Не админ получает отказ, он пишется
 // в журнал и уходит владельцу тревогой.
-func (c *Core) Sessions(ctx context.Context, actorTg int64) ([]Session, error) {
-	a, err := c.readAs(ctx, actorTg, "", "session.list")
+func (c *Core) Sessions(ctx context.Context, actor Actor) ([]Session, error) {
+	a, err := c.readAs(ctx, actor, "", "session.list")
 	if err != nil {
 		return nil, err
 	}
@@ -346,13 +355,13 @@ func (c *Core) Sessions(ctx context.Context, actorTg int64) ([]Session, error) {
 // CloseSession закрывает сессию. Свою может закрыть любой админ, чужую только владелец. Отказ пишется в журнал
 // и уходит владельцу тревогой.
 // Право, проверка владельца сессии, закрытие и журнал идут одной транзакцией (asAdmin).
-func (c *Core) CloseSession(ctx context.Context, actorTg int64, id string) error {
+func (c *Core) CloseSession(ctx context.Context, actor Actor, id string) error {
 	list, err := c.store.Sessions(ctx, c.clock.Now())
 	if err != nil {
 		return err
 	}
 	i := slices.IndexFunc(list, func(s Session) bool { return s.ID == id })
-	return c.asAdmin(ctx, actorTg, "", "session.close", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
+	return c.asAdmin(ctx, actor, "", "session.close", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
 		if i < 0 {
 			return "", nil, ErrNotFound
 		}

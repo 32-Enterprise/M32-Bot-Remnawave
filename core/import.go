@@ -70,16 +70,16 @@ var errDryRun = errors.New("пробный прогон")
 //
 // Панель только читается. Пользователь с одним Telegram ID у двух записей панели заводится по самой ранней
 // записи. Запись идёт транзакциями по importBatch: упавший импорт можно повторить, перенесённые пропустятся.
-func (c *Core) ImportPanel(ctx context.Context, actorTg int64, apply bool) (ImportReport, error) {
-	if _, err := c.readAs(ctx, actorTg, PermOwner, "import.panel"); err != nil {
+func (c *Core) ImportPanel(ctx context.Context, actor Actor, apply bool) (ImportReport, error) {
+	if _, err := c.readAs(ctx, actor, PermOwner, "import.panel"); err != nil {
 		return ImportReport{Applied: apply, Reasons: map[string]int{}}, err
 	}
-	return c.importPanel(ctx, actorTg, apply)
+	return c.importPanel(ctx, actor, apply)
 }
 
 // importPanel это импорт после проверки права: его зовёт и пробный прогон из админки, который право уже проверил.
 // Итог пишется в журнал через asAdmin.
-func (c *Core) importPanel(ctx context.Context, actorTg int64, apply bool) (ImportReport, error) {
+func (c *Core) importPanel(ctx context.Context, actor Actor, apply bool) (ImportReport, error) {
 	rep := ImportReport{Applied: apply, Reasons: map[string]int{}}
 	var all []PanelEntry
 	err := c.panel.EachUser(ctx, func(p PanelPage) error {
@@ -118,7 +118,7 @@ func (c *Core) importPanel(ctx context.Context, actorTg int64, apply bool) (Impo
 	if !apply {
 		return rep, nil
 	}
-	return rep, c.asAdmin(ctx, actorTg, PermOwner, "import.panel", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
+	return rep, c.asAdmin(ctx, actor, PermOwner, "import.panel", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
 		vars := map[string]string{"subs": strconv.Itoa(rep.Subs), "users": strconv.Itoa(rep.NewUsers), "skipped": strconv.Itoa(rep.skipped())}
 		return "", vars, c.alert(tx, "admin.imported", vars, now)
 	})

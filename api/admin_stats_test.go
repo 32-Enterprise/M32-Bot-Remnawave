@@ -13,7 +13,7 @@ func TestAdminStatsGolden(t *testing.T) {
 	// Сегодня 1 января 12:00: оплата 200 ₽ ручным переводом и пробный абонент.
 	e.subscriber(2001, "ivan")
 	p := e.payment(2002, "manual", 100000)
-	if err := e.c.ConfirmPayment(contextBG, adminOwner, p.ID); err != nil {
+	if err := e.c.ConfirmPayment(contextBG, e.c.ConsoleActor(), p.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.Trial(contextBG, mustUser(t, e, 2002).ID); err != nil {
@@ -70,7 +70,7 @@ func TestAdminStatsPayGolden(t *testing.T) {
 	mk := func(tg int64, paid bool) {
 		p := e.payment(tg, "manual", 10000)
 		if paid {
-			if err := e.c.ConfirmPayment(contextBG, adminOwner, p.ID); err != nil {
+			if err := e.c.ConfirmPayment(contextBG, e.c.ConsoleActor(), p.ID); err != nil {
 				t.Fatal(err)
 			}
 		}

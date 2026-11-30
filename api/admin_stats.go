@@ -90,7 +90,7 @@ func (a *adminAPI) statsGet(_ http.ResponseWriter, r *http.Request, ad adminCtx)
 			return nil, core.ErrInvalid
 		}
 	}
-	st, err := a.d.Core.Stats(r.Context(), ad.Admin.TgID, from, to.AddDate(0, 0, 1)) // «по» включает весь день
+	st, err := a.d.Core.Stats(r.Context(), ad.Actor, from, to.AddDate(0, 0, 1)) // «по» включает весь день
 	if err != nil {
 		return nil, err
 	}

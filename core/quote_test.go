@@ -39,7 +39,7 @@ func TestQuote(t *testing.T) {
 	}
 
 	other.Active = false
-	if _, err := e.c.SaveTariff(ctx, owner, other); err != nil {
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), other); err != nil {
 		t.Fatal(err)
 	}
 	fresh := newEnvUser(t, e, 2002)

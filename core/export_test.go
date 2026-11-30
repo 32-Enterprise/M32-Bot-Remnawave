@@ -44,3 +44,6 @@ var Backoff = backoff
 
 // MaxPromoMoney открывает предел суммы денежного промокода для тестов.
 const MaxPromoMoney = maxPromoMoney
+
+// AsActor собирает Actor из Telegram ID для внешних тестов ядра. В рабочем коде Actor выдают только входы ядра.
+func AsActor(tg int64) Actor { return actorOf(tg) }

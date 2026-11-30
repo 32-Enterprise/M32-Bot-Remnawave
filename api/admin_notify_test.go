@@ -20,7 +20,7 @@ func TestAdminNotifications(t *testing.T) {
 		t.Fatalf("код: %s", rec.Body)
 	}
 	// Владелец прислал код в группу: бот зовёт BindChat.
-	if err := e.c.BindChat(contextBG, -100500, adminOwner, code.Code); err != nil {
+	if err := e.c.BindChat(contextBG, e.c.ConsoleActor(), -100500, code.Code); err != nil {
 		t.Fatal(err)
 	}
 	rec = e.get(e.owner, "/api/admin/notifications")

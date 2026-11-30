@@ -90,7 +90,7 @@ func TestBannedSeesOnlyNotice(t *testing.T) {
 	e.b.acts["hit"] = func(context.Context, *req, Data) error { hits++; return nil }
 	e.text(t, userTg, "/start")
 	u, _ := e.c.UserByTg(context.Background(), userTg)
-	if err := e.c.Ban(context.Background(), owner, u.ID, "тест"); err != nil {
+	if err := e.c.Ban(context.Background(), e.c.ConsoleActor(), u.ID, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	e.api.take()

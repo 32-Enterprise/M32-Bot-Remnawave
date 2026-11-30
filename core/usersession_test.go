@@ -101,20 +101,20 @@ func TestUserSessionUnknownAndBan(t *testing.T) {
 		t.Fatalf("чужой токен: %v", err)
 	}
 	tok, _, _ := e.c.OpenSession(ctx, e.user.ID, core.SessionTg, webInfo)
-	if err := e.c.Ban(ctx, owner, e.user.ID, ""); err != nil {
+	if err := e.c.Ban(ctx, core.AsActor(owner), e.user.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := e.c.SessionUser(ctx, tok); !errors.Is(err, core.ErrBanned) {
 		t.Fatalf("забаненный с живым токеном: %v", err)
 	}
 	// После разбана видно, что бан закрыл сессию: входить надо заново.
-	if err := e.c.Unban(ctx, owner, e.user.ID, ""); err != nil {
+	if err := e.c.Unban(ctx, core.AsActor(owner), e.user.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := e.c.SessionUser(ctx, tok); !errors.Is(err, core.ErrSessionGone) {
 		t.Fatalf("бан не закрыл сессию: %v", err)
 	}
-	if err := e.c.Ban(ctx, owner, e.user.ID, ""); err != nil {
+	if err := e.c.Ban(ctx, core.AsActor(owner), e.user.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := e.c.OpenSession(ctx, e.user.ID, core.SessionTg, webInfo); !errors.Is(err, core.ErrBanned) {
@@ -145,7 +145,7 @@ func TestTgLogin(t *testing.T) {
 	if err != nil || junk.ReferrerID != 0 {
 		t.Fatalf("мусорный start_param: %+v %v", junk, err)
 	}
-	if err := e.c.Ban(ctx, owner, u.ID, ""); err != nil {
+	if err := e.c.Ban(ctx, core.AsActor(owner), u.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := e.c.TgLogin(ctx, 4242, "new", "ru", "", webInfo); !errors.Is(err, core.ErrBanned) {

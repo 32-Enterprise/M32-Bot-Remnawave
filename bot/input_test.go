@@ -12,7 +12,7 @@ import (
 func TestPromoInputWaitsUntilSuccess(t *testing.T) {
 	e := newEnv(t)
 	e.start(t)
-	if _, err := e.c.SavePromo(context.Background(), owner, core.Promo{Code: "BONUS7", Kind: core.PromoMoney, Value: 700, MaxUses: 1000, Active: true}); err != nil {
+	if _, err := e.c.SavePromo(context.Background(), e.c.ConsoleActor(), core.Promo{Code: "BONUS7", Kind: core.PromoMoney, Value: 700, MaxUses: 1000, Active: true}); err != nil {
 		t.Fatal(err)
 	}
 	e.press(t, userTg, 5, "promo")

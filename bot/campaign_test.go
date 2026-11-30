@@ -11,7 +11,7 @@ import (
 func TestStartCampaignLink(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
-	camp, err := e.c.SaveCampaign(ctx, owner, core.Campaign{Code: "blog1", Name: "Блог", PartnerPercent: 20, Active: true})
+	camp, err := e.c.SaveCampaign(ctx, e.c.ConsoleActor(), core.Campaign{Code: "blog1", Name: "Блог", PartnerPercent: 20, Active: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,14 +25,14 @@ func TestStartCampaignLink(t *testing.T) {
 	}
 	// Запуск считается, закрепление проверяет отчёт: абонент новый и из этой кампании.
 	from := t0.AddDate(0, 0, -1)
-	rep, err := e.c.CampaignReport(ctx, owner, camp.ID, from, from.AddDate(0, 0, 3))
+	rep, err := e.c.CampaignReport(ctx, e.c.ConsoleActor(), camp.ID, from, from.AddDate(0, 0, 3))
 	if err != nil || rep.Hits != 1 || rep.New != 1 {
 		t.Fatalf("отчёт: %+v %v", rep, err)
 	}
 	// Повторный запуск по ссылке засчитывается, новым не становится.
 	e.text(t, userTg, "/start c_blog1")
 	e.api.take()
-	rep, _ = e.c.CampaignReport(ctx, owner, camp.ID, from, from.AddDate(0, 0, 3))
+	rep, _ = e.c.CampaignReport(ctx, e.c.ConsoleActor(), camp.ID, from, from.AddDate(0, 0, 3))
 	if rep.Hits != 2 || rep.New != 1 {
 		t.Fatalf("после второго запуска: %+v", rep)
 	}

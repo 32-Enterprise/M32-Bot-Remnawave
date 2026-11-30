@@ -89,7 +89,7 @@ func TestAutopayPausedConfirm(t *testing.T) {
 	e.press(t, userTg, 5, "tpa:fake:25000:25000")
 	e.payRecurring(t, "pm-bot-2")
 	e.sync(t)
-	if _, err := e.c.SaveTariff(ctx, owner, core.Tariff{ID: tr.ID, Name: "Месяц", Active: true, TrafficBytes: 100 << 30, Devices: 3,
+	if _, err := e.c.SaveTariff(ctx, e.c.ConsoleActor(), core.Tariff{ID: tr.ID, Name: "Месяц", Active: true, TrafficBytes: 100 << 30, Devices: 3,
 		Squads: []string{"a"}, Periods: []core.Period{{Days: 30, Price: 30000}}}); err != nil {
 		t.Fatal(err)
 	}

@@ -19,13 +19,13 @@ func TestAuditFilterByAction(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	e.bought(t)
-	if _, err := e.c.GrantDays(ctx, owner, e.user.ID, 30); err != nil {
+	if _, err := e.c.GrantDays(ctx, core.AsActor(owner), e.user.ID, 30); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.Ban(ctx, owner, e.user.ID, "тест"); err != nil {
+	if err := e.c.Ban(ctx, core.AsActor(owner), e.user.ID, "тест"); err != nil {
 		t.Fatal(err)
 	}
-	page, err := e.c.Audit(ctx, owner, core.AuditFilter{Action: "sub.grant_days"}, 0)
+	page, err := e.c.Audit(ctx, core.AsActor(owner), core.AuditFilter{Action: "sub.grant_days"}, 0)
 	if err != nil || len(page.Items) != 1 {
 		t.Fatalf("%+v %v", page, err)
 	}
@@ -33,11 +33,11 @@ func TestAuditFilterByAction(t *testing.T) {
 	if r.AdminTg != owner || r.Target != "user:"+strconv.FormatInt(e.user.ID, 10) || r.Details["days"] != "30" || r.At.IsZero() {
 		t.Errorf("кто, кому, сколько и когда: %+v", r)
 	}
-	if page, _ = e.c.Audit(ctx, owner, core.AuditFilter{AdminTg: 999}, 0); len(page.Items) != 0 {
+	if page, _ = e.c.Audit(ctx, core.AsActor(owner), core.AuditFilter{AdminTg: 999}, 0); len(page.Items) != 0 {
 		t.Errorf("чужой админ: %+v", page.Items)
 	}
 	e.clock.Add(48 * time.Hour)
-	if page, _ = e.c.Audit(ctx, owner, core.AuditFilter{From: e.clock.Now().Add(-time.Hour)}, 0); len(page.Items) != 0 {
+	if page, _ = e.c.Audit(ctx, core.AsActor(owner), core.AuditFilter{From: e.clock.Now().Add(-time.Hour)}, 0); len(page.Items) != 0 {
 		t.Errorf("по датам: %+v", page.Items)
 	}
 }
@@ -46,14 +46,14 @@ func TestAuditPages(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	for i := range 120 {
-		if _, err := e.c.AdminAdjust(ctx, owner, e.user.ID, 100, "п"+strconv.Itoa(i)); err != nil {
+		if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), e.user.ID, 100, "п"+strconv.Itoa(i)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	f := core.AuditFilter{Action: "balance.adjust"}
-	first, _ := e.c.Audit(ctx, owner, f, 0)
-	second, _ := e.c.Audit(ctx, owner, f, first.Next)
-	third, _ := e.c.Audit(ctx, owner, f, second.Next)
+	first, _ := e.c.Audit(ctx, core.AsActor(owner), f, 0)
+	second, _ := e.c.Audit(ctx, core.AsActor(owner), f, first.Next)
+	third, _ := e.c.Audit(ctx, core.AsActor(owner), f, second.Next)
 	if len(first.Items) != 50 || len(second.Items) != 50 || len(third.Items) != 20 || third.Next != 0 {
 		t.Fatalf("страницы: %d %d %d", len(first.Items), len(second.Items), len(third.Items))
 	}
@@ -70,14 +70,14 @@ func TestAuditHasNoSecret(t *testing.T) {
 	tx := coretest.NewTexts(t)
 	c := core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner, Texts: tx, Secrets: set})
 	const secret = "live_0123456789abcdefXYZ1"
-	res, err := c.SetSetting(ctx, owner, "yookassa.secret_key", secret)
+	res, err := c.SetSetting(ctx, core.AsActor(owner), "yookassa.secret_key", secret)
 	if err != nil || !res.Pending {
 		t.Fatal(res, err)
 	}
 	if err := c.AnswerConfirm(ctx, res.ConfirmID, owner, true); err != nil {
 		t.Fatal(err)
 	}
-	page, err := c.Audit(ctx, owner, core.AuditFilter{}, 0)
+	page, err := c.Audit(ctx, core.AsActor(owner), core.AuditFilter{}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestAuditHasNoSecret(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	page, _ = c.Audit(ctx, owner, core.AuditFilter{Action: "test.leak"}, 0)
+	page, _ = c.Audit(ctx, core.AsActor(owner), core.AuditFilter{Action: "test.leak"}, 0)
 	if len(page.Items) != 1 || strings.Contains(page.Items[0].Details["v"], secret) {
 		t.Errorf("фильтр секретов не сработал: %+v", page.Items)
 	}
@@ -113,7 +113,7 @@ func TestAuditOwnerOnly(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	helperWith(t, e.env, 50, core.PermUsers, core.PermStats)
-	if _, err := e.c.Audit(ctx, 50, core.AuditFilter{}, 0); !errors.Is(err, core.ErrOwnerOnly) {
+	if _, err := e.c.Audit(ctx, core.AsActor(50), core.AuditFilter{}, 0); !errors.Is(err, core.ErrOwnerOnly) {
 		t.Errorf("помощник: %v", err)
 	}
 }
@@ -129,7 +129,7 @@ func TestYooKassaPairInSecretFilter(t *testing.T) {
 		t.Fatal(err)
 	}
 	const key = "live_0123456789abcdefXYZ1"
-	res, err := c.SetSetting(ctx, owner, "yookassa.secret_key", key)
+	res, err := c.SetSetting(ctx, core.AsActor(owner), "yookassa.secret_key", key)
 	if err != nil || !res.Pending {
 		t.Fatal(res, err)
 	}
@@ -141,7 +141,7 @@ func TestYooKassaPairInSecretFilter(t *testing.T) {
 		t.Fatalf("пара магазин:ключ не вычищена: %s", got)
 	}
 	// Магазин сменился: новая пара тоже вычищается.
-	res, err = c.SetSetting(ctx, owner, "yookassa.shop_id", "654321")
+	res, err = c.SetSetting(ctx, core.AsActor(owner), "yookassa.shop_id", "654321")
 	if err != nil {
 		t.Fatal(err)
 	}

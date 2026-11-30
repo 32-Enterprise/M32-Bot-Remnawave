@@ -45,13 +45,13 @@ func TestUserSessionOnSQLite(t *testing.T) {
 		t.Fatalf("неделя без запросов: %v", err)
 	}
 	tok2, _, _ := c.OpenSession(ctx, u.ID, core.SessionTg, core.LoginInfo{})
-	if err := c.Ban(ctx, 1, u.ID, ""); err != nil {
+	if err := c.Ban(ctx, c.ConsoleActor(), u.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := c.SessionUser(ctx, tok2); err != core.ErrBanned {
 		t.Fatalf("забаненный с живым токеном: %v", err)
 	}
-	if err := c.Unban(ctx, 1, u.ID, ""); err != nil {
+	if err := c.Unban(ctx, c.ConsoleActor(), u.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := c.SessionUser(ctx, tok2); err != core.ErrSessionGone {

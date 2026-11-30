@@ -143,7 +143,7 @@ func TestMoneyKeysFromScenarios(t *testing.T) {
 	e := newEnv(t)
 	month := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	year := e.tariff(t, "Год", core.Period{Days: 365, Price: 1000})
-	if _, _, err := e.c.AdminAdjustOnce(ctx, owner, e.user.ID, 5000, "тест", "adjust-key-00000001"); err != nil {
+	if _, _, err := e.c.AdminAdjustOnce(ctx, core.AsActor(owner), e.user.ID, 5000, "тест", "adjust-key-00000001"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.BuyOrRemember(ctx, e.user.ID, month.ID, 30, 100, "buy-key-0000000001"); err != nil {

@@ -108,7 +108,7 @@ func TestDeviceNamesDropWithDevice(t *testing.T) {
 	if err := e.c.RenameDevice(ctx, e.user.ID, "c", "имя"); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.AdminResetDevices(ctx, owner, e.user.ID); err != nil {
+	if err := e.c.AdminResetDevices(ctx, core.AsActor(owner), e.user.ID); err != nil {
 		t.Fatal(err)
 	}
 	if names, _ = e.st.DeviceNames(ctx, e.user.ID); len(names) != 0 {

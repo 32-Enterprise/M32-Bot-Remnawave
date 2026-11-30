@@ -18,10 +18,10 @@ type ownerResult struct {
 // ownerAction выполняет действие владельца над настройками бота через asAdmin: право, запись настройки или текста
 // и запись в журнал идут одной транзакцией, отказ в журнал и тревогой, а кэши настроек и текстов обновляются
 // после коммита. Не получилось действие: нет ни записи, ни журнала, ни изменений в памяти.
-func (c *Core) ownerAction(ctx context.Context, actorTg int64, action string,
+func (c *Core) ownerAction(ctx context.Context, actor Actor, action string,
 	do func(tx Tx, now time.Time, res *ownerResult) error) error {
 	var res ownerResult
-	err := c.asAdmin(ctx, actorTg, PermOwner, action, func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
+	err := c.asAdmin(ctx, actor, PermOwner, action, func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
 		res = ownerResult{}
 		if err := do(tx, now, &res); err != nil {
 			return "", nil, err

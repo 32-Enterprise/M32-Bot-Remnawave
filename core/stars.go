@@ -117,8 +117,8 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 // RefundStars возвращает оплату Stars. Сначала возврат в Telegram, и только после его подтверждения
 // отменяется зачисление: со счёта абонента списываются деньги, а если их не хватает, срок подписки.
 // Если Telegram отказал, ничего не меняется, а ошибка несёт причину.
-func (c *Core) RefundStars(ctx context.Context, adminID, paymentID int64) error {
-	if _, err := c.readAs(ctx, adminID, PermOwner, "refund"); err != nil {
+func (c *Core) RefundStars(ctx context.Context, actor Actor, paymentID int64) error {
+	if _, err := c.readAs(ctx, actor, PermOwner, "refund"); err != nil {
 		return err
 	}
 	var p Payment
@@ -147,7 +147,7 @@ func (c *Core) RefundStars(ctx context.Context, adminID, paymentID int64) error 
 	if err := r.Refund(ctx, p, u.TgID); err != nil && !errors.Is(err, ErrAlreadyRefunded) {
 		return fmt.Errorf("%w: %v", ErrRefundFailed, err)
 	}
-	err := c.asAdmin(ctx, adminID, PermOwner, "payment.refund", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
+	err := c.asAdmin(ctx, actor, PermOwner, "payment.refund", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
 		if err := c.undoPayment(tx, p, now); err != nil {
 			return "", nil, err
 		}

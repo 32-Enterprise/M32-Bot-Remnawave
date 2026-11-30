@@ -409,7 +409,7 @@ func TestEmailDisposableBlocked(t *testing.T) {
 func TestEmailBannedGetsNoSession(t *testing.T) {
 	e := newEmailEnv(t)
 	mailOn(t, e)
-	if err := e.c.Ban(context.Background(), owner, e.u.ID, "тест"); err != nil {
+	if err := e.c.Ban(context.Background(), core.AsActor(owner), e.u.ID, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	code := e.codeFor(t, "ivan@example.com", web)
@@ -450,15 +450,15 @@ func TestExpiredCodeMailNotSent(t *testing.T) {
 func TestAdminFindsUserByEmail(t *testing.T) {
 	e := newEmailEnv(t)
 	ctx := context.Background()
-	page, err := e.c.FindUsers(ctx, owner, " Ivan@Example.com ", "", 0)
+	page, err := e.c.FindUsers(ctx, core.AsActor(owner), " Ivan@Example.com ", "", 0)
 	if err != nil || len(page.Items) != 1 || page.Items[0].User.ID != e.u.ID {
 		t.Fatalf("поиск по почте: %+v (%v)", page.Items, err)
 	}
-	page, err = e.c.FindUsers(ctx, owner, "ivan@", "", 0)
+	page, err = e.c.FindUsers(ctx, core.AsActor(owner), "ivan@", "", 0)
 	if err != nil || len(page.Items) != 0 {
 		t.Fatalf("по началу почты искать нельзя: %+v (%v)", page.Items, err)
 	}
-	if card, err := e.c.UserCard(ctx, owner, e.u.ID); err != nil || card.User.Email != "ivan@example.com" {
+	if card, err := e.c.UserCard(ctx, core.AsActor(owner), e.u.ID); err != nil || card.User.Email != "ivan@example.com" {
 		t.Fatalf("карточка: %+v (%v)", card.User, err)
 	}
 }

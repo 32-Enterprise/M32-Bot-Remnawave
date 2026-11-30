@@ -54,9 +54,9 @@ func newPermFix(t *testing.T) *permFix {
 			t.Fatal(e)
 		}
 	}
-	f.tariff, err = f.c.SaveTariff(ctx, owner, core.Tariff{Name: "Месяц", Active: true, Periods: []core.Period{{Days: 30, Price: 100}}, Squads: []string{"a"}})
+	f.tariff, err = f.c.SaveTariff(ctx, core.AsActor(owner), core.Tariff{Name: "Месяц", Active: true, Periods: []core.Period{{Days: 30, Price: 100}}, Squads: []string{"a"}})
 	must(err)
-	_, err = f.c.AdminAdjust(ctx, owner, f.user.ID, 10000, "тест")
+	_, err = f.c.AdminAdjust(ctx, core.AsActor(owner), f.user.ID, 10000, "тест")
 	must(err)
 	_, err = f.c.Buy(ctx, f.user.ID, f.tariff.ID, 30)
 	must(err)
@@ -64,13 +64,13 @@ func newPermFix(t *testing.T) *permFix {
 	p, _, err := f.c.CreatePayment(ctx, f.user.ID, "manual", 50000)
 	must(err)
 	f.payment = p.ID
-	b, err := f.c.CreateBroadcast(ctx, owner, core.Broadcast{Segment: core.SegAll, Text: "<b>Привет</b>"})
+	b, err := f.c.CreateBroadcast(ctx, core.AsActor(owner), core.Broadcast{Segment: core.SegAll, Text: "<b>Привет</b>"})
 	must(err)
 	f.bc = b.ID
-	pr, err := f.c.SavePromo(ctx, owner, core.Promo{Code: "SPRING", Kind: core.PromoDays, Value: 7, MaxUses: 1})
+	pr, err := f.c.SavePromo(ctx, core.AsActor(owner), core.Promo{Code: "SPRING", Kind: core.PromoDays, Value: 7, MaxUses: 1})
 	must(err)
 	f.promo = pr.ID
-	cm, err := f.c.SaveCampaign(ctx, owner, core.Campaign{Code: "blog", Name: "Блог", Active: true})
+	cm, err := f.c.SaveCampaign(ctx, core.AsActor(owner), core.Campaign{Code: "blog", Name: "Блог", Active: true})
 	must(err)
 	f.campaign = cm.ID
 	now := f.clock.Now()
@@ -78,13 +78,13 @@ func newPermFix(t *testing.T) *permFix {
 		return tx.CreateSession([]byte("owner-session-hash-0123456789abcd"), core.Session{ID: "owner-s1", AdminTg: owner, IP: info,
 			CreatedAt: now, ExpiresAt: now.Add(time.Hour), SeenAt: now})
 	}))
-	list, err := f.c.Sessions(ctx, owner)
+	list, err := f.c.Sessions(ctx, core.AsActor(owner))
 	must(err)
 	if len(list) != 1 {
 		t.Fatalf("сессия владельца не записана: %+v", list)
 	}
 	f.session = list[0].ID
-	f.chatCode, err = f.c.NewChatCode(ctx, owner)
+	f.chatCode, err = f.c.NewChatCode(ctx, core.AsActor(owner))
 	must(err)
 	f.icon = permIcon(t)
 	must(f.c.LinkSupport(ctx, supportChat, supportMsg, f.user.ID))
@@ -192,7 +192,7 @@ func TestPermTable(t *testing.T) {
 			before := f.state()
 			for _, a := range actors {
 				n := f.denials(a.tg)
-				err := pc.call(ctx, f, a.tg)
+				err := pc.call(ctx, f, core.AsActor(a.tg))
 				if !refused(err) {
 					t.Errorf("%s: ждали ErrForbidden или ErrOwnerOnly, получили %v", a.who, err)
 				}
@@ -208,7 +208,7 @@ func TestPermTable(t *testing.T) {
 				ok = 70
 				f.helperAs(t, ok, pc.perms, false)
 			}
-			if err := pc.call(ctx, f, ok); refused(err) {
+			if err := pc.call(ctx, f, core.AsActor(ok)); refused(err) {
 				t.Errorf("с нужными правами отказ: %v", err)
 			}
 		})

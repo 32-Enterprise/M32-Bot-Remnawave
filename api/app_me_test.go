@@ -10,9 +10,10 @@ import (
 // tariff заводит тариф с периодом на 30 дней.
 func (e *appEnv) tariff(name string, price int64, devices int, trafficGB int64) core.Tariff {
 	e.t.Helper()
-	tr, err := e.c.SaveTariff(e.t.Context(), testOwner, core.Tariff{Name: name, Active: true, Devices: devices,
+	tr, err := e.c.SaveTariff(e.t.Context(), e.c.ConsoleActor(), core.Tariff{Name: name, Active: true, Devices: devices,
 		TrafficBytes: trafficGB << 30, Reset: "MONTH", Squads: []string{"s1"},
 		Periods: []core.Period{{Days: 30, Price: price}, {Days: 90, Price: price * 3}}})
+
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -26,7 +27,7 @@ func (e *appEnv) topup(tgID, amount int64) {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	if _, err := e.c.AdminAdjust(e.t.Context(), testOwner, u.ID, amount, "тест"); err != nil {
+	if _, err := e.c.AdminAdjust(e.t.Context(), e.c.ConsoleActor(), u.ID, amount, "тест"); err != nil {
 		e.t.Fatal(err)
 	}
 }
@@ -152,7 +153,7 @@ func (e *appEnv) pay(tgID, amount int64) {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	if err := e.c.ConfirmManual(e.t.Context(), testOwner, p.ID); err != nil {
+	if err := e.c.ConfirmManual(e.t.Context(), e.c.ConsoleActor(), p.ID); err != nil {
 		e.t.Fatal(err)
 	}
 }

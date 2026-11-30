@@ -88,7 +88,7 @@ func TestResetText(t *testing.T) {
 	if err := setText(ctx, e.c, owner, "trial.done", "ru", "Другой {days}"); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.ResetText(ctx, owner, "trial.done", "ru"); err != nil {
+	if err := e.c.ResetText(ctx, core.AsActor(owner), "trial.done", "ru"); err != nil {
 		t.Fatal(err)
 	}
 	if e.tx.Raw("trial.done", "ru") != def {
@@ -106,8 +106,8 @@ func TestTextHelperDenied(t *testing.T) {
 	helperWith(t, e.env, 50, core.PermUsers, core.PermBroadcast, core.PermTariffs)
 	for name, fn := range map[string]func() error{
 		"set":   func() error { return setText(ctx, e.c, 50, "trial.done", "ru", "x {days}") },
-		"reset": func() error { return e.c.ResetText(ctx, 50, "trial.done", "ru") },
-		"list":  func() error { _, err := e.c.TextList(ctx, 50); return err },
+		"reset": func() error { return e.c.ResetText(ctx, core.AsActor(50), "trial.done", "ru") },
+		"list":  func() error { _, err := e.c.TextList(ctx, core.AsActor(50)); return err },
 	} {
 		if err := fn(); !errors.Is(err, core.ErrOwnerOnly) {
 			t.Errorf("%s: помощнику ждали отказ владельцу, получили %v", name, err)
@@ -133,7 +133,7 @@ func TestTextList(t *testing.T) {
 	if err := setText(ctx, e.c, owner, "trial.done", "en", "Paid, {days} left"); err != nil {
 		t.Fatal(err)
 	}
-	list, err := e.c.TextList(ctx, owner)
+	list, err := e.c.TextList(ctx, core.AsActor(owner))
 	if err != nil || len(list) == 0 {
 		t.Fatal(err)
 	}
@@ -167,10 +167,10 @@ func TestSetTextMarkupCheck(t *testing.T) {
 	if err := setText(ctx, e.c, owner, "btn.ban", "ru", "A < B"); err != nil {
 		t.Errorf("подпись кнопки это простой текст: %v", err)
 	}
-	if _, err := e.c.SetMaintenance(ctx, owner, true, "<script>x</script>"); !errors.Is(err, core.ErrBadMarkup) || e.c.Maintenance() {
+	if _, err := e.c.SetMaintenance(ctx, core.AsActor(owner), true, "<script>x</script>"); !errors.Is(err, core.ErrBadMarkup) || e.c.Maintenance() {
 		t.Errorf("техработы с чужим тегом: %v", err)
 	}
-	if _, err := e.c.SetMaintenance(ctx, owner, true, "Вернёмся в <b>15:00</b>"); err != nil {
+	if _, err := e.c.SetMaintenance(ctx, core.AsActor(owner), true, "Вернёмся в <b>15:00</b>"); err != nil {
 		t.Errorf("техработы с разметкой: %v", err)
 	}
 }

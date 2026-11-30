@@ -11,23 +11,23 @@ const importPreviewEvery = time.Minute
 // RequestImport просит владельца подтвердить импорт абонентов из панели кнопкой «Да» в Telegram. Только владелец.
 // Сначала страница показывает отчёт пробного прогона (ImportPanel без записи), запись идёт после «Да»: та же
 // функция, что у команды `worker import panel`. Итог импорта пишется в журнал действий.
-func (c *Core) RequestImport(ctx context.Context, actorTg int64) (int64, error) {
-	if _, err := c.readAs(ctx, actorTg, PermOwner, "import.request"); err != nil {
+func (c *Core) RequestImport(ctx context.Context, actor Actor) (int64, error) {
+	if _, err := c.readAs(ctx, actor, PermOwner, "import.request"); err != nil {
 		return 0, err
 	}
-	return c.requestAction(ctx, actorTg, "import", struct{}{})
+	return c.requestAction(ctx, actor, "import", struct{}{})
 }
 
 // onImportApproved выполняет импорт после «Да» владельца.
 func (c *Core) onImportApproved(ctx context.Context, _ []byte) error {
-	_, err := c.ImportPanel(ctx, c.owner, true)
+	_, err := c.ImportPanel(ctx, c.ownerActor(), true)
 	return err
 }
 
 // PreviewImport это пробный прогон импорта для админки: отчёт без записи. Только владелец. Прогон читает всех
 // пользователей панели, поэтому идёт не чаще раза в минуту и не больше одного за раз: иначе ErrTooManyTries.
-func (c *Core) PreviewImport(ctx context.Context, actorTg int64) (ImportReport, error) {
-	if _, err := c.readAs(ctx, actorTg, PermOwner, "import.preview"); err != nil {
+func (c *Core) PreviewImport(ctx context.Context, actor Actor) (ImportReport, error) {
+	if _, err := c.readAs(ctx, actor, PermOwner, "import.preview"); err != nil {
 		return ImportReport{}, err
 	}
 	if !c.importMu.TryLock() {
@@ -39,5 +39,5 @@ func (c *Core) PreviewImport(ctx context.Context, actorTg int64) (ImportReport, 
 		return ImportReport{}, ErrTooManyTries
 	}
 	c.importAt.Store(now)
-	return c.importPanel(ctx, actorTg, false)
+	return c.importPanel(ctx, actor, false)
 }

@@ -25,8 +25,9 @@ func graceOn(t *testing.T, e *env) {
 // limitedTariff это тариф «Месяц» с лимитами: 100 ГБ, 3 устройства, свои сквады.
 func (e *env) limitedTariff(t *testing.T) core.Tariff {
 	t.Helper()
-	tr, err := e.c.SaveTariff(context.Background(), owner, core.Tariff{Name: "Месяц", Active: true, TrafficBytes: 100 << 30,
+	tr, err := e.c.SaveTariff(context.Background(), core.AsActor(owner), core.Tariff{Name: "Месяц", Active: true, TrafficBytes: 100 << 30,
 		Devices: 3, Reset: "MONTH", Squads: []string{"sq-main"}, Periods: []core.Period{{Days: 30, Price: 100}}})
+
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,8 +145,9 @@ func TestGraceNotWithQueuedPlan(t *testing.T) {
 	e := newEnv(t)
 	graceOn(t, e)
 	e.boughtLimited(t)
-	other, err := e.c.SaveTariff(ctx, owner, core.Tariff{Name: "Год", Active: true, Squads: []string{"sq-y"},
+	other, err := e.c.SaveTariff(ctx, core.AsActor(owner), core.Tariff{Name: "Год", Active: true, Squads: []string{"sq-y"},
 		Periods: []core.Period{{Days: 365, Price: 100}}})
+
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -360,7 +362,7 @@ func TestGraceGrantDaysFromOldDate(t *testing.T) {
 	sub := e.boughtLimited(t)
 	e.clock.Add(31 * gDay)
 	e.c.ExpireDue(ctx)
-	got, err := e.c.GrantDays(ctx, owner, e.user.ID, 30)
+	got, err := e.c.GrantDays(ctx, core.AsActor(owner), e.user.ID, 30)
 	if err != nil || !got.ExpiresAt.Equal(sub.ExpiresAt.Add(30*gDay)) || !got.GraceUntil.IsZero() {
 		t.Fatalf("%+v %v", got, err)
 	}
@@ -375,8 +377,9 @@ func TestGraceShortRenewalCountsFromNow(t *testing.T) {
 		graceOn(t, e)
 		e.cfg.Set("grace.days", "10")
 		sub := e.boughtLimited(t)
-		short, err := e.c.SaveTariff(ctx, owner, core.Tariff{Name: "Три дня", Active: true, Devices: 3, TrafficBytes: 100 << 30,
+		short, err := e.c.SaveTariff(ctx, core.AsActor(owner), core.Tariff{Name: "Три дня", Active: true, Devices: 3, TrafficBytes: 100 << 30,
 			Squads: []string{"sq-main"}, Periods: []core.Period{{Days: 3, Price: 100}}})
+
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -427,7 +430,7 @@ func TestGraceShortRenewalCountsFromNow(t *testing.T) {
 
 	// Дни от админа считаются так же.
 	e3, _ := setup(t)
-	g3, err := e3.c.GrantDays(ctx, owner, e3.user.ID, 2)
+	g3, err := e3.c.GrantDays(ctx, core.AsActor(owner), e3.user.ID, 2)
 	if err != nil || !g3.ExpiresAt.Equal(e3.clock.Now().Add(2*gDay)) || g3.Status != core.SubActive {
 		t.Fatalf("два дня от админа: %+v %v", g3, err)
 	}
@@ -447,8 +450,9 @@ func TestGraceExtraDevices(t *testing.T) {
 		if _, err := e.c.BuyDevice(ctx, e.user.ID); err != nil {
 			t.Fatal(err)
 		}
-		other, err := e.c.SaveTariff(ctx, owner, core.Tariff{Name: "Другой", Active: true, Devices: 2, Squads: []string{"sq-o"},
+		other, err := e.c.SaveTariff(ctx, core.AsActor(owner), core.Tariff{Name: "Другой", Active: true, Devices: 2, Squads: []string{"sq-o"},
 			Periods: []core.Period{{Days: 30, Price: 100}}})
+
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -519,7 +523,7 @@ func TestGraceNotAfterRefundCut(t *testing.T) {
 			paid = p
 		}
 	}
-	if err := e.c.RefundStars(ctx, 1, paid.ID); err != nil {
+	if err := e.c.RefundStars(ctx, core.AsActor(1), paid.ID); err != nil {
 		t.Fatal(err)
 	}
 	e.clock.Add(time.Minute)
@@ -536,7 +540,7 @@ func TestGraceRestoresSquadsWhenTariffHasNone(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 	graceOn(t, e)
-	tr, err := e.c.SaveTariff(ctx, owner, core.Tariff{Name: "Без сквадов", Active: true, Periods: []core.Period{{Days: 30, Price: 100}}})
+	tr, err := e.c.SaveTariff(ctx, core.AsActor(owner), core.Tariff{Name: "Без сквадов", Active: true, Periods: []core.Period{{Days: 30, Price: 100}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -589,7 +593,7 @@ func TestGraceEndRestoresSquads(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 	graceOn(t, e)
-	tr, _ := e.c.SaveTariff(ctx, owner, core.Tariff{Name: "Без сквадов", Active: true, Periods: []core.Period{{Days: 30, Price: 100}}})
+	tr, _ := e.c.SaveTariff(ctx, core.AsActor(owner), core.Tariff{Name: "Без сквадов", Active: true, Periods: []core.Period{{Days: 30, Price: 100}}})
 	e.topup(t, 10000)
 	e.c.Buy(ctx, e.user.ID, tr.ID, 30)
 	e.process(t)

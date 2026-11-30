@@ -5,9 +5,9 @@ import "context"
 // Audit отдаёт журнал действий админов страницами по PageSize, новые первыми, с фильтром по админу, действию
 // и датам. Только владелец. Журнал только читается: правки и удаления из админки нет. Значения проходят через
 // фильтр секретов: даже ошибка автора, положившего ключ в подробности, наружу его не выпустит.
-func (c *Core) Audit(ctx context.Context, actorTg int64, f AuditFilter, cursor int64) (Page[AuditRow], error) {
+func (c *Core) Audit(ctx context.Context, actor Actor, f AuditFilter, cursor int64) (Page[AuditRow], error) {
 	var page Page[AuditRow]
-	if _, err := c.readAs(ctx, actorTg, PermOwner, "audit.list"); err != nil {
+	if _, err := c.readAs(ctx, actor, PermOwner, "audit.list"); err != nil {
 		return page, err
 	}
 	f.After = cursor

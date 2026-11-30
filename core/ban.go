@@ -15,16 +15,16 @@ var errSame = errors.New("состояние уже такое")
 
 // Ban банит абонента: бот и кабинет ему отказывают, панель выключает его через очередь.
 // Нужно право ban. Повторный бан ничего не меняет и не пишется в журнал второй раз.
-func (c *Core) Ban(ctx context.Context, actorTg, userID int64, comment string) error {
-	return c.setBan(ctx, actorTg, userID, true, comment)
+func (c *Core) Ban(ctx context.Context, actor Actor, userID int64, comment string) error {
+	return c.setBan(ctx, actor, userID, true, comment)
 }
 
 // Unban снимает бан. Панель включает абонента обратно, если подписка ещё идёт.
-func (c *Core) Unban(ctx context.Context, actorTg, userID int64, comment string) error {
-	return c.setBan(ctx, actorTg, userID, false, comment)
+func (c *Core) Unban(ctx context.Context, actor Actor, userID int64, comment string) error {
+	return c.setBan(ctx, actor, userID, false, comment)
 }
 
-func (c *Core) setBan(ctx context.Context, actorTg, userID int64, on bool, comment string) error {
+func (c *Core) setBan(ctx context.Context, actor Actor, userID int64, on bool, comment string) error {
 	action := "user.unban"
 	if on {
 		action = "user.ban"
@@ -34,7 +34,7 @@ func (c *Core) setBan(ctx context.Context, actorTg, userID int64, on bool, comme
 		return ErrTooLong
 	}
 	var consentID int64
-	err := c.asAdmin(ctx, actorTg, PermBan, action, func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
+	err := c.asAdmin(ctx, actor, PermBan, action, func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
 		u, err := tx.User(userID)
 		if err != nil {
 			return "", nil, err

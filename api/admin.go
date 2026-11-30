@@ -38,8 +38,10 @@ func RegisterAdmin(s *Server, d AdminDeps) {
 	}
 }
 
-// adminCtx это то, что обработчик получает про вошедшего админа.
+// adminCtx это то, что обработчик получает про вошедшего админа: Actor от ядра для функций админа,
+// права на момент запроса и сессию.
 type adminCtx struct {
+	Actor   core.Actor
 	Admin   core.Admin
 	Session core.Session
 }
@@ -55,12 +57,12 @@ func (a *adminAPI) auth(h adminHandler) Handler {
 			return nil, core.ErrSessionGone
 		}
 		info := clientInfo(r)
-		adm, sess, err := a.d.Core.SessionAdmin(r.Context(), c.Value, info)
+		actor, adm, sess, err := a.d.Core.SessionAdmin(r.Context(), c.Value, info)
 		if err != nil {
 			return nil, err
 		}
 		r = r.WithContext(core.WithIP(r.Context(), info.IP))
-		return h(w, r, adminCtx{Admin: adm, Session: sess})
+		return h(w, r, adminCtx{Actor: actor, Admin: adm, Session: sess})
 	}
 }
 
@@ -136,7 +138,7 @@ func (a *adminAPI) loginPoll(w http.ResponseWriter, r *http.Request) (any, error
 
 // logout закрывает текущую сессию и сбрасывает cookie.
 func (a *adminAPI) logout(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
-	if err := a.d.Core.CloseSession(r.Context(), ad.Admin.TgID, ad.Session.ID); err != nil {
+	if err := a.d.Core.CloseSession(r.Context(), ad.Actor, ad.Session.ID); err != nil {
 		return nil, err
 	}
 	http.SetCookie(w, &http.Cookie{Name: AdminCookie, Path: adminPath, MaxAge: -1,

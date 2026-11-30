@@ -40,7 +40,7 @@ func TestLoginPollStates(t *testing.T) {
 		if err != nil || st != core.AdminLoginOK || token == "" || sess.AdminTg != owner {
 			t.Fatalf("после нажатия: %q %v", st, err)
 		}
-		if _, _, err := e.c.SessionAdmin(ctx, token, info); err != nil {
+		if _, _, _, err := e.c.SessionAdmin(ctx, token, info); err != nil {
 			t.Fatalf("сессия не работает: %v", err)
 		}
 	})

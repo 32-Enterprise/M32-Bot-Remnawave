@@ -183,7 +183,14 @@ func (b *Bot) fromSupportChat(ctx context.Context, m *tg.Message) error {
 		return err
 	}
 	// Право support проверяет ядро: отказ оно само пишет в журнал, а в группе на чужой реплай бот молчит.
-	uid, err := b.core.SupportUser(ctx, m.From.ID, m.Chat.ID, int64(m.ReplyToMessage.MessageID))
+	actor, err := b.core.GroupActor(ctx, m.Chat.ID, m.From.ID)
+	if errors.Is(err, core.ErrForbidden) || errors.Is(err, core.ErrNotFound) {
+		return nil // группу успели отвязать: это уже не ответ абоненту
+	}
+	if err != nil {
+		return err
+	}
+	uid, err := b.core.SupportUser(ctx, actor, m.Chat.ID, int64(m.ReplyToMessage.MessageID))
 	if errors.Is(err, core.ErrForbidden) {
 		return nil
 	}

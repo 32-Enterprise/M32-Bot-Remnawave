@@ -127,8 +127,12 @@ func refuse(action string, err error) error { return &refusal{action: action, er
 // asAdmin выполняет действие админа: право проверяется, действие делается и пишется в журнал
 // в одной транзакции. Отказ пишется отдельной транзакцией и уходит владельцу тревогой.
 // fn отдаёт, над чем действие (target) и подробности для журнала.
-func (c *Core) asAdmin(ctx context.Context, actorTg int64, p Perm, action string,
+func (c *Core) asAdmin(ctx context.Context, actor Actor, p Perm, action string,
 	fn func(tx Tx, a Admin, now time.Time) (string, map[string]string, error)) error {
+	if !actor.valid() {
+		return ErrForbidden
+	}
+	actorTg := actor.tg
 	denied := ""
 	err := c.tx(ctx, func(tx Tx) error {
 		denied = ""
@@ -159,7 +163,11 @@ func (c *Core) asAdmin(ctx context.Context, actorTg int64, p Perm, action string
 // readAs проверяет право админа перед чтением или перед работой, которую нельзя делать в транзакции записи
 // (разбор файла, запрос в Telegram). Проверка это чтение: транзакция записи на каждый запрос не нужна.
 // Отказ пишется в журнал и уходит владельцу тревогой. Запись после readAs всё равно идёт через asAdmin.
-func (c *Core) readAs(ctx context.Context, actorTg int64, p Perm, action string) (Admin, error) {
+func (c *Core) readAs(ctx context.Context, actor Actor, p Perm, action string) (Admin, error) {
+	if !actor.valid() {
+		return Admin{}, ErrForbidden
+	}
+	actorTg := actor.tg
 	var a Admin
 	var err error
 	if p == PermOwner && !c.isOwner(actorTg) {
@@ -209,18 +217,19 @@ func (c *Core) alert(tx Tx, key string, vars map[string]string, now time.Time) e
 }
 
 // Admins отдаёт список помощников. Видит его только владелец.
-func (c *Core) Admins(ctx context.Context, actorTg int64) ([]Admin, error) {
-	if _, err := c.readAs(ctx, actorTg, PermOwner, "admins.list"); err != nil {
+func (c *Core) Admins(ctx context.Context, actor Actor) ([]Admin, error) {
+	if _, err := c.readAs(ctx, actor, PermOwner, "admins.list"); err != nil {
 		return nil, err
 	}
 	return c.store.Admins(ctx)
 }
 
-// IsAdmin говорит, есть ли у человека право p. Бот так проверяет, кто пишет в админ-чате.
-func (c *Core) IsAdmin(ctx context.Context, tgID int64, p Perm) bool {
+// allows говорит без записи в журнал, есть ли у админа право p. Им выбирают ответ, а не пускают к действию:
+// пускают только asAdmin и readAs.
+func (c *Core) allows(ctx context.Context, actor Actor, p Perm) bool {
 	ok := false
 	_ = c.store.Tx(ctx, func(tx Tx) error {
-		_, err := c.can(tx, tgID, p)
+		_, err := c.can(tx, actor.tg, p)
 		ok = err == nil
 		return nil
 	})

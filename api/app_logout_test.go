@@ -37,14 +37,14 @@ func TestBanClosesSessions(t *testing.T) {
 	e := newAppEnv(t)
 	tok := e.login(9)
 	u, _ := e.c.UserByTg(t.Context(), 9)
-	if err := e.c.Ban(t.Context(), testOwner, u.ID, "спам"); err != nil {
+	if err := e.c.Ban(t.Context(), e.c.ConsoleActor(), u.ID, "спам"); err != nil {
 		t.Fatal(err)
 	}
 	if rec := e.as(tok, "POST", "/api/app/logout", "{}"); rec.Code != 403 {
 		t.Fatalf("сессия забаненного: %d", rec.Code)
 	}
 	// После разбана видно, что сессия закрыта.
-	if err := e.c.Unban(t.Context(), testOwner, u.ID, ""); err != nil {
+	if err := e.c.Unban(t.Context(), e.c.ConsoleActor(), u.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if rec := e.as(tok, "POST", "/api/app/logout", "{}"); rec.Code != 401 {

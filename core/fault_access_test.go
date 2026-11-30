@@ -179,7 +179,7 @@ func TestFaultAccess(t *testing.T) {
 				t.Fatalf("вход: %v", err)
 			}
 			e.clock.Add(2 * 60 * 1e9)
-			return e.st, func() error { _, _, err := e.c.SessionAdmin(ctxBg, tok, web); return err }
+			return e.st, func() error { _, _, _, err := e.c.SessionAdmin(ctxBg, tok, web); return err }
 		}},
 	})
 }

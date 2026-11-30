@@ -30,7 +30,7 @@ func TestSendToUser(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 	helperWith(t, e, 50, core.PermSupport)
-	if err := e.c.SendToUser(ctx, 50, e.user.ID, "Проверили <b>всё</b> работает"); err != nil {
+	if err := e.c.SendToUser(ctx, core.AsActor(50), e.user.ID, "Проверили <b>всё</b> работает"); err != nil {
 		t.Fatal(err)
 	}
 	got := userNotices(t, e)
@@ -54,7 +54,7 @@ func TestSendToUserRefusals(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 	helperWith(t, e, 51, core.PermUsers) // есть право смотреть, но не писать
-	if err := e.c.SendToUser(ctx, 51, e.user.ID, "привет"); !errors.Is(err, core.ErrForbidden) {
+	if err := e.c.SendToUser(ctx, core.AsActor(51), e.user.ID, "привет"); !errors.Is(err, core.ErrForbidden) {
 		t.Errorf("помощник без support: %v", err)
 	}
 	if n := len(userNotices(t, e)); n != 0 {
@@ -68,17 +68,17 @@ func TestSendToUserRefusals(t *testing.T) {
 		{"слишком длинный", strings.Repeat("я", 4097), core.ErrTooLong},
 	}
 	for _, c := range cases {
-		if err := e.c.SendToUser(ctx, owner, e.user.ID, c.text); !errors.Is(err, c.want) {
+		if err := e.c.SendToUser(ctx, core.AsActor(owner), e.user.ID, c.text); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v", c.name, err)
 		}
 	}
-	if err := e.c.SendToUser(ctx, owner, 9999, "привет"); !errors.Is(err, core.ErrNotFound) {
+	if err := e.c.SendToUser(ctx, core.AsActor(owner), 9999, "привет"); !errors.Is(err, core.ErrNotFound) {
 		t.Errorf("нет абонента: %v", err)
 	}
 	if err := e.c.MarkUnreachable(ctx, e.user.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.SendToUser(ctx, owner, e.user.ID, "привет"); !errors.Is(err, core.ErrUnreachable) {
+	if err := e.c.SendToUser(ctx, core.AsActor(owner), e.user.ID, "привет"); !errors.Is(err, core.ErrUnreachable) {
 		t.Errorf("абонент заблокировал бота: %v", err)
 	}
 }

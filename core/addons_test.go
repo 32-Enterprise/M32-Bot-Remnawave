@@ -16,8 +16,9 @@ func addonEnv(t *testing.T) (*env, core.Tariff) {
 			t.Fatal(err)
 		}
 	}
-	tr, err := e.c.SaveTariff(context.Background(), owner, core.Tariff{Name: "Месяц", Active: true, TrafficBytes: 100 << 30,
+	tr, err := e.c.SaveTariff(context.Background(), core.AsActor(owner), core.Tariff{Name: "Месяц", Active: true, TrafficBytes: 100 << 30,
 		Devices: 3, Squads: []string{"a"}, Periods: []core.Period{{Days: 30, Price: 25000}}})
+
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +97,7 @@ func TestAddonsNeedLimits(t *testing.T) {
 	if _, err := e.c.BuyDevice(ctx, e.user.ID); !errors.Is(err, core.ErrNoSub) {
 		t.Fatalf("без подписки: %v", err)
 	}
-	unl, _ := e.c.SaveTariff(ctx, owner, core.Tariff{Name: "Безлимит", Active: true, Squads: []string{"a"}, Periods: []core.Period{{Days: 30, Price: 100}}})
+	unl, _ := e.c.SaveTariff(ctx, core.AsActor(owner), core.Tariff{Name: "Безлимит", Active: true, Squads: []string{"a"}, Periods: []core.Period{{Days: 30, Price: 100}}})
 	e.topup(t, 1000)
 	if _, err := e.c.Buy(ctx, e.user.ID, unl.ID, 30); err != nil {
 		t.Fatal(err)

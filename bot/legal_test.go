@@ -77,7 +77,7 @@ func TestLegalThenPromoFromStartLink(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 	e.step = 10 * time.Second
-	if _, err := e.c.SavePromo(ctx, owner, core.Promo{Code: "BONUS7", Kind: core.PromoMoney, Value: 700, MaxUses: 1000, Active: true}); err != nil {
+	if _, err := e.c.SavePromo(ctx, e.c.ConsoleActor(), core.Promo{Code: "BONUS7", Kind: core.PromoMoney, Value: 700, MaxUses: 1000, Active: true}); err != nil {
 		t.Fatal(err)
 	}
 	e.set(t, "legal.offer_url", "https://example.com/offer", "legal.version", "2026-12")
@@ -121,7 +121,7 @@ func TestApplyPromoNeedsLegal(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 	u := e.start(t)
-	if _, err := e.c.SavePromo(ctx, owner, core.Promo{Code: "BONUS8", Kind: core.PromoMoney, Value: 800, MaxUses: 1000, Active: true}); err != nil {
+	if _, err := e.c.SavePromo(ctx, e.c.ConsoleActor(), core.Promo{Code: "BONUS8", Kind: core.PromoMoney, Value: 800, MaxUses: 1000, Active: true}); err != nil {
 		t.Fatal(err)
 	}
 	e.set(t, "legal.offer_url", "https://example.com/offer")

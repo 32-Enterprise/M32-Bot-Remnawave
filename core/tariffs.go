@@ -45,8 +45,8 @@ type TariffSave struct {
 
 // SaveTariff создаёт тариф или меняет его, как SaveTariffAs, но изменение, которое ждёт «Да» владельца,
 // отдаёт ошибкой ErrConfirmPending: молча оно не применяется и не теряется.
-func (c *Core) SaveTariff(ctx context.Context, actorTg int64, t Tariff) (Tariff, error) {
-	res, err := c.SaveTariffAs(ctx, actorTg, t)
+func (c *Core) SaveTariff(ctx context.Context, actor Actor, t Tariff) (Tariff, error) {
+	res, err := c.SaveTariffAs(ctx, actor, t)
 	if err == nil && res.Pending {
 		err = ErrConfirmPending
 	}
@@ -57,11 +57,11 @@ func (c *Core) SaveTariff(ctx context.Context, actorTg int64, t Tariff) (Tariff,
 // Уже проданные подписки не меняются: их цена заморожена. Владелец меняет сразу. Любая правка помощника
 // (цены, сквады, трафик, устройства, видимость, новый тариф) идёт через «Да» владельца: тариф определяет, что получает
 // абонент и сколько платит. Заявка помнит, каким тариф был при запросе, и после «Да» отказывает, если он успел измениться.
-func (c *Core) SaveTariffAs(ctx context.Context, actorTg int64, t Tariff) (TariffSave, error) {
+func (c *Core) SaveTariffAs(ctx context.Context, actor Actor, t Tariff) (TariffSave, error) {
 	if err := validTariff(&t); err != nil {
 		return TariffSave{Tariff: t}, err
 	}
-	a, err := c.readAs(ctx, actorTg, PermTariffs, "tariff.save")
+	a, err := c.readAs(ctx, actor, PermTariffs, "tariff.save")
 	if err != nil {
 		return TariffSave{Tariff: t}, err
 	}
@@ -74,17 +74,17 @@ func (c *Core) SaveTariffAs(ctx context.Context, actorTg int64, t Tariff) (Tarif
 			}
 			req.Base = tariffPrint(old)
 		}
-		id, err := c.requestAction(ctx, actorTg, "tariff_save", req)
+		id, err := c.requestAction(ctx, actor, "tariff_save", req)
 		return TariffSave{Tariff: t, Pending: err == nil, ConfirmID: id}, err
 	}
 	changed, err := c.pricesChange(ctx, t)
 	if err != nil {
 		return TariffSave{Tariff: t}, err
 	}
-	saved, err := c.saveTariff(ctx, actorTg, t)
+	saved, err := c.saveTariff(ctx, actor, t)
 	if err == nil && changed && ipOf(ctx) != "" {
 		err = c.tx(ctx, func(tx Tx) error {
-			return c.ownerWeb(ctx, tx, Admin{TgID: actorTg, Owner: true}, "tariff.prices", saved.Name+" ("+itoa(saved.ID)+")", c.clock.Now())
+			return c.ownerWeb(ctx, tx, Admin{TgID: actor.tg, Owner: true}, "tariff.prices", saved.Name+" ("+itoa(saved.ID)+")", c.clock.Now())
 		})
 	}
 	return TariffSave{Tariff: saved}, err
@@ -142,15 +142,15 @@ func (c *Core) onTariffApproved(ctx context.Context, payload []byte) error {
 			return ErrConfirmGone
 		}
 	}
-	_, err := c.saveTariff(ctx, c.owner, t)
+	_, err := c.saveTariff(ctx, c.ownerActor(), t)
 	return err
 }
 
-func (c *Core) saveTariff(ctx context.Context, actorTg int64, t Tariff) (Tariff, error) {
+func (c *Core) saveTariff(ctx context.Context, actor Actor, t Tariff) (Tariff, error) {
 	if t.ID == 0 {
 		t.CreatedAt = c.clock.Now()
 	}
-	err := c.asAdmin(ctx, actorTg, PermTariffs, "tariff.save", func(tx Tx, _ Admin, _ time.Time) (string, map[string]string, error) {
+	err := c.asAdmin(ctx, actor, PermTariffs, "tariff.save", func(tx Tx, _ Admin, _ time.Time) (string, map[string]string, error) {
 		id, err := tx.SaveTariff(t)
 		t.ID = id
 		if err != nil {
@@ -172,8 +172,8 @@ func (c *Core) Tariffs(ctx context.Context) ([]Tariff, error) {
 }
 
 // AllTariffs отдаёт все тарифы, включая скрытые. Это для админки, нужно право «тарифы».
-func (c *Core) AllTariffs(ctx context.Context, actorTg int64) ([]Tariff, error) {
-	if _, err := c.readAs(ctx, actorTg, PermTariffs, "tariff.list"); err != nil {
+func (c *Core) AllTariffs(ctx context.Context, actor Actor) ([]Tariff, error) {
+	if _, err := c.readAs(ctx, actor, PermTariffs, "tariff.list"); err != nil {
 		return nil, err
 	}
 	return c.store.Tariffs(ctx, false)

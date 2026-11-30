@@ -41,7 +41,7 @@ func TestLoginOnSQLite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := c.SessionAdmin(ctx, token, core.LoginInfo{}); err != nil {
+	if _, _, _, err := c.SessionAdmin(ctx, token, core.LoginInfo{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -55,10 +55,10 @@ func TestLoginOnSQLite(t *testing.T) {
 		}
 	}
 
-	if err := c.CloseSession(ctx, 1, sess.ID); err != nil {
+	if err := c.CloseSession(ctx, c.ConsoleActor(), sess.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := c.SessionAdmin(ctx, token, core.LoginInfo{}); err != core.ErrSessionGone {
+	if _, _, _, err := c.SessionAdmin(ctx, token, core.LoginInfo{}); err != core.ErrSessionGone {
 		t.Fatalf("закрытая сессия на SQLite работает: %v", err)
 	}
 	var audits int
@@ -71,11 +71,11 @@ func TestAdminChatOnSQLite(t *testing.T) {
 	s := NewCoreStore(openTest(t))
 	ctx := context.Background()
 	c := core.New(core.Deps{Store: s, Clock: coretest.NewClock(tNow), Config: coretest.NewConfig(t), OwnerID: 1})
-	code, err := c.NewChatCode(ctx, 1)
+	code, err := c.NewChatCode(ctx, c.ConsoleActor())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.BindChat(ctx, -100, 1, code); err != nil {
+	if err := c.BindChat(ctx, c.ConsoleActor(), -100, code); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.SetChatTopics(ctx, map[string]int64{core.TopicPayments: 7}); err != nil {

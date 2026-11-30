@@ -46,7 +46,7 @@ func (a *adminAPI) broadcastsList(_ http.ResponseWriter, r *http.Request, ad adm
 	if err != nil {
 		return nil, err
 	}
-	page, err := a.d.Core.Broadcasts(r.Context(), ad.Admin.TgID, cur)
+	page, err := a.d.Core.Broadcasts(r.Context(), ad.Actor, cur)
 	if err != nil {
 		return nil, err
 	}
@@ -62,12 +62,12 @@ func (a *adminAPI) broadcastGet(_ http.ResponseWriter, r *http.Request, ad admin
 	if err != nil {
 		return nil, err
 	}
-	b, err := a.d.Core.BroadcastByID(r.Context(), ad.Admin.TgID, id)
+	b, err := a.d.Core.BroadcastByID(r.Context(), ad.Actor, id)
 	return broadcastDTO(b), err
 }
 
 func (a *adminAPI) broadcastSegment(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
-	n, err := a.d.Core.CountSegment(r.Context(), ad.Admin.TgID, r.URL.Query().Get("segment"))
+	n, err := a.d.Core.CountSegment(r.Context(), ad.Actor, r.URL.Query().Get("segment"))
 	return AdminSegmentCount{Count: n}, err
 }
 
@@ -81,7 +81,7 @@ func (a *adminAPI) broadcastCreate(w http.ResponseWriter, r *http.Request, ad ad
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	b, err := a.d.Core.CreateBroadcast(r.Context(), ad.Admin.TgID,
+	b, err := a.d.Core.CreateBroadcast(r.Context(), ad.Actor,
 		core.Broadcast{Segment: in.Segment, Text: in.Text, ButtonText: in.ButtonText, ButtonURL: in.ButtonURL})
 	if err != nil {
 		return nil, err
@@ -94,7 +94,7 @@ func (a *adminAPI) broadcastTest(_ http.ResponseWriter, r *http.Request, ad admi
 	if err != nil {
 		return nil, err
 	}
-	return nil, a.d.Core.TestBroadcast(r.Context(), ad.Admin.TgID, id)
+	return nil, a.d.Core.TestBroadcast(r.Context(), ad.Actor, id)
 }
 
 func (a *adminAPI) broadcastStart(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
@@ -102,7 +102,7 @@ func (a *adminAPI) broadcastStart(_ http.ResponseWriter, r *http.Request, ad adm
 	if err != nil {
 		return nil, err
 	}
-	cid, err := a.d.Core.StartBroadcast(r.Context(), ad.Admin.TgID, id)
+	cid, err := a.d.Core.StartBroadcast(r.Context(), ad.Actor, id)
 	return AdminSettingResult{Pending: true, ConfirmID: cid}, err
 }
 
@@ -111,5 +111,5 @@ func (a *adminAPI) broadcastCancel(_ http.ResponseWriter, r *http.Request, ad ad
 	if err != nil {
 		return nil, err
 	}
-	return nil, a.d.Core.CancelBroadcast(r.Context(), ad.Admin.TgID, id)
+	return nil, a.d.Core.CancelBroadcast(r.Context(), ad.Actor, id)
 }

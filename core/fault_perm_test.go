@@ -18,18 +18,18 @@ func TestAdminReadFaultIsNotDenial(t *testing.T) {
 		run    func(e *env) error
 	}{
 		{"начисление помощником", "Tx.Admin", 0, "balance.adjust", func(e *env) error {
-			_, err := e.c.AdminAdjust(ctxBg, 50, e.user.ID, 500, "тест")
+			_, err := e.c.AdminAdjust(ctxBg, core.AsActor(50), e.user.ID, 500, "тест")
 			return err
 		}},
 		{"проверка адреса API", "Store.AdminByTg", 0, "api", func(e *env) error {
-			_, err := e.c.Require(ctxBg, 50, core.PermGrant, "api")
+			_, err := e.c.Require(ctxBg, core.AsActor(50), core.PermGrant, "api")
 			return err
 		}},
 		{"бан помощника помощником", "Tx.Admin", 1, "user.ban", func(e *env) error {
-			return e.c.Ban(ctxBg, 50, e.user.ID, "тест")
+			return e.c.Ban(ctxBg, core.AsActor(50), e.user.ID, "тест")
 		}},
 		{"бан владельцем", "Tx.Admin", 0, "user.ban", func(e *env) error {
-			return e.c.Ban(ctxBg, owner, e.user.ID, "тест")
+			return e.c.Ban(ctxBg, core.AsActor(owner), e.user.ID, "тест")
 		}},
 	}
 	for _, tc := range cases {

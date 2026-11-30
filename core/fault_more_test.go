@@ -46,7 +46,7 @@ func TestFaultLifecycle(t *testing.T) {
 			if _, err := e.c.BuyDevice(ctxBg, e.user.ID); err != nil {
 				t.Fatal(err)
 			}
-			if _, _, err := e.c.GrantDaysOnce(ctxBg, owner, e.user.ID, 10, "grant-key-0000000001"); err != nil {
+			if _, _, err := e.c.GrantDaysOnce(ctxBg, core.AsActor(owner), e.user.ID, 10, "grant-key-0000000001"); err != nil {
 				t.Fatal(err)
 			}
 			e.clock.Add(31 * 24 * time.Hour)
@@ -57,7 +57,7 @@ func TestFaultLifecycle(t *testing.T) {
 			e.listed("r1", "old_one", 2001, 0)
 			e.listed("r2", "no_tg", 0, 1)
 			e.listed("r3", "ivan", e.user.TgID, 0)
-			return e.st, func() error { _, err := e.c.ImportPanel(ctxBg, owner, true); return err }
+			return e.st, func() error { _, err := e.c.ImportPanel(ctxBg, core.AsActor(owner), true); return err }
 		}},
 		{name: "рассылка", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newBcEnv(t)
@@ -67,7 +67,7 @@ func TestFaultLifecycle(t *testing.T) {
 		{name: "отмена идущей рассылки", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newBcEnv(t)
 			b := e.running(t, 3)
-			return e.st, func() error { return e.c.CancelBroadcast(ctxBg, owner, b.ID) }
+			return e.st, func() error { return e.c.CancelBroadcast(ctxBg, core.AsActor(owner), b.ID) }
 		}},
 		{name: "пароль владельца", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newEnv(t)

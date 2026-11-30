@@ -167,7 +167,7 @@ var steps = []step{
 	{"ручная правка денег", 3, func(w *world) error {
 		amounts := []int64{20000, 5000, -3000, -50000}
 		uid, key := w.user(), w.key("adjust")
-		_, replayed, err := w.c.AdminAdjustOnce(w.ctx, owner, uid, amounts[w.pick.intn(len(amounts))], "сценарий", key)
+		_, replayed, err := w.c.AdminAdjustOnce(w.ctx, core.AsActor(owner), uid, amounts[w.pick.intn(len(amounts))], "сценарий", key)
 		if err != nil {
 			return err
 		}
@@ -178,14 +178,14 @@ var steps = []step{
 	}},
 	{"ручные дни", 1, func(w *world) error {
 		uid, key := w.user(), w.key("grant")
-		_, replayed, err := w.c.GrantDaysOnce(w.ctx, owner, uid, 1+w.pick.intn(10), key)
+		_, replayed, err := w.c.GrantDaysOnce(w.ctx, core.AsActor(owner), uid, 1+w.pick.intn(10), key)
 		if err != nil {
 			return err
 		}
 		return w.once(uid, "grant", key, true, replayed)
 	}},
-	{"бан", 1, func(w *world) error { return w.c.Ban(w.ctx, owner, w.user(), "сценарий") }},
-	{"разбан", 1, func(w *world) error { return w.c.Unban(w.ctx, owner, w.user(), "сценарий") }},
+	{"бан", 1, func(w *world) error { return w.c.Ban(w.ctx, core.AsActor(owner), w.user(), "сценарий") }},
+	{"разбан", 1, func(w *world) error { return w.c.Unban(w.ctx, core.AsActor(owner), w.user(), "сценарий") }},
 	{"рефералка", 1, func(w *world) error {
 		if len(w.users) >= maxUsers {
 			return nil

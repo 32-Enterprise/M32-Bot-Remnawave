@@ -169,8 +169,9 @@ func TestAdminUserActionNeedsOrigin(t *testing.T) {
 func TestAdminUserCardExtrasGolden(t *testing.T) {
 	e := newAdminEnv(t)
 	u := e.subscriber(2001, "ivan")
-	tr2, err := e.c.SaveTariff(contextBG, adminOwner, core.Tariff{Name: "Год", Active: true, Squads: []string{"a"},
+	tr2, err := e.c.SaveTariff(contextBG, e.c.ConsoleActor(), core.Tariff{Name: "Год", Active: true, Squads: []string{"a"},
 		Periods: []core.Period{{Days: 365, Price: 150000}}})
+
 	if err != nil {
 		t.Fatal(err)
 	}

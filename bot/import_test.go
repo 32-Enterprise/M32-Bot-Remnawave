@@ -17,7 +17,7 @@ func TestImportedSubScreen(t *testing.T) {
 	e.panel.AddListed(core.PanelEntry{Ref: "r1", Username: "old_one", TgID: userTg, Status: "ACTIVE",
 		ExpireAt: t0.Add(45 * 24 * time.Hour), CreatedAt: t0.Add(-100 * 24 * time.Hour), SubURL: "https://sub.example/r1",
 		TrafficBytes: 50 << 30, Devices: 3, Reset: "MONTH"})
-	if _, err := e.c.ImportPanel(context.Background(), owner, true); err != nil {
+	if _, err := e.c.ImportPanel(context.Background(), e.c.ConsoleActor(), true); err != nil {
 		t.Fatal(err)
 	}
 	e.press(t, userTg, 5, "sub")

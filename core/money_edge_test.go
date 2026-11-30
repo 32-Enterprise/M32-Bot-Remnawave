@@ -35,7 +35,7 @@ func TestAdminAdjustBounds(t *testing.T) {
 			e := newEnv(t)
 			e.topup(t, 10000)
 			audit := countAudit(e, "balance.adjust")
-			_, err := e.c.AdminAdjust(context.Background(), owner, e.user.ID, tc.amount, "проверка края")
+			_, err := e.c.AdminAdjust(context.Background(), core.AsActor(owner), e.user.ID, tc.amount, "проверка края")
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("ждали %v, получили %v", tc.want, err)
 			}
@@ -61,19 +61,19 @@ func TestAdminAdjustBounds(t *testing.T) {
 func TestAdminAdjustCapKeepsTopups(t *testing.T) {
 	e := newPayEnv(t)
 	ctx := context.Background()
-	if _, err := e.c.AdminAdjust(ctx, owner, e.user.ID, core.MaxAdjustBalance, "до потолка"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), e.user.ID, core.MaxAdjustBalance, "до потолка"); err != nil {
 		t.Fatal(err)
 	}
 	e.pay(t, 5000)
 	if b := e.balance(t); b != core.MaxAdjustBalance+5000 {
 		t.Fatalf("баланс %d, ждали %d", b, core.MaxAdjustBalance+5000)
 	}
-	_, err := e.c.AdminAdjust(ctx, owner, e.user.ID, 1, "ещё копейка")
+	_, err := e.c.AdminAdjust(ctx, core.AsActor(owner), e.user.ID, 1, "ещё копейка")
 	var d interface{ Detail() string }
 	if !errors.Is(err, core.ErrInvalid) || !errors.As(err, &d) || !strings.Contains(d.Detail(), "100 000 000") {
 		t.Fatalf("прибавка выше потолка: ждали ErrInvalid с потолком в пояснении, получили %v", err)
 	}
-	if _, err := e.c.AdminAdjust(ctx, owner, e.user.ID, -5000, "вернуть"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), e.user.ID, -5000, "вернуть"); err != nil {
 		t.Fatalf("списание с баланса выше потолка: %v", err)
 	}
 	if b := e.balance(t); b != core.MaxAdjustBalance {
@@ -96,12 +96,12 @@ func TestSmartCartKeepsOrDrops(t *testing.T) {
 		{"тариф удалён", 15000, func(t *testing.T, e *payEnv, tr core.Tariff) { e.st.DeleteTariff(tr.ID) }, false},
 		{"тариф скрыт", 15000, func(t *testing.T, e *payEnv, tr core.Tariff) {
 			tr.Active = false
-			if _, err := e.c.SaveTariff(context.Background(), owner, tr); err != nil {
+			if _, err := e.c.SaveTariff(context.Background(), core.AsActor(owner), tr); err != nil {
 				t.Fatal(err)
 			}
 		}, false},
 		{"бан", 15000, func(t *testing.T, e *payEnv, _ core.Tariff) {
-			if err := e.c.Ban(context.Background(), owner, e.user.ID, "тест"); err != nil {
+			if err := e.c.Ban(context.Background(), core.AsActor(owner), e.user.ID, "тест"); err != nil {
 				t.Fatal(err)
 			}
 		}, true},
@@ -147,7 +147,7 @@ func TestConfirmPaymentByHelperAndGateway(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.ConfirmPayment(ctx, 50, p.ID); err != nil {
+	if err := e.c.ConfirmPayment(ctx, core.AsActor(50), p.ID); err != nil {
 		t.Fatal(err)
 	}
 	e.process(t)
@@ -158,7 +158,7 @@ func TestConfirmPaymentByHelperAndGateway(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.ConfirmPayment(ctx, owner, other.ID); !errors.Is(err, core.ErrForbidden) {
+	if err := e.c.ConfirmPayment(ctx, core.AsActor(owner), other.ID); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("платёж кассы подтверждён руками: %v", err)
 	}
 	if e.st.Payment(other.ID).Status != core.PayPending || e.balance(t) != 10000 {

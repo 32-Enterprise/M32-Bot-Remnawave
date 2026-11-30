@@ -16,7 +16,7 @@ func TestMemory10k(t *testing.T) {
 	}
 	w := newWorld(t)
 	ctx := context.Background()
-	tr, err := w.c.SaveTariff(ctx, 1, core.Tariff{Name: "Месяц", Active: true, Periods: []core.Period{{Days: 30, Price: 100}}})
+	tr, err := w.c.SaveTariff(ctx, w.c.ConsoleActor(), core.Tariff{Name: "Месяц", Active: true, Periods: []core.Period{{Days: 30, Price: 100}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +26,7 @@ func TestMemory10k(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := w.c.AdminAdjust(ctx, 1, u.ID, 100, "тест"); err != nil {
+		if _, err := w.c.AdminAdjust(ctx, w.c.ConsoleActor(), u.ID, 100, "тест"); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := w.c.Buy(ctx, u.ID, tr.ID, 30); err != nil {

@@ -14,7 +14,7 @@ func TestAdminAdjustOnce(t *testing.T) {
 	e := newEnv(t)
 	key := "adjust-key-0000000001"
 	for i, wantReplay := range []bool{false, true} {
-		_, replayed, err := e.c.AdminAdjustOnce(ctx, owner, e.user.ID, 5000, "компенсация", key)
+		_, replayed, err := e.c.AdminAdjustOnce(ctx, core.AsActor(owner), e.user.ID, 5000, "компенсация", key)
 		if err != nil || replayed != wantReplay {
 			t.Fatalf("запрос %d: повтор %v, ошибка %v", i+1, replayed, err)
 		}
@@ -25,14 +25,14 @@ func TestAdminAdjustOnce(t *testing.T) {
 	if n := countAudit(e, "balance.adjust"); n != 1 {
 		t.Fatalf("записей в журнале %d, ждали 1", n)
 	}
-	if _, _, err := e.c.AdminAdjustOnce(ctx, owner, e.user.ID, 5000, "ещё", "adjust-key-0000000002"); err != nil {
+	if _, _, err := e.c.AdminAdjustOnce(ctx, core.AsActor(owner), e.user.ID, 5000, "ещё", "adjust-key-0000000002"); err != nil {
 		t.Fatal(err)
 	}
 	if b := balance(t, e.st, e.user.ID); b != 10000 {
 		t.Fatalf("новый ключ это новое начисление: %d", b)
 	}
 	for _, bad := range []string{"", "short", "ключ-не-латиницей-000000"} {
-		if _, _, err := e.c.AdminAdjustOnce(ctx, owner, e.user.ID, 5000, "x", bad); !errors.Is(err, core.ErrInvalid) {
+		if _, _, err := e.c.AdminAdjustOnce(ctx, core.AsActor(owner), e.user.ID, 5000, "x", bad); !errors.Is(err, core.ErrInvalid) {
 			t.Fatalf("ключ %q: ждали ErrInvalid, получили %v", bad, err)
 		}
 	}
@@ -44,7 +44,7 @@ func TestGrantDaysOnce(t *testing.T) {
 	sub := e.bought(t)
 	key := "grant-key-00000000001"
 	for i, wantReplay := range []bool{false, true} {
-		got, replayed, err := e.c.GrantDaysOnce(ctx, owner, e.user.ID, 7, key)
+		got, replayed, err := e.c.GrantDaysOnce(ctx, core.AsActor(owner), e.user.ID, 7, key)
 		if err != nil || replayed != wantReplay {
 			t.Fatalf("запрос %d: повтор %v, ошибка %v", i+1, replayed, err)
 		}
@@ -55,7 +55,7 @@ func TestGrantDaysOnce(t *testing.T) {
 	if n := countAudit(e, "sub.grant_days"); n != 1 {
 		t.Fatalf("записей в журнале %d, ждали 1", n)
 	}
-	if _, _, err := e.c.GrantDaysOnce(ctx, owner, e.user.ID, 7, "bad"); !errors.Is(err, core.ErrInvalid) {
+	if _, _, err := e.c.GrantDaysOnce(ctx, core.AsActor(owner), e.user.ID, 7, "bad"); !errors.Is(err, core.ErrInvalid) {
 		t.Fatalf("плохой ключ: %v", err)
 	}
 }

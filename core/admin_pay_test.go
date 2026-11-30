@@ -36,7 +36,7 @@ func TestPaymentsFilters(t *testing.T) {
 		return p
 	}
 	a, b, d := mk(10000), mk(20000), mk(30000)
-	if err := c.ConfirmManual(ctx, owner, b.ID); err != nil {
+	if err := c.ConfirmManual(ctx, core.AsActor(owner), b.ID); err != nil {
 		t.Fatal(err)
 	}
 	ids := func(p core.Page[core.PaymentRow]) []int64 {
@@ -61,7 +61,7 @@ func TestPaymentsFilters(t *testing.T) {
 	}
 	for _, cs := range cases {
 		t.Run(cs.name, func(t *testing.T) {
-			p, err := c.Payments(ctx, owner, cs.f, 0)
+			p, err := c.Payments(ctx, core.AsActor(owner), cs.f, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -76,7 +76,7 @@ func TestPaymentsFilters(t *testing.T) {
 			}
 		})
 	}
-	p, _ := c.Payments(ctx, owner, core.PaymentFilter{}, d.ID)
+	p, _ := c.Payments(ctx, core.AsActor(owner), core.PaymentFilter{}, d.ID)
 	if len(p.Items) != 2 || p.Items[0].Payment.ID != b.ID {
 		t.Errorf("курсор: %v", ids(p))
 	}
@@ -89,10 +89,10 @@ func TestPaymentsRights(t *testing.T) {
 	ctx := context.Background()
 	e, c := manualEnv(t)
 	helperWith(t, e, 50, core.PermUsers)
-	if _, err := c.Payments(ctx, 50, core.PaymentFilter{}, 0); !errors.Is(err, core.ErrForbidden) {
+	if _, err := c.Payments(ctx, core.AsActor(50), core.PaymentFilter{}, 0); !errors.Is(err, core.ErrForbidden) {
 		t.Errorf("помощник без stats: %v", err)
 	}
-	if _, err := c.Payments(ctx, owner, core.PaymentFilter{Status: "чужой"}, 0); !errors.Is(err, core.ErrInvalid) {
+	if _, err := c.Payments(ctx, core.AsActor(owner), core.PaymentFilter{Status: "чужой"}, 0); !errors.Is(err, core.ErrInvalid) {
 		t.Errorf("неизвестный статус: %v", err)
 	}
 }
@@ -104,10 +104,10 @@ func TestConfirmPaymentTwice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.ConfirmPayment(ctx, owner, p.ID); err != nil {
+	if err := c.ConfirmPayment(ctx, core.AsActor(owner), p.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.ConfirmPayment(ctx, owner, p.ID); !errors.Is(err, core.ErrAlreadyPaid) {
+	if err := c.ConfirmPayment(ctx, core.AsActor(owner), p.ID); !errors.Is(err, core.ErrAlreadyPaid) {
 		t.Fatalf("второй клик: %v", err)
 	}
 	if e.balance(t) != 10000 {

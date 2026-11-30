@@ -39,14 +39,14 @@ func newEnv(t *testing.T) *env {
 
 func (e *env) topup(t *testing.T, amount int64) {
 	t.Helper()
-	if _, err := e.c.AdminAdjust(context.Background(), 1, e.user.ID, amount, "тест"); err != nil {
+	if _, err := e.c.AdminAdjust(context.Background(), core.AsActor(1), e.user.ID, amount, "тест"); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func (e *env) tariff(t *testing.T, name string, periods ...core.Period) core.Tariff {
 	t.Helper()
-	tr, err := e.c.SaveTariff(context.Background(), owner, core.Tariff{Name: name, Active: true, Periods: periods, Squads: []string{"a", "b"}})
+	tr, err := e.c.SaveTariff(context.Background(), core.AsActor(owner), core.Tariff{Name: name, Active: true, Periods: periods, Squads: []string{"a", "b"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func (e *env) pay(t *testing.T, userID, amount int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.ConfirmManual(ctx, owner, p.ID); err != nil {
+	if err := c.ConfirmManual(ctx, core.AsActor(owner), p.ID); err != nil {
 		t.Fatal(err)
 	}
 }

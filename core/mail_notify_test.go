@@ -36,7 +36,7 @@ func (e *emailEnv) buy30(t *testing.T, userID int64) {
 	t.Helper()
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
-	if _, err := e.c.AdminAdjust(ctx, owner, userID, 5000, "тест"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), userID, 5000, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.Buy(ctx, userID, tr.ID, 30); err != nil {
@@ -143,7 +143,7 @@ func TestMailChoiceRules(t *testing.T) {
 	if err := e.c.SetNotifyMail(ctx, noMail.ID, false); err != nil {
 		t.Fatalf("выключить можно всегда: %v", err)
 	}
-	if err := e.c.Ban(ctx, owner, e.u.ID, "тест"); err != nil {
+	if err := e.c.Ban(ctx, core.AsActor(owner), e.u.ID, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.c.SetNotifyMail(ctx, e.u.ID, true); !errors.Is(err, core.ErrBanned) {

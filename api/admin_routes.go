@@ -103,7 +103,7 @@ func AdminRoutes() []AdminRoute {
 // guarded оборачивает обработчик: сессия, право из таблицы (ядро), потом сам обработчик.
 func (a *adminAPI) guarded(rt adminRoute) Handler {
 	return a.auth(func(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
-		if _, err := a.d.Core.Require(r.Context(), ad.Admin.TgID, rt.Perm, rt.Pattern); err != nil {
+		if _, err := a.d.Core.Require(r.Context(), ad.Actor, rt.Perm, rt.Pattern); err != nil {
 			return nil, err
 		}
 		return rt.H(w, r, ad)

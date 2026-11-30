@@ -24,12 +24,13 @@ func TestSyncWithRealPanelClient(t *testing.T) {
 		OwnerID: 1,
 	})
 
-	tr, err := c.SaveTariff(ctx, 1, core.Tariff{Name: "Месяц", Active: true, Squads: []string{"11111111-1111-1111-1111-111111111111"},
+	tr, err := c.SaveTariff(ctx, c.ConsoleActor(), core.Tariff{Name: "Месяц", Active: true, Squads: []string{"11111111-1111-1111-1111-111111111111"},
 		Periods: []core.Period{{Days: 30, Price: 100}}})
+
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.AdminAdjust(ctx, 1, uid, 100, "тест"); err != nil {
+	if _, err := c.AdminAdjust(ctx, c.ConsoleActor(), uid, 100, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	sub, err := c.Buy(ctx, uid, tr.ID, 30)

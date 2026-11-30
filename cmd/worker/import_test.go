@@ -142,7 +142,7 @@ func TestImportedLimitedUntouchedBySync(t *testing.T) {
 		t.Fatalf("панель после сверки: %s %q", u.Status, u.Description)
 	}
 	// Синхронизация всё равно случится (выдача дней, истечение): описание и имя не трогаются.
-	if _, err := c.GrantDays(context.Background(), 1, mustUser(t, db, 5001), 3); err != nil {
+	if _, err := c.GrantDays(context.Background(), c.ConsoleActor(), mustUser(t, db, 5001), 3); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.ProcessDue(context.Background()); err != nil {

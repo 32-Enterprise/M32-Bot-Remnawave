@@ -61,7 +61,7 @@ func TestMaintenanceLetsAdminsThrough(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.AdminAdjust(ctx, owner, admin.ID, 1000, "тест"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), admin.ID, 1000, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.Buy(ctx, admin.ID, tr.ID, 30); err != nil {

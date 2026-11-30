@@ -23,7 +23,7 @@ func TestReferralMinPaid(t *testing.T) {
 	if b := balance(t, e.st, friend.ID); b != 100 {
 		t.Fatalf("приветственный бонус за 1 ₽: баланс %d", b)
 	}
-	if _, err := e.c.AdminAdjust(ctx, owner, friend.ID, 5000, "тест"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), friend.ID, 5000, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.Buy(ctx, friend.ID, tr.ID, 30); err != nil {
@@ -76,7 +76,7 @@ func TestReferralPercentOnlyFromRealMoney(t *testing.T) {
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 50000})
 	friend, _ := e.c.RegisterRef(ctx, 2002, "petr", "ru", e.user.RefCode)
 	e.pay(t, friend.ID, 5000)
-	if _, err := e.c.AdminAdjust(ctx, owner, friend.ID, 95000, "тест"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), friend.ID, 95000, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.Buy(ctx, friend.ID, tr.ID, 30); err != nil {

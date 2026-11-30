@@ -16,9 +16,9 @@ type AdminChat struct {
 }
 
 // NewChatCode выдаёт владельцу одноразовый код привязки группы. Новый код отменяет старый.
-func (c *Core) NewChatCode(ctx context.Context, actorTg int64) (string, error) {
+func (c *Core) NewChatCode(ctx context.Context, actor Actor) (string, error) {
 	code := randomToken()[:16]
-	err := c.asAdmin(ctx, actorTg, PermOwner, "chat.code", func(tx Tx, _ Admin, _ time.Time) (string, map[string]string, error) {
+	err := c.asAdmin(ctx, actor, PermOwner, "chat.code", func(tx Tx, _ Admin, _ time.Time) (string, map[string]string, error) {
 		ch, err := tx.AdminChat()
 		if err != nil && !errors.Is(err, ErrNotFound) {
 			return "", nil, err
@@ -34,12 +34,12 @@ func (c *Core) NewChatCode(ctx context.Context, actorTg int64) (string, error) {
 
 // BindChat привязывает группу по коду. Привязать может только владелец, код одноразовый.
 // Без привязки бот в группу ничего не шлёт.
-func (c *Core) BindChat(ctx context.Context, chatID, byTg int64, code string) error {
+func (c *Core) BindChat(ctx context.Context, actor Actor, chatID int64, code string) error {
 	// Код пишут в группе, куда может зайти кто угодно: чужая попытка тихая, без журнала и тревоги.
-	if !c.isOwner(byTg) {
+	if !c.isOwner(actor.tg) {
 		return ErrForbidden
 	}
-	return c.asAdmin(ctx, byTg, PermOwner, "chat.bind", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
+	return c.asAdmin(ctx, actor, PermOwner, "chat.bind", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
 		ch, err := tx.AdminChat()
 		if err != nil || len(ch.CodeHash) == 0 || subtle.ConstantTimeCompare(sha(code), ch.CodeHash) != 1 {
 			return "", nil, ErrForbidden

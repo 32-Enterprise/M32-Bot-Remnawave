@@ -78,13 +78,13 @@ func TestBanRevokesConsent(t *testing.T) {
 	e := newRecEnv(t)
 	e.subscribe(t, pmRef)
 	ctx := context.Background()
-	if err := e.c.Ban(ctx, owner, e.user.ID, "тест"); err != nil {
+	if err := e.c.Ban(ctx, core.AsActor(owner), e.user.ID, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.gw.Revoked(); len(got) != 1 || got[0] != pmRef {
 		t.Fatalf("касса не получила отзыв: %v", got)
 	}
-	if err := e.c.Unban(ctx, owner, e.user.ID, "тест"); err != nil {
+	if err := e.c.Unban(ctx, core.AsActor(owner), e.user.ID, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	e.beforeEnd(t, 40)
@@ -230,7 +230,7 @@ func TestShownAmountMustMatch(t *testing.T) {
 		t.Fatalf("оплата с чужой суммой условий: %v", err)
 	}
 	e.subscribe(t, pmRef)
-	if _, err := e.c.SaveTariff(ctx, owner, core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: true,
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: true,
 		Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +308,7 @@ func TestAfterTrialHiddenTariffNotCharged(t *testing.T) {
 	if _, err := e.buyTrial(t, "trial-key-00000101"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.SaveTariff(ctx, owner, core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: false,
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: false,
 		Periods: []core.Period{{Days: 30, Price: price}}, Squads: []string{"a", "b"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -333,7 +333,7 @@ func TestConfirmForTrialSub(t *testing.T) {
 	if _, err := e.buyTrial(t, "trial-key-00000102"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.SaveTariff(ctx, owner, core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: true,
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: true,
 		Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}}); err != nil {
 		t.Fatal(err)
 	}

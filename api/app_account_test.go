@@ -30,7 +30,7 @@ func TestHistoryHidesAdminComments(t *testing.T) {
 	e := newAppEnv(t)
 	tok := e.login(41)
 	u, _ := e.c.UserByTg(t.Context(), 41)
-	if _, err := e.c.AdminAdjust(t.Context(), testOwner, u.ID, 500, "подозрение на мошенника"); err != nil {
+	if _, err := e.c.AdminAdjust(t.Context(), e.c.ConsoleActor(), u.ID, 500, "подозрение на мошенника"); err != nil {
 		t.Fatal(err)
 	}
 	if body := e.as(tok, "GET", "/api/app/history", "").Body.String(); strings.Contains(body, "подозрение") {
@@ -58,7 +58,7 @@ func TestRef(t *testing.T) {
 func TestPromo(t *testing.T) {
 	e := newAppEnv(t)
 	tok := e.login(41)
-	if _, err := e.c.SavePromo(t.Context(), testOwner, core.Promo{Code: "BONUS100", Kind: core.PromoMoney, Value: 15000, MaxUses: 1000, Active: true}); err != nil {
+	if _, err := e.c.SavePromo(t.Context(), e.c.ConsoleActor(), core.Promo{Code: "BONUS100", Kind: core.PromoMoney, Value: 15000, MaxUses: 1000, Active: true}); err != nil {
 		t.Fatal(err)
 	}
 	rec := e.as(tok, "POST", "/api/app/promo", `{"code":"bonus100 "}`)

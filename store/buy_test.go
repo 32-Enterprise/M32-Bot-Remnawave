@@ -15,14 +15,14 @@ func TestBuyOnSQLite(t *testing.T) {
 	s, uid := newCoreStore(t)
 	ctx := context.Background()
 	c := core.New(core.Deps{Store: s, Clock: coretest.NewClock(tNow), Config: coretest.NewConfig(t), OwnerID: 1})
-	tr, err := c.SaveTariff(ctx, 1, core.Tariff{Name: "Месяц", Active: true, Periods: []core.Period{{Days: 30, Price: 15000}}})
+	tr, err := c.SaveTariff(ctx, c.ConsoleActor(), core.Tariff{Name: "Месяц", Active: true, Periods: []core.Period{{Days: 30, Price: 15000}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.Buy(ctx, uid, tr.ID, 30); !errors.Is(err, core.ErrNotEnoughMoney) {
 		t.Fatalf("без денег: ждали ErrNotEnoughMoney, получили %v", err)
 	}
-	if _, err := c.AdminAdjust(ctx, 1, uid, 20000, "тест"); err != nil {
+	if _, err := c.AdminAdjust(ctx, c.ConsoleActor(), uid, 20000, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	sub, err := c.Buy(ctx, uid, tr.ID, 30)

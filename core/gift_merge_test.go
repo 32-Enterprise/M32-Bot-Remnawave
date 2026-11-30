@@ -19,7 +19,7 @@ func TestClaimGiftInGrace(t *testing.T) {
 	end := sub.ExpiresAt
 	tr, _ := e.c.Tariff(ctx, sub.TariffID)
 	buyer := newEnvUser(t, e, 2002)
-	if _, err := e.c.AdminAdjust(ctx, owner, buyer, 10000, "тест"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), buyer, 10000, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.cfg.Set("gifts.ttl_days", "90"); err != nil {

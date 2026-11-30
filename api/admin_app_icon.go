@@ -40,7 +40,7 @@ func (a *adminAPI) appIconSet(w http.ResponseWriter, r *http.Request, ad adminCt
 	if err != nil {
 		return nil, core.ErrInvalid
 	}
-	if err := a.d.Core.SetAppIcon(r.Context(), ad.Admin.TgID, data); err != nil {
+	if err := a.d.Core.SetAppIcon(r.Context(), ad.Actor, data); err != nil {
 		return nil, err
 	}
 	return a.appIconGet(w, r, ad)
@@ -51,7 +51,7 @@ func (a *adminAPI) appIconReset(w http.ResponseWriter, r *http.Request, ad admin
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	if err := a.d.Core.ResetAppIcon(r.Context(), ad.Admin.TgID); err != nil {
+	if err := a.d.Core.ResetAppIcon(r.Context(), ad.Actor); err != nil {
 		return nil, err
 	}
 	return a.appIconGet(w, r, ad)

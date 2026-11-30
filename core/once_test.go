@@ -107,8 +107,9 @@ func TestAddonsAndCancelOnce(t *testing.T) {
 	if err := e.cfg.Set("addons.device_month", "100"); err != nil {
 		t.Fatal(err)
 	}
-	tr, err := e.c.SaveTariff(ctx, owner, core.Tariff{Name: "Лимит", Active: true, Devices: 3, TrafficBytes: 100 << 30,
+	tr, err := e.c.SaveTariff(ctx, core.AsActor(owner), core.Tariff{Name: "Лимит", Active: true, Devices: 3, TrafficBytes: 100 << 30,
 		Periods: []core.Period{{Days: 30, Price: 100}}, Squads: []string{"a"}})
+
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +136,7 @@ func TestAddonsAndCancelOnce(t *testing.T) {
 	}
 	// Один ключ у разных видов докупки не пересекается, у разных абонентов тоже.
 	other := newEnvUser(t, e, 9009)
-	if _, err := e.c.AdminAdjust(ctx, owner, other, 1000, "x"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), other, 1000, "x"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.Buy(ctx, other, tr.ID, 30); err != nil {
@@ -146,7 +147,7 @@ func TestAddonsAndCancelOnce(t *testing.T) {
 	}
 
 	// Недостача при докупке несёт цену и баланс.
-	if _, err := e.c.AdminAdjust(ctx, owner, other, -e.balanceOf(t, other)+50, "x"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), other, -e.balanceOf(t, other)+50, "x"); err != nil {
 		t.Fatal(err)
 	}
 	_, _, err = e.c.BuyTrafficOnce(ctx, other, 10, "key-cccccccccccccccc")

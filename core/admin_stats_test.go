@@ -49,13 +49,13 @@ func TestStatsToday(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := c.ConfirmManual(ctx, owner, p.ID); err != nil {
+		if err := c.ConfirmManual(ctx, core.AsActor(owner), p.ID); err != nil {
 			t.Fatal(err)
 		}
 	}
 	pay(2002, 100000)
 	pay(2002, 50000)
-	st, err := c.Stats(ctx, owner, janDay(1), janDay(2))
+	st, err := c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(2))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,10 +87,10 @@ func TestStatsRefundSameDay(t *testing.T) {
 	mk("manual", 80000)
 	back := mk("stars", 20000)
 	e.clock.Add(time.Hour)
-	if err := c.RefundStars(ctx, owner, back.ID); err != nil {
+	if err := c.RefundStars(ctx, core.AsActor(owner), back.ID); err != nil {
 		t.Fatal(err)
 	}
-	st, err := c.Stats(ctx, owner, janDay(1), janDay(2))
+	st, err := c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(2))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,10 +118,10 @@ func TestStatsRefundOnLaterDay(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.clock.Add(24 * time.Hour) // уже 2 января
-	if err := c.RefundStars(ctx, owner, p.ID); err != nil {
+	if err := c.RefundStars(ctx, core.AsActor(owner), p.ID); err != nil {
 		t.Fatal(err)
 	}
-	st, err := c.Stats(ctx, owner, janDay(1), janDay(3))
+	st, err := c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(3))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,13 +133,13 @@ func TestStatsRefundOnLaterDay(t *testing.T) {
 func TestStatsPeriodLimit(t *testing.T) {
 	ctx := context.Background()
 	_, c, _ := statsEnv(t)
-	if _, err := c.Stats(ctx, owner, janDay(1), janDay(1).AddDate(0, 0, 200)); !errors.Is(err, core.ErrPeriodTooLong) {
+	if _, err := c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(1).AddDate(0, 0, 200)); !errors.Is(err, core.ErrPeriodTooLong) {
 		t.Errorf("200 дней: %v", err)
 	}
-	if _, err := c.Stats(ctx, owner, janDay(1), janDay(1).AddDate(0, 0, 90)); err != nil {
+	if _, err := c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(1).AddDate(0, 0, 90)); err != nil {
 		t.Errorf("ровно 90 дней: %v", err)
 	}
-	if _, err := c.Stats(ctx, owner, janDay(2), janDay(1)); !errors.Is(err, core.ErrInvalid) {
+	if _, err := c.Stats(ctx, core.AsActor(owner), janDay(2), janDay(1)); !errors.Is(err, core.ErrInvalid) {
 		t.Errorf("конец раньше начала: %v", err)
 	}
 }
@@ -149,15 +149,15 @@ func TestStatsStuckTasks(t *testing.T) {
 	e, c, _ := statsEnv(t)
 	e.bought(t)
 	e.panel.SetDown(true)
-	if _, err := e.c.GrantDays(ctx, owner, e.user.ID, 5); err != nil {
+	if _, err := e.c.GrantDays(ctx, core.AsActor(owner), e.user.ID, 5); err != nil {
 		t.Fatal(err)
 	}
-	st, _ := c.Stats(ctx, owner, janDay(1), janDay(2))
+	st, _ := c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(2))
 	if st.StuckTasks != 0 {
 		t.Fatalf("свежая задача не зависла: %d", st.StuckTasks)
 	}
 	e.clock.Add(2 * time.Hour)
-	st, err := c.Stats(ctx, owner, janDay(1), janDay(2))
+	st, err := c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(2))
 	if err != nil || st.StuckTasks != 1 || len(st.StuckUsers) != 1 || st.StuckUsers[0] != e.user.ID {
 		t.Errorf("панель лежит два часа: %+v %v", st, err)
 	}
@@ -167,11 +167,11 @@ func TestStatsRights(t *testing.T) {
 	ctx := context.Background()
 	e, c, _ := statsEnv(t)
 	helperWith(t, e.env, 50, core.PermUsers)
-	if _, err := c.Stats(ctx, 50, janDay(1), janDay(2)); !errors.Is(err, core.ErrForbidden) {
+	if _, err := c.Stats(ctx, core.AsActor(50), janDay(1), janDay(2)); !errors.Is(err, core.ErrForbidden) {
 		t.Errorf("помощник без stats: %v", err)
 	}
 	helperWith(t, e.env, 51, core.PermStats)
-	if _, err := c.Stats(ctx, 51, janDay(1), janDay(2)); err != nil {
+	if _, err := c.Stats(ctx, core.AsActor(51), janDay(1), janDay(2)); err != nil {
 		t.Errorf("помощник со stats: %v", err)
 	}
 }
@@ -190,7 +190,7 @@ func TestStatsStuckPanelOp(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.clock.Add(2 * time.Hour)
-	st, err := c.Stats(ctx, owner, janDay(1), janDay(2))
+	st, err := c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(2))
 	if err != nil || st.StuckTasks != 1 || len(st.StuckUsers) != 1 || st.StuckUsers[0] != e.user.ID {
 		t.Errorf("действие с панелью висит два часа: %+v %v", st, err)
 	}
@@ -226,7 +226,7 @@ func TestStatsStuckUserKinds(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.clock.Add(2 * time.Hour)
-			st, err := s.Stats(ctx, owner, janDay(1), janDay(2))
+			st, err := s.Stats(ctx, core.AsActor(owner), janDay(1), janDay(2))
 			want := 0
 			if c.user {
 				want = 1

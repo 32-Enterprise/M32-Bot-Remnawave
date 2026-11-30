@@ -16,14 +16,14 @@ func (c *Core) serving(ctx context.Context, userID int64) error {
 	if err != nil {
 		return err
 	}
-	if c.IsStaff(ctx, u.TgID) {
+	if c.isStaff(ctx, u.TgID) {
 		return nil
 	}
 	return ErrMaintenance
 }
 
-// IsStaff говорит, админ ли это: владелец или помощник хоть с одним правом.
-func (c *Core) IsStaff(ctx context.Context, tgID int64) bool {
+// isStaff говорит, админ ли это: владелец или помощник хоть с одним правом.
+func (c *Core) isStaff(ctx context.Context, tgID int64) bool {
 	if tgID == 0 {
 		return false // у абонента без Telegram админских прав быть не может
 	}

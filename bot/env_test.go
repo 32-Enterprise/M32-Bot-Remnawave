@@ -317,8 +317,9 @@ func (e *env) start(t *testing.T) core.User {
 
 func (e *env) tariff(t *testing.T, name string, periods ...core.Period) core.Tariff {
 	t.Helper()
-	tr, err := e.c.SaveTariff(context.Background(), owner, core.Tariff{Name: name, Active: true, Periods: periods,
+	tr, err := e.c.SaveTariff(context.Background(), e.c.ConsoleActor(), core.Tariff{Name: name, Active: true, Periods: periods,
 		TrafficBytes: 100 << 30, Devices: 3, Squads: []string{"a"}})
+
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +328,7 @@ func (e *env) tariff(t *testing.T, name string, periods ...core.Period) core.Tar
 
 func (e *env) topup(t *testing.T, userID, amount int64) {
 	t.Helper()
-	if _, err := e.c.AdminAdjust(context.Background(), owner, userID, amount, "тест"); err != nil {
+	if _, err := e.c.AdminAdjust(context.Background(), e.c.ConsoleActor(), userID, amount, "тест"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -405,7 +406,7 @@ func (e *env) pressIn(t *testing.T, chat, from int64, msg int, data string) {
 // bind привязывает группу chat с темами.
 func (e *env) bind(t *testing.T, chat int64) {
 	t.Helper()
-	code, err := e.c.NewChatCode(context.Background(), owner)
+	code, err := e.c.NewChatCode(context.Background(), e.c.ConsoleActor())
 	if err != nil {
 		t.Fatal(err)
 	}

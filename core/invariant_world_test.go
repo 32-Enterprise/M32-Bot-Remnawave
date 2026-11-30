@@ -75,7 +75,7 @@ func newWorld(t *testing.T, pick picker) *world {
 		{Name: "Про", Active: true, TrafficBytes: 500 << 30, Devices: 5, Squads: []string{"b"},
 			Periods: []core.Period{{Days: 30, Price: 20000}}},
 	} {
-		saved, err := e.c.SaveTariff(w.ctx, owner, tr)
+		saved, err := e.c.SaveTariff(w.ctx, core.AsActor(owner), tr)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -85,7 +85,7 @@ func newWorld(t *testing.T, pick picker) *world {
 		{Code: "CASH-500", Kind: core.PromoMoney, Value: 5000, MaxUses: 3, Active: true},
 		{Code: "DAYS-07", Kind: core.PromoDays, Value: 7, TariffID: w.tariffs[0].ID, MaxUses: 100, Active: true},
 	} {
-		if _, err := e.c.SavePromo(w.ctx, owner, p); err != nil {
+		if _, err := e.c.SavePromo(w.ctx, core.AsActor(owner), p); err != nil {
 			t.Fatal(err)
 		}
 	}

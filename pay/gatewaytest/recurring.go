@@ -62,7 +62,7 @@ func newRecEnv(t *testing.T, tc RecurCase) *recEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tr, err := c.SaveTariff(context.Background(), owner, core.Tariff{Name: "Месяц", Active: true,
+	tr, err := c.SaveTariff(context.Background(), c.ConsoleActor(), core.Tariff{Name: "Месяц", Active: true,
 		Periods: []core.Period{{Days: 30, Price: tc.Amount}}, Squads: []string{"a"}})
 	if err != nil {
 		t.Fatal(err)

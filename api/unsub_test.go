@@ -14,7 +14,7 @@ import (
 func remindLink(t *testing.T, e *appEnv, addr string) string {
 	t.Helper()
 	emailSession(t, e, addr)
-	tr, err := e.c.SaveTariff(t.Context(), testOwner, core.Tariff{Name: "Месяц", Active: true, Periods: []core.Period{{Days: 30, Price: 100}}})
+	tr, err := e.c.SaveTariff(t.Context(), e.c.ConsoleActor(), core.Tariff{Name: "Месяц", Active: true, Periods: []core.Period{{Days: 30, Price: 100}}})
 	if err != nil {
 		t.Fatal(err)
 	}

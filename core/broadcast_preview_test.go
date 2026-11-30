@@ -14,12 +14,13 @@ func TestBroadcastStartShowsWholeMessage(t *testing.T) {
 	e := newBcEnv(t)
 	helperWith(t, e.env, 50, core.PermBroadcast)
 	text := strings.Repeat("Плановые работы на серверах. ", 10) + `<a href="https://example.com/renew">обновите подписку</a>`
-	b, err := e.c.CreateBroadcast(ctx, 50, core.Broadcast{Segment: core.SegAll, Text: text,
+	b, err := e.c.CreateBroadcast(ctx, core.AsActor(50), core.Broadcast{Segment: core.SegAll, Text: text,
 		ButtonText: "Продлить", ButtonURL: "https://example.com/pay"})
+
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.StartBroadcast(ctx, 50, b.ID); err != nil {
+	if _, err := e.c.StartBroadcast(ctx, core.AsActor(50), b.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.ProcessDue(ctx); err != nil {

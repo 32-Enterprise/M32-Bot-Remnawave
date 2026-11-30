@@ -42,7 +42,7 @@ func (a *adminAPI) paymentsList(_ http.ResponseWriter, r *http.Request, ad admin
 	if !f.To.IsZero() && len(q.Get("to")) == 10 {
 		f.To = f.To.AddDate(0, 0, 1) // «по дату» включает весь этот день
 	}
-	page, err := a.d.Core.Payments(r.Context(), ad.Admin.TgID, f, cur)
+	page, err := a.d.Core.Payments(r.Context(), ad.Actor, f, cur)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +58,7 @@ func (a *adminAPI) paymentConfirm(_ http.ResponseWriter, r *http.Request, ad adm
 	if err != nil {
 		return nil, err
 	}
-	return nil, a.d.Core.ConfirmPayment(r.Context(), ad.Admin.TgID, id)
+	return nil, a.d.Core.ConfirmPayment(r.Context(), ad.Actor, id)
 }
 
 func (a *adminAPI) paymentRefund(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
@@ -66,5 +66,5 @@ func (a *adminAPI) paymentRefund(_ http.ResponseWriter, r *http.Request, ad admi
 	if err != nil {
 		return nil, err
 	}
-	return nil, a.d.Core.RefundStars(r.Context(), ad.Admin.TgID, id)
+	return nil, a.d.Core.RefundStars(r.Context(), ad.Actor, id)
 }

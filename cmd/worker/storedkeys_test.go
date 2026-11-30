@@ -92,7 +92,7 @@ func TestStoredKeysHiddenFromAdmin(t *testing.T) {
 	const owner = 1
 	c := core.New(core.Deps{Store: store.NewCoreStore(db), Config: cfg, OwnerID: owner})
 	ctx := context.Background()
-	list, err := c.SettingList(ctx, owner)
+	list, err := c.SettingList(ctx, c.ConsoleActor())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,13 +102,13 @@ func TestStoredKeysHiddenFromAdmin(t *testing.T) {
 				t.Fatalf("служебный ключ %s в списке настроек админки", key)
 			}
 		}
-		if _, err := c.SetSetting(ctx, owner, key, "x"); err == nil {
+		if _, err := c.SetSetting(ctx, c.ConsoleActor(), key, "x"); err == nil {
 			t.Fatalf("админка меняет %s", key)
 		}
-		if _, err := c.ResetSetting(ctx, owner, key); err == nil {
+		if _, err := c.ResetSetting(ctx, c.ConsoleActor(), key); err == nil {
 			t.Fatalf("админка сбрасывает %s", key)
 		}
-		if _, err := c.RequestSecret(ctx, owner, key, "x"); err == nil {
+		if _, err := c.RequestSecret(ctx, c.ConsoleActor(), key, "x"); err == nil {
 			t.Fatalf("%s меняется через «Да»", key)
 		}
 	}

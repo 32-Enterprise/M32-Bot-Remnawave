@@ -58,7 +58,7 @@ func TestBlockedMarksUnreachable(t *testing.T) {
 
 func TestBindGroup(t *testing.T) {
 	e := newEnv(t)
-	code, _ := e.c.NewChatCode(context.Background(), owner)
+	code, _ := e.c.NewChatCode(context.Background(), e.c.ConsoleActor())
 	e.group(t, chat, owner, false, "/bind "+code, nil)
 	if got := render(e.api.take()); !strings.Contains(got, "Включите в группе темы") {
 		t.Fatalf("группа без тем: %s", got)

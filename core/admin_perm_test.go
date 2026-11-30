@@ -14,7 +14,7 @@ import (
 func helperWith(t *testing.T, e *env, tg int64, perms ...core.Perm) {
 	t.Helper()
 	ctx := context.Background()
-	id, err := e.c.RequestAddHelper(ctx, owner, tg, perms, "helper password 1")
+	id, err := e.c.RequestAddHelper(ctx, core.AsActor(owner), tg, perms, "helper password 1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestRequire(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			before := len(e.st.Audit())
-			a, err := e.c.Require(ctx, c.tg, c.perm, "test")
+			a, err := e.c.Require(ctx, core.AsActor(c.tg), c.perm, "test")
 			if !errors.Is(err, c.want) || (c.want == nil && a.TgID != c.tg) {
 				t.Fatalf("ошибка %v, ждали %v", err, c.want)
 			}
@@ -79,7 +79,7 @@ func TestDeniedAlertOncePerHour(t *testing.T) {
 		return n
 	}
 	for range 5 {
-		if _, err := e.c.Require(ctx, 50, core.PermTariffs, "tariff.save"); !errors.Is(err, core.ErrForbidden) {
+		if _, err := e.c.Require(ctx, core.AsActor(50), core.PermTariffs, "tariff.save"); !errors.Is(err, core.ErrForbidden) {
 			t.Fatal(err)
 		}
 	}
@@ -92,14 +92,14 @@ func TestDeniedAlertOncePerHour(t *testing.T) {
 	if denied != 5 || alerts() != 1 {
 		t.Fatalf("записей %d, задач тревоги %d", denied, alerts())
 	}
-	if _, err := e.c.Require(ctx, 50, core.PermPromo, "promo.save"); err == nil {
+	if _, err := e.c.Require(ctx, core.AsActor(50), core.PermPromo, "promo.save"); err == nil {
 		t.Fatal()
 	}
 	if alerts() != 2 {
 		t.Errorf("другое действие должно дать свою тревогу: %d", alerts())
 	}
 	e.clock.Add(time.Hour)
-	_, _ = e.c.Require(ctx, 50, core.PermTariffs, "tariff.save")
+	_, _ = e.c.Require(ctx, core.AsActor(50), core.PermTariffs, "tariff.save")
 	if alerts() != 3 {
 		t.Errorf("через час тревога снова: %d", alerts())
 	}
@@ -138,14 +138,14 @@ func TestAdminRequestIsReadOnly(t *testing.T) {
 	}
 	st.n = 0
 	for range 5 {
-		a, _, err := c.SessionAdmin(ctx, token, info)
+		_, a, _, err := c.SessionAdmin(ctx, token, info)
 		if err != nil || !a.Owner {
 			t.Fatal(err)
 		}
-		if _, err := c.Require(ctx, owner, core.PermStats, "stats.get"); err != nil {
+		if _, err := c.Require(ctx, core.AsActor(owner), core.PermStats, "stats.get"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := c.Stats(ctx, owner, janDay(1), janDay(2)); err != nil {
+		if _, err := c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(2)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -155,14 +155,14 @@ func TestAdminRequestIsReadOnly(t *testing.T) {
 	// Отказ пишется отдельной записью.
 	helperWith(t, e, 50, core.PermUsers)
 	st.n = 0
-	_, _ = c.Require(ctx, 50, core.PermTariffs, "tariff.save")
+	_, _ = c.Require(ctx, core.AsActor(50), core.PermTariffs, "tariff.save")
 	if st.n != 1 {
 		t.Errorf("отказ должен писаться одной записью: %d", st.n)
 	}
 	// Сессия, которую не видели больше минуты, обновляется записью.
 	e.clock.Add(2 * time.Minute)
 	st.n = 0
-	if _, _, err := c.SessionAdmin(ctx, token, info); err != nil || st.n != 1 {
+	if _, _, _, err := c.SessionAdmin(ctx, token, info); err != nil || st.n != 1 {
 		t.Errorf("обновление времени сессии: %v, записей %d", err, st.n)
 	}
 }

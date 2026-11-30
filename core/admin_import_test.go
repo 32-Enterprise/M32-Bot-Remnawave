@@ -25,10 +25,10 @@ func TestImportButtonHelperDenied(t *testing.T) {
 		return n
 	}
 	before := confirms()
-	if _, err := e.c.RequestImport(ctx, 50); !errors.Is(err, core.ErrOwnerOnly) {
+	if _, err := e.c.RequestImport(ctx, core.AsActor(50)); !errors.Is(err, core.ErrOwnerOnly) {
 		t.Fatalf("помощник: %v", err)
 	}
-	if _, err := e.c.ImportPanel(ctx, 50, false); !errors.Is(err, core.ErrOwnerOnly) {
+	if _, err := e.c.ImportPanel(ctx, core.AsActor(50), false); !errors.Is(err, core.ErrOwnerOnly) {
 		t.Errorf("пробный прогон помощника: %v", err)
 	}
 	if confirms() != before {
@@ -43,7 +43,7 @@ func TestImportButtonAfterYes(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	e.listed("r1", "old_one", 2001, 0)
-	id, err := e.c.RequestImport(ctx, owner)
+	id, err := e.c.RequestImport(ctx, core.AsActor(owner))
 	if err != nil || id == 0 {
 		t.Fatal(id, err)
 	}
@@ -67,7 +67,7 @@ func TestImportButtonRejected(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	e.listed("r1", "old_one", 2001, 0)
-	if _, err := e.c.RequestImport(ctx, owner); err != nil {
+	if _, err := e.c.RequestImport(ctx, core.AsActor(owner)); err != nil {
 		t.Fatal(err)
 	}
 	confirmLast(t, e, false)
@@ -81,18 +81,18 @@ func TestPreviewImportRateLimited(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	e.listed("r1", "old_one", 2001, 0)
-	if _, err := e.c.PreviewImport(ctx, owner); err != nil {
+	if _, err := e.c.PreviewImport(ctx, core.AsActor(owner)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.PreviewImport(ctx, owner); !errors.Is(err, core.ErrTooManyTries) {
+	if _, err := e.c.PreviewImport(ctx, core.AsActor(owner)); !errors.Is(err, core.ErrTooManyTries) {
 		t.Fatalf("второй прогон сразу: %v", err)
 	}
 	e.clock.Add(time.Minute)
-	if _, err := e.c.PreviewImport(ctx, owner); err != nil {
+	if _, err := e.c.PreviewImport(ctx, core.AsActor(owner)); err != nil {
 		t.Errorf("через минуту: %v", err)
 	}
 	helperWith(t, e.env, 50, core.PermUsers)
-	if _, err := e.c.PreviewImport(ctx, 50); !errors.Is(err, core.ErrOwnerOnly) {
+	if _, err := e.c.PreviewImport(ctx, core.AsActor(50)); !errors.Is(err, core.ErrOwnerOnly) {
 		t.Errorf("помощник: %v", err)
 	}
 }

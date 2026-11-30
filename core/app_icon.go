@@ -22,8 +22,8 @@ func (c *Core) AppIcon(ctx context.Context) ([]byte, time.Time, error) {
 
 // SetAppIcon задаёт свою иконку кабинета. Только владелец. Файл должен быть PNG до 64 КБ, квадратный от 192 до
 // 1024 точек: его целиком разбирают здесь, чтобы телефону не ушло то, что не картинка.
-func (c *Core) SetAppIcon(ctx context.Context, actorTg int64, data []byte) error {
-	return c.ownerAction(ctx, actorTg, "app.icon_set", func(tx Tx, now time.Time, res *ownerResult) error {
+func (c *Core) SetAppIcon(ctx context.Context, actor Actor, data []byte) error {
+	return c.ownerAction(ctx, actor, "app.icon_set", func(tx Tx, now time.Time, res *ownerResult) error {
 		// Файл разбирается после проверки права: чужой запрос не тратит разбор картинки.
 		if err := checkIcon(data); err != nil {
 			return err
@@ -34,8 +34,8 @@ func (c *Core) SetAppIcon(ctx context.Context, actorTg int64, data []byte) error
 }
 
 // ResetAppIcon возвращает иконку по умолчанию. Только владелец.
-func (c *Core) ResetAppIcon(ctx context.Context, actorTg int64) error {
-	return c.ownerAction(ctx, actorTg, "app.icon_reset", func(tx Tx, _ time.Time, res *ownerResult) error {
+func (c *Core) ResetAppIcon(ctx context.Context, actor Actor) error {
+	return c.ownerAction(ctx, actor, "app.icon_reset", func(tx Tx, _ time.Time, res *ownerResult) error {
 		res.Target = "app.icon"
 		return tx.DeleteAppIcon()
 	})

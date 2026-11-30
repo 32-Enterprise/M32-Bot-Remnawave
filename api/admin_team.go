@@ -44,7 +44,7 @@ type AdminAuditList struct {
 }
 
 func (a *adminAPI) teamList(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
-	list, err := a.d.Core.Team(r.Context(), ad.Admin.TgID)
+	list, err := a.d.Core.Team(r.Context(), ad.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +72,7 @@ func (a *adminAPI) teamAdd(w http.ResponseWriter, r *http.Request, ad adminCtx) 
 	for _, p := range in.Perms {
 		perms = append(perms, core.Perm(p))
 	}
-	id, err := a.d.Core.RequestAddHelper(r.Context(), ad.Admin.TgID, in.TgID, perms, in.Password)
+	id, err := a.d.Core.RequestAddHelper(r.Context(), ad.Actor, in.TgID, perms, in.Password)
 	return AdminSettingResult{Pending: true, ConfirmID: id}, err
 }
 
@@ -83,12 +83,12 @@ func (a *adminAPI) teamRemove(w http.ResponseWriter, r *http.Request, ad adminCt
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	id, err := a.d.Core.RequestRemoveHelper(r.Context(), ad.Admin.TgID, in.TgID)
+	id, err := a.d.Core.RequestRemoveHelper(r.Context(), ad.Actor, in.TgID)
 	return AdminSettingResult{Pending: true, ConfirmID: id}, err
 }
 
 func (a *adminAPI) sessionsList(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
-	list, err := a.d.Core.Sessions(r.Context(), ad.Admin.TgID)
+	list, err := a.d.Core.Sessions(r.Context(), ad.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +107,7 @@ func (a *adminAPI) sessionClose(w http.ResponseWriter, r *http.Request, ad admin
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	return nil, a.d.Core.CloseSession(r.Context(), ad.Admin.TgID, in.ID)
+	return nil, a.d.Core.CloseSession(r.Context(), ad.Actor, in.ID)
 }
 
 func (a *adminAPI) auditList(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
@@ -131,7 +131,7 @@ func (a *adminAPI) auditList(_ http.ResponseWriter, r *http.Request, ad adminCtx
 	if !f.To.IsZero() && len(q.Get("to")) == 10 {
 		f.To = f.To.AddDate(0, 0, 1)
 	}
-	page, err := a.d.Core.Audit(r.Context(), ad.Admin.TgID, f, cur)
+	page, err := a.d.Core.Audit(r.Context(), ad.Actor, f, cur)
 	if err != nil {
 		return nil, err
 	}

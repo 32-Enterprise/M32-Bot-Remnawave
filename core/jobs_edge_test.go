@@ -44,7 +44,7 @@ func TestBroadcastStopsOnShutdown(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := e.c.BroadcastByID(context.Background(), owner, b.ID)
+	got, err := e.c.BroadcastByID(context.Background(), core.AsActor(owner), b.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -148,7 +148,7 @@ func TestClaimGiftTrialAndHiddenTariff(t *testing.T) {
 	e.topup(t, 1000)
 	code := giftFor(t, e, tr, 30, giftKey)
 	tr.Active = false // владелец скрыл тариф уже после покупки подарка
-	if _, err := e.c.SaveTariff(ctx, owner, tr); err != nil {
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), tr); err != nil {
 		t.Fatal(err)
 	}
 	friend := newEnvUser(t, e, 2002)
@@ -191,7 +191,7 @@ func TestClaimGiftBannedAndMaintenance(t *testing.T) {
 	e.topup(t, 1000)
 	code := giftFor(t, e, tr, 30, giftKey)
 	friend := newEnvUser(t, e, 2002)
-	if err := e.c.Ban(ctx, owner, friend, "тест"); err != nil {
+	if err := e.c.Ban(ctx, core.AsActor(owner), friend, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.ClaimGift(ctx, friend, code); !errors.Is(err, core.ErrBanned) {
@@ -276,7 +276,7 @@ func TestClaimGiftWithoutRealPaymentNoBonus(t *testing.T) {
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
 	buyer, _ := e.c.RegisterRef(ctx, 2002, "petr", "ru", e.user.RefCode)
-	if _, err := e.c.AdminAdjust(ctx, owner, buyer.ID, 20000, "тест"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), buyer.ID, 20000, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	out, err := e.c.BuyGift(ctx, buyer.ID, tr.ID, 30, giftKey)
@@ -322,14 +322,14 @@ func TestGiftShortMarkedOnlyOnAttempt(t *testing.T) {
 		t.Fatal(err)
 	}
 	from := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	st, _ := e.c.Stats(ctx, owner, from, from.AddDate(0, 0, 1))
+	st, _ := e.c.Stats(ctx, core.AsActor(owner), from, from.AddDate(0, 0, 1))
 	if st.Pay.Now.Failed+st.Pay.Now.Pending != 0 {
 		t.Fatalf("после показа цены: %+v", st.Pay.Now)
 	}
 	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey); err != nil {
 		t.Fatal(err)
 	}
-	st, _ = e.c.Stats(ctx, owner, from, from.AddDate(0, 0, 1))
+	st, _ = e.c.Stats(ctx, core.AsActor(owner), from, from.AddDate(0, 0, 1))
 	if st.Pay.Now.Pending != 1 || st.Pay.Now.Failed != 0 {
 		t.Fatalf("после попытки: ждут %d, сорвалось %d", st.Pay.Now.Pending, st.Pay.Now.Failed)
 	}

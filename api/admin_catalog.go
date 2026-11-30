@@ -55,7 +55,7 @@ func tariffDTO(t core.Tariff) AdminTariff {
 }
 
 func (a *adminAPI) tariffsList(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
-	all, err := a.d.Core.AllTariffs(r.Context(), ad.Admin.TgID)
+	all, err := a.d.Core.AllTariffs(r.Context(), ad.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ func (a *adminAPI) tariffsList(_ http.ResponseWriter, r *http.Request, ad adminC
 	for _, t := range all {
 		out.Tariffs = append(out.Tariffs, tariffDTO(t))
 	}
-	squads, err := a.d.Core.PanelSquads(r.Context(), ad.Admin.TgID)
+	squads, err := a.d.Core.PanelSquads(r.Context(), ad.Actor)
 	if errors.Is(err, core.ErrPanelDown) {
 		out.SquadsOK = false
 	} else if err != nil {
@@ -94,7 +94,7 @@ func (a *adminAPI) tariffSave(w http.ResponseWriter, r *http.Request, ad adminCt
 	for _, p := range in.Periods {
 		t.Periods = append(t.Periods, core.Period{Days: p.Days, Price: p.Price})
 	}
-	saved, err := a.d.Core.SaveTariffAs(r.Context(), ad.Admin.TgID, t)
+	saved, err := a.d.Core.SaveTariffAs(r.Context(), ad.Actor, t)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +141,7 @@ func (a *adminAPI) promosList(_ http.ResponseWriter, r *http.Request, ad adminCt
 	if err != nil {
 		return nil, err
 	}
-	page, err := a.d.Core.Promos(r.Context(), ad.Admin.TgID, cur)
+	page, err := a.d.Core.Promos(r.Context(), ad.Actor, cur)
 	if err != nil {
 		return nil, err
 	}
@@ -179,13 +179,13 @@ func (a *adminAPI) promoSave(w http.ResponseWriter, r *http.Request, ad adminCtx
 		}
 		p.ID = id
 	}
-	saved, err := a.d.Core.SavePromo(r.Context(), ad.Admin.TgID, p)
+	saved, err := a.d.Core.SavePromo(r.Context(), ad.Actor, p)
 	if err != nil {
 		return nil, err
 	}
 	// После правки число активаций берётся из базы: SavePromo его не знает.
 	if p.ID != 0 {
-		page, err := a.d.Core.Promos(r.Context(), ad.Admin.TgID, p.ID+1)
+		page, err := a.d.Core.Promos(r.Context(), ad.Actor, p.ID+1)
 		if err == nil && len(page.Items) > 0 && page.Items[0].ID == p.ID {
 			saved.Uses = page.Items[0].Uses
 		}
@@ -204,7 +204,7 @@ func (a *adminAPI) promoActive(w http.ResponseWriter, r *http.Request, ad adminC
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	p, err := a.d.Core.SetPromoActive(r.Context(), ad.Admin.TgID, id, in.Active)
+	p, err := a.d.Core.SetPromoActive(r.Context(), ad.Actor, id, in.Active)
 	if err != nil {
 		return nil, err
 	}

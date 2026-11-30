@@ -52,11 +52,11 @@ func (c *Core) LinkSupport(ctx context.Context, chatID, chatMsgID, userID int64)
 	return c.tx(ctx, func(tx Tx) error { return tx.AddSupportMsg(chatID, chatMsgID, userID, c.clock.Now()) })
 }
 
-// SupportUser отдаёт абонента, которому уходит реплай админа actorTg на сообщение в группе. Нужно право support.
+// SupportUser отдаёт абонента, которому уходит реплай админа actor на сообщение в группе. Нужно право support.
 // Реплай на сообщение абонента без права: ErrForbidden, отказ пишется в журнал и уходит владельцу тревогой.
 // Реплай на сообщение без связи (событие, разговор админов) это не ответ абоненту: без права ErrForbidden
 // без журнала, с правом ErrNotFound. Связь старше 30 дней: ErrNotFound.
-func (c *Core) SupportUser(ctx context.Context, actorTg, chatID, chatMsgID int64) (int64, error) {
+func (c *Core) SupportUser(ctx context.Context, actor Actor, chatID, chatMsgID int64) (int64, error) {
 	var uid int64
 	var at time.Time
 	err := c.store.Tx(ctx, func(tx Tx) error {
@@ -64,13 +64,13 @@ func (c *Core) SupportUser(ctx context.Context, actorTg, chatID, chatMsgID int64
 		uid, at, err = tx.SupportMsg(chatID, chatMsgID)
 		return err
 	})
-	if errors.Is(err, ErrNotFound) && !c.IsAdmin(ctx, actorTg, PermSupport) {
+	if errors.Is(err, ErrNotFound) && !c.allows(ctx, actor, PermSupport) {
 		return 0, ErrForbidden
 	}
 	if err != nil {
 		return 0, err
 	}
-	if _, err := c.readAs(ctx, actorTg, PermSupport, "support.reply"); err != nil {
+	if _, err := c.readAs(ctx, actor, PermSupport, "support.reply"); err != nil {
 		return 0, err
 	}
 	if c.clock.Now().Sub(at) > supportKeep {

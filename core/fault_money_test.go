@@ -42,7 +42,7 @@ func TestFaultMoneyBuy(t *testing.T) {
 		{name: "ручная правка", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newEnv(t)
 			return e.st, func() error {
-				_, _, err := e.c.AdminAdjustOnce(ctxBg, owner, e.user.ID, 500, "тест", "adj-key-000000000001")
+				_, _, err := e.c.AdminAdjustOnce(ctxBg, core.AsActor(owner), e.user.ID, 500, "тест", "adj-key-000000000001")
 				return err
 			}
 		}},
@@ -50,7 +50,7 @@ func TestFaultMoneyBuy(t *testing.T) {
 			e := newEnv(t)
 			e.bought(t)
 			return e.st, func() error {
-				_, _, err := e.c.GrantDaysOnce(ctxBg, owner, e.user.ID, 7, "grant-key-0000000001")
+				_, _, err := e.c.GrantDaysOnce(ctxBg, core.AsActor(owner), e.user.ID, 7, "grant-key-0000000001")
 				return err
 			}
 		}},
@@ -81,7 +81,7 @@ func TestFaultMoneyCredit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			return e.st, func() error { return e.c.ConfirmManual(ctxBg, owner, p.ID) }
+			return e.st, func() error { return e.c.ConfirmManual(ctxBg, core.AsActor(owner), p.ID) }
 		}},
 		{name: "создание платежа", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newPayEnv(t)
@@ -99,7 +99,7 @@ func TestFaultMoneyCredit(t *testing.T) {
 			if _, err := e.c.Buy(ctxBg, e.user.ID, e.tariff.ID, 30); err != nil {
 				t.Fatal(err)
 			}
-			return e.st, func() error { return e.c.RefundStars(ctxBg, owner, p.ID) }
+			return e.st, func() error { return e.c.RefundStars(ctxBg, core.AsActor(owner), p.ID) }
 		}},
 		{name: "звёзды: автоплатёж звёздами", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newStarsEnv(t)

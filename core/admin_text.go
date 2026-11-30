@@ -70,8 +70,8 @@ type textPayload struct {
 }
 
 // SetText меняет текст бота для языка, как ChangeText, но правку, которая ждёт «Да», отдаёт ошибкой ErrConfirmPending.
-func (c *Core) SetText(ctx context.Context, actorTg int64, key, lang, value string) error {
-	res, err := c.ChangeText(ctx, actorTg, key, lang, value)
+func (c *Core) SetText(ctx context.Context, actor Actor, key, lang, value string) error {
+	res, err := c.ChangeText(ctx, actor, key, lang, value)
 	if err == nil && res.Pending {
 		err = ErrConfirmPending
 	}
@@ -80,11 +80,11 @@ func (c *Core) SetText(ctx context.Context, actorTg int64, key, lang, value stri
 
 // ChangeText меняет текст бота для языка. Только владелец. Неизвестная подстановка, подпись кнопки длиннее 64 знаков
 // и сообщение длиннее 4096 не сохраняются. Любая правка применяется после «Да» владельца в Telegram.
-func (c *Core) ChangeText(ctx context.Context, actorTg int64, key, lang, value string) (TextResult, error) {
+func (c *Core) ChangeText(ctx context.Context, actor Actor, key, lang, value string) (TextResult, error) {
 	if c.texts == nil {
 		return TextResult{}, ErrInternal
 	}
-	if _, err := c.readAs(ctx, actorTg, PermOwner, "text.set"); err != nil {
+	if _, err := c.readAs(ctx, actor, PermOwner, "text.set"); err != nil {
 		return TextResult{}, err
 	}
 	if ProtectedText(key) {
@@ -93,7 +93,7 @@ func (c *Core) ChangeText(ctx context.Context, actorTg int64, key, lang, value s
 	if err := c.checkText(key, lang, value); err != nil {
 		return TextResult{}, err
 	}
-	id, err := c.requestAction(ctx, actorTg, "text_set", textPayload{Key: key, Lang: lang, Value: value})
+	id, err := c.requestAction(ctx, actor, "text_set", textPayload{Key: key, Lang: lang, Value: value})
 	return TextResult{Pending: err == nil, ConfirmID: id}, err
 }
 
@@ -116,14 +116,14 @@ func (c *Core) onTextApproved(ctx context.Context, payload []byte) error {
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return err
 	}
-	return c.setText(ctx, c.owner, p.Key, p.Lang, p.Value)
+	return c.setText(ctx, c.ownerActor(), p.Key, p.Lang, p.Value)
 }
 
-func (c *Core) setText(ctx context.Context, actorTg int64, key, lang, value string) error {
+func (c *Core) setText(ctx context.Context, actor Actor, key, lang, value string) error {
 	if utf8.RuneCountInString(value) > textLimit(key) {
 		return ErrTooLong
 	}
-	return c.ownerAction(ctx, actorTg, "text.set", func(tx Tx, now time.Time, res *ownerResult) error {
+	return c.ownerAction(ctx, actor, "text.set", func(tx Tx, now time.Time, res *ownerResult) error {
 		if sentAsHTML(key) && strings.TrimSpace(value) != "" {
 			if err := CheckMarkup(value); err != nil {
 				return err
@@ -142,11 +142,11 @@ func (c *Core) setText(ctx context.Context, actorTg int64, key, lang, value stri
 }
 
 // ResetText возвращает текст к умолчанию из кода. Только владелец.
-func (c *Core) ResetText(ctx context.Context, actorTg int64, key, lang string) error {
+func (c *Core) ResetText(ctx context.Context, actor Actor, key, lang string) error {
 	if c.texts == nil {
 		return ErrInternal
 	}
-	return c.ownerAction(ctx, actorTg, "text.reset", func(tx Tx, _ time.Time, res *ownerResult) error {
+	return c.ownerAction(ctx, actor, "text.reset", func(tx Tx, _ time.Time, res *ownerResult) error {
 		if err := c.texts.CheckKey(key); err != nil {
 			return textErr(err)
 		}
@@ -169,11 +169,11 @@ type TextInfo struct {
 }
 
 // TextList отдаёт все тексты для редактора. Только владелец.
-func (c *Core) TextList(ctx context.Context, actorTg int64) ([]TextInfo, error) {
+func (c *Core) TextList(ctx context.Context, actor Actor) ([]TextInfo, error) {
 	if c.texts == nil {
 		return nil, ErrInternal
 	}
-	if _, err := c.readAs(ctx, actorTg, PermOwner, "text.list"); err != nil {
+	if _, err := c.readAs(ctx, actor, PermOwner, "text.list"); err != nil {
 		return nil, err
 	}
 	var out []TextInfo

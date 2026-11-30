@@ -60,7 +60,7 @@ func TestAdminCampaignReportGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.ConfirmPayment(contextBG, adminOwner, p.ID); err != nil {
+	if err := e.c.ConfirmPayment(contextBG, e.c.ConsoleActor(), p.ID); err != nil {
 		t.Fatal(err)
 	}
 	rec = e.get(e.owner, fmt.Sprintf("/api/admin/campaigns/%d/report?from=2026-01-01&to=2026-01-07", camp.ID))

@@ -41,7 +41,7 @@ func TestAppIcon(t *testing.T) {
 		t.Fatalf("иконки нет, а ответ %v", err)
 	}
 	good := pngOf(t, 512, 512, false)
-	if err := e.c.SetAppIcon(ctx, owner, good); err != nil {
+	if err := e.c.SetAppIcon(ctx, core.AsActor(owner), good); err != nil {
 		t.Fatal(err)
 	}
 	got, at, err := e.c.AppIcon(ctx)
@@ -51,7 +51,7 @@ func TestAppIcon(t *testing.T) {
 	if log := e.st.Audit(); log[len(log)-1].Action != "app.icon_set" {
 		t.Fatalf("журнал: %+v", log[len(log)-1])
 	}
-	if err := e.c.ResetAppIcon(ctx, owner); err != nil {
+	if err := e.c.ResetAppIcon(ctx, core.AsActor(owner)); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := e.c.AppIcon(ctx); !errors.Is(err, core.ErrNotFound) {
@@ -77,17 +77,17 @@ func TestAppIconChecks(t *testing.T) {
 		"1024 на 1024 подходит": {pngOf(t, 1024, 1024, false), nil},
 	} {
 		t.Run(name, func(t *testing.T) {
-			err := e.c.SetAppIcon(ctx, owner, c.data)
+			err := e.c.SetAppIcon(ctx, core.AsActor(owner), c.data)
 			if c.want == nil && err != nil || c.want != nil && !errors.Is(err, c.want) {
 				t.Fatalf("ждали %v, получили %v", c.want, err)
 			}
 		})
 	}
 	// Только владелец: помощник и чужой ничего не меняют.
-	if err := e.c.SetAppIcon(ctx, 777, pngOf(t, 512, 512, false)); err == nil {
+	if err := e.c.SetAppIcon(ctx, core.AsActor(777), pngOf(t, 512, 512, false)); err == nil {
 		t.Fatal("чужой поменял иконку")
 	}
-	if err := e.c.ResetAppIcon(ctx, 777); err == nil {
+	if err := e.c.ResetAppIcon(ctx, core.AsActor(777)); err == nil {
 		t.Fatal("чужой сбросил иконку")
 	}
 }

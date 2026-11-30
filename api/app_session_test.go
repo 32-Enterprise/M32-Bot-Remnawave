@@ -73,7 +73,7 @@ func TestSessionTgBannedAndUnknownField(t *testing.T) {
 	e := newAppEnv(t)
 	e.login(77)
 	u, _ := e.c.UserByTg(t.Context(), 77)
-	if err := e.c.Ban(t.Context(), testOwner, u.ID, ""); err != nil {
+	if err := e.c.Ban(t.Context(), e.c.ConsoleActor(), u.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if rec := e.req("POST", "/api/app/session/tg", tgBody(initData(77, "ru", e.clock.Now()))); rec.Code != 403 {

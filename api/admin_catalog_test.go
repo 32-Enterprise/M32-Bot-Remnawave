@@ -36,7 +36,7 @@ func TestAdminTariffNewPriceAndHide(t *testing.T) {
 	ctx := contextBG
 	e := newAdminEnv(t)
 	u := e.subscriber(2001, "ivan") // купил «Месяц» за 200 ₽
-	tr, _ := e.c.AllTariffs(ctx, adminOwner)
+	tr, _ := e.c.AllTariffs(ctx, e.c.ConsoleActor())
 	id := tr[0].ID
 	path := fmt.Sprintf("/api/admin/tariffs/%d", id)
 	rec := e.post(e.owner, path, strings.Replace(tariffBody, `"price":20000`, `"price":25000`, 1))

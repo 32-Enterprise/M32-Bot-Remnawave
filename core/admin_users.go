@@ -15,9 +15,9 @@ const maxQuery = 64
 // FindUsers ищет абонентов для админки. Нужно право users. Текст: число это Telegram ID (и код рефералки),
 // `@имя` это начало имени без учёта регистра, остальное это точный код рефералки. Знаки `%` и `_` в имени
 // ищутся как есть. Страницы по PageSize, cursor это Next прошлой страницы.
-func (c *Core) FindUsers(ctx context.Context, actorTg int64, text, filter string, cursor int64) (Page[UserRow], error) {
+func (c *Core) FindUsers(ctx context.Context, actor Actor, text, filter string, cursor int64) (Page[UserRow], error) {
 	var page Page[UserRow]
-	if _, err := c.readAs(ctx, actorTg, PermUsers, "user.find"); err != nil {
+	if _, err := c.readAs(ctx, actor, PermUsers, "user.find"); err != nil {
 		return page, err
 	}
 	text = strings.TrimSpace(text)
@@ -82,9 +82,9 @@ type UserCard struct {
 
 // UserCard собирает карточку абонента. Нужно право users. Устройства берутся у панели при открытии,
 // сбой панели не роняет карточку.
-func (c *Core) UserCard(ctx context.Context, actorTg, userID int64) (UserCard, error) {
+func (c *Core) UserCard(ctx context.Context, actor Actor, userID int64) (UserCard, error) {
 	var card UserCard
-	if _, err := c.readAs(ctx, actorTg, PermUsers, "user.card"); err != nil {
+	if _, err := c.readAs(ctx, actor, PermUsers, "user.card"); err != nil {
 		return card, err
 	}
 	u, err := c.store.User(ctx, userID)
@@ -166,7 +166,7 @@ const maxMessage = 4096
 
 // SendToUser отправляет абоненту сообщение от бота через очередь. Нужно право support. Текст админа
 // показывается как есть: экранирует его бот при подстановке. Абонент, заблокировавший бота, даёт ErrUnreachable.
-func (c *Core) SendToUser(ctx context.Context, actorTg, userID int64, text string) error {
+func (c *Core) SendToUser(ctx context.Context, actor Actor, userID int64, text string) error {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return ErrInvalid
@@ -174,7 +174,7 @@ func (c *Core) SendToUser(ctx context.Context, actorTg, userID int64, text strin
 	if len([]rune(text)) > maxMessage {
 		return ErrTooLong
 	}
-	return c.asAdmin(ctx, actorTg, PermSupport, "user.message", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
+	return c.asAdmin(ctx, actor, PermSupport, "user.message", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
 		u, err := tx.User(userID)
 		if err != nil {
 			return "", nil, err
@@ -193,21 +193,21 @@ func (c *Core) SendToUser(ctx context.Context, actorTg, userID int64, text strin
 
 // AdminResetDevices отвязывает все устройства абонента от имени админа. Нужно право grant.
 // Работает и во время техработ: админ как раз помогает абоненту.
-func (c *Core) AdminResetDevices(ctx context.Context, actorTg, userID int64) error {
-	return c.adminPanelOp(ctx, actorTg, userID, "devices.reset", PanelOpTask{Op: opResetDevices})
+func (c *Core) AdminResetDevices(ctx context.Context, actor Actor, userID int64) error {
+	return c.adminPanelOp(ctx, actor, userID, "devices.reset", PanelOpTask{Op: opResetDevices})
 }
 
 // AdminRevokeLink перевыпускает ссылку подписки абонента от имени админа. Нужно право grant.
 // Новая ссылка сохраняется в базе, старая перестаёт работать.
-func (c *Core) AdminRevokeLink(ctx context.Context, actorTg, userID int64) error {
-	return c.adminPanelOp(ctx, actorTg, userID, "link.revoke", PanelOpTask{Op: opRevokeLink})
+func (c *Core) AdminRevokeLink(ctx context.Context, actor Actor, userID int64) error {
+	return c.adminPanelOp(ctx, actor, userID, "link.revoke", PanelOpTask{Op: opRevokeLink})
 }
 
 // adminPanelOp делает действие админа в панели через очередь. Запись «запрошено» в журнал и задача идут одной
 // транзакцией с проверкой права, потом сценарий сразу выполняет задачу и пишет в журнал итог. Если панель
 // не ответила, в журнале остаётся запрос, а итога нет.
-func (c *Core) adminPanelOp(ctx context.Context, actorTg, userID int64, action string, t PanelOpTask) error {
-	if _, err := c.readAs(ctx, actorTg, PermGrant, action); err != nil {
+func (c *Core) adminPanelOp(ctx context.Context, actor Actor, userID int64, action string, t PanelOpTask) error {
+	if _, err := c.readAs(ctx, actor, PermGrant, action); err != nil {
 		return err
 	}
 	sub, err := c.panelSub(ctx, userID)
@@ -219,7 +219,7 @@ func (c *Core) adminPanelOp(ctx context.Context, actorTg, userID int64, action s
 	}
 	t.SubID = sub.ID
 	var id int64
-	if err := c.asAdmin(ctx, actorTg, PermGrant, action+".request", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
+	if err := c.asAdmin(ctx, actor, PermGrant, action+".request", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
 		var err error
 		id, err = queuePanelOp(tx, t, now)
 		return userTarget(userID), nil, err
@@ -229,7 +229,7 @@ func (c *Core) adminPanelOp(ctx context.Context, actorTg, userID int64, action s
 	if err := c.runQueuedOp(ctx, id, t); err != nil {
 		return err
 	}
-	return c.asAdmin(ctx, actorTg, PermGrant, action, func(Tx, Admin, time.Time) (string, map[string]string, error) {
+	return c.asAdmin(ctx, actor, PermGrant, action, func(Tx, Admin, time.Time) (string, map[string]string, error) {
 		return userTarget(userID), nil, nil
 	})
 }

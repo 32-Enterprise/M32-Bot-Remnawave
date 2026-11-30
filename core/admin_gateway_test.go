@@ -26,20 +26,20 @@ func TestEnableGatewayWithoutKeys(t *testing.T) {
 	if e.cfg.String("manual.details") != "" {
 		t.Fatal("реквизиты не пусты")
 	}
-	if _, err := c.SetSetting(ctx, owner, "manual.enabled", "true"); !errors.Is(err, core.ErrNoKeys) {
+	if _, err := c.SetSetting(ctx, core.AsActor(owner), "manual.enabled", "true"); !errors.Is(err, core.ErrNoKeys) {
 		t.Fatalf("касса без ключей включилась: %v", err)
 	}
 	if e.cfg.Bool("manual.enabled") {
 		t.Fatal("настройка сохранилась")
 	}
 	// Выключить и сбросить можно всегда, включить после заполнения ключей можно.
-	if _, err := c.SetSetting(ctx, owner, "manual.enabled", "false"); err != nil {
+	if _, err := c.SetSetting(ctx, core.AsActor(owner), "manual.enabled", "false"); err != nil {
 		t.Errorf("выключение: %v", err)
 	}
 	if err := e.cfg.Set("manual.details", "Карта 0000"); err != nil {
 		t.Fatal(err)
 	}
-	res, err := c.SetSetting(ctx, owner, "manual.enabled", "true")
+	res, err := c.SetSetting(ctx, core.AsActor(owner), "manual.enabled", "true")
 	if err != nil || !res.Pending || e.cfg.Bool("manual.enabled") {
 		t.Fatalf("включение после ключей ждёт «Да»: %+v %v", res, err)
 	}
@@ -67,10 +67,10 @@ func TestGatewayStates(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.clock.Add(time.Hour)
-	if err := c.ConfirmManual(ctx, owner, p1.ID); err != nil {
+	if err := c.ConfirmManual(ctx, core.AsActor(owner), p1.ID); err != nil {
 		t.Fatal(err)
 	}
-	got, err := c.GatewayStates(ctx, owner)
+	got, err := c.GatewayStates(ctx, core.AsActor(owner))
 	if err != nil || len(got) != 2 {
 		t.Fatalf("%+v %v", got, err)
 	}
@@ -85,7 +85,7 @@ func TestGatewayStates(t *testing.T) {
 		t.Errorf("stars: %+v", got[0])
 	}
 	helperWith(t, e.env, 50, core.PermStats)
-	if _, err := c.GatewayStates(ctx, 50); !errors.Is(err, core.ErrOwnerOnly) {
+	if _, err := c.GatewayStates(ctx, core.AsActor(50)); !errors.Is(err, core.ErrOwnerOnly) {
 		t.Errorf("помощник: %v", err)
 	}
 }

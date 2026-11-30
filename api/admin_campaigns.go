@@ -50,7 +50,7 @@ func (a *adminAPI) campaignDTO(c core.Campaign) AdminCampaign {
 }
 
 func (a *adminAPI) campaignsList(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
-	list, err := a.d.Core.Campaigns(r.Context(), ad.Admin.TgID)
+	list, err := a.d.Core.Campaigns(r.Context(), ad.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +80,7 @@ func (a *adminAPI) campaignSave(w http.ResponseWriter, r *http.Request, ad admin
 		}
 		c.ID = id
 	}
-	saved, err := a.d.Core.SaveCampaign(r.Context(), ad.Admin.TgID, c)
+	saved, err := a.d.Core.SaveCampaign(r.Context(), ad.Actor, c)
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +111,7 @@ func (a *adminAPI) campaignReport(_ http.ResponseWriter, r *http.Request, ad adm
 			return nil, core.ErrInvalid
 		}
 	}
-	rep, err := a.d.Core.CampaignReport(r.Context(), ad.Admin.TgID, id, from, to.AddDate(0, 0, 1)) // «по» включает весь день
+	rep, err := a.d.Core.CampaignReport(r.Context(), ad.Actor, id, from, to.AddDate(0, 0, 1)) // «по» включает весь день
 	if err != nil {
 		return nil, err
 	}

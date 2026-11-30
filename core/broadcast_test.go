@@ -28,7 +28,7 @@ func newBcEnv(t *testing.T) *bcEnv {
 
 func (e *bcEnv) draft(t *testing.T, segment string) core.Broadcast {
 	t.Helper()
-	b, err := e.c.CreateBroadcast(context.Background(), owner, core.Broadcast{Segment: segment, Text: "<b>Привет</b>"})
+	b, err := e.c.CreateBroadcast(context.Background(), core.AsActor(owner), core.Broadcast{Segment: segment, Text: "<b>Привет</b>"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestCreateBroadcastChecks(t *testing.T) {
 	ctx := context.Background()
 	e := newBcEnv(t)
 	good := core.Broadcast{Segment: core.SegAll, Text: "Привет", ButtonText: "Открыть", ButtonURL: "https://example.com"}
-	b, err := e.c.CreateBroadcast(ctx, owner, good)
+	b, err := e.c.CreateBroadcast(ctx, core.AsActor(owner), good)
 	if err != nil || b.ID == 0 || b.Status != core.BcDraft {
 		t.Fatalf("%+v %v", b, err)
 	}
@@ -62,16 +62,16 @@ func TestCreateBroadcastChecks(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			bad := good
 			c.mod(&bad)
-			if _, err := e.c.CreateBroadcast(ctx, owner, bad); !errors.Is(err, c.want) {
+			if _, err := e.c.CreateBroadcast(ctx, core.AsActor(owner), bad); !errors.Is(err, c.want) {
 				t.Fatalf("ждали %v, получили %v", c.want, err)
 			}
 		})
 	}
-	if page, _ := e.c.Broadcasts(ctx, owner, 0); len(page.Items) != 1 {
+	if page, _ := e.c.Broadcasts(ctx, core.AsActor(owner), 0); len(page.Items) != 1 {
 		t.Errorf("отклонённые рассылки сохранились: %d", len(page.Items))
 	}
 	helperWith(t, e.env, 50, core.PermUsers)
-	if _, err := e.c.CreateBroadcast(ctx, 50, good); !errors.Is(err, core.ErrForbidden) {
+	if _, err := e.c.CreateBroadcast(ctx, core.AsActor(50), good); !errors.Is(err, core.ErrForbidden) {
 		t.Errorf("помощник без права: %v", err)
 	}
 }
@@ -91,19 +91,19 @@ func TestSegmentCount(t *testing.T) {
 	}
 	banned, gone, plain := mk(2001), mk(2002), mk(2003)
 	_ = plain
-	if err := e.c.Ban(ctx, owner, banned.ID, "спам"); err != nil {
+	if err := e.c.Ban(ctx, core.AsActor(owner), banned.ID, "спам"); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.c.MarkUnreachable(ctx, gone.ID); err != nil {
 		t.Fatal(err)
 	}
 	for seg, want := range map[string]int{core.SegAll: 2, core.SegActive: 1, core.SegNone: 1, core.SegTrial: 0, core.SegExpired30: 0} {
-		got, err := e.c.CountSegment(ctx, owner, seg)
+		got, err := e.c.CountSegment(ctx, core.AsActor(owner), seg)
 		if err != nil || got != want {
 			t.Errorf("сегмент %s: %d, ждали %d (%v)", seg, got, want, err)
 		}
 	}
-	if _, err := e.c.CountSegment(ctx, owner, "чужие"); !errors.Is(err, core.ErrInvalid) {
+	if _, err := e.c.CountSegment(ctx, core.AsActor(owner), "чужие"); !errors.Is(err, core.ErrInvalid) {
 		t.Errorf("неизвестный сегмент: %v", err)
 	}
 }
@@ -117,19 +117,19 @@ func TestTestBroadcastOnlyToSelf(t *testing.T) {
 		}
 	}
 	b := e.draft(t, core.SegAll)
-	if err := e.c.TestBroadcast(ctx, owner, b.ID); err != nil {
+	if err := e.c.TestBroadcast(ctx, core.AsActor(owner), b.ID); err != nil {
 		t.Fatal(err)
 	}
 	got := e.sender.Messages()
 	if len(got) != 1 || got[0].TgID != owner || got[0].Text != "<b>Привет</b>" {
 		t.Fatalf("ушло: %+v", got)
 	}
-	after, _ := e.c.BroadcastByID(ctx, owner, b.ID)
+	after, _ := e.c.BroadcastByID(ctx, core.AsActor(owner), b.ID)
 	if after.Status != core.BcDraft || after.Sent != 0 || after.Total != 0 {
 		t.Errorf("тест изменил рассылку: %+v", after)
 	}
 	e.sender.Gone = map[int64]bool{owner: true}
-	if err := e.c.TestBroadcast(ctx, owner, b.ID); !errors.Is(err, core.ErrUnreachable) {
+	if err := e.c.TestBroadcast(ctx, core.AsActor(owner), b.ID); !errors.Is(err, core.ErrUnreachable) {
 		t.Errorf("админ не писал боту: %v", err)
 	}
 }
@@ -148,7 +148,7 @@ func TestOneBroadcastAtATime(t *testing.T) {
 	if _, err := e.start(owner, b.ID); !errors.Is(err, core.ErrBroadcastBusy) {
 		t.Fatalf("вторая рассылка: %v", err)
 	}
-	if err := e.c.CancelBroadcast(ctx, owner, a.ID); err != nil {
+	if err := e.c.CancelBroadcast(ctx, core.AsActor(owner), a.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.start(owner, b.ID); err != nil {
@@ -170,11 +170,11 @@ func TestBroadcastStartNeedsYes(t *testing.T) {
 	}
 	helperWith(t, e.env, 50, core.PermBroadcast)
 	b := e.draft(t, core.SegAll)
-	cid, err := e.c.StartBroadcast(ctx, 50, b.ID)
+	cid, err := e.c.StartBroadcast(ctx, core.AsActor(50), b.ID)
 	if err != nil || cid == 0 {
 		t.Fatalf("помощник просит запуск: %v", err)
 	}
-	if st, _ := e.c.BroadcastByID(ctx, owner, b.ID); st.Status != core.BcDraft {
+	if st, _ := e.c.BroadcastByID(ctx, core.AsActor(owner), b.ID); st.Status != core.BcDraft {
 		t.Fatalf("рассылка пошла без «Да»: %+v", st)
 	}
 	for range 3 {
@@ -186,15 +186,15 @@ func TestBroadcastStartNeedsYes(t *testing.T) {
 	if err := e.c.AnswerConfirm(ctx, cid, owner, false); err != nil {
 		t.Fatal(err)
 	}
-	if st, _ := e.c.BroadcastByID(ctx, owner, b.ID); st.Status != core.BcDraft {
+	if st, _ := e.c.BroadcastByID(ctx, core.AsActor(owner), b.ID); st.Status != core.BcDraft {
 		t.Fatalf("после «Нет» рассылка пошла: %+v", st)
 	}
 	// Владелец просит сам: тоже нужен «Да».
-	cid, err = e.c.StartBroadcast(ctx, owner, b.ID)
+	cid, err = e.c.StartBroadcast(ctx, core.AsActor(owner), b.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st, _ := e.c.BroadcastByID(ctx, owner, b.ID); st.Status != core.BcDraft {
+	if st, _ := e.c.BroadcastByID(ctx, core.AsActor(owner), b.ID); st.Status != core.BcDraft {
 		t.Fatalf("владелец без «Да»: %+v", st)
 	}
 	if err := e.c.AnswerConfirm(ctx, cid, owner, true); err != nil {

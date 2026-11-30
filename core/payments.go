@@ -429,8 +429,8 @@ func (c *Core) CheckPayment(ctx context.Context, userID int64, gateway string, p
 // ConfirmManual подтверждает ручной платёж от имени админа: деньги пришли на реквизиты.
 // Работает только для ручной кассы, платежи настоящих касс зачисляет сама касса.
 // Право проверяется в той же транзакции, что и зачисление: отключённый помощник не успеет зачислить.
-func (c *Core) ConfirmManual(ctx context.Context, adminID, paymentID int64) error {
-	err := c.ConfirmPayment(ctx, adminID, paymentID)
+func (c *Core) ConfirmManual(ctx context.Context, actor Actor, paymentID int64) error {
+	err := c.ConfirmPayment(ctx, actor, paymentID)
 	if errors.Is(err, ErrAlreadyPaid) {
 		return nil
 	}
@@ -439,9 +439,9 @@ func (c *Core) ConfirmManual(ctx context.Context, adminID, paymentID int64) erro
 
 // ConfirmPayment как ConfirmManual, но на повторное нажатие отвечает ErrAlreadyPaid: админка так говорит
 // «уже зачислен». Деньги зачисляются ровно один раз, повтор ничего не меняет и в журнал не пишется.
-func (c *Core) ConfirmPayment(ctx context.Context, adminID, paymentID int64) error {
+func (c *Core) ConfirmPayment(ctx context.Context, actor Actor, paymentID int64) error {
 	var credited Payment
-	err := c.asAdmin(ctx, adminID, PermGrant, "payment.confirm", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
+	err := c.asAdmin(ctx, actor, PermGrant, "payment.confirm", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
 		p, err := tx.Payment(paymentID)
 		if err != nil {
 			return "", nil, err

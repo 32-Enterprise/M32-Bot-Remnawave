@@ -151,7 +151,7 @@ func TestLinkEmailBusyAccount(t *testing.T) {
 	u := e.botUser(t, 4001)
 	// e.u это аккаунт ivan@example.com с подпиской.
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
-	if _, err := e.c.AdminAdjust(ctx, owner, e.u.ID, 5000, "тест"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), e.u.ID, 5000, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.Buy(ctx, e.u.ID, tr.ID, 30); err != nil {
@@ -224,7 +224,7 @@ func TestLinkEmailNotEmptyReasons(t *testing.T) {
 	ctx := context.Background()
 	reasons := map[string]func(e *emailEnv, id int64, t *testing.T){
 		"деньги": func(e *emailEnv, id int64, t *testing.T) {
-			if _, err := e.c.AdminAdjust(ctx, owner, id, 100, "тест"); err != nil {
+			if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), id, 100, "тест"); err != nil {
 				t.Fatal(err)
 			}
 		},
@@ -268,7 +268,7 @@ func TestLinkEmailBannedAccountNotAbsorbed(t *testing.T) {
 	e := newEmailEnv(t)
 	mailOn(t, e)
 	ctx := context.Background()
-	if err := e.c.Ban(ctx, owner, e.u.ID, "тест"); err != nil {
+	if err := e.c.Ban(ctx, core.AsActor(owner), e.u.ID, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	u := e.botUser(t, 4001)
@@ -295,7 +295,7 @@ func TestLinkEmailRules(t *testing.T) {
 	if err := e.c.LinkEmailStart(ctx, u.ID, "bad address", web); !errors.Is(err, core.ErrBadEmail) {
 		t.Fatalf("неверный адрес: %v", err)
 	}
-	if err := e.c.Ban(ctx, owner, u.ID, "тест"); err != nil {
+	if err := e.c.Ban(ctx, core.AsActor(owner), u.ID, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.c.LinkEmailStart(ctx, u.ID, "a@example.com", web); !errors.Is(err, core.ErrBanned) {
@@ -374,7 +374,7 @@ func (e *emailEnv) bought2(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
-	if _, err := e.c.AdminAdjust(ctx, owner, e.u.ID, 5000, "тест"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), e.u.ID, 5000, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.Buy(ctx, e.u.ID, tr.ID, 30); err != nil {
@@ -413,7 +413,7 @@ func TestLinkTelegramBusyBotAccount(t *testing.T) {
 	e := newEmailEnv(t)
 	ctx := context.Background()
 	bot := e.botUser(t, 5005)
-	if _, err := e.c.AdminAdjust(ctx, owner, bot.ID, 7000, "тест"); err != nil {
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), bot.ID, 7000, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	st, _ := e.c.LinkTgStart(ctx, e.u.ID)
@@ -434,7 +434,7 @@ func TestLinkTelegramBusyBotAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e2.c.AdminAdjust(ctx, owner, bot2.ID, 100, "тест"); err != nil {
+	if _, err := e2.c.AdminAdjust(ctx, core.AsActor(owner), bot2.ID, 100, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e2.c.LinkTgConfirm(ctx, p2.ID, 5006, ""); !errors.Is(err, core.ErrLinkBusy) {

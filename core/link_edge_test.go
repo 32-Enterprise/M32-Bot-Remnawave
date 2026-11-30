@@ -93,7 +93,7 @@ func TestGiftQuoteRefusals(t *testing.T) {
 	}
 	hidden := tr
 	hidden.Active = false
-	if _, err := e.c.SaveTariff(ctx, owner, hidden); err != nil {
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), hidden); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.GiftQuote(ctx, e.user.ID, tr.ID, 30); !errors.Is(err, core.ErrTariffHidden) {

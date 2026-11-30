@@ -7,8 +7,8 @@ import (
 
 // Team отдаёт команду: владельца и помощников с правами. Только владелец. Владелец стоит первым и показан
 // со всеми правами, даже если у него нет строки в таблице.
-func (c *Core) Team(ctx context.Context, actorTg int64) ([]Admin, error) {
-	list, err := c.Admins(ctx, actorTg)
+func (c *Core) Team(ctx context.Context, actor Actor) ([]Admin, error) {
+	list, err := c.Admins(ctx, actor)
 	if err != nil {
 		return nil, err
 	}

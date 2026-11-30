@@ -94,7 +94,7 @@ func TestRefundStars(t *testing.T) {
 	if err := e.c.Credit(ctx, "stars", core.GatewayEvent{PaymentID: p.ID, ExternalID: "charge-9", ExtAmount: inv.ExtAmount, Status: core.PayPaid}); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.RefundStars(core.WithIP(ctx, "203.0.113.9"), 1, p.ID); err != nil {
+	if err := e.c.RefundStars(core.WithIP(ctx, "203.0.113.9"), core.AsActor(1), p.ID); err != nil {
 		t.Fatal(err)
 	}
 	e.process(t)
@@ -116,7 +116,7 @@ func TestRefundStars(t *testing.T) {
 	if b := balance(t, e.st, e.user.ID); b != 0 {
 		t.Fatalf("после возврата баланс %d, ждали 0", b)
 	}
-	if err := e.c.RefundStars(ctx, 1, p.ID); !errors.Is(err, core.ErrInvalid) {
+	if err := e.c.RefundStars(ctx, core.AsActor(1), p.ID); !errors.Is(err, core.ErrInvalid) {
 		t.Fatalf("повторный возврат: ждали ErrInvalid, получили %v", err)
 	}
 }
@@ -134,7 +134,7 @@ func TestRefundCutsDaysWhenMoneySpent(t *testing.T) {
 			paid = p
 		}
 	}
-	if err := e.c.RefundStars(ctx, 1, paid.ID); err != nil {
+	if err := e.c.RefundStars(ctx, core.AsActor(1), paid.ID); err != nil {
 		t.Fatal(err)
 	}
 	after, _ := e.c.Sub(ctx, e.user.ID)
@@ -154,7 +154,7 @@ func TestRefundRejectedByTelegram(t *testing.T) {
 	if err := e.c.Credit(ctx, "stars", core.GatewayEvent{PaymentID: p.ID, ExternalID: "charge-7", ExtAmount: inv.ExtAmount, Status: core.PayPaid}); err != nil {
 		t.Fatal(err)
 	}
-	err = e.c.RefundStars(ctx, 1, p.ID)
+	err = e.c.RefundStars(ctx, core.AsActor(1), p.ID)
 	if !errors.Is(err, core.ErrRefundFailed) || !strings.Contains(err.Error(), "CHARGE_ALREADY_REFUNDED") {
 		t.Fatalf("ждали отказ с причиной, получили %v", err)
 	}
@@ -171,7 +171,7 @@ func TestRecurringKeepsMoneyWhenRenewFails(t *testing.T) {
 	ctx := context.Background()
 	hidden := e.tariff
 	hidden.Active = false
-	if _, err := e.c.SaveTariff(ctx, owner, hidden); err != nil {
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), hidden); err != nil {
 		t.Fatal(err)
 	}
 	// Новый абонент, тариф скрыт: продлить нельзя, но звёзды Telegram уже списал.
@@ -198,7 +198,7 @@ func TestRecurringPaysByActualStars(t *testing.T) {
 	ctx := context.Background()
 	// Цену подняли, а Telegram списывает по старому счёту 100 звёзд (15000 по курсу 150).
 	e.tariff.Periods = []core.Period{{Days: 30, Price: 20000}}
-	if _, err := e.c.SaveTariff(ctx, owner, e.tariff); err != nil {
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), e.tariff); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-old", 100, false); !errors.Is(err, core.ErrNotEnoughMoney) {
@@ -220,7 +220,7 @@ func TestRefundAlreadyDoneInTelegram(t *testing.T) {
 	if err := e.c.Credit(ctx, "stars", core.GatewayEvent{PaymentID: p.ID, ExternalID: "charge-r", ExtAmount: inv.ExtAmount, Status: core.PayPaid}); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.RefundStars(ctx, owner, p.ID); err != nil {
+	if err := e.c.RefundStars(ctx, core.AsActor(owner), p.ID); err != nil {
 		t.Fatalf("повтор возврата после сбоя должен доводить отмену: %v", err)
 	}
 	if e.st.Payment(p.ID).Status != core.PayRefunded || balance(t, e.st, e.user.ID) != 0 {
@@ -233,14 +233,14 @@ func TestRecurringRetryFinishesRenewal(t *testing.T) {
 	ctx := context.Background()
 	hidden := e.tariff
 	hidden.Active = false
-	if _, err := e.c.SaveTariff(ctx, owner, hidden); err != nil {
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), hidden); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-y", 100, false); err == nil {
 		t.Fatal("ждали сбой продления")
 	}
 	hidden.Active = true
-	if _, err := e.c.SaveTariff(ctx, owner, hidden); err != nil {
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), hidden); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {

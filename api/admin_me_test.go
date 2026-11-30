@@ -47,7 +47,7 @@ func TestHelperRemovedLosesSession(t *testing.T) {
 		t.Fatalf("до удаления: %d", rec.Code)
 	}
 	ctx := context.Background()
-	id, err := e.c.RequestRemoveHelper(ctx, adminOwner, 71)
+	id, err := e.c.RequestRemoveHelper(ctx, e.c.ConsoleActor(), 71)
 	if err != nil {
 		t.Fatal(err)
 	}

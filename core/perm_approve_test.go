@@ -14,26 +14,26 @@ func TestApprovedActionRechecksRight(t *testing.T) {
 	cases := []struct {
 		name    string
 		perm    core.Perm
-		request func(ctx context.Context, f *permFix, tg int64) (int64, error)
+		request func(ctx context.Context, f *permFix, a core.Actor) (int64, error)
 		done    func(ctx context.Context, f *permFix) bool
 	}{
-		{"правка тарифа", core.PermTariffs, func(ctx context.Context, f *permFix, tg int64) (int64, error) {
+		{"правка тарифа", core.PermTariffs, func(ctx context.Context, f *permFix, a core.Actor) (int64, error) {
 			tr := f.tariff
 			tr.Periods = []core.Period{{Days: 30, Price: 200}}
-			res, err := f.c.SaveTariffAs(ctx, tg, tr)
+			res, err := f.c.SaveTariffAs(ctx, a, tr)
 			return res.ConfirmID, err
 		}, func(ctx context.Context, f *permFix) bool {
 			tr, err := f.c.Tariff(ctx, f.tariff.ID)
 			return err == nil && tr.Periods[0].Price == 200
 		}},
-		{"запуск рассылки", core.PermBroadcast, func(ctx context.Context, f *permFix, tg int64) (int64, error) {
-			return f.c.StartBroadcast(ctx, tg, f.bc)
+		{"запуск рассылки", core.PermBroadcast, func(ctx context.Context, f *permFix, a core.Actor) (int64, error) {
+			return f.c.StartBroadcast(ctx, a, f.bc)
 		}, func(ctx context.Context, f *permFix) bool {
-			b, err := f.c.BroadcastByID(ctx, owner, f.bc)
+			b, err := f.c.BroadcastByID(ctx, core.AsActor(owner), f.bc)
 			return err == nil && b.Status != core.BcDraft
 		}},
-		{"внешнее действие", core.PermStats, func(ctx context.Context, f *permFix, tg int64) (int64, error) {
-			return f.c.RequestAction(ctx, tg, "export", map[string]string{"what": "users"})
+		{"внешнее действие", core.PermStats, func(ctx context.Context, f *permFix, a core.Actor) (int64, error) {
+			return f.c.RequestAction(ctx, a, "export", map[string]string{"what": "users"})
 		}, func(_ context.Context, f *permFix) bool { return f.exported > 0 }},
 	}
 	const tg = 50
@@ -42,16 +42,16 @@ func TestApprovedActionRechecksRight(t *testing.T) {
 			t.Run(c.name+" "+lose, func(t *testing.T) {
 				ctx := context.Background()
 				f := newPermFix(t)
-				f.ownerYes(t)(f.c.RequestAddHelper(ctx, owner, tg, []core.Perm{c.perm, core.PermUsers}, helpPw))
-				id, err := c.request(ctx, f, tg)
+				f.ownerYes(t)(f.c.RequestAddHelper(ctx, core.AsActor(owner), tg, []core.Perm{c.perm, core.PermUsers}, helpPw))
+				id, err := c.request(ctx, f, core.AsActor(tg))
 				if err != nil || id == 0 {
 					t.Fatalf("заявка помощника: %d %v", id, err)
 				}
 				switch lose {
 				case "лишили права":
-					f.ownerYes(t)(f.c.RequestAddHelper(ctx, owner, tg, []core.Perm{core.PermUsers}, helpPw))
+					f.ownerYes(t)(f.c.RequestAddHelper(ctx, core.AsActor(owner), tg, []core.Perm{core.PermUsers}, helpPw))
 				case "отключили":
-					f.ownerYes(t)(f.c.RequestRemoveHelper(ctx, owner, tg))
+					f.ownerYes(t)(f.c.RequestRemoveHelper(ctx, core.AsActor(owner), tg))
 				}
 				err = f.c.AnswerConfirm(ctx, id, owner, true)
 				done := c.done(ctx, f)
@@ -86,11 +86,11 @@ func (f *permFix) ownerYes(t *testing.T) func(int64, error) {
 func TestHelperReaddedKeepsCreatedAt(t *testing.T) {
 	ctx := context.Background()
 	f := newPermFix(t)
-	f.ownerYes(t)(f.c.RequestAddHelper(ctx, owner, 50, []core.Perm{core.PermStats}, helpPw))
+	f.ownerYes(t)(f.c.RequestAddHelper(ctx, core.AsActor(owner), 50, []core.Perm{core.PermStats}, helpPw))
 	added := f.clock.Now()
 	f.clock.Add(24 * time.Hour)
-	f.ownerYes(t)(f.c.RequestAddHelper(ctx, owner, 50, []core.Perm{core.PermUsers}, helpPw))
-	team, err := f.c.Team(ctx, owner)
+	f.ownerYes(t)(f.c.RequestAddHelper(ctx, core.AsActor(owner), 50, []core.Perm{core.PermUsers}, helpPw))
+	team, err := f.c.Team(ctx, core.AsActor(owner))
 	if err != nil || len(team) != 2 {
 		t.Fatalf("команда: %d %v", len(team), err)
 	}

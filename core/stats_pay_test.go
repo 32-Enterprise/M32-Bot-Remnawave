@@ -31,7 +31,7 @@ func makePays(t *testing.T, c *core.Core, userID int64, n, paid int) {
 			t.Fatal(err)
 		}
 		if i < paid {
-			if err := c.ConfirmManual(ctx, owner, p.ID); err != nil {
+			if err := c.ConfirmManual(ctx, core.AsActor(owner), p.ID); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -47,7 +47,7 @@ func TestPayStatsWeekOverWeek(t *testing.T) {
 	e.clock.Add(7 * 24 * time.Hour) // 4 января
 	makePays(t, c, 0, 100, 80)
 
-	st, err := c.Stats(ctx, owner, janDay(1), janDay(8))
+	st, err := c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(8))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestPayStatsTable(t *testing.T) {
 			e.clock.Add(4 * 24 * time.Hour) // 2 января
 			makePays(t, c, 0, tc.nowN, tc.nowPaid)
 			// Период 1-3 января, прошлый 29-31 декабря.
-			st, err := c.Stats(ctx, owner, janDay(1), janDay(4))
+			st, err := c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(4))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -116,11 +116,11 @@ func TestPayStatsRefunds(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.clock.Add(24 * time.Hour)
-	if err := c.RefundStars(ctx, owner, p.ID); err != nil {
+	if err := c.RefundStars(ctx, core.AsActor(owner), p.ID); err != nil {
 		t.Fatal(err)
 	}
-	day1, _ := c.Stats(ctx, owner, janDay(1), janDay(2))
-	day2, _ := c.Stats(ctx, owner, janDay(2), janDay(3))
+	day1, _ := c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(2))
+	day2, _ := c.Stats(ctx, core.AsActor(owner), janDay(2), janDay(3))
 	if day1.Pay.Now.Refunds != 0 || day2.Pay.Now.Refunds != 1 || day2.Pay.Now.RefundSum != 30000 {
 		t.Errorf("возвраты: день 1 %+v, день 2 %+v", day1.Pay.Now, day2.Pay.Now)
 	}
@@ -160,7 +160,7 @@ func TestPayStatsFailedPurchases(t *testing.T) {
 	e.clock.Add(48 * time.Hour)
 	makePays(t, c, other.ID, 1, 1)
 
-	st, err := c.Stats(ctx, owner, janDay(1), janDay(5))
+	st, err := c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(5))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestPayStatsFromBotCart(t *testing.T) {
 	if _, err := c.GiftQuote(ctx, e.user.ID, tr.ID, 30); err != nil {
 		t.Fatal(err)
 	}
-	st, _ := c.Stats(ctx, owner, janDay(1), janDay(2))
+	st, _ := c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(2))
 	if st.Pay.Now.Pending != 1 { // показ цены подарка ничего не отмечает, только запомненный выбор подписки
 		t.Errorf("ждущих оплаты %d, ждали 1", st.Pay.Now.Pending)
 	}
@@ -240,7 +240,7 @@ func TestRefundClosesOpenGift(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Пока платёж не возвращён, подарок живой.
-	if err := c.RefundStars(ctx, owner, p.ID); err != nil {
+	if err := c.RefundStars(ctx, core.AsActor(owner), p.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.ClaimGift(ctx, newEnvUser(t, e.env, 2002), out.Code); !errors.Is(err, core.ErrGiftGone) {
@@ -284,7 +284,7 @@ func TestRefundKeepsClaimedGift(t *testing.T) {
 	fresh1, _ := c.BuyGift(ctx, e.user.ID, tr.ID, 30, "gift-key-0000000002")
 	fresh2, _ := c.BuyGift(ctx, e.user.ID, tr.ID, 30, "gift-key-0000000003")
 	// На балансе 0, остаток 30000: закрываются оба открытых, полученный остаётся.
-	if err := c.RefundStars(ctx, owner, p.ID); err != nil {
+	if err := c.RefundStars(ctx, core.AsActor(owner), p.ID); err != nil {
 		t.Fatal(err)
 	}
 	for _, g := range []core.GiftOutcome{fresh1, fresh2} {
@@ -313,12 +313,12 @@ func TestPayStatsFreshShortIsPending(t *testing.T) {
 		t.Fatalf("недостача: %+v %v", out, err)
 	}
 	e.clock.Add(time.Hour)
-	st, _ := c.Stats(ctx, owner, janDay(1), janDay(2))
+	st, _ := c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(2))
 	if st.Pay.Now.Failed != 0 || st.Pay.Now.Pending != 1 {
 		t.Fatalf("через час: %+v", st.Pay.Now)
 	}
 	e.clock.Add(24 * time.Hour)
-	st, _ = c.Stats(ctx, owner, janDay(1), janDay(2))
+	st, _ = c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(2))
 	if st.Pay.Now.Failed != 1 || st.Pay.Now.Pending != 0 {
 		t.Fatalf("через сутки: %+v", st.Pay.Now)
 	}
@@ -333,7 +333,7 @@ func TestShortMarksPruned(t *testing.T) {
 		t.Fatal(err)
 	}
 	count := func() int {
-		st, _ := c.Stats(ctx, owner, janDay(1), janDay(2))
+		st, _ := c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(2))
 		return st.Pay.Now.Failed + st.Pay.Now.Pending
 	}
 	e.clock.Add(29 * 24 * time.Hour)

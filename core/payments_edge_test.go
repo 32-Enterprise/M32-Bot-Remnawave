@@ -33,10 +33,10 @@ func TestRefundStarsRest(t *testing.T) {
 			t.Fatal(err)
 		}
 		p := starsPaid(t, e, 30000)
-		if _, err := e.c.AdminAdjust(ctx, owner, e.user.ID, -25000, "ушло на другое"); err != nil {
+		if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), e.user.ID, -25000, "ушло на другое"); err != nil {
 			t.Fatal(err)
 		}
-		if err := e.c.RefundStars(ctx, owner, p.ID); err != nil {
+		if err := e.c.RefundStars(ctx, core.AsActor(owner), p.ID); err != nil {
 			t.Fatal(err)
 		}
 		if got, _ := e.c.Sub(ctx, e.user.ID); !got.ExpiresAt.Equal(sub.ExpiresAt) {
@@ -56,7 +56,7 @@ func TestRefundStarsRest(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := e.c.RefundStars(ctx, owner, p.ID); err != nil {
+		if err := e.c.RefundStars(ctx, core.AsActor(owner), p.ID); err != nil {
 			t.Fatal(err)
 		}
 		gifts, err := e.c.MyGifts(ctx, e.user.ID)
@@ -80,7 +80,7 @@ func TestRefundStarsRest(t *testing.T) {
 		e := newStarsEnv(t)
 		p := starsPaid(t, e, 30000)
 		c := core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner})
-		if err := c.RefundStars(ctx, owner, p.ID); !errors.Is(err, core.ErrNoGateway) {
+		if err := c.RefundStars(ctx, core.AsActor(owner), p.ID); !errors.Is(err, core.ErrNoGateway) {
 			t.Fatalf("ждали ErrNoGateway, получили %v", err)
 		}
 		if e.balance(t) != 30000 || len(e.asked) != 0 {

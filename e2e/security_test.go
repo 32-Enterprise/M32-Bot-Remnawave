@@ -33,12 +33,12 @@ func TestSecurityJourney(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a, _, err := w.c.SessionAdmin(ctx, token, core.LoginInfo{}); err != nil || !a.Owner {
+	if _, a, _, err := w.c.SessionAdmin(ctx, token, core.LoginInfo{}); err != nil || !a.Owner {
 		t.Fatalf("сессия владельца: %+v %v", a, err)
 	}
 
 	// Угнанная сессия просит сменить ключ, но владелец не нажал «Да».
-	stolen, err := w.c.RequestSecret(ctx, owner, "yookassa.secret_key", "attacker_key")
+	stolen, err := w.c.RequestSecret(ctx, w.c.ConsoleActor(), "yookassa.secret_key", "attacker_key")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestSecurityJourney(t *testing.T) {
 	}
 
 	// Настоящая смена ключа с «Да».
-	genuine, err := w.c.RequestSecret(ctx, owner, "yookassa.secret_key", "live_real_key")
+	genuine, err := w.c.RequestSecret(ctx, w.c.ConsoleActor(), "yookassa.secret_key", "live_real_key")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -23,7 +23,7 @@ func TestRefStatsOnSQLite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tr, err := c.SaveTariff(ctx, 1, core.Tariff{Name: "Месяц", Active: true, Periods: []core.Period{{Days: 30, Price: 10000}}})
+	tr, err := c.SaveTariff(ctx, c.ConsoleActor(), core.Tariff{Name: "Месяц", Active: true, Periods: []core.Period{{Days: 30, Price: 10000}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestRefStatsOnSQLite(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := pc.ConfirmManual(ctx, 1, p.ID); err != nil {
+		if err := pc.ConfirmManual(ctx, pc.ConsoleActor(), p.ID); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := c.Buy(ctx, f.ID, tr.ID, 30); err != nil {

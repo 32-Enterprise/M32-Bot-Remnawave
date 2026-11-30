@@ -60,23 +60,23 @@ func settingErr(err error) error {
 // SetSetting меняет настройку. Только владелец. Значение проверяется по типу и своей проверке настройки.
 // Обычная настройка применяется сразу и пишется в журнал. Секретная идёт через RequestSecret, денежная и
 // admin.allow_ips через RequestAction: применяются после «Да» владельца, до того действует старое значение.
-func (c *Core) SetSetting(ctx context.Context, actorTg int64, key, value string) (SettingResult, error) {
-	return c.changeSetting(ctx, actorTg, settingPayload{Key: key, Value: value})
+func (c *Core) SetSetting(ctx context.Context, actor Actor, key, value string) (SettingResult, error) {
+	return c.changeSetting(ctx, actor, settingPayload{Key: key, Value: value})
 }
 
 // ResetSetting возвращает настройку к умолчанию. Только владелец. Сброс секретной и денежной настройки тоже
 // ждёт «Да».
-func (c *Core) ResetSetting(ctx context.Context, actorTg int64, key string) (SettingResult, error) {
-	return c.changeSetting(ctx, actorTg, settingPayload{Key: key, Reset: true})
+func (c *Core) ResetSetting(ctx context.Context, actor Actor, key string) (SettingResult, error) {
+	return c.changeSetting(ctx, actor, settingPayload{Key: key, Reset: true})
 }
 
-func (c *Core) changeSetting(ctx context.Context, actorTg int64, p settingPayload) (SettingResult, error) {
+func (c *Core) changeSetting(ctx context.Context, actor Actor, p settingPayload) (SettingResult, error) {
 	var res SettingResult
 	cfg, err := c.configAdmin()
 	if err != nil {
 		return res, err
 	}
-	if _, err := c.readAs(ctx, actorTg, PermOwner, "setting.set"); err != nil {
+	if _, err := c.readAs(ctx, actor, PermOwner, "setting.set"); err != nil {
 		return res, err
 	}
 	def, ok := settingDef(p.Key)
@@ -100,13 +100,13 @@ func (c *Core) changeSetting(ctx context.Context, actorTg int64, p settingPayloa
 	}
 	switch {
 	case def.Secret && !p.Reset:
-		res.ConfirmID, err = c.requestSecret(ctx, actorTg, p.Key, p.Value)
+		res.ConfirmID, err = c.requestSecret(ctx, actor, p.Key, p.Value)
 		res.Pending = true
 	case settings.NeedsConfirm(p.Key):
-		res.ConfirmID, err = c.requestAction(ctx, actorTg, "setting", p)
+		res.ConfirmID, err = c.requestAction(ctx, actor, "setting", p)
 		res.Pending = true
 	default:
-		err = c.ownerAction(ctx, actorTg, "setting.set", func(tx Tx, now time.Time, res *ownerResult) error {
+		err = c.ownerAction(ctx, actor, "setting.set", func(tx Tx, now time.Time, res *ownerResult) error {
 			return c.applySetting(tx, cfg, p, now, res)
 		})
 	}
@@ -167,7 +167,7 @@ func (c *Core) onSettingApproved(ctx context.Context, payload []byte) error {
 	if err != nil {
 		return err
 	}
-	return c.ownerAction(ctx, c.owner, "setting.set", func(tx Tx, now time.Time, res *ownerResult) error {
+	return c.ownerAction(ctx, c.ownerActor(), "setting.set", func(tx Tx, now time.Time, res *ownerResult) error {
 		return c.applySetting(tx, cfg, p, now, res)
 	})
 }
@@ -194,12 +194,12 @@ func maskText(m settings.Masked) string {
 }
 
 // SettingList отдаёт все настройки реестра для экрана. Только владелец. Секреты только маской.
-func (c *Core) SettingList(ctx context.Context, actorTg int64) ([]SettingInfo, error) {
+func (c *Core) SettingList(ctx context.Context, actor Actor) ([]SettingInfo, error) {
 	cfg, err := c.configAdmin()
 	if err != nil {
 		return nil, err
 	}
-	if _, err := c.readAs(ctx, actorTg, PermOwner, "setting.list"); err != nil {
+	if _, err := c.readAs(ctx, actor, PermOwner, "setting.list"); err != nil {
 		return nil, err
 	}
 	var out []SettingInfo
@@ -222,7 +222,7 @@ func (c *Core) AllowAllAdminIPs(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.ownerAction(ctx, c.owner, "admin.allow_all", func(tx Tx, now time.Time, res *ownerResult) error {
+	return c.ownerAction(ctx, c.ownerActor(), "admin.allow_all", func(tx Tx, now time.Time, res *ownerResult) error {
 		old, _ := cfg.Current("admin.allow_ips")
 		ch, err := cfg.PrepareReset("admin.allow_ips")
 		if err != nil {

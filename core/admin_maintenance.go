@@ -16,8 +16,8 @@ type Maintenance struct {
 }
 
 // MaintenanceState отдаёт состояние техработ. Только владелец.
-func (c *Core) MaintenanceState(ctx context.Context, actorTg int64) (Maintenance, error) {
-	if _, err := c.readAs(ctx, actorTg, PermOwner, "maintenance.get"); err != nil {
+func (c *Core) MaintenanceState(ctx context.Context, actor Actor) (Maintenance, error) {
+	if _, err := c.readAs(ctx, actor, PermOwner, "maintenance.get"); err != nil {
 		return Maintenance{}, err
 	}
 	m := Maintenance{On: c.cfg.Bool("maintenance.on")}
@@ -31,7 +31,7 @@ func (c *Core) MaintenanceState(ctx context.Context, actorTg int64) (Maintenance
 // действуют сразу и пишутся в журнал. Новый непустой текст о работах видят все абоненты в боте и кабинете,
 // поэтому он, как любая правка текстов, меняется только после «Да» владельца в Telegram (Pending и ConfirmID).
 // Плохой текст отклоняется до включения. При выключении текст не трогается.
-func (c *Core) SetMaintenance(ctx context.Context, actorTg int64, on bool, text string) (TextResult, error) {
+func (c *Core) SetMaintenance(ctx context.Context, actor Actor, on bool, text string) (TextResult, error) {
 	cfg, err := c.configAdmin()
 	if err != nil {
 		return TextResult{}, err
@@ -45,7 +45,7 @@ func (c *Core) SetMaintenance(ctx context.Context, actorTg int64, on bool, text 
 	// Текст нужен при включении. При выключении он не меняется, чтобы не просить «Да» о том, чего абоненты не увидят.
 	change := on && text != "" && c.texts != nil &&
 		(text != c.texts.Raw("bot.maintenance", "ru") || text != c.texts.Raw("err.maintenance", "ru"))
-	err = c.ownerAction(ctx, actorTg, action, func(tx Tx, now time.Time, res *ownerResult) error {
+	err = c.ownerAction(ctx, actor, action, func(tx Tx, now time.Time, res *ownerResult) error {
 		if tooLong {
 			return ErrTooLong
 		}
@@ -65,7 +65,7 @@ func (c *Core) SetMaintenance(ctx context.Context, actorTg int64, on bool, text 
 	if err != nil || !change {
 		return TextResult{}, err
 	}
-	id, err := c.requestAction(ctx, actorTg, "maintenance_text", maintenancePayload{Text: text})
+	id, err := c.requestAction(ctx, actor, "maintenance_text", maintenancePayload{Text: text})
 	return TextResult{Pending: err == nil, ConfirmID: id}, err
 }
 
@@ -101,7 +101,7 @@ func (c *Core) onMaintenanceTextApproved(ctx context.Context, payload []byte) er
 	if c.texts == nil {
 		return ErrInternal
 	}
-	return c.ownerAction(ctx, c.owner, "maintenance.text", func(tx Tx, now time.Time, res *ownerResult) error {
+	return c.ownerAction(ctx, c.ownerActor(), "maintenance.text", func(tx Tx, now time.Time, res *ownerResult) error {
 		if err := c.checkMaintenanceText(p.Text); err != nil {
 			return err
 		}

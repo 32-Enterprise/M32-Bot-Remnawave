@@ -70,7 +70,7 @@ func TestEmailUserBuys(t *testing.T) {
 func TestEmailUserNotifiedByMailOnly(t *testing.T) {
 	e := newEmailEnv(t)
 	ctx := context.Background()
-	if err := e.c.SendToUser(ctx, owner, e.u.ID, "привет"); err != nil {
+	if err := e.c.SendToUser(ctx, core.AsActor(owner), e.u.ID, "привет"); err != nil {
 		t.Fatal(err)
 	}
 	e.process(t)
@@ -85,7 +85,7 @@ func TestEmailUserNotifiedByMailOnly(t *testing.T) {
 
 func TestMailTaskKeepsUntilSent(t *testing.T) {
 	e := newEmailEnv(t)
-	if err := e.c.SendToUser(context.Background(), owner, e.u.ID, "привет"); err != nil {
+	if err := e.c.SendToUser(context.Background(), core.AsActor(owner), e.u.ID, "привет"); err != nil {
 		t.Fatal(err)
 	}
 	e.mail.Fail = errors.New("smtp упал")
@@ -105,7 +105,7 @@ func TestMailTaskKeepsUntilSent(t *testing.T) {
 func TestMailTaskDroppedWhenMailOff(t *testing.T) {
 	e := newEmailEnv(t)
 	c := core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner})
-	if err := c.SendToUser(context.Background(), owner, e.u.ID, "привет"); err != nil {
+	if err := c.SendToUser(context.Background(), core.AsActor(owner), e.u.ID, "привет"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.ProcessDue(context.Background()); err != nil {
@@ -128,7 +128,7 @@ func TestTelegramUserGetsNoMailByDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.SendToUser(ctx, owner, id, "привет"); err != nil {
+	if err := e.c.SendToUser(ctx, core.AsActor(owner), id, "привет"); err != nil {
 		t.Fatal(err)
 	}
 	for _, task := range e.st.Tasks() {

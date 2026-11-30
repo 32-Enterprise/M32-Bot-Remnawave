@@ -102,7 +102,7 @@ func TestAddonsBuy(t *testing.T) {
 
 	// Денег хватает на одно устройство: при двойном клике второе не покупается и баланс не уходит в минус.
 	cur, _ := e.c.UserByTg(t.Context(), 72)
-	if _, err := e.c.AdminAdjust(t.Context(), testOwner, u.ID, 10000-cur.Balance, "точная сумма"); err != nil {
+	if _, err := e.c.AdminAdjust(t.Context(), e.c.ConsoleActor(), u.ID, 10000-cur.Balance, "точная сумма"); err != nil {
 		t.Fatal(err)
 	}
 	e.clock.Add(time.Second)
@@ -151,7 +151,7 @@ func TestAddonsNeedMoneyAndTrial(t *testing.T) {
 	e2 := e.login(74)
 	e.bought(74, e.tariff("Месяц", 25000, 3, 100))
 	u, _ := e.c.UserByTg(t.Context(), 74)
-	if _, err := e.c.AdminAdjust(t.Context(), testOwner, u.ID, -(75000), "обнулить"); err != nil {
+	if _, err := e.c.AdminAdjust(t.Context(), e.c.ConsoleActor(), u.ID, -(75000), "обнулить"); err != nil {
 		t.Fatal(err)
 	}
 	var body ErrorBody

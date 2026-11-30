@@ -70,7 +70,7 @@ func (e *env) lastSupportLink(t *testing.T) int {
 	t.Helper()
 	u, _ := e.c.UserByTg(context.Background(), userTg)
 	for id := e.api.nextMsg + 100; id > 100; id-- {
-		if uid, err := e.c.SupportUser(context.Background(), owner, chat, int64(id)); err == nil && uid == u.ID {
+		if uid, err := e.c.SupportUser(context.Background(), e.c.ConsoleActor(), chat, int64(id)); err == nil && uid == u.ID {
 			return id
 		}
 	}

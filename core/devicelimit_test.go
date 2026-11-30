@@ -84,7 +84,7 @@ func TestReconcileSkipsUnlimitedAndImported(t *testing.T) {
 
 	e2 := newEnv(t)
 	e2.listed("r1", "old_one", 2001, 0)
-	if _, err := e2.c.ImportPanel(ctx, owner, true); err != nil {
+	if _, err := e2.c.ImportPanel(ctx, core.AsActor(owner), true); err != nil {
 		t.Fatal(err)
 	}
 	e2.panel.Edit("old_one", func(u *core.PanelUser) { u.Devices += 4 })

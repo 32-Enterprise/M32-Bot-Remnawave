@@ -176,17 +176,17 @@ func TestConfirmManual(t *testing.T) {
 	if inv.Text != "Карта 0000" {
 		t.Fatalf("абонент не увидел реквизиты: %+v", inv)
 	}
-	if err := e.c.ConfirmManual(ctx, owner, p.ID); err != nil {
+	if err := e.c.ConfirmManual(ctx, core.AsActor(owner), p.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.ConfirmManual(ctx, owner, p.ID); err != nil {
+	if err := e.c.ConfirmManual(ctx, core.AsActor(owner), p.ID); err != nil {
 		t.Fatal(err)
 	}
 	if b := balance(t, e.st, e.user.ID); b != 50000 {
 		t.Fatalf("баланс %d, ждали 50000 один раз", b)
 	}
 	other, _, _ := e.c.CreatePayment(ctx, e.user.ID, "fake", 1000)
-	if err := e.c.ConfirmManual(ctx, owner, other.ID); !errors.Is(err, core.ErrForbidden) {
+	if err := e.c.ConfirmManual(ctx, core.AsActor(owner), other.ID); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("подтверждение платежа настоящей кассы: ждали ErrForbidden, получили %v", err)
 	}
 }
@@ -249,7 +249,7 @@ func TestManualConfirmAfterExpiry(t *testing.T) {
 	if _, err := e.c.ReconcilePayments(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.ConfirmManual(ctx, owner, p.ID); err != nil {
+	if err := e.c.ConfirmManual(ctx, core.AsActor(owner), p.ID); err != nil {
 		t.Fatal(err)
 	}
 	if b := balance(t, e.st, e.user.ID); b != 50000 {

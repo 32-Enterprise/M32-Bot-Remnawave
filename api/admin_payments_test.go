@@ -30,7 +30,7 @@ func TestAdminPaymentsListGolden(t *testing.T) {
 	e := newAdminEnv(t)
 	a := e.payment(3001, "manual", 10000)
 	e.payment(3002, "manual", 20000)
-	if err := e.c.ConfirmPayment(contextBG, adminOwner, a.ID); err != nil {
+	if err := e.c.ConfirmPayment(contextBG, e.c.ConsoleActor(), a.ID); err != nil {
 		t.Fatal(err)
 	}
 	rec := e.get(e.owner, "/api/admin/payments?gateway=manual&status=pending")

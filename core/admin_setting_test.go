@@ -34,7 +34,7 @@ func confirmLast(t *testing.T, e *cfgEnv, yes bool) {
 func TestSetSettingImmediately(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
-	res, err := e.c.SetSetting(ctx, owner, "trial.days", "7")
+	res, err := e.c.SetSetting(ctx, core.AsActor(owner), "trial.days", "7")
 	if err != nil || res.Pending {
 		t.Fatalf("%+v %v", res, err)
 	}
@@ -45,7 +45,7 @@ func TestSetSettingImmediately(t *testing.T) {
 	if a := log[len(log)-1]; a.Action != "setting.set" || a.Target != "trial.days" || a.Details["old"] != "3" || a.Details["new"] != "7" {
 		t.Errorf("журнал: %+v", a)
 	}
-	if _, err := e.c.ResetSetting(ctx, owner, "trial.days"); err != nil || e.cfg.Int("trial.days") != 3 {
+	if _, err := e.c.ResetSetting(ctx, core.AsActor(owner), "trial.days"); err != nil || e.cfg.Int("trial.days") != 3 {
 		t.Errorf("сброс: %v, значение %d", err, e.cfg.Int("trial.days"))
 	}
 }
@@ -53,7 +53,7 @@ func TestSetSettingImmediately(t *testing.T) {
 func TestSetSettingWrongType(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
-	_, err := e.c.SetSetting(ctx, owner, "trial.days", "много")
+	_, err := e.c.SetSetting(ctx, core.AsActor(owner), "trial.days", "много")
 	var d interface{ Detail() string }
 	if !errors.Is(err, core.ErrBadSetting) || !errors.As(err, &d) || !strings.Contains(d.Detail(), "int") {
 		t.Fatalf("неверный тип: %v", err)
@@ -61,12 +61,12 @@ func TestSetSettingWrongType(t *testing.T) {
 	if e.cfg.Int("trial.days") != 3 {
 		t.Errorf("значение изменилось")
 	}
-	if _, err := e.c.SetSetting(ctx, owner, "нет.такой", "1"); !errors.Is(err, core.ErrNotFound) {
+	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "нет.такой", "1"); !errors.Is(err, core.ErrNotFound) {
 		t.Errorf("неизвестный ключ: %v", err)
 	}
 	// Денежная с неверным значением отклоняется сразу, подтверждения владельцу нет.
 	before := len(e.st.Tasks())
-	if _, err := e.c.SetSetting(ctx, owner, "stars.rate", "дорого"); !errors.Is(err, core.ErrBadSetting) || len(e.st.Tasks()) != before {
+	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "stars.rate", "дорого"); !errors.Is(err, core.ErrBadSetting) || len(e.st.Tasks()) != before {
 		t.Errorf("плохая денежная ушла на подтверждение: %v", err)
 	}
 }
@@ -76,7 +76,7 @@ func TestSetMoneySettingNeedsYes(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	old := e.cfg.String("manual.details")
-	res, err := e.c.SetSetting(ctx, owner, "manual.details", "Карта 1111 2222")
+	res, err := e.c.SetSetting(ctx, core.AsActor(owner), "manual.details", "Карта 1111 2222")
 	if err != nil || !res.Pending || res.ConfirmID == 0 {
 		t.Fatalf("%+v %v", res, err)
 	}
@@ -101,7 +101,7 @@ func TestSetMoneySettingRejected(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	old := e.cfg.String("manual.details")
-	if _, err := e.c.SetSetting(ctx, owner, "manual.details", "Карта чужая"); err != nil {
+	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "manual.details", "Карта чужая"); err != nil {
 		t.Fatal(err)
 	}
 	confirmLast(t, e, false)
@@ -121,7 +121,7 @@ func TestSetSecretSetting(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	const secret = "live_0123456789abcdefXYZ1"
-	res, err := e.c.SetSetting(ctx, owner, "yookassa.secret_key", secret)
+	res, err := e.c.SetSetting(ctx, core.AsActor(owner), "yookassa.secret_key", secret)
 	if err != nil || !res.Pending {
 		t.Fatalf("%+v %v", res, err)
 	}
@@ -145,7 +145,7 @@ func TestSetSecretSetting(t *testing.T) {
 			t.Errorf("секрет в очереди: %s", task.Kind)
 		}
 	}
-	list, err := e.c.SettingList(ctx, owner)
+	list, err := e.c.SettingList(ctx, core.AsActor(owner))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,13 +163,13 @@ func TestSettingHelperDenied(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	helperWith(t, e.env, 50, core.PermUsers, core.PermGrant)
-	if _, err := e.c.SetSetting(ctx, 50, "trial.days", "30"); !errors.Is(err, core.ErrOwnerOnly) {
+	if _, err := e.c.SetSetting(ctx, core.AsActor(50), "trial.days", "30"); !errors.Is(err, core.ErrOwnerOnly) {
 		t.Errorf("set: %v", err)
 	}
-	if _, err := e.c.ResetSetting(ctx, 50, "trial.days"); !errors.Is(err, core.ErrOwnerOnly) {
+	if _, err := e.c.ResetSetting(ctx, core.AsActor(50), "trial.days"); !errors.Is(err, core.ErrOwnerOnly) {
 		t.Errorf("reset: %v", err)
 	}
-	if _, err := e.c.SettingList(ctx, 50); !errors.Is(err, core.ErrOwnerOnly) {
+	if _, err := e.c.SettingList(ctx, core.AsActor(50)); !errors.Is(err, core.ErrOwnerOnly) {
 		t.Errorf("list: %v", err)
 	}
 	if e.cfg.Int("trial.days") != 3 {
@@ -180,10 +180,10 @@ func TestSettingHelperDenied(t *testing.T) {
 func TestSettingListShowsChanged(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
-	if _, err := e.c.SetSetting(ctx, owner, "trial.days", "9"); err != nil {
+	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "trial.days", "9"); err != nil {
 		t.Fatal(err)
 	}
-	list, err := e.c.SettingList(ctx, owner)
+	list, err := e.c.SettingList(ctx, core.AsActor(owner))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,14 +211,14 @@ func TestSecurityTopicCannotBeOff(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	for _, v := range []string{"false", "0", ""} {
-		if _, err := e.c.SetSetting(ctx, owner, "notify.security", v); !errors.Is(err, core.ErrBadSetting) {
+		if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "notify.security", v); !errors.Is(err, core.ErrBadSetting) {
 			t.Errorf("значение %q: %v", v, err)
 		}
 	}
-	if _, err := e.c.SetSetting(ctx, owner, "notify.security", "true"); err != nil {
+	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "notify.security", "true"); err != nil {
 		t.Errorf("включить можно: %v", err)
 	}
-	if _, err := e.c.SetSetting(ctx, owner, "notify.payments", "false"); err != nil {
+	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "notify.payments", "false"); err != nil {
 		t.Errorf("обычную тему выключить можно: %v", err)
 	}
 }
@@ -229,7 +229,7 @@ func TestAddonsSettingFormat(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	before := len(e.st.Tasks())
-	_, err := e.c.SetSetting(ctx, owner, "addons.traffic", "10ГБ:150")
+	_, err := e.c.SetSetting(ctx, core.AsActor(owner), "addons.traffic", "10ГБ:150")
 	var d interface{ Detail() string }
 	if !errors.Is(err, core.ErrBadSetting) || !errors.As(err, &d) || !strings.Contains(d.Detail(), "10:15000") {
 		t.Fatalf("неверный пакет: %v", err)
@@ -238,7 +238,7 @@ func TestAddonsSettingFormat(t *testing.T) {
 		t.Errorf("плохое значение сохранилось или ушло на «Да»")
 	}
 	// Верный формат: пакеты денежные, меняются через «Да».
-	res, err := e.c.SetSetting(ctx, owner, "addons.traffic", "10:15000,50:50000")
+	res, err := e.c.SetSetting(ctx, core.AsActor(owner), "addons.traffic", "10:15000,50:50000")
 	if err != nil || !res.Pending || e.cfg.String("addons.traffic") != "" {
 		t.Fatalf("%+v %v", res, err)
 	}
@@ -247,10 +247,10 @@ func TestAddonsSettingFormat(t *testing.T) {
 		t.Errorf("после «Да»: %q", e.cfg.String("addons.traffic"))
 	}
 	// Цена устройства это деньги: тоже после «Да», неверный тип отклоняется сразу.
-	if _, err := e.c.SetSetting(ctx, owner, "addons.device_month", "дорого"); !errors.Is(err, core.ErrBadSetting) {
+	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "addons.device_month", "дорого"); !errors.Is(err, core.ErrBadSetting) {
 		t.Errorf("тип цены устройства: %v", err)
 	}
-	if res, err := e.c.SetSetting(ctx, owner, "addons.device_month", "10000"); err != nil || !res.Pending {
+	if res, err := e.c.SetSetting(ctx, core.AsActor(owner), "addons.device_month", "10000"); err != nil || !res.Pending {
 		t.Errorf("цена устройства: %+v %v", res, err)
 	}
 }
@@ -258,10 +258,10 @@ func TestAddonsSettingFormat(t *testing.T) {
 func TestAllowIPsNeedsYes(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
-	if _, err := e.c.SetSetting(ctx, owner, "admin.allow_ips", "не адрес"); !errors.Is(err, core.ErrBadSetting) {
+	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "admin.allow_ips", "не адрес"); !errors.Is(err, core.ErrBadSetting) {
 		t.Fatalf("плохой адрес: %v", err)
 	}
-	res, err := e.c.SetSetting(ctx, owner, "admin.allow_ips", "203.0.113.5, 10.0.0.0/8")
+	res, err := e.c.SetSetting(ctx, core.AsActor(owner), "admin.allow_ips", "203.0.113.5, 10.0.0.0/8")
 	if err != nil || !res.Pending {
 		t.Fatalf("%+v %v", res, err)
 	}
@@ -272,7 +272,7 @@ func TestAllowIPsNeedsYes(t *testing.T) {
 	if e.cfg.String("admin.allow_ips") != "" {
 		t.Fatal("список сменился после «Нет»")
 	}
-	if _, err := e.c.SetSetting(ctx, owner, "admin.allow_ips", "203.0.113.5"); err != nil {
+	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "admin.allow_ips", "203.0.113.5"); err != nil {
 		t.Fatal(err)
 	}
 	confirmLast(t, e, true)
@@ -280,7 +280,7 @@ func TestAllowIPsNeedsYes(t *testing.T) {
 		t.Fatalf("после «Да»: %q", e.cfg.String("admin.allow_ips"))
 	}
 	// Сброс списка тоже ждёт «Да»: угнанная сессия не откроет админку всем.
-	res, err = e.c.ResetSetting(ctx, owner, "admin.allow_ips")
+	res, err = e.c.ResetSetting(ctx, core.AsActor(owner), "admin.allow_ips")
 	if err != nil || !res.Pending || e.cfg.String("admin.allow_ips") != "203.0.113.5" {
 		t.Fatalf("сброс: %+v %v", res, err)
 	}
@@ -289,7 +289,7 @@ func TestAllowIPsNeedsYes(t *testing.T) {
 		t.Errorf("после «Да» на сброс: %q", e.cfg.String("admin.allow_ips"))
 	}
 	helperWith(t, e.env, 50, core.PermUsers, core.PermGrant)
-	if _, err := e.c.SetSetting(ctx, 50, "admin.allow_ips", "1.1.1.1"); !errors.Is(err, core.ErrOwnerOnly) {
+	if _, err := e.c.SetSetting(ctx, core.AsActor(50), "admin.allow_ips", "1.1.1.1"); !errors.Is(err, core.ErrOwnerOnly) {
 		t.Errorf("помощник: %v", err)
 	}
 }
@@ -300,7 +300,7 @@ func TestSetMailSettingsNeedYes(t *testing.T) {
 	e := newCfgEnv(t)
 	const pass = "smtp-Pass-0123456789"
 	for key, val := range map[string]string{"mail.password": pass, "mail.host": "smtp.evil.example", "mail.from": "x@evil.example"} {
-		res, err := e.c.SetSetting(ctx, owner, key, val)
+		res, err := e.c.SetSetting(ctx, core.AsActor(owner), key, val)
 		if err != nil || !res.Pending {
 			t.Fatalf("%s: %+v %v", key, res, err)
 		}
@@ -325,7 +325,7 @@ func TestSetMailSettingsNeedYes(t *testing.T) {
 		}
 	}
 	// Включение и имя отправителя безобидны и меняются сразу.
-	if res, err := e.c.SetSetting(ctx, owner, "mail.enabled", "true"); err != nil || res.Pending {
+	if res, err := e.c.SetSetting(ctx, core.AsActor(owner), "mail.enabled", "true"); err != nil || res.Pending {
 		t.Fatalf("включение почты требует «Да»: %+v %v", res, err)
 	}
 }

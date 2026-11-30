@@ -326,7 +326,7 @@ func TestChargeKassaDownKeepsAttemptThenFails(t *testing.T) {
 func TestPriceChangePausesConsent(t *testing.T) {
 	e := newRecEnv(t)
 	e.subscribe(t, pmRef)
-	if _, err := e.c.SaveTariff(context.Background(), owner, core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: true,
+	if _, err := e.c.SaveTariff(context.Background(), core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: true,
 		Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}}); err != nil {
 		t.Fatal(err)
 	}

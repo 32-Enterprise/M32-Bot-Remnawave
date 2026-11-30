@@ -28,7 +28,7 @@ type AdminChatCode struct {
 }
 
 func (a *adminAPI) notifyGet(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
-	list, err := a.d.Core.SettingList(r.Context(), ad.Admin.TgID)
+	list, err := a.d.Core.SettingList(r.Context(), ad.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -52,6 +52,6 @@ func (a *adminAPI) notifyGet(_ http.ResponseWriter, r *http.Request, ad adminCtx
 }
 
 func (a *adminAPI) notifyCode(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
-	code, err := a.d.Core.NewChatCode(r.Context(), ad.Admin.TgID)
+	code, err := a.d.Core.NewChatCode(r.Context(), ad.Actor)
 	return AdminChatCode{Code: code}, err
 }

@@ -9,7 +9,7 @@ func TestBannedGets403(t *testing.T) {
 	e := newAppEnv(t)
 	tok := e.login(61)
 	u, _ := e.c.UserByTg(t.Context(), 61)
-	if err := e.c.Ban(t.Context(), testOwner, u.ID, ""); err != nil {
+	if err := e.c.Ban(t.Context(), e.c.ConsoleActor(), u.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range [][2]string{

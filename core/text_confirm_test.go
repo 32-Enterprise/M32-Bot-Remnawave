@@ -14,7 +14,7 @@ func TestTextsNeedOwnerYes(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 
-	res, err := e.c.ChangeText(ctx, owner, "help.text", "ru", "Новая помощь")
+	res, err := e.c.ChangeText(ctx, core.AsActor(owner), "help.text", "ru", "Новая помощь")
 	if err != nil || !res.Pending || e.tx.Raw("help.text", "ru") == "Новая помощь" {
 		t.Fatalf("обычный текст без «Да»: %+v %v", res, err)
 	}
@@ -24,7 +24,7 @@ func TestTextsNeedOwnerYes(t *testing.T) {
 
 	before := e.tx.Raw("topup.manual", "ru")
 	const manual = "Переведите {amount}: {details}"
-	res, err = e.c.ChangeText(ctx, owner, "topup.manual", "ru", manual)
+	res, err = e.c.ChangeText(ctx, core.AsActor(owner), "topup.manual", "ru", manual)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestTextsNeedOwnerYes(t *testing.T) {
 	if e.tx.Raw("topup.manual", "ru") != before {
 		t.Fatal("абонент видит новый текст оплаты до «Да»")
 	}
-	if err := e.c.SetText(ctx, owner, "topup.manual", "ru", manual); !errors.Is(err, core.ErrConfirmPending) {
+	if err := e.c.SetText(ctx, core.AsActor(owner), "topup.manual", "ru", manual); !errors.Is(err, core.ErrConfirmPending) {
 		t.Fatalf("SetText: %v", err)
 	}
 	if err := e.c.AnswerConfirm(ctx, res.ConfirmID, owner, true); err != nil {
@@ -47,7 +47,7 @@ func TestTextsNeedOwnerYes(t *testing.T) {
 
 // setText меняет текст и подтверждает «Да» владельца: так тесты видят применённую правку.
 func setText(ctx context.Context, c *core.Core, actor int64, key, lang, value string) error {
-	res, err := c.ChangeText(ctx, actor, key, lang, value)
+	res, err := c.ChangeText(ctx, core.AsActor(actor), key, lang, value)
 	if err != nil || !res.Pending {
 		return err
 	}
@@ -62,7 +62,7 @@ func TestProtectedTexts(t *testing.T) {
 		if !core.ProtectedText(key) {
 			t.Errorf("%s должен быть защищён", key)
 		}
-		if _, err := e.c.ChangeText(ctx, owner, key, "ru", "x"); !errors.Is(err, core.ErrBadText) {
+		if _, err := e.c.ChangeText(ctx, core.AsActor(owner), key, "ru", "x"); !errors.Is(err, core.ErrBadText) {
 			t.Errorf("%s: %v", key, err)
 		}
 	}
@@ -76,7 +76,7 @@ func TestLongTextRequest(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
 	long := strings.Repeat("<b>строка</b> ", 285) // около 4000 знаков
-	res, err := e.c.ChangeText(ctx, owner, "help.text", "ru", long)
+	res, err := e.c.ChangeText(ctx, core.AsActor(owner), "help.text", "ru", long)
 	if err != nil || !res.Pending {
 		t.Fatalf("%+v %v", res, err)
 	}

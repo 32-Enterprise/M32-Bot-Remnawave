@@ -87,8 +87,9 @@ func TestPaidTrialModes(t *testing.T) {
 
 func TestPaidTrialHiddenTariffKeepsMoney(t *testing.T) {
 	e := newTrialEnv(t, "paid")
-	hidden, err := e.c.SaveTariff(context.Background(), owner, core.Tariff{Name: "Скрытый", Active: false,
+	hidden, err := e.c.SaveTariff(context.Background(), core.AsActor(owner), core.Tariff{Name: "Скрытый", Active: false,
 		Periods: []core.Period{{Days: 30, Price: price}}, Squads: []string{"a"}})
+
 	if err != nil {
 		t.Fatal(err)
 	}

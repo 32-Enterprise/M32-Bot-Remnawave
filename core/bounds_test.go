@@ -80,7 +80,7 @@ func TestNoOwnerZeroIDIsNotOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.AdminAdjust(context.Background(), 0, u.ID, 100, "тест"); !errors.Is(err, core.ErrForbidden) {
+	if _, err := c.AdminAdjust(context.Background(), core.AsActor(0), u.ID, 100, "тест"); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("нулевой ID без владельца: ждали ErrForbidden, получили %v", err)
 	}
 }
@@ -174,7 +174,7 @@ func TestConfirmPaymentAuditAndCart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.ConfirmPayment(ctx, owner, p.ID); err != nil {
+	if err := c.ConfirmPayment(ctx, core.AsActor(owner), p.ID); err != nil {
 		t.Fatal(err)
 	}
 	var found bool

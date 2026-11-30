@@ -77,7 +77,7 @@ func validSegment(s string) bool { return slices.Contains(Segments, s) }
 
 // CreateBroadcast сохраняет черновик рассылки. Нужно право broadcast. Текст проверяется как разметка Telegram HTML,
 // кнопка одна, по желанию, со ссылкой https или tg.
-func (c *Core) CreateBroadcast(ctx context.Context, actorTg int64, b Broadcast) (Broadcast, error) {
+func (c *Core) CreateBroadcast(ctx context.Context, actor Actor, b Broadcast) (Broadcast, error) {
 	b.Text, b.ButtonText, b.ButtonURL = strings.TrimSpace(b.Text), strings.TrimSpace(b.ButtonText), strings.TrimSpace(b.ButtonURL)
 	if !validSegment(b.Segment) {
 		return b, ErrInvalid
@@ -93,8 +93,8 @@ func (c *Core) CreateBroadcast(ctx context.Context, actorTg int64, b Broadcast) 
 			return b, err
 		}
 	}
-	err := c.asAdmin(ctx, actorTg, PermBroadcast, "broadcast.create", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
-		b.Status, b.CreatedBy, b.CreatedAt = BcDraft, actorTg, now
+	err := c.asAdmin(ctx, actor, PermBroadcast, "broadcast.create", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
+		b.Status, b.CreatedBy, b.CreatedAt = BcDraft, actor.tg, now
 		var err error
 		if b.ID, err = tx.CreateBroadcast(b); err != nil {
 			return "", nil, err
@@ -105,8 +105,8 @@ func (c *Core) CreateBroadcast(ctx context.Context, actorTg int64, b Broadcast) 
 }
 
 // CountSegment говорит, сколько абонентов получит рассылка этому сегменту сейчас. Нужно право broadcast.
-func (c *Core) CountSegment(ctx context.Context, actorTg int64, segment string) (int, error) {
-	if _, err := c.readAs(ctx, actorTg, PermBroadcast, "broadcast.count"); err != nil {
+func (c *Core) CountSegment(ctx context.Context, actor Actor, segment string) (int, error) {
+	if _, err := c.readAs(ctx, actor, PermBroadcast, "broadcast.count"); err != nil {
 		return 0, err
 	}
 	if !validSegment(segment) {
@@ -116,9 +116,9 @@ func (c *Core) CountSegment(ctx context.Context, actorTg int64, segment string) 
 }
 
 // Broadcasts отдаёт рассылки страницами по PageSize, новые первыми. Нужно право broadcast.
-func (c *Core) Broadcasts(ctx context.Context, actorTg, cursor int64) (Page[Broadcast], error) {
+func (c *Core) Broadcasts(ctx context.Context, actor Actor, cursor int64) (Page[Broadcast], error) {
 	var page Page[Broadcast]
-	if _, err := c.readAs(ctx, actorTg, PermBroadcast, "broadcast.list"); err != nil {
+	if _, err := c.readAs(ctx, actor, PermBroadcast, "broadcast.list"); err != nil {
 		return page, err
 	}
 	list, err := c.store.Broadcasts(ctx, cursor, PageSize+1)
@@ -134,16 +134,16 @@ func (c *Core) Broadcasts(ctx context.Context, actorTg, cursor int64) (Page[Broa
 }
 
 // BroadcastByID отдаёт рассылку со счётчиками: страница опрашивает её, пока идёт отправка.
-func (c *Core) BroadcastByID(ctx context.Context, actorTg, id int64) (Broadcast, error) {
-	if _, err := c.readAs(ctx, actorTg, PermBroadcast, "broadcast.get"); err != nil {
+func (c *Core) BroadcastByID(ctx context.Context, actor Actor, id int64) (Broadcast, error) {
+	if _, err := c.readAs(ctx, actor, PermBroadcast, "broadcast.get"); err != nil {
 		return Broadcast{}, err
 	}
 	return c.store.BroadcastByID(ctx, id)
 }
 
 // TestBroadcast шлёт рассылку только нажавшему админу в личку. Счётчики и статус рассылки не меняются.
-func (c *Core) TestBroadcast(ctx context.Context, actorTg, id int64) error {
-	if _, err := c.readAs(ctx, actorTg, PermBroadcast, "broadcast.test"); err != nil {
+func (c *Core) TestBroadcast(ctx context.Context, actor Actor, id int64) error {
+	if _, err := c.readAs(ctx, actor, PermBroadcast, "broadcast.test"); err != nil {
 		return err
 	}
 	b, err := c.store.BroadcastByID(ctx, id)
@@ -153,7 +153,7 @@ func (c *Core) TestBroadcast(ctx context.Context, actorTg, id int64) error {
 	if c.sender == nil {
 		return ErrInternal
 	}
-	switch err := c.sender.Send(ctx, actorTg, b.Text, b.ButtonText, b.ButtonURL); {
+	switch err := c.sender.Send(ctx, actor.tg, b.Text, b.ButtonText, b.ButtonURL); {
 	case err == nil:
 		return nil
 	case errors.Is(err, ErrRecipientGone):
@@ -190,8 +190,8 @@ func broadcastHash(b Broadcast) string {
 // поэтому запуск ждёт «Да» владельца в Telegram, даже если просит сам владелец (угнанная сессия не разошлёт текст).
 // Владелец видит сегмент, число получателей и рассылку целиком, как её увидят абоненты. Отдаёт номер подтверждения.
 // Пока идёт другая рассылка: ErrBroadcastBusy сразу.
-func (c *Core) StartBroadcast(ctx context.Context, actorTg, id int64) (int64, error) {
-	if _, err := c.readAs(ctx, actorTg, PermBroadcast, "broadcast.start"); err != nil {
+func (c *Core) StartBroadcast(ctx context.Context, actor Actor, id int64) (int64, error) {
+	if _, err := c.readAs(ctx, actor, PermBroadcast, "broadcast.start"); err != nil {
 		return 0, err
 	}
 	b, err := c.store.BroadcastByID(ctx, id)
@@ -211,7 +211,7 @@ func (c *Core) StartBroadcast(ctx context.Context, actorTg, id int64) (int64, er
 		return 0, err
 	}
 	preview := []rune(b.Text)
-	return c.requestAction(ctx, actorTg, "broadcast_start", broadcastStartPayload{ID: id, By: actorTg, Segment: b.Segment,
+	return c.requestAction(ctx, actor, "broadcast_start", broadcastStartPayload{ID: id, By: actor.tg, Segment: b.Segment,
 		Total: total, Preview: string(preview[:min(len(preview), 200)]), ButtonText: b.ButtonText, ButtonURL: b.ButtonURL,
 		Hash: broadcastHash(b), text: b.Text})
 }
@@ -222,7 +222,7 @@ func (c *Core) onBroadcastApproved(ctx context.Context, payload []byte) error {
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return err
 	}
-	return c.asAdmin(ctx, p.By, PermBroadcast, "broadcast.start", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
+	return c.asAdmin(ctx, actorOf(p.By), PermBroadcast, "broadcast.start", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
 		b, err := tx.Broadcast(p.ID)
 		if err != nil {
 			return "", nil, err
@@ -254,8 +254,8 @@ func (c *Core) onBroadcastApproved(ctx context.Context, payload []byte) error {
 
 // CancelBroadcast отменяет черновик или идущую рассылку. Нужно право broadcast. Идущая останавливается
 // после текущего сообщения, остальные абоненты ничего не получат.
-func (c *Core) CancelBroadcast(ctx context.Context, actorTg, id int64) error {
-	return c.asAdmin(ctx, actorTg, PermBroadcast, "broadcast.cancel", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
+func (c *Core) CancelBroadcast(ctx context.Context, actor Actor, id int64) error {
+	return c.asAdmin(ctx, actor, PermBroadcast, "broadcast.cancel", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
 		b, err := tx.Broadcast(id)
 		if err != nil {
 			return "", nil, err

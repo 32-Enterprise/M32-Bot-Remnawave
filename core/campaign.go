@@ -73,7 +73,7 @@ func (c *Core) RegisterCampaign(ctx context.Context, tgID int64, username, lang,
 
 // SaveCampaign создаёт кампанию (ID 0) или меняет её название, долю партнёра и признак «включена». Код после
 // создания не меняется: по нему уже раздали ссылки. Нужно право promo.
-func (c *Core) SaveCampaign(ctx context.Context, actorTg int64, in Campaign) (Campaign, error) {
+func (c *Core) SaveCampaign(ctx context.Context, actor Actor, in Campaign) (Campaign, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	if in.Name == "" || len([]rune(in.Name)) > maxCampaignName || in.PartnerPercent < 0 || in.PartnerPercent > 100 {
 		return in, ErrInvalid
@@ -82,7 +82,7 @@ func (c *Core) SaveCampaign(ctx context.Context, actorTg int64, in Campaign) (Ca
 		return in, ErrInvalid
 	}
 	var out Campaign
-	err := c.asAdmin(ctx, actorTg, PermPromo, "campaign.save", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
+	err := c.asAdmin(ctx, actor, PermPromo, "campaign.save", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
 		out = in
 		if in.ID == 0 {
 			out.CreatedAt = now
@@ -113,8 +113,8 @@ func boolText(b bool) string {
 }
 
 // Campaigns отдаёт кампании, новые первыми. Нужно право stats.
-func (c *Core) Campaigns(ctx context.Context, actorTg int64) ([]Campaign, error) {
-	if _, err := c.readAs(ctx, actorTg, PermStats, "campaign.list"); err != nil {
+func (c *Core) Campaigns(ctx context.Context, actor Actor) ([]Campaign, error) {
+	if _, err := c.readAs(ctx, actor, PermStats, "campaign.list"); err != nil {
 		return nil, err
 	}
 	return c.store.Campaigns(ctx)
@@ -123,8 +123,8 @@ func (c *Core) Campaigns(ctx context.Context, actorTg int64) ([]Campaign, error)
 // CampaignReport считает кампанию за период [from, to): запуски, новые, пробные, оплаты, выручку за вычетом
 // возвратов и долю партнёра. Доля это расчётная цифра выручка × процент, выплаты вручную. Цифры считаются запросом
 // по таблицам, отдельных счётчиков нет. Нужно право stats. Период до 90 дней, дни считаются в часовом поясе from.
-func (c *Core) CampaignReport(ctx context.Context, actorTg, id int64, from, to time.Time) (CampaignReport, error) {
-	if _, err := c.readAs(ctx, actorTg, PermStats, "campaign.report"); err != nil {
+func (c *Core) CampaignReport(ctx context.Context, actor Actor, id int64, from, to time.Time) (CampaignReport, error) {
+	if _, err := c.readAs(ctx, actor, PermStats, "campaign.report"); err != nil {
 		return CampaignReport{}, err
 	}
 	if !to.After(from) {

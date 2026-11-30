@@ -110,7 +110,7 @@ func TestBuyGiftRejects(t *testing.T) {
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
 	hidden := e.tariff(t, "Старый", core.Period{Days: 30, Price: 100})
 	hidden.Active = false
-	if _, err := e.c.SaveTariff(ctx, owner, hidden); err != nil {
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), hidden); err != nil {
 		t.Fatal(err)
 	}
 	e.topup(t, 100000)
@@ -147,7 +147,7 @@ func TestBuyGiftBanned(t *testing.T) {
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	e.topup(t, 1000)
-	if err := e.c.Ban(ctx, owner, e.user.ID, "тест"); err != nil {
+	if err := e.c.Ban(ctx, core.AsActor(owner), e.user.ID, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey); !errors.Is(err, core.ErrBanned) {

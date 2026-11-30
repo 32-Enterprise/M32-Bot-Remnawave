@@ -94,7 +94,7 @@ func TestAdminGatewaysGolden(t *testing.T) {
 	}
 	golden(t, "admin_gateways", rec.Body.Bytes())
 	// Включить кассу без ключей нельзя: сначала включённую выключаем и сбрасываем реквизиты.
-	if _, err := e.c.ResetSetting(contextBG, adminOwner, "manual.enabled"); err != nil {
+	if _, err := e.c.ResetSetting(contextBG, e.c.ConsoleActor(), "manual.enabled"); err != nil {
 		t.Fatal(err)
 	}
 	e.cfg.Reset("manual.details")

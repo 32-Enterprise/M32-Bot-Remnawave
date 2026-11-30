@@ -27,9 +27,9 @@ func (c *Core) DisableRecurring(ctx context.Context, userID int64) error {
 // AdminDisableRecurring отключает автоплатёж абонента от имени админа: списаний больше нет, способ оплаты отзывается
 // у кассы, автоплатёж звёздами отменяется, абонент получает сообщение. Нужно право grant: действие влияет на деньги
 // абонента. Запись в журнале действий идёт в той же транзакции.
-func (c *Core) AdminDisableRecurring(ctx context.Context, actorTg, userID int64) error {
+func (c *Core) AdminDisableRecurring(ctx context.Context, actor Actor, userID int64) error {
 	var cs Consent
-	err := c.asAdmin(ctx, actorTg, PermGrant, "recurring.disable", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
+	err := c.asAdmin(ctx, actor, PermGrant, "recurring.disable", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
 		var err error
 		if cs, err = disableRecurringTx(tx, userID, now); err != nil {
 			return "", nil, err

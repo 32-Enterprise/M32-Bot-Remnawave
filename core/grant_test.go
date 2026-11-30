@@ -14,12 +14,12 @@ const day = 24 * time.Hour
 func TestGrantDays(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
-	if _, err := e.c.GrantDays(ctx, owner, e.user.ID, 7); !errors.Is(err, core.ErrNoSub) {
+	if _, err := e.c.GrantDays(ctx, core.AsActor(owner), e.user.ID, 7); !errors.Is(err, core.ErrNoSub) {
 		t.Fatalf("без подписки: ждали ErrNoSub, получили %v", err)
 	}
 
 	sub := e.bought(t)
-	got, err := e.c.GrantDays(ctx, owner, e.user.ID, 7)
+	got, err := e.c.GrantDays(ctx, core.AsActor(owner), e.user.ID, 7)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestGrantDays(t *testing.T) {
 	if _, err := e.c.ExpireDue(ctx); err != nil {
 		t.Fatal(err)
 	}
-	got, err = e.c.GrantDays(ctx, owner, e.user.ID, 7)
+	got, err = e.c.GrantDays(ctx, core.AsActor(owner), e.user.ID, 7)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestGrantDays(t *testing.T) {
 	}
 
 	for _, bad := range []int{0, -1, 366} {
-		if _, err := e.c.GrantDays(ctx, owner, e.user.ID, bad); !errors.Is(err, core.ErrInvalid) {
+		if _, err := e.c.GrantDays(ctx, core.AsActor(owner), e.user.ID, bad); !errors.Is(err, core.ErrInvalid) {
 			t.Fatalf("%d дней: ждали ErrInvalid, получили %v", bad, err)
 		}
 	}
@@ -55,13 +55,13 @@ func TestGrantDaysHelper(t *testing.T) {
 	e := newSecEnv(t)
 	e.bought(t)
 	e.addHelperTg(t, 500, core.PermUsers)
-	if _, err := e.c.GrantDays(ctx, 500, e.user.ID, 7); !errors.Is(err, core.ErrForbidden) {
+	if _, err := e.c.GrantDays(ctx, core.AsActor(500), e.user.ID, 7); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("без права grant: ждали ErrForbidden, получили %v", err)
 	}
 
 	e.addHelperTg(t, 501, core.PermGrant)
 	before := len(e.notes.ToAdmins)
-	if _, err := e.c.GrantDays(ctx, 501, e.user.ID, 7); err != nil {
+	if _, err := e.c.GrantDays(ctx, core.AsActor(501), e.user.ID, 7); err != nil {
 		t.Fatal(err)
 	}
 	e.process(t)

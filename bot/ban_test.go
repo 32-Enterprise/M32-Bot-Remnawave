@@ -10,7 +10,7 @@ import (
 func banned(t *testing.T, e *env) {
 	t.Helper()
 	u := e.start(t)
-	if err := e.c.Ban(context.Background(), owner, u.ID, "тест"); err != nil {
+	if err := e.c.Ban(context.Background(), e.c.ConsoleActor(), u.ID, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	e.api.take()
