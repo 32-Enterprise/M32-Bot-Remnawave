@@ -122,7 +122,8 @@ func (b *Bot) adminRows(r *req, topic string, uid int64, banned bool) [][]Button
 	return rows
 }
 
-// Confirm шлёт админу в личку подтверждение. Вход: три кода и «Это не я». Остальное: «Да» и «Нет».
+// Confirm шлёт админу в личку подтверждение. Вход: три кода и «Это не я». Остальное: «Да» и «Нет»,
+// а перед ними сообщение абонентам, если действие его рассылает.
 func (b *Bot) Confirm(ctx context.Context, n core.ConfirmTask) error {
 	r := &req{lang: b.lang("")}
 	id := n.ConfirmID
@@ -137,6 +138,12 @@ func (b *Bot) Confirm(ctx context.Context, n core.ConfirmTask) error {
 		}
 		s.Rows = [][]Button{row, {b.btn(r, "btn.not_me", data("lg", id, "no"))}}
 	} else {
+		// Сообщение абонентам владелец видит таким, каким его получат они: подтверждает то, что видел.
+		if p := n.Preview; p != nil {
+			if err := b.Send(ctx, n.AdminTgID, p.Text, p.ButtonText, p.ButtonURL); err != nil {
+				return err
+			}
+		}
 		vars := map[string]string{"kind": n.Kind, "by": n.Vars["by"], "ip": n.Vars["ip"], "details": confirmDetails(n.Vars)}
 		s.Text = b.t(r, "confirm.action", vars)
 		s.Rows = [][]Button{{b.btn(r, "btn.yes", data("cf", id, "y")), b.btn(r, "btn.no", data("cf", id, "n"))}}

@@ -30,19 +30,29 @@ type ConfirmTask struct {
 	AdminTgID int64             `json:"admin_tg_id"`
 	Kind      string            `json:"kind"`
 	Vars      map[string]string `json:"vars,omitempty"`
+	// Preview это сообщение так, как его увидят абоненты. Бот шлёт его админу перед сообщением с кнопками.
+	Preview *Preview `json:"preview,omitempty"`
+}
+
+// Preview это сообщение абонентам целиком: текст в разметке Telegram HTML и кнопка-ссылка.
+type Preview struct {
+	Text       string `json:"text"`
+	ButtonText string `json:"button_text,omitempty"`
+	ButtonURL  string `json:"button_url,omitempty"`
 }
 
 // KindNotifyConfirm шлёт админу подтверждение с кнопками.
 const KindNotifyConfirm = "notify.confirm"
 
 // newConfirm создаёт подтверждение на 2 минуты и ставит в очередь сообщение админу.
-func (c *Core) newConfirm(tx Tx, adminTg int64, kind string, payload []byte, vars map[string]string, now time.Time) (Confirm, error) {
+// preview не nil: перед кнопками админ получает сообщение так, как его увидят абоненты.
+func (c *Core) newConfirm(tx Tx, adminTg int64, kind string, payload []byte, vars map[string]string, preview *Preview, now time.Time) (Confirm, error) {
 	cf := Confirm{AdminTg: adminTg, Kind: kind, Payload: payload, CreatedAt: now, ExpiresAt: now.Add(confirmTTL)}
 	var err error
 	if cf.ID, err = tx.CreateConfirm(cf); err != nil {
 		return cf, err
 	}
-	body, err := json.Marshal(ConfirmTask{ConfirmID: cf.ID, AdminTgID: adminTg, Kind: kind, Vars: vars})
+	body, err := json.Marshal(ConfirmTask{ConfirmID: cf.ID, AdminTgID: adminTg, Kind: kind, Vars: vars, Preview: preview})
 	if err != nil {
 		return cf, err
 	}

@@ -165,13 +165,21 @@ func (c *Core) TestBroadcast(ctx context.Context, actorTg, id int64) error {
 }
 
 // broadcastStartPayload это то, что владелец видит и подтверждает перед запуском рассылки: кому, сколько и что.
+// Сам текст владелец получает отдельным сообщением, как у абонентов, а в заявке его начало, кнопка и ссылка.
 type broadcastStartPayload struct {
-	ID      int64  `json:"id"`
-	By      int64  `json:"by"`
-	Segment string `json:"segment"`
-	Total   int    `json:"total"`
-	Preview string `json:"preview"`
-	Hash    string `json:"hash"`
+	ID         int64  `json:"id"`
+	By         int64  `json:"by"`
+	Segment    string `json:"segment"`
+	Total      int    `json:"total"`
+	Preview    string `json:"preview"`
+	ButtonText string `json:"button_text,omitempty"`
+	ButtonURL  string `json:"button_url,omitempty"`
+	Hash       string `json:"hash"`
+	text       string // весь текст: уходит владельцу сообщением, в заявку не пишется
+}
+
+func (p broadcastStartPayload) preview() Preview {
+	return Preview{Text: p.text, ButtonText: p.ButtonText, ButtonURL: p.ButtonURL}
 }
 
 func broadcastHash(b Broadcast) string {
@@ -180,7 +188,7 @@ func broadcastHash(b Broadcast) string {
 
 // StartBroadcast просит запустить черновик. Нужно право broadcast. Рассылка уходит всем абонентам сегмента,
 // поэтому запуск ждёт «Да» владельца в Telegram, даже если просит сам владелец (угнанная сессия не разошлёт текст).
-// Владелец видит сегмент, число получателей и начало текста. Отдаёт номер подтверждения.
+// Владелец видит сегмент, число получателей и рассылку целиком, как её увидят абоненты. Отдаёт номер подтверждения.
 // Пока идёт другая рассылка: ErrBroadcastBusy сразу.
 func (c *Core) StartBroadcast(ctx context.Context, actorTg, id int64) (int64, error) {
 	if _, err := c.Require(ctx, actorTg, PermBroadcast, "broadcast.start"); err != nil {
@@ -204,7 +212,8 @@ func (c *Core) StartBroadcast(ctx context.Context, actorTg, id int64) (int64, er
 	}
 	preview := []rune(b.Text)
 	return c.RequestAction(ctx, actorTg, "broadcast_start", broadcastStartPayload{ID: id, By: actorTg, Segment: b.Segment,
-		Total: total, Preview: string(preview[:min(len(preview), 200)]), Hash: broadcastHash(b)})
+		Total: total, Preview: string(preview[:min(len(preview), 200)]), ButtonText: b.ButtonText, ButtonURL: b.ButtonURL,
+		Hash: broadcastHash(b), text: b.Text})
 }
 
 // onBroadcastApproved запускает рассылку после «Да» владельца. Текст должен остаться тем, что владелец видел.

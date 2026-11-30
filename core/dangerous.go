@@ -40,6 +40,11 @@ type adminPayload struct {
 
 // request создаёт подтверждение опасного действия для владельца. Само действие выполнится после «Да».
 func (c *Core) request(ctx context.Context, actorTg int64, kind string, payload any, vars map[string]string, secret string) (int64, error) {
+	return c.requestPreview(ctx, actorTg, kind, payload, vars, secret, nil)
+}
+
+// requestPreview как request, но перед кнопками владелец получает сообщение так, как его увидят абоненты.
+func (c *Core) requestPreview(ctx context.Context, actorTg int64, kind string, payload any, vars map[string]string, secret string, preview *Preview) (int64, error) {
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return 0, err
@@ -54,7 +59,7 @@ func (c *Core) request(ctx context.Context, actorTg int64, kind string, payload 
 	var cf Confirm
 	err = c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
-		if cf, err = c.newConfirm(tx, c.owner, kind, body, requestVars(ctx, actorTg, vars), now); err != nil {
+		if cf, err = c.newConfirm(tx, c.owner, kind, body, requestVars(ctx, actorTg, vars), preview, now); err != nil {
 			return err
 		}
 		return c.audit(ctx, tx, actorTg, "request:"+kind, itoa(cf.ID), logged, now)
@@ -160,7 +165,8 @@ func (c *Core) OnApproved(kind string, perm Perm, fn func(ctx context.Context, p
 }
 
 // RequestAction просит владельца подтвердить внешнее опасное действие (выгрузка базы, рассылка всем).
-// Владелец видит данные действия целиком: что видит, то и подтверждает.
+// Владелец видит данные действия целиком: что видит, то и подтверждает. Действие с сообщением абонентам
+// (previewer) владелец получает ещё и таким, каким его увидят абоненты.
 func (c *Core) RequestAction(ctx context.Context, actorTg int64, kind string, payload any) (int64, error) {
 	act, ok := c.actions[kind]
 	if !ok {
@@ -193,7 +199,17 @@ func (c *Core) RequestAction(ctx context.Context, actorTg int64, kind string, pa
 		head := string(r[:min(len(r), maxTextPreview)])
 		details = fmt.Sprintf("%s %s: %s … (всего %d знаков)", tp.Key, tp.Lang, head, len(r))
 	}
-	return c.request(ctx, actorTg, kind, actionPayload{By: actorTg, Data: data}, map[string]string{"details": details}, "")
+	var preview *Preview
+	if p, ok := payload.(previewer); ok {
+		pv := p.preview()
+		preview = &pv
+	}
+	return c.requestPreview(ctx, actorTg, kind, actionPayload{By: actorTg, Data: data}, map[string]string{"details": details}, "", preview)
+}
+
+// previewer это данные действия, которое уходит абонентам сообщением. Владелец видит это сообщение перед «Да».
+type previewer interface {
+	preview() Preview
 }
 
 // maxTextPreview это сколько знаков правки текста видно в сообщении владельцу, если правка длинная.
