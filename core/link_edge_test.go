@@ -1,0 +1,108 @@
+package core_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/32-Enterprise/worker/core"
+)
+
+// Привязка наперегонки: почта или Telegram уже есть у аккаунта, вторая привязка отказывает своим кодом и ничего
+// не меняет. Перезаписать их нельзя.
+func TestLinkSecondRaceRefused(t *testing.T) {
+	ctx := context.Background()
+	t.Run("вторая почта", func(t *testing.T) {
+		e := mailEnv(t)
+		u := e.botUser(t, 4001)
+		first := e.linkCode(t, u.ID, "a@example.com")
+		second := e.linkCode(t, u.ID, "b@example.com")
+		if _, err := e.c.LinkEmailConfirm(ctx, u.ID, "a@example.com", first, web); err != nil {
+			t.Fatal(err)
+		}
+		before := e.st.Fingerprint()
+		if _, err := e.c.LinkEmailConfirm(ctx, u.ID, "b@example.com", second, web); !errors.Is(err, core.ErrLinkHasMail) {
+			t.Fatalf("вторая почта: %v", err)
+		}
+		if e.st.Fingerprint() != before {
+			t.Fatal("вторая почта что-то изменила")
+		}
+	})
+	// Telegram появился у аккаунта другим путём, пока ссылка была открыта: ни открытие, ни «Да» его не перезапишут.
+	for _, at := range []string{"до открытия", "до «Да»"} {
+		t.Run("Telegram уже есть "+at, func(t *testing.T) {
+			e := newEmailEnv(t)
+			st, err := e.c.LinkTgStart(ctx, e.u.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			withTg := func() {
+				u, err := e.st.User(ctx, e.u.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				u.TgID = 7007
+				e.st.SetUser(u)
+			}
+			if at == "до открытия" {
+				withTg()
+				if _, err := e.c.LinkTgOpen(ctx, st.Nonce, 5005); !errors.Is(err, core.ErrLinkHasTg) {
+					t.Fatalf("открытие: %v", err)
+				}
+				return
+			}
+			p, err := e.c.LinkTgOpen(ctx, st.Nonce, 5005)
+			if err != nil {
+				t.Fatal(err)
+			}
+			withTg()
+			before := e.st.Fingerprint()
+			if _, err := e.c.LinkTgConfirm(ctx, p.ID, 5005, "x"); !errors.Is(err, core.ErrLinkHasTg) {
+				t.Fatalf("«Да»: %v", err)
+			}
+			if e.st.Fingerprint() != before {
+				t.Fatal("«Да» что-то изменило")
+			}
+		})
+	}
+	t.Run("почта выключена", func(t *testing.T) {
+		e := mailEnv(t)
+		u := e.botUser(t, 4001)
+		code := e.linkCode(t, u.ID, "a@example.com")
+		if err := e.cfg.Set("mail.enabled", "false"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.c.LinkEmailConfirm(ctx, u.ID, "a@example.com", code, web); !errors.Is(err, core.ErrEmailOff) {
+			t.Fatalf("почта выключена: %v", err)
+		}
+	})
+	t.Run("отвязать нечего", func(t *testing.T) {
+		e := newEmailEnv(t)
+		if until := e.c.TgUnlinkUntil(ctx, e.u); !until.IsZero() {
+			t.Fatalf("у аккаунта без Telegram срок отвязки %v", until)
+		}
+	})
+}
+
+// Цена подарка: подарки выключены, тариф скрыт или срока нет: отказ своим кодом.
+func TestGiftQuoteRefusals(t *testing.T) {
+	ctx := context.Background()
+	e, tr := boughtEnv(t)
+	if _, err := e.c.GiftQuote(ctx, e.user.ID, tr.ID, 7); !errors.Is(err, core.ErrNoPeriod) {
+		t.Fatalf("срока нет: %v", err)
+	}
+	hidden := tr
+	hidden.Active = false
+	if _, err := e.c.SaveTariff(ctx, owner, hidden); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.GiftQuote(ctx, e.user.ID, tr.ID, 30); !errors.Is(err, core.ErrTariffHidden) {
+		t.Fatalf("скрытый тариф: %v", err)
+	}
+	if err := e.cfg.Set("gifts.enabled", "false"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.GiftQuote(ctx, e.user.ID, tr.ID, 30); !errors.Is(err, core.ErrGiftOff) {
+		t.Fatalf("подарки выключены: %v", err)
+	}
+}
