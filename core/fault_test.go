@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -123,7 +124,10 @@ type sweepCase struct {
 // не изменилось, повтор без сбоя даёт те же деньги и сроки, что прогон без сбоев.
 func sweep(t *testing.T, cases []sweepCase) {
 	t.Helper()
-	for _, sc := range cases {
+	for i, sc := range cases {
+		if onSQLite() && i > 0 {
+			continue
+		}
 		t.Run(sc.name, func(t *testing.T) {
 			f := &fault{}
 			faults.Store(t, f)
@@ -136,7 +140,7 @@ func sweep(t *testing.T, cases []sweepCase) {
 			if total == 0 {
 				t.Skip("действие не зовёт хранилище: проверять нечего")
 			}
-			for at := 1; at <= total; at++ {
+			for _, at := range faultPoints(total) {
 				sweepAt(t, sc, at, cleanErr, want)
 			}
 		})
@@ -184,6 +188,23 @@ func sweepAt(t *testing.T, sc sweepCase, at int, cleanErr error, want string) {
 			t.Fatalf("после сбоя в %s и повтора деньги и сроки\n%s\nа без сбоя\n%s", where, got, want)
 		}
 	})
+}
+
+// onSQLite говорит, что тесты ядра идут на настоящей базе. Там sweep берёт первый сценарий каждой таблицы и роняет
+// в нём один вызов из середины: проверяется, что настоящий откат ведёт себя как откат фейка. Каждый вызов каждого
+// сценария роняется на тестовом хранилище, а база с миграциями под -race на каждую точку стоила бы десятки минут.
+func onSQLite() bool { return os.Getenv("WORKER_CORE_STORE") == "sqlite" }
+
+// faultPoints отдаёт номера вызовов, которые sweep уронит: все на тестовом хранилище, средний на SQLite.
+func faultPoints(total int) []int {
+	if onSQLite() {
+		return []int{(total + 1) / 2}
+	}
+	out := make([]int, total)
+	for i := range out {
+		out[i] = i + 1
+	}
+	return out
 }
 
 // maxSweepUser это до какого номера moneyState и moneyOK ищут абонентов: сценарии sweep маленькие.
