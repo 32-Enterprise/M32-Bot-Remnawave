@@ -34,7 +34,7 @@ type Stats struct {
 	FirstPaid  int
 	ActiveSubs int // на конец периода (или на сейчас, если период ещё идёт)
 	StuckTasks int
-	StuckUsers []int64 // абоненты, у которых зависла очередь панели
+	StuckUsers []int64 // абоненты, у которых зависла задача: панель, уведомление, письмо, отмена автоподписки Stars
 	Pay        PaySummary
 }
 

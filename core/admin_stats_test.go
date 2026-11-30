@@ -195,3 +195,45 @@ func TestStatsStuckPanelOp(t *testing.T) {
 		t.Errorf("действие с панелью висит два часа: %+v %v", st, err)
 	}
 }
+
+// Зависшая отмена автоподписки Stars и зависшее письмо показывают абонента в сводке: он может продолжать платить
+// звёздами или не получать писем. Подтверждение админу абонента не называет: в сводке только число задач.
+func TestStatsStuckUserKinds(t *testing.T) {
+	for _, c := range []struct {
+		name, kind string
+		body       func(userID int64) any
+		user       bool
+	}{
+		{"отмена автоподписки Stars", core.KindStarsCancel, func(id int64) any {
+			return map[string]any{"user_id": id, "tg_id": 1001, "charge_id": "ch1"}
+		}, true},
+		{"письмо", core.KindMail, func(id int64) any { return core.MailTask{UserID: id, Key: "mail.test"} }, true},
+		{"подтверждение админу", core.KindNotifyConfirm, func(int64) any {
+			return core.ConfirmTask{ConfirmID: 1, AdminTgID: owner, Kind: "broadcast"}
+		}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ctx := context.Background()
+			e, s, _ := statsEnv(t)
+			body, err := json.Marshal(c.body(e.user.ID))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := e.st.Tx(ctx, func(tx core.Tx) error {
+				_, err := tx.Enqueue(c.kind, body, e.clock.Now())
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			e.clock.Add(2 * time.Hour)
+			st, err := s.Stats(ctx, owner, janDay(1), janDay(2))
+			want := 0
+			if c.user {
+				want = 1
+			}
+			if err != nil || st.StuckTasks != 1 || len(st.StuckUsers) != want || (c.user && st.StuckUsers[0] != e.user.ID) {
+				t.Errorf("задача висит два часа: задач %d, абоненты %v, %v", st.StuckTasks, st.StuckUsers, err)
+			}
+		})
+	}
+}

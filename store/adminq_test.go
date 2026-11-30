@@ -325,3 +325,41 @@ func TestStatsStuckUsers(t *testing.T) {
 		t.Fatalf("зависшее действие с панелью: %+v %v", d, err)
 	}
 }
+
+// Абонент зависшей отмены автоподписки Stars и зависшего письма есть в сводке; подтверждение админу абонента не называет.
+func TestStatsStuckUserKinds(t *testing.T) {
+	for _, c := range []struct {
+		name, kind string
+		body       func(userID int64) any
+		user       bool
+	}{
+		{"отмена автоподписки Stars", core.KindStarsCancel, func(id int64) any {
+			return map[string]any{"user_id": id, "tg_id": 1001, "charge_id": "ch1"}
+		}, true},
+		{"письмо", core.KindMail, func(id int64) any { return core.MailTask{UserID: id, Key: "mail.test"} }, true},
+		{"письмо с кодом без аккаунта", core.KindMail, func(int64) any { return core.MailTask{CodeID: 5, Key: "mail.code"} }, false},
+		{"подтверждение админу", core.KindNotifyConfirm, func(int64) any {
+			return core.ConfirmTask{ConfirmID: 1, AdminTgID: 1, Kind: "broadcast"}
+		}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, uid := newCoreStore(t)
+			body, err := json.Marshal(c.body(uid))
+			if err != nil {
+				t.Fatal(err)
+			}
+			tx(t, s, func(tx core.Tx) error {
+				_, err := tx.Enqueue(c.kind, body, tNow.Add(-2*time.Hour))
+				return err
+			})
+			d, err := s.StatsData(context.Background(), core.StatsQuery{From: tNow, To: tNow.Add(time.Hour), At: tNow, StuckBefore: tNow.Add(-time.Hour)})
+			want := 0
+			if c.user {
+				want = 1
+			}
+			if err != nil || d.StuckTasks != 1 || len(d.StuckUsers) != want || (c.user && d.StuckUsers[0] != uid) {
+				t.Fatalf("задача висит два часа: задач %d, абоненты %v, %v", d.StuckTasks, d.StuckUsers, err)
+			}
+		})
+	}
+}

@@ -194,12 +194,16 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 			continue
 		}
 		d.StuckTasks++
-		if uid := s.taskUser(r.Task); uid != 0 && !users[uid] && len(d.StuckUsers) < 20 {
+		if uid := s.taskUser(r.Task); uid != 0 && !users[uid] {
 			users[uid] = true
 			d.StuckUsers = append(d.StuckUsers, uid)
 		}
 	}
+	// Как в SQLite: двадцать абонентов с меньшими номерами.
 	sort.Slice(d.StuckUsers, func(i, j int) bool { return d.StuckUsers[i] < d.StuckUsers[j] })
+	if len(d.StuckUsers) > 20 {
+		d.StuckUsers = d.StuckUsers[:20]
+	}
 	return d, nil
 }
 
@@ -211,23 +215,23 @@ func cmpTime(refunded, paid time.Time) time.Time {
 	return refunded
 }
 
-// taskUser находит абонента задачи очереди: синхронизации по подписке или уведомления.
+// taskUser находит абонента задачи очереди, как SQLite: у синхронизации и действия с панелью по подписке,
+// у уведомления, письма, подтверждения и отмены автоподписки Stars по полю user_id (у подтверждения его нет).
 func (s *Store) taskUser(t core.Task) int64 {
 	switch t.Kind {
-	case core.KindPanelSync:
-		var p core.PanelSyncTask
+	case core.KindPanelSync, core.KindPanelOp:
+		var p struct {
+			SubID int64 `json:"sub_id"`
+		}
 		if json.Unmarshal(t.Payload, &p) == nil {
 			return s.st.subs[p.SubID].UserID
 		}
-	case core.KindPanelOp:
-		var p core.PanelOpTask
-		if json.Unmarshal(t.Payload, &p) == nil {
-			return s.st.subs[p.SubID].UserID
+	case core.KindNotifyUser, core.KindNotifyConfirm, core.KindMail, core.KindStarsCancel:
+		var p struct {
+			UserID int64 `json:"user_id"`
 		}
-	case core.KindNotifyUser:
-		var n core.NotifyTask
-		if json.Unmarshal(t.Payload, &n) == nil {
-			return n.UserID
+		if json.Unmarshal(t.Payload, &p) == nil {
+			return p.UserID
 		}
 	}
 	return 0
