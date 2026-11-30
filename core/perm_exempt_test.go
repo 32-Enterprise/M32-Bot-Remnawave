@@ -1,0 +1,69 @@
+package core_test
+
+// Причины исключений из таблицы прав.
+const (
+	// Абонент действует от своего имени: номер абонента берёт бот из апдейта Telegram или API из сессии кабинета.
+	whyUser = "функция абонента: действует над своим аккаунтом, номер абонента из сессии или апдейта"
+	// Вход и регистрация: личность ещё только проверяется, прав у вызывающего нет.
+	whyLogin = "вход или регистрация: личность проверяется паролем, кодом или подписью, прав ещё нет"
+	// Кнопка в сообщении Telegram: нажать может только адресат сообщения, это и есть проверка.
+	whyButton = "нажатие кнопки: подтверждение принимает только адресат сообщения, чужое нажатие ErrForbidden"
+	// Воркер, планировщик и вебхуки: зовёт процесс, а не человек.
+	whyJob = "служебная: зовут воркер, планировщик или вебхук кассы и панели, не человек"
+	// Команды запуска и настройки процесса: зовёт cmd/worker при старте или из консоли сервера.
+	whyStart = "служебная: зовёт cmd/worker при старте или консольная команда на сервере"
+	// Чтение открытых данных и настроек без действия над чужим аккаунтом.
+	whyRead = "чтение того, что видят все абоненты, или настройки процесса: ничего не меняет и тайн не отдаёт"
+	// Проверка права сама по себе: её зовут, чтобы решить, пускать ли.
+	whyCheck = "сама проверка права: отказ и журнал у неё свои (TestRequire, TestSessionsCheckPerms)"
+	// Поддержка в группе админов: связь «сообщение в группе ↔ абонент».
+	whySupport = "служебная поддержки: связь сообщения в группе с абонентом; право support проверяет бот через IsAdmin до вызова"
+)
+
+// permExempt это методы ядра, которые не функции админа, с причиной.
+var permExempt = map[string]string{
+	"AcceptLegal": whyUser, "Addons": whyUser, "ApplyPromo": whyUser, "Buy": whyUser, "BuyDevice": whyUser,
+	"BuyDeviceOnce": whyUser, "BuyGift": whyUser, "BuyOrRemember": whyUser, "BuyTraffic": whyUser,
+	"BuyTrafficOnce": whyUser, "BuyTrial": whyUser, "CancelGift": whyUser, "CancelPlan": whyUser,
+	"CancelPlanOnce": whyUser, "CheckPayment": whyUser, "ClaimGift": whyUser, "ConfirmConsent": whyUser,
+	"ConsentProposal": whyUser, "ConsentTerms": whyUser, "Consents": whyUser, "CreatePayment": whyUser,
+	"CreatePaymentFrom": whyUser, "CreateSavingPayment": whyUser, "DeleteDevice": whyUser, "Devices": whyUser,
+	"DisableRecurring": whyUser, "GiftCode": whyUser, "GiftQuote": whyUser, "History": whyUser,
+	"LinkEmailConfirm": whyUser, "LinkEmailStart": whyUser, "LinkTgStart": whyUser, "LiveConsent": whyUser,
+	"LiveStarSubs": whyUser, "LogoutAll": whyUser, "MarkReachable": whyUser, "MarkUnreachable": whyUser,
+	"MyGifts": whyUser, "MyPayment": whyUser, "PendingChoice": whyUser, "Quote": whyUser, "RefStats": whyUser,
+	"RememberBuy": whyUser, "RenameDevice": whyUser, "ResetDevices": whyUser, "RevokeLink": whyUser,
+	"SetAutoRenew": whyUser, "SetLang": whyUser, "SetMailSubscription": whyUser, "SetNotifyMail": whyUser,
+	"SetScreen": whyUser, "Sub": whyUser, "Trial": whyUser, "UnlinkTelegram": whyUser, "Serving": whyUser,
+	"User": whyUser, "UserByTg": whyUser, "TgUnlinkUntil": whyUser, "LegalNeeded": whyUser, "TrialOpen": whyUser,
+	"GatewaysFor": whyUser, "Unsubscribe": whyUser, "UnsubscribeLang": whyUser, "ParseUnsubToken": whyUser,
+
+	"Register": whyLogin, "RegisterCampaign": whyLogin, "RegisterRef": whyLogin, "TgLogin": whyLogin,
+	"EmailStart": whyLogin, "EmailVerify": whyLogin, "OpenSession": whyLogin, "SessionUser": whyLogin,
+	"Logout": whyLogin, "LoginStart": whyLogin, "LoginPoll": whyLogin, "LoginFinish": whyLogin,
+	"SessionAdmin": whyLogin, "WebLoginStart": whyLogin, "WebLoginOpen": whyLogin, "WebLoginPoll": whyLogin,
+	"LinkTgOpen": whyLogin,
+
+	"AnswerConfirm": whyButton, "AnswerLogin": whyButton, "AnswerLoginCode": whyButton,
+	"WebLoginAnswer": whyButton, "LinkTgConfirm": whyButton, "LinkTgCancel": whyButton,
+
+	"AutoRenewDue": whyJob, "ChargeDue": whyJob, "CleanCabinet": whyJob, "CleanSupport": whyJob,
+	"ExpireDue": whyJob, "ProcessDue": whyJob, "Reconcile": whyJob, "ReconcilePayments": whyJob,
+	"RefundDueGifts": whyJob, "RemindDue": whyJob, "RunBroadcast": whyJob, "SendSummary": whyJob,
+	"HandlePanelEvent": whyJob, "Credit": whyJob, "CreditOwn": whyJob, "ChargeRecurring": whyJob,
+	"FindPending": whyJob, "ReportError": whyJob, "Kick": whyJob, "PaymentExternalID": whyJob,
+	"PaymentSource": whyJob,
+	"SyncSub":       "только в тестах (export_test.go): повтор синхронизации",
+
+	"AllowAllAdminIPs": whyStart, "SetOwnerPassword": whyStart, "OnApproved": whyStart,
+	"SetChatTopics": "служебная: бот записывает темы, которые сам создал в уже привязанной группе",
+
+	"AdminChat": whyRead, "AppIcon": whyRead, "EmailOn": whyRead, "FreeTrialOn": whyRead, "Gateways": whyRead,
+	"GiftTTLDays": whyRead, "Lang": whyRead, "LegalTerms": whyRead, "Location": whyRead, "Maintenance": whyRead,
+	"PaidTrial": whyRead, "RecurringGateways": whyRead, "RecurringOn": whyRead, "StarsFor30": whyRead,
+	"Tariff": whyRead, "Tariffs": whyRead, "TopupPresets": whyRead,
+
+	"IsAdmin": whyCheck, "IsStaff": whyCheck, "Require": whyCheck,
+
+	"SupportCard": whySupport, "SupportUser": whySupport, "LinkSupport": whySupport,
+}

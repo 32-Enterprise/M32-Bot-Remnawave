@@ -1,0 +1,82 @@
+package core_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/32-Enterprise/worker/core"
+)
+
+// Действие помощника, которое ждёт «Да» владельца, после «Да» проверяет право автора заново: помощника лишили
+// права или отключили между запросом и «Да», действие не выполняется. Без этого то же действие выполняется.
+func TestApprovedActionRechecksRight(t *testing.T) {
+	cases := []struct {
+		name    string
+		perm    core.Perm
+		request func(ctx context.Context, f *permFix, tg int64) (int64, error)
+		done    func(ctx context.Context, f *permFix) bool
+	}{
+		{"правка тарифа", core.PermTariffs, func(ctx context.Context, f *permFix, tg int64) (int64, error) {
+			tr := f.tariff
+			tr.Periods = []core.Period{{Days: 30, Price: 200}}
+			res, err := f.c.SaveTariffAs(ctx, tg, tr)
+			return res.ConfirmID, err
+		}, func(ctx context.Context, f *permFix) bool {
+			tr, err := f.c.Tariff(ctx, f.tariff.ID)
+			return err == nil && tr.Periods[0].Price == 200
+		}},
+		{"запуск рассылки", core.PermBroadcast, func(ctx context.Context, f *permFix, tg int64) (int64, error) {
+			return f.c.StartBroadcast(ctx, tg, f.bc)
+		}, func(ctx context.Context, f *permFix) bool {
+			b, err := f.c.BroadcastByID(ctx, owner, f.bc)
+			return err == nil && b.Status != core.BcDraft
+		}},
+		{"внешнее действие", core.PermStats, func(ctx context.Context, f *permFix, tg int64) (int64, error) {
+			return f.c.RequestAction(ctx, tg, "export", map[string]string{"what": "users"})
+		}, func(_ context.Context, f *permFix) bool { return f.exported > 0 }},
+	}
+	const tg = 50
+	for _, c := range cases {
+		for _, lose := range []string{"", "лишили права", "отключили"} {
+			t.Run(c.name+" "+lose, func(t *testing.T) {
+				ctx := context.Background()
+				f := newPermFix(t)
+				f.ownerYes(t)(f.c.RequestAddHelper(ctx, owner, tg, []core.Perm{c.perm, core.PermUsers}, helpPw))
+				id, err := c.request(ctx, f, tg)
+				if err != nil || id == 0 {
+					t.Fatalf("заявка помощника: %d %v", id, err)
+				}
+				switch lose {
+				case "лишили права":
+					f.ownerYes(t)(f.c.RequestAddHelper(ctx, owner, tg, []core.Perm{core.PermUsers}, helpPw))
+				case "отключили":
+					f.ownerYes(t)(f.c.RequestRemoveHelper(ctx, owner, tg))
+				}
+				err = f.c.AnswerConfirm(ctx, id, owner, true)
+				done := c.done(ctx, f)
+				if lose == "" {
+					if err != nil || !done {
+						t.Fatalf("право на месте: действие не выполнено: %v", err)
+					}
+					return
+				}
+				if !refused(err) || done {
+					t.Fatalf("действие выполнено без права: %v, выполнено %v", err, done)
+				}
+			})
+		}
+	}
+}
+
+// ownerYes подтверждает владельцем заявку, которую вернул вызов: f.ownerYes(t)(f.c.RequestAddHelper(...)).
+func (f *permFix) ownerYes(t *testing.T) func(int64, error) {
+	return func(id int64, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.c.AnswerConfirm(context.Background(), id, owner, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
