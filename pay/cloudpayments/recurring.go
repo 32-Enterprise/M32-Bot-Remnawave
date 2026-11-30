@@ -43,9 +43,15 @@ type chargeModel struct {
 // Charge списывает по токену карты без участия абонента (TrInitiatorCode 0, платёж по расписанию). Ключ уходит
 // в X-Request-ID: касса помнит результат час и на повтор с тем же ключом отвечает тем же. Номер платежа в кассе
 // у нас всегда наш номер (InvoiceId), как у счетов; подтверждение придёт уведомлением Pay.
-func (g *Gateway) Charge(ctx context.Context, method string, p core.Payment, key string) (core.ChargeResult, error) {
+func (g *Gateway) Charge(ctx context.Context, method string, p core.Payment, key string, hooks core.ChargeHooks) (core.ChargeResult, error) {
 	if !validToken(method) || key == "" || len(key) > 64 {
 		return core.ChargeResult{}, errors.New("нет токена карты или ключа списания")
+	}
+	// Ядро перечитывает согласие прямо перед списанием: отключено, денег не берём; проверить не вышло, тоже.
+	if allowed, err := hooks.Allow(); err != nil {
+		return core.ChargeResult{}, errors.New("ядро не подтвердило списание, списание не отправлено")
+	} else if !allowed {
+		return core.ChargeResult{Declined: true, Reason: core.ConsentOff}, nil
 	}
 	id := strconv.FormatInt(p.ID, 10)
 	out, err := g.do(ctx, "payments/tokens/charge", map[string]any{

@@ -67,6 +67,13 @@ func (a *recAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func flex(v any) string { return flexString(v) }
 
+// count отдаёт, сколько запросов пришло на путь.
+func (a *recAPI) count(path string) int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return len(a.reqs[path])
+}
+
 // recHook это подписанное уведомление Т-Банка: образец notification.json с номером платежа кассы и добавками.
 func recHook(t *testing.T, order int64, paymentID string, amount int64, extra map[string]any) *http.Request {
 	t.Helper()
@@ -89,7 +96,7 @@ func recHook(t *testing.T, order int64, paymentID string, amount int64, extra ma
 }
 
 func TestRecurringSuite(t *testing.T) {
-	_, srv := newRecAPI(t)
+	a, srv := newRecAPI(t)
 	g := New(full, srv.URL, srv.Client())
 	gatewaytest.RunRecurring(t, gatewaytest.RecurCase{
 		Gateway: g, Amount: 25000, Method: "5001:322264:w7", Declined: "666:322264:w8", NoIdempotency: true,
@@ -99,6 +106,7 @@ func TestRecurringSuite(t *testing.T) {
 			return recHook(t, p.ID, p.ExternalID, ext, map[string]any{"RebillId": json.Number(rebill), "CardId": json.Number("322264")})
 		},
 		Charged: func(p core.Payment, ext int64) *http.Request { return recHook(t, p.ID, p.ExternalID, ext, nil) },
+		Charges: func() int { return a.count("/Charge") },
 	})
 }
 
@@ -149,7 +157,7 @@ func TestChargeInitThenCharge(t *testing.T) {
 	a, srv := newRecAPI(t)
 	g := New(full, srv.URL, srv.Client())
 	g.Hook = "https://h/pay/tbank"
-	res, err := g.Charge(t.Context(), "5001:322264:w7", core.Payment{ID: 21, Amount: 30000}, "k")
+	res, err := g.Charge(t.Context(), "5001:322264:w7", core.Payment{ID: 21, Amount: 30000}, "k", gatewaytest.Allow)
 	if err != nil || res.Declined || res.ExternalID == "" {
 		t.Fatalf("списание: %+v (%v)", res, err)
 	}
@@ -166,12 +174,12 @@ func TestChargeInitThenCharge(t *testing.T) {
 	if flex(charge["RebillId"]) != "5001" || flex(charge["PaymentId"]) != res.ExternalID {
 		t.Errorf("Charge: %v", charge)
 	}
-	res, err = g.Charge(t.Context(), "666:322264:w7", core.Payment{ID: 22, Amount: 30000}, "k")
+	res, err = g.Charge(t.Context(), "666:322264:w7", core.Payment{ID: 22, Amount: 30000}, "k", gatewaytest.Allow)
 	if err != nil || !res.Declined || res.Reason == "" {
 		t.Fatalf("отказ: %+v (%v)", res, err)
 	}
 	for _, bad := range []string{"", "5001", "5001:x:y:z", "5/1:1:w1", ":1:w1"} {
-		if _, err := g.Charge(t.Context(), bad, core.Payment{ID: 1, Amount: 100}, "k"); err == nil {
+		if _, err := g.Charge(t.Context(), bad, core.Payment{ID: 1, Amount: 100}, "k", gatewaytest.Allow); err == nil {
 			t.Errorf("способ %q принят", bad)
 		}
 	}
@@ -226,13 +234,36 @@ func TestChargeGuardBetweenInitAndCharge(t *testing.T) {
 	a, srv := newRecAPI(t)
 	g := New(full, srv.URL, srv.Client())
 	// Согласие отключают, пока идёт Init: Charge уходить не должен.
-	ctx := core.WithChargeGuard(t.Context(), func() bool { return len(a.reqs["/Init"]) == 0 })
-	res, err := g.Charge(ctx, "5001:322264:w7", core.Payment{ID: 30, Amount: 100}, "k")
+	hooks := gatewaytest.Allow
+	hooks.Allowed = func() (bool, error) { return len(a.reqs["/Init"]) == 0, nil }
+	res, err := g.Charge(t.Context(), "5001:322264:w7", core.Payment{ID: 30, Amount: 100}, "k", hooks)
 	if err != nil || !res.Declined || res.ExternalID == "" {
 		t.Fatalf("отключённое согласие: %+v %v", res, err)
 	}
 	if len(a.reqs["/Charge"]) != 0 {
 		t.Fatal("Charge ушёл по отключённому согласию")
+	}
+}
+
+// Сбой базы при проверке согласия между Init и Charge: Charge не идёт, ответ ошибкой без номера платежа,
+// поэтому ядро не считает это отказом и повторит попытку новым Init.
+func TestChargeGuardFailureIsNotDecline(t *testing.T) {
+	a, srv := newRecAPI(t)
+	g := New(full, srv.URL, srv.Client())
+	recorded := ""
+	hooks := core.ChargeHooks{
+		Allowed:   func() (bool, error) { return false, errors.New("база недоступна") },
+		RecordExt: func(ext string) error { recorded = ext; return nil },
+	}
+	res, err := g.Charge(t.Context(), "5001:322264:w7", core.Payment{ID: 32, Amount: 100}, "k", hooks)
+	if err == nil || res.Declined || res.ExternalID != "" || recorded != "" {
+		t.Fatalf("сбой проверки: %+v %v, записан номер %q", res, err, recorded)
+	}
+	if strings.Contains(err.Error(), "база") {
+		t.Fatalf("в ошибке кассы чужой текст: %v", err)
+	}
+	if len(a.reqs["/Charge"]) != 0 {
+		t.Fatal("Charge ушёл без подтверждения ядра")
 	}
 }
 
@@ -245,7 +276,7 @@ func TestChargeKeepsPaymentIDOnLostResponse(t *testing.T) {
 	}))
 	defer srv.Close()
 	g := New(full, srv.URL, srv.Client())
-	res, err := g.Charge(t.Context(), "5001:322264:w7", core.Payment{ID: 31, Amount: 100}, "k")
+	res, err := g.Charge(t.Context(), "5001:322264:w7", core.Payment{ID: 31, Amount: 100}, "k", gatewaytest.Allow)
 	if err == nil || res.ExternalID != "7001" || res.Declined {
 		t.Fatalf("потерянный ответ Charge: %+v %v", res, err)
 	}
@@ -257,17 +288,18 @@ func TestChargeRecordsPaymentIDBeforeCharge(t *testing.T) {
 	g := New(full, srv.URL, srv.Client())
 	var got string
 	var chargesSeen int
-	ctx := core.WithChargeExt(t.Context(), func(ext string) error {
+	hooks := gatewaytest.Allow
+	hooks.RecordExt = func(ext string) error {
 		got, chargesSeen = ext, len(a.reqs["/Charge"])
 		return nil
-	})
-	res, err := g.Charge(ctx, "5001:322264:w7", core.Payment{ID: 40, Amount: 100}, "k")
+	}
+	res, err := g.Charge(t.Context(), "5001:322264:w7", core.Payment{ID: 40, Amount: 100}, "k", hooks)
 	if err != nil || got == "" || got != res.ExternalID || chargesSeen != 0 {
 		t.Fatalf("номер не отдан до Charge: %q %+v %v (Charge до записи: %d)", got, res, err, chargesSeen)
 	}
 
-	ctx = core.WithChargeExt(t.Context(), func(string) error { return errors.New("база недоступна") })
-	res, err = g.Charge(ctx, "5001:322264:w7", core.Payment{ID: 41, Amount: 100}, "k")
+	hooks.RecordExt = func(string) error { return errors.New("база недоступна") }
+	res, err = g.Charge(t.Context(), "5001:322264:w7", core.Payment{ID: 41, Amount: 100}, "k", hooks)
 	if err == nil || res.Declined || res.ExternalID != "" {
 		t.Fatalf("запись не прошла, а ответ как у списания: %+v %v", res, err)
 	}

@@ -45,14 +45,25 @@ func (f *FakeRecurrer) CreateSaving(ctx context.Context, p core.Payment) (core.I
 	return f.Create(ctx, p)
 }
 
-func (f *FakeRecurrer) Charge(_ context.Context, method string, p core.Payment, key string) (core.ChargeResult, error) {
+// Allow это проверки ядра, которые разрешают списание: для тестов касс без ядра.
+var Allow = core.ChargeHooks{
+	Allowed:   func() (bool, error) { return true, nil },
+	RecordExt: func(string) error { return nil },
+}
+
+func (f *FakeRecurrer) Charge(_ context.Context, method string, p core.Payment, key string, hooks core.ChargeHooks) (core.ChargeResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.Down {
 		return core.ChargeResult{}, errors.New("касса недоступна")
 	}
-	if method == "" {
-		return core.ChargeResult{}, errors.New("нет способа оплаты")
+	if method == "" || key == "" {
+		return core.ChargeResult{}, errors.New("нет способа оплаты или ключа списания")
+	}
+	if allowed, err := hooks.Allow(); err != nil {
+		return core.ChargeResult{}, err
+	} else if !allowed {
+		return core.ChargeResult{Declined: true, Reason: core.ConsentOff}, nil
 	}
 	key0 := key
 	key += "|" + method

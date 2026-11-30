@@ -192,42 +192,6 @@ func (c *Core) chargeOne(ctx context.Context, id int64) (bool, error) {
 	return true, c.sendCharge(ctx, cs, p, a)
 }
 
-// chargeGuardKey ключ проверки «списание ещё разрешено» в контексте вызова кассы.
-type chargeGuardKey struct{}
-
-// ChargeAllowed говорит кассе, что списание ещё разрешено: согласие не отключили, пока шли её шаги. Касса, у которой
-// списание идёт в несколько запросов (Т-Банк: Init и Charge), спрашивает это между ними. Вне ядра всегда true.
-func ChargeAllowed(ctx context.Context) bool {
-	if f, ok := ctx.Value(chargeGuardKey{}).(func() bool); ok {
-		return f()
-	}
-	return true
-}
-
-// WithChargeGuard задаёт проверку «списание ещё разрешено» для вызова кассы. Её ставит ядро; тесты касс ставят свою.
-func WithChargeGuard(ctx context.Context, allowed func() bool) context.Context {
-	return context.WithValue(ctx, chargeGuardKey{}, allowed)
-}
-
-// chargeExtKey ключ записи номера платежа кассы в контексте вызова кассы.
-type chargeExtKey struct{}
-
-// RecordChargeExt записывает номер платежа кассы до списания. Касса без ключа повтора, у которой списание идёт
-// в несколько запросов (Т-Банк: Init и Charge), зовёт его между ними. Ошибка значит «не списывать»: денег не взято,
-// ядро повторит попытку новым Init. Записанный номер ядро уже не повторяет, а сверяет статус у кассы, поэтому
-// второго списания нет. Вне ядра всегда nil.
-func RecordChargeExt(ctx context.Context, ext string) error {
-	if f, ok := ctx.Value(chargeExtKey{}).(func(string) error); ok {
-		return f(ext)
-	}
-	return nil
-}
-
-// WithChargeExt задаёт запись номера платежа кассы для вызова кассы. Её ставит ядро; тесты касс ставят свою.
-func WithChargeExt(ctx context.Context, record func(ext string) error) context.Context {
-	return context.WithValue(ctx, chargeExtKey{}, record)
-}
-
 // consentActive перечитывает согласие в короткой транзакции: отключено или забанен абонент, списывать нельзя.
 // Сбой базы уходит ошибкой: это не «отключено», попытку закрывать нельзя.
 func (c *Core) consentActive(ctx context.Context, id int64) (bool, error) {
@@ -260,7 +224,7 @@ func (c *Core) recordExt(ctx context.Context, p Payment, ext string) {
 // sendCharge отправляет списание кассе. Отказ кассы закрывает попытку. Неизвестный ответ (сеть, таймаут) оставляет
 // её ждать: касса могла списать, повтор идёт с тем же ключом, а подтверждение придёт вебхуком или сверкой.
 // Номер платежа кассы, если она его выдала до ошибки, записывается всегда; касса без ключа повтора записывает его
-// до списания (RecordChargeExt), и с записанным номером повтора нет. Перед вызовом согласие перечитывается:
+// до списания (ChargeHooks.RecordExt), и с записанным номером повтора нет. Перед вызовом согласие перечитывается:
 // отключённое не списывает, попытка закрывается без отказа.
 func (c *Core) sendCharge(ctx context.Context, cs Consent, p Payment, a ChargeAttempt) error {
 	r, ok := c.recurrer(cs.Gateway)
@@ -278,15 +242,15 @@ func (c *Core) sendCharge(ctx context.Context, cs Consent, p Payment, a ChargeAt
 		c.log.Error("способ оплаты не расшифрован: ключ шифрования не тот", "consent", cs.ID)
 		return c.failAttempt(ctx, a.ID, "способ оплаты не расшифрован")
 	}
-	// Между шагами кассы сбой базы значит «не списывать»: без проверки денег не берём.
-	guard := WithChargeGuard(ctx, func() bool {
-		active, err := c.consentActive(ctx, cs.ID)
-		return err == nil && active
-	})
-	guard = WithChargeExt(guard, func(ext string) error {
-		return c.tx(ctx, func(tx Tx) error { return tx.SetPaymentExt(p.ID, ext, p.Amount, "RUB") })
-	})
-	res, err := r.Charge(guard, method, p, attemptKey(cs, a))
+	// Касса перечитывает согласие прямо перед списанием. Сбой базы значит «не списывать», а попытка ждёт:
+	// касса отдаёт ошибку, а не отказ, поэтому отказ не засчитывается.
+	hooks := ChargeHooks{
+		Allowed: func() (bool, error) { return c.consentActive(ctx, cs.ID) },
+		RecordExt: func(ext string) error {
+			return c.tx(ctx, func(tx Tx) error { return tx.SetPaymentExt(p.ID, ext, p.Amount, "RUB") })
+		},
+	}
+	res, err := r.Charge(ctx, method, p, attemptKey(cs, a), hooks)
 	c.recordExt(ctx, p, res.ExternalID)
 	if err != nil {
 		c.log.Warn("касса не ответила на списание", "gateway", cs.Gateway, "payment", p.ID, "err", c.scrub(err.Error()))

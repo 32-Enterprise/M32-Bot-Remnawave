@@ -219,6 +219,13 @@ type tokenAPI struct {
 	hdrs  []string
 }
 
+// charges отдаёт, сколько запросов списания дошло до API.
+func (a *tokenAPI) charges() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return len(a.calls)
+}
+
 func (a *tokenAPI) handler(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -275,7 +282,7 @@ func payHook(t *testing.T, id, amount int64, token string) *http.Request {
 }
 
 func TestRecurringSuite(t *testing.T) {
-	_, srv := newTokenAPI(t)
+	a, srv := newTokenAPI(t)
 	g := New(good(), srv.URL, srv.Client())
 	gatewaytest.RunRecurring(t, gatewaytest.RecurCase{
 		Gateway: g, Amount: 25000, Method: "tok-ok-12345678", Declined: "tok-declined-9999",
@@ -283,13 +290,14 @@ func TestRecurringSuite(t *testing.T) {
 			return payHook(t, p.ID, ext, method)
 		},
 		Charged: func(p core.Payment, ext int64) *http.Request { return payHook(t, p.ID, ext, "tok-ok-12345678") },
+		Charges: a.charges,
 	})
 }
 
 func TestChargeRequest(t *testing.T) {
 	a, srv := newTokenAPI(t)
 	g := New(good(), srv.URL, srv.Client())
-	res, err := g.Charge(t.Context(), "tok-ok-12345678", core.Payment{ID: 9, UserID: 1001, Amount: 25050}, "recurring:1:2:1")
+	res, err := g.Charge(t.Context(), "tok-ok-12345678", core.Payment{ID: 9, UserID: 1001, Amount: 25050}, "recurring:1:2:1", gatewaytest.Allow)
 	if err != nil || res.Declined || res.ExternalID != "9" {
 		t.Fatalf("списание: %+v %v", res, err)
 	}
@@ -301,14 +309,14 @@ func TestChargeRequest(t *testing.T) {
 	if a.hdrs[0] != "recurring:1:2:1" {
 		t.Errorf("X-Request-ID: %q", a.hdrs[0])
 	}
-	if res, err := g.Charge(t.Context(), "tok-declined-9999", core.Payment{ID: 10, UserID: 1001, Amount: 100}, "k2"); err != nil || !res.Declined || !strings.Contains(res.Reason, "5051") {
+	if res, err := g.Charge(t.Context(), "tok-declined-9999", core.Payment{ID: 10, UserID: 1001, Amount: 100}, "k2", gatewaytest.Allow); err != nil || !res.Declined || !strings.Contains(res.Reason, "5051") {
 		t.Errorf("отказ банка: %+v %v", res, err)
 	}
-	if res, err := g.Charge(t.Context(), "tok-badrequest-1", core.Payment{ID: 11, UserID: 1001, Amount: 100}, "k3"); err == nil || res.Declined {
+	if res, err := g.Charge(t.Context(), "tok-badrequest-1", core.Payment{ID: 11, UserID: 1001, Amount: 100}, "k3", gatewaytest.Allow); err == nil || res.Declined {
 		t.Errorf("запрос без Model это ошибка, не отказ абоненту: %+v %v", res, err)
 	}
 	for _, bad := range []string{"", "короткий", "tok with space 1234", "tok/12345678"} {
-		if _, err := g.Charge(t.Context(), bad, core.Payment{ID: 1, UserID: 1, Amount: 100}, "k"); err == nil {
+		if _, err := g.Charge(t.Context(), bad, core.Payment{ID: 1, UserID: 1, Amount: 100}, "k", gatewaytest.Allow); err == nil {
 			t.Errorf("токен %q принят", bad)
 		}
 	}
@@ -340,7 +348,7 @@ func TestChargeErrorHasNoSecrets(t *testing.T) {
 		http.Error(w, testSecret+"tok-ok-12345678", http.StatusInternalServerError)
 	}))
 	defer srv.Close()
-	_, err := New(good(), srv.URL, srv.Client()).Charge(t.Context(), "tok-ok-12345678", core.Payment{ID: 1, Amount: 100}, "k")
+	_, err := New(good(), srv.URL, srv.Client()).Charge(t.Context(), "tok-ok-12345678", core.Payment{ID: 1, Amount: 100}, "k", gatewaytest.Allow)
 	if err == nil || strings.Contains(err.Error(), testSecret) || strings.Contains(err.Error(), "tok-ok") {
 		t.Fatalf("ошибка выдаёт секрет: %v", err)
 	}
@@ -368,7 +376,7 @@ func FuzzChargeResponse(f *testing.F) {
 func TestChargeLostResponseKeepsInvoice(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
 	defer srv.Close()
-	res, err := New(good(), srv.URL, srv.Client()).Charge(t.Context(), "tok-ok-12345678", core.Payment{ID: 12, UserID: 1, Amount: 100}, "k")
+	res, err := New(good(), srv.URL, srv.Client()).Charge(t.Context(), "tok-ok-12345678", core.Payment{ID: 12, UserID: 1, Amount: 100}, "k", gatewaytest.Allow)
 	if err == nil || res.ExternalID != "12" || res.Declined {
 		t.Fatalf("потерянный ответ: %+v %v", res, err)
 	}

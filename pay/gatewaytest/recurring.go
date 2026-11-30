@@ -2,6 +2,8 @@ package gatewaytest
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -32,6 +34,8 @@ type RecurCase struct {
 	NoIdempotency bool
 	// Charged собирает подписанный вебхук «списание p прошло». p уже несёт номер платежа в кассе.
 	Charged func(p core.Payment, extAmount int64) *http.Request
+	// Charges отдаёт, сколько запросов списания дошло до фейкового API: по нему набор видит, что списания не было.
+	Charges func() int
 }
 
 // envSeq нумерует стенды набора.
@@ -92,6 +96,9 @@ func (e *recEnv) subscribe(t *testing.T, tc RecurCase, method string) {
 // Он идёт через настоящее ядро и обработчик вебхуков, поэтому проверяет и подпись, и сумму.
 func RunRecurring(t *testing.T, tc RecurCase) {
 	ctx := context.Background()
+	if tc.Charges == nil {
+		t.Fatal("набору нужен счётчик списаний Charges")
+	}
 
 	t.Run("счёт с сохранением способа", func(t *testing.T) {
 		e := newRecEnv(t, tc)
@@ -185,21 +192,74 @@ func RunRecurring(t *testing.T, tc RecurCase) {
 			t.Skip("касса не дедуплицирует списания, ядро не повторяет вызов")
 		}
 		p := core.Payment{ID: 777, Amount: tc.Amount, ExtAmount: tc.Amount, ExtCurrency: "RUB"}
-		a, err := tc.Gateway.Charge(ctx, tc.Method, p, "idem-key-1")
+		a, err := tc.Gateway.Charge(ctx, tc.Method, p, "idem-key-1", Allow)
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, err := tc.Gateway.Charge(ctx, tc.Method, p, "idem-key-1")
+		b, err := tc.Gateway.Charge(ctx, tc.Method, p, "idem-key-1", Allow)
 		if err != nil || a.ExternalID != b.ExternalID {
 			t.Fatalf("повтор с тем же ключом дал другой платёж: %+v %+v (%v)", a, b, err)
 		}
 	})
 
 	t.Run("способ без значения не уходит в кассу", func(t *testing.T) {
-		if _, err := tc.Gateway.Charge(ctx, "", core.Payment{ID: 1, Amount: tc.Amount}, "k"); err == nil {
+		if _, err := tc.Gateway.Charge(ctx, "", core.Payment{ID: 1, Amount: tc.Amount}, "k", Allow); err == nil {
 			t.Fatal("списание без способа оплаты принято")
 		}
 	})
+
+	runChargeGuards(t, tc)
+}
+
+// runChargeGuards проверяет, что касса не списывает без разрешения ядра: без проверок, с отказом, со сбоем
+// проверки и с пустым ключом. Сбой проверки это ошибка, а не отказ: ядро тогда не тратит попытку.
+func runChargeGuards(t *testing.T, tc RecurCase) {
+	for _, c := range chargeGuardCases(tc) {
+		t.Run("не списывает: "+c.name, func(t *testing.T) {
+			if msg := c.run(tc); msg != "" {
+				t.Fatal(msg)
+			}
+		})
+	}
+}
+
+type guardCase struct {
+	name    string
+	id      int64
+	key     string
+	hooks   core.ChargeHooks
+	refused bool // касса отвечает отказом, а не ошибкой
+}
+
+func chargeGuardCases(tc RecurCase) []guardCase {
+	deny := core.ChargeHooks{Allowed: func() (bool, error) { return false, nil }, RecordExt: Allow.RecordExt}
+	broken := core.ChargeHooks{Allowed: func() (bool, error) { return false, errors.New("база недоступна") }, RecordExt: Allow.RecordExt}
+	out := []guardCase{
+		{"без проверок ядра", 901, "guard-key-1", core.ChargeHooks{}, false},
+		{"согласие отключено", 902, "guard-key-2", deny, true},
+		{"сбой проверки согласия", 903, "guard-key-3", broken, false},
+		{"пустой ключ", 904, "", Allow, false},
+	}
+	if tc.NoIdempotency { // касса без ключа повтора списывает только с записанным номером
+		out = append(out, guardCase{"без записи номера", 905, "guard-key-5", core.ChargeHooks{Allowed: Allow.Allowed}, false})
+	}
+	return out
+}
+
+// run зовёт списание и говорит, что не так. Пусто: касса не списала и ответила как надо.
+func (c guardCase) run(tc RecurCase) string {
+	before := tc.Charges()
+	p := core.Payment{ID: c.id, Amount: tc.Amount, ExtAmount: tc.Amount, ExtCurrency: "RUB"}
+	res, err := tc.Gateway.Charge(context.Background(), tc.Method, p, c.key, c.hooks)
+	switch n := tc.Charges(); {
+	case n != before:
+		return fmt.Sprintf("касса списала: запросов списания %d, было %d", n, before)
+	case c.refused && (err != nil || !res.Declined):
+		return fmt.Sprintf("ждали отказ: %+v (%v)", res, err)
+	case !c.refused && (err == nil || res.Declined):
+		return fmt.Sprintf("ждали ошибку без отказа: %+v (%v)", res, err)
+	}
+	return ""
 }
 
 func (e *recEnv) sub(t *testing.T, ctx context.Context) core.Subscription {

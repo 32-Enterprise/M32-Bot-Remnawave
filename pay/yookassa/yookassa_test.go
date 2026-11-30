@@ -297,7 +297,21 @@ func TestRecurringSuite(t *testing.T) {
 			f.set(p.ExternalID, cur)
 			return hook("payment.succeeded", p.ExternalID)
 		},
+		Charges: f.charges,
 	})
+}
+
+// charges считает запросы автоплатежа: создание платежа по сохранённому способу.
+func (f *fakeAPI) charges() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, b := range f.created {
+		if _, ok := b["payment_method_id"]; ok {
+			n++
+		}
+	}
+	return n
 }
 
 func (f *fakeAPI) get(id string) remote {
@@ -340,7 +354,7 @@ func TestSavedMethodOnlyFromSucceeded(t *testing.T) {
 func TestChargeRequest(t *testing.T) {
 	f := newFakeAPI(t)
 	g := newGateway(f)
-	res, err := g.Charge(t.Context(), "pm-ok", core.Payment{ID: 9, Amount: 25050}, "recurring:1:2:1")
+	res, err := g.Charge(t.Context(), "pm-ok", core.Payment{ID: 9, Amount: 25050}, "recurring:1:2:1", gatewaytest.Allow)
 	if err != nil || res.Declined || res.ExternalID == "" {
 		t.Fatalf("списание: %+v %v", res, err)
 	}
@@ -354,11 +368,11 @@ func TestChargeRequest(t *testing.T) {
 	if f.idem[0] != "recurring:1:2:1" {
 		t.Errorf("ключ идемпотентности: %q", f.idem[0])
 	}
-	if res, err := g.Charge(t.Context(), "declined-pm", core.Payment{ID: 10, Amount: 100}, "k2"); err != nil || !res.Declined || res.Reason == "" {
+	if res, err := g.Charge(t.Context(), "declined-pm", core.Payment{ID: 10, Amount: 100}, "k2", gatewaytest.Allow); err != nil || !res.Declined || res.Reason == "" {
 		t.Errorf("отказ: %+v %v", res, err)
 	}
 	for _, bad := range []string{"", "a/b", "с пробелом "} {
-		if _, err := g.Charge(t.Context(), bad, core.Payment{ID: 1, Amount: 100}, "k"); err == nil {
+		if _, err := g.Charge(t.Context(), bad, core.Payment{ID: 1, Amount: 100}, "k", gatewaytest.Allow); err == nil {
 			t.Errorf("способ %q принят", bad)
 		}
 	}
@@ -370,7 +384,7 @@ func TestChargeRequest(t *testing.T) {
 func TestChargeErrorHasNoMethod(t *testing.T) {
 	f := newFakeAPI(t)
 	g := New(cfg{"yookassa.shop_id": "shop1", "yookassa.secret_key": "wrong"}, f.srv.URL, nil)
-	_, err := g.Charge(t.Context(), "pm-secret-xyz", core.Payment{ID: 1, Amount: 100}, "k")
+	_, err := g.Charge(t.Context(), "pm-secret-xyz", core.Payment{ID: 1, Amount: 100}, "k", gatewaytest.Allow)
 	if err == nil || strings.Contains(err.Error(), "pm-secret-xyz") || strings.Contains(err.Error(), "wrong") {
 		t.Fatalf("ошибка выдаёт секрет: %v", err)
 	}

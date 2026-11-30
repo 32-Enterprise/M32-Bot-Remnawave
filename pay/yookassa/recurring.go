@@ -28,9 +28,15 @@ func validMethod(id string) bool {
 // Charge списывает сумму по сохранённому способу оплаты (автоплатёж ЮKassa). Подтверждение придёт обычным
 // уведомлением и пройдёт сверку с API. Платёж в статусе canceled это отказ, платёж, который просит подтверждения
 // у абонента (3-D Secure), тоже отказ: автоплатёж идёт без него.
-func (g *Gateway) Charge(ctx context.Context, method string, p core.Payment, key string) (core.ChargeResult, error) {
+func (g *Gateway) Charge(ctx context.Context, method string, p core.Payment, key string, hooks core.ChargeHooks) (core.ChargeResult, error) {
 	if !validMethod(method) || key == "" || len(key) > 64 {
 		return core.ChargeResult{}, errors.New("нет способа оплаты или ключа списания")
+	}
+	// Ядро перечитывает согласие прямо перед списанием: отключено, денег не берём; проверить не вышло, тоже.
+	if allowed, err := hooks.Allow(); err != nil {
+		return core.ChargeResult{}, errors.New("ядро не подтвердило списание, списание не отправлено")
+	} else if !allowed {
+		return core.ChargeResult{Declined: true, Reason: core.ConsentOff}, nil
 	}
 	body := map[string]any{
 		"amount":            map[string]string{"value": formatMoney(p.Amount), "currency": "RUB"},

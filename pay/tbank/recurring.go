@@ -71,12 +71,13 @@ func (g *Gateway) CreateSaving(ctx context.Context, p core.Payment) (core.Invoic
 
 // Charge списывает по RebillId: сначала Init нового платежа, потом Charge по его PaymentId. Подтверждение
 // придёт обычным уведомлением. У Т-Банка нет ключа идемпотентности: Charge идёт только после того, как ядро
-// записало номер платежа (RecordChargeExt), а с записанным номером ядро вызов не повторяет.
-func (g *Gateway) Charge(ctx context.Context, method string, p core.Payment, _ string) (core.ChargeResult, error) {
+// разрешило списание (hooks.Allow) и записало номер платежа (hooks.Record), а с записанным номером ядро вызов
+// не повторяет. Пустой ключ не принимается, как у касс с ключом.
+func (g *Gateway) Charge(ctx context.Context, method string, p core.Payment, key string, hooks core.ChargeHooks) (core.ChargeResult, error) {
 	rebill, _, _, ok := splitMethod(method)
 	term, pass := g.cfg.Secret(keyTerminal), g.cfg.Secret(keyPassword)
-	if !ok || term == "" || pass == "" {
-		return core.ChargeResult{}, errors.New("нет способа оплаты или ключей Т-Банка")
+	if !ok || key == "" || term == "" || pass == "" {
+		return core.ChargeResult{}, errors.New("нет способа оплаты, ключа списания или ключей Т-Банка")
 	}
 	// OperationInitiatorType R: списание по инициативе магазина (MIT, рекуррентный платёж). Значение R из таблицы
 	// сценариев Т-Банка; для Init рекуррентного списания таблица RebillId не требует, он идёт в Charge.
@@ -92,21 +93,27 @@ func (g *Gateway) Charge(ctx context.Context, method string, p core.Payment, _ s
 	if res.PaymentID == "" {
 		return core.ChargeResult{}, errors.New("касса Т-Банка не вернула номер платежа")
 	}
+	// Между Init и Charge согласие могли отключить: тогда деньги не списываем. Проверить не вышло (сбой базы):
+	// тоже не списываем, но это ошибка, а не отказ, и номер не отдаём: ядро повторит попытку новым Init,
+	// а этот платёж в Т-Банке так и останется неоплаченным.
+	allowed, err := hooks.Allow()
+	if err != nil {
+		return core.ChargeResult{}, errors.New("ядро не подтвердило списание Т-Банка, списание не отправлено")
+	}
+	if !allowed {
+		return core.ChargeResult{ExternalID: res.PaymentID.String(), Declined: true, Reason: core.ConsentOff}, nil
+	}
 	// Номер платежа записывается до Charge: ядро с записанным номером Init не повторяет, а сверяет GetState.
 	// Не записался: Charge не идёт, денег не взято, ядро повторит попытку новым Init.
-	if err := core.RecordChargeExt(ctx, res.PaymentID.String()); err != nil {
+	if err := hooks.Record(res.PaymentID.String()); err != nil {
 		return core.ChargeResult{}, errors.New("номер платежа Т-Банка не записан, списание не отправлено")
-	}
-	// Между Init и Charge согласие могли отключить: тогда деньги не списываем.
-	if !core.ChargeAllowed(ctx) {
-		return core.ChargeResult{ExternalID: res.PaymentID.String(), Declined: true, Reason: "согласие отключено"}, nil
 	}
 	charge := map[string]any{"TerminalKey": term, "PaymentId": json.Number(res.PaymentID.String()), "RebillId": json.Number(rebill)}
 	if !safeNumber(rebill) {
 		charge["RebillId"] = rebill
 	}
 	var out reply
-	err := g.call(ctx, "/Charge", charge, pass, &out)
+	err = g.call(ctx, "/Charge", charge, pass, &out)
 	// Номер платежа отдаём и при потерянном ответе: ядро запишет его и сверит платёж через GetState.
 	cr, cerr := chargeResult(res.PaymentID.String(), out, err)
 	if cerr != nil {

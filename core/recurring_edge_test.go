@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -157,19 +158,15 @@ func TestRecurringPaidButCannotRenew(t *testing.T) {
 	}
 }
 
-// ChargeAllowed вне ядра пропускает списание, внутри отвечает проверкой, которую поставило ядро.
-func TestChargeAllowed(t *testing.T) {
-	ctx := context.Background()
-	if !core.ChargeAllowed(ctx) {
-		t.Fatal("без проверки списание запрещено")
+// Пустые проверки ядра списание запрещают: касса, которую позвали без них, получает ошибку и на «можно»,
+// и на запись номера.
+func TestChargeHooksClosedByDefault(t *testing.T) {
+	var h core.ChargeHooks
+	if ok, err := h.Allow(); ok || !errors.Is(err, core.ErrNoChargeHooks) {
+		t.Fatalf("без проверки: %v %v", ok, err)
 	}
-	for _, want := range []bool{true, false} {
-		if got := core.ChargeAllowed(core.WithChargeGuard(ctx, func() bool { return want })); got != want {
-			t.Fatalf("проверка %v, ответ %v", want, got)
-		}
-	}
-	if err := core.RecordChargeExt(ctx, "ext-1"); err != nil {
-		t.Fatalf("запись номера вне ядра: %v", err)
+	if err := h.Record("ext-1"); !errors.Is(err, core.ErrNoChargeHooks) {
+		t.Fatalf("без записи номера: %v", err)
 	}
 }
 

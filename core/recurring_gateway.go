@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 )
 
 // Recurrer это касса, которая умеет автоплатёж: сохранить способ оплаты, списать по нему и отозвать его.
@@ -14,10 +15,12 @@ type Recurrer interface {
 	// об оплате (GatewayEvent.Method) или в ответе Status.
 	CreateSaving(ctx context.Context, p Payment) (Invoice, error)
 	// Charge списывает p.Amount по сохранённому способу без участия абонента. key это ключ идемпотентности:
-	// повтор вызова с тем же ключом не списывает второй раз. Ответ «принято» не значит «списано»:
-	// оплату подтверждает только вебхук или сверка. Отказ кассы приходит как ChargeResult.Declined,
-	// недоступность кассы как error. Текст ошибки не содержит способа оплаты.
-	Charge(ctx context.Context, method string, p Payment, key string) (ChargeResult, error)
+	// повтор вызова с тем же ключом не списывает второй раз, пустой ключ касса не принимает. Ответ «принято»
+	// не значит «списано»: оплату подтверждает только вебхук или сверка. Отказ кассы приходит как
+	// ChargeResult.Declined, недоступность кассы как error. Текст ошибки не содержит способа оплаты.
+	// hooks это проверки ядра: касса спрашивает hooks.Allow прямо перед запросом списания и не списывает
+	// без «да»; пустые hooks значат «списывать нельзя».
+	Charge(ctx context.Context, method string, p Payment, key string, hooks ChargeHooks) (ChargeResult, error)
 	// Revoke отзывает способ у кассы. Если касса способ уже забыла, это не ошибка.
 	// Касса, у которой отзыва нет, ничего не делает: способ перестаёт использоваться у нас.
 	Revoke(ctx context.Context, method string) error
@@ -32,6 +35,41 @@ type Subscriber interface {
 	CreateSubscription(ctx context.Context, p Payment, days int) (Invoice, error)
 	// Revoke отменяет подписку у кассы по её номеру. Если её уже нет, это не ошибка.
 	Revoke(ctx context.Context, ref string) error
+}
+
+// ChargeHooks это проверки ядра на один вызов Charge. Нулевое значение списание запрещает: касса, которую позвали
+// без проверок, денег не берёт.
+type ChargeHooks struct {
+	// Allowed перечитывает согласие. true: списывать можно. false: согласие отключено, касса не списывает
+	// и отвечает отказом. Ошибка: проверить не вышло (сбой базы), касса не списывает и отдаёт ошибку,
+	// попытка ждёт и повторится, отказом она не считается.
+	Allowed func() (bool, error)
+	// RecordExt записывает номер платежа кассы до списания. Касса без ключа повтора, у которой списание идёт
+	// в несколько запросов (Т-Банк: Init и Charge), зовёт его между ними. Ошибка значит «не списывать»: денег
+	// не взято, ядро повторит попытку заново. Записанный номер ядро уже не повторяет, а сверяет статус у кассы.
+	RecordExt func(ext string) error
+}
+
+// ErrNoChargeHooks это отказ кассы списывать без проверок ядра.
+var ErrNoChargeHooks = errors.New("списание без проверок ядра не идёт")
+
+// ConsentOff это причина отказа кассы, когда ядро запретило списание: согласие отключено.
+const ConsentOff = "согласие отключено"
+
+// Allow спрашивает ядро, можно ли списывать. Без проверки: ErrNoChargeHooks, списывать нельзя.
+func (h ChargeHooks) Allow() (bool, error) {
+	if h.Allowed == nil {
+		return false, ErrNoChargeHooks
+	}
+	return h.Allowed()
+}
+
+// Record записывает номер платежа кассы до списания. Без записи: ErrNoChargeHooks, списывать нельзя.
+func (h ChargeHooks) Record(ext string) error {
+	if h.RecordExt == nil {
+		return ErrNoChargeHooks
+	}
+	return h.RecordExt(ext)
 }
 
 // ChargeResult это ответ кассы на списание.
