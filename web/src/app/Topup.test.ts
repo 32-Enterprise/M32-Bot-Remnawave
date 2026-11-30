@@ -12,6 +12,7 @@ const dict = {
   'app.topup_bad_amount': 'Целое число рублей до {max}',
   'app.money': '{amount} ₽',
   'app.connect_next': 'Дальше',
+  'app.pay_failed': 'Платёж не прошёл',
 }
 
 let stop: (() => void) | undefined
@@ -45,7 +46,7 @@ const click = (root: HTMLElement, text: string) => {
   flushSync()
 }
 
-const fakeTg = (status: 'paid' | 'cancelled' = 'paid') =>
+const fakeTg = (status: 'paid' | 'cancelled' | 'failed' = 'paid') =>
   ({ openInvoice: vi.fn((_u: string, cb: (s: string) => void) => cb(status)), openLink: vi.fn(), openTelegramLink: vi.fn() }) as unknown as TgWebApp
 
 describe('Topup: суммы', () => {
@@ -101,6 +102,17 @@ describe('Topup: кассы', () => {
     click(root, 'Telegram Stars')
     await new Promise((r) => setTimeout(r, 0))
     expect(window.location.hash).not.toContain('/pay/')
+  })
+
+  it('оплата Stars не прошла: «Платёж не прошёл», а не общая ошибка', async () => {
+    const tg = fakeTg('failed')
+    const topup = vi.fn(async () => ({ ...golden<TopupResponse>('topup_link'), url: '', invoice_link: 'https://t.me/$inv' }))
+    const { root } = await show({ amount: '30000' }, { tg, ep: { topup } })
+    click(root, 'Telegram Stars')
+    await new Promise((r) => setTimeout(r, 0))
+    flushSync()
+    expect(root.textContent).toContain('Платёж не прошёл')
+    expect(root.textContent).not.toContain('err.internal')
   })
 
   it('касса со ссылкой: окно открывается сразу при нажатии, потом ведёт на ссылку кассы', async () => {

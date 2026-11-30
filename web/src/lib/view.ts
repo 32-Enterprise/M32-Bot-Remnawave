@@ -5,14 +5,16 @@ import { ApiError, NetworkError } from './api'
 export type View<T> =
   | { status: 'loading' }
   | { status: 'ready'; data: T }
-  | { status: 'error'; code: string; text: string }
+  | { status: 'error'; code: string; text: string; retry?: boolean }
   | { status: 'offline' }
 
-/** Ошибка вызова в состояние экрана. Не API и не сеть (ошибка в самой странице): общий текст без подробностей. */
+/** Ошибка вызова в состояние экрана. Не API и не сеть (ошибка в самой странице): общий текст без подробностей.
+ * retry говорит, поможет ли повтор: сбой сервера (5xx) и «слишком часто» (429) проходят, а отказ по состоянию
+ * абонента (4xx: промокод уже активирован, не найдено) повтором не исправить, и «Повторить» не показывается. */
 export function failView(err: unknown): View<never> {
-  if (err instanceof ApiError) return { status: 'error', code: err.code, text: err.message }
+  if (err instanceof ApiError) return { status: 'error', code: err.code, text: err.message, retry: err.status >= 500 || err.status === 429 }
   if (err instanceof NetworkError) return { status: 'offline' }
-  return { status: 'error', code: '', text: '' }
+  return { status: 'error', code: '', text: '', retry: true }
 }
 
 export interface Loader<T> extends Readable<View<T>> {

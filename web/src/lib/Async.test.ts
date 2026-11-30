@@ -56,6 +56,12 @@ describe('Async: состояния экрана', () => {
     expect(retry).toHaveBeenCalledTimes(1)
   })
 
+  it('ошибка, которую повтор не исправит: без «Повторить»', () => {
+    const { root } = show({ status: 'error', code: 'E5002', text: 'Промокод уже активирован', retry: false })
+    expect(root.textContent).toContain('Промокод уже активирован')
+    expect(root.querySelector('button')).toBeNull()
+  })
+
   it('ошибка в самой странице: общий текст без кода', () => {
     const { root } = show({ status: 'error', code: '', text: '' })
     expect(root.textContent).toContain('Что-то пошло не так')
@@ -85,9 +91,11 @@ describe('Async: состояния экрана', () => {
 describe('failView и createLoader', () => {
   it('ошибка API становится ошибкой с кодом, сети офлайном', () => {
     const e = golden<ErrorBody>('error_not_found')
-    expect(failView(new ApiError(404, e))).toEqual({ status: 'error', code: 'E1001', text: e.text })
+    expect(failView(new ApiError(404, e))).toEqual({ status: 'error', code: 'E1001', text: e.text, retry: false })
+    expect(failView(new ApiError(503, e))).toEqual({ status: 'error', code: 'E1001', text: e.text, retry: true })
+    expect(failView(new ApiError(429, e))).toEqual({ status: 'error', code: 'E1001', text: e.text, retry: true })
     expect(failView(new NetworkError())).toEqual({ status: 'offline' })
-    expect(failView(new Error('boom'))).toEqual({ status: 'error', code: '', text: '' })
+    expect(failView(new Error('boom'))).toEqual({ status: 'error', code: '', text: '', retry: true })
   })
 
   it('загрузчик идёт загрузка, готово, повтор после ошибки', async () => {

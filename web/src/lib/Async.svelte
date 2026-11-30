@@ -1,5 +1,6 @@
 <script lang="ts" generics="T">
   // Обёртка экрана: показывает загрузку, ошибку с кодом или «Нет связи», а когда данные готовы, содержимое.
+  // «Повторить» под ошибкой только там, где повтор может помочь (view.retry).
   // Пустое состояние задаёт сам экран: isEmpty говорит, что данных нет, и тогда виден empty вместо содержимого.
   import type { Snippet } from 'svelte'
   import { useT } from './context'
@@ -33,7 +34,7 @@
   <div class="state" role="alert">
     <p class="state-title">{view.text || $t('err.internal')}</p>
     {#if view.code}<p class="hint code">{$t('app.error_code', { code: view.code })}</p>{/if}
-    <button class="btn" type="button" onclick={retry}>{$t('app.retry')}</button>
+    {#if view.retry !== false}<button class="btn" type="button" onclick={retry}>{$t('app.retry')}</button>{/if}
   </div>
 {:else if isEmpty?.(view.data)}
   <div class="state">

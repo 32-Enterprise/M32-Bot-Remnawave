@@ -72,7 +72,7 @@
       if (r.invoice_link && tg) {
         const status = await openInvoice(tg, r.invoice_link)
         if (status === 'paid' || status === 'pending') router.go(`/pay/${r.payment_id}`)
-        else if (status === 'failed') failure = $t('err.internal')
+        else if (status === 'failed') failure = $t('app.pay_failed')
       } else if (r.url) {
         used = true
         finishPopup(popup, tg, win, r.url)
