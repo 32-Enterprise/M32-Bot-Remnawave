@@ -4,15 +4,16 @@ GOVULNCHECK ?= $(shell go env GOPATH)/bin/govulncheck
 .PHONY: check cover-core vuln fuzz build types web web-check
 
 # Всё, что должно быть зелёным перед коммитом. Тесты ядра идут на фейке с замером покрытия (cover-core), потом второй
-# раз на настоящей SQLite: фейк хранилища в памяти не должен прятать расхождения с базой. На SQLite под -race
-# каждый тест заводит базу с миграциями, на двух ядрах это около 10 минут: предел 20 минут вместо 10 по умолчанию.
+# раз на настоящей SQLite: фейк хранилища в памяти не должен прятать расхождения с базой. Второй прогон без -race:
+# гонки в коде ядра уже ловит первый прогон, а на SQLite под -race он шёл около 10 минут и грузил CI и ноутбук.
+# Тесты одновременных запросов на SQLite проверяют «ровно один раз» и без -race.
 check:
 	@out="$$(gofmt -l .)"; if [ -n "$$out" ]; then echo "не отформатировано:"; echo "$$out"; exit 1; fi
 	go vet ./...
 	$(STATICCHECK) ./...
 	go test -race $$(go list ./... | grep -v '/core$$')
 	@$(MAKE) --no-print-directory cover-core
-	WORKER_CORE_STORE=sqlite go test -race -timeout 20m ./core/...
+	WORKER_CORE_STORE=sqlite go test -timeout 20m ./core/...
 
 # Покрытие тестами ядра не ниже CORE_COVER процентов. Ниже: печатает 20 функций с самым низким покрытием и падает.
 CORE_COVER ?= 95

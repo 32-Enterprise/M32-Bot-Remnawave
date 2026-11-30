@@ -1,8 +1,17 @@
 name: ci
 
+# Пуш в main и PR. Документация и картинки проверки не запускают. Новый пуш в ту же ветку отменяет
+# прошлый незаконченный прогон: проверяется только последний коммит.
 on:
   push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**"]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 # Токен CI только читает код: ни запушить, ни поменять релизы из CI нельзя.
 permissions:
