@@ -24,6 +24,29 @@ func (c *Core) AdminAdjustOnce(ctx context.Context, adminID, userID, amount int6
 	return out, errors.Is(err, errReplayed), swallowReplay(err)
 }
 
+// MaxAdjustBalance это потолок баланса после ручной правки: 100 миллионов рублей в копейках. Опечатка в сумме не
+// создаёт деньги без предела. Пополнения через кассу потолок не держит, списание правкой с баланса выше него проходит.
+const MaxAdjustBalance int64 = 100_000_000 * 100
+
+// errAboveCap это отказ правки, после которой баланс стал бы выше потолка, с пояснением для админа.
+var errAboveCap = WithDetail(ErrInvalid, "баланс после правки больше 100 000 000 ₽")
+
+// checkAdjustCap отклоняет прибавку, после которой баланс абонента стал бы выше MaxAdjustBalance. Баланс не бывает
+// отрицательным, поэтому разность не переполняется.
+func checkAdjustCap(tx Tx, userID, amount int64) error {
+	if amount <= 0 {
+		return nil
+	}
+	u, err := tx.User(userID)
+	if err != nil {
+		return err
+	}
+	if amount > MaxAdjustBalance-u.Balance {
+		return errAboveCap
+	}
+	return nil
+}
+
 func (c *Core) adminAdjust(ctx context.Context, adminID, userID, amount int64, comment, key string) (LedgerEntry, error) {
 	comment = strings.TrimSpace(comment)
 	if comment == "" {
@@ -32,6 +55,9 @@ func (c *Core) adminAdjust(ctx context.Context, adminID, userID, amount int64, c
 	var out LedgerEntry
 	err := c.asAdmin(ctx, adminID, PermGrant, "balance.adjust", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
 		if err := seen(tx, userID, "adjust", key); err != nil {
+			return "", nil, err
+		}
+		if err := checkAdjustCap(tx, userID, amount); err != nil {
 			return "", nil, err
 		}
 		var err error

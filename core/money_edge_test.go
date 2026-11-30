@@ -4,13 +4,15 @@ import (
 	"context"
 	"errors"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
 )
 
-// Ручная правка на краях int64: сумма, после которой баланс перешёл бы через край или ушёл в минус, отклоняется
-// без строки истории и журнала; списание ровно до нуля проходит.
+// Ручная правка на краях: сумма, после которой баланс стал бы выше потолка MaxAdjustBalance, перешёл бы через край
+// int64 или ушёл в минус, отклоняется без строки истории и журнала; правка ровно до потолка и списание ровно до нуля
+// проходят.
 func TestAdminAdjustBounds(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -18,8 +20,10 @@ func TestAdminAdjustBounds(t *testing.T) {
 		want    error
 		balance int64
 	}{
-		{"плюс почти MaxInt64 переполнил бы баланс", math.MaxInt64 - 100, core.ErrNotEnoughMoney, 10000},
-		{"плюс MaxInt64", math.MaxInt64, core.ErrNotEnoughMoney, 10000},
+		{"плюс почти MaxInt64 переполнил бы баланс", math.MaxInt64 - 100, core.ErrInvalid, 10000},
+		{"плюс MaxInt64", math.MaxInt64, core.ErrInvalid, 10000},
+		{"ровно до потолка", core.MaxAdjustBalance - 10000, nil, core.MaxAdjustBalance},
+		{"потолок плюс копейка", core.MaxAdjustBalance - 10000 + 1, core.ErrInvalid, 10000},
 		{"минус MinInt64", math.MinInt64, core.ErrNotEnoughMoney, 10000},
 		{"минус MinInt64 плюс один", math.MinInt64 + 1, core.ErrNotEnoughMoney, 10000},
 		{"списание больше баланса на копейку", -10001, core.ErrNotEnoughMoney, 10000},
@@ -49,6 +53,34 @@ func TestAdminAdjustBounds(t *testing.T) {
 				t.Fatalf("записей журнала %d, ждали %d", got, wantAudit)
 			}
 		})
+	}
+}
+
+// Потолок ручной правки держит только правку: пополнение через кассу поверх потолка зачисляется, списание правкой
+// с баланса выше потолка проходит, а прибавка к нему отклоняется с пояснением для админа.
+func TestAdminAdjustCapKeepsTopups(t *testing.T) {
+	e := newPayEnv(t)
+	ctx := context.Background()
+	if _, err := e.c.AdminAdjust(ctx, owner, e.user.ID, core.MaxAdjustBalance, "до потолка"); err != nil {
+		t.Fatal(err)
+	}
+	e.pay(t, 5000)
+	if b := e.balance(t); b != core.MaxAdjustBalance+5000 {
+		t.Fatalf("баланс %d, ждали %d", b, core.MaxAdjustBalance+5000)
+	}
+	_, err := e.c.AdminAdjust(ctx, owner, e.user.ID, 1, "ещё копейка")
+	var d interface{ Detail() string }
+	if !errors.Is(err, core.ErrInvalid) || !errors.As(err, &d) || !strings.Contains(d.Detail(), "100 000 000") {
+		t.Fatalf("прибавка выше потолка: ждали ErrInvalid с потолком в пояснении, получили %v", err)
+	}
+	if _, err := e.c.AdminAdjust(ctx, owner, e.user.ID, -5000, "вернуть"); err != nil {
+		t.Fatalf("списание с баланса выше потолка: %v", err)
+	}
+	if b := e.balance(t); b != core.MaxAdjustBalance {
+		t.Fatalf("баланс %d, ждали %d", b, core.MaxAdjustBalance)
+	}
+	if err := moneyOK(t, e.st); err != nil {
+		t.Fatal(err)
 	}
 }
 
