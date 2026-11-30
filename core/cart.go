@@ -44,22 +44,20 @@ func (c *Core) RememberBuy(ctx context.Context, userID, tariffID int64, days int
 
 // buyFromCart покупает запомненный выбор после пополнения. Идёт отдельной транзакцией после зачисления,
 // поэтому ошибка покупки никогда не отменяет само зачисление. Не хватает денег: выбор ждёт следующего пополнения.
+// Выбор читается, покупается и стирается в одной транзакции: если его уже купили или стёрли другим запросом,
+// второго списания нет.
 func (c *Core) buyFromCart(ctx context.Context, userID int64) {
 	var pb PendingBuy
-	err := c.store.Tx(ctx, func(tx Tx) error {
+	err := c.tx(ctx, func(tx Tx) error {
 		var err error
 		pb, err = tx.PendingBuy(userID)
-		return err
-	})
-	if err != nil {
-		return
-	}
-	if c.clock.Now().Sub(pb.CreatedAt) > cartTTL {
-		_ = c.tx(ctx, func(tx Tx) error { return tx.DeletePendingBuy(userID) })
-		return
-	}
-	err = c.tx(ctx, func(tx Tx) error {
+		if err != nil {
+			return err
+		}
 		now := c.clock.Now()
+		if now.Sub(pb.CreatedAt) > cartTTL {
+			return tx.DeletePendingBuy(userID)
+		}
 		buy := c.buyTx
 		if pb.Trial {
 			buy = c.buyTrialTx
@@ -83,10 +81,19 @@ func (c *Core) buyFromCart(ctx context.Context, userID int64) {
 		}
 		return enqueueNotify(tx, n, now)
 	})
+	if errors.Is(err, ErrNotFound) && pb.UserID == 0 {
+		return // выбора нет
+	}
 	if permanent(err) {
 		// Этот выбор уже не купить. Остальные ошибки (нехватка денег, сбой базы) оставляют выбор до следующего раза.
 		c.log.Warn("умная корзина: выбор больше не купить", "user", userID, "err", err)
-		_ = c.tx(ctx, func(tx Tx) error { return tx.DeletePendingBuy(userID) })
+		_ = c.tx(ctx, func(tx Tx) error {
+			cur, err := tx.PendingBuy(userID)
+			if err != nil || !cur.CreatedAt.Equal(pb.CreatedAt) { // абонент успел выбрать другое: новый выбор не трогаем
+				return err
+			}
+			return tx.DeletePendingBuy(userID)
+		})
 	}
 }
 
