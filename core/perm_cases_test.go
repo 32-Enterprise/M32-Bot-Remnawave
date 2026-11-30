@@ -228,6 +228,10 @@ var permTable = map[string]permCase{
 	"NewChatCode": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.NewChatCode(ctx, a))
 	}},
+	// Проверка права на адрес API: тот же readAs, что у функций.
+	"Require": {need(core.PermStats), "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.Require(ctx, a, core.PermStats, "test"))
+	}},
 	"BindChat": {onlyOwner, "код привязки пишут в группе, куда может зайти кто угодно: чужие попытки не засоряют журнал и не будят владельца тревогой",
 		func(ctx context.Context, f *permFix, a core.Actor) error {
 			return f.c.BindChat(ctx, a, -100500, f.chatCode)

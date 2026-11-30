@@ -14,8 +14,6 @@ const (
 	whyStart = "служебная: зовёт cmd/worker при старте или консольная команда на сервере"
 	// Чтение открытых данных и настроек без действия над чужим аккаунтом.
 	whyRead = "чтение того, что видят все абоненты, или настройки процесса: ничего не меняет и тайн не отдаёт"
-	// Проверка права сама по себе: её зовут, чтобы решить, пускать ли.
-	whyCheck = "сама проверка права: отказ и журнал у неё свои (TestRequire, TestSessionsCheckPerms)"
 	// Вход, где ядро выдаёт Actor: личность уже проверена (Telegram, консоль сервера), права проверит функция админа.
 	whyActor = "вход Actor: ядро выдаёт Actor по проверенной личности, права проверяют asAdmin и readAs в функции админа"
 	// Поддержка: сообщение абонента копируется в группу админов с карточкой и связью «сообщение в группе ↔ абонент».
@@ -64,8 +62,6 @@ var permExempt = map[string]string{
 	"GiftTTLDays": whyRead, "Lang": whyRead, "LegalTerms": whyRead, "Location": whyRead, "Maintenance": whyRead,
 	"PaidTrial": whyRead, "RecurringGateways": whyRead, "RecurringOn": whyRead, "StarsFor30": whyRead,
 	"Tariff": whyRead, "Tariffs": whyRead, "TopupPresets": whyRead,
-
-	"Require": whyCheck,
 
 	"StaffActor": whyActor, "GroupActor": whyActor, "ConsoleActor": whyActor,
 

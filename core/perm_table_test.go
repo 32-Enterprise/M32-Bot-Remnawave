@@ -153,7 +153,7 @@ func refused(err error) bool {
 	return errors.Is(err, core.ErrForbidden) || errors.Is(err, core.ErrOwnerOnly)
 }
 
-// Каждая функция админа отказывает помощнику без нужного права, отключённому помощнику и абоненту:
+// Каждая функция админа отказывает помощнику без нужного права, отключённому помощнику, абоненту и нулевому Actor:
 // ErrForbidden или ErrOwnerOnly, запись denied:* в журнале, ничего не меняется. Функции только владельца
 // отказывают помощнику со всеми правами. Помощник с нужными правами (или владелец) проверку права проходит:
 // так видно, что аргументы вызова годные и отказ идёт именно от права.
@@ -188,7 +188,7 @@ func TestPermTable(t *testing.T) {
 				}
 			}
 			f.helperAs(t, 60, core.HelperPerms, true)
-			actors = append(actors, actor{"отключённый помощник", 60}, actor{"абонент", f.user.TgID})
+			actors = append(actors, actor{"отключённый помощник", 60}, actor{"абонент", f.user.TgID}, actor{"нулевой Actor", 0})
 			before := f.state()
 			for _, a := range actors {
 				n := f.denials(a.tg)
@@ -196,8 +196,13 @@ func TestPermTable(t *testing.T) {
 				if !refused(err) {
 					t.Errorf("%s: ждали ErrForbidden или ErrOwnerOnly, получили %v", a.who, err)
 				}
-				if got := f.denials(a.tg) - n; pc.quiet == "" && got != 1 {
-					t.Errorf("%s: отказ записан в журнал %d раз, ждали ровно один (denied:*)", a.who, got)
+				// Нулевой Actor ядро не выдаёт: это ошибка кода, а не чья-то попытка, в журнал писать некого.
+				want := 1
+				if a.tg == 0 {
+					want = 0
+				}
+				if got := f.denials(a.tg) - n; (pc.quiet == "" || want == 0) && got != want {
+					t.Errorf("%s: отказ записан в журнал %d раз, ждали %d (denied:*)", a.who, got, want)
 				}
 			}
 			if after := f.state(); after != before {
