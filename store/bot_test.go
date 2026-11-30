@@ -59,6 +59,42 @@ func TestSetBanned(t *testing.T) {
 	}
 }
 
+// SetReferrer ставит пригласившего уже заведённому абоненту, ноль снимает связь, несуществующий пригласивший
+// или абонент дают ErrNotFound.
+func TestSetReferrer(t *testing.T) {
+	s, id := newCoreStore(t)
+	ctx := context.Background()
+	var ref int64
+	err := s.Tx(ctx, func(tx core.Tx) error {
+		var err error
+		ref, err = tx.CreateUser(core.User{TgID: 555, Lang: "ru", RefCode: "refcode555", CreatedAt: tNow})
+		if err != nil {
+			return err
+		}
+		return tx.SetReferrer(id, ref)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := s.User(ctx, id); u.ReferrerID != ref {
+		t.Fatalf("пригласивший не записан: %d", u.ReferrerID)
+	}
+	for _, tc := range []struct {
+		name          string
+		user, referer int64
+	}{{"нет пригласившего", id, 999}, {"нет абонента", 999, ref}} {
+		if err := s.Tx(ctx, func(tx core.Tx) error { return tx.SetReferrer(tc.user, tc.referer) }); !errors.Is(err, core.ErrNotFound) {
+			t.Fatalf("%s: ждали ErrNotFound, получили %v", tc.name, err)
+		}
+	}
+	if err := s.Tx(ctx, func(tx core.Tx) error { return tx.SetReferrer(id, 0) }); err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := s.User(ctx, id); u.ReferrerID != 0 {
+		t.Fatalf("связь не снята: %d", u.ReferrerID)
+	}
+}
+
 func TestSupportMsgs(t *testing.T) {
 	s, id := newCoreStore(t)
 	ctx := context.Background()

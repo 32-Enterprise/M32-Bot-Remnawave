@@ -302,6 +302,19 @@ func (t *tx) SetLang(userID int64, lang string) error {
 	return nil
 }
 
+func (t *tx) SetReferrer(userID, referrerID int64) error {
+	u, ok := t.st.users[userID]
+	if !ok {
+		return core.ErrNotFound
+	}
+	if _, ok := t.st.users[referrerID]; referrerID != 0 && !ok {
+		return core.ErrNotFound // в SQLite это нарушение внешнего ключа
+	}
+	u.ReferrerID = referrerID
+	t.st.users[userID] = u
+	return nil
+}
+
 type supportRow struct {
 	user int64
 	at   time.Time

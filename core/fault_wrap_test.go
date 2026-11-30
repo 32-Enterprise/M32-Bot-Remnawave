@@ -1059,6 +1059,13 @@ func (s faultTx) SetPendingBuy(a0 core.PendingBuy) (err error) {
 	return
 }
 
+func (s faultTx) SetReferrer(a0 int64, a1 int64) (err error) {
+	if err = s.f.hit("Tx.SetReferrer"); err == nil {
+		return s.Tx.SetReferrer(a0, a1)
+	}
+	return
+}
+
 func (s faultTx) SetScreenMsg(a0 int64, a1 int64) (err error) {
 	if err = s.f.hit("Tx.SetScreenMsg"); err == nil {
 		return s.Tx.SetScreenMsg(a0, a1)

@@ -41,6 +41,10 @@ func (t *coreTx) SetLang(userID int64, lang string) error {
 	return t.execOne("UPDATE users SET lang = ? WHERE id = ?", lang, userID)
 }
 
+func (t *coreTx) SetReferrer(userID, referrerID int64) error {
+	return t.execOne("UPDATE users SET referrer_id = ? WHERE id = ?", nullID(referrerID), userID)
+}
+
 func (t *coreTx) AddSupportMsg(chatID, chatMsgID, userID int64, at time.Time) error {
 	_, err := t.q.ExecContext(t.ctx,
 		"INSERT INTO support_msgs (chat_id, chat_msg_id, user_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",

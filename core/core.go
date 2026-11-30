@@ -95,6 +95,9 @@ type Tx interface {
 	SupportMsg(chatID, chatMsgID int64) (userID int64, at time.Time, err error)
 	// SetLang меняет язык абонента.
 	SetLang(userID int64, lang string) error
+	// SetReferrer запоминает, кто привёл абонента. Нужен переезду из чужого бота: связь ставится после переноса
+	// всех абонентов. При регистрации пригласивший пишется сразу в CreateUser.
+	SetReferrer(userID, referrerID int64) error
 	// SetScreenMsg запоминает сообщение-экран абонента.
 	SetScreenMsg(userID, msgID int64) error
 	// AcceptLegal записывает согласие абонента с офертой и политикой версии version.
