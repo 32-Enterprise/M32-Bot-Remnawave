@@ -216,6 +216,9 @@ var permTable = map[string]permCase{
 	"ImportPanel": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.ImportPanel(ctx, a, false))
 	}},
+	"ImportBot": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.ImportBot(ctx, a, core.MigBundle{Source: core.MigBedolaga}, false))
+	}},
 	"NewChatCode": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.NewChatCode(ctx, a))
 	}},
