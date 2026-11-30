@@ -23,7 +23,7 @@ func (c *Core) Buy(ctx context.Context, userID, tariffID int64, days int) (Subsc
 	err := c.tx(ctx, func(tx Tx) error {
 		var err error
 		now := c.clock.Now()
-		if out, err = c.buyTx(tx, userID, tariffID, days, now); err != nil {
+		if out, err = c.buyTx(tx, userID, tariffID, days, "", now); err != nil {
 			return err
 		}
 		if err := buyReceipt(tx, userID, days, out, now); err != nil {
@@ -87,8 +87,9 @@ func planBuy(c *Core, tx Tx, userID, tariffID int64, days int, now time.Time) (b
 	return b, nil
 }
 
-// buyTx это покупка внутри уже открытой транзакции. Её зовут Buy и списание автоплатежа звёздами.
-func (c *Core) buyTx(tx Tx, userID, tariffID int64, days int, now time.Time) (Subscription, error) {
+// buyTx это покупка внутри уже открытой транзакции. key это ключ повтора списания: ключ запроса или событие,
+// которое вызвало покупку (корзина, продление, списание автоплатежа); тот же ключ у абонента дважды не списывает.
+func (c *Core) buyTx(tx Tx, userID, tariffID int64, days int, key string, now time.Time) (Subscription, error) {
 	b, err := planBuy(c, tx, userID, tariffID, days, now)
 	if err != nil {
 		return Subscription{}, err
@@ -97,7 +98,7 @@ func (c *Core) buyTx(tx Tx, userID, tariffID int64, days int, now time.Time) (Su
 
 	var buyID int64
 	if b.cost > 0 {
-		buy, err := debit(tx, now, entry{UserID: userID, Amount: b.cost, Reason: ReasonBuy, Ref: RefTariff, Comment: t.Name})
+		buy, err := debit(tx, now, entry{UserID: userID, Amount: b.cost, Reason: ReasonBuy, Ref: RefTariff, Comment: t.Name, Key: key})
 		if err != nil {
 			return Subscription{}, needMoney(tx, userID, b.cost, err)
 		}

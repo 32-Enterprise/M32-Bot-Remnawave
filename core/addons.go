@@ -95,7 +95,8 @@ func (c *Core) addon(ctx context.Context, userID int64, kind RefType, key string
 			return err
 		}
 		if price > 0 {
-			if _, err := debit(tx, now, entry{UserID: userID, Amount: price, Reason: ReasonBuy, Ref: kind, Comment: t.Name}); err != nil {
+			if _, err := debit(tx, now, entry{UserID: userID, Amount: price, Reason: ReasonBuy, Ref: kind, Comment: t.Name,
+				Key: requestKey(string(kind), key)}); err != nil {
 				return needMoney(tx, userID, price, err)
 			}
 		}

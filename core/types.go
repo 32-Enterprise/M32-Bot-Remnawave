@@ -168,6 +168,7 @@ type LedgerEntry struct {
 	RefType   RefType // откуда движение: payment, refund, promo и т.п.
 	RefID     int64   // 0, если ссылки нет; пара (RefType, RefID) двигает деньги один раз
 	AdminID   int64   // 0, если правка не от админа
+	Key       string  // ключ повтора у видов без номера события; пара (RefType, Key) у абонента двигает деньги один раз
 	Comment   string
 	CreatedAt time.Time
 }

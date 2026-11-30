@@ -40,6 +40,13 @@ type refKey struct {
 	id  int64
 }
 
+// userKey это ключ повтора движения денег у абонента, как индекс ledger_key.
+type userKey struct {
+	user int64
+	typ  core.RefType
+	key  string
+}
+
 // taskRow это строка очереди: задача и её служебные поля.
 type taskRow struct {
 	core.Task
@@ -53,6 +60,7 @@ type state struct {
 	users   map[int64]core.User
 	ledger  []core.LedgerEntry
 	refs    map[refKey]bool
+	keys    map[userKey]bool
 	tariffs map[int64]core.Tariff
 	subs    map[int64]core.Subscription
 	tasks   []taskRow
@@ -87,6 +95,7 @@ func (s *state) clone() *state {
 		users:   maps.Clone(s.users),
 		ledger:  slices.Clone(s.ledger),
 		refs:    maps.Clone(s.refs),
+		keys:    maps.Clone(s.keys),
 		tariffs: maps.Clone(s.tariffs),
 		subs:    maps.Clone(s.subs),
 		tasks:   slices.Clone(s.tasks),
@@ -131,7 +140,7 @@ type Store struct {
 // NewStore возвращает пустое хранилище.
 func NewStore() *Store {
 	return &Store{st: &state{
-		users: map[int64]core.User{}, refs: map[refKey]bool{}, tariffs: map[int64]core.Tariff{},
+		users: map[int64]core.User{}, refs: map[refKey]bool{}, keys: map[userKey]bool{}, tariffs: map[int64]core.Tariff{},
 		subs: map[int64]core.Subscription{}, notices: map[string]bool{}, pays: map[int64]core.Payment{},
 		carts: map[int64]core.PendingBuy{}, promos: map[int64]core.Promo{}, limits: map[string]limitRow{},
 		promoUses: map[[2]int64]bool{}, admins: map[int64]core.Admin{}, confirms: map[int64]core.Confirm{},
@@ -223,12 +232,15 @@ func (t *tx) AddLedger(e core.LedgerEntry) (int64, error) {
 	if !ok {
 		return 0, core.ErrNotFound
 	}
+	ref, key := refKey{e.RefType, e.RefID}, userKey{e.UserID, e.RefType, e.Key}
+	if e.RefID != 0 && t.st.refs[ref] || e.Key != "" && t.st.keys[key] {
+		return 0, core.ErrDuplicate
+	}
 	if e.RefID != 0 {
-		k := refKey{e.RefType, e.RefID}
-		if t.st.refs[k] {
-			return 0, core.ErrDuplicate
-		}
-		t.st.refs[k] = true
+		t.st.refs[ref] = true
+	}
+	if e.Key != "" {
+		t.st.keys[key] = true
 	}
 	if u.Balance+e.Amount < 0 {
 		return 0, core.ErrNotEnoughMoney

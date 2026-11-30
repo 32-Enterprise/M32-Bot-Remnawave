@@ -26,29 +26,64 @@ const (
 	RefAdmin      RefType = ""            // ручная правка админа: так она записана в истории с самого начала
 )
 
-// moneyRule говорит, с какой причиной и в какую сторону бывает движение этого вида.
+// repeatBy это чем у вида движения держится «ровно один раз».
+type repeatBy int
+
+const (
+	// byRef: номер события RefID, уникальный индекс ledger_ref. Без номера запись не проходит.
+	byRef repeatBy = iota + 1
+	// byKey: ключ Key у абонента, уникальный индекс ledger_key. Без ключа запись не проходит.
+	byKey
+	// byRequest: ключ Key из ключа запроса или из события, которое вызвало покупку. Пустой ключ остаётся только
+	// у входов без ключа (Buy, BuyDevice, BuyTraffic, AdminAdjust), которых не зовёт ни бот, ни API.
+	byRequest
+)
+
+// moneyRule говорит, с какой причиной и в какую сторону бывает движение этого вида и чем держится его повтор.
 type moneyRule struct {
 	reason        Reason
 	credit, debit bool
-	byRef         bool // повтор держит RefID и уникальный индекс ledger_ref, без RefID запись не проходит
+	repeat        repeatBy
 }
 
 // moneyRules это все виды движений денег. Знак у каждого один, кроме правки админа: её направление выбирает админ.
 var moneyRules = map[RefType]moneyRule{
-	RefPayment:    {reason: ReasonTopup, credit: true, byRef: true},
-	RefRefund:     {reason: ReasonRefund, debit: true, byRef: true},
-	RefGift:       {reason: ReasonBuy, debit: true, byRef: true},
-	RefGiftRefund: {reason: ReasonRefund, credit: true, byRef: true},
-	RefRefWelcome: {reason: ReasonReferral, credit: true, byRef: true},
-	RefRefBuy:     {reason: ReasonReferral, credit: true, byRef: true},
-	RefRefGift:    {reason: ReasonReferral, credit: true, byRef: true},
-	RefTariff:     {reason: ReasonBuy, debit: true},
-	RefTrial:      {reason: ReasonBuy, debit: true},
-	RefDevice:     {reason: ReasonBuy, debit: true},
-	RefTraffic:    {reason: ReasonBuy, debit: true},
-	RefPromo:      {reason: ReasonPromo, credit: true},
-	RefPlanCancel: {reason: ReasonRefund, credit: true},
-	RefAdmin:      {reason: ReasonAdmin, credit: true, debit: true},
+	RefPayment:    {reason: ReasonTopup, credit: true, repeat: byRef},
+	RefRefund:     {reason: ReasonRefund, debit: true, repeat: byRef},
+	RefGift:       {reason: ReasonBuy, debit: true, repeat: byRef},
+	RefGiftRefund: {reason: ReasonRefund, credit: true, repeat: byRef},
+	RefRefWelcome: {reason: ReasonReferral, credit: true, repeat: byRef},
+	RefRefBuy:     {reason: ReasonReferral, credit: true, repeat: byRef},
+	RefRefGift:    {reason: ReasonReferral, credit: true, repeat: byRef},
+	RefTariff:     {reason: ReasonBuy, debit: true, repeat: byRequest},
+	RefTrial:      {reason: ReasonBuy, debit: true, repeat: byKey},
+	RefDevice:     {reason: ReasonBuy, debit: true, repeat: byRequest},
+	RefTraffic:    {reason: ReasonBuy, debit: true, repeat: byRequest},
+	RefPromo:      {reason: ReasonPromo, credit: true, repeat: byKey},
+	RefPlanCancel: {reason: ReasonRefund, credit: true, repeat: byKey},
+	RefAdmin:      {reason: ReasonAdmin, credit: true, debit: true, repeat: byRequest},
+}
+
+// Ключи повтора видов без номера события. Ключ живёт у абонента: у разных абонентов он может совпадать.
+const (
+	keyPaidTrial  = "paid"        // платный пробный один на абонента
+	keyAfterTrial = "after_trial" // тариф после платного пробного включается один раз
+)
+
+// idKey это ключ движения по номеру записи. Нулевой номер даёт пустой ключ: такая запись не пройдёт.
+func idKey(id int64) string {
+	if id == 0 {
+		return ""
+	}
+	return itoa(id)
+}
+
+// requestKey это ключ движения по ключу запроса kind (как у seen и claim). Пустой ключ запроса даёт пустой ключ.
+func requestKey(kind, key string) string {
+	if key == "" {
+		return ""
+	}
+	return kind + ":" + key
 }
 
 // entry это движение денег для credit и debit. Сумма всегда больше нуля: знак задаёт функция.
@@ -59,6 +94,7 @@ type entry struct {
 	Ref     RefType
 	RefID   int64
 	AdminID int64
+	Key     string
 	Comment string
 }
 
@@ -93,7 +129,7 @@ func post(tx Tx, now time.Time, e entry, out bool) (LedgerEntry, error) {
 		return LedgerEntry{}, ErrNotEnoughMoney
 	}
 	l := LedgerEntry{UserID: e.UserID, Amount: amount, Reason: e.Reason, RefType: e.Ref, RefID: e.RefID,
-		AdminID: e.AdminID, Comment: e.Comment, CreatedAt: now}
+		AdminID: e.AdminID, Key: e.Key, Comment: e.Comment, CreatedAt: now}
 	if l.ID, err = tx.AddLedger(l); err != nil {
 		return LedgerEntry{}, err
 	}
@@ -115,8 +151,12 @@ func checkRule(e entry, out bool) error {
 		return fmt.Errorf("деньги: у вида %q причина %q, а не %q: %w", e.Ref, r.reason, e.Reason, ErrInternal)
 	case out && !r.debit, !out && !r.credit:
 		return fmt.Errorf("деньги: %s %q не бывает: %w", dir, e.Ref, ErrInternal)
-	case r.byRef && e.RefID == 0:
-		return fmt.Errorf("деньги: %q без номера события: %w", e.Ref, ErrInternal)
+	case r.repeat == byRef && (e.RefID == 0 || e.Key != ""):
+		return fmt.Errorf("деньги: %q держит повтор номером события, а не ключом: %w", e.Ref, ErrInternal)
+	case r.repeat != byRef && e.RefID != 0:
+		return fmt.Errorf("деньги: %q держит повтор ключом, а не номером: %w", e.Ref, ErrInternal)
+	case r.repeat == byKey && e.Key == "":
+		return fmt.Errorf("деньги: %q без ключа повтора: %w", e.Ref, ErrInternal)
 	}
 	return nil
 }

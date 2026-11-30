@@ -111,7 +111,7 @@ func (c *Core) buyTrialTx(tx Tx, userID, afterTariffID int64, afterDays int, now
 	if _, ok := t.period(afterDays); !ok {
 		return Subscription{}, ErrNoPeriod
 	}
-	buy, err := debit(tx, now, entry{UserID: userID, Amount: offer.Price, Reason: ReasonBuy, Ref: RefTrial, Comment: "trial"})
+	buy, err := debit(tx, now, entry{UserID: userID, Amount: offer.Price, Reason: ReasonBuy, Ref: RefTrial, Comment: "trial", Key: keyPaidTrial})
 	if err != nil {
 		return Subscription{}, needMoney(tx, userID, offer.Price, err)
 	}
@@ -148,7 +148,7 @@ func (c *Core) startAfterTrial(tx Tx, s Subscription, now time.Time) (bool, erro
 			return true, nil
 		}
 	}
-	sub, err := c.buyTx(tx, s.UserID, s.AfterTariffID, s.AfterDays, now)
+	sub, err := c.buyTx(tx, s.UserID, s.AfterTariffID, s.AfterDays, keyAfterTrial, now)
 	var need *NeedMoney
 	switch {
 	case err == nil:

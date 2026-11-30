@@ -48,7 +48,7 @@ func (s *CoreStore) Ledger(ctx context.Context, userID int64, limit int) ([]core
 // ledgerRows читает строки истории денег; tail это условие и порядок запроса.
 func ledgerRows(ctx context.Context, q querier, tail string, args ...any) ([]core.LedgerEntry, error) {
 	rows, err := q.QueryContext(ctx,
-		"SELECT id, user_id, amount, reason, ref_type, ref_id, admin_id, comment, created_at FROM ledger "+tail, args...)
+		"SELECT id, user_id, amount, reason, ref_type, ref_id, admin_id, ref_key, comment, created_at FROM ledger "+tail, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -58,12 +58,13 @@ func ledgerRows(ctx context.Context, q querier, tail string, args ...any) ([]cor
 		var e core.LedgerEntry
 		var reason, refType string
 		var refID, adminID sql.NullInt64
+		var key sql.NullString
 		var created int64
-		if err := rows.Scan(&e.ID, &e.UserID, &e.Amount, &reason, &refType, &refID, &adminID, &e.Comment, &created); err != nil {
+		if err := rows.Scan(&e.ID, &e.UserID, &e.Amount, &reason, &refType, &refID, &adminID, &key, &e.Comment, &created); err != nil {
 			return nil, err
 		}
 		e.Reason, e.RefType = core.Reason(reason), core.RefType(refType)
-		e.RefID, e.AdminID = refID.Int64, adminID.Int64
+		e.RefID, e.AdminID, e.Key = refID.Int64, adminID.Int64, key.String
 		e.CreatedAt = time.Unix(created, 0).UTC()
 		out = append(out, e)
 	}
@@ -150,9 +151,10 @@ func (t *coreTx) CreateUser(u core.User) (int64, error) {
 // AddLedger пишет строку истории и меняет кэш баланса. Обе записи идут в одной транзакции.
 func (t *coreTx) AddLedger(e core.LedgerEntry) (int64, error) {
 	res, err := t.q.ExecContext(t.ctx,
-		`INSERT INTO ledger (user_id, amount, reason, ref_type, ref_id, admin_id, comment, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		e.UserID, e.Amount, string(e.Reason), string(e.RefType), nullID(e.RefID), nullID(e.AdminID), e.Comment, e.CreatedAt.Unix())
+		`INSERT INTO ledger (user_id, amount, reason, ref_type, ref_id, admin_id, ref_key, comment, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		e.UserID, e.Amount, string(e.Reason), string(e.RefType), nullID(e.RefID), nullID(e.AdminID), nullStr(e.Key), e.Comment,
+		e.CreatedAt.Unix())
 	if err != nil {
 		return 0, mapErr(err)
 	}

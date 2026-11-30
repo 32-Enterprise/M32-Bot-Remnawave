@@ -41,8 +41,9 @@ func (c *Core) CancelPlan(ctx context.Context, userID int64) error {
 // Цена подарочной смены не деньги абонента, её не возвращают.
 func (c *Core) dropPlan(tx Tx, sub Subscription, now time.Time) error {
 	if sub.NextPrice > 0 && !sub.NextGift {
+		// Ключ повтора это списание за смену: одну оплату возвращают один раз.
 		if _, err := credit(tx, now, entry{UserID: sub.UserID, Amount: sub.NextPrice, Reason: ReasonRefund,
-			Ref: RefPlanCancel, Comment: "отмена смены тарифа"}); err != nil {
+			Ref: RefPlanCancel, Comment: "отмена смены тарифа", Key: idKey(sub.NextBuyID)}); err != nil {
 			return err
 		}
 	}

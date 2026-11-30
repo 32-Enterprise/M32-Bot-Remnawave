@@ -519,7 +519,7 @@ func (c *Core) renewAttempt(ctx context.Context, paymentID int64) error {
 			a.Renewed = true // подписку уже продлили другим путём
 			return tx.SaveAttempt(a)
 		}
-		bought, err := c.buyTx(tx, cs.UserID, cs.TariffID, cs.Days, now)
+		bought, err := c.buyTx(tx, cs.UserID, cs.TariffID, cs.Days, "attempt:"+itoa(a.ID), now)
 		var need *NeedMoney
 		switch {
 		case err == nil:

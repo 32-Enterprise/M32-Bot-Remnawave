@@ -81,8 +81,8 @@ type Tx interface {
 	// TgID 0 значит абонента без Telegram, пустая Email значит абонента без почты.
 	CreateUser(u User) (int64, error)
 	UserByRef(code string) (User, error)
-	// AddLedger пишет строку истории и меняет кэш баланса. Повтор пары (RefType, RefID) даёт ErrDuplicate,
-	// уход в минус даёт ErrNotEnoughMoney.
+	// AddLedger пишет строку истории и меняет кэш баланса. Повтор пары (RefType, RefID) или у того же абонента
+	// пары (RefType, Key) даёт ErrDuplicate, уход в минус даёт ErrNotEnoughMoney. Зовёт его только post (ledger.go).
 	AddLedger(e LedgerEntry) (int64, error)
 	SetTrialUsed(userID int64) error
 	// SetUnreachable отмечает, что абонент заблокировал бота. Нулевое время снимает отметку.

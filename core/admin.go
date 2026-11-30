@@ -48,9 +48,10 @@ func checkAdjustCap(tx Tx, userID, amount int64) error {
 	return nil
 }
 
-// adjustMoney проводит правку админа: плюс зачислением, минус списанием той же суммы.
-func adjustMoney(tx Tx, now time.Time, userID, adminID, amount int64, comment string) (LedgerEntry, error) {
-	e := entry{UserID: userID, Amount: amount, Reason: ReasonAdmin, Ref: RefAdmin, AdminID: adminID, Comment: comment}
+// adjustMoney проводит правку админа: плюс зачислением, минус списанием той же суммы. Ключ повтора это ключ запроса.
+func adjustMoney(tx Tx, now time.Time, userID, adminID, amount int64, comment, key string) (LedgerEntry, error) {
+	e := entry{UserID: userID, Amount: amount, Reason: ReasonAdmin, Ref: RefAdmin, AdminID: adminID, Comment: comment,
+		Key: requestKey("adjust", key)}
 	if amount >= 0 {
 		return credit(tx, now, e)
 	}
@@ -75,7 +76,7 @@ func (c *Core) adminAdjust(ctx context.Context, adminID, userID, amount int64, c
 			return "", nil, err
 		}
 		var err error
-		if out, err = adjustMoney(tx, now, userID, adminID, amount, comment); err != nil {
+		if out, err = adjustMoney(tx, now, userID, adminID, amount, comment, key); err != nil {
 			return "", nil, err
 		}
 		if err := claim(tx, userID, "adjust", key, now); err != nil {

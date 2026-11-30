@@ -96,7 +96,7 @@ func (c *Core) BuyOrRemember(ctx context.Context, userID, tariffID int64, days i
 		if err := c.samePrice(tx, userID, tariffID, days, price, now); err != nil {
 			return err
 		}
-		sub, err := c.buyTx(tx, userID, tariffID, days, now)
+		sub, err := c.buyTx(tx, userID, tariffID, days, requestKey("buy", key), now)
 		var need *NeedMoney
 		if errors.As(err, &need) {
 			// Деньги не списаны и ничего не записано: выбор запоминается и транзакция завершается успешно.

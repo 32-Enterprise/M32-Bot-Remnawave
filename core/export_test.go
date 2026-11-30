@@ -11,18 +11,27 @@ var (
 // Entry это движение денег для Credit и Debit.
 type Entry = entry
 
+// Repeat говорит, чем держится повтор вида движения денег.
+type Repeat = repeatBy
+
+const (
+	RepeatRef     = byRef
+	RepeatKey     = byKey
+	RepeatRequest = byRequest
+)
+
 // MoneyRule это строка таблицы видов движений денег: причина и разрешённые стороны.
 type MoneyRule struct {
 	Reason        Reason
 	Credit, Debit bool
-	ByRef         bool
+	Repeat        Repeat
 }
 
 // MoneyRules открывает таблицу видов движений денег.
 func MoneyRules() map[RefType]MoneyRule {
 	out := map[RefType]MoneyRule{}
 	for k, r := range moneyRules {
-		out[k] = MoneyRule{Reason: r.reason, Credit: r.credit, Debit: r.debit, ByRef: r.byRef}
+		out[k] = MoneyRule{Reason: r.reason, Credit: r.credit, Debit: r.debit, Repeat: r.repeat}
 	}
 	return out
 }

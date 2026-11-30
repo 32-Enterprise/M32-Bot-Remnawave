@@ -196,7 +196,9 @@ func (c *Core) promoAllowed(tx Tx, p Promo, u User, now time.Time) error {
 // grantPromo выдаёт то, что даёт код: деньги на баланс или дни к подписке.
 func (c *Core) grantPromo(tx Tx, p Promo, u User, now time.Time) error {
 	if p.Kind == PromoMoney {
-		_, err := credit(tx, now, entry{UserID: u.ID, Amount: p.Value, Reason: ReasonPromo, Ref: RefPromo, Comment: p.Code})
+		// Ключ повтора это код: у абонента он срабатывает один раз, как и отметка UsePromo.
+		_, err := credit(tx, now, entry{UserID: u.ID, Amount: p.Value, Reason: ReasonPromo, Ref: RefPromo, Comment: p.Code,
+			Key: idKey(p.ID)})
 		return err
 	}
 	sub, err := tx.SubByUser(u.ID)

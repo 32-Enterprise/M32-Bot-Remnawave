@@ -97,7 +97,7 @@ func (c *Core) renewSubscription(ctx context.Context, cs Consent, chargeID strin
 		} else if err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
-		sub, err := c.buyTx(tx, cs.UserID, cs.TariffID, cs.Days, now)
+		sub, err := c.buyTx(tx, cs.UserID, cs.TariffID, cs.Days, requestKey("recurring_sub", chargeID), now)
 		if err != nil {
 			return err
 		}

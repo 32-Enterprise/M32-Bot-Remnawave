@@ -80,7 +80,7 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 		} else if err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
-		sub, err = c.buyTx(tx, userID, tariffID, recurringDays, now)
+		sub, err = c.buyTx(tx, userID, tariffID, recurringDays, requestKey("recurring_renew", chargeID), now)
 		return err
 	})
 	if done {

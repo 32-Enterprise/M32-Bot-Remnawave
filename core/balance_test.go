@@ -81,8 +81,9 @@ func TestNoNegativeBalance(t *testing.T) {
 
 func TestKopecksAddUp(t *testing.T) {
 	_, st, u := newCore(t)
-	for range 3 {
-		if err := moneyTx(st, core.Credit, core.Entry{UserID: u.ID, Amount: 3333, Reason: core.ReasonPromo, Ref: core.RefPromo}); err != nil {
+	for i := range 3 {
+		e := core.Entry{UserID: u.ID, Amount: 3333, Reason: core.ReasonPromo, Ref: core.RefPromo, Key: itoa(i + 1)}
+		if err := moneyTx(st, core.Credit, e); err != nil {
 			t.Fatal(err)
 		}
 	}

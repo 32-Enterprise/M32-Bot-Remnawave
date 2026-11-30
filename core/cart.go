@@ -58,11 +58,13 @@ func (c *Core) buyFromCart(ctx context.Context, userID int64) {
 		if now.Sub(pb.CreatedAt) > cartTTL {
 			return tx.DeletePendingBuy(userID)
 		}
-		buy := c.buyTx
+		var sub Subscription
 		if pb.Trial {
-			buy = c.buyTrialTx
+			sub, err = c.buyTrialTx(tx, userID, pb.TariffID, pb.Days, now)
+		} else {
+			// Выбор покупается один раз: после покупки он стирается, новый выбор получает своё время.
+			sub, err = c.buyTx(tx, userID, pb.TariffID, pb.Days, "cart:"+itoa(pb.CreatedAt.Unix()), now)
 		}
-		sub, err := buy(tx, userID, pb.TariffID, pb.Days, now)
 		if err != nil {
 			return err
 		}
@@ -191,7 +193,9 @@ func (c *Core) renewOne(ctx context.Context, s Subscription, window time.Duratio
 			skipped = true
 			return err
 		}
-		sub, err = c.buyTx(tx, cur.UserID, cur.TariffID, cur.PeriodDays, now)
+		// Продление этого срока в этом состоянии подписки: после продления меняются и срок, и время правки.
+		key := fmt.Sprintf("renew:%d:%d", cur.ExpiresAt.Unix(), cur.UpdatedAt.Unix())
+		sub, err = c.buyTx(tx, cur.UserID, cur.TariffID, cur.PeriodDays, key, now)
 		if err != nil {
 			return err
 		}
