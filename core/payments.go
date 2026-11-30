@@ -164,6 +164,12 @@ func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, 
 		case Recurrer:
 			create = r.CreateSaving
 		case Subscriber:
+			// Касса списывает сумму подписки за каждый период, первый тоже: это цена продления из согласия, а не
+			// сумма пополнения. Платный пробный дешевле продления, одной суммой его не оформить.
+			if offer.Trial {
+				return Payment{}, Invoice{}, ErrNotRecurring
+			}
+			amount = offer.Amount
 			days := offer.Days
 			create = func(ctx context.Context, p Payment) (Invoice, error) { return r.CreateSubscription(ctx, p, days) }
 		default:
