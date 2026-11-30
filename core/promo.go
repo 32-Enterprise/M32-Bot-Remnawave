@@ -22,6 +22,10 @@ const (
 // promoCodeRe это вид кода. Не короче 6 знаков: короткий код подбирается перебором.
 var promoCodeRe = regexp.MustCompile(`^[A-Z0-9_-]{6,32}$`)
 
+// promoLookRe это вид введённого кода. Коды до 25.11.2026 бывали от 3 знаков, поэтому здесь не 6.
+// Текст не такого вида кодом быть не может: он сразу «не найден» и не тратит попытку.
+var promoLookRe = regexp.MustCompile(`^[A-Z0-9_-]{3,32}$`)
+
 // normCode приводит код к виду из базы: без пробелов по краям, заглавными.
 func normCode(code string) string { return strings.ToUpper(strings.TrimSpace(code)) }
 
@@ -110,6 +114,9 @@ func (c *Core) ApplyPromo(ctx context.Context, userID int64, code string) (Promo
 	}
 	if err := c.legalOK(ctx, userID); err != nil {
 		return Promo{}, err
+	}
+	if !promoLookRe.MatchString(normCode(code)) {
+		return Promo{}, ErrPromoNotFound
 	}
 	key := "promo:" + itoa(userID)
 	now := c.clock.Now()

@@ -48,6 +48,8 @@ var errDefs = []Def{
 		En: "Please accept the offer and the privacy policy first"},
 	{Key: "err.price_changed", Default: "Цена изменилась. Проверьте её и подтвердите покупку ещё раз",
 		En: "The price has changed. Check it and confirm the purchase again"},
+	{Key: "err.device_name", Default: "Имя устройства: одна строка до 32 знаков. Пришлите другое",
+		En: "A device name is one line up to 32 characters. Send another one"},
 	{Key: "err.plan_queued", Default: "Смена тарифа уже запланирована. Отменить её можно в «Моя подписка»",
 		En: "A plan change is already scheduled. You can cancel it in “My subscription”"},
 	{Key: "err.unlimited", Default: "В тарифе и так без лимита",

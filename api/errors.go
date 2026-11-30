@@ -41,6 +41,7 @@ var statuses = map[*core.Error]int{
 	core.ErrOwnerOnly:      http.StatusForbidden,
 	core.ErrInvalid:        http.StatusBadRequest,
 	core.ErrTooLong:        http.StatusRequestEntityTooLarge,
+	core.ErrDeviceName:     http.StatusBadRequest,
 	core.ErrBadMarkup:      http.StatusBadRequest,
 	core.ErrBadText:        http.StatusBadRequest,
 	core.ErrBadSetting:     http.StatusBadRequest,

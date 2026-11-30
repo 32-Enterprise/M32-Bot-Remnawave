@@ -248,6 +248,7 @@
     "err.confirm_pending": "The change is waiting for the owner's approval",
     "err.consent_changed": "The autopay terms have changed, please review them again",
     "err.consent_required": "To turn on autopay, tick the box to accept the terms",
+    "err.device_name": "A device name is one line up to 32 characters. Send another one",
     "err.email_block": "Addresses from this email service are not accepted, please use another one",
     "err.email_code": "The code is wrong or has expired. Request a new one",
     "err.email_off": "Email sign-in is not available right now",

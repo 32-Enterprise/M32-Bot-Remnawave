@@ -152,8 +152,8 @@ func TestRenameDevice(t *testing.T) {
 	if rec := e.as(a, "POST", "/api/app/devices/hw-b1/name", `{"name":"мой"}`); rec.Code != 404 {
 		t.Fatalf("чужое устройство: %d", rec.Code)
 	}
-	if rec := e.as(a, "POST", "/api/app/devices/hw-a1/name", `{"name":"`+strings.Repeat("я", 33)+`"}`); rec.Code != 413 {
-		t.Fatalf("длинное имя: %d", rec.Code)
+	if rec := e.as(a, "POST", "/api/app/devices/hw-a1/name", `{"name":"`+strings.Repeat("я", 33)+`"}`); rec.Code != 400 || !strings.Contains(rec.Body.String(), "E3017") {
+		t.Fatalf("длинное имя: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec := e.as(a, "POST", "/api/app/devices/"+strings.Repeat("x", 300)+"/name", `{"name":"x"}`); rec.Code != 400 {
 		t.Fatalf("длинный hwid: %d", rec.Code)

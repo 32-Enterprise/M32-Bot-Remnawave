@@ -152,7 +152,7 @@ func (b *Bot) onDeviceRenameAsk(ctx context.Context, r *req, d Data) error {
 	n, _ := d.Int(0)
 	b.expectArg(r, waitDevName, dev.HWID)
 	return b.show(ctx, r, Screen{Text: b.t(r, "devices.rename_ask", map[string]string{"name": deviceTitle(dev)}),
-		Rows: [][]Button{b.back(r, data("dev", int(n-1)/devicesPerPage+1))}})
+		Rows: [][]Button{{b.btn(r, "btn.cancel", data("dev", int(n-1)/devicesPerPage+1))}}})
 }
 
 // onDeviceNameInput принимает имя устройства. «-» снимает своё имя.

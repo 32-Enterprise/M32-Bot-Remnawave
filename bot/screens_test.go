@@ -447,12 +447,19 @@ func TestDeviceRename(t *testing.T) {
 	}
 	golden(t, "devices_named", shown)
 
-	// Слишком длинное имя: ошибка, имя прежнее.
+	// Слишком длинное имя: своя ошибка, имя прежнее, бот ждёт имя дальше. Стикер вместо имени имя не снимает.
 	e.press(t, userTg, 5, "devren:1:1")
 	e.api.take()
 	e.text(t, userTg, strings.Repeat("я", 40))
-	if got := render(e.api.take()); !strings.Contains(got, "E1004") {
-		t.Fatalf("длинное имя: %s", got)
+	long := e.api.take()
+	golden(t, "devices_name_long", long)
+	e.text(t, userTg, "")
+	if got := render(e.api.take()); !strings.Contains(got, "текстом") {
+		t.Fatalf("стикер вместо имени: %s", got)
+	}
+	e.text(t, userTg, "Ноутбук")
+	if got := render(e.api.take()); !strings.Contains(got, "<b>Ноутбук</b>") {
+		t.Fatalf("вторая попытка не стала именем: %s", got)
 	}
 	// «-» снимает имя.
 	e.press(t, userTg, 5, "devren:1:1")

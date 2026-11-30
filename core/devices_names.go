@@ -23,10 +23,8 @@ func (c *Core) RenameDevice(ctx context.Context, userID int64, hwid, name string
 	switch {
 	case hwid == "" || len(hwid) > maxHWIDLen:
 		return ErrInvalid
-	case len([]rune(name)) > maxDeviceName:
-		return ErrTooLong
-	case strings.IndexFunc(name, unicode.IsControl) >= 0:
-		return ErrInvalid
+	case len([]rune(name)) > maxDeviceName, strings.IndexFunc(name, unicode.IsControl) >= 0:
+		return ErrDeviceName
 	}
 	s, err := c.panelSub(ctx, userID)
 	if err != nil {

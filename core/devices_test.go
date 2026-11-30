@@ -58,8 +58,8 @@ func TestRenameDeviceChecks(t *testing.T) {
 		want              error
 	}{
 		{"ровно 32 знака", "a", strings.Repeat("я", 32), nil},
-		{"33 знака", "a", strings.Repeat("я", 33), core.ErrTooLong},
-		{"управляющий знак", "a", "ма\nма", core.ErrInvalid},
+		{"33 знака", "a", strings.Repeat("я", 33), core.ErrDeviceName},
+		{"управляющий знак", "a", "ма\nма", core.ErrDeviceName},
 		{"чужое устройство", "zzz", "Телефон", core.ErrNotFound},
 		{"пустой hwid", "", "Телефон", core.ErrInvalid},
 	}

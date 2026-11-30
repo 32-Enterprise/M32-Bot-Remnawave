@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -114,6 +115,23 @@ func TestPromoBruteForce(t *testing.T) {
 	e.clock.Add(10 * time.Minute)
 	if _, err := e.c.ApplyPromo(ctx, e.user.ID, "REAL01"); err != nil {
 		t.Fatalf("после окна верный код должен пройти: %v", err)
+	}
+}
+
+// Текст не по виду кода (длинный, кириллица, пробелы) отвечает «такого нет» и не тратит попытку: перебором он не бывает.
+func TestPromoMalformedNotCounted(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	e.promo(t, core.Promo{Code: "REAL01", Kind: core.PromoMoney, Value: 100, MaxUses: 1000})
+	for _, code := range []string{strings.Repeat("A", 33), "промокод", "две части", "a.b.c.d", "", "AB"} {
+		for range 6 {
+			if _, err := e.c.ApplyPromo(ctx, e.user.ID, code); !errors.Is(err, core.ErrPromoNotFound) {
+				t.Fatalf("%q: ждали ErrPromoNotFound, получили %v", code, err)
+			}
+		}
+	}
+	if _, err := e.c.ApplyPromo(ctx, e.user.ID, "real01"); err != nil {
+		t.Fatalf("попытки потрачены на текст не по виду кода: %v", err)
 	}
 }
 

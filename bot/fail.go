@@ -35,7 +35,7 @@ var errNext = map[string]string{
 	"E2001": "topup",
 	"E3001": "buy", "E3002": "buy", "E3003": "sub", "E3004": "buy", "E3005": "buy", "E3006": "support",
 	"E3007": nextRetry, "E3008": nextRetry, "E3009": "buy", "E3010": "buy", "E3011": nextMenu, "E3012": "sub",
-	"E3013": nextOK, "E3014": nextOK, "E3015": nextMenu, "E3016": nextOK,
+	"E3013": nextOK, "E3014": nextOK, "E3015": nextMenu, "E3016": nextOK, "E3017": nextOK,
 	"E3070": nextOK, "E3071": nextOK, "E3072": nextOK, "E3073": "topup", "E3074": "autopay", "E3075": nextOK,
 	"E4001": "topup", "E4002": nextRetry, "E4003": nextOK, "E4004": "topup",
 	"E5001": nextOK, "E5002": nextOK, "E5003": nextOK, "E5004": nextOK, "E5005": nextOK, "E5006": "buy", "E5007": nextOK,
@@ -89,7 +89,11 @@ func (b *Bot) fail(ctx context.Context, r *req, err error) error {
 	if len(row) > 0 {
 		s.Rows = append(s.Rows, row)
 	}
-	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.menu", "m")})
+	if r.cancel != "" {
+		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.cancel", r.cancel)})
+	} else {
+		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.menu", "m")})
+	}
 	if err := b.show(ctx, r, s); err != nil {
 		return err
 	}
