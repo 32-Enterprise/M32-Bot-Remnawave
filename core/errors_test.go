@@ -1,9 +1,22 @@
 package core
 
 import (
+	"errors"
 	"regexp"
 	"testing"
 )
+
+// Отказ, который решает само действие, снаружи выглядит своей ошибкой: asAdmin отдаёт её, а не обёртку.
+func TestRefusalText(t *testing.T) {
+	err := refuse("promo.save.money", ErrForbidden)
+	if err.Error() != ErrForbidden.Error() {
+		t.Fatalf("текст отказа: %q", err.Error())
+	}
+	var r *refusal
+	if !errors.As(err, &r) || r.action != "promo.save.money" || r.err != ErrForbidden {
+		t.Fatalf("отказ: %+v", r)
+	}
+}
 
 func TestErrorCodesUnique(t *testing.T) {
 	codeRe := regexp.MustCompile(`^E[1-6]\d{3}$`)

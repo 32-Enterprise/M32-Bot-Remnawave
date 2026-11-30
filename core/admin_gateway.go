@@ -20,7 +20,7 @@ type GatewayState struct {
 
 // GatewayStates отдаёт состояние всех касс. Только владелец.
 func (c *Core) GatewayStates(ctx context.Context, actorTg int64) ([]GatewayState, error) {
-	if _, err := c.Require(ctx, actorTg, PermOwner, "gateway.list"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermOwner, "gateway.list"); err != nil {
 		return nil, err
 	}
 	stats, err := c.store.GatewayStats(ctx)

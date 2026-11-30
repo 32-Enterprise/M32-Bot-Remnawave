@@ -23,13 +23,11 @@ func (c *Core) AppIcon(ctx context.Context) ([]byte, time.Time, error) {
 // SetAppIcon задаёт свою иконку кабинета. Только владелец. Файл должен быть PNG до 64 КБ, квадратный от 192 до
 // 1024 точек: его целиком разбирают здесь, чтобы телефону не ушло то, что не картинка.
 func (c *Core) SetAppIcon(ctx context.Context, actorTg int64, data []byte) error {
-	if _, err := c.Require(ctx, actorTg, PermOwner, "app.icon_set"); err != nil {
-		return err
-	}
-	if err := checkIcon(data); err != nil {
-		return err
-	}
 	return c.ownerAction(ctx, actorTg, "app.icon_set", func(tx Tx, now time.Time, res *ownerResult) error {
+		// Файл разбирается после проверки права: чужой запрос не тратит разбор картинки.
+		if err := checkIcon(data); err != nil {
+			return err
+		}
 		res.Target, res.Details = "app.icon", map[string]string{"bytes": itoa(int64(len(data)))}
 		return tx.SaveAppIcon(data, now)
 	})

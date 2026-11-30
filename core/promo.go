@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -42,18 +41,11 @@ func (c *Core) SavePromo(ctx context.Context, actorTg int64, p Promo) (Promo, er
 	err := c.asAdmin(ctx, actorTg, PermPromo, "promo.save", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
 		return c.savePromoTx(ctx, tx, a, &p, now)
 	})
-	if errors.Is(err, errNeedGrant) {
-		c.deny(ctx, actorTg, "promo.save."+string(p.Kind))
-		return p, ErrForbidden
-	}
 	return p, err
 }
 
 // maxPromoMoney это самая большая сумма денежного промокода: 10 000 ₽ в копейках.
 const maxPromoMoney = 1_000_000
-
-// errNeedGrant значит, что промокод на деньги или дни хочет сохранить админ без права grant. Наружу не выходит.
-var errNeedGrant = errors.New("промокод на деньги или дни требует права grant")
 
 // savePromoTx сохраняет промокод внутри транзакции действия админа. Промокод на деньги и на дни это ценность
 // абонентам, поэтому его заводит и включает только админ с правом grant, а помощник так начисляющий шлёт владельцу тревогу.
@@ -61,8 +53,9 @@ var errNeedGrant = errors.New("промокод на деньги или дни 
 // У промокода на деньги предел активаций тоже обязателен: без него код не сохраняется и не включается
 // (новые аккаунты Telegram бесплатны, а деньги с баланса уходят на другой аккаунт подарком).
 func (c *Core) savePromoTx(ctx context.Context, tx Tx, a Admin, p *Promo, now time.Time) (string, map[string]string, error) {
-	if !a.Owner && !slices.Contains(a.Perms, PermGrant) {
-		return "", nil, errNeedGrant
+	if permits(a, PermGrant) != nil {
+		// Второе право решает вид промокода: отказ пишется в журнал с видом, транзакция откатывается.
+		return "", nil, refuse("promo.save."+string(p.Kind), ErrForbidden)
 	}
 	if p.Kind == PromoMoney {
 		if p.MaxUses == 0 {

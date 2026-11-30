@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -62,19 +61,11 @@ func (c *Core) SaveTariffAs(ctx context.Context, actorTg int64, t Tariff) (Tarif
 	if err := validTariff(&t); err != nil {
 		return TariffSave{Tariff: t}, err
 	}
-	if !c.isOwner(actorTg) {
-		denied := false
-		err := c.store.Tx(ctx, func(tx Tx) error {
-			_, err := c.can(ctx, tx, actorTg, PermTariffs)
-			denied = errors.Is(err, ErrForbidden)
-			return err
-		})
-		if denied {
-			c.deny(ctx, actorTg, "tariff.save")
-		}
-		if err != nil {
-			return TariffSave{Tariff: t}, err
-		}
+	a, err := c.readAs(ctx, actorTg, PermTariffs, "tariff.save")
+	if err != nil {
+		return TariffSave{Tariff: t}, err
+	}
+	if !a.Owner {
 		req := tariffRequest{Tariff: t}
 		if t.ID != 0 {
 			old, err := c.Tariff(ctx, t.ID)
@@ -83,7 +74,7 @@ func (c *Core) SaveTariffAs(ctx context.Context, actorTg int64, t Tariff) (Tarif
 			}
 			req.Base = tariffPrint(old)
 		}
-		id, err := c.RequestAction(ctx, actorTg, "tariff_save", req)
+		id, err := c.requestAction(ctx, actorTg, "tariff_save", req)
 		return TariffSave{Tariff: t, Pending: err == nil, ConfirmID: id}, err
 	}
 	changed, err := c.pricesChange(ctx, t)
@@ -182,19 +173,10 @@ func (c *Core) Tariffs(ctx context.Context) ([]Tariff, error) {
 
 // AllTariffs отдаёт все тарифы, включая скрытые. Это для админки, нужно право «тарифы».
 func (c *Core) AllTariffs(ctx context.Context, actorTg int64) ([]Tariff, error) {
-	var out []Tariff
-	err := c.store.Tx(ctx, func(tx Tx) error {
-		_, err := c.can(ctx, tx, actorTg, PermTariffs)
-		return err
-	})
-	if errors.Is(err, ErrForbidden) {
-		c.deny(ctx, actorTg, "tariff.list")
-	}
-	if err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermTariffs, "tariff.list"); err != nil {
 		return nil, err
 	}
-	out, err = c.store.Tariffs(ctx, false)
-	return out, err
+	return c.store.Tariffs(ctx, false)
 }
 
 // period ищет срок тарифа.

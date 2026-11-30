@@ -106,7 +106,7 @@ func (c *Core) CreateBroadcast(ctx context.Context, actorTg int64, b Broadcast) 
 
 // CountSegment говорит, сколько абонентов получит рассылка этому сегменту сейчас. Нужно право broadcast.
 func (c *Core) CountSegment(ctx context.Context, actorTg int64, segment string) (int, error) {
-	if _, err := c.Require(ctx, actorTg, PermBroadcast, "broadcast.count"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermBroadcast, "broadcast.count"); err != nil {
 		return 0, err
 	}
 	if !validSegment(segment) {
@@ -118,7 +118,7 @@ func (c *Core) CountSegment(ctx context.Context, actorTg int64, segment string) 
 // Broadcasts отдаёт рассылки страницами по PageSize, новые первыми. Нужно право broadcast.
 func (c *Core) Broadcasts(ctx context.Context, actorTg, cursor int64) (Page[Broadcast], error) {
 	var page Page[Broadcast]
-	if _, err := c.Require(ctx, actorTg, PermBroadcast, "broadcast.list"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermBroadcast, "broadcast.list"); err != nil {
 		return page, err
 	}
 	list, err := c.store.Broadcasts(ctx, cursor, PageSize+1)
@@ -135,7 +135,7 @@ func (c *Core) Broadcasts(ctx context.Context, actorTg, cursor int64) (Page[Broa
 
 // BroadcastByID отдаёт рассылку со счётчиками: страница опрашивает её, пока идёт отправка.
 func (c *Core) BroadcastByID(ctx context.Context, actorTg, id int64) (Broadcast, error) {
-	if _, err := c.Require(ctx, actorTg, PermBroadcast, "broadcast.get"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermBroadcast, "broadcast.get"); err != nil {
 		return Broadcast{}, err
 	}
 	return c.store.BroadcastByID(ctx, id)
@@ -143,7 +143,7 @@ func (c *Core) BroadcastByID(ctx context.Context, actorTg, id int64) (Broadcast,
 
 // TestBroadcast шлёт рассылку только нажавшему админу в личку. Счётчики и статус рассылки не меняются.
 func (c *Core) TestBroadcast(ctx context.Context, actorTg, id int64) error {
-	if _, err := c.Require(ctx, actorTg, PermBroadcast, "broadcast.test"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermBroadcast, "broadcast.test"); err != nil {
 		return err
 	}
 	b, err := c.store.BroadcastByID(ctx, id)
@@ -191,7 +191,7 @@ func broadcastHash(b Broadcast) string {
 // Владелец видит сегмент, число получателей и рассылку целиком, как её увидят абоненты. Отдаёт номер подтверждения.
 // Пока идёт другая рассылка: ErrBroadcastBusy сразу.
 func (c *Core) StartBroadcast(ctx context.Context, actorTg, id int64) (int64, error) {
-	if _, err := c.Require(ctx, actorTg, PermBroadcast, "broadcast.start"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermBroadcast, "broadcast.start"); err != nil {
 		return 0, err
 	}
 	b, err := c.store.BroadcastByID(ctx, id)
@@ -211,7 +211,7 @@ func (c *Core) StartBroadcast(ctx context.Context, actorTg, id int64) (int64, er
 		return 0, err
 	}
 	preview := []rune(b.Text)
-	return c.RequestAction(ctx, actorTg, "broadcast_start", broadcastStartPayload{ID: id, By: actorTg, Segment: b.Segment,
+	return c.requestAction(ctx, actorTg, "broadcast_start", broadcastStartPayload{ID: id, By: actorTg, Segment: b.Segment,
 		Total: total, Preview: string(preview[:min(len(preview), 200)]), ButtonText: b.ButtonText, ButtonURL: b.ButtonURL,
 		Hash: broadcastHash(b), text: b.Text})
 }

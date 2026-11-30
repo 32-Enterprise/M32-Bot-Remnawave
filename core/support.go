@@ -70,7 +70,7 @@ func (c *Core) SupportUser(ctx context.Context, actorTg, chatID, chatMsgID int64
 	if err != nil {
 		return 0, err
 	}
-	if _, err := c.Require(ctx, actorTg, PermSupport, "support.reply"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermSupport, "support.reply"); err != nil {
 		return 0, err
 	}
 	if c.clock.Now().Sub(at) > supportKeep {

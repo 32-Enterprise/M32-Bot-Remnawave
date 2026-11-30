@@ -2,14 +2,13 @@ package core
 
 import (
 	"context"
-	"errors"
 	"time"
 )
 
 // Promos отдаёт промокоды с числом активаций страницами по PageSize, новые первыми. Нужно право promo.
 func (c *Core) Promos(ctx context.Context, actorTg, cursor int64) (Page[Promo], error) {
 	var page Page[Promo]
-	if _, err := c.Require(ctx, actorTg, PermPromo, "promo.list"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermPromo, "promo.list"); err != nil {
 		return page, err
 	}
 	list, err := c.store.PromoList(ctx, cursor, PageSize+1)
@@ -44,10 +43,6 @@ func (c *Core) SetPromoActive(ctx context.Context, actorTg, id int64, active boo
 		}
 		return c.savePromoTx(ctx, tx, a, &out, now)
 	})
-	if errors.Is(err, errNeedGrant) {
-		c.deny(ctx, actorTg, "promo.save."+string(out.Kind))
-		return out, ErrForbidden
-	}
 	return out, err
 }
 
@@ -67,7 +62,7 @@ type SquadLister interface {
 // PanelSquads отдаёт сквады панели для выбора в тарифе. Нужно право tariffs. Панель не ответила: ErrPanelDown,
 // страница тарифов при этом работает и без списка. Панель без этой возможности отдаёт пустой список.
 func (c *Core) PanelSquads(ctx context.Context, actorTg int64) ([]PanelSquad, error) {
-	if _, err := c.Require(ctx, actorTg, PermTariffs, "tariff.squads"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermTariffs, "tariff.squads"); err != nil {
 		return nil, err
 	}
 	l, ok := c.panel.(SquadLister)

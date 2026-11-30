@@ -196,8 +196,8 @@ func TestPermTable(t *testing.T) {
 				if !refused(err) {
 					t.Errorf("%s: ждали ErrForbidden или ErrOwnerOnly, получили %v", a.who, err)
 				}
-				if pc.quiet == "" && f.denials(a.tg) <= n {
-					t.Errorf("%s: отказ не записан в журнал (denied:*)", a.who)
+				if got := f.denials(a.tg) - n; pc.quiet == "" && got != 1 {
+					t.Errorf("%s: отказ записан в журнал %d раз, ждали ровно один (denied:*)", a.who, got)
 				}
 			}
 			if after := f.state(); after != before {

@@ -47,6 +47,9 @@ func TestSessionsCheckPerms(t *testing.T) {
 	if err := e.c.CloseSession(ctx, helper, ownerSess); !errors.Is(err, core.ErrOwnerOnly) {
 		t.Fatalf("помощник закрывает чужую сессию: %v", err)
 	}
+	if err := e.c.CloseSession(ctx, owner, "нет-такой"); !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("закрытие несуществующей сессии: %v", err)
+	}
 	if deniedAudit(e.env, stranger, "session.list") != 1 || deniedAudit(e.env, stranger, "session.close") != 1 ||
 		deniedAudit(e.env, helper, "session.close") != 1 {
 		t.Fatalf("отказы не записаны: %+v", e.st.Audit())

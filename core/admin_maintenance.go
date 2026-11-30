@@ -17,7 +17,7 @@ type Maintenance struct {
 
 // MaintenanceState отдаёт состояние техработ. Только владелец.
 func (c *Core) MaintenanceState(ctx context.Context, actorTg int64) (Maintenance, error) {
-	if _, err := c.Require(ctx, actorTg, PermOwner, "maintenance.get"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermOwner, "maintenance.get"); err != nil {
 		return Maintenance{}, err
 	}
 	m := Maintenance{On: c.cfg.Bool("maintenance.on")}
@@ -41,16 +41,14 @@ func (c *Core) SetMaintenance(ctx context.Context, actorTg int64, on bool, text 
 	if on {
 		action = "maintenance.on"
 	}
-	if utf8.RuneCountInString(text) > maxMessage {
-		if _, err := c.Require(ctx, actorTg, PermOwner, action); err != nil {
-			return TextResult{}, err
-		}
-		return TextResult{}, ErrTooLong
-	}
+	tooLong := utf8.RuneCountInString(text) > maxMessage
 	// Текст нужен при включении. При выключении он не меняется, чтобы не просить «Да» о том, чего абоненты не увидят.
 	change := on && text != "" && c.texts != nil &&
 		(text != c.texts.Raw("bot.maintenance", "ru") || text != c.texts.Raw("err.maintenance", "ru"))
 	err = c.ownerAction(ctx, actorTg, action, func(tx Tx, now time.Time, res *ownerResult) error {
+		if tooLong {
+			return ErrTooLong
+		}
 		if change {
 			if err := c.checkMaintenanceText(text); err != nil {
 				return err
@@ -67,7 +65,7 @@ func (c *Core) SetMaintenance(ctx context.Context, actorTg int64, on bool, text 
 	if err != nil || !change {
 		return TextResult{}, err
 	}
-	id, err := c.RequestAction(ctx, actorTg, "maintenance_text", maintenancePayload{Text: text})
+	id, err := c.requestAction(ctx, actorTg, "maintenance_text", maintenancePayload{Text: text})
 	return TextResult{Pending: err == nil, ConfirmID: id}, err
 }
 

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"github.com/32-Enterprise/worker/settings"
 	"slices"
@@ -39,12 +38,13 @@ type adminPayload struct {
 }
 
 // request создаёт подтверждение опасного действия для владельца. Само действие выполнится после «Да».
-func (c *Core) request(ctx context.Context, actorTg int64, kind string, payload any, vars map[string]string, secret string) (int64, error) {
-	return c.requestPreview(ctx, actorTg, kind, payload, vars, secret, nil)
+// Заявка и запись в журнал идут через asAdmin: право автора p проверяется в той же транзакции.
+func (c *Core) request(ctx context.Context, actorTg int64, p Perm, kind string, payload any, vars map[string]string, secret string) (int64, error) {
+	return c.requestPreview(ctx, actorTg, p, kind, payload, vars, secret, nil)
 }
 
 // requestPreview как request, но перед кнопками владелец получает сообщение так, как его увидят абоненты.
-func (c *Core) requestPreview(ctx context.Context, actorTg int64, kind string, payload any, vars map[string]string, secret string, preview *Preview) (int64, error) {
+func (c *Core) requestPreview(ctx context.Context, actorTg int64, p Perm, kind string, payload any, vars map[string]string, secret string, preview *Preview) (int64, error) {
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return 0, err
@@ -57,12 +57,12 @@ func (c *Core) requestPreview(ctx context.Context, actorTg int64, kind string, p
 		}
 	}
 	var cf Confirm
-	err = c.tx(ctx, func(tx Tx) error {
-		now := c.clock.Now()
+	err = c.asAdmin(ctx, actorTg, p, "request:"+kind, func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
+		var err error
 		if cf, err = c.newConfirm(tx, c.owner, kind, body, requestVars(ctx, actorTg, vars), preview, now); err != nil {
-			return err
+			return "", nil, err
 		}
-		return c.audit(ctx, tx, actorTg, "request:"+kind, itoa(cf.ID), logged, now)
+		return itoa(cf.ID), logged, nil
 	})
 	if err == nil && secret != "" {
 		c.secrets.put(cf.ID, secret, cf.ExpiresAt, c.clock.Now())
@@ -91,20 +91,25 @@ func tail(v string) string {
 // RequestSecret просит сменить секретную настройку (ключ кассы, секрет вебхука). Только владелец,
 // и только после его «Да» в Telegram: угнанная сессия одна ключ не поменяет.
 func (c *Core) RequestSecret(ctx context.Context, actorTg int64, key, value string) (int64, error) {
-	if err := c.ownerOnly(ctx, actorTg, "secret:"+key); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermOwner, "secret:"+key); err != nil {
 		return 0, err
 	}
+	return c.requestSecret(ctx, actorTg, key, value)
+}
+
+// requestSecret это заявка на секрет после проверки права: её зовёт и правка настройки владельцем.
+func (c *Core) requestSecret(ctx context.Context, actorTg int64, key, value string) (int64, error) {
 	w, ok := c.cfg.(ConfigWriter)
 	if !ok || !w.IsSecret(key) || value == "" {
 		return 0, ErrInvalid
 	}
-	return c.request(ctx, actorTg, "secret", secretPayload{Key: key}, map[string]string{"key": key, "tail": tail(value)}, value)
+	return c.request(ctx, actorTg, PermOwner, "secret", secretPayload{Key: key}, map[string]string{"key": key, "tail": tail(value)}, value)
 }
 
 // RequestBotToken просит заменить токен бота. Новый токен сначала проверяется в Telegram:
 // неверный не сохраняется, бот продолжает работать на старом.
 func (c *Core) RequestBotToken(ctx context.Context, actorTg int64, token string) (int64, error) {
-	if err := c.ownerOnly(ctx, actorTg, "bot_token"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermOwner, "bot_token"); err != nil {
 		return 0, err
 	}
 	// Токен уходит в адрес запроса к Telegram и может оказаться в тексте ошибки: в фильтр журнала его кладём заранее.
@@ -112,13 +117,13 @@ func (c *Core) RequestBotToken(ctx context.Context, actorTg int64, token string)
 	if c.telegram == nil || c.telegram.CheckToken(ctx, token) != nil {
 		return 0, ErrBadToken
 	}
-	return c.request(ctx, actorTg, "bot_token", struct{}{}, map[string]string{"tail": tail(token)}, token)
+	return c.request(ctx, actorTg, PermOwner, "bot_token", struct{}{}, map[string]string{"tail": tail(token)}, token)
 }
 
 // RequestAddHelper просит добавить помощника с правами и паролем. Пароль хэшируется сразу,
 // в подтверждении лежит только хэш.
 func (c *Core) RequestAddHelper(ctx context.Context, actorTg, helperTg int64, perms []Perm, password string) (int64, error) {
-	if err := c.ownerOnly(ctx, actorTg, "admins.add"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermOwner, "admins.add"); err != nil {
 		return 0, err
 	}
 	if helperTg <= 0 || c.isOwner(helperTg) || len([]rune(password)) < minPassword || len(perms) == 0 {
@@ -129,16 +134,16 @@ func (c *Core) RequestAddHelper(ctx context.Context, actorTg, helperTg int64, pe
 			return 0, ErrInvalid
 		}
 	}
-	return c.request(ctx, actorTg, "add_admin", adminPayload{TgID: helperTg, Perms: perms, Hash: hashPassword(password)},
+	return c.request(ctx, actorTg, PermOwner, "add_admin", adminPayload{TgID: helperTg, Perms: perms, Hash: hashPassword(password)},
 		map[string]string{"admin": itoa(helperTg)}, "")
 }
 
 // RequestRemoveHelper просит отключить помощника. Все его сессии закрываются.
 func (c *Core) RequestRemoveHelper(ctx context.Context, actorTg, helperTg int64) (int64, error) {
-	if err := c.ownerOnly(ctx, actorTg, "admins.remove"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermOwner, "admins.remove"); err != nil {
 		return 0, err
 	}
-	return c.request(ctx, actorTg, "remove_admin", adminPayload{TgID: helperTg}, map[string]string{"admin": itoa(helperTg)}, "")
+	return c.request(ctx, actorTg, PermOwner, "remove_admin", adminPayload{TgID: helperTg}, map[string]string{"admin": itoa(helperTg)}, "")
 }
 
 // action это внешнее опасное действие: какое право нужно автору и кто его выполняет.
@@ -172,17 +177,18 @@ func (c *Core) RequestAction(ctx context.Context, actorTg int64, kind string, pa
 	if !ok {
 		return 0, ErrInvalid
 	}
-	denied := false
-	err := c.store.Tx(ctx, func(tx Tx) error {
-		_, err := c.can(ctx, tx, actorTg, act.perm)
-		denied = errors.Is(err, ErrForbidden)
-		return err
-	})
-	if denied {
-		c.deny(ctx, actorTg, kind)
-	}
-	if err != nil {
+	if _, err := c.readAs(ctx, actorTg, act.perm, kind); err != nil {
 		return 0, err
+	}
+	return c.requestAction(ctx, actorTg, kind, payload)
+}
+
+// requestAction это заявка на внешнее действие после проверки права: её зовут сценарии, которые уже проверили
+// право своим действием (правка тарифа, текста, настройки). Право автора ещё раз проверяет asAdmin заявки.
+func (c *Core) requestAction(ctx context.Context, actorTg int64, kind string, payload any) (int64, error) {
+	act, ok := c.actions[kind]
+	if !ok {
+		return 0, ErrInvalid
 	}
 	data, err := marshalPlain(payload)
 	if err != nil {
@@ -204,7 +210,7 @@ func (c *Core) RequestAction(ctx context.Context, actorTg int64, kind string, pa
 		pv := p.preview()
 		preview = &pv
 	}
-	return c.requestPreview(ctx, actorTg, kind, actionPayload{By: actorTg, Data: data}, map[string]string{"details": details}, "", preview)
+	return c.requestPreview(ctx, actorTg, act.perm, kind, actionPayload{By: actorTg, Data: data}, map[string]string{"details": details}, "", preview)
 }
 
 // previewer это данные действия, которое уходит абонентам сообщением. Владелец видит это сообщение перед «Да».
@@ -311,7 +317,8 @@ func (c *Core) execute(ctx context.Context, cf Confirm, now time.Time) error {
 	if err := json.Unmarshal(cf.Payload, &p); err != nil {
 		return err
 	}
-	if err := c.store.Tx(ctx, func(tx Tx) error { _, err := c.can(ctx, tx, p.By, act.perm); return err }); err != nil {
+	// За время до «Да» автора могли лишить права или отключить: право проверяется заново, отказ в журнал.
+	if _, err := c.readAs(ctx, p.By, act.perm, cf.Kind); err != nil {
 		return err
 	}
 	return act.fn(ctx, p.Data)

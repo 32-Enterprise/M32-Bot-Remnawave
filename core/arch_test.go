@@ -49,7 +49,7 @@ var panelReads = map[string]struct{ method, why string }{
 	"Core.keepSquads":   {"Get", "перед синхронизацией читает сквады, чтобы не стереть чужие"},
 	"Core.Devices":      {"Devices", "список устройств абонента показывается как есть"},
 	"Core.RenameDevice": {"Devices", "имя даётся только устройству, которое есть в панели"},
-	"Core.ImportPanel":  {"EachUser", "импорт читает панель, а пишет только в базу"},
+	"Core.importPanel":  {"EachUser", "импорт читает панель, а пишет только в базу"},
 	"Core.Reconcile":    {"Get", "сверка читает панель и ставит синхронизацию в очередь"},
 	"Core.PanelSquads":  {"SquadLister", "список сквадов для выбора в тарифе"},
 }

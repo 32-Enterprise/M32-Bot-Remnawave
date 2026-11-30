@@ -6,7 +6,7 @@ import "context"
 // Нужно право stats. Новые платежи сверху.
 func (c *Core) Payments(ctx context.Context, actorTg int64, f PaymentFilter, cursor int64) (Page[PaymentRow], error) {
 	var page Page[PaymentRow]
-	if _, err := c.Require(ctx, actorTg, PermStats, "payment.list"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermStats, "payment.list"); err != nil {
 		return page, err
 	}
 	switch f.Status {

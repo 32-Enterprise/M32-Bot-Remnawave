@@ -118,7 +118,7 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 // отменяется зачисление: со счёта абонента списываются деньги, а если их не хватает, срок подписки.
 // Если Telegram отказал, ничего не меняется, а ошибка несёт причину.
 func (c *Core) RefundStars(ctx context.Context, adminID, paymentID int64) error {
-	if err := c.ownerOnly(ctx, adminID, "refund"); err != nil {
+	if _, err := c.readAs(ctx, adminID, PermOwner, "refund"); err != nil {
 		return err
 	}
 	var p Payment
@@ -147,15 +147,14 @@ func (c *Core) RefundStars(ctx context.Context, adminID, paymentID int64) error 
 	if err := r.Refund(ctx, p, u.TgID); err != nil && !errors.Is(err, ErrAlreadyRefunded) {
 		return fmt.Errorf("%w: %v", ErrRefundFailed, err)
 	}
-	err := c.tx(ctx, func(tx Tx) error {
-		now := c.clock.Now()
+	err := c.asAdmin(ctx, adminID, PermOwner, "payment.refund", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
 		if err := c.undoPayment(tx, p, now); err != nil {
-			return err
+			return "", nil, err
 		}
-		if err := c.ownerWeb(ctx, tx, Admin{TgID: adminID, Owner: true}, "payment.refund", "платёж "+itoa(p.ID)+", "+itoa(p.Amount), now); err != nil {
-			return err
+		if err := c.ownerWeb(ctx, tx, a, "payment.refund", "платёж "+itoa(p.ID)+", "+itoa(p.Amount), now); err != nil {
+			return "", nil, err
 		}
-		return c.audit(ctx, tx, adminID, "payment.refund", itoa(p.ID), map[string]string{"amount": itoa(p.Amount)}, now)
+		return itoa(p.ID), map[string]string{"amount": itoa(p.Amount)}, nil
 	})
 	if err != nil {
 		c.log.Error("возврат прошёл в Telegram, но не отменён в базе", "payment", p.ID, "err", err)

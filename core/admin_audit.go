@@ -7,7 +7,7 @@ import "context"
 // фильтр секретов: даже ошибка автора, положившего ключ в подробности, наружу его не выпустит.
 func (c *Core) Audit(ctx context.Context, actorTg int64, f AuditFilter, cursor int64) (Page[AuditRow], error) {
 	var page Page[AuditRow]
-	if _, err := c.Require(ctx, actorTg, PermOwner, "audit.list"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermOwner, "audit.list"); err != nil {
 		return page, err
 	}
 	f.After = cursor

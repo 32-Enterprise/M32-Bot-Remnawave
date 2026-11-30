@@ -76,7 +76,7 @@ func (c *Core) changeSetting(ctx context.Context, actorTg int64, p settingPayloa
 	if err != nil {
 		return res, err
 	}
-	if _, err := c.Require(ctx, actorTg, PermOwner, "setting.set"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermOwner, "setting.set"); err != nil {
 		return res, err
 	}
 	def, ok := settingDef(p.Key)
@@ -100,10 +100,10 @@ func (c *Core) changeSetting(ctx context.Context, actorTg int64, p settingPayloa
 	}
 	switch {
 	case def.Secret && !p.Reset:
-		res.ConfirmID, err = c.RequestSecret(ctx, actorTg, p.Key, p.Value)
+		res.ConfirmID, err = c.requestSecret(ctx, actorTg, p.Key, p.Value)
 		res.Pending = true
 	case settings.NeedsConfirm(p.Key):
-		res.ConfirmID, err = c.RequestAction(ctx, actorTg, "setting", p)
+		res.ConfirmID, err = c.requestAction(ctx, actorTg, "setting", p)
 		res.Pending = true
 	default:
 		err = c.ownerAction(ctx, actorTg, "setting.set", func(tx Tx, now time.Time, res *ownerResult) error {
@@ -199,7 +199,7 @@ func (c *Core) SettingList(ctx context.Context, actorTg int64) ([]SettingInfo, e
 	if err != nil {
 		return nil, err
 	}
-	if _, err := c.Require(ctx, actorTg, PermOwner, "setting.list"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermOwner, "setting.list"); err != nil {
 		return nil, err
 	}
 	var out []SettingInfo

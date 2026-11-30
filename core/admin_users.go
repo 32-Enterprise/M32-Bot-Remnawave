@@ -17,7 +17,7 @@ const maxQuery = 64
 // ищутся как есть. Страницы по PageSize, cursor это Next прошлой страницы.
 func (c *Core) FindUsers(ctx context.Context, actorTg int64, text, filter string, cursor int64) (Page[UserRow], error) {
 	var page Page[UserRow]
-	if _, err := c.Require(ctx, actorTg, PermUsers, "user.find"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermUsers, "user.find"); err != nil {
 		return page, err
 	}
 	text = strings.TrimSpace(text)
@@ -84,7 +84,7 @@ type UserCard struct {
 // сбой панели не роняет карточку.
 func (c *Core) UserCard(ctx context.Context, actorTg, userID int64) (UserCard, error) {
 	var card UserCard
-	if _, err := c.Require(ctx, actorTg, PermUsers, "user.card"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermUsers, "user.card"); err != nil {
 		return card, err
 	}
 	u, err := c.store.User(ctx, userID)
@@ -207,7 +207,7 @@ func (c *Core) AdminRevokeLink(ctx context.Context, actorTg, userID int64) error
 // транзакцией с проверкой права, потом сценарий сразу выполняет задачу и пишет в журнал итог. Если панель
 // не ответила, в журнале остаётся запрос, а итога нет.
 func (c *Core) adminPanelOp(ctx context.Context, actorTg, userID int64, action string, t PanelOpTask) error {
-	if _, err := c.Require(ctx, actorTg, PermGrant, action); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermGrant, action); err != nil {
 		return err
 	}
 	sub, err := c.panelSub(ctx, userID)

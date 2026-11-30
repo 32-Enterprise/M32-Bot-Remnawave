@@ -84,7 +84,7 @@ func (c *Core) ChangeText(ctx context.Context, actorTg int64, key, lang, value s
 	if c.texts == nil {
 		return TextResult{}, ErrInternal
 	}
-	if _, err := c.Require(ctx, actorTg, PermOwner, "text.set"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermOwner, "text.set"); err != nil {
 		return TextResult{}, err
 	}
 	if ProtectedText(key) {
@@ -93,7 +93,7 @@ func (c *Core) ChangeText(ctx context.Context, actorTg int64, key, lang, value s
 	if err := c.checkText(key, lang, value); err != nil {
 		return TextResult{}, err
 	}
-	id, err := c.RequestAction(ctx, actorTg, "text_set", textPayload{Key: key, Lang: lang, Value: value})
+	id, err := c.requestAction(ctx, actorTg, "text_set", textPayload{Key: key, Lang: lang, Value: value})
 	return TextResult{Pending: err == nil, ConfirmID: id}, err
 }
 
@@ -173,7 +173,7 @@ func (c *Core) TextList(ctx context.Context, actorTg int64) ([]TextInfo, error) 
 	if c.texts == nil {
 		return nil, ErrInternal
 	}
-	if _, err := c.Require(ctx, actorTg, PermOwner, "text.list"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermOwner, "text.list"); err != nil {
 		return nil, err
 	}
 	var out []TextInfo

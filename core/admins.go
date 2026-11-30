@@ -83,39 +83,61 @@ func (c *Core) resolveAdmin(a Admin, err error, tgID int64) (Admin, error) {
 	return a, nil
 }
 
-// can проверяет право админа на каждый запрос. Попытку без права пишет в журнал asAdmin, а не can:
+// permits решает по строке админа, есть ли у него право p: пустое право значит любого админа, остальные права
+// помощнику по списку (ErrForbidden). PermOwner решают can и readAs по окружению ещё до чтения строки,
+// а в списке прав помощника его не бывает.
+func permits(a Admin, p Perm) error {
+	if a.Owner || p == "" || slices.Contains(a.Perms, p) {
+		return nil
+	}
+	return ErrForbidden
+}
+
+// refusedErr говорит, что ошибка это отказ по праву, а не сбой.
+func refusedErr(err error) bool { return errors.Is(err, ErrForbidden) || errors.Is(err, ErrOwnerOnly) }
+
+// can проверяет право админа внутри транзакции. Отказ в журнал пишут asAdmin и readAs, а не can:
 // запись внутри транзакции, которая вернула отказ, откатилась бы вместе с ней.
-func (c *Core) can(ctx context.Context, tx Tx, tgID int64, p Perm) (Admin, error) {
+func (c *Core) can(tx Tx, tgID int64, p Perm) (Admin, error) {
+	if p == PermOwner && !c.isOwner(tgID) {
+		return Admin{}, ErrOwnerOnly // владелец задан окружением: строку таблицы читать незачем
+	}
 	a, err := c.admin(tx, tgID)
 	if err != nil {
 		return a, err
 	}
-	if !a.Owner && !slices.Contains(a.Perms, p) {
-		return a, ErrForbidden
-	}
-	return a, nil
+	return a, permits(a, p)
 }
 
-// ownerOnly пропускает только владельца. Чужая попытка пишется в журнал и уходит владельцу тревогой.
-func (c *Core) ownerOnly(ctx context.Context, tgID int64, action string) error {
-	if c.isOwner(tgID) {
-		return nil
-	}
-	c.deny(ctx, tgID, action)
-	return ErrOwnerOnly
+// refusal это отказ по праву, который решает само действие, когда видит объект: промокоду на деньги нужно
+// ещё право grant, чужую сессию закрывает только владелец. asAdmin откатывает транзакцию, пишет отказ
+// с этим действием в журнал и отдаёт err.
+type refusal struct {
+	action string
+	err    error
 }
+
+func (r *refusal) Error() string { return r.err.Error() }
+
+func refuse(action string, err error) error { return &refusal{action: action, err: err} }
+
+// Права проверяют только два входа: asAdmin для записи и readAs для чтения. Оба берут права по актуальным
+// данным на каждый вызов и пишут отказ в журнал с тревогой владельцу (deny).
 
 // asAdmin выполняет действие админа: право проверяется, действие делается и пишется в журнал
 // в одной транзакции. Отказ пишется отдельной транзакцией и уходит владельцу тревогой.
 // fn отдаёт, над чем действие (target) и подробности для журнала.
 func (c *Core) asAdmin(ctx context.Context, actorTg int64, p Perm, action string,
 	fn func(tx Tx, a Admin, now time.Time) (string, map[string]string, error)) error {
-	denied := false
+	denied := ""
 	err := c.tx(ctx, func(tx Tx) error {
+		denied = ""
 		now := c.clock.Now()
-		a, err := c.can(ctx, tx, actorTg, p)
+		a, err := c.can(tx, actorTg, p)
 		if err != nil {
-			denied = errors.Is(err, ErrForbidden)
+			if refusedErr(err) {
+				denied = action
+			}
 			return err
 		}
 		target, details, err := fn(tx, a, now)
@@ -124,10 +146,35 @@ func (c *Core) asAdmin(ctx context.Context, actorTg int64, p Perm, action string
 		}
 		return c.audit(ctx, tx, actorTg, action, target, details, now)
 	})
-	if denied {
-		c.deny(ctx, actorTg, action)
+	var r *refusal
+	if errors.As(err, &r) {
+		denied, err = r.action, r.err
+	}
+	if denied != "" {
+		c.deny(ctx, actorTg, denied)
 	}
 	return err
+}
+
+// readAs проверяет право админа перед чтением или перед работой, которую нельзя делать в транзакции записи
+// (разбор файла, запрос в Telegram). Проверка это чтение: транзакция записи на каждый запрос не нужна.
+// Отказ пишется в журнал и уходит владельцу тревогой. Запись после readAs всё равно идёт через asAdmin.
+func (c *Core) readAs(ctx context.Context, actorTg int64, p Perm, action string) (Admin, error) {
+	var a Admin
+	var err error
+	if p == PermOwner && !c.isOwner(actorTg) {
+		err = ErrOwnerOnly // владелец задан окружением: строку таблицы читать незачем
+	} else {
+		var row Admin
+		row, err = c.store.AdminByTg(ctx, actorTg)
+		if a, err = c.resolveAdmin(row, err, actorTg); err == nil {
+			err = permits(a, p)
+		}
+	}
+	if refusedErr(err) {
+		c.deny(ctx, actorTg, action)
+	}
+	return a, err
 }
 
 // deny пишет отказ в журнал и шлёт владельцу тревогу.
@@ -163,7 +210,7 @@ func (c *Core) alert(tx Tx, key string, vars map[string]string, now time.Time) e
 
 // Admins отдаёт список помощников. Видит его только владелец.
 func (c *Core) Admins(ctx context.Context, actorTg int64) ([]Admin, error) {
-	if err := c.ownerOnly(ctx, actorTg, "admins.list"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermOwner, "admins.list"); err != nil {
 		return nil, err
 	}
 	return c.store.Admins(ctx)
@@ -173,7 +220,7 @@ func (c *Core) Admins(ctx context.Context, actorTg int64) ([]Admin, error) {
 func (c *Core) IsAdmin(ctx context.Context, tgID int64, p Perm) bool {
 	ok := false
 	_ = c.store.Tx(ctx, func(tx Tx) error {
-		_, err := c.can(ctx, tx, tgID, p)
+		_, err := c.can(tx, tgID, p)
 		ok = err == nil
 		return nil
 	})

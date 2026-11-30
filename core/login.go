@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -325,7 +326,7 @@ func (c *Core) SessionAdmin(ctx context.Context, token string, info LoginInfo) (
 // Sessions отдаёт открытые сессии: владельцу все, помощнику только свои. Не админ получает отказ, он пишется
 // в журнал и уходит владельцу тревогой.
 func (c *Core) Sessions(ctx context.Context, actorTg int64) ([]Session, error) {
-	a, err := c.Require(ctx, actorTg, "", "session.list")
+	a, err := c.readAs(ctx, actorTg, "", "session.list")
 	if err != nil {
 		return nil, err
 	}
@@ -335,7 +336,7 @@ func (c *Core) Sessions(ctx context.Context, actorTg int64) ([]Session, error) {
 	}
 	var own []Session
 	for _, s := range all {
-		if s.AdminTg == actorTg {
+		if s.AdminTg == a.TgID {
 			own = append(own, s)
 		}
 	}
@@ -344,32 +345,26 @@ func (c *Core) Sessions(ctx context.Context, actorTg int64) ([]Session, error) {
 
 // CloseSession закрывает сессию. Свою может закрыть любой админ, чужую только владелец. Отказ пишется в журнал
 // и уходит владельцу тревогой.
+// Право, проверка владельца сессии, закрытие и журнал идут одной транзакцией (asAdmin).
 func (c *Core) CloseSession(ctx context.Context, actorTg int64, id string) error {
-	a, err := c.Require(ctx, actorTg, "", "session.close")
-	if err != nil {
-		return err
-	}
 	list, err := c.store.Sessions(ctx, c.clock.Now())
 	if err != nil {
 		return err
 	}
-	for _, s := range list {
-		if s.ID != id {
-			continue
+	i := slices.IndexFunc(list, func(s Session) bool { return s.ID == id })
+	return c.asAdmin(ctx, actorTg, "", "session.close", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
+		if i < 0 {
+			return "", nil, ErrNotFound
 		}
-		if s.AdminTg != actorTg && !a.Owner {
-			c.deny(ctx, actorTg, "session.close")
-			return ErrOwnerOnly
+		s := list[i]
+		if s.AdminTg != a.TgID && !a.Owner {
+			return "", nil, refuse("session.close", ErrOwnerOnly)
 		}
-		return c.tx(ctx, func(tx Tx) error {
-			now := c.clock.Now()
-			if err := tx.CloseSession(id, now); err != nil {
-				return err
-			}
-			return c.audit(ctx, tx, actorTg, "session.close", id, map[string]string{"admin": itoa(s.AdminTg)}, now)
-		})
-	}
-	return ErrNotFound
+		if err := tx.CloseSession(id, now); err != nil {
+			return "", nil, err
+		}
+		return id, map[string]string{"admin": itoa(s.AdminTg)}, nil
+	})
 }
 
 // liveSession проверяет сессию чтением. ok ложно, если надо идти длинным путём с записью: время обновить,

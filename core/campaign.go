@@ -114,7 +114,7 @@ func boolText(b bool) string {
 
 // Campaigns отдаёт кампании, новые первыми. Нужно право stats.
 func (c *Core) Campaigns(ctx context.Context, actorTg int64) ([]Campaign, error) {
-	if _, err := c.Require(ctx, actorTg, PermStats, "campaign.list"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermStats, "campaign.list"); err != nil {
 		return nil, err
 	}
 	return c.store.Campaigns(ctx)
@@ -124,7 +124,7 @@ func (c *Core) Campaigns(ctx context.Context, actorTg int64) ([]Campaign, error)
 // возвратов и долю партнёра. Доля это расчётная цифра выручка × процент, выплаты вручную. Цифры считаются запросом
 // по таблицам, отдельных счётчиков нет. Нужно право stats. Период до 90 дней, дни считаются в часовом поясе from.
 func (c *Core) CampaignReport(ctx context.Context, actorTg, id int64, from, to time.Time) (CampaignReport, error) {
-	if _, err := c.Require(ctx, actorTg, PermStats, "campaign.report"); err != nil {
+	if _, err := c.readAs(ctx, actorTg, PermStats, "campaign.report"); err != nil {
 		return CampaignReport{}, err
 	}
 	if !to.After(from) {
