@@ -8,6 +8,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"time"
@@ -21,6 +22,9 @@ import (
 )
 
 var errImportBotUsage = errors.New("запуск: worker import bot <bedolaga|remnashop> <файл> [--apply] [--max-mb N]")
+
+// importDir это каталог бэкапов переезда, загруженных из админки: в данных службы рядом с базой.
+func importDir(dbPath string) string { return filepath.Join(filepath.Dir(dbPath), "import") }
 
 // importBotArgs это разобранные аргументы `worker import bot`: флаги можно ставить и до файла, и после.
 type importBotArgs struct {

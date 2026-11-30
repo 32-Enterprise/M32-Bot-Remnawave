@@ -49,7 +49,7 @@ var permExempt = map[string]string{
 	"AnswerConfirm": whyButton, "AnswerLogin": whyButton, "AnswerLoginCode": whyButton,
 	"WebLoginAnswer": whyButton, "LinkTgConfirm": whyButton, "LinkTgCancel": whyButton,
 
-	"AutoRenewDue": whyJob, "ChargeDue": whyJob, "CleanCabinet": whyJob, "CleanSupport": whyJob,
+	"AutoRenewDue": whyJob, "ChargeDue": whyJob, "CleanCabinet": whyJob, "CleanSupport": whyJob, "CleanBotImports": whyJob,
 	"ExpireDue": whyJob, "ProcessDue": whyJob, "Reconcile": whyJob, "ReconcilePayments": whyJob,
 	"RefundDueGifts": whyJob, "RemindDue": whyJob, "RunBroadcast": whyJob, "SendSummary": whyJob,
 	"HandlePanelEvent": whyJob, "Credit": whyJob, "CreditOwn": whyJob, "ChargeRecurring": whyJob,

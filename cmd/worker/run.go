@@ -20,6 +20,7 @@ import (
 	"github.com/32-Enterprise/worker/guard"
 	"github.com/32-Enterprise/worker/jobs"
 	"github.com/32-Enterprise/worker/mail"
+	"github.com/32-Enterprise/worker/migrate"
 	"github.com/32-Enterprise/worker/panel"
 	"github.com/32-Enterprise/worker/pay"
 	"github.com/32-Enterprise/worker/pay/paypalych"
@@ -118,18 +119,19 @@ func build(env Env, base slog.Handler) (*app, error) {
 		Notifier: notes,
 		Mailer: &mail.Sender{Config: mail.FromSettings(cfg), Texts: tx, App: func() string { return cfg.String("app.name") },
 			Now: time.Now},
-		MailKey:   mk,
-		PublicURL: env.PublicURL,
-		Sender:    casts,
-		Texts:     tx,
-		Telegram:  tokenAPI{t: t, base: env.TelegramURL, Tokens: bot.Tokens{BaseURL: env.TelegramURL, Hook: t.hook, Secret: func() string { return t.secret }}},
-		Channels:  bot.Channels{API: t.client},
-		OwnerID:   env.OwnerID,
-		GiftKey:   gk,
-		Secrets:   secrets,
-		Methods:   cfg,
-		StarSubs:  starSubs{c: t.client},
-		Log:       log,
+		MailKey:    mk,
+		PublicURL:  env.PublicURL,
+		Sender:     casts,
+		Texts:      tx,
+		Telegram:   tokenAPI{t: t, base: env.TelegramURL, Tokens: bot.Tokens{BaseURL: env.TelegramURL, Hook: t.hook, Secret: func() string { return t.secret }}},
+		Channels:   bot.Channels{API: t.client},
+		OwnerID:    env.OwnerID,
+		GiftKey:    gk,
+		Secrets:    secrets,
+		Methods:    cfg,
+		StarSubs:   starSubs{c: t.client},
+		BotBackups: migrate.Files{Dir: importDir(env.DBPath), Max: core.MaxBotBackup},
+		Log:        log,
 	})
 	t.source = func(id int64) string {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)

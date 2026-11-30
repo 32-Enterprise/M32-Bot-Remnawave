@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"context"
+	"strings"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -218,6 +219,12 @@ var permTable = map[string]permCase{
 	}},
 	"ImportBot": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.ImportBot(ctx, a, core.MigBundle{Source: core.MigBedolaga}, false))
+	}},
+	"PreviewBotImport": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.PreviewBotImport(ctx, a, core.MigBedolaga, strings.NewReader("{}")))
+	}},
+	"RequestBotImport": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.RequestBotImport(ctx, a, core.MigBedolaga, strings.NewReader("{}")))
 	}},
 	"NewChatCode": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.NewChatCode(ctx, a))

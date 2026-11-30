@@ -237,7 +237,9 @@ type Deps struct {
 	Methods MethodSealer
 	// StarSubs отменяет автоплатежи звёздами в Telegram. nil: задачи отмены ждут, пока его подключат.
 	StarSubs StarSubCanceler
-	Log      *slog.Logger
+	// BotBackups хранит бэкапы чужих ботов, загруженные из админки для переезда. nil: переезд из админки недоступен.
+	BotBackups BotBackups
+	Log        *slog.Logger
 }
 
 // SecretFilter это фильтр секретов: запомнить секрет и вычистить известные секреты из строки.
@@ -273,6 +275,8 @@ type Core struct {
 	methods  MethodSealer
 	starSubs StarSubCanceler
 	actions  map[string]action
+	backups  BotBackups
+	botFiles pendingFiles
 }
 
 // New собирает ядро. Часы, уведомления и журнал можно не задавать: будут настоящие часы,
@@ -294,7 +298,7 @@ func New(d Deps) *Core {
 		mailer: d.Mailer, store: d.Store, clock: d.Clock, cfg: d.Config, panel: d.Panel,
 		notifier: d.Notifier, gateways: d.Gateways, telegram: d.Telegram, channels: d.Channels, owner: d.OwnerID, log: d.Log,
 		kick: make(chan struct{}, 1), actions: map[string]action{}, filter: d.Secrets, methods: d.Methods,
-		sender: d.Sender, texts: d.Texts, starSubs: d.StarSubs,
+		sender: d.Sender, texts: d.Texts, starSubs: d.StarSubs, backups: d.BotBackups,
 	}
 	c.giftKey = d.GiftKey
 	if len(c.giftKey) == 0 {
@@ -313,6 +317,7 @@ func New(d Deps) *Core {
 	c.actions["maintenance_text"] = action{perm: PermOwner, fn: c.onMaintenanceTextApproved}
 	c.actions["tariff_save"] = action{perm: PermTariffs, fn: c.onTariffApproved}
 	c.actions["import"] = action{perm: PermOwner, fn: c.onImportApproved}
+	c.actions["import_bot"] = action{perm: PermOwner, fn: c.onBotImportApproved}
 	return c
 }
 
