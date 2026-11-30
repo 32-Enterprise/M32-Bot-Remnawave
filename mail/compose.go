@@ -14,12 +14,13 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/32-Enterprise/worker/texts"
 )
 
 var (
 	tagRe = regexp.MustCompile(`</?[a-zA-Z][^>]*>`)
 	urlRe = regexp.MustCompile(`https?://[^\s<>"]+`)
-	phRe  = regexp.MustCompile(`\{([A-Za-z0-9_]+)\}`)
 )
 
 // moneyKeys это подстановки, которые ядро передаёт копейками.
@@ -35,20 +36,8 @@ type content struct {
 // fill подставляет значения в шаблон. В текстовой версии значения идут как есть, в HTML экранируются,
 // шаблон экранируется целиком: правка админа с тегами или `<script>` попадёт в письмо как текст.
 func fill(tpl string, vars map[string]string) (plain, safe string) {
-	tpl = tagRe.ReplaceAllString(tpl, "")
-	plain = phRe.ReplaceAllStringFunc(tpl, func(m string) string {
-		if v, ok := vars[m[1:len(m)-1]]; ok {
-			return v
-		}
-		return m
-	})
-	safe = phRe.ReplaceAllStringFunc(html.EscapeString(tpl), func(m string) string {
-		if v, ok := vars[m[1:len(m)-1]]; ok {
-			return html.EscapeString(v)
-		}
-		return m
-	})
-	return plain, safe
+	plain = texts.Fill(tagRe.ReplaceAllString(tpl, ""), vars)
+	return plain, html.EscapeString(plain)
 }
 
 // kopecks переписывает копейки в рубли, как это делает бот.

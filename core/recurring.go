@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/32-Enterprise/worker/texts"
@@ -101,11 +100,7 @@ func (c *Core) renderTerms(lang, tariff string, amount int64, days int) string {
 	if raw == "" {
 		raw = "tariff={tariff} amount={amount} days={days} hours={hours}"
 	}
-	pairs := make([]string, 0, len(vars)*2)
-	for k, v := range vars {
-		pairs = append(pairs, "{"+k+"}", v)
-	}
-	return strings.NewReplacer(pairs...).Replace(raw)
+	return texts.Fill(raw, vars)
 }
 
 // moneyText пишет копейки рублями тем же видом, что и бот: «250 ₽», «1 000 ₽».

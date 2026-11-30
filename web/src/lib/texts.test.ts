@@ -18,6 +18,15 @@ describe('format', () => {
   it('подставленное повторно не разбирается', () => {
     expect(format('{a}', { a: '{b}', b: 'x' })).toBe('{b}')
   })
+  it('число со словом в нужной форме, как в боте', () => {
+    const ru = (n: number) => format('Осталось {days|день|дня|дней}', { days: n })
+    expect([1, 2, 5, 11, 21, 22, 112].map(ru)).toEqual([
+      'Осталось 1 день', 'Осталось 2 дня', 'Осталось 5 дней', 'Осталось 11 дней', 'Осталось 21 день', 'Осталось 22 дня', 'Осталось 112 дней',
+    ])
+    expect(format('{days|day|days} left', { days: 1 })).toBe('1 day left')
+    expect(format('{days|day|days} left', { days: 2 })).toBe('2 days left')
+    expect(format('{days|day|days} left')).toBe('{days|day|days} left')
+  })
 })
 
 describe('createTexts', () => {

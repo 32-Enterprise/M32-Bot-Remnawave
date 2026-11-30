@@ -110,7 +110,7 @@ func TestAutopayPausedConfirm(t *testing.T) {
 		t.Fatalf("после отказа нет экрана с новой суммой: %s", got)
 	}
 	e.press(t, userTg, 5, "rcf:"+id+":30000")
-	if got := render(e.api.take()); !strings.Contains(got, "300 ₽ за 30 дн.") {
+	if got := render(e.api.take()); !strings.Contains(got, "300 ₽ за 30 дней") {
 		t.Fatalf("после подтверждения: %s", got)
 	}
 }
@@ -139,7 +139,7 @@ func TestPaidTrialFlow(t *testing.T) {
 	if err != nil || !sub.Trial || sub.PeriodDays != 3 || sub.AfterTariffID != tr.ID || sub.AfterDays != 30 {
 		t.Fatalf("платный пробный: %+v %v", sub, err)
 	}
-	if got := render(e.api.take()); !strings.Contains(got, "Пробный период на 3 дн. включён") {
+	if got := render(e.api.take()); !strings.Contains(got, "Пробный период на 3 дня включён") {
 		t.Fatalf("после покупки: %s", got)
 	}
 }

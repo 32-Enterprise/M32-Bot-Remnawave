@@ -27,7 +27,7 @@ func TestWholeFlow(t *testing.T) {
 	e.press(t, userTg, 101, "trial")
 	e.sync(t) // панель создаёт абонента, админам уходит «взял пробный»
 	all := render(e.api.take())
-	if !strings.Contains(all, "Пробный период на 3 дн.") || !strings.Contains(all, "взял пробный период") {
+	if !strings.Contains(all, "Пробный период на 3 дня") || !strings.Contains(all, "взял пробный период") {
 		t.Fatalf("пробный период: %s", all)
 	}
 	e.press(t, userTg, 101, "con")
@@ -50,7 +50,7 @@ func TestWholeFlow(t *testing.T) {
 	e.paid(t, userTg, &tg.SuccessfulPayment{Currency: "XTR", TotalAmount: 200, InvoicePayload: payload, TelegramPaymentChargeID: "ch-flow"}, nil)
 	e.sync(t)
 	got := render(e.api.take())
-	if !strings.Contains(got, "подписка на 30 дн. оформлена") || !strings.Contains(got, "пополнил на <b>300 ₽</b>") {
+	if !strings.Contains(got, "подписка на 30 дней оформлена") || !strings.Contains(got, "пополнил на <b>300 ₽</b>") {
 		t.Fatalf("после оплаты абонент и админы не узнали: %s", got)
 	}
 	u, _ := e.c.UserByTg(ctx, userTg)

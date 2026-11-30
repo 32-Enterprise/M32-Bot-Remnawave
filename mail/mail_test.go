@@ -7,6 +7,7 @@ import (
 	"mime"
 	"mime/multipart"
 	netmail "net/mail"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -238,6 +239,9 @@ func TestMoneyVars(t *testing.T) {
 	}
 }
 
+// phRe это подстановка {имя} или {имя|формы} в тексте письма.
+var phRe = regexp.MustCompile(`\{([A-Za-z0-9_]+)(\|[^{}]*)?\}`)
+
 func TestEveryMailTextHasParams(t *testing.T) {
 	for _, d := range texts.Defs() {
 		if !strings.HasPrefix(d.Key, "mail.") {
@@ -270,5 +274,13 @@ func TestSecurityNoneOnlyLocal(t *testing.T) {
 	}
 	if len(srv.messages()) != 1 {
 		t.Fatal("письмо ушло на чужой сервер")
+	}
+}
+
+// Письмо пишет число со словом в нужной форме, как бот: «1 day left», а не «1 days left».
+func TestFillPluralForms(t *testing.T) {
+	plain, safe := fill("<b>{days|day|days}</b> left, {x}", map[string]string{"days": "1", "x": "<i>"})
+	if plain != "1 day left, <i>" || safe != "1 day left, &lt;i&gt;" {
+		t.Fatalf("plain %q, safe %q", plain, safe)
 	}
 }

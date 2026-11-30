@@ -19,11 +19,11 @@ const enLang = "en"
 
 var coreDefs = []Def{
 	{Key: "buy.success", Params: []string{"days"},
-		Default: "Подписка оплачена. Она действует ещё {days} дн.",
-		En:      "Subscription paid. It runs for {days} more days."},
+		Default: "Подписка оплачена. Она действует ещё {days|день|дня|дней}.",
+		En:      "Subscription paid. It runs for {days|more day|more days}."},
 	{Key: "sub.expiring", Params: []string{"days"},
-		Default: "Осталось {days} дн.",
-		En:      "{days} days left"},
+		Default: "Осталось {days|день|дня|дней}",
+		En:      "{days|day|days} left"},
 }
 
 // defs это все тексты: по файлу на часть, чтобы ни один файл не разрастался.

@@ -21,8 +21,10 @@ var (
 	ErrMissingParam = errors.New("в тексте нет обязательной подстановки")
 	ErrEmptyText    = errors.New("текст не может быть пустым")
 	ErrBadLang      = errors.New("язык нужен в виде кода, например ru или en")
+	ErrBadForms     = errors.New("формы числа пишутся так: {days|день|дня|дней}, от одной до трёх непустых форм")
 	langRe          = regexp.MustCompile(`^[a-z]{2,3}(-[a-z0-9]{2,8})?$`)
-	placeholderRe   = regexp.MustCompile(`\{([A-Za-z0-9_]+)\}`)
+	// placeholderRe это подстановка {имя} или {имя|форма|форма|форма} (число со словом в нужной форме).
+	placeholderRe = regexp.MustCompile(`\{([A-Za-z0-9_]+)(\|[^{}]*)?\}`)
 )
 
 // Row это одна изменённая админом строка.
@@ -146,18 +148,23 @@ func checkParams(def Def, value string) error {
 	for _, p := range def.Params {
 		allowed[p] = true
 	}
+	have := map[string]bool{}
 	for _, m := range placeholderRe.FindAllStringSubmatch(value, -1) {
 		if !allowed[m[1]] {
 			return fmt.Errorf("%w {%s}; допустимые для %s: %s", ErrUnknownParam, m[1], def.Key, listParams(def))
 		}
-	}
-	have := map[string]bool{}
-	for _, m := range placeholderRe.FindAllStringSubmatch(value, -1) {
+		if _, _, ok := splitPlaceholder(m[0]); !ok {
+			return fmt.Errorf("%w: %s", ErrBadForms, m[0])
+		}
 		have[m[1]] = true
+	}
+	need := map[string]bool{}
+	for _, m := range placeholderRe.FindAllStringSubmatch(def.Default, -1) {
+		need[m[1]] = true
 	}
 	// Обязательны подстановки, которые есть в тексте по умолчанию: без них пропадут реквизиты, суммы и коды.
 	for _, p := range def.Params {
-		if strings.Contains(def.Default, "{"+p+"}") && !have[p] {
+		if need[p] && !have[p] {
 			return fmt.Errorf("%w {%s}; нужны все подстановки %s: %s", ErrMissingParam, p, def.Key, listParams(def))
 		}
 	}
@@ -246,12 +253,8 @@ func (t *Texts) Raw(key, lang string) string {
 	return def.Default
 }
 
-// Render отдаёт текст и подставляет значения вида {days}. Подстановки, которых нет в vars, остаются как есть.
-// Подставленные значения повторно не разбираются.
+// Render отдаёт текст и подставляет значения вида {days} и {days|день|дня|дней} (Fill). Подстановки, которых нет
+// в vars, остаются как есть. Подставленные значения повторно не разбираются.
 func (t *Texts) Render(key, lang string, vars map[string]string) string {
-	pairs := make([]string, 0, len(vars)*2)
-	for k, v := range vars {
-		pairs = append(pairs, "{"+k+"}", v)
-	}
-	return strings.NewReplacer(pairs...).Replace(t.Raw(key, lang))
+	return Fill(t.Raw(key, lang), vars)
 }

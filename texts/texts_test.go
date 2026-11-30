@@ -103,7 +103,7 @@ func TestChangedTextVisible(t *testing.T) {
 
 func TestPlaceholderSubstitution(t *testing.T) {
 	tx, _ := newTexts(t, "ru")
-	if got := tx.Render("sub.expiring", "ru", map[string]string{"days": "5"}); got != "Осталось 5 дн." {
+	if got := tx.Render("sub.expiring", "ru", map[string]string{"days": "5"}); got != "Осталось 5 дней" {
 		t.Fatalf("получили %q", got)
 	}
 }
@@ -111,14 +111,14 @@ func TestPlaceholderSubstitution(t *testing.T) {
 func TestSubstitutedValueNotReparsed(t *testing.T) {
 	tx, _ := newTexts(t, "ru")
 	got := tx.Render("sub.expiring", "ru", map[string]string{"days": "{balance}", "balance": "X"})
-	if got != "Осталось {balance} дн." {
+	if got != "Осталось {balance} дней" {
 		t.Fatalf("подставленное значение разобрано повторно: %q", got)
 	}
 }
 
 func TestUnknownPlaceholderRejected(t *testing.T) {
 	tx, f := newTexts(t, "ru")
-	err := tx.Set("sub.expiring", "ru", "Осталось {foo} дн.")
+	err := tx.Set("sub.expiring", "ru", "Осталось {foo} дней")
 	if !errors.Is(err, ErrUnknownParam) {
 		t.Fatalf("ждали ErrUnknownParam, получили %v", err)
 	}
@@ -132,10 +132,10 @@ func TestUnknownPlaceholderRejected(t *testing.T) {
 
 func TestEnglishDefault(t *testing.T) {
 	tx, _ := newTexts(t, "ru")
-	if got := tx.Raw("sub.expiring", "en"); got != "{days} days left" {
+	if got := tx.Raw("sub.expiring", "en"); got != "{days|day|days} left" {
 		t.Fatalf("без правок ждали английское умолчание, получили %q", got)
 	}
-	if got := tx.Raw("sub.expiring", "ru"); got != "Осталось {days} дн." {
+	if got := tx.Raw("sub.expiring", "ru"); got != "Осталось {days|день|дня|дней}" {
 		t.Fatalf("русское умолчание сломано: %q", got)
 	}
 }
@@ -143,14 +143,14 @@ func TestEnglishDefault(t *testing.T) {
 func TestFallbackLanguage(t *testing.T) {
 	tx, _ := newTexts(t, "ru")
 	// Для языка без перевода берётся язык по умолчанию из настроек.
-	if got := tx.Raw("sub.expiring", "de"); got != "Осталось {days} дн." {
+	if got := tx.Raw("sub.expiring", "de"); got != "Осталось {days|день|дня|дней}" {
 		t.Fatalf("без перевода ждали русский, получили %q", got)
 	}
 	// Русская правка не перебивает английское умолчание.
 	if err := tx.Set("sub.expiring", "ru", "Дней: {days}"); err != nil {
 		t.Fatal(err)
 	}
-	if got := tx.Raw("sub.expiring", "en"); got != "{days} days left" {
+	if got := tx.Raw("sub.expiring", "en"); got != "{days|day|days} left" {
 		t.Fatalf("ждали английское умолчание, получили %q", got)
 	}
 	if got := tx.Raw("sub.expiring", "de"); got != "Дней: {days}" {
@@ -166,7 +166,7 @@ func TestFallbackLanguage(t *testing.T) {
 
 func TestFallbackToNonRuDefaultLang(t *testing.T) {
 	tx, _ := newTexts(t, "en")
-	if got := tx.Raw("sub.expiring", "de"); got != "{days} days left" {
+	if got := tx.Raw("sub.expiring", "de"); got != "{days|day|days} left" {
 		t.Fatalf("ждали английское умолчание, получили %q", got)
 	}
 	if err := tx.Set("sub.expiring", "en", "Days left: {days}"); err != nil {
@@ -316,7 +316,7 @@ func TestCheckRequiresAllParams(t *testing.T) {
 	if err := tx.Check("buy.success", "ru", "Готово"); !errors.Is(err, ErrMissingParam) {
 		t.Fatalf("нет обязательной подстановки: %v", err)
 	}
-	if err := tx.Check("buy.success", "ru", "Ещё {days} дн."); err != nil {
+	if err := tx.Check("buy.success", "ru", "Ещё {days|день|дня|дней}"); err != nil {
 		t.Fatal(err)
 	}
 }
