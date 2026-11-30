@@ -1,16 +1,30 @@
 STATICCHECK ?= $(shell go env GOPATH)/bin/staticcheck
 GOVULNCHECK ?= $(shell go env GOPATH)/bin/govulncheck
 
-.PHONY: check vuln fuzz build types web web-check
+.PHONY: check cover-core vuln fuzz build types web web-check
 
-# Всё, что должно быть зелёным перед коммитом. Тесты ядра идут второй раз на настоящей SQLite: фейк хранилища
-# в памяти не должен прятать расхождения с базой.
+# Всё, что должно быть зелёным перед коммитом. Тесты ядра идут на фейке с замером покрытия (cover-core), потом второй
+# раз на настоящей SQLite: фейк хранилища в памяти не должен прятать расхождения с базой.
 check:
 	@out="$$(gofmt -l .)"; if [ -n "$$out" ]; then echo "не отформатировано:"; echo "$$out"; exit 1; fi
 	go vet ./...
 	$(STATICCHECK) ./...
-	go test -race ./...
+	go test -race $$(go list ./... | grep -v '/core$$')
+	@$(MAKE) --no-print-directory cover-core
 	WORKER_CORE_STORE=sqlite go test -race ./core/...
+
+# Покрытие тестами ядра не ниже CORE_COVER процентов. Ниже: печатает 20 функций с самым низким покрытием и падает.
+CORE_COVER ?= 95
+cover-core:
+	@set -e; prof="$$(mktemp)"; trap 'rm -f "$$prof"' EXIT; \
+	go test -race -coverprofile="$$prof" ./core/; \
+	total="$$(go tool cover -func="$$prof" | awk '/^total:/ {sub("%", "", $$NF); print $$NF}')"; \
+	echo "покрытие core: $$total% (порог $(CORE_COVER)%)"; \
+	if awk -v t="$$total" -v m="$(CORE_COVER)" 'BEGIN {exit !(t < m)}'; then \
+		echo "покрытие core ниже порога, хуже всего покрыты:"; \
+		go tool cover -func="$$prof" | grep -v '^total:' | sort -k3 -n | head -20; \
+		exit 1; \
+	fi
 
 # Известные уязвимости в Go и зависимостях, до которых доходит наш код. Нужна сеть.
 vuln:
