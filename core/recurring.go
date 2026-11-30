@@ -116,8 +116,8 @@ func moneyText(kop int64) string {
 }
 
 // consentFromOffer превращает согласие при оплате в согласие на автоплатёж, когда касса подтвердила платёж.
-// Деньги уже зачислены, поэтому сбой здесь деньги не отменяет: нет способа от кассы или он не зашифровался,
-// согласие просто не создаётся, абонент узнаёт об этом.
+// Её зовут после зачисления своей транзакцией (saveMethod): способ не зашифровался, согласие не создаётся,
+// абонент узнаёт об этом.
 func (c *Core) consentFromOffer(tx Tx, p Payment, ev GatewayEvent, now time.Time) error {
 	o, err := tx.OfferByPayment(p.ID)
 	if errors.Is(err, ErrNotFound) {
@@ -258,17 +258,32 @@ func (c *Core) ConsentProposal(ctx context.Context, userID int64) (ConsentPropos
 // offerTTL это сколько предложение согласия ждёт способ оплаты от кассы после зачисления.
 const offerTTL = 24 * time.Hour
 
-// lateMethod подключает автоплатёж, когда способ оплаты пришёл уже после зачисления платежа (вебхук после сверки).
-func (c *Core) lateMethod(ctx context.Context, gateway string, ev GatewayEvent) {
+// saveMethod подключает автоплатёж по способу оплаты от кассы своей транзакцией, после зачисления: способ пришёл
+// вместе с оплатой или позже (вебхук после сверки). Сбой здесь деньги не отменяет: предложение закрывается,
+// абонент узнаёт, что автоплатёж не подключился.
+func (c *Core) saveMethod(ctx context.Context, gateway string, ev GatewayEvent) {
+	var p Payment
 	err := c.tx(ctx, func(tx Tx) error {
-		p, err := findPayment(tx, gateway, ev)
+		var err error
+		p, err = findPayment(tx, gateway, ev)
 		if err != nil || p.Status != PayPaid || sameExt(p, ev) != nil {
+			p = Payment{}
 			return nil
 		}
 		return c.consentFromOffer(tx, p, ev, c.clock.Now())
 	})
+	if err == nil {
+		return
+	}
+	c.log.Warn("способ оплаты не сохранён", "gateway", gateway, "payment", p.ID, "err", err)
+	err = c.tx(ctx, func(tx Tx) error {
+		if err := tx.DeleteOffer(p.ID); err != nil {
+			return err
+		}
+		return enqueueNotify(tx, NotifyTask{UserID: p.UserID, Key: "notify.recurring_not_saved"}, c.clock.Now())
+	})
 	if err != nil {
-		c.log.Warn("способ оплаты после зачисления не сохранён", "gateway", gateway, "err", err)
+		c.log.Warn("абонент не узнал, что автоплатёж не подключён", "payment", p.ID, "err", err)
 	}
 }
 

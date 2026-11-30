@@ -231,14 +231,14 @@ func (c *Core) Credit(ctx context.Context, gateway string, ev GatewayEvent) erro
 		credited, seen, err = c.creditTx(tx, gateway, ev, c.clock.Now())
 		return err
 	})
-	if errors.Is(err, ErrDuplicate) {
-		return nil // строка зачисления уже есть: второй вебхук ничего не меняет
+	if errors.Is(err, ErrDuplicate) && c.paidAlready(ctx, gateway, ev) {
+		return nil // платёж уже оплачен: второй вебхук ничего не меняет
 	}
 	if errors.Is(err, ErrAmountMismatch) && seen.ID != 0 {
 		c.amountAlert(ctx, seen, ev.ExtAmount)
 	}
-	if err == nil && credited.ID == 0 && ev.Status == PayPaid && ev.Method != "" {
-		c.lateMethod(ctx, gateway, ev)
+	if err == nil && ev.Method != "" {
+		c.saveMethod(ctx, gateway, ev)
 	}
 	if err == nil && credited.ID != 0 {
 		c.log.Info("платёж зачислен", "payment", credited.ID, "gateway", gateway, "amount", credited.Amount)
@@ -281,10 +281,19 @@ func (c *Core) creditTx(tx Tx, gateway string, ev GatewayEvent, now time.Time) (
 	if err := c.welcomeBonus(tx, p.UserID, now); err != nil {
 		return Payment{}, p, err
 	}
-	if err := c.consentFromOffer(tx, p, ev, now); err != nil {
-		return Payment{}, p, err
-	}
 	return p, p, c.afterTopup(tx, p, now)
+}
+
+// paidAlready отличает повтор вебхука от сбоя внутри зачисления: «уже зачислено» значит платёж оплачен
+// или возвращён. Иначе касса получит ошибку и пришлёт вебхук снова.
+func (c *Core) paidAlready(ctx context.Context, gateway string, ev GatewayEvent) bool {
+	paid := false
+	_ = c.tx(ctx, func(tx Tx) error {
+		p, err := findPayment(tx, gateway, ev)
+		paid = err == nil && (p.Status == PayPaid || p.Status == PayRefunded)
+		return nil
+	})
+	return paid
 }
 
 // sameExt проверяет, что касса говорит о том же платеже, который она выдала при создании счёта.
