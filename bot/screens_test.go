@@ -123,7 +123,7 @@ func TestRefLink(t *testing.T) {
 func TestPromoLink(t *testing.T) {
 	e := newEnv(t)
 	e.start(t)
-	if _, err := e.c.SavePromo(context.Background(), owner, core.Promo{Code: "SPRING26", Kind: core.PromoMoney, Value: 10000, Active: true}); err != nil {
+	if _, err := e.c.SavePromo(context.Background(), owner, core.Promo{Code: "SPRING26", Kind: core.PromoMoney, Value: 10000, MaxUses: 1000, Active: true}); err != nil {
 		t.Fatal(err)
 	}
 	e.text(t, userTg, "/start promo_SPRING26")
@@ -278,7 +278,7 @@ func TestBalanceRefPromo(t *testing.T) {
 	if !strings.Contains(got, "https://t.me/workerbot?start=ref_"+u.RefCode) {
 		t.Fatalf("реферальная ссылка: %s", got)
 	}
-	if _, err := e.c.SavePromo(context.Background(), owner, core.Promo{Code: "BONUS7", Kind: core.PromoMoney, Value: 700, Active: true}); err != nil {
+	if _, err := e.c.SavePromo(context.Background(), owner, core.Promo{Code: "BONUS7", Kind: core.PromoMoney, Value: 700, MaxUses: 1000, Active: true}); err != nil {
 		t.Fatal(err)
 	}
 	e.press(t, userTg, 5, "promo")

@@ -58,7 +58,7 @@ func TestRef(t *testing.T) {
 func TestPromo(t *testing.T) {
 	e := newAppEnv(t)
 	tok := e.login(41)
-	if _, err := e.c.SavePromo(t.Context(), testOwner, core.Promo{Code: "BONUS100", Kind: core.PromoMoney, Value: 15000, Active: true}); err != nil {
+	if _, err := e.c.SavePromo(t.Context(), testOwner, core.Promo{Code: "BONUS100", Kind: core.PromoMoney, Value: 15000, MaxUses: 1000, Active: true}); err != nil {
 		t.Fatal(err)
 	}
 	rec := e.as(tok, "POST", "/api/app/promo", `{"code":"bonus100 "}`)

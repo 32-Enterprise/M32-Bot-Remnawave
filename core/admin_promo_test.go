@@ -12,7 +12,7 @@ func TestPromosWithUses(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 	p := e.promo(t, core.Promo{Code: "SPRING26", Kind: core.PromoDays, Value: 7, MaxUses: 100, TariffID: e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100}).ID})
-	e.promo(t, core.Promo{Code: "OTHER26", Kind: core.PromoMoney, Value: 5000})
+	e.promo(t, core.Promo{Code: "OTHER26", Kind: core.PromoMoney, Value: 5000, MaxUses: 1000})
 	for tg := int64(2001); tg <= 2002; tg++ {
 		u, err := e.c.Register(ctx, tg, "u", "ru")
 		if err != nil {
@@ -38,7 +38,7 @@ func TestPromosWithUses(t *testing.T) {
 func TestPromosRightsAndActive(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
-	p := e.promo(t, core.Promo{Code: "SPRING26", Kind: core.PromoMoney, Value: 5000})
+	p := e.promo(t, core.Promo{Code: "SPRING26", Kind: core.PromoMoney, Value: 5000, MaxUses: 1000})
 	helperWith(t, e, 50, core.PermUsers)
 	if _, err := e.c.Promos(ctx, 50, 0); !errors.Is(err, core.ErrForbidden) {
 		t.Errorf("помощник без promo: %v", err)
@@ -64,7 +64,7 @@ func TestMoneyPromoNeedsGrant(t *testing.T) {
 	e := newEnv(t)
 	helperWith(t, e, 50, core.PermPromo)
 	helperWith(t, e, 51, core.PermPromo, core.PermGrant)
-	money := core.Promo{Code: "MONEY100", Kind: core.PromoMoney, Value: 10000, Active: true}
+	money := core.Promo{Code: "MONEY100", Kind: core.PromoMoney, Value: 10000, MaxUses: 1000, Active: true}
 	if _, err := e.c.SavePromo(ctx, 50, money); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("помощник с promo без grant: %v", err)
 	}
@@ -109,7 +109,7 @@ func TestMoneyPromoNeedsGrant(t *testing.T) {
 		t.Errorf("владелец не получил тревогу о деньгах от помощника")
 	}
 	for _, bad := range []int64{core.MaxPromoMoney + 1, 100000000} {
-		if _, err := e.c.SavePromo(ctx, owner, core.Promo{Code: "HUGE0001", Kind: core.PromoMoney, Value: bad}); !errors.Is(err, core.ErrInvalid) {
+		if _, err := e.c.SavePromo(ctx, owner, core.Promo{Code: "HUGE0001", Kind: core.PromoMoney, Value: bad, MaxUses: 1000}); !errors.Is(err, core.ErrInvalid) {
 			t.Errorf("сумма %d: %v", bad, err)
 		}
 	}
@@ -146,5 +146,29 @@ func TestHelperCanDisablePromo(t *testing.T) {
 	}
 	if _, err := e.c.SetPromoActive(ctx, 50, p.ID, true); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("включение без grant: %v", err)
+	}
+}
+
+// Денежный промокод без предела активаций не сохраняется и не включается: новые аккаунты бесплатны,
+// а деньги с баланса переносятся подарком.
+func TestMoneyPromoNeedsMaxUses(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	unlimited := core.Promo{Code: "PROMO2026", Kind: core.PromoMoney, Value: 30000, Active: true}
+	if _, err := e.c.SavePromo(ctx, owner, unlimited); !errors.Is(err, core.ErrInvalid) {
+		t.Fatalf("денежный без предела: %v", err)
+	}
+	if page, _ := e.c.Promos(ctx, owner, 0); len(page.Items) != 0 {
+		t.Fatalf("код без предела создан: %+v", page.Items)
+	}
+	unlimited.MaxUses = 50
+	saved, err := e.c.SavePromo(ctx, owner, unlimited)
+	if err != nil || saved.MaxUses != 50 {
+		t.Fatalf("с пределом: %+v %v", saved, err)
+	}
+	// Правка, которая снимает предел, тоже не проходит.
+	saved.MaxUses = 0
+	if _, err := e.c.SavePromo(ctx, owner, saved); !errors.Is(err, core.ErrInvalid) {
+		t.Fatalf("снять предел правкой: %v", err)
 	}
 }

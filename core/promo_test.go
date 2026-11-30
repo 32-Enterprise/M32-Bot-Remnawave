@@ -25,7 +25,7 @@ func (e *env) promo(t *testing.T, p core.Promo) core.Promo {
 func TestPromoMoney(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
-	e.promo(t, core.Promo{Code: "SUMMER", Kind: core.PromoMoney, Value: 10000})
+	e.promo(t, core.Promo{Code: "SUMMER", Kind: core.PromoMoney, Value: 10000, MaxUses: 1000})
 	if _, err := e.c.ApplyPromo(ctx, e.user.ID, "  summer "); err != nil {
 		t.Fatal(err)
 	}
@@ -77,8 +77,8 @@ func TestPromoLimits(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	e.promo(t, core.Promo{Code: "ONE001", Kind: core.PromoMoney, Value: 100, MaxUses: 1})
-	e.promo(t, core.Promo{Code: "OLD001", Kind: core.PromoMoney, Value: 100, ExpiresAt: t0.Add(-time.Second)})
-	e.promo(t, core.Promo{Code: "NEWBIE", Kind: core.PromoMoney, Value: 100, NewOnly: true})
+	e.promo(t, core.Promo{Code: "OLD001", Kind: core.PromoMoney, Value: 100, MaxUses: 1000, ExpiresAt: t0.Add(-time.Second)})
+	e.promo(t, core.Promo{Code: "NEWBIE", Kind: core.PromoMoney, Value: 100, MaxUses: 1000, NewOnly: true})
 
 	if _, err := e.c.ApplyPromo(ctx, e.user.ID, "ONE001"); err != nil {
 		t.Fatal(err)
@@ -102,7 +102,7 @@ func TestPromoLimits(t *testing.T) {
 func TestPromoBruteForce(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
-	e.promo(t, core.Promo{Code: "REAL01", Kind: core.PromoMoney, Value: 100})
+	e.promo(t, core.Promo{Code: "REAL01", Kind: core.PromoMoney, Value: 100, MaxUses: 1000})
 	for i := range 10 {
 		if _, err := e.c.ApplyPromo(ctx, e.user.ID, "GUESS1"+string(rune('A'+i))); !errors.Is(err, core.ErrPromoNotFound) {
 			t.Fatalf("попытка %d: ждали ErrPromoNotFound, получили %v", i+1, err)
@@ -120,11 +120,11 @@ func TestPromoBruteForce(t *testing.T) {
 func TestPromoValidation(t *testing.T) {
 	e := newEnv(t)
 	for _, p := range []core.Promo{
-		{Code: "AB", Kind: core.PromoMoney, Value: 1},
-		{Code: "SPACE CODE", Kind: core.PromoMoney, Value: 1},
-		{Code: "ZERO00", Kind: core.PromoMoney, Value: 0},
+		{Code: "AB", Kind: core.PromoMoney, Value: 1, MaxUses: 1000},
+		{Code: "SPACE CODE", Kind: core.PromoMoney, Value: 1, MaxUses: 1000},
+		{Code: "ZERO00", Kind: core.PromoMoney, Value: 0, MaxUses: 1000},
 		{Code: "KIND01", Kind: "gift01", Value: 1},
-		{Code: "MONEYTARIFF", Kind: core.PromoMoney, Value: 1, TariffID: 1},
+		{Code: "MONEYTARIFF", Kind: core.PromoMoney, Value: 1, MaxUses: 1000, TariffID: 1},
 	} {
 		if _, err := e.c.SavePromo(context.Background(), owner, p); !errors.Is(err, core.ErrInvalid) {
 			t.Errorf("%q: ждали ErrInvalid, получили %v", p.Code, err)
@@ -154,7 +154,7 @@ func TestPromoSuccessNotCounted(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	for i := range 12 {
-		e.promo(t, core.Promo{Code: fmt.Sprintf("GOOD%02d", i), Kind: core.PromoMoney, Value: 1})
+		e.promo(t, core.Promo{Code: fmt.Sprintf("GOOD%02d", i), Kind: core.PromoMoney, Value: 1, MaxUses: 1000})
 		if _, err := e.c.ApplyPromo(ctx, e.user.ID, fmt.Sprintf("good%02d", i)); err != nil {
 			t.Fatalf("верный код %d отклонён: %v", i, err)
 		}
@@ -164,7 +164,7 @@ func TestPromoSuccessNotCounted(t *testing.T) {
 func TestPromoBruteForceFromManyAccounts(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
-	e.promo(t, core.Promo{Code: "SECRET99", Kind: core.PromoMoney, Value: 100})
+	e.promo(t, core.Promo{Code: "SECRET99", Kind: core.PromoMoney, Value: 100, MaxUses: 1000})
 	blocked := false
 	for i := range 40 {
 		u, err := e.c.Register(ctx, int64(5000+i), "bot", "ru")

@@ -148,7 +148,7 @@ func TestEveryAdminActionChecksPerms(t *testing.T) {
 	e := newSecEnv(t)
 	ctx := context.Background()
 	e.addHelper(t, core.PermSupport)
-	if _, err := e.c.SavePromo(ctx, helper, core.Promo{Code: "FREE100K", Kind: core.PromoMoney, Value: 10_000_000, Active: true}); !errors.Is(err, core.ErrForbidden) {
+	if _, err := e.c.SavePromo(ctx, helper, core.Promo{Code: "FREE100K", Kind: core.PromoMoney, Value: 10_000_000, MaxUses: 1000, Active: true}); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("помощник с поддержкой создал промокод: %v", err)
 	}
 	if _, err := e.c.SaveTariff(ctx, helper, core.Tariff{Name: "Даром", Active: true, Periods: []core.Period{{Days: 365, Price: 100}}}); !errors.Is(err, core.ErrForbidden) {
