@@ -133,3 +133,18 @@ func TestNoStarSubNothingToCancel(t *testing.T) {
 		t.Fatalf("отмена без автоподписки: %v", got)
 	}
 }
+
+func TestLiveStarSubsAfterDisable(t *testing.T) {
+	ctx := context.Background()
+	e, _ := newStarSubsEnv(t)
+	subs, err := e.c.LiveStarSubs(ctx, e.user.ID)
+	if err != nil || len(subs) != 1 || subs[0].TariffID != e.tariff.ID || subs[0].ChargeID != "sub-1" {
+		t.Fatalf("идущие автоподписки: %+v %v", subs, err)
+	}
+	if err := e.c.DisableRecurring(ctx, e.user.ID); err != nil {
+		t.Fatal(err)
+	}
+	if subs, err := e.c.LiveStarSubs(ctx, e.user.ID); err != nil || len(subs) != 0 {
+		t.Fatalf("после отключения: %+v %v", subs, err)
+	}
+}

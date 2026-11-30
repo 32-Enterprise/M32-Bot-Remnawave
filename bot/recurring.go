@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -87,20 +88,23 @@ func (b *Bot) onGatewaySaving(ctx context.Context, r *req, d Data) error {
 	return b.show(ctx, r, s)
 }
 
-// showRecurring показывает автоплатёж: состояние, отключение и подтверждение новых условий.
+// showRecurring показывает автоплатёж: состояние, автоподписки Stars, отключение и подтверждение новых условий.
 func (b *Bot) showRecurring(ctx context.Context, r *req) error {
+	stars, err := b.starSubsText(ctx, r)
+	if err != nil {
+		return err
+	}
 	cs, err := b.core.LiveConsent(ctx, r.user.ID)
 	if errors.Is(err, core.ErrNoConsent) {
-		return b.show(ctx, r, Screen{Text: b.t(r, "recurring.screen_none", nil), Rows: [][]Button{b.back(r, "sub")}})
+		if stars == "" {
+			return b.show(ctx, r, Screen{Text: b.t(r, "recurring.screen_none", nil), Rows: [][]Button{b.back(r, "sub")}})
+		}
+		return b.show(ctx, r, Screen{Text: stars, Rows: [][]Button{{b.btn(r, "btn.autopay_off", "recoff")}, b.back(r, "sub")}})
 	}
 	if err != nil {
 		return err
 	}
-	name := ""
-	if t, err := b.core.Tariff(ctx, cs.TariffID); err == nil {
-		name = t.Name
-	}
-	vars := map[string]string{"tariff": name, "amount": money(cs.Amount), "days": strconv.Itoa(cs.Days)}
+	vars := map[string]string{"tariff": b.tariffName(ctx, cs.TariffID), "amount": money(cs.Amount), "days": strconv.Itoa(cs.Days)}
 	key := "recurring.screen_on"
 	var confirm []Button
 	if cs.Status == core.ConsentPaused {
@@ -114,11 +118,35 @@ func (b *Bot) showRecurring(ctx context.Context, r *req) error {
 		}
 	}
 	s := Screen{Text: b.t(r, key, vars)}
+	if stars != "" {
+		s.Text += "\n\n" + stars
+	}
 	if confirm != nil {
 		s.Rows = append(s.Rows, confirm)
 	}
 	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.autopay_off", "recoff")}, b.back(r, "sub"))
 	return b.show(ctx, r, s)
+}
+
+// starSubsText описывает идущие автоподписки Stars абонента, по строке на тариф. Нет их: пустая строка.
+func (b *Bot) starSubsText(ctx context.Context, r *req) (string, error) {
+	subs, err := b.core.LiveStarSubs(ctx, r.user.ID)
+	if err != nil {
+		return "", err
+	}
+	lines := make([]string, 0, len(subs))
+	for _, s := range subs {
+		lines = append(lines, b.t(r, "recurring.screen_stars", map[string]string{"tariff": b.tariffName(ctx, s.TariffID)}))
+	}
+	return strings.Join(lines, "\n"), nil
+}
+
+// tariffName отдаёт название тарифа, удалённый тариф без названия.
+func (b *Bot) tariffName(ctx context.Context, id int64) string {
+	if t, err := b.core.Tariff(ctx, id); err == nil {
+		return t.Name
+	}
+	return ""
 }
 
 func (b *Bot) onRecurringOff(ctx context.Context, r *req, _ Data) error {

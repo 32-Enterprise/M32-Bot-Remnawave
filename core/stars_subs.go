@@ -103,3 +103,15 @@ func (c *Core) runStarCancel(ctx context.Context, payload []byte) error {
 	}
 	return c.starSubs.CancelStarSub(ctx, t.TgID, t.ChargeID)
 }
+
+// LiveStarSubs отдаёт идущие автоподписки Stars абонента: экран автоплатежа показывает их рядом с согласием
+// на карту, кнопка отключения отменяет их через DisableRecurring.
+func (c *Core) LiveStarSubs(ctx context.Context, userID int64) ([]StarSub, error) {
+	var out []StarSub
+	err := c.store.Tx(ctx, func(tx Tx) error {
+		var err error
+		out, err = tx.LiveStarSubs(userID)
+		return err
+	})
+	return out, err
+}

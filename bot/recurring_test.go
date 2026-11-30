@@ -9,6 +9,7 @@ import (
 
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/store"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 func recEnv(t *testing.T) (*env, core.Tariff) {
@@ -151,5 +152,28 @@ func TestTrialChoiceWhenBoth(t *testing.T) {
 	got := render(e.api.take())
 	if !strings.Contains(got, "Бесплатный пробный → trialf") || !strings.Contains(got, "Пробный за 10 ₽ → ptt") {
 		t.Fatalf("выбор пробного: %s", got)
+	}
+}
+
+func TestAutopayShowsStarsSub(t *testing.T) {
+	e := payEnv(t)
+	e.set(t, "stars.subscription", "true")
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 30000})
+	id := strconv.FormatInt(tr.ID, 10)
+	e.paid(t, userTg, &tg.SuccessfulPayment{Currency: "XTR", TotalAmount: 200, InvoicePayload: "s:" + id,
+		TelegramPaymentChargeID: "rc-1", IsRecurring: true, IsFirstRecurring: true}, nil)
+	e.sync(t)
+	e.api.take()
+	e.press(t, userTg, 5, "sub")
+	if got := render(e.api.take()); !strings.Contains(got, "→ rec]") {
+		t.Fatalf("на экране подписки нет автоплатежа при автоподписке Stars: %s", got)
+	}
+	e.press(t, userTg, 5, "rec")
+	golden(t, "autopay_stars", e.api.take())
+	e.press(t, userTg, 5, "recoff")
+	golden(t, "autopay_stars_off", e.api.take())
+	u, _ := e.c.UserByTg(context.Background(), userTg)
+	if subs, err := e.c.LiveStarSubs(context.Background(), u.ID); err != nil || len(subs) != 0 {
+		t.Fatalf("автоподписка Stars не отменена: %v %v", subs, err)
 	}
 }
