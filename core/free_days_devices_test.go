@@ -39,7 +39,7 @@ func TestFreeDaysEndExtraDevices(t *testing.T) {
 			for n := range 2 {
 				tc.grant(t, e, n)
 				cur, _ := e.c.Sub(ctx, e.user.ID)
-				if !cur.ExpiresAt.Equal(paidEnd.Add(time.Duration(n+1) * 7 * day)) || cur.ExtraDevices != 2 || !cur.ExtraDevicesUntil.Equal(paidEnd) {
+				if !cur.ExpiresAt.Equal(paidEnd.Add(time.Duration(n+1)*7*day)) || cur.ExtraDevices != 2 || !cur.ExtraDevicesUntil.Equal(paidEnd) {
 					t.Fatalf("после %d-й выдачи: до %v, устройства %d до %v, оплачено до %v",
 						n+1, cur.ExpiresAt, cur.ExtraDevices, cur.ExtraDevicesUntil, paidEnd)
 				}
