@@ -151,10 +151,14 @@ func (b *Bot) fromSupportChat(ctx context.Context, m *tg.Message) error {
 		return nil
 	}
 	ch, err := b.core.AdminChat(ctx)
-	if err != nil || !b.core.IsAdmin(ctx, m.From.ID, core.PermSupport) {
+	if err != nil {
 		return err
 	}
-	uid, err := b.core.SupportUser(ctx, m.Chat.ID, int64(m.ReplyToMessage.MessageID))
+	// Право support проверяет ядро: отказ оно само пишет в журнал, а в группе на чужой реплай бот молчит.
+	uid, err := b.core.SupportUser(ctx, m.From.ID, m.Chat.ID, int64(m.ReplyToMessage.MessageID))
+	if errors.Is(err, core.ErrForbidden) {
+		return nil
+	}
 	if errors.Is(err, core.ErrNotFound) {
 		if m.ThreadID != 0 && int64(m.ThreadID) == ch.Topics[core.TopicSupport] {
 			return b.replyIn(ctx, m, "support.too_old")

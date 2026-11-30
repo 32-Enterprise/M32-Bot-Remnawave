@@ -86,8 +86,12 @@ func newPermFix(t *testing.T) *permFix {
 	f.chatCode, err = f.c.NewChatCode(ctx, owner)
 	must(err)
 	f.icon = pngOf(t, 512, 512, false)
+	must(f.c.LinkSupport(ctx, supportChat, supportMsg, f.user.ID))
 	return f
 }
+
+// supportChat и supportMsg это сообщение абонента в группе поддержки, на которое отвечает админ.
+const supportChat, supportMsg = -5, 77
 
 // helperAs заводит помощника с правами прямо в хранилище; off отключает его.
 func (f *permFix) helperAs(t *testing.T, tg int64, perms []core.Perm, off bool) {

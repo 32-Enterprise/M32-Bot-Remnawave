@@ -16,8 +16,8 @@ const (
 	whyRead = "чтение того, что видят все абоненты, или настройки процесса: ничего не меняет и тайн не отдаёт"
 	// Проверка права сама по себе: её зовут, чтобы решить, пускать ли.
 	whyCheck = "сама проверка права: отказ и журнал у неё свои (TestRequire, TestSessionsCheckPerms)"
-	// Поддержка в группе админов: связь «сообщение в группе ↔ абонент».
-	whySupport = "служебная поддержки: связь сообщения в группе с абонентом; право support проверяет бот через IsAdmin до вызова"
+	// Поддержка: сообщение абонента копируется в группу админов с карточкой и связью «сообщение в группе ↔ абонент».
+	whySupport = "служебная поддержки: зовёт бот на сообщение абонента, чтобы переслать его в группу админов; ответ абоненту (SupportUser) в таблице прав"
 )
 
 // permExempt это методы ядра, которые не функции админа, с причиной.
@@ -65,5 +65,5 @@ var permExempt = map[string]string{
 
 	"IsAdmin": whyCheck, "IsStaff": whyCheck, "Require": whyCheck,
 
-	"SupportCard": whySupport, "SupportUser": whySupport, "LinkSupport": whySupport,
+	"SupportCard": whySupport, "LinkSupport": whySupport,
 }
