@@ -3,6 +3,7 @@ package bot
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"time"
 
@@ -117,6 +118,20 @@ func (b *Bot) toSupport(ctx context.Context, r *req, m *tg.Message) error {
 		return err
 	}
 	return b.say(ctx, r.chatID, b.t(r, "support.sent", nil))
+}
+
+// supportContact отдаёт контакт поддержки из настроек и ссылку на него для кнопки: @имя ведёт в Telegram,
+// https-ссылка как есть. Контакт другого вида (почта, телефон) ссылки не даёт, пустой значит, что контакта нет.
+func (b *Bot) supportContact() (contact, link string) {
+	contact = strings.TrimSpace(b.cfg.String("support.contact"))
+	name, isName := strings.CutPrefix(contact, "@")
+	switch {
+	case isName && word(name, 4, 32, false):
+		link = "https://t.me/" + name
+	case strings.HasPrefix(contact, "https://") && !strings.ContainsAny(contact, " \t\n<>\""):
+		link = contact
+	}
+	return contact, link
 }
 
 // supportCard шлёт в тему карточку абонента: кто, тариф, срок, баланс. Реплай на неё тоже уходит абоненту.

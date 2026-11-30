@@ -124,7 +124,7 @@ func (b *Bot) enter(ctx context.Context, from tg.User, chatID int64, cbID, ref, 
 	return r, true, nil
 }
 
-// banNotice показывает забаненному текст о блокировке не чаще раза в час. Ядро при этом не зовётся.
+// banNotice показывает забаненному текст о блокировке с контактом поддержки не чаще раза в час. Ядро при этом не зовётся.
 func (b *Bot) banNotice(ctx context.Context, r *req) error {
 	_ = b.answer(ctx, r, "")
 	b.mu.Lock()
@@ -137,7 +137,16 @@ func (b *Bot) banNotice(ctx context.Context, r *req) error {
 	if !show {
 		return nil
 	}
-	return b.say(ctx, r.chatID, b.t(r, "bot.banned", nil))
+	// Сообщения заблокированного в поддержку не идут, поэтому контакт поддержки в самом тексте.
+	s := Screen{Text: b.t(r, "bot.banned_bare", nil)}
+	if contact, link := b.supportContact(); contact != "" {
+		s.Text = b.t(r, "bot.banned", map[string]string{"contact": contact})
+		if link != "" {
+			s.Rows = [][]Button{{{Text: b.t(r, "btn.support", nil), URL: link}}}
+		}
+	}
+	_, err := b.api.SendMessage(ctx, tg.SendParams{ChatID: r.chatID, Text: s.Text, ParseMode: "HTML", Markup: s.markup(), DisablePreview: true})
+	return err
 }
 
 // answer отвечает на нажатие кнопки, если оно было. Без ответа Telegram крутит часики на кнопке.

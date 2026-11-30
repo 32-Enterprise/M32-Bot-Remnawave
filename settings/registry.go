@@ -201,7 +201,7 @@ var base = []Def{
 	{Key: "bot.polling", Kind: KindBool, Default: "false", Group: "bot",
 		Desc: "Опрос getUpdates вместо вебхука: для запуска на своём компьютере без https. Применяется после перезапуска"},
 	{Key: "support.contact", Kind: KindString, Default: "", Group: "bot",
-		Desc: "Контакт поддержки, если админ-группа не привязана: @имя или ссылка"},
+		Desc: "Контакт поддержки: @имя или ссылка. Его видят заблокированные абоненты, а если админ-группа не привязана, все. Пусто: текст без контакта"},
 	{Key: "maintenance.on", Kind: KindBool, Default: "false", Group: "bot",
 		Desc: "Техработы: абоненты видят текст о работах, админы пользуются ботом. Оплаты и панель работают"},
 	{Key: "lang.default", Kind: KindString, Default: "ru", Group: "texts",
