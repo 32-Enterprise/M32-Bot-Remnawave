@@ -220,6 +220,7 @@ var appDefs = []Def{
 	{Key: "app.reason_referral", Default: "Бонус за друга", En: "Friend bonus"},
 	{Key: "app.reason_admin", Default: "Корректировка", En: "Adjustment"},
 	{Key: "app.reason_refund", Default: "Возврат", En: "Refund"},
+	{Key: "app.reason_import", Default: "Перенос из прошлого бота", En: "Moved from the previous bot"},
 
 	// Подписка: смена тарифа, докупка, выход.
 	{Key: "app.sub_title", Default: "Подписка", En: "Subscription"},

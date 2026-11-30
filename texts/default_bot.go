@@ -111,6 +111,8 @@ var botDefs = []Def{
 		En: "added by support"},
 	{Key: "reason.refund", Default: "возврат",
 		En: "refund"},
+	{Key: "reason.import", Default: "перенос из прошлого бота",
+		En: "moved from the previous bot"},
 	{Key: "btn.topup", Default: "💳 Пополнить",
 		En: "💳 Top up"},
 

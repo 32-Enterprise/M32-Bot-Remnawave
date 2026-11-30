@@ -157,6 +157,7 @@ const (
 	ReasonReferral Reason = "referral"
 	ReasonAdmin    Reason = "admin"
 	ReasonRefund   Reason = "refund"
+	ReasonImport   Reason = "import" // баланс, перенесённый из чужого бота при переезде
 )
 
 // LedgerEntry это одна строка истории денег. Сумма со знаком: плюс зачисление, минус списание.

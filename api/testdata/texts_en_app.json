@@ -167,6 +167,7 @@
     "app.promo_title": "Promo code",
     "app.reason_admin": "Adjustment",
     "app.reason_buy": "Purchase",
+    "app.reason_import": "Moved from the previous bot",
     "app.reason_promo": "Promo code",
     "app.reason_referral": "Friend bonus",
     "app.reason_refund": "Refund",

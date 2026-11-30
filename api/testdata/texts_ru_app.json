@@ -167,6 +167,7 @@
     "app.promo_title": "Промокод",
     "app.reason_admin": "Корректировка",
     "app.reason_buy": "Покупка",
+    "app.reason_import": "Перенос из прошлого бота",
     "app.reason_promo": "Промокод",
     "app.reason_referral": "Бонус за друга",
     "app.reason_refund": "Возврат",

@@ -9,7 +9,7 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
-var reasons = []core.Reason{core.ReasonTopup, core.ReasonBuy, core.ReasonPromo, core.ReasonReferral, core.ReasonAdmin, core.ReasonRefund}
+var reasons = []core.Reason{core.ReasonTopup, core.ReasonBuy, core.ReasonPromo, core.ReasonReferral, core.ReasonAdmin, core.ReasonRefund, core.ReasonImport}
 
 // check проверяет инварианты денег после шага. nil: всё сходится.
 func (w *world) check() error {
