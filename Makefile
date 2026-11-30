@@ -33,12 +33,23 @@ vuln:
 	$(GOVULNCHECK) ./...
 
 # Каждый fuzz-тест по FUZZTIME (в CI 30s). Найденный вход сохраняется в testdata/fuzz рядом с тестом.
+# Go до исправления go.dev/issue/75804 (оно в ветке 1.28) изредка роняет тест на конце -fuzztime гонкой своего таймера:
+# «--- FAIL» с единственной строкой «context deadline exceeded», без найденного входа. Только такой тест
+# прогоняется второй раз целиком; любое другое падение и второе такое же роняют цель.
 FUZZTIME ?= 30s
 fuzz:
 	@set -e; for pkg in $$(go list ./...); do \
 		for name in $$(go test -list '^Fuzz' $$pkg | grep '^Fuzz' || true); do \
-			echo "== $$pkg $$name"; \
-			go test $$pkg -run '^$$' -fuzz "^$$name$$" -fuzztime $(FUZZTIME); \
+			for try in 1 2; do \
+				echo "== $$pkg $$name"; \
+				if out="$$(go test $$pkg -run '^$$' -fuzz "^$$name$$" -fuzztime $(FUZZTIME) 2>&1)"; then \
+					printf '%s\n' "$$out"; break; \
+				fi; \
+				printf '%s\n' "$$out"; \
+				body="$$(printf '%s\n' "$$out" | awk '/^--- FAIL: /{f=1; next} /^FAIL$$/{f=0} f')"; \
+				if [ "$$try" = 2 ] || [ "$$body" != "    context deadline exceeded" ]; then exit 1; fi; \
+				echo "== $$name: гонка таймера Go на конце -fuzztime без найденного входа, повтор"; \
+			done; \
 		done; \
 	done
 

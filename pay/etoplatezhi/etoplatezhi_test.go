@@ -35,7 +35,7 @@ func read(t testing.TB, name string) string {
 }
 
 // fakeAPI проверяет подпись запроса и отдаёт записанные ответы. Платёж не из нашего магазина это ошибка кассы.
-func fakeAPI(t *testing.T, statusFile string) *httptest.Server {
+func fakeAPI(t testing.TB, statusFile string) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req map[string]any
@@ -180,8 +180,10 @@ func TestBadHooks(t *testing.T) {
 }
 
 func FuzzVerify(f *testing.F) {
-	gatewaytest.FuzzVerify(f, func(t *testing.T) gatewaytest.Verifier {
-		srv := fakeAPI(t, "status_paid.json")
+	// Один сервер на весь прогон: сервер на каждый вход делал выполнение в десятки раз медленнее, и сжатие
+	// интересного входа тянулось до конца -fuzztime.
+	srv := fakeAPI(f, "status_paid.json")
+	gatewaytest.FuzzVerify(f, func(*testing.T) gatewaytest.Verifier {
 		return New(full, srv.URL, srv.Client())
 	})
 }
