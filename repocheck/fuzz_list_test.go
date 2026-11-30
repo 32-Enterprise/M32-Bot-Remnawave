@@ -22,6 +22,7 @@ var requiredFuzz = []struct{ dir, name string }{
 	{"migrate/pgdump", "FuzzParse"},
 	{"migrate/bedolaga", "FuzzEach"},
 	{"migrate/field", "FuzzSquads"},
+	{"migrate/bedolaga", "FuzzReadJSON"},
 }
 
 func hasFuzz(dir, name string) bool {
