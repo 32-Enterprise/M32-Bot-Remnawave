@@ -68,7 +68,7 @@ func (b *Bot) showDevicesPage(ctx context.Context, r *req, page int, hwid string
 	if len(nav) > 0 {
 		s.Rows = append(s.Rows, nav)
 	}
-	s.Rows = append(s.Rows, b.back(r, "sub"))
+	s.Rows = append(s.Rows, b.up(r, "devices"))
 	return b.show(ctx, r, s)
 }
 
@@ -136,7 +136,12 @@ func (b *Bot) onDeviceDelete(ctx context.Context, r *req, d Data) error {
 	return b.showDevicesPage(ctx, r, int(n-1)/devicesPerPage+1, "")
 }
 
-func (b *Bot) onDeviceReset(ctx context.Context, r *req, _ Data) error {
+// onDeviceReset отвязывает все устройства, но сначала спрашивает: на каждом подписку придётся добавить заново.
+func (b *Bot) onDeviceReset(ctx context.Context, r *req, d Data) error {
+	if len(d.Args) != 1 || d.Args[0] != "ok" {
+		return b.show(ctx, r, Screen{Text: b.t(r, "devices.reset_ask", nil),
+			Rows: [][]Button{{b.btn(r, "btn.dev_reset", data("devrst", "ok")), b.btn(r, "btn.cancel", "dev")}}})
+	}
 	if err := b.core.ResetDevices(ctx, r.user.ID); err != nil {
 		return err
 	}

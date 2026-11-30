@@ -130,8 +130,6 @@ func (b *Bot) btn(r *req, key, data string) Button {
 	return Button{Text: b.t(r, key, nil), Data: data, Emoji: buttonEmoji(b.cfg.String("bot.button_emoji"), key)}
 }
 
-func (b *Bot) back(r *req, data string) []Button { return []Button{b.btn(r, "btn.back", data)} }
-
 func date(t time.Time) string { return t.Format("02.01.2006") }
 
 // daysLeft считает оставшиеся дни с округлением вверх: 1 час до конца это «1 дн.», а не «0».
@@ -142,10 +140,26 @@ func daysLeft(until, now time.Time) string {
 
 // showPaySupport это ответ на /paysupport: как написать о платеже и возврате. Команду требует Telegram для приёма Stars.
 func (b *Bot) showPaySupport(ctx context.Context, r *req) error {
-	return b.show(ctx, r, Screen{Text: b.t(r, "paysupport.text", nil), Rows: [][]Button{b.back(r, "m")}})
+	return b.show(ctx, r, Screen{Text: b.t(r, "paysupport.text", nil), Rows: [][]Button{b.up(r, "paysupport")}})
 }
 
-// showHelp показывает команды и как написать в поддержку.
+// showHelp это экран поддержки, его открывают кнопка «Поддержка» и /help. Есть группа поддержки: вопрос пишется
+// сюда сообщением. Нет: контакт из настроек с кнопкой, а без контакта, что поддержка не подключена.
 func (b *Bot) showHelp(ctx context.Context, r *req) error {
-	return b.show(ctx, r, Screen{Text: b.t(r, "help.text", nil), Rows: [][]Button{b.back(r, "m")}})
+	on, err := b.supportChatOn(ctx)
+	if err != nil {
+		return err
+	}
+	s := Screen{Text: b.t(r, "help.text", nil)}
+	if !on {
+		s.Text = b.t(r, "support.screen_none", nil)
+		if contact, link := b.supportContact(); contact != "" {
+			s.Text = b.t(r, "support.screen_contact", map[string]string{"contact": contact})
+			if link != "" {
+				s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.support", nil), URL: link}})
+			}
+		}
+	}
+	s.Rows = append(s.Rows, b.up(r, "support"))
+	return b.show(ctx, r, s)
 }

@@ -20,7 +20,7 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 		if b.trialOpen(r, false) {
 			s.Rows = append(s.Rows, []Button{b.btn(r, "btn.trial", "trial")})
 		}
-		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.buy", "buy")}, b.back(r, "m"))
+		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.buy", "buy")}, b.up(r, "sub"))
 		return b.show(ctx, r, s)
 	}
 	name, traffic, devices := b.t(r, "sub.trial_name", nil), b.t(r, "sub.unlimited", nil), b.t(r, "sub.unlimited", nil)
@@ -85,7 +85,7 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 	if b.hasAutopay(ctx, r) {
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.autopay", "rec")})
 	}
-	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.devices", "dev"), b.btn(r, "btn.revoke", "rv")}, b.back(r, "m"))
+	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.devices", "dev"), b.btn(r, "btn.revoke", "rv")}, b.up(r, "sub"))
 	return b.show(ctx, r, s)
 }
 
@@ -99,7 +99,7 @@ func (b *Bot) onAutoRenew(ctx context.Context, r *req, d Data) error {
 
 func (b *Bot) onRevokeAsk(ctx context.Context, r *req, _ Data) error {
 	return b.show(ctx, r, Screen{Text: b.t(r, "revoke.ask", nil),
-		Rows: [][]Button{{b.btn(r, "btn.yes", "rvok"), b.btn(r, "btn.no", "sub")}}})
+		Rows: [][]Button{{b.btn(r, "btn.revoke", "rvok"), b.btn(r, "btn.cancel", "sub")}}})
 }
 
 func (b *Bot) onRevoke(ctx context.Context, r *req, _ Data) error {
@@ -119,7 +119,7 @@ func (b *Bot) onTrial(ctx context.Context, r *req, _ Data) error {
 		return b.show(ctx, r, Screen{Text: b.t(r, "trial.channel", nil), Rows: [][]Button{
 			{{Text: b.t(r, "btn.channel", nil), URL: channelURL(b.cfg.String("trial.channel_url"), b.cfg.String("trial.channel"))}},
 			{b.btn(r, "btn.check", "trial")},
-			b.back(r, "m"),
+			b.up(r, "trial_channel"),
 		}})
 	}
 	if err != nil {

@@ -11,7 +11,7 @@ import (
 // onCancelPlanAsk спрашивает, отменить ли ждущую смену тарифа.
 func (b *Bot) onCancelPlanAsk(ctx context.Context, r *req, _ Data) error {
 	return b.show(ctx, r, Screen{Text: b.t(r, "plan.cancel_ask", nil),
-		Rows: [][]Button{{b.btn(r, "btn.yes", "pcanok"), b.btn(r, "btn.no", "sub")}}})
+		Rows: [][]Button{{b.btn(r, "btn.cancel_plan_ok", "pcanok"), b.btn(r, "btn.keep", "sub")}}})
 }
 
 func (b *Bot) onCancelPlan(ctx context.Context, r *req, _ Data) error {
@@ -44,7 +44,7 @@ func (b *Bot) onTrafficPacks(ctx context.Context, r *req, d Data) error {
 		s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.traffic_pack", map[string]string{
 			"gb": strconv.FormatInt(p.GB, 10), "price": money(p.Price)}), Data: data("at", p.GB)}})
 	}
-	s.Rows = append(s.Rows, b.back(r, "sub"))
+	s.Rows = append(s.Rows, b.up(r, "addons_traffic"))
 	return b.show(ctx, r, s)
 }
 
@@ -68,8 +68,9 @@ func (b *Bot) onDevice(ctx context.Context, r *req, d Data) error {
 	if offer.DevicePrice <= 0 {
 		return core.ErrAddonOff
 	}
-	return b.show(ctx, r, Screen{Text: b.t(r, "addons.device_ask", map[string]string{"price": money(offer.DevicePrice)}),
-		Rows: [][]Button{{b.btn(r, "btn.yes", data("ad", "ok")), b.btn(r, "btn.no", "sub")}}})
+	vars := map[string]string{"price": money(offer.DevicePrice)}
+	return b.show(ctx, r, Screen{Text: b.t(r, "addons.device_ask", vars),
+		Rows: [][]Button{{{Text: b.t(r, "btn.device_buy", vars), Data: data("ad", "ok")}, b.btn(r, "btn.cancel", "sub")}}})
 }
 
 // addonError: не хватило денег на докупку, предлагаем пополнить на разницу. Остальное как обычная ошибка.
@@ -78,7 +79,7 @@ func (b *Bot) addonError(ctx context.Context, r *req, err error) error {
 	if errors.As(err, &need) {
 		return b.show(ctx, r, Screen{Text: b.t(r, "addons.need", map[string]string{"missing": money(need.Missing)}),
 			Rows: [][]Button{{{Text: b.t(r, "btn.topup_missing", map[string]string{"missing": money(need.Missing)}),
-				Data: data("tp", need.Missing)}}, b.back(r, "sub")}})
+				Data: data("tp", need.Missing)}}, b.up(r, "addons_need")}})
 	}
 	return err
 }

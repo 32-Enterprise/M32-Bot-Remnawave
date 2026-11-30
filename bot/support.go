@@ -124,6 +124,15 @@ func (b *Bot) toSupport(ctx context.Context, r *req, m *tg.Message) error {
 	return b.say(ctx, r.chatID, b.t(r, "support.sent", nil))
 }
 
+// supportChatOn говорит, что вопрос абонента уходит в тему поддержки: группа привязана и тема включена.
+func (b *Bot) supportChatOn(ctx context.Context) (bool, error) {
+	_, err := b.core.AdminChat(ctx)
+	if errors.Is(err, core.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil && b.cfg.Bool("notify.support"), err
+}
+
 // supportContact отдаёт контакт поддержки из настроек и ссылку на него для кнопки: @имя ведёт в Telegram,
 // https-ссылка как есть. Контакт другого вида (почта, телефон) ссылки не даёт, пустой значит, что контакта нет.
 func (b *Bot) supportContact() (contact, link string) {

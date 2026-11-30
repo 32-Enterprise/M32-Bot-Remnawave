@@ -18,7 +18,7 @@ func (b *Bot) showConnect(ctx context.Context, r *req) error {
 		return b.showSub(ctx, r) // там предложат пробный период или покупку
 	}
 	if sub.SubURL == "" {
-		return b.show(ctx, r, Screen{Text: b.t(r, "sub.pending", nil), Rows: [][]Button{{b.btn(r, "btn.check", "con")}, b.back(r, "m")}})
+		return b.show(ctx, r, Screen{Text: b.t(r, "sub.pending", nil), Rows: [][]Button{{b.btn(r, "btn.check", "con")}, b.up(r, "connect")}})
 	}
 	s := Screen{Text: b.t(r, "connect.title", nil)}
 	tok := apps.Token(b.dlKey, r.user.ID, sub.SubURL, b.now())
@@ -33,6 +33,6 @@ func (b *Bot) showConnect(ctx context.Context, r *req) error {
 		s.Rows = append(s.Rows, stores,
 			[]Button{{Text: b.t(r, "btn.add", map[string]string{"app": a.Name}), URL: b.url + "/dl/" + a.ID + "/" + tok}})
 	}
-	s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.copy", nil), Copy: sub.SubURL}}, b.back(r, "m"))
+	s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.copy", nil), Copy: sub.SubURL}}, b.up(r, "connect"))
 	return b.show(ctx, r, s)
 }

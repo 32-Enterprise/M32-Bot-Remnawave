@@ -71,7 +71,7 @@ func (b *Bot) showTariffs(ctx context.Context, r *req) error {
 	for _, t := range list {
 		s.Rows = append(s.Rows, []Button{{Text: t.Name, Data: data("bt", t.ID)}})
 	}
-	s.Rows = append(s.Rows, b.back(r, "m"))
+	s.Rows = append(s.Rows, b.up(r, "tariffs"))
 	return b.show(ctx, r, s)
 }
 
@@ -93,7 +93,7 @@ func (b *Bot) onTariff(ctx context.Context, r *req, d Data) error {
 	if b.core.StarsFor30(t) > 0 {
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.stars_sub", data("ss", t.ID))})
 	}
-	s.Rows = append(s.Rows, b.back(r, "buy"))
+	s.Rows = append(s.Rows, b.up(r, "periods"))
 	return b.show(ctx, r, s)
 }
 
@@ -120,13 +120,13 @@ func (b *Bot) onPeriod(ctx context.Context, r *req, d Data) error {
 	}
 	if q.Missing == 0 {
 		return b.show(ctx, r, Screen{Text: b.t(r, confirm, vars), Rows: [][]Button{
-			{b.btn(r, "btn.pay_balance", data("bok", id, days, q.Price))}, b.back(r, data("bt", id))}})
+			{b.btn(r, "btn.pay_balance", data("bok", id, days, q.Price))}, b.up(r, "confirm", id)}})
 	}
 	if err := b.core.RememberBuy(ctx, r.user.ID, id, int(days)); err != nil {
 		return err
 	}
 	return b.show(ctx, r, Screen{Text: b.t(r, "buy.need", vars), Rows: [][]Button{
-		{{Text: b.t(r, "btn.topup_missing", vars), Data: data("tp", q.Missing)}}, b.back(r, data("bt", id))}})
+		{{Text: b.t(r, "btn.topup_missing", vars), Data: data("tp", q.Missing)}}, b.up(r, "confirm", id)}})
 }
 
 // onBuy покупает с баланса по цене с кнопки. Повторный клик по той же кнопке получает «уже обрабатываем»,
@@ -164,8 +164,8 @@ func (b *Bot) onBuy(ctx context.Context, r *req, d Data) error {
 			return err
 		}
 		return b.show(ctx, r, Screen{Text: b.t(r, "buy.queued", map[string]string{"tariff": t.Name, "date": date(sub.ExpiresAt)}),
-			Rows: [][]Button{{b.btn(r, "btn.sub", "sub")}, b.back(r, "m")}})
+			Rows: [][]Button{{b.btn(r, "btn.sub", "sub")}, b.up(r, "bought")}})
 	}
 	return b.show(ctx, r, Screen{Text: b.t(r, "buy.done", map[string]string{"date": date(sub.ExpiresAt)}),
-		Rows: [][]Button{{b.btn(r, "btn.connect", "con")}, b.back(r, "m")}})
+		Rows: [][]Button{{b.btn(r, "btn.connect", "con")}, b.up(r, "bought")}})
 }

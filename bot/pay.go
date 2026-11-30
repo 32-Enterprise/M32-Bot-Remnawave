@@ -94,7 +94,7 @@ func (b *Bot) onStarsSub(ctx context.Context, r *req, d Data) error {
 		return err
 	}
 	return b.show(ctx, r, Screen{Text: b.t(r, "stars.sub_ready", vars), Rows: [][]Button{
-		{{Text: b.t(r, "btn.subscribe", nil), URL: link}}, b.back(r, data("bt", t.ID))}})
+		{{Text: b.t(r, "btn.subscribe", nil), URL: link}}, b.up(r, "stars_sub", t.ID)}})
 }
 
 // Urgent обрабатывает оплату и возврат Stars сразу в вебхуке, до ответа Telegram. Сбой базы или сети:

@@ -46,7 +46,7 @@ func (b *Bot) onConsentAsk(ctx context.Context, r *req, d Data) error {
 	}
 	// Кнопка несёт сумму списания из показанных условий: изменилась цена, согласие не оформится вслепую.
 	return b.show(ctx, r, Screen{Text: b.t(r, "recurring.consent_ask", map[string]string{"terms": terms}), Rows: [][]Button{
-		{b.btn(r, "btn.agree_pay", data("tpa", d.Args[0], amount, price))}, b.back(r, data("tp", amount))}})
+		{b.btn(r, "btn.agree_pay", data("tpa", d.Args[0], amount, price))}, b.up(r, "consent", amount)}})
 }
 
 // onGatewaySaving создаёт платёж с сохранением способа оплаты. Согласие даёт нажатие кнопки после показа условий.
@@ -84,7 +84,7 @@ func (b *Bot) onGatewaySaving(ctx context.Context, r *req, d Data) error {
 	if inv.URL != "" {
 		s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.pay", vars), URL: inv.URL}})
 	}
-	s.Rows = append(s.Rows, b.back(r, "m"))
+	s.Rows = append(s.Rows, b.up(r, "invoice"))
 	return b.show(ctx, r, s)
 }
 
@@ -97,9 +97,9 @@ func (b *Bot) showRecurring(ctx context.Context, r *req) error {
 	cs, err := b.core.LiveConsent(ctx, r.user.ID)
 	if errors.Is(err, core.ErrNoConsent) {
 		if stars == "" {
-			return b.show(ctx, r, Screen{Text: b.t(r, "recurring.screen_none", nil), Rows: [][]Button{b.back(r, "sub")}})
+			return b.show(ctx, r, Screen{Text: b.t(r, "recurring.screen_none", nil), Rows: [][]Button{b.up(r, "recurring")}})
 		}
-		return b.show(ctx, r, Screen{Text: stars, Rows: [][]Button{{b.btn(r, "btn.autopay_off", "recoff")}, b.back(r, "sub")}})
+		return b.show(ctx, r, Screen{Text: stars, Rows: [][]Button{{b.btn(r, "btn.autopay_off", "recoff")}, b.up(r, "recurring")}})
 	}
 	if err != nil {
 		return err
@@ -124,7 +124,7 @@ func (b *Bot) showRecurring(ctx context.Context, r *req) error {
 	if confirm != nil {
 		s.Rows = append(s.Rows, confirm)
 	}
-	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.autopay_off", "recoff")}, b.back(r, "sub"))
+	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.autopay_off", "recoff")}, b.up(r, "recurring"))
 	return b.show(ctx, r, s)
 }
 

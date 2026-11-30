@@ -25,14 +25,14 @@ func (b *Bot) onTopup(ctx context.Context, r *req, d Data) error {
 		presets = append(presets, Button{Text: money(kop), Data: data("tp", kop)})
 	}
 	s.Rows = slices.AppendSeq(s.Rows, slices.Chunk(presets, 2))
-	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.own_amount", "tpown")}, b.back(r, "bal"))
+	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.own_amount", "tpown")}, b.up(r, "topup"))
 	return b.show(ctx, r, s)
 }
 
 func (b *Bot) onOwnAmount(ctx context.Context, r *req, _ Data) error {
 	b.expect(r, waitAmount)
 	return b.show(ctx, r, Screen{Text: b.t(r, "topup.own", map[string]string{"max": money(maxTopupRub * 100)}),
-		Rows: [][]Button{b.back(r, "tp")}})
+		Rows: [][]Button{b.up(r, "own_amount")}})
 }
 
 // onAmountInput принимает свою сумму: только целое число рублей от 1 до предела.
@@ -59,7 +59,7 @@ func (b *Bot) showGateways(ctx context.Context, r *req, amount int64) error {
 		s.Text = b.t(r, "topup.no_gateways", nil)
 	}
 	b.autopayRows(ctx, r, &s, amount)
-	s.Rows = append(s.Rows, b.back(r, "tp"))
+	s.Rows = append(s.Rows, b.up(r, "gateways"))
 	return b.show(ctx, r, s)
 }
 
@@ -100,7 +100,7 @@ func (b *Bot) onGateway(ctx context.Context, r *req, d Data) error {
 	if inv.URL != "" {
 		s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.pay", vars), URL: inv.URL}})
 	}
-	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.check_pay", data("pchk", p.ID))}, b.back(r, "m"))
+	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.check_pay", data("pchk", p.ID))}, b.up(r, "invoice"))
 	return b.show(ctx, r, s)
 }
 

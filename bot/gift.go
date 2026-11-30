@@ -36,7 +36,7 @@ func (b *Bot) showGiftTariffs(ctx context.Context, r *req) error {
 	for _, t := range list {
 		s.Rows = append(s.Rows, []Button{{Text: t.Name, Data: data("gt", t.ID)}})
 	}
-	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.gift_mine", "gl")}, b.back(r, "m"))
+	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.gift_mine", "gl")}, b.up(r, "gift_tariffs"))
 	return b.show(ctx, r, s)
 }
 
@@ -55,7 +55,7 @@ func (b *Bot) onGiftTariff(ctx context.Context, r *req, d Data) error {
 		s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.period", map[string]string{"days": strconv.Itoa(p.Days), "price": money(p.Price)}),
 			Data: data("gp", t.ID, p.Days)}})
 	}
-	s.Rows = append(s.Rows, b.back(r, "gf"))
+	s.Rows = append(s.Rows, b.up(r, "gift_periods"))
 	return b.show(ctx, r, s)
 }
 
@@ -75,7 +75,7 @@ func (b *Bot) onGiftPeriod(ctx context.Context, r *req, d Data) error {
 	}
 	vars := map[string]string{"tariff": t.Name, "days": strconv.FormatInt(days, 10), "price": money(q.Price),
 		"balance": money(q.Balance), "missing": money(q.Missing)}
-	back := b.back(r, data("gt", id))
+	back := b.up(r, "gift_confirm", id)
 	if q.Missing == 0 {
 		return b.show(ctx, r, Screen{Text: b.t(r, "gift.confirm", vars), Rows: [][]Button{
 			{b.btn(r, "btn.gift_pay", data("gok", id, days))}, back}})
@@ -133,7 +133,7 @@ func (b *Bot) claimGift(ctx context.Context, r *req, code string) error {
 	}
 	return b.show(ctx, r, Screen{Text: b.t(r, key, map[string]string{"tariff": got.TariffName,
 		"days": strconv.Itoa(got.Gift.Days), "date": date(got.Sub.ExpiresAt)}),
-		Rows: [][]Button{{btn}, b.back(r, "m")}})
+		Rows: [][]Button{{btn}, b.up(r, "gift_claimed")}})
 }
 
 // newKey делает случайный ключ повтора для одного нажатия: 32 знака.
@@ -168,7 +168,7 @@ func (b *Bot) showMyGifts(ctx context.Context, r *req) error {
 	if len(s.Rows) == 0 {
 		s.Text = b.t(r, "gift.mine_empty", nil)
 	}
-	s.Rows = append(s.Rows, b.back(r, "gf"))
+	s.Rows = append(s.Rows, b.up(r, "gift_mine"))
 	return b.show(ctx, r, s)
 }
 

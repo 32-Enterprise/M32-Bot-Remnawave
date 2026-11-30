@@ -31,7 +31,7 @@ func (b *Bot) showBalance(ctx context.Context, r *req) error {
 		history = b.t(r, "balance.history", map[string]string{"list": strings.Join(lines, "\n")})
 	}
 	return b.show(ctx, r, Screen{Text: b.t(r, "balance.show", map[string]string{"balance": money(r.user.Balance), "history": history}),
-		Rows: [][]Button{{b.btn(r, "btn.topup", "tp")}, b.back(r, "m")}})
+		Rows: [][]Button{{b.btn(r, "btn.topup", "tp")}, b.up(r, "balance")}})
 }
 
 // showRef показывает реферальную ссылку и цифры приглашений.
@@ -43,7 +43,7 @@ func (b *Bot) showRef(ctx context.Context, r *req) error {
 	link := "https://t.me/" + b.botName() + "?start=ref_" + r.user.RefCode
 	return b.show(ctx, r, Screen{Text: b.t(r, "ref.show", map[string]string{"link": link,
 		"invited": strconv.Itoa(st.Invited), "bought": strconv.Itoa(st.Bought), "earned": money(st.Earned)}),
-		Rows: [][]Button{{{Text: b.t(r, "btn.copy_ref", nil), Copy: link}}, b.back(r, "m")}})
+		Rows: [][]Button{{{Text: b.t(r, "btn.copy_ref", nil), Copy: link}}, b.up(r, "ref")}})
 }
 
 func (b *Bot) onPromoAsk(ctx context.Context, r *req, _ Data) error {
@@ -81,7 +81,7 @@ func (b *Bot) showLangs(ctx context.Context, r *req) error {
 	for _, l := range b.tx.Langs() {
 		row = append(row, Button{Text: strings.ToUpper(l), Data: data("ln", l)})
 	}
-	s.Rows = append(s.Rows, row, b.back(r, "m"))
+	s.Rows = append(s.Rows, row, b.up(r, "langs"))
 	return b.show(ctx, r, s)
 }
 

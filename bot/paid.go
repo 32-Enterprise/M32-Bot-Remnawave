@@ -21,7 +21,7 @@ func (b *Bot) showPaid(ctx context.Context, r *req, id int64) error {
 	if p.Status == core.PayPending {
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.check_pay", data("pchk", p.ID))})
 	}
-	s.Rows = append(s.Rows, b.back(r, "m"))
+	s.Rows = append(s.Rows, b.up(r, "paid"))
 	return b.show(ctx, r, s)
 }
 

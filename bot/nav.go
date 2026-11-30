@@ -1,0 +1,51 @@
+package bot
+
+// parents это карта «экран → действие экрана, с которого на него пришли». По ней кнопка «← Назад» ведёт на шаг
+// назад по пути, а не в меню. Родитель меню (m) даёт кнопку «← Меню». Экран, которого здесь нет, кнопку «Назад»
+// не получит: up на нём падает, а тест сверяет каждый вызов up с картой.
+var parents = map[string]string{
+	"sub":            "m",
+	"connect":        "m",
+	"devices":        "sub",
+	"recurring":      "sub",
+	"addons_traffic": "sub",
+	"addons_need":    "sub",
+	"tariffs":        "m",
+	"periods":        "buy",
+	"confirm":        "bt",
+	"stars_sub":      "bt",
+	"bought":         "m",
+	"balance":        "m",
+	"ref":            "m",
+	"langs":          "m",
+	"support":        "m",
+	"paysupport":     "m",
+	"topup":          "bal",
+	"own_amount":     "tp",
+	"gateways":       "tp",
+	"invoice":        "m", // счёт уже выставлен: шаг назад выставил бы второй, поэтому сразу меню
+	"consent":        "tp",
+	"paid":           "m",
+	"trial_channel":  "m",
+	"trial_choose":   "m",
+	"trial_tariffs":  "m", // при одном платном пробном «trial» снова открыл бы этот же экран
+	"trial_periods":  "ptt",
+	"trial_confirm":  "ptp",
+	"gift_tariffs":   "m",
+	"gift_periods":   "gf",
+	"gift_confirm":   "gt",
+	"gift_mine":      "gf",
+	"gift_claimed":   "m",
+}
+
+// up это ряд с кнопкой шага назад с экрана screen. args это аргументы экрана-родителя, например тариф.
+func (b *Bot) up(r *req, screen string, args ...any) []Button {
+	act, ok := parents[screen]
+	if !ok {
+		panic("bot: у экрана нет родителя в parents: " + screen)
+	}
+	if act == "m" {
+		return []Button{b.btn(r, "btn.menu", "m")}
+	}
+	return []Button{b.btn(r, "btn.back", data(act, args...))}
+}
