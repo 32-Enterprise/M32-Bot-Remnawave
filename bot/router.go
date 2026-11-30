@@ -43,12 +43,14 @@ func (b *Bot) onCallback(ctx context.Context, q *tg.CallbackQuery) error {
 	if err != nil || !ok {
 		return err
 	}
-	r.msgID = q.Message.MessageID
+	r.msgID, r.press = q.Message.MessageID, q.Data
 	b.waits.clear(q.From.ID) // любая кнопка сбрасывает ожидание ввода
 	act, known := b.acts[d.Act]
 	if perr != nil || !known {
-		_ = b.api.AnswerCallbackQuery(ctx, q.ID, b.t(r, "bot.stale", nil), false)
-		return b.showMenu(ctx, r)
+		if err := b.menuNotice(ctx, r, b.t(r, "bot.stale", nil)); err != nil {
+			return err
+		}
+		return b.answer(ctx, r, "")
 	}
 	if err := act(ctx, r, d); err != nil {
 		return b.fail(ctx, r, err)
@@ -102,12 +104,12 @@ func (b *Bot) enter(ctx context.Context, from tg.User, chatID int64, cbID, ref, 
 		u, err = b.core.RegisterRef(ctx, from.ID, from.Username, b.lang(from.LanguageCode), ref)
 	}
 	if err != nil {
-		return r, false, err
+		return r, false, b.fail(ctx, r, err)
 	}
 	r.user, r.lang = u, u.Lang
 	if !u.UnreachableAt.IsZero() {
 		if err := b.core.MarkReachable(ctx, u.ID); err != nil {
-			return r, false, err
+			return r, false, b.fail(ctx, r, err)
 		}
 	}
 	if !u.BannedAt.IsZero() {
@@ -117,7 +119,7 @@ func (b *Bot) enter(ctx context.Context, from tg.User, chatID int64, cbID, ref, 
 		_ = b.answer(ctx, r, "")
 		return r, false, b.say(ctx, chatID, b.t(r, "bot.maintenance", nil))
 	} else if err != nil {
-		return r, false, err
+		return r, false, b.fail(ctx, r, err)
 	}
 	return r, true, nil
 }
@@ -146,24 +148,6 @@ func (b *Bot) answer(ctx context.Context, r *req, text string) error {
 	id := r.cbID
 	r.cbID = ""
 	return b.api.AnswerCallbackQuery(ctx, id, text, false)
-}
-
-// fail показывает абоненту ошибку ядра текстом с кодом. Неизвестная ошибка: общий текст, подробности в журнал.
-func (b *Bot) fail(ctx context.Context, r *req, err error) error {
-	var ce *core.Error
-	text := b.t(r, "bot.error", nil)
-	if errors.Is(err, core.ErrLegalRequired) {
-		return b.showLegal(ctx, r)
-	}
-	if errors.As(err, &ce) {
-		text = b.t(r, ce.Key, nil) + " (" + ce.Code + ")"
-	} else {
-		b.log.Warn("ошибка в обработчике", "user", r.user.ID, "err", err)
-	}
-	if r.cbID != "" {
-		return b.api.AnswerCallbackQuery(ctx, r.cbID, text, true)
-	}
-	return b.say(ctx, r.chatID, text)
 }
 
 // command разбирает `/cmd arg` и `/cmd@bot arg`.

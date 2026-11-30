@@ -109,11 +109,13 @@ func FuzzParseData(f *testing.F) {
 	})
 }
 
+// Устаревшая кнопка ведёт в меню, и над меню написано, что кнопка устарела.
 func TestUnknownButtonShowsMenu(t *testing.T) {
 	e := newEnv(t)
 	e.press(t, userTg, 5, "nope:1")
 	calls := e.api.take()
-	if len(calls) < 2 || calls[0].method != "answer" || calls[0].text != "Кнопка устарела, вот главное меню" || calls[1].method != "edit" {
+	if len(calls) < 2 || calls[0].method != "edit" || !strings.HasPrefix(calls[0].text, "Кнопка устарела") ||
+		!strings.Contains(calls[0].text, "Главное меню") || calls[1].method != "answer" {
 		t.Fatalf("устаревшая кнопка: %s", render(calls))
 	}
 }

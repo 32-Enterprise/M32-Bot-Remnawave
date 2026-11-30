@@ -31,7 +31,7 @@ var emojiDict = map[string]emojiWord{
 	"💻": {"устройства", []string{"btn.devices"}},
 	"🚀": {"подключить", []string{"btn.connect"}},
 	"🔄": {"продлить", []string{"btn.extend"}},
-	"🔃": {"проверить или обновить", []string{"btn.check", "btn.check_pay"}},
+	"🔃": {"проверить или обновить", []string{"btn.check", "btn.check_pay", "btn.retry"}},
 	"📋": {"скопировать", []string{"btn.copy", "btn.copy_ref"}},
 	"🔁": {"автопродление и автоплатёж", []string{"btn.autorenew_on", "notify.autorenew_ok", "notify.recurring_off_admin", "btn.gw_autopay", "btn.autopay", "recurring.*"}},
 	"⭐": {"звёзды Telegram", []string{"btn.stars_sub", "btn.subscribe", "stars.sub_ready", "recurring.screen_stars"}},

@@ -117,7 +117,7 @@ func adminAct(act string) bool { return act == "cf" || act == "lg" || act == "ad
 
 // onAdminCallback разбирает нажатия админов. Права проверяет ядро по тому, кто нажал.
 func (b *Bot) onAdminCallback(ctx context.Context, q *tg.CallbackQuery, d Data) error {
-	r := &req{lang: b.lang(""), cbID: q.ID}
+	r := &req{lang: b.lang(""), cbID: q.ID, staff: true}
 	if ok, _ := b.flood.allow(q.From.ID, b.now()); !ok {
 		return nil // лишние нажатия не тратят даже ответ Telegram
 	}
@@ -166,8 +166,7 @@ func (b *Bot) afterConfirm(ctx context.Context, r *req, q *tg.CallbackQuery, id 
 	case errors.Is(err, core.ErrConfirmGone):
 		result = "confirm.gone"
 	case err != nil:
-		_ = b.answer(ctx, r, b.t(r, "bot.error", nil))
-		return err
+		return b.fail(ctx, r, err)
 	}
 	done := Screen{Rows: [][]Button{{b.btn(r, result, data("lg", id, "d"))}}}
 	if err := b.api.EditMessageReplyMarkup(ctx, q.Message.Chat.ID, q.Message.MessageID, done.markup()); err != nil {

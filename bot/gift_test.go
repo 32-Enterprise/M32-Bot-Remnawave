@@ -77,7 +77,7 @@ func TestGiftBuyFlow(t *testing.T) {
 	}
 	// Вторая попытка по той же ссылке.
 	e.text(t, friendTg, "/start g_"+code)
-	if got := render(e.api.take()); !strings.Contains(got, "Подарок уже получен (E5071)") {
+	if got := render(e.api.take()); !strings.Contains(got, "Код E5071") {
 		t.Fatalf("повторное открытие: %s", got)
 	}
 }
@@ -90,11 +90,11 @@ func TestGiftOwnAndGarbageLink(t *testing.T) {
 	e.press(t, userTg, 5, "gok:"+strconv.FormatInt(tr.ID, 10)+":30")
 	code := giftCode(t, e.api.take())
 	e.text(t, userTg, "/start g_"+code)
-	if got := render(e.api.take()); !strings.Contains(got, "(E5073)") || !strings.Contains(got, "Главное меню") {
+	if got := render(e.api.take()); !strings.Contains(got, "Код E5073") || !strings.Contains(got, "→ m]") {
 		t.Fatalf("свой подарок: %s", got)
 	}
 	e.text(t, friendTg, "/start g_aaaaaaaaaaaaaaaaaaaaaaaaaa")
-	if got := render(e.api.take()); !strings.Contains(got, "(E5070)") {
+	if got := render(e.api.take()); !strings.Contains(got, "Код E5070") {
 		t.Fatalf("чужой код: %s", got)
 	}
 }
@@ -104,7 +104,7 @@ func TestGiftOff(t *testing.T) {
 	e.start(t)
 	e.set(t, "gifts.enabled", "false")
 	e.press(t, userTg, 5, "gf")
-	if got := render(e.api.take()); !strings.Contains(got, "(E5074)") {
+	if got := render(e.api.take()); !strings.Contains(got, "Код E5074") {
 		t.Fatalf("подарки выключены: %s", got)
 	}
 	e.press(t, userTg, 5, "m")
@@ -138,12 +138,12 @@ func TestGiftMineShowAndBack(t *testing.T) {
 	}
 	// Ссылка возвращённого подарка мертва.
 	e.text(t, friendTg, "/start g_"+code)
-	if got := render(e.api.take()); !strings.Contains(got, "(E5072)") {
+	if got := render(e.api.take()); !strings.Contains(got, "E5072") {
 		t.Fatalf("получение возвращённого: %s", got)
 	}
 	// Повторное нажатие «Вернуть» по старой кнопке денег не двигает.
 	e.press(t, userTg, 5, "gr:1")
-	if got := render(e.api.take()); !strings.Contains(got, "(E5072)") || e.balance(t) != 30000 {
+	if got := render(e.api.take()); !strings.Contains(got, "E5072") || e.balance(t) != 30000 {
 		t.Fatalf("повторный возврат: %s, баланс %d", got, e.balance(t))
 	}
 }

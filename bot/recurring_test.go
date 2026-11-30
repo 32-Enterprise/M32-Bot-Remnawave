@@ -76,7 +76,7 @@ func TestAutopayRowsOnlyWithChoice(t *testing.T) {
 	}
 	e.set(t, "recurring.enabled", "false")
 	e.press(t, userTg, 5, "tpc:fake:25000")
-	if got := render(e.api.take()); !strings.Contains(got, "alert") {
+	if got := render(e.api.take()); !strings.Contains(got, "Код E1001") || strings.Contains(got, "Нажимая «Согласен»") {
 		t.Fatalf("условия показаны при выключенном автоплатеже: %s", got)
 	}
 }

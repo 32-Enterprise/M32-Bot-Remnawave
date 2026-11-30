@@ -10,8 +10,10 @@ var botDefs = []Def{
 		En: "Your account is blocked. If this is a mistake, contact support."},
 	{Key: "bot.maintenance", Default: "🛠 Идут технические работы. Загляните чуть позже, подписка продолжает работать.",
 		En: "🛠 Maintenance in progress. Please check back a bit later, your subscription keeps working."},
-	{Key: "bot.error", Default: "Что-то пошло не так. Попробуйте ещё раз чуть позже.",
-		En: "Something went wrong. Please try again in a moment."},
+	{Key: "bot.err_code", Params: []string{"code"}, Default: "Код {code}",
+		En: "Code {code}"},
+	{Key: "btn.retry", Default: "🔃 Повторить",
+		En: "🔃 Try again"},
 	{Key: "bot.busy", Default: "Уже обрабатываем",
 		En: "Working on it already"},
 

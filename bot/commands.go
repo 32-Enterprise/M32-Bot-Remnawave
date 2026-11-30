@@ -42,8 +42,7 @@ func (b *Bot) onStart(ctx context.Context, r *req, arg string) error {
 	switch kind {
 	case "promo":
 		if err := b.applyPromo(ctx, r, val); err != nil {
-			_ = b.fail(ctx, r, err)
-			return b.showMenu(ctx, r)
+			return b.fail(ctx, r, err)
 		}
 		return nil
 	case "paid":

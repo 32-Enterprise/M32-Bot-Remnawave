@@ -125,8 +125,7 @@ func (b *Bot) onGiftBuy(ctx context.Context, r *req, d Data) error {
 func (b *Bot) claimGift(ctx context.Context, r *req, code string) error {
 	got, err := b.core.ClaimGift(ctx, r.user.ID, code)
 	if err != nil {
-		_ = b.fail(ctx, r, err)
-		return b.showMenu(ctx, r)
+		return b.fail(ctx, r, err)
 	}
 	key, btn := "gift.claimed", b.btn(r, "btn.connect", "con")
 	if got.Queued {

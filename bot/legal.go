@@ -41,8 +41,10 @@ func (b *Bot) onLegal(ctx context.Context, r *req, d Data) error {
 	r.user.LegalVersion = d.Args[0]
 	if code := b.takeAfterLegal(r.from.ID); code != "" {
 		if err := b.applyPromo(ctx, r, code); err != nil {
-			_ = b.fail(ctx, r, err)
-			return b.showMenu(ctx, r)
+			if serr := b.showMenu(ctx, r); serr != nil {
+				return serr
+			}
+			return b.fail(ctx, r, err) // поверх меню: окно или экран с кнопкой шага
 		}
 		return nil
 	}
