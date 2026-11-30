@@ -171,7 +171,7 @@ func (c *Core) AutoRenewDue(ctx context.Context) (int, error) {
 
 // renewOne продлевает одну подписку. После продления дата окончания уходит за окно, повтора нет.
 // Окно проверяется заново внутри транзакции по свежей подписке: если абонент сам продлил её, пока шёл
-// прогон, второго списания не будет.
+// прогон, второго списания не будет. Тариф и срок тоже берутся из свежей подписки, а не из снимка.
 func (c *Core) renewOne(ctx context.Context, s Subscription, window time.Duration, now time.Time) (bool, error) {
 	var sub Subscription
 	skipped := false
@@ -191,7 +191,7 @@ func (c *Core) renewOne(ctx context.Context, s Subscription, window time.Duratio
 			skipped = true
 			return err
 		}
-		sub, err = c.buyTx(tx, s.UserID, s.TariffID, s.PeriodDays, now)
+		sub, err = c.buyTx(tx, cur.UserID, cur.TariffID, cur.PeriodDays, now)
 		if err != nil {
 			return err
 		}
