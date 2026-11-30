@@ -13,6 +13,9 @@ import (
 	"github.com/32-Enterprise/worker/core/coretest"
 )
 
+// ctxBg это контекст тестов сбоев.
+var ctxBg = context.Background()
+
 // errFault это сбой хранилища, который подкладывает faultStore.
 var errFault = errors.New("сбой хранилища (тест)")
 
@@ -108,6 +111,8 @@ type sweepCase struct {
 	// swallow: сбой может не дойти до вызывающего, даже если ничего не записано: действие само пишет его в журнал
 	// и тревогу (прогоны по многим абонентам). Деньги всё равно должны сходиться.
 	swallow bool
+	// heal: действие это прогон фоновой задачи, следующий прогон без сбоя доводит дело до того же, что прогон без сбоя.
+	heal bool
 }
 
 // sweep роняет по очереди каждый вызов хранилища, который делает действие, и проверяет: ошибка дошла до
@@ -153,20 +158,18 @@ func sweepAt(t *testing.T, sc sweepCase, at int, cleanErr error, want string) {
 		if err := moneyOK(t, st); err != nil {
 			t.Fatalf("сбой в %s: %v", where, err)
 		}
-		if err == nil {
+		same := st.Fingerprint() == before
+		switch {
+		case err == nil && !sc.swallow && same:
 			// Сбой в шаге после записи (уведомление, покупка из корзины после зачисления) вызывающему не нужен:
 			// главное уже записано, хвост доводят фоновые задачи. Сбой, после которого не записано ничего, должен дойти.
-			if !sc.swallow && st.Fingerprint() == before {
-				t.Fatalf("сбой в %s не дошёл до вызывающего, и ничего не записано", where)
-			}
-			return
-		}
-		if !errors.Is(err, errFault) {
+			t.Fatalf("сбой в %s не дошёл до вызывающего, и ничего не записано", where)
+		case err != nil && !errors.Is(err, errFault):
 			t.Fatalf("сбой в %s подменён ошибкой %v", where, err)
-		}
-		if st.Fingerprint() != before {
+		case !sc.heal && (err == nil || !same):
 			return // часть шагов прошла до сбоя: это проверяют тесты конкретного сценария
 		}
+		// Повтор (для фоновой задачи следующий прогон) без сбоя даёт то же, что прогон без сбоя.
 		if err := act(); (err == nil) != (cleanErr == nil) {
 			t.Fatalf("после сбоя в %s повтор: %v, без сбоя было %v", where, err, cleanErr)
 		}
@@ -179,7 +182,8 @@ func sweepAt(t *testing.T, sc sweepCase, at int, cleanErr error, want string) {
 // maxSweepUser это до какого номера moneyState и moneyOK ищут абонентов: сценарии sweep маленькие.
 const maxSweepUser = 60
 
-// moneyState это балансы, история денег, платежи и сроки подписок строкой, без номеров и случайных полей.
+// moneyState это балансы, история денег, оплаченные и возвращённые платежи и сроки подписок строкой, без номеров
+// и случайных полей.
 func moneyState(t *testing.T, st coretest.Inspect) string {
 	t.Helper()
 	var b strings.Builder
@@ -201,7 +205,10 @@ func moneyState(t *testing.T, st coretest.Inspect) string {
 		fmt.Fprintf(&b, "история: %d %s %d %s\n", e.UserID, e.Reason, e.Amount, e.RefType)
 	}
 	for _, p := range st.AllPayments() {
-		fmt.Fprintf(&b, "платёж: %d %s %d %s\n", p.UserID, p.Gateway, p.Amount, p.Status)
+		// Неоплаченные платежи денег не двигают: лишний «ошибка» после сбоя и повтора допустим.
+		if p.Status == core.PayPaid || p.Status == core.PayRefunded {
+			fmt.Fprintf(&b, "платёж: %d %s %d %s\n", p.UserID, p.Gateway, p.Amount, p.Status)
+		}
 	}
 	return b.String()
 }

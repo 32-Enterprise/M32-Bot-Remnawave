@@ -18,17 +18,20 @@ func (c *Core) subscriptionCharge(ctx context.Context, gateway string, ev Gatewa
 	var cs Consent
 	var credited bool
 	err := c.tx(ctx, func(tx Tx) error {
+		// Сбой базы при поиске это не «не найдено»: касса получит ошибку и пришлёт уведомление снова.
 		if ev.PaymentID != 0 {
-			if _, err := tx.Payment(ev.PaymentID); err == nil {
-				return errNotSubscriptionCharge
+			if err := notSubCharge(tx.Payment(ev.PaymentID)); err != nil {
+				return err
 			}
 		}
-		if _, err := tx.PaymentByExt(gateway, ev.ExternalID); err == nil {
-			return errNotSubscriptionCharge
+		if err := notSubCharge(tx.PaymentByExt(gateway, ev.ExternalID)); err != nil {
+			return err
 		}
 		var err error
-		if cs, err = tx.ConsentByRef(gateway, refHash(gateway, ev.Subscription)); err != nil {
+		if cs, err = tx.ConsentByRef(gateway, refHash(gateway, ev.Subscription)); errors.Is(err, ErrNotFound) {
 			return errNotSubscriptionCharge // подписки такой нет: обычный путь вернёт «не найден»
+		} else if err != nil {
+			return err
 		}
 		now := c.clock.Now()
 		p := Payment{UserID: cs.UserID, Gateway: gateway, Amount: cs.Amount, ExtAmount: cs.Amount, ExtCurrency: "RUB",
@@ -60,6 +63,17 @@ func (c *Core) subscriptionCharge(ctx context.Context, gateway string, ev Gatewa
 }
 
 var errNotSubscriptionCharge = errors.New("не списание подписки")
+
+// notSubCharge: платёж уже наш, значит это не списание подписки. Нет платежа: nil, сбой базы: ошибка.
+func notSubCharge(_ Payment, err error) error {
+	switch {
+	case err == nil:
+		return errNotSubscriptionCharge
+	case errors.Is(err, ErrNotFound):
+		return nil
+	}
+	return err
+}
 
 // renewSubscription продлевает подписку после зачисления списания кассы. Один раз на списание (отметка по его номеру).
 func (c *Core) renewSubscription(ctx context.Context, cs Consent, chargeID string) {

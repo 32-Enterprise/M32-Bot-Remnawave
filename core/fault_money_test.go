@@ -1,14 +1,11 @@
 package core_test
 
 import (
-	"context"
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/core/coretest"
 )
-
-var ctxBg = context.Background()
 
 // boughtEnv это абонент с балансом 10000 и тарифом «Месяц» за 100.
 func boughtEnv(t *testing.T) (*env, core.Tariff) {

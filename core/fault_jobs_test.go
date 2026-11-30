@@ -1,0 +1,174 @@
+package core_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
+)
+
+// recCharged это абонент с согласием, у которого подошло окно списания (за 47 часов до конца).
+func recCharged(t *testing.T) *recEnv {
+	t.Helper()
+	e := newRecEnv(t)
+	e.subscribe(t, pmRef)
+	e.beforeEnd(t, 47)
+	return e
+}
+
+// TestFaultRecurring: сбой хранилища в автоплатеже не списывает дважды и не теряет деньги, следующий прогон
+// задачи доводит списание, отказ и разбор зависшей попытки до того же итога, что без сбоя.
+func TestFaultRecurring(t *testing.T) {
+	sweep(t, []sweepCase{
+		{name: "списание в окне", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := recCharged(t)
+			return e.st, func() error { _, err := e.c.ChargeDue(ctxBg); return err }
+		}},
+		{name: "отказ кассы", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := recCharged(t)
+			e.gw.Decline[pmRef] = true
+			return e.st, func() error { _, err := e.c.ChargeDue(ctxBg); return err }
+		}},
+		{name: "зависшая попытка", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := recCharged(t)
+			e.gw.Down = true
+			e.charge(t)
+			e.gw.Down = false
+			e.clock.Add(3 * time.Hour)
+			return e.st, func() error { _, err := e.c.ChargeDue(ctxBg); return err }
+		}},
+		{name: "оплаченная попытка без вебхука", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := recCharged(t)
+			e.charge(t)
+			for _, ch := range e.gw.Charges() {
+				e.gw.Paid[e.st.Payment(ch.PaymentID).ExternalID] = true
+			}
+			e.clock.Add(3 * time.Hour)
+			return e.st, func() error { _, err := e.c.ChargeDue(ctxBg); return err }
+		}},
+		{name: "вебхук списания", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := recCharged(t)
+			e.charge(t)
+			ch := e.gw.Charges()[0]
+			p := e.st.Payment(ch.PaymentID)
+			return e.st, func() error {
+				return e.c.Credit(ctxBg, "fake", core.GatewayEvent{PaymentID: p.ID, ExternalID: p.ExternalID, ExtAmount: p.ExtAmount, Status: core.PayPaid})
+			}
+		}},
+		{name: "оплата с согласием", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newRecEnv(t)
+			p, _, err := e.c.CreateSavingPayment(ctxBg, e.user.ID, "fake", price, "", e.req(true))
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved := e.st.Payment(p.ID)
+			return e.st, func() error {
+				return e.c.Credit(ctxBg, "fake", core.GatewayEvent{PaymentID: p.ID, ExternalID: saved.ExternalID, ExtAmount: saved.ExtAmount,
+					Status: core.PayPaid, Method: pmRef})
+			}
+		}},
+		{name: "отключение абонентом", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newRecEnv(t)
+			e.subscribe(t, pmRef)
+			return e.st, func() error { return e.c.DisableRecurring(ctxBg, e.user.ID) }
+		}},
+		{name: "отключение админом", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newRecEnv(t)
+			e.subscribe(t, pmRef)
+			return e.st, func() error { return e.c.AdminDisableRecurring(ctxBg, owner, e.user.ID) }
+		}},
+		{name: "бан отзывает согласие", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newRecEnv(t)
+			e.subscribe(t, pmRef)
+			return e.st, func() error { return e.c.Ban(ctxBg, owner, e.user.ID, "тест") }
+		}},
+		{name: "согласие на новую цену", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newRecEnv(t)
+			e.subscribe(t, pmRef)
+			if _, err := e.c.SaveTariff(ctxBg, owner, core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: true,
+				Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}}); err != nil {
+				t.Fatal(err)
+			}
+			e.beforeEnd(t, 47)
+			e.charge(t) // смена цены приостанавливает согласие
+			return e.st, func() error { _, err := e.c.ConfirmConsent(ctxBg, e.user.ID, e.plan.ID, 30000); return err }
+		}},
+		{name: "списание подписки кассы", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newSubEnv(t)
+			e.subscribe(t)
+			end := e.sub(t).ExpiresAt
+			e.clock.Add(end.Sub(e.clock.Now()))
+			return e.st, func() error { return e.renewal("charge-2", price) }
+		}},
+	})
+}
+
+// TestFaultJobs: сбой хранилища в фоновой задаче не теряет деньги, следующий прогон доводит её до того же итога.
+func TestFaultJobs(t *testing.T) {
+	sweep(t, []sweepCase{
+		{name: "истечение", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newEnv(t)
+			e.bought(t)
+			e.clock.Add(31 * 24 * time.Hour)
+			return e.st, func() error { _, err := e.c.ExpireDue(ctxBg); return err }
+		}},
+		{name: "напоминания", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newEnv(t)
+			e.bought(t)
+			e.clock.Add(28 * 24 * time.Hour)
+			return e.st, func() error { _, err := e.c.RemindDue(ctxBg); return err }
+		}},
+		{name: "автопродление с баланса", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newEnv(t)
+			e.bought(t)
+			if err := e.c.SetAutoRenew(ctxBg, e.user.ID, true); err != nil {
+				t.Fatal(err)
+			}
+			e.clock.Add(29 * 24 * time.Hour)
+			return e.st, func() error { _, err := e.c.AutoRenewDue(ctxBg); return err }
+		}},
+		{name: "возврат подарков по сроку", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e, tr := boughtEnv(t)
+			giftFor(t, e, tr, 30, giftKey)
+			e.clock.Add(31 * 24 * time.Hour)
+			return e.st, func() error { _, err := e.c.RefundDueGifts(ctxBg); return err }
+		}},
+		{name: "сверка платежей", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newPayEnv(t)
+			paid, _, err := e.c.CreatePayment(ctxBg, e.user.ID, "fake", 30000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err := e.c.CreatePayment(ctxBg, e.user.ID, "fake", 20000); err != nil {
+				t.Fatal(err)
+			}
+			e.fake.Paid[paid.ExternalID] = true
+			e.clock.Add(25 * time.Hour)
+			return e.st, func() error { _, err := e.c.ReconcilePayments(ctxBg); return err }
+		}},
+		{name: "очередь", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e, tr := boughtEnv(t)
+			if _, err := e.c.Buy(ctxBg, e.user.ID, tr.ID, 30); err != nil {
+				t.Fatal(err)
+			}
+			return e.st, func() error { _, err := e.c.ProcessDue(ctxBg); return err }
+		}},
+		{name: "звёзды: продление и отмена при бане", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e, _ := newStarSubsEnv(t)
+			return e.st, func() error { return e.c.Ban(ctxBg, owner, e.user.ID, "тест") }
+		}},
+		{name: "звёзды: возврат с подарком", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newStarsEnv(t)
+			p, inv, err := e.c.CreatePayment(ctxBg, e.user.ID, "stars", 30000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := e.c.Credit(ctxBg, "stars", core.GatewayEvent{PaymentID: p.ID, ExternalID: "charge-9", ExtAmount: inv.ExtAmount, Status: core.PayPaid}); err != nil {
+				t.Fatal(err)
+			}
+			giftFor(t, e.env, e.tariff, 30, giftKey)
+			return e.st, func() error { return e.c.RefundStars(ctxBg, owner, p.ID) }
+		}},
+	})
+}
