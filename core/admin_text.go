@@ -52,6 +52,8 @@ func textErr(key string, err error) error {
 		return WithDetail(ErrBadText, "в тексте нет обязательной подстановки; нужны все: "+textParams(key))
 	case errors.Is(err, texts.ErrEmptyText):
 		return WithDetail(ErrBadText, "текст не может быть пустым")
+	case errors.Is(err, texts.ErrBadForms):
+		return WithDetail(ErrBadText, "формы числа пишутся так: {days|день|дня|дней}, от одной до трёх непустых форм; подстановки: "+textParams(key))
 	}
 	return err
 }

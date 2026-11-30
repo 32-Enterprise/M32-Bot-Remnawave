@@ -31,6 +31,12 @@ func TestAdminTextsGolden(t *testing.T) {
 	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "{days}") || errCode(t, rec) != core.ErrBadText.Code {
 		t.Errorf("опечатка: %d %s", rec.Code, rec.Body)
 	}
+	// Формы числа с пустой формой: тоже отказ текста 400 с пояснением, введённое значение в ответ не попадает.
+	rec = e.post(e.owner, "/api/admin/texts/set", `{"key":"trial.done","lang":"ru","value":"ещё {days|день||ПУСТО}"}`)
+	if rec.Code != 400 || errCode(t, rec) != core.ErrBadText.Code || !strings.Contains(rec.Body.String(), "формы числа") ||
+		strings.Contains(rec.Body.String(), "ПУСТО") {
+		t.Errorf("формы числа: %d %s", rec.Code, rec.Body)
+	}
 	rec = e.post(e.owner, "/api/admin/texts/reset", `{"key":"trial.done","lang":"ru"}`)
 	if rec.Code != 200 || !strings.Contains(e.get(e.owner, "/api/admin/texts?q=trial.done").Body.String(), `"changed_ru":false`) {
 		t.Errorf("сброс: %d %s", rec.Code, rec.Body)

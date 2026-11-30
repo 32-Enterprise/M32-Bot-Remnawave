@@ -119,4 +119,11 @@ func TestDetailHasNoValue(t *testing.T) {
 	if !errors.Is(err, core.ErrBadText) || !errors.As(err, &d) || !strings.Contains(d.Detail(), "{days}") {
 		t.Fatalf("текст без обязательной подстановки: %v", err)
 	}
+	err = setText(ctx, e.c, owner, "trial.done", "ru", "Ещё {days|день||"+leakSecret+"}")
+	if !errors.Is(err, core.ErrBadText) || !errors.As(err, &d) || !strings.Contains(d.Detail(), "формы числа") {
+		t.Fatalf("формы числа с пустой формой: %v", err)
+	}
+	if strings.Contains(err.Error(), leakSecret) {
+		t.Fatalf("подставленный текст в ответе: %v", err)
+	}
 }
