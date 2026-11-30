@@ -7,9 +7,14 @@ import "fmt"
 // после смены мастер-ключа та же.
 const KeyGifts = "internal.gift_key"
 
+// KeyMail это ключ кодов из писем и подписей ссылок отписки. Служебный, как KeyGifts: после смены мастер-ключа
+// ссылка отписки из старого письма и код входа из только что отправленного письма работают.
+const KeyMail = "internal.mail_key"
+
 // internal это служебные секреты программы. Их нет в Registry, поэтому админка их не видит и не меняет.
 var internal = []Def{
 	{Key: KeyGifts, Kind: KindString, Group: "internal", Secret: true, Desc: "Ключ кодов подарков"},
+	{Key: KeyMail, Kind: KindString, Group: "internal", Secret: true, Desc: "Ключ кодов из писем и ссылок отписки"},
 }
 
 func isInternal(key string) bool {

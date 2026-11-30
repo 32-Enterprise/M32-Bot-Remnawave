@@ -86,6 +86,12 @@ func build(env Env, base slog.Handler) (*app, error) {
 		return nil, err
 	}
 	secrets.Add(base64.StdEncoding.EncodeToString(gk))
+	mk, err := storedMailKey(cfg, env.SecretKey)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	secrets.Add(base64.StdEncoding.EncodeToString(mk))
 	tx, err := texts.New(store.NewTextsStore(db), func() string { return cfg.String("lang.default") }, time.Now)
 	if err != nil {
 		db.Close()
@@ -112,7 +118,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 		Notifier: notes,
 		Mailer: &mail.Sender{Config: mail.FromSettings(cfg), Texts: tx, App: func() string { return cfg.String("app.name") },
 			Now: time.Now},
-		MailKey:   mailKey(env.SecretKey),
+		MailKey:   mk,
 		PublicURL: env.PublicURL,
 		Sender:    casts,
 		Texts:     tx,
@@ -258,7 +264,17 @@ func giftKey(secret []byte) []byte {
 // storedGiftKey берёт ключ подарков из базы. Первый запуск выводит его из SECRET_KEY, как раньше, поэтому
 // выданные ссылки работают, а дальше смена мастер-ключа его не меняет: rotate только перешифровывает его.
 func storedGiftKey(cfg *settings.Settings, secret []byte) ([]byte, error) {
-	v, err := cfg.Internal(settings.KeyGifts, func() string { return base64.StdEncoding.EncodeToString(giftKey(secret)) })
+	return storedKey(cfg, settings.KeyGifts, giftKey(secret))
+}
+
+// storedMailKey берёт из базы ключ кодов из писем и ссылок отписки, так же как storedGiftKey.
+func storedMailKey(cfg *settings.Settings, secret []byte) ([]byte, error) {
+	return storedKey(cfg, settings.KeyMail, mailKey(secret))
+}
+
+// storedKey отдаёт служебный ключ из базы, а при первом запуске записывает туда first.
+func storedKey(cfg *settings.Settings, key string, first []byte) ([]byte, error) {
+	v, err := cfg.Internal(key, func() string { return base64.StdEncoding.EncodeToString(first) })
 	if err != nil {
 		return nil, err
 	}
