@@ -204,3 +204,21 @@ func TestGatewayRetryAfterFailure(t *testing.T) {
 		t.Fatalf("после неудачи повторный клик отбит: %s", got)
 	}
 }
+
+// Предел способа оплаты пишется только с той стороны, где он есть: без «от без лимита».
+func TestGatewayLimitsText(t *testing.T) {
+	cases := []struct{ min, max, want string }{
+		{"0", "10000", "Этим способом можно оплатить до 100 ₽."},
+		{"50000", "0", "Этим способом можно оплатить от 500 ₽."},
+		{"50000", "100000", "Этим способом можно оплатить от 500 ₽ до 1000 ₽."},
+	}
+	for _, c := range cases {
+		e := payEnv(t)
+		e.set(t, "fake.min", c.min, "fake.max", c.max)
+		e.press(t, userTg, 5, "tpg:fake:30000")
+		got := render(e.api.take())
+		if !strings.Contains(got, c.want) || strings.Contains(got, "без лимита") {
+			t.Fatalf("пределы %s-%s: %s", c.min, c.max, got)
+		}
+	}
+}

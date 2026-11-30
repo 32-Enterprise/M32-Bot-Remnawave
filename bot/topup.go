@@ -80,7 +80,7 @@ func (b *Bot) onGateway(ctx context.Context, r *req, d Data) error {
 	}
 	var le *core.LimitError
 	if errors.As(err, &le) {
-		return b.say(ctx, r.chatID, b.t(r, "topup.limits", map[string]string{"min": b.limit(r, le.Min), "max": b.limit(r, le.Max)}))
+		return b.say(ctx, r.chatID, b.limits(r, le))
 	}
 	if err != nil {
 		return err
@@ -118,10 +118,13 @@ func parsePayload(s string) (kind string, id int64, ok bool) {
 	return kind, id, err == nil && id > 0
 }
 
-// limit пишет предел кассы, 0 значит без предела.
-func (b *Bot) limit(r *req, kop int64) string {
-	if kop <= 0 {
-		return b.t(r, "sub.unlimited", nil)
+// limits пишет пределы суммы способа оплаты. 0 значит, что с этой стороны предела нет, и её текст не упоминает.
+func (b *Bot) limits(r *req, le *core.LimitError) string {
+	switch {
+	case le.Min <= 0:
+		return b.t(r, "topup.limits_max", map[string]string{"max": money(le.Max)})
+	case le.Max <= 0:
+		return b.t(r, "topup.limits_min", map[string]string{"min": money(le.Min)})
 	}
-	return money(kop)
+	return b.t(r, "topup.limits", map[string]string{"min": money(le.Min), "max": money(le.Max)})
 }

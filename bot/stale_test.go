@@ -58,3 +58,16 @@ func TestStaleButtons(t *testing.T) {
 		}
 	}
 }
+
+// Устаревшая или чужая ссылка входа на сайт и привязки: ошибка с кодом и кнопкой меню, не тупик.
+func TestStaleStartLinks(t *testing.T) {
+	for _, arg := range []string{"web_" + strings.Repeat("a", 40), "link_" + strings.Repeat("b", 40)} {
+		e := newEnv(t)
+		e.start(t)
+		e.text(t, userTg, "/start "+arg)
+		calls := e.api.take()
+		if len(calls) == 0 || !strings.Contains(calls[len(calls)-1].text, "Код E") || !strings.HasSuffix(buttons(calls[len(calls)-1]), "m") {
+			t.Fatalf("%s: %s", arg, render(calls))
+		}
+	}
+}

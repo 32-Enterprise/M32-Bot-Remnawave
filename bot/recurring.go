@@ -74,7 +74,7 @@ func (b *Bot) onGatewaySaving(ctx context.Context, r *req, d Data) error {
 	}
 	var le *core.LimitError
 	if errors.As(err, &le) {
-		return b.say(ctx, r.chatID, b.t(r, "topup.limits", map[string]string{"min": b.limit(r, le.Min), "max": b.limit(r, le.Max)}))
+		return b.say(ctx, r.chatID, b.limits(r, le))
 	}
 	if err != nil {
 		return err
