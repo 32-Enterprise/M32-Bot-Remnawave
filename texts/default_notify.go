@@ -44,6 +44,8 @@ var notifyDefs = []Def{
 		En: "⭐ {user}: auto-subscription, {stars} stars = {amount}"},
 	{Key: "admin.payment_reversed", Params: []string{"user", "amount", "gateway", "payment", "user_id"}, Default: "↩️ {user}: возврат платежа {payment} на {amount} ({gateway})",
 		En: "↩️ {user}: payment {payment} of {amount} reversed ({gateway})"},
+	{Key: "admin.paid_after_refund", Params: []string{"user", "amount", "gateway", "payment", "user_id"}, Default: "⚠️ {user}: оплата платежа {payment} на {amount} ({gateway}) пришла после возврата и не зачислена. Проверьте в кассе.",
+		En: "⚠️ {user}: payment {payment} for {amount} ({gateway}) arrived after a refund and was not credited. Check it in the gateway."},
 	{Key: "admin.amount_mismatch", Params: []string{"user", "gateway", "payment", "want", "got", "user_id"}, Default: "⚠️ {user}: платёж {payment} в {gateway} пришёл на {got} вместо {want}. Проверьте в админке.",
 		En: "⚠️ {user}: payment {payment} in {gateway} came in at {got} instead of {want}. Check the admin panel."},
 	{Key: "admin.recurring_failed", Params: []string{"user", "tariff", "user_id"}, Default: "⚠️ {user}: автоподписка Stars списалась, но тариф {tariff} не продлён",

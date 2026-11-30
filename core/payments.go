@@ -256,6 +256,9 @@ func (c *Core) creditTx(tx Tx, gateway string, ev GatewayEvent, now time.Time) (
 		return Payment{}, Payment{}, err
 	}
 	if p.Status == PayPaid || p.Status == PayRefunded {
+		if p.Status == PayRefunded && p.PaidAt.IsZero() && sameExt(p, ev) == nil {
+			return Payment{}, p, paidAfterRefund(tx, p, now)
+		}
 		return Payment{}, p, nil
 	}
 	if err := sameExt(p, ev); err != nil {
@@ -324,29 +327,6 @@ func (c *Core) amountAlert(ctx context.Context, p Payment, got int64) {
 		// Абонент тоже узнаёт, что платёж не потерялся, а ждёт проверки админом.
 		return enqueueNotify(tx, NotifyTask{UserID: p.UserID, Key: "notify.pay_review",
 			Vars: map[string]string{"payment_id": itoa(p.ID), "gateway": p.Gateway}}, now)
-	})
-}
-
-// reverse отменяет зачисление, когда касса сообщила о возврате или оспаривании оплаты: деньги снимаются
-// с баланса, а чего не хватило, срезается днями подписки. Админы получают сообщение.
-func (c *Core) reverse(ctx context.Context, gateway string, ev GatewayEvent) error {
-	return c.tx(ctx, func(tx Tx) error {
-		p, err := findPayment(tx, gateway, ev)
-		if err != nil {
-			return err
-		}
-		if p.Status != PayPaid {
-			return nil
-		}
-		if err := sameExt(p, ev); err != nil {
-			return err
-		}
-		now := c.clock.Now()
-		if err := c.undoPayment(tx, p, now); err != nil {
-			return err
-		}
-		return enqueueAdmin(tx, AdminTask{Topic: TopicPayments, Key: "admin.payment_reversed", Vars: map[string]string{
-			"payment": itoa(p.ID), "user_id": itoa(p.UserID), "gateway": p.Gateway, "amount": itoa(p.Amount)}}, now)
 	})
 }
 
