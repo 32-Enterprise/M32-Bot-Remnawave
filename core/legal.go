@@ -42,19 +42,3 @@ func (c *Core) AcceptLegal(ctx context.Context, userID int64, version string) er
 		return tx.AcceptLegal(userID, version, c.clock.Now())
 	})
 }
-
-// legalOK пускает к покупке, пополнению и пробному периоду только согласившегося абонента.
-// Зачисление оплат, автопродление и синхронизация с панелью его не зовут: они идут и без нового согласия.
-func (c *Core) legalOK(ctx context.Context, userID int64) error {
-	if _, on := c.LegalTerms(); !on {
-		return nil
-	}
-	u, err := c.store.User(ctx, userID)
-	if err != nil {
-		return err
-	}
-	if c.LegalNeeded(u) {
-		return ErrLegalRequired
-	}
-	return nil
-}

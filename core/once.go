@@ -80,26 +80,13 @@ type BuyOutcome struct {
 // цена в транзакции даёт ErrPriceChanged, ничего не списано и не запомнено. Не хватает денег: в той же транзакции
 // запоминает выбор, после пополнения подписка выдастся сама, и отдаёт недостачу. Повтор с тем же ключом ничего не списывает.
 func (c *Core) BuyOrRemember(ctx context.Context, userID, tariffID int64, days int, price int64, key string) (BuyOutcome, error) {
-	if err := CheckRequestKey(key); err != nil {
-		return BuyOutcome{}, err
-	}
 	if price <= 0 {
 		return BuyOutcome{}, ErrInvalid
 	}
-	if err := c.serving(ctx, userID); err != nil {
-		return BuyOutcome{}, err
-	}
-	if err := c.legalOK(ctx, userID); err != nil {
-		return BuyOutcome{}, err
-	}
 	var out BuyOutcome
-	err := c.tx(ctx, func(tx Tx) error {
-		now := c.clock.Now()
-		if err := seen(tx, userID, "buy", key); err != nil {
-			return err
-		}
+	err := c.asUser(ctx, userID, userAct{kind: "buy", legal: true, active: true}, key, func(tx Tx, _ User, now time.Time) (bool, error) {
 		if err := c.samePrice(tx, userID, tariffID, days, price, now); err != nil {
-			return err
+			return false, err
 		}
 		sub, err := c.buyTx(tx, userID, tariffID, days, requestKey("buy", key), now)
 		var need *NeedMoney
@@ -107,21 +94,18 @@ func (c *Core) BuyOrRemember(ctx context.Context, userID, tariffID int64, days i
 			// Деньги не списаны и ничего не записано: выбор запоминается и транзакция завершается успешно.
 			out.Short = &Shortfall{Price: need.Price, Balance: need.Balance, Missing: need.Missing}
 			if err := noteShort(tx, userID, itoa(tariffID), days, now); err != nil {
-				return err
+				return false, err
 			}
-			return tx.SetPendingBuy(PendingBuy{UserID: userID, TariffID: tariffID, Days: days, CreatedAt: now})
+			return false, tx.SetPendingBuy(PendingBuy{UserID: userID, TariffID: tariffID, Days: days, CreatedAt: now})
 		}
 		if err != nil {
-			return err
+			return false, err
 		}
 		if err := tx.DeletePendingBuy(userID); err != nil {
-			return err
+			return false, err
 		}
 		out.Sub, out.Queued = sub, sub.NextTariffID != 0
-		if err := buyReceipt(tx, userID, days, sub, now); err != nil {
-			return err
-		}
-		return claim(tx, userID, "buy", key, now)
+		return true, buyReceipt(tx, userID, days, sub, now)
 	})
 	return c.replayed(ctx, userID, out, err)
 }
@@ -149,44 +133,28 @@ func (c *Core) replayed(ctx context.Context, userID int64, out BuyOutcome, err e
 
 // BuyTrafficOnce докупает пакет трафика по ключу повтора. replayed: ключ уже покупал, списания нет.
 func (c *Core) BuyTrafficOnce(ctx context.Context, userID, gb int64, key string) (Subscription, bool, error) {
-	if err := CheckRequestKey(key); err != nil {
-		return Subscription{}, false, err
-	}
 	return c.buyTraffic(ctx, userID, gb, key)
 }
 
 // BuyDeviceOnce докупает устройство по ключу повтора.
 func (c *Core) BuyDeviceOnce(ctx context.Context, userID int64, key string) (Subscription, bool, error) {
-	if err := CheckRequestKey(key); err != nil {
-		return Subscription{}, false, err
-	}
 	return c.buyDevice(ctx, userID, key)
 }
 
 // CancelPlanOnce отменяет ждущую смену тарифа по ключу повтора: возврат на баланс один раз.
 func (c *Core) CancelPlanOnce(ctx context.Context, userID int64, key string) (bool, error) {
-	if err := CheckRequestKey(key); err != nil {
-		return false, err
-	}
-	err := c.tx(ctx, func(tx Tx) error {
-		if err := seen(tx, userID, "cancel", key); err != nil {
-			return err
-		}
+	err := c.asUser(ctx, userID, userAct{kind: "cancel"}, key, func(tx Tx, _ User, now time.Time) (bool, error) {
 		sub, err := tx.SubByUser(userID)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if sub.NextTariffID == 0 {
-			return ErrNotFound
+			return false, ErrNotFound
 		}
 		if sub.NextGift {
-			return ErrPlanGift
+			return false, ErrPlanGift
 		}
-		now := c.clock.Now()
-		if err := c.dropPlan(tx, sub, now); err != nil {
-			return err
-		}
-		return claim(tx, userID, "cancel", key, now)
+		return true, c.dropPlan(tx, sub, now)
 	})
 	return errors.Is(err, errReplayed), swallowReplay(err)
 }

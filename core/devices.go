@@ -49,7 +49,7 @@ func (c *Core) Devices(ctx context.Context, userID int64) ([]PanelDevice, error)
 
 // DeleteDevice отвязывает одно устройство абонента. Действие идёт через очередь и выполняется сразу.
 func (c *Core) DeleteDevice(ctx context.Context, userID int64, hwid string) error {
-	if err := c.serving(ctx, userID); err != nil {
+	if err := c.asUser(ctx, userID, userAct{}, "", nil); err != nil {
 		return err
 	}
 	if hwid == "" {
@@ -60,7 +60,7 @@ func (c *Core) DeleteDevice(ctx context.Context, userID int64, hwid string) erro
 
 // ResetDevices отвязывает все устройства абонента. Действие идёт через очередь и выполняется сразу.
 func (c *Core) ResetDevices(ctx context.Context, userID int64) error {
-	if err := c.serving(ctx, userID); err != nil {
+	if err := c.asUser(ctx, userID, userAct{}, "", nil); err != nil {
 		return err
 	}
 	return c.userPanelOp(ctx, userID, PanelOpTask{Op: opResetDevices})
@@ -69,7 +69,7 @@ func (c *Core) ResetDevices(ctx context.Context, userID int64) error {
 // RevokeLink перевыпускает ссылку подписки. Старая перестаёт работать, новая сохраняется в базе.
 // Действие идёт через очередь и выполняется сразу.
 func (c *Core) RevokeLink(ctx context.Context, userID int64) (Subscription, error) {
-	if err := c.serving(ctx, userID); err != nil {
+	if err := c.asUser(ctx, userID, userAct{}, "", nil); err != nil {
 		return Subscription{}, err
 	}
 	if err := c.userPanelOp(ctx, userID, PanelOpTask{Op: opRevokeLink}); err != nil {

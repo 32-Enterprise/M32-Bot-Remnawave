@@ -123,10 +123,7 @@ func (c *Core) revokeSweep(ctx context.Context) {
 // что абонент видел на экране: не совпали с текущими, ErrConsentChanged и экран показывается заново. Приостановленное
 // двумя отказами согласие так не включить: способ мог перестать работать, нужна новая оплата с согласием.
 func (c *Core) ConfirmConsent(ctx context.Context, userID, tariffID, amount int64) (Consent, error) {
-	if err := c.serving(ctx, userID); err != nil {
-		return Consent{}, err
-	}
-	if err := c.legalOK(ctx, userID); err != nil {
+	if err := c.asUser(ctx, userID, userAct{legal: true}, "", nil); err != nil {
 		return Consent{}, err
 	}
 	if !c.RecurringOn() {

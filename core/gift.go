@@ -70,53 +70,39 @@ func (c *Core) BuyGift(ctx context.Context, userID, tariffID int64, days int, ke
 	if !c.cfg.Bool("gifts.enabled") {
 		return GiftOutcome{}, ErrGiftOff
 	}
-	if err := c.serving(ctx, userID); err != nil {
-		return GiftOutcome{}, err
-	}
-	if err := c.legalOK(ctx, userID); err != nil {
-		return GiftOutcome{}, err
-	}
 	code := c.giftCodeFor(userID, key)
 	var out GiftOutcome
-	err := c.tx(ctx, func(tx Tx) error {
+	err := c.asUser(ctx, userID, userAct{kind: "gift", legal: true, active: true}, key, func(tx Tx, buyer User, now time.Time) (bool, error) {
 		out = GiftOutcome{}
-		now := c.clock.Now()
-		if err := seen(tx, userID, "gift", key); err != nil {
-			return err
-		}
-		buyer, err := activeUser(tx, userID)
-		if err != nil {
-			return err
-		}
 		t, err := tx.Tariff(tariffID)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if !t.Active {
-			return ErrTariffHidden
+			return false, ErrTariffHidden
 		}
 		p, ok := t.period(days)
 		if !ok {
-			return ErrNoPeriod
+			return false, ErrNoPeriod
 		}
 		if p.Price <= 0 {
-			return ErrInvalid
+			return false, ErrInvalid
 		}
 		if buyer.Balance < p.Price {
 			out.Short = &Shortfall{Price: p.Price, Balance: buyer.Balance, Missing: p.Price - buyer.Balance}
-			return noteShort(tx, userID, "g"+itoa(tariffID), days, now)
+			return false, noteShort(tx, userID, "g"+itoa(tariffID), days, now)
 		}
 		g := Gift{BuyerID: userID, TariffID: tariffID, Days: days, Price: p.Price, CodeHash: giftHash(code), ReqKey: key,
 			CreatedAt: now, ExpiresAt: now.Add(c.giftTTL())}
 		if g.ID, err = tx.CreateGift(g); err != nil {
-			return err
+			return false, err
 		}
 		if _, err := debit(tx, now, entry{UserID: userID, Amount: p.Price, Reason: ReasonBuy,
 			Ref: RefGift, RefID: g.ID, Comment: t.Name}); err != nil {
-			return needMoney(tx, userID, p.Price, err)
+			return false, needMoney(tx, userID, p.Price, err)
 		}
 		out.Gift, out.Code = g, code
-		return claim(tx, userID, "gift", key, now)
+		return true, nil
 	})
 	if errors.Is(err, errReplayed) {
 		return c.replayGift(ctx, code)

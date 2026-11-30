@@ -39,44 +39,28 @@ func (c *Core) FreeTrialOn() bool {
 // выбор, после пополнения пробный выдастся сам, и отдаёт недостачу. Повтор с тем же ключом ничего не списывает.
 // price это цена пробного, которую абонент видел на экране: другая цена даёт ErrPriceChanged без списания.
 func (c *Core) BuyTrial(ctx context.Context, userID, afterTariffID int64, afterDays int, price int64, key string) (BuyOutcome, error) {
-	if err := CheckRequestKey(key); err != nil {
-		return BuyOutcome{}, err
-	}
 	if price <= 0 {
 		return BuyOutcome{}, ErrInvalid
 	}
-	if err := c.serving(ctx, userID); err != nil {
-		return BuyOutcome{}, err
-	}
-	if err := c.legalOK(ctx, userID); err != nil {
-		return BuyOutcome{}, err
-	}
 	var out BuyOutcome
-	err := c.tx(ctx, func(tx Tx) error {
-		now := c.clock.Now()
-		if err := seen(tx, userID, "trial_buy", key); err != nil {
-			return err
-		}
+	err := c.asUser(ctx, userID, userAct{kind: "trial_buy", legal: true}, key, func(tx Tx, _ User, now time.Time) (bool, error) {
 		if offer, on := c.PaidTrial(); on && offer.Price != price {
-			return ErrPriceChanged
+			return false, ErrPriceChanged
 		}
 		sub, err := c.buyTrialTx(tx, userID, afterTariffID, afterDays, now)
 		var need *NeedMoney
 		if errors.As(err, &need) {
 			out.Short = &Shortfall{Price: need.Price, Balance: need.Balance, Missing: need.Missing}
 			if err := noteShort(tx, userID, itoa(afterTariffID), afterDays, now); err != nil {
-				return err
+				return false, err
 			}
-			return tx.SetPendingBuy(PendingBuy{UserID: userID, TariffID: afterTariffID, Days: afterDays, Trial: true, CreatedAt: now})
+			return false, tx.SetPendingBuy(PendingBuy{UserID: userID, TariffID: afterTariffID, Days: afterDays, Trial: true, CreatedAt: now})
 		}
 		if err != nil {
-			return err
-		}
-		if err := tx.DeletePendingBuy(userID); err != nil {
-			return err
+			return false, err
 		}
 		out.Sub = sub
-		return claim(tx, userID, "trial_buy", key, now)
+		return true, tx.DeletePendingBuy(userID)
 	})
 	return c.replayed(ctx, userID, out, err)
 }

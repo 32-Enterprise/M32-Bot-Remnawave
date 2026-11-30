@@ -140,10 +140,7 @@ func (c *Core) CreatePaymentFrom(ctx context.Context, userID int64, gateway stri
 // createPayment создаёт платёж и счёт в кассе. С offer касса просит сохранить способ оплаты, а согласие
 // на автоплатёж запоминается рядом с платежом: оно вступит в силу, только когда оплата пройдёт.
 func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, amount int64, source string, offer *ConsentOffer) (Payment, Invoice, error) {
-	if err := c.serving(ctx, userID); err != nil {
-		return Payment{}, Invoice{}, err
-	}
-	if err := c.legalOK(ctx, userID); err != nil {
+	if err := c.asUser(ctx, userID, userAct{legal: true}, "", nil); err != nil {
 		return Payment{}, Invoice{}, err
 	}
 	g, ok := c.gateway(gateway)

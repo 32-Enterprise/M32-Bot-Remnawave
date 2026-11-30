@@ -6,18 +6,32 @@ import "context"
 func (c *Core) Serving(ctx context.Context, userID int64) error { return c.serving(ctx, userID) }
 
 // serving пускает абонента к сценарию. Во время техработ (maintenance.on) отказывает всем, кроме админов:
-// они проверяют бота, пока абоненты ждут. Проверка стоит только на входах абонента, поэтому зачисление оплат,
-// списание Stars-подписки, автопродление и синхронизация с панелью работают и во время техработ.
+// они проверяют бота, пока абоненты ждут. Его зовёт только Serving: действия абонента проверяют то же в asUser,
+// поэтому зачисление оплат, списание Stars-подписки, автопродление и синхронизация с панелью работают и во время
+// техработ.
 func (c *Core) serving(ctx context.Context, userID int64) error {
 	if !c.cfg.Bool("maintenance.on") {
 		return nil
 	}
-	u, err := c.store.User(ctx, userID)
-	if err != nil {
-		return err
-	}
-	if c.isStaff(ctx, u.TgID) {
+	return c.store.Tx(ctx, func(tx Tx) error {
+		u, err := tx.User(userID)
+		if err != nil {
+			return err
+		}
+		return c.maintenanceFor(tx, u)
+	})
+}
+
+// maintenanceFor это правило техработ для абонента u: работы идут, а он не админ, ErrMaintenance. Сбой базы при
+// чтении прав не отказ «админ», а «не админ»: абонента это не пустит, а админ повторит.
+func (c *Core) maintenanceFor(tx Tx, u User) error {
+	if !c.cfg.Bool("maintenance.on") {
 		return nil
+	}
+	if u.TgID != 0 { // у абонента без Telegram админских прав быть не может
+		if _, err := c.admin(tx, u.TgID); err == nil {
+			return nil
+		}
 	}
 	return ErrMaintenance
 }

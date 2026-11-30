@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sync/atomic"
+	"time"
 )
 
 // Credit и Debit открывают credit и debit для внешних тестов ядра (пакет core_test).
@@ -61,23 +62,17 @@ func testKey() string { return fmt.Sprintf("test-key-%012d", testKeys.Add(1)) }
 // Buy покупает тариф с баланса как BuyOrRemember, но без цены с экрана и без корзины: денег не хватило,
 // ошибка NeedMoney. Ключ повтора у каждого вызова новый. Рабочий код покупает только через BuyOrRemember.
 func (c *Core) Buy(ctx context.Context, userID, tariffID int64, days int) (Subscription, error) {
-	if err := c.serving(ctx, userID); err != nil {
-		return Subscription{}, err
-	}
-	if err := c.legalOK(ctx, userID); err != nil {
-		return Subscription{}, err
-	}
 	var out Subscription
-	err := c.tx(ctx, func(tx Tx) error {
+	key := testKey()
+	err := c.asUser(ctx, userID, userAct{kind: "buy", legal: true, active: true}, key, func(tx Tx, _ User, now time.Time) (bool, error) {
 		var err error
-		now := c.clock.Now()
-		if out, err = c.buyTx(tx, userID, tariffID, days, requestKey("buy", testKey()), now); err != nil {
-			return err
+		if out, err = c.buyTx(tx, userID, tariffID, days, requestKey("buy", key), now); err != nil {
+			return false, err
 		}
 		if err := buyReceipt(tx, userID, days, out, now); err != nil {
-			return err
+			return false, err
 		}
-		return tx.DeletePendingBuy(userID)
+		return true, tx.DeletePendingBuy(userID)
 	})
 	return out, err
 }

@@ -10,10 +10,7 @@ import (
 // Всем вместе не больше trial.max_per_hour за час: пачка новых аккаунтов Telegram не разберёт серверы,
 // а владелец узнает о потоке тревогой.
 func (c *Core) Trial(ctx context.Context, userID int64) (Subscription, error) {
-	if err := c.serving(ctx, userID); err != nil {
-		return Subscription{}, err
-	}
-	if err := c.legalOK(ctx, userID); err != nil {
+	if err := c.asUser(ctx, userID, userAct{legal: true}, "", nil); err != nil {
 		return Subscription{}, err
 	}
 	if !c.FreeTrialOn() {

@@ -31,11 +31,14 @@ func (s *lastErrStore) TaskFailed(ctx context.Context, id int64, attempts int, n
 }
 
 // leakyNotifier не доставляет сообщения админам: его ошибка несёт секрет в тексте.
-type leakyNotifier struct{ *coretest.Notifier }
-
-func (leakyNotifier) Admin(context.Context, core.AdminTask) error {
-	return errors.New("Telegram отказал: токен " + leakSecret + " не подошёл")
+type leakyNotifier struct {
+	*coretest.Notifier
+	err error
 }
+
+func (n leakyNotifier) Admin(context.Context, core.AdminTask) error { return n.err }
+
+var errLeak = errors.New("Telegram отказал: токен " + leakSecret + " не подошёл" + strings.Repeat(".", 400))
 
 // Ошибка задачи очереди ложится в базу без секрета: без фильтра секретов только кодом, с фильтром очищенной.
 func TestTaskErrorKeepsSecretOut(t *testing.T) {
@@ -47,7 +50,7 @@ func TestTaskErrorKeepsSecretOut(t *testing.T) {
 			e := newEnv(t)
 			st := &lastErrStore{Store: e.st}
 			c := core.New(core.Deps{Store: st, Clock: e.clock, Config: e.cfg, Panel: e.panel,
-				Notifier: leakyNotifier{e.notes}, OwnerID: owner, Secrets: filter})
+				Notifier: leakyNotifier{e.notes, errLeak}, OwnerID: owner, Secrets: filter})
 			if err := c.ReportError(ctx, "admin.error", nil); err != nil {
 				t.Fatal(err)
 			}
@@ -64,11 +67,25 @@ func TestTaskErrorKeepsSecretOut(t *testing.T) {
 				if filter == nil && got != core.ErrInternal.Code {
 					t.Fatalf("без фильтра в базе не код, а %q", got)
 				}
-				if filter != nil && !strings.Contains(got, "Telegram отказал") {
-					t.Fatalf("с фильтром пропала подсказка админу: %q", got)
+				if filter != nil && (!strings.Contains(got, "Telegram отказал") || len(got) > 300) {
+					t.Fatalf("с фильтром подсказка админу не та: %q", got)
 				}
 			}
 		})
+	}
+	// Ошибка ядра без фильтра пишется своим кодом.
+	e := newEnv(t)
+	st := &lastErrStore{Store: e.st}
+	c := core.New(core.Deps{Store: st, Clock: e.clock, Config: e.cfg, Panel: e.panel,
+		Notifier: leakyNotifier{e.notes, core.ErrForbidden}, OwnerID: owner})
+	if err := c.ReportError(ctx, "admin.error", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ProcessDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.got) == 0 || st.got[0] != core.ErrForbidden.Code {
+		t.Fatalf("ошибка ядра в базе: %q", st.got)
 	}
 }
 
@@ -97,5 +114,9 @@ func TestDetailHasNoValue(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), leakSecret) {
 		t.Fatalf("подставленный текст в ответе: %v", err)
+	}
+	err = setText(ctx, e.c, owner, "trial.done", "ru", "Пробный закончился")
+	if !errors.Is(err, core.ErrBadText) || !errors.As(err, &d) || !strings.Contains(d.Detail(), "{days}") {
+		t.Fatalf("текст без обязательной подстановки: %v", err)
 	}
 }

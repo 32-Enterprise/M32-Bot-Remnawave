@@ -61,10 +61,7 @@ func planGift(tx Tx, userID int64, g Gift, now time.Time) (buyPlan, error) {
 // дни добавляются как при покупке этого тарифа на этот срок без списания, пригласившему покупателя начисляется
 // бонус, покупатель получает сообщение. Второй раз и чужие попытки отказ, дни не добавляются.
 func (c *Core) ClaimGift(ctx context.Context, userID int64, code string) (GiftClaim, error) {
-	if err := c.serving(ctx, userID); err != nil {
-		return GiftClaim{}, err
-	}
-	if err := c.legalOK(ctx, userID); err != nil {
+	if err := c.asUser(ctx, userID, userAct{legal: true}, "", nil); err != nil {
 		return GiftClaim{}, err
 	}
 	code = strings.ToLower(strings.TrimSpace(code))
