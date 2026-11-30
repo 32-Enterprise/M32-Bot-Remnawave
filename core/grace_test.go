@@ -510,7 +510,7 @@ func TestGraceNotAfterRefundCut(t *testing.T) {
 	ctx := context.Background()
 	e := newStarsEnv(t)
 	graceOn(t, e.env)
-	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-1", 100); err != nil {
+	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-1", 100, false); err != nil {
 		t.Fatal(err)
 	}
 	var paid core.Payment

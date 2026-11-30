@@ -61,6 +61,9 @@ func (c *Core) setBan(ctx context.Context, actorTg, userID int64, on bool, comme
 			if consentID, err = revokeConsentTx(tx, userID, now); err != nil {
 				return "", nil, err
 			}
+			if _, err := cancelStarSubsTx(tx, userID, 0, now); err != nil { // и автоподписку Stars в Telegram
+				return "", nil, err
+			}
 		}
 		if sub, err := tx.SubByUser(userID); err == nil {
 			if err := enqueueSync(tx, sub.ID, now); err != nil {

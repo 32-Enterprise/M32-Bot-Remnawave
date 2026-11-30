@@ -70,6 +70,8 @@ func (c *Core) runTask(ctx context.Context, t Task) error {
 		return c.notifier.User(ctx, n)
 	case KindMail:
 		return c.runMail(ctx, t.Payload)
+	case KindStarsCancel:
+		return c.runStarCancel(ctx, t.Payload)
 	case KindNotifyConfirm:
 		var n ConfirmTask
 		if err := json.Unmarshal(t.Payload, &n); err != nil {

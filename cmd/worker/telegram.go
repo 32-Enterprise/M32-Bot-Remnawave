@@ -171,6 +171,13 @@ func (n *notifier) Admin(ctx context.Context, x core.AdminTask) error     { retu
 func (n *notifier) Confirm(ctx context.Context, x core.ConfirmTask) error { return n.b.Confirm(ctx, x) }
 func (n *notifier) Owner(ctx context.Context, x core.AdminTask) error     { return n.b.Owner(ctx, x) }
 
+// starSubs отменяет автоподписку Stars в Telegram.
+type starSubs struct{ c *tg.Client }
+
+func (s starSubs) CancelStarSub(ctx context.Context, userTg int64, chargeID string) error {
+	return s.c.EditUserStarSubscription(ctx, userTg, chargeID, true)
+}
+
 // broadcaster отдаёт рассылки боту, который собирается после ядра.
 type broadcaster struct{ b *bot.Bot }
 

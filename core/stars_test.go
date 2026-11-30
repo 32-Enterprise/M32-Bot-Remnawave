@@ -40,14 +40,14 @@ func newStarsEnv(t *testing.T) *starsEnv {
 func TestRecurringCharge(t *testing.T) {
 	e := newStarsEnv(t)
 	ctx := context.Background()
-	sub, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-1", 100)
+	sub, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-1", 100, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !sub.ExpiresAt.Equal(t0.Add(30 * 24 * time.Hour)) {
 		t.Fatalf("первое списание: срок %v", sub.ExpiresAt)
 	}
-	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-1", 100); err != nil {
+	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-1", 100, false); err != nil {
 		t.Fatal(err)
 	}
 	again, _ := e.c.Sub(ctx, e.user.ID)
@@ -55,7 +55,7 @@ func TestRecurringCharge(t *testing.T) {
 		t.Fatalf("повтор того же списания продлил подписку: %v", again.ExpiresAt)
 	}
 	e.clock.Add(30 * 24 * time.Hour)
-	next, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-2", 100)
+	next, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-2", 100, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestRecurringCharge(t *testing.T) {
 func TestRecurringCanceledLivesToEnd(t *testing.T) {
 	e := newStarsEnv(t)
 	ctx := context.Background()
-	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-1", 100); err != nil {
+	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-1", 100, false); err != nil {
 		t.Fatal(err)
 	}
 	// Абонент отменил автоподписку в Telegram: следующего списания нет.
@@ -124,7 +124,7 @@ func TestRefundStars(t *testing.T) {
 func TestRefundCutsDaysWhenMoneySpent(t *testing.T) {
 	e := newStarsEnv(t)
 	ctx := context.Background()
-	sub, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-1", 100)
+	sub, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-1", 100, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,13 +175,13 @@ func TestRecurringKeepsMoneyWhenRenewFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Новый абонент, тариф скрыт: продлить нельзя, но звёзды Telegram уже списал.
-	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-x", 100); err == nil {
+	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-x", 100, false); err == nil {
 		t.Fatal("ждали ошибку продления")
 	}
 	if b := balance(t, e.st, e.user.ID); b != 15000 {
 		t.Fatalf("деньги за списанные звёзды пропали: баланс %d", b)
 	}
-	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-x", 100); !errors.Is(err, core.ErrTariffHidden) {
+	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-x", 100, false); !errors.Is(err, core.ErrTariffHidden) {
 		t.Fatalf("повтор при всё ещё скрытом тарифе: %v", err)
 	}
 	if b := balance(t, e.st, e.user.ID); b != 15000 {
@@ -201,7 +201,7 @@ func TestRecurringPaysByActualStars(t *testing.T) {
 	if _, err := e.c.SaveTariff(ctx, owner, e.tariff); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-old", 100); !errors.Is(err, core.ErrNotEnoughMoney) {
+	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-old", 100, false); !errors.Is(err, core.ErrNotEnoughMoney) {
 		t.Fatalf("по старой цене новая подписка не продлевается: %v", err)
 	}
 	if b := balance(t, e.st, e.user.ID); b != 15000 {
@@ -236,7 +236,7 @@ func TestRecurringRetryFinishesRenewal(t *testing.T) {
 	if _, err := e.c.SaveTariff(ctx, owner, hidden); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-y", 100); err == nil {
+	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-y", 100, false); err == nil {
 		t.Fatal("ждали сбой продления")
 	}
 	hidden.Active = true
@@ -244,7 +244,7 @@ func TestRecurringRetryFinishesRenewal(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-y", 100); err != nil {
+		if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-y", 100, false); err != nil {
 			t.Fatal(err)
 		}
 	}

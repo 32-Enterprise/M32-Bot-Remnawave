@@ -1,0 +1,135 @@
+package core_test
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/32-Enterprise/worker/core"
+)
+
+// fakeStarSubs запоминает отмены автоподписки Stars в Telegram.
+type fakeStarSubs struct {
+	mu       sync.Mutex
+	canceled []string // «tg:номер списания»
+}
+
+func (f *fakeStarSubs) CancelStarSub(_ context.Context, userTg int64, chargeID string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.canceled = append(f.canceled, strconv.FormatInt(userTg, 10)+":"+chargeID)
+	return nil
+}
+
+// newStarSubsEnv это касса Stars с отменой автоподписки и абонент, оформивший её на «Месяц» (первое списание sub-1,
+// второе sub-2: отменяется подписка по номеру первого).
+func newStarSubsEnv(t *testing.T) (*starsEnv, *fakeStarSubs) {
+	t.Helper()
+	e := newStarsEnv(t)
+	f := &fakeStarSubs{}
+	e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner,
+		Gateways: []core.Gateway{e.gw}, StarSubs: f})
+	ctx := context.Background()
+	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "sub-1", 100, true); err != nil {
+		t.Fatal(err)
+	}
+	e.clock.Add(30 * 24 * time.Hour)
+	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "sub-2", 100, false); err != nil {
+		t.Fatal(err)
+	}
+	return e, f
+}
+
+func (f *fakeStarSubs) list() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.canceled...)
+}
+
+func TestStarSubCanceled(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name string
+		do   func(t *testing.T, e *starsEnv)
+	}{
+		{"бан", func(t *testing.T, e *starsEnv) {
+			if err := e.c.Ban(ctx, owner, e.user.ID, ""); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"абонент отключил автоплатёж", func(t *testing.T, e *starsEnv) {
+			if err := e.c.DisableRecurring(ctx, e.user.ID); err != nil {
+				t.Fatal(err)
+			}
+			if err := e.c.DisableRecurring(ctx, e.user.ID); !errors.Is(err, core.ErrNoConsent) {
+				t.Fatalf("второе отключение: %v", err)
+			}
+		}},
+		{"админ отключил автоплатёж", func(t *testing.T, e *starsEnv) {
+			if err := e.c.AdminDisableRecurring(ctx, owner, e.user.ID); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"абонент перешёл на другой тариф", func(t *testing.T, e *starsEnv) {
+			year := e.env.tariff(t, "Год", core.Period{Days: 365, Price: 100000})
+			e.topup(t, 100000)
+			if _, err := e.c.Buy(ctx, e.user.ID, year.ID, 365); err != nil {
+				t.Fatal(err)
+			}
+			e.clock.Add(30*24*time.Hour + time.Minute)
+			if _, err := e.c.ExpireDue(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "sub-3", 100, false); !errors.Is(err, core.ErrOtherTariff) {
+				t.Fatalf("списание за старый тариф: %v", err)
+			}
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e, f := newStarSubsEnv(t)
+			tc.do(t, e)
+			for range 2 {
+				if _, err := e.c.ProcessDue(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want := strconv.FormatInt(e.user.TgID, 10) + ":sub-1"
+			if got := f.list(); len(got) != 1 || got[0] != want {
+				t.Fatalf("отмена в Telegram: %v, ждали [%s]", got, want)
+			}
+			// Отменённую второй раз не отменяем.
+			_ = e.c.Ban(ctx, owner, e.user.ID, "")
+			if _, err := e.c.ProcessDue(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if got := f.list(); len(got) != 1 {
+				t.Fatalf("отмена ушла повторно: %v", got)
+			}
+		})
+	}
+}
+
+// Без автоподписки и согласия отключать нечего, Telegram не зовётся.
+func TestNoStarSubNothingToCancel(t *testing.T) {
+	e := newStarsEnv(t)
+	f := &fakeStarSubs{}
+	e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner,
+		Gateways: []core.Gateway{e.gw}, StarSubs: f})
+	ctx := context.Background()
+	if err := e.c.DisableRecurring(ctx, e.user.ID); !errors.Is(err, core.ErrNoConsent) {
+		t.Fatalf("отключение без автоплатежа: %v", err)
+	}
+	if err := e.c.Ban(ctx, owner, e.user.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.ProcessDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.list(); len(got) != 0 {
+		t.Fatalf("отмена без автоподписки: %v", got)
+	}
+}

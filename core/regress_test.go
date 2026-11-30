@@ -81,7 +81,7 @@ func TestStarsChargeKeepsSwitchedTariff(t *testing.T) {
 	e := newStarsEnv(t)
 	ctx := context.Background()
 	year := e.env.tariff(t, "Год", core.Period{Days: 365, Price: 100000})
-	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-1", 100); err != nil {
+	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-1", 100, false); err != nil {
 		t.Fatal(err)
 	}
 	e.topup(t, 100000)
@@ -96,7 +96,7 @@ func TestStarsChargeKeepsSwitchedTariff(t *testing.T) {
 		t.Fatalf("год не включился: %+v", s)
 	}
 	before := e.balance(t)
-	_, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-2", 100)
+	_, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-2", 100, false)
 	if !errors.Is(err, core.ErrOtherTariff) {
 		t.Fatalf("списание Stars за старый тариф: %v", err)
 	}

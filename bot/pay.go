@@ -59,7 +59,7 @@ func (b *Bot) onPayment(ctx context.Context, m *tg.Message) error {
 		return core.ErrInvalid
 	}
 	if kind == "s" {
-		_, err := b.core.ChargeRecurring(ctx, u.ID, id, sp.TelegramPaymentChargeID, sp.TotalAmount)
+		_, err := b.core.ChargeRecurring(ctx, u.ID, id, sp.TelegramPaymentChargeID, sp.TotalAmount, sp.IsFirstRecurring)
 		return err
 	}
 	return b.core.CreditOwn(ctx, u.ID, "stars", core.GatewayEvent{PaymentID: id, ExternalID: sp.TelegramPaymentChargeID,

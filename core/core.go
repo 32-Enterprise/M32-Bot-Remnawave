@@ -72,6 +72,7 @@ type Tx interface {
 	EmailTx
 	LinkTx
 	RecurringTx
+	StarSubTx
 	User(id int64) (User, error)
 	UserByTg(tgID int64) (User, error)
 	// UserByEmail находит абонента по почте (нижний регистр). Нет такого: ErrNotFound.
@@ -227,7 +228,9 @@ type Deps struct {
 	Secrets SecretFilter
 	// Methods шифрует способы оплаты автоплатежа. nil: автоплатёж выключен.
 	Methods MethodSealer
-	Log     *slog.Logger
+	// StarSubs отменяет автоподписки Stars в Telegram. nil: задачи отмены ждут, пока его подключат.
+	StarSubs StarSubCanceler
+	Log      *slog.Logger
 }
 
 // SecretFilter это фильтр секретов: запомнить секрет и вычистить известные секреты из строки.
@@ -261,6 +264,7 @@ type Core struct {
 	secrets  pending
 	filter   SecretFilter
 	methods  MethodSealer
+	starSubs StarSubCanceler
 	actions  map[string]action
 }
 
@@ -283,7 +287,7 @@ func New(d Deps) *Core {
 		mailer: d.Mailer, store: d.Store, clock: d.Clock, cfg: d.Config, panel: d.Panel,
 		notifier: d.Notifier, gateways: d.Gateways, telegram: d.Telegram, channels: d.Channels, owner: d.OwnerID, log: d.Log,
 		kick: make(chan struct{}, 1), actions: map[string]action{}, filter: d.Secrets, methods: d.Methods,
-		sender: d.Sender, texts: d.Texts,
+		sender: d.Sender, texts: d.Texts, starSubs: d.StarSubs,
 	}
 	c.giftKey = d.GiftKey
 	if len(c.giftKey) == 0 {

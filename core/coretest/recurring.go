@@ -14,10 +14,12 @@ type recState struct {
 	consents map[int64]core.Consent
 	offers   map[int64]core.ConsentOffer
 	attempts map[int64]core.ChargeAttempt
+	stars    map[[2]int64]core.StarSub // автоподписки Stars по (абонент, тариф)
 }
 
 func (r recState) clone() recState {
-	return recState{consents: maps.Clone(r.consents), offers: maps.Clone(r.offers), attempts: maps.Clone(r.attempts)}
+	return recState{consents: maps.Clone(r.consents), offers: maps.Clone(r.offers), attempts: maps.Clone(r.attempts),
+		stars: maps.Clone(r.stars)}
 }
 
 func (s *Store) UserConsents(_ context.Context, userID int64) ([]core.Consent, error) {

@@ -116,6 +116,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 		GiftKey:   giftKey(env.SecretKey),
 		Secrets:   secrets,
 		Methods:   cfg,
+		StarSubs:  starSubs{c: t.client},
 		Log:       log,
 	})
 	t.source = func(id int64) string {

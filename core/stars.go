@@ -24,13 +24,18 @@ var ErrAlreadyRefunded = errors.New("оплата уже возвращена")
 // пропасть ни при какой ошибке продления. Потом продление на 30 дней с баланса. Если продлить нельзя
 // (тариф скрыт, абонент сменил тариф, денег по новой цене не хватает), деньги остаются на балансе,
 // абонент и админы получают уведомление. Номер списания от Telegram уникален, повтор ничего не делает.
-func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, chargeID string, stars int64) (Subscription, error) {
+// first: это первое списание новой подписки, его номер нужен, чтобы отменить подписку в Telegram. Абонент забанен
+// или перешёл на другой тариф: подписка отменяется в Telegram, следующих списаний без услуги не будет.
+func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, chargeID string, stars int64, first bool) (Subscription, error) {
 	amount := stars * c.cfg.Int("stars.rate")
 	if chargeID == "" || stars <= 0 || amount <= 0 {
 		return Subscription{}, ErrInvalid
 	}
 	err := c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
+		if err := noteStarSub(tx, userID, tariffID, chargeID, first, now); err != nil {
+			return err
+		}
 		p := Payment{UserID: userID, Gateway: "stars", Amount: amount, ExtAmount: stars, ExtCurrency: "XTR",
 			Recurring: true, Status: PayPending, CreatedAt: now}
 		var err error
@@ -87,15 +92,23 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 	}
 	if err != nil {
 		c.log.Warn("автоподписка: деньги зачислены, продлить не вышло", "user", userID, "tariff", tariffID, "err", err)
-		_ = c.tx(ctx, func(tx Tx) error {
+		stop := errors.Is(err, ErrOtherTariff) || errors.Is(err, ErrBanned)
+		if nerr := c.tx(ctx, func(tx Tx) error {
 			now := c.clock.Now()
+			if stop { // продлевать этой подпиской больше нечего: следующие списания ушли бы без услуги
+				if _, err := cancelStarSubsTx(tx, userID, tariffID, now); err != nil {
+					return err
+				}
+			}
 			if err := enqueueNotify(tx, NotifyTask{UserID: userID, Key: "notify.recurring_failed",
 				Vars: map[string]string{"amount": itoa(amount)}}, now); err != nil {
 				return err
 			}
 			return enqueueAdmin(tx, AdminTask{Topic: TopicErrors, Key: "admin.recurring_failed",
 				Vars: map[string]string{"user_id": itoa(userID), "tariff": itoa(tariffID)}}, now)
-		})
+		}); nerr != nil {
+			c.log.Error("автоподписка: уведомление и отмена не записаны", "user", userID, "err", nerr)
+		}
 		return Subscription{}, err
 	}
 	return sub, nil
