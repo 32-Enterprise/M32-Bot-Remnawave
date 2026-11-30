@@ -97,14 +97,14 @@ func (c *Core) buyTx(tx Tx, userID, tariffID int64, days int, now time.Time) (Su
 
 	var buyID int64
 	if b.cost > 0 {
-		buy, err := move(tx, now, LedgerEntry{UserID: userID, Amount: -b.cost, Reason: ReasonBuy, RefType: "tariff", Comment: t.Name})
+		buy, err := debit(tx, now, entry{UserID: userID, Amount: b.cost, Reason: ReasonBuy, Ref: RefTariff, Comment: t.Name})
 		if err != nil {
 			return Subscription{}, needMoney(tx, userID, b.cost, err)
 		}
 		buyID = buy.ID
 		// За ждущую смену бонус платится в день смены: до него её можно отменить с возвратом.
 		if !b.queue {
-			if err := c.referralBonus(tx, buyer, "ref_buy", buy.ID, b.cost, now); err != nil {
+			if err := c.referralBonus(tx, buyer, RefRefBuy, buy.ID, b.cost, now); err != nil {
 				return Subscription{}, err
 			}
 		}

@@ -1,0 +1,122 @@
+package core
+
+import (
+	"fmt"
+	"time"
+)
+
+// RefType это вид события, к которому привязано движение денег. Бывают только константы ниже: вид, которого нет
+// в moneyRules, credit и debit не пропускают.
+type RefType string
+
+const (
+	RefPayment    RefType = "payment"     // пополнение кассой, RefID платёж
+	RefRefund     RefType = "refund"      // возврат платежа кассой забирает деньги с баланса, RefID платёж
+	RefGift       RefType = "gift"        // покупка подарка, RefID подарок
+	RefGiftRefund RefType = "gift_refund" // цена подарка обратно покупателю, RefID подарок
+	RefRefWelcome RefType = "ref_welcome" // бонус приглашённому, RefID он сам
+	RefRefBuy     RefType = "ref_buy"     // процент пригласившему с покупки, RefID строка покупки
+	RefRefGift    RefType = "ref_gift"    // процент пригласившему с подарка, RefID подарок
+	RefTariff     RefType = "tariff"      // покупка срока тарифа
+	RefTrial      RefType = "trial"       // платный пробный период
+	RefDevice     RefType = "device"      // докупка устройства
+	RefTraffic    RefType = "traffic"     // докупка трафика
+	RefPromo      RefType = "promo"       // денежный промокод
+	RefPlanCancel RefType = "plan_cancel" // возврат за отменённую смену тарифа
+	RefAdmin      RefType = ""            // ручная правка админа: так она записана в истории с самого начала
+)
+
+// moneyRule говорит, с какой причиной и в какую сторону бывает движение этого вида.
+type moneyRule struct {
+	reason        Reason
+	credit, debit bool
+	byRef         bool // повтор держит RefID и уникальный индекс ledger_ref, без RefID запись не проходит
+}
+
+// moneyRules это все виды движений денег. Знак у каждого один, кроме правки админа: её направление выбирает админ.
+var moneyRules = map[RefType]moneyRule{
+	RefPayment:    {reason: ReasonTopup, credit: true, byRef: true},
+	RefRefund:     {reason: ReasonRefund, debit: true, byRef: true},
+	RefGift:       {reason: ReasonBuy, debit: true, byRef: true},
+	RefGiftRefund: {reason: ReasonRefund, credit: true, byRef: true},
+	RefRefWelcome: {reason: ReasonReferral, credit: true, byRef: true},
+	RefRefBuy:     {reason: ReasonReferral, credit: true, byRef: true},
+	RefRefGift:    {reason: ReasonReferral, credit: true, byRef: true},
+	RefTariff:     {reason: ReasonBuy, debit: true},
+	RefTrial:      {reason: ReasonBuy, debit: true},
+	RefDevice:     {reason: ReasonBuy, debit: true},
+	RefTraffic:    {reason: ReasonBuy, debit: true},
+	RefPromo:      {reason: ReasonPromo, credit: true},
+	RefPlanCancel: {reason: ReasonRefund, credit: true},
+	RefAdmin:      {reason: ReasonAdmin, credit: true, debit: true},
+}
+
+// entry это движение денег для credit и debit. Сумма всегда больше нуля: знак задаёт функция.
+type entry struct {
+	UserID  int64
+	Amount  int64
+	Reason  Reason
+	Ref     RefType
+	RefID   int64
+	AdminID int64
+	Comment string
+}
+
+// credit зачисляет деньги на баланс и пишет строку истории в той же транзакции.
+func credit(tx Tx, now time.Time, e entry) (LedgerEntry, error) {
+	return post(tx, now, e, false)
+}
+
+// debit списывает деньги с баланса и пишет строку истории в той же транзакции. Денег меньше суммы: ErrNotEnoughMoney.
+func debit(tx Tx, now time.Time, e entry) (LedgerEntry, error) {
+	return post(tx, now, e, true)
+}
+
+// post это единственное место, которое пишет историю денег и меняет баланс. Сначала сверяет запись с moneyRules:
+// неверная причина, знак или ключ это ошибка в коде ядра, а не в данных, поэтому ErrInternal.
+func post(tx Tx, now time.Time, e entry, out bool) (LedgerEntry, error) {
+	if e.Amount == 0 {
+		return LedgerEntry{}, ErrZeroAmount
+	}
+	if err := checkRule(e, out); err != nil {
+		return LedgerEntry{}, err
+	}
+	amount := e.Amount
+	if out {
+		amount = -amount
+	}
+	u, err := tx.User(e.UserID)
+	if err != nil {
+		return LedgerEntry{}, err
+	}
+	if u.Balance+amount < 0 {
+		return LedgerEntry{}, ErrNotEnoughMoney
+	}
+	l := LedgerEntry{UserID: e.UserID, Amount: amount, Reason: e.Reason, RefType: e.Ref, RefID: e.RefID,
+		AdminID: e.AdminID, Comment: e.Comment, CreatedAt: now}
+	if l.ID, err = tx.AddLedger(l); err != nil {
+		return LedgerEntry{}, err
+	}
+	return l, nil
+}
+
+func checkRule(e entry, out bool) error {
+	r, ok := moneyRules[e.Ref]
+	dir := "зачисление"
+	if out {
+		dir = "списание"
+	}
+	switch {
+	case !ok:
+		return fmt.Errorf("деньги: вида %q нет: %w", e.Ref, ErrInternal)
+	case e.Amount < 0:
+		return fmt.Errorf("деньги: %s %q с отрицательной суммой: %w", dir, e.Ref, ErrInternal)
+	case e.Reason != r.reason:
+		return fmt.Errorf("деньги: у вида %q причина %q, а не %q: %w", e.Ref, r.reason, e.Reason, ErrInternal)
+	case out && !r.debit, !out && !r.credit:
+		return fmt.Errorf("деньги: %s %q не бывает: %w", dir, e.Ref, ErrInternal)
+	case r.byRef && e.RefID == 0:
+		return fmt.Errorf("деньги: %q без номера события: %w", e.Ref, ErrInternal)
+	}
+	return nil
+}

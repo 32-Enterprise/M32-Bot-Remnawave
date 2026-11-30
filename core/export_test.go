@@ -2,8 +2,30 @@ package core
 
 import "context"
 
-// Move открывает move для внешних тестов ядра (пакет core_test).
-var Move = move
+// Credit и Debit открывают credit и debit для внешних тестов ядра (пакет core_test).
+var (
+	Credit = credit
+	Debit  = debit
+)
+
+// Entry это движение денег для Credit и Debit.
+type Entry = entry
+
+// MoneyRule это строка таблицы видов движений денег: причина и разрешённые стороны.
+type MoneyRule struct {
+	Reason        Reason
+	Credit, Debit bool
+	ByRef         bool
+}
+
+// MoneyRules открывает таблицу видов движений денег.
+func MoneyRules() map[RefType]MoneyRule {
+	out := map[RefType]MoneyRule{}
+	for k, r := range moneyRules {
+		out[k] = MoneyRule{Reason: r.reason, Credit: r.credit, Debit: r.debit, ByRef: r.byRef}
+	}
+	return out
+}
 
 // SyncSub открывает syncSub: тест зовёт синхронизацию повторно, как если бы ответ панели потерялся.
 func (c *Core) SyncSub(ctx context.Context, subID int64) error { return c.syncSub(ctx, subID) }

@@ -111,8 +111,8 @@ func (c *Core) BuyGift(ctx context.Context, userID, tariffID int64, days int, ke
 		if g.ID, err = tx.CreateGift(g); err != nil {
 			return err
 		}
-		if _, err := move(tx, now, LedgerEntry{UserID: userID, Amount: -p.Price, Reason: ReasonBuy,
-			RefType: "gift", RefID: g.ID, Comment: t.Name}); err != nil {
+		if _, err := debit(tx, now, entry{UserID: userID, Amount: p.Price, Reason: ReasonBuy,
+			Ref: RefGift, RefID: g.ID, Comment: t.Name}); err != nil {
 			return needMoney(tx, userID, p.Price, err)
 		}
 		out.Gift, out.Code = g, code
@@ -162,8 +162,8 @@ func (c *Core) RefundDueGifts(ctx context.Context) (int, error) {
 				continue
 			}
 			if g.Price > 0 {
-				if _, err := move(tx, now, LedgerEntry{UserID: g.BuyerID, Amount: g.Price, Reason: ReasonRefund,
-					RefType: "gift_refund", RefID: g.ID, Comment: "подарок не забрали"}); err != nil && !errors.Is(err, ErrDuplicate) {
+				if _, err := credit(tx, now, entry{UserID: g.BuyerID, Amount: g.Price, Reason: ReasonRefund,
+					Ref: RefGiftRefund, RefID: g.ID, Comment: "подарок не забрали"}); err != nil && !errors.Is(err, ErrDuplicate) {
 					return err
 				}
 				if err := enqueueNotify(tx, NotifyTask{UserID: g.BuyerID, Key: "notify.gift_refunded",
@@ -297,8 +297,8 @@ func (c *Core) CancelGift(ctx context.Context, userID, giftID int64) (Gift, erro
 			return ErrGiftClaimed
 		}
 		g.RefundedAt = now
-		_, err = move(tx, now, LedgerEntry{UserID: userID, Amount: g.Price, Reason: ReasonRefund,
-			RefType: "gift_refund", RefID: g.ID, Comment: "подарок возвращён покупателем"})
+		_, err = credit(tx, now, entry{UserID: userID, Amount: g.Price, Reason: ReasonRefund,
+			Ref: RefGiftRefund, RefID: g.ID, Comment: "подарок возвращён покупателем"})
 		return err
 	})
 	return g, err

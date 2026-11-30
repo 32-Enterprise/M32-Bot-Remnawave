@@ -56,8 +56,8 @@ func TestGatewaysSameSortKeepOrder(t *testing.T) {
 // История отдаёт не больше запрошенного, а запрос больше сотни урезается до сотни.
 func TestHistoryLimit(t *testing.T) {
 	c, st, u := newCore(t)
-	for range 101 {
-		if err := moveTx(st, core.LedgerEntry{UserID: u.ID, Amount: 100, Reason: core.ReasonTopup}); err != nil {
+	for i := range int64(101) {
+		if err := moneyTx(st, core.Credit, topup(u.ID, 100, i+1)); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -165,9 +165,9 @@ type LedgerEntry struct {
 	UserID    int64
 	Amount    int64
 	Reason    Reason
-	RefType   string // откуда движение: payment, refund, promo и т.п.
-	RefID     int64  // 0, если ссылки нет; пара (RefType, RefID) двигает деньги один раз
-	AdminID   int64  // 0, если правка не от админа
+	RefType   RefType // откуда движение: payment, refund, promo и т.п.
+	RefID     int64   // 0, если ссылки нет; пара (RefType, RefID) двигает деньги один раз
+	AdminID   int64   // 0, если правка не от админа
 	Comment   string
 	CreatedAt time.Time
 }

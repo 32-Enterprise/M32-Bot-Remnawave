@@ -23,12 +23,17 @@ func newCore(t *testing.T) (*core.Core, coretest.Inspect, core.User) {
 	return c, st, u
 }
 
-// moveTx проводит одно движение денег в своей транзакции.
-func moveTx(st coretest.Inspect, e core.LedgerEntry) error {
+// moneyTx проводит одно движение денег (core.Credit или core.Debit) в своей транзакции.
+func moneyTx(st coretest.Inspect, move func(core.Tx, time.Time, core.Entry) (core.LedgerEntry, error), e core.Entry) error {
 	return st.Tx(context.Background(), func(tx core.Tx) error {
-		_, err := core.Move(tx, t0, e)
+		_, err := move(tx, t0, e)
 		return err
 	})
+}
+
+// topup это пополнение кассой платежом с номером id.
+func topup(userID, amount, id int64) core.Entry {
+	return core.Entry{UserID: userID, Amount: amount, Reason: core.ReasonTopup, Ref: core.RefPayment, RefID: id}
 }
 
 func balance(t *testing.T, st coretest.Inspect, id int64) int64 {
@@ -42,10 +47,10 @@ func balance(t *testing.T, st coretest.Inspect, id int64) int64 {
 
 func TestHistoryMatchesBalance(t *testing.T) {
 	c, st, u := newCore(t)
-	if err := moveTx(st, core.LedgerEntry{UserID: u.ID, Amount: 50000, Reason: core.ReasonTopup, RefType: "payment", RefID: 1}); err != nil {
+	if err := moneyTx(st, core.Credit, topup(u.ID, 50000, 1)); err != nil {
 		t.Fatal(err)
 	}
-	if err := moveTx(st, core.LedgerEntry{UserID: u.ID, Amount: -15000, Reason: core.ReasonBuy}); err != nil {
+	if err := moneyTx(st, core.Debit, core.Entry{UserID: u.ID, Amount: 15000, Reason: core.ReasonBuy, Ref: core.RefTariff}); err != nil {
 		t.Fatal(err)
 	}
 	hist, err := c.History(context.Background(), u.ID, 0)
@@ -62,10 +67,10 @@ func TestHistoryMatchesBalance(t *testing.T) {
 
 func TestNoNegativeBalance(t *testing.T) {
 	_, st, u := newCore(t)
-	if err := moveTx(st, core.LedgerEntry{UserID: u.ID, Amount: 1000, Reason: core.ReasonTopup}); err != nil {
+	if err := moneyTx(st, core.Credit, topup(u.ID, 1000, 1)); err != nil {
 		t.Fatal(err)
 	}
-	err := moveTx(st, core.LedgerEntry{UserID: u.ID, Amount: -1500, Reason: core.ReasonBuy})
+	err := moneyTx(st, core.Debit, core.Entry{UserID: u.ID, Amount: 1500, Reason: core.ReasonBuy, Ref: core.RefTariff})
 	if !errors.Is(err, core.ErrNotEnoughMoney) {
 		t.Fatalf("ждали ErrNotEnoughMoney, получили %v", err)
 	}
@@ -77,7 +82,7 @@ func TestNoNegativeBalance(t *testing.T) {
 func TestKopecksAddUp(t *testing.T) {
 	_, st, u := newCore(t)
 	for range 3 {
-		if err := moveTx(st, core.LedgerEntry{UserID: u.ID, Amount: 3333, Reason: core.ReasonPromo}); err != nil {
+		if err := moneyTx(st, core.Credit, core.Entry{UserID: u.ID, Amount: 3333, Reason: core.ReasonPromo, Ref: core.RefPromo}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -88,11 +93,11 @@ func TestKopecksAddUp(t *testing.T) {
 
 func TestSameEventMovesOnce(t *testing.T) {
 	_, st, u := newCore(t)
-	e := core.LedgerEntry{UserID: u.ID, Amount: 30000, Reason: core.ReasonTopup, RefType: "payment", RefID: 7}
-	if err := moveTx(st, e); err != nil {
+	e := topup(u.ID, 30000, 7)
+	if err := moneyTx(st, core.Credit, e); err != nil {
 		t.Fatal(err)
 	}
-	if err := moveTx(st, e); !errors.Is(err, core.ErrDuplicate) {
+	if err := moneyTx(st, core.Credit, e); !errors.Is(err, core.ErrDuplicate) {
 		t.Fatalf("ждали ErrDuplicate, получили %v", err)
 	}
 	if b := balance(t, st, u.ID); b != 30000 {
@@ -102,7 +107,7 @@ func TestSameEventMovesOnce(t *testing.T) {
 
 func TestZeroAmountRejected(t *testing.T) {
 	_, st, u := newCore(t)
-	if err := moveTx(st, core.LedgerEntry{UserID: u.ID, Reason: core.ReasonTopup}); !errors.Is(err, core.ErrZeroAmount) {
+	if err := moneyTx(st, core.Credit, topup(u.ID, 0, 1)); !errors.Is(err, core.ErrZeroAmount) {
 		t.Fatalf("ждали ErrZeroAmount, получили %v", err)
 	}
 }

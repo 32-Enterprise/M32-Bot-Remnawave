@@ -283,8 +283,8 @@ func (c *Core) creditTx(tx Tx, gateway string, ev GatewayEvent, now time.Time) (
 	if err != nil || !ok {
 		return Payment{}, p, err
 	}
-	if _, err := move(tx, now, LedgerEntry{UserID: p.UserID, Amount: p.Amount, Reason: ReasonTopup,
-		RefType: "payment", RefID: p.ID}); err != nil {
+	if _, err := credit(tx, now, entry{UserID: p.UserID, Amount: p.Amount, Reason: ReasonTopup,
+		Ref: RefPayment, RefID: p.ID}); err != nil {
 		return Payment{}, p, err
 	}
 	if err := c.welcomeBonus(tx, p.UserID, now); err != nil {

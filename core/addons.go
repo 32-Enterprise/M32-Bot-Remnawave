@@ -25,7 +25,7 @@ func (c *Core) buyTraffic(ctx context.Context, userID, gb int64, key string) (Su
 	if !ok {
 		return Subscription{}, false, ErrAddonOff
 	}
-	return c.addon(ctx, userID, "traffic", key, func(sub *Subscription, t Tariff, now time.Time) (int64, error) {
+	return c.addon(ctx, userID, RefTraffic, key, func(sub *Subscription, t Tariff, now time.Time) (int64, error) {
 		if t.TrafficBytes <= 0 {
 			return 0, ErrUnlimited
 		}
@@ -54,7 +54,7 @@ func (c *Core) buyDevice(ctx context.Context, userID int64, key string) (Subscri
 	if c.cfg.Int("addons.device_month") <= 0 {
 		return Subscription{}, false, ErrAddonOff
 	}
-	return c.addon(ctx, userID, "device", key, func(sub *Subscription, t Tariff, now time.Time) (int64, error) {
+	return c.addon(ctx, userID, RefDevice, key, func(sub *Subscription, t Tariff, now time.Time) (int64, error) {
 		if t.Devices <= 0 {
 			return 0, ErrUnlimited
 		}
@@ -68,12 +68,12 @@ func (c *Core) buyDevice(ctx context.Context, userID int64, key string) (Subscri
 }
 
 // addon это общая часть докупки: живая платная подписка, цена списывается, панель догоняет через очередь.
-func (c *Core) addon(ctx context.Context, userID int64, kind, key string,
+func (c *Core) addon(ctx context.Context, userID int64, kind RefType, key string,
 	apply func(sub *Subscription, t Tariff, now time.Time) (int64, error)) (Subscription, bool, error) {
 	var out Subscription
 	err := c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
-		if err := seen(tx, userID, kind, key); err != nil {
+		if err := seen(tx, userID, string(kind), key); err != nil {
 			return err
 		}
 		if _, err := activeUser(tx, userID); err != nil {
@@ -95,7 +95,7 @@ func (c *Core) addon(ctx context.Context, userID int64, kind, key string,
 			return err
 		}
 		if price > 0 {
-			if _, err := move(tx, now, LedgerEntry{UserID: userID, Amount: -price, Reason: ReasonBuy, RefType: kind, Comment: t.Name}); err != nil {
+			if _, err := debit(tx, now, entry{UserID: userID, Amount: price, Reason: ReasonBuy, Ref: kind, Comment: t.Name}); err != nil {
 				return needMoney(tx, userID, price, err)
 			}
 		}
@@ -107,7 +107,7 @@ func (c *Core) addon(ctx context.Context, userID int64, kind, key string,
 		if err := enqueueSync(tx, sub.ID, now); err != nil {
 			return err
 		}
-		return claim(tx, userID, kind, key, now)
+		return claim(tx, userID, string(kind), key, now)
 	})
 	if errors.Is(err, errReplayed) {
 		cur, serr := c.store.SubByUser(ctx, userID)

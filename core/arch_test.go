@@ -20,8 +20,11 @@ import (
 // Каждая проверка это функция над разобранными файлами: на настоящем коде она молчит, а таблица
 // TestArchGuardsCatch подкладывает ей нарушение и требует, чтобы она его нашла.
 
-// ledgerFunc это единственное место ядра, которое пишет строку истории денег и меняет баланс.
-const ledgerFile, ledgerFunc = "balance.go", "move"
+// ledgerFunc это единственное место ядра, которое пишет строку истории денег и меняет баланс. Зовут его только
+// credit и debit.
+const ledgerFile, ledgerFunc = "ledger.go", "post"
+
+var ledgerCallers = []string{"credit", "debit"}
 
 // panelWriters это функции исполнения очереди, которые меняют панель, и методы, которые им можно звать.
 var panelWriters = map[string][]string{
@@ -84,8 +87,11 @@ func TestArchGuardsCatch(t *testing.T) {
 		name, file, src string
 		check           func(map[string]*ast.File) []string
 	}{
-		{"AddLedger мимо move", "buy.go", `func (c *Core) f(tx Tx) { tx.AddLedger(LedgerEntry{}) }`, ledgerViolations},
+		{"AddLedger мимо post", "buy.go", `func (c *Core) f(tx Tx) { tx.AddLedger(LedgerEntry{}) }`, ledgerViolations},
 		{"AddLedger значением", "buy.go", `func f(tx Tx) { g := tx.AddLedger; _ = g }`, ledgerViolations},
+		{"post мимо credit и debit", "buy.go", `func f(tx Tx) { post(tx, now, entry{}, true) }`, ledgerViolations},
+		{"причина строкой", "buy.go", `func f(tx Tx) { debit(tx, now, entry{Reason: "buy", Ref: RefTariff}) }`, ledgerViolations},
+		{"вид строкой", "buy.go", `func f(tx Tx) { credit(tx, now, entry{Reason: ReasonPromo, Ref: "promo"}) }`, ledgerViolations},
 		{"баланс SQL", "users.go", "func f() { q(`UPDATE users SET balance = 0`) }", storeBalanceViolations},
 		{"панель из сценария", "buy.go", `func (c *Core) Buy() { c.panel.Sync(ctx, u) }`, panelViolations},
 		{"чужой метод исполнителя", "panel.go", `func (c *Core) syncSub() { c.panel.RevokeLink(ctx, r) }`, panelViolations},
@@ -192,16 +198,37 @@ func calleeName(call *ast.CallExpr) string {
 	return ""
 }
 
-// ledgerViolations: AddLedger зовёт только move. Поле Balance у User ядро может менять в памяти сколько угодно:
-// в базу баланс пишет только AddLedger (storeBalanceViolations), поэтому мимо истории он не изменится.
+// ledgerViolations: AddLedger зовёт только post, post только credit и debit, причина и вид в entry не строкой,
+// а константой (строку проверила бы только таблица moneyRules во время работы). Поле Balance у User ядро может
+// менять в памяти сколько угодно: в базу баланс пишет только AddLedger (storeBalanceViolations).
 func ledgerViolations(files map[string]*ast.File) []string {
 	var out []string
 	found := false
 	eachNode(files, func(file, fn string, n ast.Node) {
-		if s, ok := n.(*ast.SelectorExpr); ok && s.Sel.Name == "AddLedger" {
-			found = true
-			if file != ledgerFile || fn != ledgerFunc {
-				out = append(out, file+" "+fn+": AddLedger мимо "+ledgerFunc)
+		switch n := n.(type) {
+		case *ast.SelectorExpr:
+			if n.Sel.Name == "AddLedger" {
+				found = true
+				if file != ledgerFile || fn != ledgerFunc {
+					out = append(out, file+" "+fn+": AddLedger мимо "+ledgerFunc)
+				}
+			}
+		case *ast.CallExpr:
+			if id, ok := n.Fun.(*ast.Ident); ok && id.Name == ledgerFunc && !slices.Contains(ledgerCallers, fn) {
+				out = append(out, file+" "+fn+": "+ledgerFunc+" мимо credit и debit")
+			}
+		case *ast.CompositeLit:
+			if id, ok := n.Type.(*ast.Ident); ok && id.Name == "entry" {
+				for _, el := range n.Elts {
+					kv, ok := el.(*ast.KeyValueExpr)
+					if !ok {
+						continue
+					}
+					k, _ := kv.Key.(*ast.Ident)
+					if _, lit := kv.Value.(*ast.BasicLit); lit && k != nil && (k.Name == "Reason" || k.Name == "Ref") {
+						out = append(out, file+" "+fn+": "+k.Name+" строкой, а не константой")
+					}
+				}
 			}
 		}
 	})

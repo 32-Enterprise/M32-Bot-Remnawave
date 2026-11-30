@@ -112,7 +112,7 @@ func (c *Core) welcomeBonus(tx Tx, userID int64, now time.Time) error {
 	if ok, err := c.paidEnough(tx, userID); err != nil || !ok {
 		return err
 	}
-	_, err = move(tx, now, LedgerEntry{UserID: u.ID, Amount: bonus, Reason: ReasonReferral, RefType: "ref_welcome", RefID: u.ID})
+	_, err = credit(tx, now, entry{UserID: u.ID, Amount: bonus, Reason: ReasonReferral, Ref: RefRefWelcome, RefID: u.ID})
 	if errors.Is(err, ErrDuplicate) {
 		return nil
 	}
@@ -124,7 +124,7 @@ func (c *Core) welcomeBonus(tx Tx, userID int64, now time.Time) error {
 // Бонус идёт только за абонента, который заплатил настоящими деньгами не меньше порога (paidEnough), а процент
 // считается от той части цены, что оплачена настоящими деньгами (realPart): деньги админа, промокода и подарков
 // процента не дают.
-func (c *Core) referralBonus(tx Tx, buyer User, refType string, refID, price int64, now time.Time) error {
+func (c *Core) referralBonus(tx Tx, buyer User, refType RefType, refID, price int64, now time.Time) error {
 	if buyer.ReferrerID == 0 || buyer.ReferrerID == buyer.ID || price <= 0 {
 		return nil
 	}
@@ -149,8 +149,8 @@ func (c *Core) referralBonus(tx Tx, buyer User, refType string, refID, price int
 	if bonus <= 0 {
 		return nil
 	}
-	if _, err := move(tx, now, LedgerEntry{UserID: buyer.ReferrerID, Amount: bonus, Reason: ReasonReferral,
-		RefType: refType, RefID: refID}); err != nil {
+	if _, err := credit(tx, now, entry{UserID: buyer.ReferrerID, Amount: bonus, Reason: ReasonReferral,
+		Ref: refType, RefID: refID}); err != nil {
 		return err
 	}
 	return enqueueNotify(tx, NotifyTask{UserID: buyer.ReferrerID, Key: "notify.ref_bonus",

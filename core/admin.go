@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 	"time"
 )
@@ -47,6 +48,19 @@ func checkAdjustCap(tx Tx, userID, amount int64) error {
 	return nil
 }
 
+// adjustMoney проводит правку админа: плюс зачислением, минус списанием той же суммы.
+func adjustMoney(tx Tx, now time.Time, userID, adminID, amount int64, comment string) (LedgerEntry, error) {
+	e := entry{UserID: userID, Amount: amount, Reason: ReasonAdmin, Ref: RefAdmin, AdminID: adminID, Comment: comment}
+	if amount >= 0 {
+		return credit(tx, now, e)
+	}
+	if amount == math.MinInt64 {
+		return LedgerEntry{}, ErrNotEnoughMoney // модуль не помещается в int64, а такого баланса не бывает
+	}
+	e.Amount = -amount
+	return debit(tx, now, e)
+}
+
 func (c *Core) adminAdjust(ctx context.Context, adminID, userID, amount int64, comment, key string) (LedgerEntry, error) {
 	comment = strings.TrimSpace(comment)
 	if comment == "" {
@@ -61,8 +75,7 @@ func (c *Core) adminAdjust(ctx context.Context, adminID, userID, amount int64, c
 			return "", nil, err
 		}
 		var err error
-		out, err = move(tx, now, LedgerEntry{UserID: userID, Amount: amount, Reason: ReasonAdmin, AdminID: adminID, Comment: comment})
-		if err != nil {
+		if out, err = adjustMoney(tx, now, userID, adminID, amount, comment); err != nil {
 			return "", nil, err
 		}
 		if err := claim(tx, userID, "adjust", key, now); err != nil {

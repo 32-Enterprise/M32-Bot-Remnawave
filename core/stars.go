@@ -45,8 +45,8 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 		if ok, err := tx.MarkPaid(p.ID, chargeID, now); err != nil || !ok {
 			return err
 		}
-		if _, err := move(tx, now, LedgerEntry{UserID: userID, Amount: amount, Reason: ReasonTopup,
-			RefType: "payment", RefID: p.ID}); err != nil {
+		if _, err := credit(tx, now, entry{UserID: userID, Amount: amount, Reason: ReasonTopup,
+			Ref: RefPayment, RefID: p.ID}); err != nil {
 			return err
 		}
 		if err := c.welcomeBonus(tx, userID, now); err != nil {
@@ -180,8 +180,8 @@ func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 	}
 	take := min(u.Balance, p.Amount)
 	if take > 0 {
-		if _, err := move(tx, now, LedgerEntry{UserID: p.UserID, Amount: -take, Reason: ReasonRefund,
-			RefType: "refund", RefID: p.ID}); err != nil {
+		if _, err := debit(tx, now, entry{UserID: p.UserID, Amount: take, Reason: ReasonRefund,
+			Ref: RefRefund, RefID: p.ID}); err != nil {
 			return err
 		}
 	}

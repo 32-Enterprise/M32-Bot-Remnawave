@@ -41,8 +41,8 @@ func (c *Core) CancelPlan(ctx context.Context, userID int64) error {
 // Цена подарочной смены не деньги абонента, её не возвращают.
 func (c *Core) dropPlan(tx Tx, sub Subscription, now time.Time) error {
 	if sub.NextPrice > 0 && !sub.NextGift {
-		if _, err := move(tx, now, LedgerEntry{UserID: sub.UserID, Amount: sub.NextPrice, Reason: ReasonRefund,
-			RefType: "plan_cancel", Comment: "отмена смены тарифа"}); err != nil {
+		if _, err := credit(tx, now, entry{UserID: sub.UserID, Amount: sub.NextPrice, Reason: ReasonRefund,
+			Ref: RefPlanCancel, Comment: "отмена смены тарифа"}); err != nil {
 			return err
 		}
 	}
@@ -86,7 +86,7 @@ func (c *Core) startPlan(tx Tx, s Subscription, now time.Time) (switched bool, e
 	}
 	// Бонус за смену платится сейчас, когда отменить её уже нельзя. Бесплатная смена (buyID 0) бонуса не даёт.
 	if buyID != 0 {
-		if err := c.referralBonus(tx, buyer, "ref_buy", buyID, s.Price, now); err != nil {
+		if err := c.referralBonus(tx, buyer, RefRefBuy, buyID, s.Price, now); err != nil {
 			return false, err
 		}
 	}

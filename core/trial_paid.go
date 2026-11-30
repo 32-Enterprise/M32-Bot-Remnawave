@@ -111,11 +111,11 @@ func (c *Core) buyTrialTx(tx Tx, userID, afterTariffID int64, afterDays int, now
 	if _, ok := t.period(afterDays); !ok {
 		return Subscription{}, ErrNoPeriod
 	}
-	buy, err := move(tx, now, LedgerEntry{UserID: userID, Amount: -offer.Price, Reason: ReasonBuy, RefType: "trial", Comment: "trial"})
+	buy, err := debit(tx, now, entry{UserID: userID, Amount: offer.Price, Reason: ReasonBuy, Ref: RefTrial, Comment: "trial"})
 	if err != nil {
 		return Subscription{}, needMoney(tx, userID, offer.Price, err)
 	}
-	if err := c.referralBonus(tx, u, "ref_buy", buy.ID, offer.Price, now); err != nil {
+	if err := c.referralBonus(tx, u, RefRefBuy, buy.ID, offer.Price, now); err != nil {
 		return Subscription{}, err
 	}
 	sub := Subscription{UserID: userID, PeriodDays: offer.Days, Trial: true, Status: SubActive,

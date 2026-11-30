@@ -196,7 +196,7 @@ func (c *Core) promoAllowed(tx Tx, p Promo, u User, now time.Time) error {
 // grantPromo выдаёт то, что даёт код: деньги на баланс или дни к подписке.
 func (c *Core) grantPromo(tx Tx, p Promo, u User, now time.Time) error {
 	if p.Kind == PromoMoney {
-		_, err := move(tx, now, LedgerEntry{UserID: u.ID, Amount: p.Value, Reason: ReasonPromo, RefType: "promo", Comment: p.Code})
+		_, err := credit(tx, now, entry{UserID: u.ID, Amount: p.Value, Reason: ReasonPromo, Ref: RefPromo, Comment: p.Code})
 		return err
 	}
 	sub, err := tx.SubByUser(u.ID)

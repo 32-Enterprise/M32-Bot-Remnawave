@@ -157,7 +157,7 @@ func (c *Core) giftBonus(tx Tx, g Gift, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	return c.referralBonus(tx, buyer, "ref_gift", g.ID, g.Price, now)
+	return c.referralBonus(tx, buyer, RefRefGift, g.ID, g.Price, now)
 }
 
 // giftLinkRe находит код в ссылке подарка из сообщения: «…?start=g_<код>».

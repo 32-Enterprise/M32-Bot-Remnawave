@@ -36,7 +36,7 @@ func (c *Clock) Add(d time.Duration) {
 }
 
 type refKey struct {
-	typ string
+	typ core.RefType
 	id  int64
 }
 

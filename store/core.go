@@ -56,13 +56,13 @@ func ledgerRows(ctx context.Context, q querier, tail string, args ...any) ([]cor
 	var out []core.LedgerEntry
 	for rows.Next() {
 		var e core.LedgerEntry
-		var reason string
+		var reason, refType string
 		var refID, adminID sql.NullInt64
 		var created int64
-		if err := rows.Scan(&e.ID, &e.UserID, &e.Amount, &reason, &e.RefType, &refID, &adminID, &e.Comment, &created); err != nil {
+		if err := rows.Scan(&e.ID, &e.UserID, &e.Amount, &reason, &refType, &refID, &adminID, &e.Comment, &created); err != nil {
 			return nil, err
 		}
-		e.Reason = core.Reason(reason)
+		e.Reason, e.RefType = core.Reason(reason), core.RefType(refType)
 		e.RefID, e.AdminID = refID.Int64, adminID.Int64
 		e.CreatedAt = time.Unix(created, 0).UTC()
 		out = append(out, e)
@@ -152,7 +152,7 @@ func (t *coreTx) AddLedger(e core.LedgerEntry) (int64, error) {
 	res, err := t.q.ExecContext(t.ctx,
 		`INSERT INTO ledger (user_id, amount, reason, ref_type, ref_id, admin_id, comment, created_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		e.UserID, e.Amount, string(e.Reason), e.RefType, nullID(e.RefID), nullID(e.AdminID), e.Comment, e.CreatedAt.Unix())
+		e.UserID, e.Amount, string(e.Reason), string(e.RefType), nullID(e.RefID), nullID(e.AdminID), e.Comment, e.CreatedAt.Unix())
 	if err != nil {
 		return 0, mapErr(err)
 	}
