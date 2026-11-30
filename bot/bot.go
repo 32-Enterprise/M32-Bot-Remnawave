@@ -52,7 +52,7 @@ type Bot struct {
 	mu         sync.Mutex
 	noticed    map[int64]time.Time  // кому и когда показан текст о бане
 	pressed    map[string]time.Time // нажатые кнопки оплаты, чтобы второй клик не платил
-	afterLegal map[int64]string     // промокод из ссылки, начатый до согласия
+	afterLegal map[int64]startLink  // промокод или подарок из ссылки, открытой до согласия
 	joined     map[int64]time.Time  // группы, куда добавили бота, и когда: не привязали за 10 минут, выходим
 	support    *supportState
 }

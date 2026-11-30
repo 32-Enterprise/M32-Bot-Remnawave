@@ -39,8 +39,12 @@ func (b *Bot) onLegal(ctx context.Context, r *req, d Data) error {
 		return err
 	}
 	r.user.LegalVersion = d.Args[0]
-	if code := b.takeAfterLegal(r.from.ID); code != "" {
-		if err := b.applyPromo(ctx, r, code); err != nil {
+	link := b.takeAfterLegal(r.from.ID)
+	switch link.kind {
+	case "g":
+		return b.claimGift(ctx, r, link.code)
+	case "promo":
+		if err := b.applyPromo(ctx, r, link.code); err != nil {
 			if serr := b.showMenu(ctx, r); serr != nil {
 				return serr
 			}
@@ -51,24 +55,27 @@ func (b *Bot) onLegal(ctx context.Context, r *req, d Data) error {
 	return b.showMenu(ctx, r)
 }
 
-// maxAfterLegal это предел памяти для начатого до согласия: промокод из ссылки.
+// maxAfterLegal это предел памяти для начатого до согласия: промокод или подарок из ссылки.
 const maxAfterLegal = 1000
 
-// rememberAfterLegal запоминает промокод из ссылки, пока абонент не согласился.
-func (b *Bot) rememberAfterLegal(tgID int64, code string) {
+// startLink это ссылка /start, которая ждёт согласия: вид (promo или g) и код.
+type startLink struct{ kind, code string }
+
+// rememberAfterLegal запоминает промокод или подарок из ссылки, пока абонент не согласился.
+func (b *Bot) rememberAfterLegal(tgID int64, link startLink) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.afterLegal == nil || len(b.afterLegal) >= maxAfterLegal {
-		b.afterLegal = map[int64]string{}
+		b.afterLegal = map[int64]startLink{}
 	}
-	b.afterLegal[tgID] = code
+	b.afterLegal[tgID] = link
 }
 
-// takeAfterLegal отдаёт запомненный промокод и забывает его.
-func (b *Bot) takeAfterLegal(tgID int64) string {
+// takeAfterLegal отдаёт запомненную ссылку и забывает её.
+func (b *Bot) takeAfterLegal(tgID int64) startLink {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	code := b.afterLegal[tgID]
+	link := b.afterLegal[tgID]
 	delete(b.afterLegal, tgID)
-	return code
+	return link
 }

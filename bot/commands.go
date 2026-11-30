@@ -32,10 +32,10 @@ func (b *Bot) onCommand(ctx context.Context, r *req, cmd, arg string) error {
 func (b *Bot) onStart(ctx context.Context, r *req, arg string) error {
 	kind, val := startArg(arg)
 	// Первый вход и каждый вход, пока абонент не согласился с текущей версией условий. Ссылка с рефералом уже учтена
-	// при входе, ссылка с промокодом запоминается и применяется после согласия.
-	if (kind == "" || kind == "ref" || kind == "promo") && b.core.LegalNeeded(r.user) {
-		if kind == "promo" {
-			b.rememberAfterLegal(r.from.ID, val)
+	// при входе, ссылка с промокодом или подарком запоминается и срабатывает после согласия.
+	if (kind == "" || kind == "ref" || kind == "promo" || kind == "g") && b.core.LegalNeeded(r.user) {
+		if kind == "promo" || kind == "g" {
+			b.rememberAfterLegal(r.from.ID, startLink{kind: kind, code: val})
 		}
 		return b.showLegal(ctx, r)
 	}

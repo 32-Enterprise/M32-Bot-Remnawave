@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -180,5 +181,43 @@ func TestSubGiftPlanHasNoCancel(t *testing.T) {
 	got := render(e.api.take())
 	if !strings.Contains(got, "Это подарок: тариф Год включится") || strings.Contains(got, "→ pcan") {
 		t.Fatalf("экран подписки: %s", got)
+	}
+}
+
+// Новый абонент открывает ссылку подарка при включённой оферте: бот показывает согласие, код подарка
+// ждёт согласия и сразу после него подарок получен.
+func TestGiftLinkWaitsForLegal(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	e.step = 10 * time.Second
+	u := e.start(t)
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	e.topup(t, u.ID, 1000)
+	gift, err := e.c.BuyGift(ctx, u.ID, tr.ID, 30, "gift-key-0000000003")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.set(t, "legal.offer_url", "https://example.com/offer", "legal.version", "2026-12")
+	e.api.take()
+
+	e.text(t, friendTg, "/start g_"+gift.Code)
+	calls := e.api.take()
+	last := calls[len(calls)-1]
+	if !strings.Contains(last.text, "Оферта") || !strings.Contains(buttons(last), "tos:2026-12") {
+		t.Fatalf("последним должен остаться экран согласия: %s", render(calls))
+	}
+	friend, err := e.c.UserByTg(ctx, friendTg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.Sub(ctx, friend.ID); err == nil {
+		t.Fatal("подарок получен до согласия")
+	}
+	e.press(t, friendTg, last.msg, "tos:2026-12")
+	if got := render(e.api.take()); !strings.Contains(got, "Подарок получен") {
+		t.Fatalf("после согласия нет подарка: %s", got)
+	}
+	if sub, err := e.c.Sub(ctx, friend.ID); err != nil || sub.TariffID != tr.ID {
+		t.Fatalf("подарок после согласия не получен: %+v %v", sub, err)
 	}
 }
