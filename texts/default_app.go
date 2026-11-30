@@ -6,7 +6,7 @@ var appDefs = []Def{
 		Default: "🔐 <b>Вход на сайт</b>\nIP: {ip}\nУстройство: {device}\n\nНажмите код, только если сами видите его на своём экране в браузере прямо сейчас. Если ссылку или код вам прислал или продиктовал кто-то другой, нажмите «Это не я».",
 		En:      "🔐 <b>Website login</b>\nIP: {ip}\nDevice: {device}\n\nTap the code only if you can see it yourself on your own browser screen right now. If someone else sent you this link or told you the code, tap “Not me”."},
 	{Key: "bot.web_device_unknown", Default: "неизвестное устройство", En: "unknown device"},
-	{Key: "bot.web_login_locked", Default: "🚫 Вход отклонён. Было три неверных кода подряд, вход на сайт для вас закрыт на час. Если это были не вы, смените пароль Telegram и завершите чужие сеансы.", En: "🚫 Login rejected. Three wrong codes in a row: website login is blocked for you for an hour. If it wasn't you, check your Telegram sessions."},
+	{Key: "bot.web_login_locked", Default: "🚫 Вход отклонён. Было три неверных кода подряд, вход на сайт для вас закрыт на час. Если это были не вы, смените пароль Telegram и завершите чужие сеансы.", En: "🚫 Login rejected. Three wrong codes in a row: website login is blocked for you for an hour. If it wasn't you, change your Telegram password and sign out of devices you don't know."},
 	{Key: "bot.web_login_ok", Default: "✅ Вход подтверждён. Вернитесь на сайт.",
 		En: "✅ Login confirmed. Go back to the site."},
 	{Key: "bot.link", Params: []string{"email"},
@@ -55,7 +55,7 @@ var appDefs = []Def{
 	{Key: "app.trial_period_title", Default: "Срок после пробного", En: "Period after the trial"},
 	{Key: "app.trial_confirm", Params: []string{"days", "tariff"}, Default: "Пробный на {days} дн., затем «{tariff}»", En: "{days}-day trial, then “{tariff}”"},
 	{Key: "app.trial_after", Params: []string{"tariff", "days"},
-		Default: "После пробного включится «{tariff}» на {days} дн.: автоплатёжем, если вы его подключите при пополнении, иначе с баланса.",
+		Default: "После пробного включится «{tariff}» на {days} дн.: автоплатежом, если вы его подключите при пополнении, иначе с баланса.",
 		En:      "After the trial “{tariff}” starts for {days} days: by autopay if you turn it on when you top up, otherwise from your balance."},
 	{Key: "app.trial_pay", Params: []string{"price"}, Default: "Оплатить {price}", En: "Pay {price}"},
 
@@ -180,7 +180,7 @@ var appDefs = []Def{
 	{Key: "app.topup_bad_amount", Params: []string{"max"}, Default: "Введите целое число рублей, не больше {max}", En: "Enter a whole number of rubles, up to {max}"},
 	{Key: "app.topup_gateways", Params: []string{"amount"}, Default: "Как оплатить {amount}", En: "How to pay {amount}"},
 	{Key: "app.topup_no_gateways", Default: "Способов оплаты пока нет. Напишите в поддержку.", En: "No payment methods yet. Please contact support."},
-	{Key: "app.topup_limits", Params: []string{"min", "max"}, Default: "Сумма для этой кассы: от {min} до {max}", En: "Amount for this method: from {min} to {max}"},
+	{Key: "app.topup_limits", Params: []string{"min", "max"}, Default: "Сумма для этого способа оплаты: от {min} до {max}", En: "Amount for this method: from {min} to {max}"},
 	{Key: "app.topup_check", Default: "Я оплатил, проверить", En: "I've paid, check"},
 	{Key: "app.pay_title", Default: "Оплата", En: "Payment"},
 	{Key: "app.pay_waiting", Default: "Ждём оплату", En: "Waiting for payment"},
@@ -244,6 +244,6 @@ var appDefs = []Def{
 	{Key: "app.logout_all", Default: "Выйти на всех устройствах", En: "Sign out on all devices"},
 	{Key: "app.logout_all_confirm", Default: "Точно выйти везде?", En: "Sign out everywhere?"},
 
-	{Key: "app.reopen_title", Default: "Откройте кабинет заново", En: "Please reopen the cabinet"},
-	{Key: "app.reopen_hint", Default: "Эта страница открыта давно. Закройте её и откройте кабинет из чата с ботом ещё раз.", En: "This page was opened a while ago. Close it and open the cabinet from the bot chat again."},
+	{Key: "app.reopen_title", Default: "Откройте кабинет заново", En: "Please reopen the app"},
+	{Key: "app.reopen_hint", Default: "Эта страница открыта давно. Закройте её и откройте кабинет из чата с ботом ещё раз.", En: "This page was opened a while ago. Close it and open the app from the bot chat again."},
 }

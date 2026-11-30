@@ -57,7 +57,7 @@ var growthDefs = []Def{
 		Default: "🎁 Подарок получен! Тариф «{tariff}» на {days} дн. включится {date}, когда закончится текущий.",
 		En:      "🎁 Gift received! The “{tariff}” plan for {days} days starts on {date}, when the current one ends."},
 
-	{Key: "btn.gift_mine", Default: "📋 Мои подарки", En: "📋 My gifts"},
+	{Key: "btn.gift_mine", Default: "🎁 Мои подарки", En: "🎁 My gifts"},
 	{Key: "gift.mine", Default: "🎁 Подарки, которые ждут получателя. Ссылку можно показать заново, а деньги вернуть, пока подарок не забрали.",
 		En: "🎁 Gifts waiting for a recipient. You can show the link again or take the money back until it's claimed."},
 	{Key: "gift.mine_empty", Default: "🎁 Подарков, которые ждут получателя, нет.", En: "🎁 No gifts are waiting for a recipient."},

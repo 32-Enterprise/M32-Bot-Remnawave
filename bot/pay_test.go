@@ -195,7 +195,7 @@ func TestGatewayRetryAfterFailure(t *testing.T) {
 	e := payEnv(t)
 	e.set(t, "fake.max", "10000")
 	e.press(t, userTg, 5, "tpg:fake:30000")
-	if got := render(e.api.take()); !strings.Contains(got, "Этой кассой можно оплатить") {
+	if got := render(e.api.take()); !strings.Contains(got, "Этим способом можно оплатить") {
 		t.Fatalf("предел кассы: %s", got)
 	}
 	e.set(t, "fake.max", "0")
