@@ -47,6 +47,9 @@ func TestFaultUser(t *testing.T) {
 			return func() error { return e.c.MarkUnreachable(ctxBg, e.user.ID) }
 		}),
 		userCase("оферта", func(t *testing.T, e *env) func() error {
+			if err := e.cfg.Set("legal.offer_url", "https://example.com/offer"); err != nil {
+				t.Fatal(err)
+			}
 			return func() error { return e.c.AcceptLegal(ctxBg, e.user.ID, "1") }
 		}),
 		userCase("автопродление", func(t *testing.T, e *env) func() error {
