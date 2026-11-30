@@ -143,6 +143,8 @@ sudo worker version
 journalctl -u worker -f                  # журнал
 ```
 
+Переезд из бэкапа Bedolaga или remnashop (`worker import bot`) описан отдельно: [переезд из другого бота](migrate.md).
+
 ## Обновление
 
 `sudo worker update` (или `sudo worker update --version v1.2.3`): скачивает релиз, проверяет подпись встроенным ключом и
