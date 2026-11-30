@@ -76,9 +76,10 @@ type state struct {
 	mail      emailState
 	link      linkState
 	grow      growState
-	devNames  devNames // свои имена устройств
-	icon      *appIcon // своя иконка кабинета
-	rec       recState // автоплатёж
+	devNames  devNames        // свои имена устройств
+	icon      *appIcon        // своя иконка кабинета
+	rec       recState        // автоплатёж
+	refUsed   map[int64]int64 // настоящие деньги абонента, уже ушедшие в счёт процента рефералки
 }
 
 func (s *state) clone() *state {
@@ -111,6 +112,7 @@ func (s *state) clone() *state {
 		devNames:  cloneDevNames(s.devNames),
 		icon:      s.icon,
 		rec:       s.rec.clone(),
+		refUsed:   maps.Clone(s.refUsed),
 		nextID:    s.nextID,
 	}
 }
@@ -133,7 +135,7 @@ func NewStore() *Store {
 		subs: map[int64]core.Subscription{}, notices: map[string]bool{}, pays: map[int64]core.Payment{},
 		carts: map[int64]core.PendingBuy{}, promos: map[int64]core.Promo{}, limits: map[string]limitRow{},
 		promoUses: map[[2]int64]bool{}, admins: map[int64]core.Admin{}, confirms: map[int64]core.Confirm{},
-		sessions: map[string]sessionRow{}, kv: map[string]string{},
+		sessions: map[string]sessionRow{}, kv: map[string]string{}, refUsed: map[int64]int64{},
 	}}
 }
 

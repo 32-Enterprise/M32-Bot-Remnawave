@@ -132,3 +132,22 @@ func TestPaidSum(t *testing.T) {
 		return nil
 	})
 }
+
+// RefRealUsed копит учтённые в рефералке настоящие деньги абонента, без абонента ErrNotFound.
+func TestRefRealUsed(t *testing.T) {
+	_, s, uid, _ := payCore(t)
+	tx(t, s, func(tx core.Tx) error {
+		for _, n := range []int64{500, 1500} {
+			if err := tx.AddRefRealUsed(uid, n); err != nil {
+				return err
+			}
+		}
+		if used, err := tx.RefRealUsed(uid); err != nil || used != 2000 {
+			t.Errorf("учтено: %d %v", used, err)
+		}
+		if _, err := tx.RefRealUsed(uid + 100); !errors.Is(err, core.ErrNotFound) {
+			t.Errorf("чужой абонент: %v", err)
+		}
+		return nil
+	})
+}

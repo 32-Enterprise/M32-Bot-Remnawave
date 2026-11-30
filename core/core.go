@@ -127,6 +127,10 @@ type Tx interface {
 	PaymentByExt(gateway, externalID string) (Payment, error)
 	// PaidSum это сколько абонент заплатил настоящими деньгами: сумма оплаченных платежей, копейки.
 	PaidSum(userID int64) (int64, error)
+	// RefRealUsed это сколько настоящих денег абонента уже пошло в счёт процента рефералки, копейки.
+	RefRealUsed(userID int64) (int64, error)
+	// AddRefRealUsed прибавляет к RefRealUsed сумму покупки, оплаченную настоящими деньгами.
+	AddRefRealUsed(userID, amount int64) error
 	// SetPaymentExt запоминает номер и сумму платежа в кассе.
 	SetPaymentExt(id int64, externalID string, extAmount int64, extCurrency string) error
 	// MarkPaid переводит платёж в «оплачен» из «ожидает», «истёк» или «ошибка»: деньги могли прийти позже срока.

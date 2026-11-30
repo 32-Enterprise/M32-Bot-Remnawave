@@ -69,14 +69,33 @@ func userVars(u User) map[string]string {
 	return map[string]string{"user_id": itoa(u.ID), "tg_id": itoa(u.TgID), "username": u.Username}
 }
 
-// paidEnough говорит, что абонент заплатил настоящими деньгами не меньше ref.min_paid (и хоть что-то при нуле):
-// с этого момента за него идут реферальные бонусы. Копеечная оплата своего аккаунта их не открывает.
+// paidEnough говорит, что абонент заплатил настоящими деньгами не меньше порога: с этого момента за него идут
+// реферальные бонусы. Порог это ref.min_paid, но не меньше бонуса приглашённому и хоть что-то при нуле: иначе
+// своя копеечная оплата по своей ссылке приносила бы больше, чем стоила.
 func (c *Core) paidEnough(tx Tx, userID int64) (bool, error) {
 	sum, err := tx.PaidSum(userID)
 	if err != nil {
 		return false, err
 	}
-	return sum > 0 && sum >= c.cfg.Int("ref.min_paid"), nil
+	return sum > 0 && sum >= max(c.cfg.Int("ref.min_paid"), c.cfg.Int("ref.welcome_bonus")), nil
+}
+
+// realPart отдаёт, сколько из цены покупки оплачено настоящими деньгами, и списывает это из остатка: оплаты кассой
+// минус то, что уже пошло в счёт прошлых покупок. Деньги админа и промокода в остаток не входят.
+func realPart(tx Tx, userID, price int64) (int64, error) {
+	paid, err := tx.PaidSum(userID)
+	if err != nil {
+		return 0, err
+	}
+	used, err := tx.RefRealUsed(userID)
+	if err != nil {
+		return 0, err
+	}
+	part := min(price, max(paid-used, 0))
+	if part <= 0 {
+		return 0, nil
+	}
+	return part, tx.AddRefRealUsed(userID, part)
 }
 
 // welcomeBonus начисляет приглашённому бонус, когда его настоящие оплаты дошли до ref.min_paid, а не при входе:
@@ -102,11 +121,17 @@ func (c *Core) welcomeBonus(tx Tx, userID int64, now time.Time) error {
 
 // referralBonus начисляет пригласившему бонус за покупку приглашённого. За первую покупку действуют
 // ref.first_percent и ref.first_fixed, за следующие ref.each_percent. Бонус уникален для каждой покупки.
-// Бонус идёт только за абонента, который заплатил настоящими деньгами не меньше ref.min_paid: свои аккаунты
-// по своей ссылке, купившие на подарки, промокоды или после копеечной оплаты, ничего не приносят.
+// Бонус идёт только за абонента, который заплатил настоящими деньгами не меньше порога (paidEnough), а процент
+// считается от той части цены, что оплачена настоящими деньгами (realPart): деньги админа, промокода и подарков
+// процента не дают.
 func (c *Core) referralBonus(tx Tx, buyer User, refType string, refID, price int64, now time.Time) error {
 	if buyer.ReferrerID == 0 || buyer.ReferrerID == buyer.ID || price <= 0 {
 		return nil
+	}
+	// Настоящие деньги покупки учитываются и до порога: потом они не превратятся в процент с денег админа.
+	part, err := realPart(tx, buyer.ID, price)
+	if err != nil {
+		return err
 	}
 	if ok, err := c.paidEnough(tx, buyer.ID); err != nil || !ok {
 		return err
@@ -117,9 +142,9 @@ func (c *Core) referralBonus(tx Tx, buyer User, refType string, refID, price int
 	}
 	var bonus int64
 	if first {
-		bonus = c.cfg.Int("ref.first_fixed") + price*c.cfg.Int("ref.first_percent")/100
+		bonus = c.cfg.Int("ref.first_fixed") + part*c.cfg.Int("ref.first_percent")/100
 	} else {
-		bonus = price * c.cfg.Int("ref.each_percent") / 100
+		bonus = part * c.cfg.Int("ref.each_percent") / 100
 	}
 	if bonus <= 0 {
 		return nil

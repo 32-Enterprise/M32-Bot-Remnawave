@@ -89,12 +89,12 @@ func TestReferralWelcomeBonusAndStats(t *testing.T) {
 		friends = append(friends, f)
 	}
 	for _, f := range friends[:2] {
-		e.pay(t, f.ID, 1000)
-		if b := balance(t, e.st, f.ID); b != 1000+5000 {
-			t.Fatalf("после первой оплаты ждали 6000 с бонусом, получили %d", b)
+		e.pay(t, f.ID, 5000) // порог без ref.min_paid не меньше бонуса приглашённому
+		if b := balance(t, e.st, f.ID); b != 5000+5000 {
+			t.Fatalf("после первой оплаты ждали 10000 с бонусом, получили %d", b)
 		}
 		e.pay(t, f.ID, 1000)
-		if b := balance(t, e.st, f.ID); b != 2000+5000 {
+		if b := balance(t, e.st, f.ID); b != 6000+5000 {
 			t.Fatalf("бонус выдан второй раз: %d", b)
 		}
 		if _, err := e.c.Buy(ctx, f.ID, tr.ID, 30); err != nil {

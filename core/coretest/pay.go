@@ -52,6 +52,13 @@ func (t *tx) PaidSum(userID int64) (int64, error) {
 	return sum, nil
 }
 
+func (t *tx) RefRealUsed(userID int64) (int64, error) { return t.st.refUsed[userID], nil }
+
+func (t *tx) AddRefRealUsed(userID, amount int64) error {
+	t.st.refUsed[userID] += amount
+	return nil
+}
+
 func (t *tx) PaymentByExt(gateway, externalID string) (core.Payment, error) {
 	for _, p := range t.st.pays {
 		if p.Gateway == gateway && p.ExternalID == externalID && externalID != "" {

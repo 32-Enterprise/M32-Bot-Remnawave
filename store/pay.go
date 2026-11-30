@@ -75,6 +75,20 @@ func (t *coreTx) PaidSum(userID int64) (int64, error) {
 	return sum, err
 }
 
+func (t *coreTx) RefRealUsed(userID int64) (int64, error) {
+	var used int64
+	err := t.q.QueryRowContext(t.ctx, "SELECT ref_real_used FROM users WHERE id = ?", userID).Scan(&used)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, core.ErrNotFound
+	}
+	return used, err
+}
+
+func (t *coreTx) AddRefRealUsed(userID, amount int64) error {
+	_, err := t.q.ExecContext(t.ctx, "UPDATE users SET ref_real_used = ref_real_used + ? WHERE id = ?", amount, userID)
+	return err
+}
+
 func (t *coreTx) Payment(id int64) (core.Payment, error) {
 	p, err := scanPayment(t.q.QueryRowContext(t.ctx, "SELECT "+payCols+" FROM payments WHERE id = ?", id))
 	if errors.Is(err, sql.ErrNoRows) {
