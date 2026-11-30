@@ -8,7 +8,7 @@ import (
 	"github.com/32-Enterprise/worker/core/coretest"
 )
 
-// TestFaultLifecycle: сбой хранилища в истечении с мягким доступом и сменой тарифа, переносе из панели, рассылке
+// TestFaultLifecycle: сбой хранилища в истечении с мягким доступом и сменой тарифа, переносе из панели и из бота, рассылке
 // и смене пароля не оставляет полусостояния, следующий прогон доводит дело.
 func TestFaultLifecycle(t *testing.T) {
 	sweep(t, []sweepCase{
@@ -58,6 +58,16 @@ func TestFaultLifecycle(t *testing.T) {
 			e.listed("r2", "no_tg", 0, 1)
 			e.listed("r3", "ivan", e.user.TgID, 0)
 			return e.st, func() error { _, err := e.c.ImportPanel(ctxBg, core.AsActor(owner), true); return err }
+		}},
+		{name: "переезд из бота", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newEnv(t)
+			e.inPanel(1, 40, "ACTIVE")
+			b := core.MigBundle{Source: core.MigBedolaga,
+				Users:     []core.MigUser{{Ref: 1, TgID: 5001, Balance: 700, Banned: true}, {Ref: 2, TgID: e.user.TgID, ReferrerRef: 1, Balance: 300}},
+				Subs:      []core.MigSub{{Ref: 1, UserRef: 1, PanelUUID: botUUID(1), ExpireAt: t0.AddDate(0, 0, 40), Status: "active"}},
+				Promos:    []core.MigPromo{{Ref: 1, Code: "CASH500", Kind: core.PromoMoney, Value: 5000, MaxUses: 10, Active: true}},
+				PromoUses: []core.MigPromoUse{{Code: "CASH500", UserRef: 2}}}
+			return e.st, func() error { _, err := e.c.ImportBot(ctxBg, core.AsActor(owner), b, true); return err }
 		}},
 		{name: "рассылка", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newBcEnv(t)

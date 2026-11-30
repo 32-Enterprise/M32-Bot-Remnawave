@@ -192,6 +192,29 @@ var steps = []step{
 		}
 		return w.register()
 	}},
+	// Переезд из бота заводит знакомых сценарию абонентов по их Telegram ID: исходный id один и тот же, поэтому
+	// повторный переезд того же абонента выпадает часто и не должен второй раз зачислить баланс.
+	{"переезд из бота", 1, func(w *world) error {
+		var users []core.MigUser
+		for _, u := range w.users {
+			if w.pick.intn(2) == 0 {
+				users = append(users, core.MigUser{Ref: u.TgID, TgID: u.TgID, Lang: "en", Balance: int64(1+w.pick.intn(3)) * 1000,
+					Banned: w.pick.intn(4) == 0, TrialUsed: true})
+			}
+		}
+		if _, err := w.c.ImportBot(w.ctx, core.AsActor(owner), core.MigBundle{Source: core.MigBedolaga, Users: users}, true); err != nil {
+			return err
+		}
+		moved := map[string]int{}
+		for _, l := range w.st.AllLedger() {
+			if l.Reason == core.ReasonImport {
+				if moved[l.Key]++; moved[l.Key] > 1 || l.RefType != core.RefImport {
+					return violation("баланс из бота по ключу %s зачислен второй раз или не своим видом %q", l.Key, l.RefType)
+				}
+			}
+		}
+		return nil
+	}},
 	{"очередь", 2, func(w *world) error {
 		_, err := w.c.ProcessDue(w.ctx)
 		return err
