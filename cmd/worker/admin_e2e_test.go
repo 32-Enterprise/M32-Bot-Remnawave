@@ -173,7 +173,7 @@ func TestAdminEndToEnd(t *testing.T) {
 	}
 
 	// 3. +30 дней.
-	c.json("POST", fmt.Sprintf("/api/admin/users/%d/days", u.ID), `{"days":30}`, nil)
+	c.json("POST", fmt.Sprintf("/api/admin/users/%d/days", u.ID), `{"days":30,"key":"e2e-days-key-000001"}`, nil)
 	after, err := a.core.Sub(ctx, u.ID)
 	if err != nil {
 		t.Fatal(err)
