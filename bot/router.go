@@ -45,6 +45,9 @@ func (b *Bot) onCallback(ctx context.Context, q *tg.CallbackQuery) error {
 	}
 	r.msgID, r.press = q.Message.MessageID, q.Data
 	b.waits.clear(q.From.ID) // любая кнопка сбрасывает ожидание ввода
+	if r.maint && d.Act != "help" {
+		return b.showMaintenance(ctx, r)
+	}
 	act, known := b.acts[d.Act]
 	if perr != nil || !known {
 		if err := b.menuNotice(ctx, r, b.t(r, "bot.stale", nil)); err != nil {
@@ -59,6 +62,7 @@ func (b *Bot) onCallback(ctx context.Context, q *tg.CallbackQuery) error {
 }
 
 // onPrivate это сообщение абонента в личке: команда, ожидаемый ввод или текст в поддержку.
+// Во время техработ вопрос в поддержку, /help и /paysupport работают, ввод проверяет ядро.
 func (b *Bot) onPrivate(ctx context.Context, m *tg.Message) error {
 	if m.From == nil || m.From.IsBot {
 		return nil
@@ -72,6 +76,9 @@ func (b *Bot) onPrivate(ctx context.Context, m *tg.Message) error {
 	}
 	if cmd, arg, isCmd := command(m.Text); isCmd {
 		b.waits.clear(m.From.ID)
+		if r.maint && cmd != "help" && cmd != "paysupport" {
+			return b.showMaintenance(ctx, r)
+		}
 		err = b.onCommand(ctx, r, cmd, arg)
 	} else if w, waiting := b.waits.take(m.From.ID, b.now()); waiting {
 		err = b.onInput(ctx, r, w, strings.TrimSpace(m.Text))
@@ -84,7 +91,7 @@ func (b *Bot) onPrivate(ctx context.Context, m *tg.Message) error {
 	return nil
 }
 
-// enter пускает абонента: флуд, регистрация, бан, техработы. ok=false значит дальше не идём.
+// enter пускает абонента: флуд, регистрация, бан, техработы (r.maint). ok=false значит дальше не идём.
 // ref это код реферальной ссылки: он учитывается, только если абонент новый. camp это код ссылки кампании:
 // запуск засчитывается кампании, а новый абонент закрепляется за ней.
 func (b *Bot) enter(ctx context.Context, from tg.User, chatID int64, cbID, ref, camp string) (*req, bool, error) {
@@ -116,8 +123,7 @@ func (b *Bot) enter(ctx context.Context, from tg.User, chatID int64, cbID, ref, 
 		return r, false, b.banNotice(ctx, r)
 	}
 	if err := b.core.Serving(ctx, u.ID); errors.Is(err, core.ErrMaintenance) {
-		_ = b.answer(ctx, r, "")
-		return r, false, b.say(ctx, chatID, b.t(r, "bot.maintenance", nil))
+		r.maint = true // что пускать во время работ, решают onCallback и onPrivate
 	} else if err != nil {
 		return r, false, b.fail(ctx, r, err)
 	}
@@ -147,6 +153,19 @@ func (b *Bot) banNotice(ctx context.Context, r *req) error {
 	}
 	_, err := b.api.SendMessage(ctx, tg.SendParams{ChatID: r.chatID, Text: s.Text, ParseMode: "HTML", Markup: s.markup(), DisablePreview: true})
 	return err
+}
+
+// showMaintenance показывает текст о техработах. Нажатие правит то же сообщение, поэтому сколько ни нажимай,
+// сообщение одно. «Повторить» повторяет нажатие: когда работы закончатся, оно сработает.
+func (b *Bot) showMaintenance(ctx context.Context, r *req) error {
+	again := r.press
+	if again == "" {
+		again = "m"
+	}
+	if err := b.show(ctx, r, Screen{Text: b.t(r, "bot.maintenance", nil), Rows: [][]Button{{b.btn(r, "btn.retry", again)}}}); err != nil {
+		return err
+	}
+	return b.answer(ctx, r, "")
 }
 
 // answer отвечает на нажатие кнопки, если оно было. Без ответа Telegram крутит часики на кнопке.
