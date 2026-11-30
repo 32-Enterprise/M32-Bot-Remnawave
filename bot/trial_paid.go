@@ -2,8 +2,7 @@ package bot
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
+	"errors"
 	"strconv"
 
 	"github.com/32-Enterprise/worker/core"
@@ -95,10 +94,10 @@ func (b *Bot) onPaidTrialConfirm(ctx context.Context, r *req, d Data) error {
 		"price": money(offer.Price), "balance": money(u.Balance), "missing": money(max(offer.Price-u.Balance, 0))}
 	if u.Balance >= offer.Price {
 		return b.show(ctx, r, Screen{Text: b.t(r, "trial.paid_confirm", vars), Rows: [][]Button{
-			{{Text: b.t(r, "btn.trial_pay", vars), Data: data("ptk", id, days)}}, b.back(r, data("ptp", id))}})
+			{{Text: b.t(r, "btn.trial_pay", vars), Data: data("ptk", id, days, offer.Price)}}, b.back(r, data("ptp", id))}})
 	}
 	return b.show(ctx, r, Screen{Text: b.t(r, "trial.paid_need", vars), Rows: [][]Button{
-		{{Text: b.t(r, "btn.topup_missing", vars), Data: data("ptk", id, days)}}, b.back(r, data("ptp", id))}})
+		{{Text: b.t(r, "btn.topup_missing", vars), Data: data("ptk", id, days, offer.Price)}}, b.back(r, data("ptp", id))}})
 }
 
 // onPaidTrialBuy покупает пробный с баланса. Не хватает денег: ядро запоминает выбор, дальше пополнение на разницу.
@@ -107,14 +106,22 @@ func (b *Bot) onPaidTrialBuy(ctx context.Context, r *req, d Data) error {
 	if !ok {
 		return core.ErrInvalid
 	}
+	price, ok := d.Int(2)
+	if !ok {
+		return b.onPaidTrialConfirm(ctx, r, d) // кнопка до сверки цены: покажем подтверждение с текущей ценой
+	}
 	if !b.once(r, d) {
 		return b.answer(ctx, r, b.t(r, "bot.busy", nil))
 	}
-	raw := make([]byte, 16)
-	_, _ = rand.Read(raw) // rand.Read в Go не возвращает ошибку
-	out, err := b.core.BuyTrial(ctx, r.user.ID, id, int(days), hex.EncodeToString(raw))
+	out, err := b.core.BuyTrial(ctx, r.user.ID, id, int(days), price, pressID(r))
 	if err != nil {
 		b.forget(pressKey(r.from.ID, r.msgID, d))
+	}
+	if errors.Is(err, core.ErrPriceChanged) {
+		_ = b.fail(ctx, r, err)
+		return b.onPaidTrialConfirm(ctx, r, d)
+	}
+	if err != nil {
 		return err
 	}
 	if out.Short != nil {

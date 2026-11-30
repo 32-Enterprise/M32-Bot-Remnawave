@@ -25,7 +25,7 @@ func newTrialEnv(t *testing.T, mode string) *recEnv {
 
 func (e *recEnv) buyTrial(t *testing.T, key string) (core.BuyOutcome, error) {
 	t.Helper()
-	return e.c.BuyTrial(context.Background(), e.user.ID, e.plan.ID, 30, key)
+	return e.c.BuyTrial(context.Background(), e.user.ID, e.plan.ID, 30, trialPrice, key)
 }
 
 func TestPaidTrialBought(t *testing.T) {
@@ -93,7 +93,7 @@ func TestPaidTrialHiddenTariffKeepsMoney(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.topup(t, trialPrice)
-	if _, err := e.c.BuyTrial(context.Background(), e.user.ID, hidden.ID, 30, "k-hidden-0000001"); !errors.Is(err, core.ErrTariffHidden) {
+	if _, err := e.c.BuyTrial(context.Background(), e.user.ID, hidden.ID, 30, trialPrice, "k-hidden-0000001"); !errors.Is(err, core.ErrTariffHidden) {
 		t.Fatalf("скрытый тариф после пробного: %v", err)
 	}
 	if e.balance(t) != trialPrice {

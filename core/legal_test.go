@@ -51,7 +51,7 @@ func TestLegalBlocksPurchasesUntilAccepted(t *testing.T) {
 	if _, err := e.c.Buy(ctx, e.user.ID, tr.ID, 30); !errors.Is(err, core.ErrLegalRequired) {
 		t.Fatalf("покупка: %v", err)
 	}
-	if _, err := e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, "auto-0000000000000001"); !errors.Is(err, core.ErrLegalRequired) {
+	if _, err := e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, tr.Periods[0].Price, "auto-0000000000000001"); !errors.Is(err, core.ErrLegalRequired) {
 		t.Fatalf("покупка с ключом: %v", err)
 	}
 	if _, err := e.c.Trial(ctx, e.user.ID); !errors.Is(err, core.ErrLegalRequired) {

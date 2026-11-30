@@ -162,7 +162,7 @@ describe('Платный пробный', () => {
     const { root } = await mount(Trial, { tariff: '7', days: '30' }, { ...base(), trial_available: true, paid_trial: paid }, { tariffs: async () => tariffs, paidTrial })
     expect(root.textContent).toContain('Пробный 3 дн., затем Месяц')
     click(root, 'Оплатить 10 ₽')
-    await vi.waitFor(() => expect(paidTrial).toHaveBeenCalledWith(7, 30, expect.stringMatching(/^[A-Za-z0-9_-]{16,64}$/)))
+    await vi.waitFor(() => expect(paidTrial).toHaveBeenCalledWith(7, 30, 1000, expect.stringMatching(/^[A-Za-z0-9_-]{16,64}$/)))
     await vi.waitFor(() => expect(window.location.hash).toBe('#/connect'))
   })
 

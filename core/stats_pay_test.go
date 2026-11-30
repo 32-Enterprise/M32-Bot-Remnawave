@@ -142,7 +142,7 @@ func TestPayStatsFailedPurchases(t *testing.T) {
 	rich, _ := c.Register(ctx, 3001, "rich", "ru")
 	short := func(userID int64, key string) {
 		t.Helper()
-		out, err := c.BuyOrRemember(ctx, userID, tr.ID, 30, key)
+		out, err := c.BuyOrRemember(ctx, userID, tr.ID, 30, tr.Periods[0].Price, key)
 		if err != nil || out.Short == nil {
 			t.Fatalf("недостача не вышла: %+v %v", out, err)
 		}
@@ -309,7 +309,7 @@ func TestPayStatsFreshShortIsPending(t *testing.T) {
 	ctx := context.Background()
 	e, c, _ := statsEnv(t)
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
-	if out, err := c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, "short-key-0000000001"); err != nil || out.Short == nil {
+	if out, err := c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, tr.Periods[0].Price, "short-key-0000000001"); err != nil || out.Short == nil {
 		t.Fatalf("недостача: %+v %v", out, err)
 	}
 	e.clock.Add(time.Hour)
@@ -329,7 +329,7 @@ func TestShortMarksPruned(t *testing.T) {
 	ctx := context.Background()
 	e, c, _ := statsEnv(t)
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
-	if _, err := c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, "short-key-0000000001"); err != nil {
+	if _, err := c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, tr.Periods[0].Price, "short-key-0000000001"); err != nil {
 		t.Fatal(err)
 	}
 	count := func() int {

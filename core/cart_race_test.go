@@ -56,7 +56,7 @@ func TestSmartCartNoSecondCharge(t *testing.T) {
 		late  bool
 	}{
 		{"ручная покупка", func(t *testing.T, e *payEnv, tr core.Tariff) {
-			out, err := e.c.BuyOrRemember(context.Background(), e.user.ID, tr.ID, 30, "manual-buy-0000000001")
+			out, err := e.c.BuyOrRemember(context.Background(), e.user.ID, tr.ID, 30, tr.Periods[0].Price, "manual-buy-0000000001")
 			if err != nil || out.Short != nil {
 				t.Fatalf("ручная покупка: %+v %v", out, err)
 			}

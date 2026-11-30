@@ -37,9 +37,13 @@ func (c *Core) FreeTrialOn() bool {
 // BuyTrial покупает платный пробный период с баланса по ключу повтора. afterTariffID и afterDays это тариф,
 // который включится после него (автоплатёжем, иначе с баланса). Не хватает денег: в той же транзакции запоминает
 // выбор, после пополнения пробный выдастся сам, и отдаёт недостачу. Повтор с тем же ключом ничего не списывает.
-func (c *Core) BuyTrial(ctx context.Context, userID, afterTariffID int64, afterDays int, key string) (BuyOutcome, error) {
+// price это цена пробного, которую абонент видел на экране: другая цена даёт ErrPriceChanged без списания.
+func (c *Core) BuyTrial(ctx context.Context, userID, afterTariffID int64, afterDays int, price int64, key string) (BuyOutcome, error) {
 	if err := CheckRequestKey(key); err != nil {
 		return BuyOutcome{}, err
+	}
+	if price <= 0 {
+		return BuyOutcome{}, ErrInvalid
 	}
 	if err := c.serving(ctx, userID); err != nil {
 		return BuyOutcome{}, err
@@ -52,6 +56,9 @@ func (c *Core) BuyTrial(ctx context.Context, userID, afterTariffID int64, afterD
 		now := c.clock.Now()
 		if err := seen(tx, userID, "trial_buy", key); err != nil {
 			return err
+		}
+		if offer, on := c.PaidTrial(); on && offer.Price != price {
+			return ErrPriceChanged
 		}
 		sub, err := c.buyTrialTx(tx, userID, afterTariffID, afterDays, now)
 		var need *NeedMoney

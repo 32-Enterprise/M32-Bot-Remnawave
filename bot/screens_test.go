@@ -205,7 +205,7 @@ func TestBuyFlow(t *testing.T) {
 	golden(t, "buy_confirm", e.api.take())
 
 	// Двойной клик по «Оплатить»: списано один раз.
-	ok := "bok:" + strconv.FormatInt(tr.ID, 10) + ":30"
+	ok := "bok:" + strconv.FormatInt(tr.ID, 10) + ":30:25000"
 	e.press(t, userTg, 5, ok)
 	e.press(t, userTg, 5, ok)
 	calls := e.api.take()
@@ -229,7 +229,7 @@ func TestBuyOtherTariff(t *testing.T) {
 	id := strconv.FormatInt(b.ID, 10)
 	e.press(t, userTg, 5, "bp:"+id+":365")
 	golden(t, "plan_queue_confirm", e.api.take())
-	e.press(t, userTg, 5, "bok:"+id+":365")
+	e.press(t, userTg, 5, "bok:"+id+":365:1000")
 	if got := render(e.api.take()); !strings.Contains(got, "Тариф Год начнётся") {
 		t.Fatalf("после оплаты смены: %s", got)
 	}

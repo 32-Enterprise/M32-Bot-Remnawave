@@ -15,7 +15,7 @@ func (b *Bot) onCancelPlanAsk(ctx context.Context, r *req, _ Data) error {
 }
 
 func (b *Bot) onCancelPlan(ctx context.Context, r *req, _ Data) error {
-	if err := b.core.CancelPlan(ctx, r.user.ID); err != nil {
+	if _, err := b.core.CancelPlanOnce(ctx, r.user.ID, pressID(r)); err != nil {
 		return err
 	}
 	_ = b.answer(ctx, r, b.t(r, "plan.cancelled", nil))
@@ -28,7 +28,7 @@ func (b *Bot) onTrafficPacks(ctx context.Context, r *req, d Data) error {
 		if !b.once(r, d) {
 			return b.answer(ctx, r, b.t(r, "bot.busy", nil))
 		}
-		if _, err := b.core.BuyTraffic(ctx, r.user.ID, gb); err != nil {
+		if _, _, err := b.core.BuyTrafficOnce(ctx, r.user.ID, gb, pressID(r)); err != nil {
 			b.forget(pressKey(r.from.ID, r.msgID, d))
 			return b.addonError(ctx, r, err)
 		}
@@ -54,7 +54,7 @@ func (b *Bot) onDevice(ctx context.Context, r *req, d Data) error {
 		if !b.once(r, d) {
 			return b.answer(ctx, r, b.t(r, "bot.busy", nil))
 		}
-		if _, err := b.core.BuyDevice(ctx, r.user.ID); err != nil {
+		if _, _, err := b.core.BuyDeviceOnce(ctx, r.user.ID, pressID(r)); err != nil {
 			b.forget(pressKey(r.from.ID, r.msgID, d))
 			return b.addonError(ctx, r, err)
 		}

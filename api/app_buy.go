@@ -82,7 +82,7 @@ func (a *App) buy(w http.ResponseWriter, r *http.Request, au Auth) (any, error) 
 	if in.TariffID <= 0 || in.Days <= 0 || in.Days > 3650 {
 		return nil, core.ErrInvalid
 	}
-	o, err := a.Core.BuyOrRemember(r.Context(), au.User.ID, in.TariffID, in.Days, in.Key)
+	o, err := a.Core.BuyOrRemember(r.Context(), au.User.ID, in.TariffID, in.Days, in.Price, in.Key)
 	if err != nil {
 		return nil, err
 	}

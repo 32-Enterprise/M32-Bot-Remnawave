@@ -74,9 +74,11 @@ type TermsResponse struct {
 	Amount int64  `json:"amount"`
 }
 
-// PaidTrialRequest это покупка платного пробного: тариф и срок, которые включатся после него, и ключ повтора.
+// PaidTrialRequest это покупка платного пробного: тариф и срок, которые включатся после него, цена пробного,
+// которую человек видел, и ключ повтора.
 type PaidTrialRequest struct {
 	TariffID int64  `json:"tariff_id"`
 	Days     int    `json:"days"`
+	Price    int64  `json:"price"`
 	Key      string `json:"key"`
 }

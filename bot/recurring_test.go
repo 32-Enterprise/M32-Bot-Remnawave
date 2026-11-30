@@ -126,13 +126,13 @@ func TestPaidTrialFlow(t *testing.T) {
 	golden(t, "trial_paid_periods", e.api.take())
 	e.press(t, userTg, 5, "ptc:"+id+":30")
 	golden(t, "trial_paid_need", e.api.take())
-	e.press(t, userTg, 5, "ptk:"+id+":30") // денег нет: выбор запомнен, показаны кассы
+	e.press(t, userTg, 5, "ptk:"+id+":30:1000") // денег нет: выбор запомнен, показаны кассы
 	golden(t, "trial_paid_gateways", e.api.take())
 	e.topup(t, u.ID, 1000)
 	e.clock.Add(3 * time.Minute) // повторное нажатие той же кнопки спустя время это новое действие
 	e.press(t, userTg, 5, "ptc:"+id+":30")
 	golden(t, "trial_paid_confirm", e.api.take())
-	e.press(t, userTg, 5, "ptk:"+id+":30")
+	e.press(t, userTg, 5, "ptk:"+id+":30:1000")
 	e.sync(t)
 	sub, err := e.c.Sub(context.Background(), u.ID)
 	if err != nil || !sub.Trial || sub.PeriodDays != 3 || sub.AfterTariffID != tr.ID || sub.AfterDays != 30 {

@@ -63,7 +63,7 @@ func TestEndToEnd(t *testing.T) {
 	e.process() // панель создаёт абонента
 
 	// 4. Покупка без денег: недостача и запомненный выбор.
-	buy := `{"tariff_id":` + itoa(tr.ID) + `,"days":30}`
+	buy := `{"tariff_id":` + itoa(tr.ID) + `,"days":30,"price":25000}`
 	rec = call("POST", "/api/app/buy", buy)
 	var bad ErrorBody
 	decode(t, rec, &bad)

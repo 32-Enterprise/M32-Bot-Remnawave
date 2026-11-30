@@ -14,7 +14,7 @@ func TestPlanQueuedAndCancel(t *testing.T) {
 	e.bought(71, month)
 	e.topup(71, 200000)
 	before, _ := e.c.UserByTg(t.Context(), 71)
-	rec := e.as(tok, "POST", "/api/app/buy", `{"tariff_id":`+itoa(year.ID)+`,"days":30}`)
+	rec := e.as(tok, "POST", "/api/app/buy", `{"tariff_id":`+itoa(year.ID)+`,"days":30,"price":200000}`)
 	var bought BuyResponse
 	decode(t, rec, &bought)
 	if rec.Code != 200 || !bought.Queued || bought.Sub.Next == nil || bought.Sub.Next.Tariff != "Год" {

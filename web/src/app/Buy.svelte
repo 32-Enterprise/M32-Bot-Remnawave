@@ -45,10 +45,12 @@
   const cheapest = (tr: TariffView) => Math.min(...tr.periods.map((p) => p.price))
 
   async function pay() {
+    if (quote.view !== 'ready') return
+    const price = quote.q.price
     busy = true
     failure = ''
     try {
-      const r = await withKey(key, (k) => ep.buy(tariffId, days, k))
+      const r = await withKey(key, (k) => ep.buy(tariffId, days, price, k))
       await me.refresh()
       router.go(r.queued ? '/sub' : '/connect')
     } catch (e) {
@@ -57,6 +59,12 @@
         router.go(`/topup/${e.money.missing}`)
       } else {
         failure = e instanceof ApiError ? `${e.message} (${e.code})` : $t('app.offline')
+        // Цена изменилась между расчётом и нажатием: сервер ничего не списал, показываем новую цену.
+        if (e instanceof ApiError && e.code === 'E3016') {
+          const text = failure
+          await loadQuote(tariffId, days)
+          failure = text
+        }
       }
     } finally {
       busy = false

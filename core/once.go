@@ -71,11 +71,15 @@ type BuyOutcome struct {
 	Short    *Shortfall
 }
 
-// BuyOrRemember покупает тариф по ключу повтора. Не хватает денег: в той же транзакции запоминает выбор, после
-// пополнения подписка выдастся сама, и отдаёт недостачу. Повтор с тем же ключом ничего не списывает.
-func (c *Core) BuyOrRemember(ctx context.Context, userID, tariffID int64, days int, key string) (BuyOutcome, error) {
+// BuyOrRemember покупает тариф по ключу повтора. price это цена, которую абонент видел на экране (Quote): другая
+// цена в транзакции даёт ErrPriceChanged, ничего не списано и не запомнено. Не хватает денег: в той же транзакции
+// запоминает выбор, после пополнения подписка выдастся сама, и отдаёт недостачу. Повтор с тем же ключом ничего не списывает.
+func (c *Core) BuyOrRemember(ctx context.Context, userID, tariffID int64, days int, price int64, key string) (BuyOutcome, error) {
 	if err := CheckRequestKey(key); err != nil {
 		return BuyOutcome{}, err
+	}
+	if price <= 0 {
+		return BuyOutcome{}, ErrInvalid
 	}
 	if err := c.serving(ctx, userID); err != nil {
 		return BuyOutcome{}, err
@@ -87,6 +91,9 @@ func (c *Core) BuyOrRemember(ctx context.Context, userID, tariffID int64, days i
 	err := c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
 		if err := seen(tx, userID, "buy", key); err != nil {
+			return err
+		}
+		if err := c.samePrice(tx, userID, tariffID, days, price, now); err != nil {
 			return err
 		}
 		sub, err := c.buyTx(tx, userID, tariffID, days, now)
@@ -112,6 +119,18 @@ func (c *Core) BuyOrRemember(ctx context.Context, userID, tariffID int64, days i
 		return claim(tx, userID, "buy", key, now)
 	})
 	return c.replayed(ctx, userID, out, err)
+}
+
+// samePrice сверяет цену, которую видел абонент, с ценой покупки сейчас, в той же транзакции, что и списание.
+func (c *Core) samePrice(tx Tx, userID, tariffID int64, days int, price int64, now time.Time) error {
+	b, err := planBuy(c, tx, userID, tariffID, days, now)
+	if err != nil {
+		return err
+	}
+	if b.cost != price {
+		return ErrPriceChanged
+	}
+	return nil
 }
 
 // replayed превращает errReplayed в успешный итог: подписка как она есть сейчас.

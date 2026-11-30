@@ -144,10 +144,12 @@ type QuoteRequest struct {
 }
 
 // BuyRequest это покупка. Key это ключ повтора: страница создаёт случайный на одно действие человека
-// (16-64 знака из латиницы, цифр, `_` и `-`) и шлёт тот же при повторе.
+// (16-64 знака из латиницы, цифр, `_` и `-`) и шлёт тот же при повторе. Price это цена из расчёта (quote),
+// которую человек видел: другая цена сейчас даёт E3016 без списания.
 type BuyRequest struct {
 	TariffID int64  `json:"tariff_id"`
 	Days     int    `json:"days"`
+	Price    int64  `json:"price"`
 	Key      string `json:"key"`
 }
 

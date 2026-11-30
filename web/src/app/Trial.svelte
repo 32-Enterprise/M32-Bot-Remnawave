@@ -30,10 +30,12 @@
   let failure = $state('')
 
   async function pay() {
+    if (!offer) return
+    const price = offer.price
     busy = true
     failure = ''
     try {
-      await withKey(key, (k) => ep.paidTrial(tariffId, days, k))
+      await withKey(key, (k) => ep.paidTrial(tariffId, days, price, k))
       await me.refresh()
       router.go('/connect')
     } catch (e) {
@@ -41,6 +43,8 @@
         router.go(`/topup/${e.money.missing}`)
       } else {
         failure = e instanceof ApiError ? `${e.message} (${e.code})` : $t('app.offline')
+        // Цена пробного изменилась: сервер ничего не списал, на кнопке появится новая цена.
+        if (e instanceof ApiError && e.code === 'E3016') await me.refresh()
       }
     } finally {
       busy = false

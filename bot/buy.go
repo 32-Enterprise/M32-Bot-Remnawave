@@ -2,6 +2,8 @@ package bot
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"strconv"
 	"strings"
@@ -17,6 +19,17 @@ const onceTTL = 2 * time.Minute
 // кнопке «Оплатить» продлил бы подписку ещё раз: это отдельная покупка с точки зрения ядра.
 // Ключ: кто нажал, в каком сообщении и что. Если действие не удалось, ключ снимает forget.
 func (b *Bot) once(r *req, d Data) bool { return b.onceKey(pressKey(r.from.ID, r.msgID, d)) }
+
+// pressID это ключ повтора ядра для одного нажатия. Telegram повторяет то же нажатие с тем же id, если бот упал
+// до ответа, поэтому повтор после перезапуска ничего не купит второй раз, а новое нажатие это новое действие.
+// Звать до answer: тот стирает id нажатия. Без нажатия ключа нет, и ядро откажет с ErrInvalid.
+func pressID(r *req) string {
+	if r.cbID == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte("press:" + r.cbID))
+	return hex.EncodeToString(sum[:16])
+}
 
 func pressKey(who int64, msg int, d Data) string {
 	return itoa(who) + ":" + strconv.Itoa(msg) + ":" + d.Act + ":" + strings.Join(d.Args, ":")
@@ -107,7 +120,7 @@ func (b *Bot) onPeriod(ctx context.Context, r *req, d Data) error {
 	}
 	if q.Missing == 0 {
 		return b.show(ctx, r, Screen{Text: b.t(r, confirm, vars), Rows: [][]Button{
-			{b.btn(r, "btn.pay_balance", data("bok", id, days))}, b.back(r, data("bt", id))}})
+			{b.btn(r, "btn.pay_balance", data("bok", id, days, q.Price))}, b.back(r, data("bt", id))}})
 	}
 	if err := b.core.RememberBuy(ctx, r.user.ID, id, int(days)); err != nil {
 		return err
@@ -116,26 +129,35 @@ func (b *Bot) onPeriod(ctx context.Context, r *req, d Data) error {
 		{{Text: b.t(r, "btn.topup_missing", vars), Data: data("tp", q.Missing)}}, b.back(r, data("bt", id))}})
 }
 
-// onBuy покупает с баланса. Повторный клик по той же кнопке получает «уже обрабатываем».
+// onBuy покупает с баланса по цене с кнопки. Повторный клик по той же кнопке получает «уже обрабатываем»,
+// повтор того же нажатия после перезапуска ядро не покупает второй раз.
 func (b *Bot) onBuy(ctx context.Context, r *req, d Data) error {
 	id, days, ok := d.pair()
 	if !ok {
 		return core.ErrInvalid
 	}
+	price, ok := d.Int(2)
+	if !ok {
+		return b.onPeriod(ctx, r, d) // кнопка до сверки цены: покажем подтверждение с текущей ценой
+	}
 	if !b.once(r, d) {
 		return b.answer(ctx, r, b.t(r, "bot.busy", nil))
 	}
-	sub, err := b.core.Buy(ctx, r.user.ID, id, int(days))
-	if err != nil {
+	out, err := b.core.BuyOrRemember(ctx, r.user.ID, id, int(days), price, pressID(r))
+	if err != nil || out.Short != nil {
 		b.forget(pressKey(r.from.ID, r.msgID, d))
 	}
-	var need *core.NeedMoney
-	if errors.As(err, &need) {
+	if errors.Is(err, core.ErrPriceChanged) {
+		_ = b.fail(ctx, r, err)
+		return b.onPeriod(ctx, r, d)
+	}
+	if out.Short != nil {
 		return b.onPeriod(ctx, r, d) // баланс успел уменьшиться: покажем недостачу
 	}
 	if err != nil {
 		return err
 	}
+	sub := out.Sub
 	if sub.NextTariffID != 0 {
 		t, err := b.core.Tariff(ctx, sub.NextTariffID)
 		if err != nil {

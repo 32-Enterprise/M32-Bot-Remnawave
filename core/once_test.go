@@ -16,14 +16,14 @@ func TestBuyOnceReplayDoesNotChargeTwice(t *testing.T) {
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	e.topup(t, 1000)
-	first, err := e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, keyA)
+	first, err := e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, tr.Periods[0].Price, keyA)
 	if err != nil || first.Replayed || first.Short != nil {
 		t.Fatalf("первая покупка: %+v %v", first, err)
 	}
 	if e.balance(t) != 900 {
 		t.Fatalf("баланс %d", e.balance(t))
 	}
-	again, err := e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, keyA)
+	again, err := e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, tr.Periods[0].Price, keyA)
 	if err != nil || !again.Replayed || !again.Sub.ExpiresAt.Equal(first.Sub.ExpiresAt) {
 		t.Fatalf("повтор: %+v %v", again, err)
 	}
@@ -31,7 +31,7 @@ func TestBuyOnceReplayDoesNotChargeTwice(t *testing.T) {
 		t.Fatalf("повтор списал снова: %d", e.balance(t))
 	}
 	// Другое действие, другой ключ: покупка идёт.
-	if _, err := e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, "key-bbbbbbbbbbbbbbbb"); err != nil || e.balance(t) != 800 {
+	if _, err := e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, tr.Periods[0].Price, "key-bbbbbbbbbbbbbbbb"); err != nil || e.balance(t) != 800 {
 		t.Fatalf("новое действие: %v, баланс %d", err, e.balance(t))
 	}
 }
@@ -45,7 +45,7 @@ func TestBuyOnceConcurrentSameKey(t *testing.T) {
 	replays := make(chan bool, 8)
 	for range 8 {
 		wg.Go(func() {
-			o, err := e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, keyA)
+			o, err := e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, tr.Periods[0].Price, keyA)
 			if err != nil {
 				t.Error(err)
 			}
@@ -71,7 +71,7 @@ func TestBuyOnceShortRemembersCartAndKeepsKey(t *testing.T) {
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	e.topup(t, 40)
-	o, err := e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, keyA)
+	o, err := e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, tr.Periods[0].Price, keyA)
 	if err != nil || o.Short == nil || o.Short.Price != 100 || o.Short.Balance != 40 || o.Short.Missing != 60 {
 		t.Fatalf("недостача: %+v %v", o, err)
 	}
@@ -79,7 +79,7 @@ func TestBuyOnceShortRemembersCartAndKeepsKey(t *testing.T) {
 		t.Fatal("деньги ушли")
 	}
 	e.topup(t, 100)
-	o, err = e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, keyA)
+	o, err = e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, tr.Periods[0].Price, keyA)
 	if err != nil || o.Replayed || o.Short != nil {
 		t.Fatalf("тот же ключ после пополнения: %+v %v", o, err)
 	}
@@ -89,7 +89,7 @@ func TestRequestKeyChecked(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	for _, k := range []string{"", "short", "has space 1234567890", "юникод-юникод-юникод", string(make([]byte, 65)), "key-aaaaaaaaaaaaaaaa!"} {
-		if _, err := e.c.BuyOrRemember(ctx, e.user.ID, 1, 30, k); !errors.Is(err, core.ErrInvalid) {
+		if _, err := e.c.BuyOrRemember(ctx, e.user.ID, 1, 30, 100, k); !errors.Is(err, core.ErrInvalid) {
 			t.Errorf("ключ %q принят: %v", k, err)
 		}
 		if _, _, err := e.c.BuyTrafficOnce(ctx, e.user.ID, 10, k); !errors.Is(err, core.ErrInvalid) {
@@ -171,10 +171,10 @@ func TestBuyOnceReplayWithEmptyBalanceKeepsNoCart(t *testing.T) {
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	e.topup(t, 100)
-	if _, err := e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, keyA); err != nil {
+	if _, err := e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, tr.Periods[0].Price, keyA); err != nil {
 		t.Fatal(err)
 	}
-	again, err := e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, keyA)
+	again, err := e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, tr.Periods[0].Price, keyA)
 	if err != nil || !again.Replayed || again.Short != nil {
 		t.Fatalf("повтор при нулевом балансе: %+v %v", again, err)
 	}

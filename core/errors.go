@@ -67,6 +67,7 @@ var (
 	ErrAddonOff      = newErr("E3014", "err.addon_off", "докупка выключена")
 	ErrOtherTariff   = newErr("E3003", "err.other_tariff", "у абонента подписка на другой тариф")
 	ErrLegalRequired = newErr("E3015", "err.legal_required", "нужно согласие с офертой и политикой")
+	ErrPriceChanged  = newErr("E3016", "err.price_changed", "цена изменилась, проверьте её ещё раз")
 )
 
 // Кассы

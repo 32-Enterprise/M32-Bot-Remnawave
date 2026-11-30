@@ -72,7 +72,7 @@ describe('Buy', () => {
     expect(root.textContent).not.toContain('Не хватает')
     click(root, 'Оплатить с баланса')
     await vi.waitFor(() => expect(window.location.hash).toBe('#/connect'))
-    expect(buy).toHaveBeenCalledWith(1, 30, expect.stringMatching(/^[A-Za-z0-9_-]{16,64}$/))
+    expect(buy).toHaveBeenCalledWith(1, 30, 25000, expect.stringMatching(/^[A-Za-z0-9_-]{16,64}$/))
   })
 
   it('не хватает: недостача и «Пополнить на разницу», выбор запоминается покупкой, переход на пополнение с суммой', async () => {
@@ -99,6 +99,21 @@ describe('Buy', () => {
     const { root } = await show({ tariff: '1', days: '30' }, { quote: vi.fn(async () => golden<QuoteResponse>('quote_enough')), buy })
     click(root, 'Оплатить с баланса')
     await vi.waitFor(() => expect(root.querySelector('[role=alert]')?.textContent).toContain('E3012'))
+    expect(window.location.hash).not.toBe('#/connect')
+  })
+
+  it('цена изменилась: новая цена и код ошибки, на подключение не уходит', async () => {
+    const e = { ...golden<ErrorBody>('error_not_found'), code: 'E3016', text: 'Цена изменилась' }
+    const buy = vi.fn(async () => Promise.reject(new ApiError(409, e)))
+    const quote = vi
+      .fn()
+      .mockResolvedValueOnce(golden<QuoteResponse>('quote_enough'))
+      .mockResolvedValueOnce({ ...golden<QuoteResponse>('quote_enough'), price: 30000 })
+    const { root } = await show({ tariff: '1', days: '30' }, { quote, buy })
+    click(root, 'Оплатить с баланса')
+    await vi.waitFor(() => expect(root.querySelector('[role=alert]')?.textContent).toContain('E3016'))
+    expect(quote).toHaveBeenCalledTimes(2)
+    expect(root.textContent).toContain('300 ₽')
     expect(window.location.hash).not.toBe('#/connect')
   })
 

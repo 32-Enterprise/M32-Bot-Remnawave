@@ -2,6 +2,7 @@ package api
 
 import (
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -76,7 +77,7 @@ func TestBuyWithoutMoney(t *testing.T) {
 	tok := e.login(21)
 	tr := e.tariff("Месяц", 25000, 3, 100)
 	e.topup(21, 10000)
-	rec := e.as(tok, "POST", "/api/app/buy", `{"tariff_id":`+strconv.FormatInt(tr.ID, 10)+`,"days":30}`)
+	rec := e.as(tok, "POST", "/api/app/buy", `{"tariff_id":`+strconv.FormatInt(tr.ID, 10)+`,"days":30,"price":25000}`)
 	if rec.Code != 402 {
 		t.Fatalf("статус %d", rec.Code)
 	}
@@ -98,13 +99,13 @@ func TestBuy(t *testing.T) {
 	tok := e.login(21)
 	tr := e.tariff("Месяц", 25000, 3, 100)
 	e.topup(21, 60000)
-	rec := e.as(tok, "POST", "/api/app/buy", `{"tariff_id":`+strconv.FormatInt(tr.ID, 10)+`,"days":30}`)
+	rec := e.as(tok, "POST", "/api/app/buy", `{"tariff_id":`+strconv.FormatInt(tr.ID, 10)+`,"days":30,"price":25000}`)
 	if rec.Code != 200 {
 		t.Fatalf("покупка: %d %s", rec.Code, rec.Body)
 	}
 	golden(t, "buy", rec.Body.Bytes())
 	// Продление: срок растёт от конца подписки.
-	rec = e.as(tok, "POST", "/api/app/buy", `{"tariff_id":`+strconv.FormatInt(tr.ID, 10)+`,"days":30}`)
+	rec = e.as(tok, "POST", "/api/app/buy", `{"tariff_id":`+strconv.FormatInt(tr.ID, 10)+`,"days":30,"price":25000}`)
 	var out BuyResponse
 	decode(t, rec, &out)
 	if rec.Code != 200 || !out.Sub.ExpiresAt.Equal(t0.Add(60*24*time.Hour)) {
@@ -124,5 +125,21 @@ func TestBuyBodyChecks(t *testing.T) {
 		if rec := e.as(tok, "POST", "/api/app/buy", body); rec.Code != 400 {
 			t.Errorf("%s: %d", name, rec.Code)
 		}
+	}
+}
+
+// Цена изменилась между расчётом и нажатием: покупка отвечает E3016 и ничего не списывает.
+func TestBuyPriceChanged(t *testing.T) {
+	e := newAppEnv(t)
+	tok := e.login(21)
+	tr := e.tariff("Месяц", 25000, 3, 100)
+	e.topup(21, 60000)
+	rec := e.as(tok, "POST", "/api/app/buy", `{"tariff_id":`+strconv.FormatInt(tr.ID, 10)+`,"days":30,"price":20000}`)
+	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "E3016") {
+		t.Fatalf("другая цена: %d %s", rec.Code, rec.Body)
+	}
+	u, _ := e.c.UserByTg(t.Context(), 21)
+	if u.Balance != 60000 {
+		t.Fatalf("списано при другой цене: %d", u.Balance)
 	}
 }

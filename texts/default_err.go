@@ -46,6 +46,8 @@ var errDefs = []Def{
 		En: "The change is waiting for the owner's approval"},
 	{Key: "err.legal_required", Default: "Сначала нужно согласиться с офертой и политикой",
 		En: "Please accept the offer and the privacy policy first"},
+	{Key: "err.price_changed", Default: "Цена изменилась. Проверьте её и подтвердите покупку ещё раз",
+		En: "The price has changed. Check it and confirm the purchase again"},
 	{Key: "err.plan_queued", Default: "Уже ждёт смена тарифа. Отмените её или дождитесь начала",
 		En: "A plan change is already scheduled. Cancel it or wait until it starts"},
 	{Key: "err.unlimited", Default: "В тарифе и так без лимита",

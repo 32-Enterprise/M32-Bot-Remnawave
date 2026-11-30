@@ -162,7 +162,7 @@ func TestPaidTrialAPI(t *testing.T) {
 	if me.PaidTrial == nil || me.PaidTrial.Price != 1000 || me.PaidTrial.Days != 3 || me.PaidTrial.FreeToo || !me.TrialAvailable {
 		t.Fatalf("главная: %+v доступен %v", me.PaidTrial, me.TrialAvailable)
 	}
-	body := `{"tariff_id":` + itoa(tr.ID) + `,"days":30}`
+	body := `{"tariff_id":` + itoa(tr.ID) + `,"days":30,"price":1000}`
 	if rec := e.as(tok, "POST", "/api/app/trial/paid", body); rec.Code != 402 && rec.Code != 409 {
 		t.Fatalf("без денег: %d %s", rec.Code, rec.Body)
 	}

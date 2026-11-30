@@ -179,7 +179,7 @@ func TestBuySameKeyChargedOnce(t *testing.T) {
 	if _, err := e.c.AdminAdjust(t.Context(), testOwner, u.ID, 50000, "x"); err != nil {
 		t.Fatal(err)
 	}
-	body := fmt.Sprintf(`{"tariff_id":%d,"days":30,"key":"click-0123456789abc"}`, tr.ID)
+	body := fmt.Sprintf(`{"tariff_id":%d,"days":30,"price":25000,"key":"click-0123456789abc"}`, tr.ID)
 	codes := make(chan int, 2)
 	var wg sync.WaitGroup
 	for range 2 {
@@ -249,7 +249,7 @@ func TestAddonsAndCancelSameKeyOnce(t *testing.T) {
 		t.Fatalf("устройств докуплено %d", sub.ExtraDevices)
 	}
 	e.topup(22, 200000)
-	e.as(tok, "POST", "/api/app/buy", fmt.Sprintf(`{"tariff_id":%d,"days":30}`, year.ID))
+	e.as(tok, "POST", "/api/app/buy", fmt.Sprintf(`{"tariff_id":%d,"days":30,"price":100000}`, year.ID))
 	before, _ := e.c.UserByTg(t.Context(), 22)
 	for range 3 {
 		e.clock.Add(300 * time.Millisecond)

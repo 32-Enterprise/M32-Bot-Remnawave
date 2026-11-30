@@ -290,6 +290,7 @@
     "err.period_too_long": "The period is longer than 90 days",
     "err.plan_gift": "This plan change came as a gift and can't be cancelled. It starts by itself",
     "err.plan_queued": "A plan change is already scheduled. Cancel it or wait until it starts",
+    "err.price_changed": "The price has changed. Check it and confirm the purchase again",
     "err.promo_exhausted": "This code is no longer valid",
     "err.promo_expired": "This code has expired",
     "err.promo_need_sub": "This code extends a subscription, and you don't have one yet",

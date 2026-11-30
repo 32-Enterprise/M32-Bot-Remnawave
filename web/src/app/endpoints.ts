@@ -48,13 +48,14 @@ export function endpoints(api: Api) {
     trial: () => api.post<SubView>('/trial'),
     tariffs: () => api.get<TariffsResponse>('/tariffs'),
     quote: (tariffId: number, days: number) => api.post<QuoteResponse>('/quote', { tariff_id: tariffId, days }),
-    buy: (tariffId: number, days: number, key: string) => api.post<BuyResponse>('/buy', { tariff_id: tariffId, days, key }),
+    buy: (tariffId: number, days: number, price: number, key: string) => api.post<BuyResponse>('/buy', { tariff_id: tariffId, days, price, key }),
     topup: (gateway: string, amount: number, autopay?: { agree: boolean; amount: number; tariff_id: number; days: number; trial: boolean }) =>
       api.post<TopupResponse>('/topup', autopay ? { gateway, amount, autopay } : { gateway, amount }),
     recurringTerms: (tariffId: number, days: number) => api.post<TermsResponse>('/recurring/terms', { tariff_id: tariffId, days }),
     recurringOff: () => api.post<Record<string, never>>('/recurring/off', {}),
     recurringConfirm: (tariffId: number, amount: number) => api.post<RecurringView>('/recurring/confirm', { tariff_id: tariffId, amount }),
-    paidTrial: (tariffId: number, days: number, key: string) => api.post<BuyResponse>('/trial/paid', { tariff_id: tariffId, days, key }),
+    paidTrial: (tariffId: number, days: number, price: number, key: string) =>
+      api.post<BuyResponse>('/trial/paid', { tariff_id: tariffId, days, price, key }),
     payment: (id: number) => api.get<PaymentResponse>(`/payments/${id}`),
     history: () => api.get<HistoryResponse>('/history'),
     ref: () => api.get<RefResponse>('/ref'),
