@@ -196,6 +196,38 @@ func TestDBFilesPrivate(t *testing.T) {
 	}
 }
 
+// База открывается, проверяется и читается ровно по заданному пути, даже если в нём «#», «?» или «%»: SQLite
+// читает путь как URI, и без экранирования «#» обрезал бы путь, а база молча открылась бы в другом файле.
+func TestOpenPathWithURIChars(t *testing.T) {
+	for _, name := range []string{"a#1", "b?x=1", "c%23d"} {
+		t.Run(name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), name)
+			if err := os.Mkdir(dir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(dir, "w.db")
+			db, err := Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			if _, err := os.Stat(path); err != nil {
+				t.Fatalf("база не по своему пути: %v", err)
+			}
+			var on int
+			if err := db.W.QueryRow("PRAGMA foreign_keys").Scan(&on); err != nil || on != 1 {
+				t.Fatalf("настройки базы не применились: foreign_keys=%d %v", on, err)
+			}
+			if err := CheckFile(path); err != nil {
+				t.Fatalf("проверка файла: %v", err)
+			}
+			if v, err := UserVersion(path); err != nil || v == 0 {
+				t.Fatalf("версия схемы: %d %v", v, err)
+			}
+		})
+	}
+}
+
 // rawDBAt как rawDB, но по заданному пути: базу потом открывает Open.
 func rawDBAt(t *testing.T, path string) *sql.DB {
 	t.Helper()

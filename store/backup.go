@@ -19,7 +19,7 @@ func (db *DB) VacuumInto(ctx context.Context, path string) error {
 func CheckFile(path string) error {
 	q := url.Values{}
 	q.Set("mode", "ro")
-	db, err := sql.Open("sqlite", "file:"+path+"?"+q.Encode())
+	db, err := sql.Open("sqlite", "file:"+uriPath.Replace(path)+"?"+q.Encode())
 	if err != nil {
 		return err
 	}

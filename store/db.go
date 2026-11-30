@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/url"
 	"os"
+	"strings"
 
 	_ "modernc.org/sqlite" // драйвер SQLite на чистом Go, без CGO
 )
@@ -73,5 +74,9 @@ func dsn(path string, readOnly bool) string {
 	} else {
 		q.Set("_txlock", "immediate")
 	}
-	return "file:" + path + "?" + q.Encode()
+	return "file:" + uriPath.Replace(path) + "?" + q.Encode()
 }
+
+// uriPath экранирует в пути базы то, что SQLite в URI «file:» читает по-своему: «?» начал бы настройки,
+// «#» обрезал бы путь, «%» начал бы код символа.
+var uriPath = strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23")
