@@ -80,6 +80,9 @@ func (c *Core) addon(ctx context.Context, userID int64, kind, key string,
 			return err
 		}
 		sub, err := tx.SubByUser(userID)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
 		if err != nil || sub.Trial || sub.Imported || sub.Status != SubActive || !sub.ExpiresAt.After(now) {
 			return ErrNoSub
 		}
@@ -131,6 +134,9 @@ func (c *Core) Addons(ctx context.Context, userID int64) (AddonOffer, error) {
 	err := c.store.Tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
 		sub, err := tx.SubByUser(userID)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
 		if err != nil || sub.Trial || sub.Imported || sub.Status != SubActive || !sub.ExpiresAt.After(now) {
 			return nil
 		}
