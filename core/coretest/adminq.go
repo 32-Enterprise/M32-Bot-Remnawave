@@ -219,6 +219,11 @@ func (s *Store) taskUser(t core.Task) int64 {
 		if json.Unmarshal(t.Payload, &p) == nil {
 			return s.st.subs[p.SubID].UserID
 		}
+	case core.KindPanelOp:
+		var p core.PanelOpTask
+		if json.Unmarshal(t.Payload, &p) == nil {
+			return s.st.subs[p.SubID].UserID
+		}
 	case core.KindNotifyUser:
 		var n core.NotifyTask
 		if json.Unmarshal(t.Payload, &n) == nil {

@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -172,5 +173,25 @@ func TestStatsRights(t *testing.T) {
 	helperWith(t, e.env, 51, core.PermStats)
 	if _, err := c.Stats(ctx, 51, janDay(1), janDay(2)); err != nil {
 		t.Errorf("помощник со stats: %v", err)
+	}
+}
+
+// Зависшее действие с панелью (отвязка, сброс устройств, перевыпуск ссылки) показывает абонента в сводке.
+func TestStatsStuckPanelOp(t *testing.T) {
+	ctx := context.Background()
+	e, c, _ := statsEnv(t)
+	sub := e.bought(t)
+	e.process(t)
+	body, _ := json.Marshal(core.PanelOpTask{SubID: sub.ID, Op: "revoke_link"})
+	if err := e.st.Tx(ctx, func(tx core.Tx) error {
+		_, err := tx.Enqueue(core.KindPanelOp, body, e.clock.Now())
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	e.clock.Add(2 * time.Hour)
+	st, err := c.Stats(ctx, owner, janDay(1), janDay(2))
+	if err != nil || st.StuckTasks != 1 || len(st.StuckUsers) != 1 || st.StuckUsers[0] != e.user.ID {
+		t.Errorf("действие с панелью висит два часа: %+v %v", st, err)
 	}
 }

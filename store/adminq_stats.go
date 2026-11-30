@@ -65,12 +65,13 @@ func (s *CoreStore) StatsData(ctx context.Context, q core.StatsQuery) (core.Stat
 	return d, err
 }
 
-// stuckUsers находит абонентов, у которых зависла задача: синхронизация с панелью по подписке или уведомление.
+// stuckUsers находит абонентов, у которых зависла задача: синхронизация или действие с панелью по подписке
+// (отвязка, сброс устройств, перевыпуск ссылки) или уведомление.
 func (s *CoreStore) stuckUsers(ctx context.Context, before time.Time) ([]int64, error) {
 	rows, err := s.db.R.QueryContext(ctx,
 		`SELECT DISTINCT COALESCE(sub.user_id, json_extract(o.payload, '$.user_id'))
-		 FROM outbox o LEFT JOIN subscriptions sub ON o.kind = 'panel.sync_user' AND sub.id = json_extract(o.payload, '$.sub_id')
-		 WHERE o.done_at IS NULL AND o.created_at < ? AND o.kind IN ('panel.sync_user', 'notify.user', 'notify.confirm')
+		 FROM outbox o LEFT JOIN subscriptions sub ON o.kind IN ('panel.sync_user', 'panel.op') AND sub.id = json_extract(o.payload, '$.sub_id')
+		 WHERE o.done_at IS NULL AND o.created_at < ? AND o.kind IN ('panel.sync_user', 'panel.op', 'notify.user', 'notify.confirm')
 		   AND COALESCE(sub.user_id, json_extract(o.payload, '$.user_id')) IS NOT NULL
 		 ORDER BY 1 LIMIT ?`, before.Unix(), maxStuckUsers)
 	if err != nil {

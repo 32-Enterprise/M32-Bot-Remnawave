@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -300,5 +301,27 @@ func TestStatsData(t *testing.T) {
 	d, _ = s.StatsData(ctx, core.StatsQuery{From: from.Add(-3 * h), To: to.Add(-3 * h), At: to, StuckBefore: tNow, OffsetSec: off})
 	if d.Paid[(from.Unix()+int64(off)-3*3600)/86400]["manual"] != 100000 {
 		t.Errorf("со сдвигом пояса: %+v", d.Paid)
+	}
+}
+
+// Абоненты зависших задач: синхронизация подписки, действие с панелью по подписке и уведомление абоненту.
+func TestStatsStuckUsers(t *testing.T) {
+	s, uid := newCoreStore(t)
+	ctx := context.Background()
+	tx(t, s, func(tx core.Tx) error {
+		sub, err := tx.SaveSub(core.Subscription{UserID: uid, PeriodDays: 3, Trial: true, Status: core.SubActive, ExpiresAt: tNow, CreatedAt: tNow, UpdatedAt: tNow})
+		if err != nil {
+			return err
+		}
+		body, err := json.Marshal(core.PanelOpTask{SubID: sub, Op: "reset_devices"})
+		if err != nil {
+			return err
+		}
+		_, err = tx.Enqueue(core.KindPanelOp, body, tNow.Add(-2*time.Hour))
+		return err
+	})
+	d, err := s.StatsData(ctx, core.StatsQuery{From: tNow, To: tNow.Add(time.Hour), At: tNow, StuckBefore: tNow.Add(-time.Hour)})
+	if err != nil || d.StuckTasks != 1 || len(d.StuckUsers) != 1 || d.StuckUsers[0] != uid {
+		t.Fatalf("зависшее действие с панелью: %+v %v", d, err)
 	}
 }
