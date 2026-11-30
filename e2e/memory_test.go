@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
 )
 
 // TestMemory10k кладёт 10 тысяч абонентов с подписками, прогоняет фоновые задачи и проверяет,
@@ -26,10 +27,10 @@ func TestMemory10k(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := w.c.AdminAdjust(ctx, w.c.ConsoleActor(), u.ID, 100, "тест"); err != nil {
+		if _, err := coretest.Adjust(ctx, w.c, u.ID, 100, "тест"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := w.c.Buy(ctx, u.ID, tr.ID, 30); err != nil {
+		if _, err := coretest.Buy(ctx, w.c, u.ID, tr.ID, 30); err != nil {
 			t.Fatal(err)
 		}
 	}

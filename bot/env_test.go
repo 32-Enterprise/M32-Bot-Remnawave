@@ -328,7 +328,7 @@ func (e *env) tariff(t *testing.T, name string, periods ...core.Period) core.Tar
 
 func (e *env) topup(t *testing.T, userID, amount int64) {
 	t.Helper()
-	if _, err := e.c.AdminAdjust(context.Background(), e.c.ConsoleActor(), userID, amount, "тест"); err != nil {
+	if _, err := coretest.Adjust(context.Background(), e.c, userID, amount, "тест"); err != nil {
 		t.Fatal(err)
 	}
 }

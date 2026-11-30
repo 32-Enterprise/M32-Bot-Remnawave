@@ -155,10 +155,10 @@ func (e *adminEnv) subscriber(tg int64, name string) core.User {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	if _, err := e.c.AdminAdjust(ctx, e.c.ConsoleActor(), u.ID, 50000, "тест"); err != nil {
+	if _, err := coretest.Adjust(ctx, e.c, u.ID, 50000, "тест"); err != nil {
 		e.t.Fatal(err)
 	}
-	if _, err := e.c.Buy(ctx, u.ID, tr.ID, 30); err != nil {
+	if _, err := coretest.Buy(ctx, e.c, u.ID, tr.ID, 30); err != nil {
 		e.t.Fatal(err)
 	}
 	if _, err := e.c.ProcessDue(ctx); err != nil {

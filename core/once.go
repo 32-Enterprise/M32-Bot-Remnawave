@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"time"
 )
@@ -19,6 +20,10 @@ func CheckRequestKey(key string) error {
 	return nil
 }
 
+// errNoKey это действие, которое держит повтор ключом, а ключа нет. Снаружи пустой ключ отсекает CheckRequestKey
+// (ErrInvalid), поэтому сюда он доходит только ошибкой в ядре: ErrInternal, ничего не сделано.
+var errNoKey = fmt.Errorf("ключ повтора пуст: %w", ErrInternal)
+
 // errReplayed откатывает транзакцию, в которой действие с этим ключом уже было сделано раньше.
 var errReplayed = errors.New("запрос с этим ключом уже выполнен")
 
@@ -29,7 +34,7 @@ const requestPrefix = "req_"
 // Проверка идёт до действия, чтобы повтор не упёрся в «не хватает денег» или «смены нет» и не запомнил корзину.
 func seen(tx Tx, userID int64, kind, key string) error {
 	if key == "" {
-		return nil
+		return errNoKey
 	}
 	ok, err := tx.HasNotice(userID, requestPrefix+kind, key)
 	if err != nil {
@@ -42,10 +47,10 @@ func seen(tx Tx, userID int64, kind, key string) error {
 }
 
 // claim запоминает ключ повтора после того, как действие выполнено в этой же транзакции. Ключ уже был: errReplayed,
-// и транзакция откатывается вместе с только что сделанным действием. Пустой ключ ничего не проверяет.
+// и транзакция откатывается вместе с только что сделанным действием. Пустой ключ: errNoKey, действие откатывается.
 func claim(tx Tx, userID int64, kind, key string, now time.Time) error {
 	if key == "" {
-		return nil
+		return errNoKey
 	}
 	first, err := tx.AddNotice(userID, requestPrefix+kind, key, now)
 	if err != nil {

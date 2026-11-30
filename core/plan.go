@@ -1,7 +1,6 @@
 package core
 
 import (
-	"context"
 	"errors"
 	"strconv"
 	"strings"
@@ -18,23 +17,6 @@ func devicesCost(c *Core, n, days int) int64 {
 		return 0
 	}
 	return int64(n) * ((month*int64(days) + 29) / 30)
-}
-
-// CancelPlan отменяет ждущую смену тарифа и возвращает уплаченное на баланс.
-func (c *Core) CancelPlan(ctx context.Context, userID int64) error {
-	return c.tx(ctx, func(tx Tx) error {
-		sub, err := tx.SubByUser(userID)
-		if err != nil {
-			return err
-		}
-		if sub.NextTariffID == 0 {
-			return ErrNotFound
-		}
-		if sub.NextGift {
-			return ErrPlanGift
-		}
-		return c.dropPlan(tx, sub, c.clock.Now())
-	})
 }
 
 // dropPlan стирает ждущую смену и возвращает её цену на баланс одной транзакцией.

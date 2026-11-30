@@ -29,20 +29,11 @@ func err2[A, B any](_ A, _ B, err error) error { return err }
 // permTable это все функции админа ядра.
 var permTable = map[string]permCase{
 	// Деньги, дни и действия над абонентом.
-	"AdminAdjust": {need(core.PermGrant), "", func(ctx context.Context, f *permFix, a core.Actor) error {
-		return errOf(f.c.AdminAdjust(ctx, a, f.user.ID, 500, "тест"))
-	}},
 	"AdminAdjustOnce": {need(core.PermGrant), "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return err2(f.c.AdminAdjustOnce(ctx, a, f.user.ID, 500, "тест", "0123456789abcdef0123456789abcdef"))
 	}},
-	"GrantDays": {need(core.PermGrant), "", func(ctx context.Context, f *permFix, a core.Actor) error {
-		return errOf(f.c.GrantDays(ctx, a, f.user.ID, 5))
-	}},
 	"GrantDaysOnce": {need(core.PermGrant), "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return err2(f.c.GrantDaysOnce(ctx, a, f.user.ID, 5, "0123456789abcdef0123456789abcdee"))
-	}},
-	"ConfirmManual": {need(core.PermGrant), "", func(ctx context.Context, f *permFix, a core.Actor) error {
-		return f.c.ConfirmManual(ctx, a, f.payment)
 	}},
 	"ConfirmPayment": {need(core.PermGrant), "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return f.c.ConfirmPayment(ctx, a, f.payment)

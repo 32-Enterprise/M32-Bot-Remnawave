@@ -7,13 +7,6 @@ import (
 	"time"
 )
 
-// BuyTraffic докупает пакет трафика из настройки addons.traffic к живой платной подписке.
-// Пакет добавляется к лимиту тарифа и живёт, пока идёт подписка: при смене тарифа и окончании он сгорает.
-func (c *Core) BuyTraffic(ctx context.Context, userID, gb int64) (Subscription, error) {
-	sub, _, err := c.buyTraffic(ctx, userID, gb, "")
-	return sub, err
-}
-
 func (c *Core) buyTraffic(ctx context.Context, userID, gb int64, key string) (Subscription, bool, error) {
 	if err := c.serving(ctx, userID); err != nil {
 		return Subscription{}, false, err
@@ -35,13 +28,6 @@ func (c *Core) buyTraffic(ctx context.Context, userID, gb int64, key string) (Su
 		sub.ExtraTrafficUntil = sub.ExpiresAt
 		return price, nil
 	})
-}
-
-// BuyDevice докупает одно устройство до конца текущего периода: цена за 30 дней пропорционально оставшимся дням.
-// Устройство переходит в следующий период, продление стоит с ним дороже.
-func (c *Core) BuyDevice(ctx context.Context, userID int64) (Subscription, error) {
-	sub, _, err := c.buyDevice(ctx, userID, "")
-	return sub, err
 }
 
 func (c *Core) buyDevice(ctx context.Context, userID int64, key string) (Subscription, bool, error) {

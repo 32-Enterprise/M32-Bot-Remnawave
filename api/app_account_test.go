@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
 )
 
 func TestHistory(t *testing.T) {
@@ -30,7 +31,7 @@ func TestHistoryHidesAdminComments(t *testing.T) {
 	e := newAppEnv(t)
 	tok := e.login(41)
 	u, _ := e.c.UserByTg(t.Context(), 41)
-	if _, err := e.c.AdminAdjust(t.Context(), e.c.ConsoleActor(), u.ID, 500, "подозрение на мошенника"); err != nil {
+	if _, err := coretest.Adjust(t.Context(), e.c, u.ID, 500, "подозрение на мошенника"); err != nil {
 		t.Fatal(err)
 	}
 	if body := e.as(tok, "GET", "/api/app/history", "").Body.String(); strings.Contains(body, "подозрение") {

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
 )
 
 // tariff заводит тариф с периодом на 30 дней.
@@ -27,7 +28,7 @@ func (e *appEnv) topup(tgID, amount int64) {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	if _, err := e.c.AdminAdjust(e.t.Context(), e.c.ConsoleActor(), u.ID, amount, "тест"); err != nil {
+	if _, err := coretest.Adjust(e.t.Context(), e.c, u.ID, amount, "тест"); err != nil {
 		e.t.Fatal(err)
 	}
 }
@@ -37,7 +38,7 @@ func (e *appEnv) bought(tgID int64, tr core.Tariff) {
 	e.t.Helper()
 	e.topup(tgID, 100000)
 	u, _ := e.c.UserByTg(e.t.Context(), tgID)
-	if _, err := e.c.Buy(e.t.Context(), u.ID, tr.ID, 30); err != nil {
+	if _, err := coretest.Buy(e.t.Context(), e.c, u.ID, tr.ID, 30); err != nil {
 		e.t.Fatal(err)
 	}
 	e.process()
@@ -153,7 +154,7 @@ func (e *appEnv) pay(tgID, amount int64) {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	if err := e.c.ConfirmManual(e.t.Context(), e.c.ConsoleActor(), p.ID); err != nil {
+	if err := e.c.ConfirmPayment(e.t.Context(), e.c.ConsoleActor(), p.ID); err != nil {
 		e.t.Fatal(err)
 	}
 }

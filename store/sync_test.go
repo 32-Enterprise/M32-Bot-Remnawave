@@ -30,10 +30,10 @@ func TestSyncWithRealPanelClient(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.AdminAdjust(ctx, c.ConsoleActor(), uid, 100, "тест"); err != nil {
+	if _, err := coretest.Adjust(ctx, c, uid, 100, "тест"); err != nil {
 		t.Fatal(err)
 	}
-	sub, err := c.Buy(ctx, uid, tr.ID, 30)
+	sub, err := coretest.Buy(ctx, c, uid, tr.ID, 30)
 	if err != nil {
 		t.Fatal(err)
 	}

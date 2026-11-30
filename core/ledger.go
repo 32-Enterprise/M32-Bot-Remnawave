@@ -32,11 +32,9 @@ type repeatBy int
 const (
 	// byRef: номер события RefID, уникальный индекс ledger_ref. Без номера запись не проходит.
 	byRef repeatBy = iota + 1
-	// byKey: ключ Key у абонента, уникальный индекс ledger_key. Без ключа запись не проходит.
+	// byKey: ключ Key у абонента, уникальный индекс ledger_key: ключ запроса или событие, которое вызвало покупку.
+	// Без ключа запись не проходит.
 	byKey
-	// byRequest: ключ Key из ключа запроса или из события, которое вызвало покупку. Пустой ключ остаётся только
-	// у входов без ключа (Buy, BuyDevice, BuyTraffic, AdminAdjust), которых не зовёт ни бот, ни API.
-	byRequest
 )
 
 // moneyRule говорит, с какой причиной и в какую сторону бывает движение этого вида и чем держится его повтор.
@@ -55,13 +53,13 @@ var moneyRules = map[RefType]moneyRule{
 	RefRefWelcome: {reason: ReasonReferral, credit: true, repeat: byRef},
 	RefRefBuy:     {reason: ReasonReferral, credit: true, repeat: byRef},
 	RefRefGift:    {reason: ReasonReferral, credit: true, repeat: byRef},
-	RefTariff:     {reason: ReasonBuy, debit: true, repeat: byRequest},
+	RefTariff:     {reason: ReasonBuy, debit: true, repeat: byKey},
 	RefTrial:      {reason: ReasonBuy, debit: true, repeat: byKey},
-	RefDevice:     {reason: ReasonBuy, debit: true, repeat: byRequest},
-	RefTraffic:    {reason: ReasonBuy, debit: true, repeat: byRequest},
+	RefDevice:     {reason: ReasonBuy, debit: true, repeat: byKey},
+	RefTraffic:    {reason: ReasonBuy, debit: true, repeat: byKey},
 	RefPromo:      {reason: ReasonPromo, credit: true, repeat: byKey},
 	RefPlanCancel: {reason: ReasonRefund, credit: true, repeat: byKey},
-	RefAdmin:      {reason: ReasonAdmin, credit: true, debit: true, repeat: byRequest},
+	RefAdmin:      {reason: ReasonAdmin, credit: true, debit: true, repeat: byKey},
 }
 
 // Ключи повтора видов без номера события. Ключ живёт у абонента: у разных абонентов он может совпадать.
@@ -78,7 +76,8 @@ func idKey(id int64) string {
 	return itoa(id)
 }
 
-// requestKey это ключ движения по ключу запроса kind (как у seen и claim). Пустой ключ запроса даёт пустой ключ.
+// requestKey это ключ движения по ключу запроса kind (как у seen и claim). Пустой ключ запроса даёт пустой ключ:
+// такая запись не пройдёт.
 func requestKey(kind, key string) string {
 	if key == "" {
 		return ""

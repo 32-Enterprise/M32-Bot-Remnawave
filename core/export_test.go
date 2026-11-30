@@ -1,6 +1,11 @@
 package core
 
-import "context"
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync/atomic"
+)
 
 // Credit и Debit открывают credit и debit для внешних тестов ядра (пакет core_test).
 var (
@@ -15,9 +20,8 @@ type Entry = entry
 type Repeat = repeatBy
 
 const (
-	RepeatRef     = byRef
-	RepeatKey     = byKey
-	RepeatRequest = byRequest
+	RepeatRef = byRef
+	RepeatKey = byKey
 )
 
 // MoneyRule это строка таблицы видов движений денег: причина и разрешённые стороны.
@@ -47,3 +51,74 @@ const MaxPromoMoney = maxPromoMoney
 
 // AsActor собирает Actor из Telegram ID для внешних тестов ядра. В рабочем коде Actor выдают только входы ядра.
 func AsActor(tg int64) Actor { return actorOf(tg) }
+
+// testKeys нумерует ключи повтора для входов без ключа в тестах ядра.
+var testKeys atomic.Int64
+
+// testKey это новый ключ повтора: у каждого вызова свой, как у нового нажатия.
+func testKey() string { return fmt.Sprintf("test-key-%012d", testKeys.Add(1)) }
+
+// Buy покупает тариф с баланса как BuyOrRemember, но без цены с экрана и без корзины: денег не хватило,
+// ошибка NeedMoney. Ключ повтора у каждого вызова новый. Рабочий код покупает только через BuyOrRemember.
+func (c *Core) Buy(ctx context.Context, userID, tariffID int64, days int) (Subscription, error) {
+	if err := c.serving(ctx, userID); err != nil {
+		return Subscription{}, err
+	}
+	if err := c.legalOK(ctx, userID); err != nil {
+		return Subscription{}, err
+	}
+	var out Subscription
+	err := c.tx(ctx, func(tx Tx) error {
+		var err error
+		now := c.clock.Now()
+		if out, err = c.buyTx(tx, userID, tariffID, days, requestKey("buy", testKey()), now); err != nil {
+			return err
+		}
+		if err := buyReceipt(tx, userID, days, out, now); err != nil {
+			return err
+		}
+		return tx.DeletePendingBuy(userID)
+	})
+	return out, err
+}
+
+// BuyTraffic и BuyDevice это докупки с новым ключом повтора на каждый вызов.
+func (c *Core) BuyTraffic(ctx context.Context, userID, gb int64) (Subscription, error) {
+	sub, _, err := c.buyTraffic(ctx, userID, gb, testKey())
+	return sub, err
+}
+
+func (c *Core) BuyDevice(ctx context.Context, userID int64) (Subscription, error) {
+	sub, _, err := c.buyDevice(ctx, userID, testKey())
+	return sub, err
+}
+
+// CancelPlan отменяет ждущую смену тарифа с новым ключом повтора.
+func (c *Core) CancelPlan(ctx context.Context, userID int64) error {
+	_, err := c.CancelPlanOnce(ctx, userID, testKey())
+	return err
+}
+
+// AdminAdjust и GrantDays это правка баланса и выдача дней с новым ключом повтора на каждый вызов.
+func (c *Core) AdminAdjust(ctx context.Context, actor Actor, userID, amount int64, comment string) (LedgerEntry, error) {
+	return c.adminAdjust(ctx, actor, userID, amount, comment, testKey())
+}
+
+func (c *Core) GrantDays(ctx context.Context, actor Actor, userID int64, days int) (Subscription, error) {
+	return c.grantDays(ctx, actor, userID, days, testKey())
+}
+
+// ConfirmManual подтверждает ручной платёж, повтор молча ничего не делает.
+func (c *Core) ConfirmManual(ctx context.Context, actor Actor, paymentID int64) error {
+	err := c.ConfirmPayment(ctx, actor, paymentID)
+	if errors.Is(err, ErrAlreadyPaid) {
+		return nil
+	}
+	return err
+}
+
+// Seen и Claim открывают проверку и отметку ключа повтора.
+var (
+	Seen  = seen
+	Claim = claim
+)

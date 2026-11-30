@@ -9,15 +9,10 @@ import (
 // maxGrantDays это предел дней за одну выдачу: опечатка «3000» не подарит восемь лет.
 const maxGrantDays = 365
 
-// GrantDays продлевает текущую подписку абонента на days дней от имени админа. Нужно право grant.
-// Живая подписка продлевается от даты окончания, истёкшая от сегодня. Без подписки дни не выдаются:
-// тариф выбирает админ в админке. Когда дни выдаёт помощник, владелец получает тревогу.
-func (c *Core) GrantDays(ctx context.Context, actor Actor, userID int64, days int) (Subscription, error) {
-	return c.grantDays(ctx, actor, userID, days, "")
-}
-
-// GrantDaysOnce это GrantDays по ключу повтора из админки или кнопки бота: повтор с тем же ключом не продлевает
-// второй раз и не пишет в журнал, отдаёт подписку как есть и replayed true.
+// GrantDaysOnce продлевает текущую подписку абонента на days дней от имени админа по ключу повтора из админки
+// или кнопки бота: повтор с тем же ключом не продлевает второй раз и не пишет в журнал, отдаёт подписку как есть
+// и replayed true. Нужно право grant. Живая подписка продлевается от даты окончания, истёкшая от сегодня.
+// Без подписки дни не выдаются: тариф выбирает админ в админке. Когда дни выдаёт помощник, владелец получает тревогу.
 func (c *Core) GrantDaysOnce(ctx context.Context, actor Actor, userID int64, days int, key string) (Subscription, bool, error) {
 	if err := CheckRequestKey(key); err != nil {
 		return Subscription{}, false, err

@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/32-Enterprise/worker/core/coretest"
 )
 
 func (e *appEnv) count(table string) int {
@@ -176,7 +178,7 @@ func TestBuySameKeyChargedOnce(t *testing.T) {
 	tok := e.login(21)
 	tr := e.tariff("Месяц", 25000, 3, 100)
 	u, _ := e.c.UserByTg(t.Context(), 21)
-	if _, err := e.c.AdminAdjust(t.Context(), e.c.ConsoleActor(), u.ID, 50000, "x"); err != nil {
+	if _, err := coretest.Adjust(t.Context(), e.c, u.ID, 50000, "x"); err != nil {
 		t.Fatal(err)
 	}
 	body := fmt.Sprintf(`{"tariff_id":%d,"days":30,"price":25000,"key":"click-0123456789abc"}`, tr.ID)

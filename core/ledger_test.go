@@ -20,13 +20,13 @@ var moneyWant = map[core.RefType]core.MoneyRule{
 	core.RefRefWelcome: {Reason: core.ReasonReferral, Credit: true, Repeat: core.RepeatRef},
 	core.RefRefBuy:     {Reason: core.ReasonReferral, Credit: true, Repeat: core.RepeatRef},
 	core.RefRefGift:    {Reason: core.ReasonReferral, Credit: true, Repeat: core.RepeatRef},
-	core.RefTariff:     {Reason: core.ReasonBuy, Debit: true, Repeat: core.RepeatRequest},
+	core.RefTariff:     {Reason: core.ReasonBuy, Debit: true, Repeat: core.RepeatKey},
 	core.RefTrial:      {Reason: core.ReasonBuy, Debit: true, Repeat: core.RepeatKey},
-	core.RefDevice:     {Reason: core.ReasonBuy, Debit: true, Repeat: core.RepeatRequest},
-	core.RefTraffic:    {Reason: core.ReasonBuy, Debit: true, Repeat: core.RepeatRequest},
+	core.RefDevice:     {Reason: core.ReasonBuy, Debit: true, Repeat: core.RepeatKey},
+	core.RefTraffic:    {Reason: core.ReasonBuy, Debit: true, Repeat: core.RepeatKey},
 	core.RefPromo:      {Reason: core.ReasonPromo, Credit: true, Repeat: core.RepeatKey},
 	core.RefPlanCancel: {Reason: core.ReasonRefund, Credit: true, Repeat: core.RepeatKey},
-	core.RefAdmin:      {Reason: core.ReasonAdmin, Credit: true, Debit: true, Repeat: core.RepeatRequest},
+	core.RefAdmin:      {Reason: core.ReasonAdmin, Credit: true, Debit: true, Repeat: core.RepeatKey},
 }
 
 var allReasons = []core.Reason{core.ReasonTopup, core.ReasonBuy, core.ReasonPromo, core.ReasonReferral,
@@ -62,8 +62,8 @@ func TestMoneyRulesEnforced(t *testing.T) {
 			}
 			id++
 			e := core.Entry{UserID: u.ID, Amount: 100, Reason: rule.Reason, Ref: ref}
-			// Без номера и ключа проходит только вид, где ключ это ключ запроса.
-			checkMove(t, st, e, out, rule.Repeat == core.RepeatRequest && (out && rule.Debit || !out && rule.Credit))
+			// Без номера и ключа не проходит ни один вид.
+			checkMove(t, st, e, out, false)
 			e.RefID, e.Key = id, itoa(int(id))
 			checkMove(t, st, e, out, false) // и номер, и ключ сразу
 			if !byRef {

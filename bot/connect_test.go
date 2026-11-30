@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
 )
 
 func TestConnectScreen(t *testing.T) {
@@ -13,7 +14,7 @@ func TestConnectScreen(t *testing.T) {
 	u := e.start(t)
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	e.topup(t, u.ID, 1000)
-	if _, err := e.c.Buy(context.Background(), u.ID, tr.ID, 30); err != nil {
+	if _, err := coretest.Buy(context.Background(), e.c, u.ID, tr.ID, 30); err != nil {
 		t.Fatal(err)
 	}
 	e.press(t, userTg, 5, "con")

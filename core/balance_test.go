@@ -50,7 +50,7 @@ func TestHistoryMatchesBalance(t *testing.T) {
 	if err := moneyTx(st, core.Credit, topup(u.ID, 50000, 1)); err != nil {
 		t.Fatal(err)
 	}
-	if err := moneyTx(st, core.Debit, core.Entry{UserID: u.ID, Amount: 15000, Reason: core.ReasonBuy, Ref: core.RefTariff}); err != nil {
+	if err := moneyTx(st, core.Debit, core.Entry{UserID: u.ID, Amount: 15000, Reason: core.ReasonBuy, Ref: core.RefTariff, Key: "buy:1"}); err != nil {
 		t.Fatal(err)
 	}
 	hist, err := c.History(context.Background(), u.ID, 0)
@@ -70,7 +70,7 @@ func TestNoNegativeBalance(t *testing.T) {
 	if err := moneyTx(st, core.Credit, topup(u.ID, 1000, 1)); err != nil {
 		t.Fatal(err)
 	}
-	err := moneyTx(st, core.Debit, core.Entry{UserID: u.ID, Amount: 1500, Reason: core.ReasonBuy, Ref: core.RefTariff})
+	err := moneyTx(st, core.Debit, core.Entry{UserID: u.ID, Amount: 1500, Reason: core.ReasonBuy, Ref: core.RefTariff, Key: "buy:1"})
 	if !errors.Is(err, core.ErrNotEnoughMoney) {
 		t.Fatalf("ждали ErrNotEnoughMoney, получили %v", err)
 	}

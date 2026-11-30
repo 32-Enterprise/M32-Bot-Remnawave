@@ -16,15 +16,17 @@ const (
 	whyRead = "чтение того, что видят все абоненты, или настройки процесса: ничего не меняет и тайн не отдаёт"
 	// Вход, где ядро выдаёт Actor: личность уже проверена (Telegram, консоль сервера), права проверит функция админа.
 	whyActor = "вход Actor: ядро выдаёт Actor по проверенной личности, права проверяют asAdmin и readAs в функции админа"
+	// Входы для тестов ядра: рабочий код зовёт варианты с ключом повтора.
+	whyTestOnly = "только в тестах (export_test.go): вход без ключа повтора, у каждого вызова новый ключ"
 	// Поддержка: сообщение абонента копируется в группу админов с карточкой и связью «сообщение в группе ↔ абонент».
 	whySupport = "служебная поддержки: зовёт бот на сообщение абонента, чтобы переслать его в группу админов; ответ абоненту (SupportUser) в таблице прав"
 )
 
 // permExempt это методы ядра, которые не функции админа, с причиной.
 var permExempt = map[string]string{
-	"AcceptLegal": whyUser, "Addons": whyUser, "ApplyPromo": whyUser, "Buy": whyUser, "BuyDevice": whyUser,
-	"BuyDeviceOnce": whyUser, "BuyGift": whyUser, "BuyOrRemember": whyUser, "BuyTraffic": whyUser,
-	"BuyTrafficOnce": whyUser, "BuyTrial": whyUser, "CancelGift": whyUser, "CancelPlan": whyUser,
+	"AcceptLegal": whyUser, "Addons": whyUser, "ApplyPromo": whyUser,
+	"BuyDeviceOnce": whyUser, "BuyGift": whyUser, "BuyOrRemember": whyUser,
+	"BuyTrafficOnce": whyUser, "BuyTrial": whyUser, "CancelGift": whyUser,
 	"CancelPlanOnce": whyUser, "CheckPayment": whyUser, "ClaimGift": whyUser, "ConfirmConsent": whyUser,
 	"ConsentProposal": whyUser, "ConsentTerms": whyUser, "Consents": whyUser, "CreatePayment": whyUser,
 	"CreatePaymentFrom": whyUser, "CreateSavingPayment": whyUser, "DeleteDevice": whyUser, "Devices": whyUser,
@@ -54,6 +56,9 @@ var permExempt = map[string]string{
 	"FindPending": whyJob, "ReportError": whyJob, "Kick": whyJob, "PaymentExternalID": whyJob,
 	"PaymentSource": whyJob,
 	"SyncSub":       "только в тестах (export_test.go): повтор синхронизации",
+
+	"Buy": whyTestOnly, "BuyDevice": whyTestOnly, "BuyTraffic": whyTestOnly, "CancelPlan": whyTestOnly,
+	"AdminAdjust": whyTestOnly, "GrantDays": whyTestOnly, "ConfirmManual": whyTestOnly,
 
 	"AllowAllAdminIPs": whyStart, "SetOwnerPassword": whyStart, "OnApproved": whyStart,
 	"SetChatTopics": "служебная: бот записывает темы, которые сам создал в уже привязанной группе",

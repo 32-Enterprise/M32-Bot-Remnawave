@@ -87,7 +87,7 @@ func (e *recEnv) subscribe(t *testing.T, tc RecurCase, method string) {
 	if code := e.post(tc.Saved(saved, saved.ExtAmount, method)); code != http.StatusOK {
 		t.Fatalf("вебхук сохранения: код %d", code)
 	}
-	if _, err := e.c.Buy(ctx, e.user.ID, e.tariff.ID, 30); err != nil {
+	if _, err := coretest.Buy(ctx, e.c, e.user.ID, e.tariff.ID, 30); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -8,15 +8,10 @@ import (
 	"time"
 )
 
-// AdminAdjust начисляет (плюс) или списывает (минус) деньги абоненту от имени админа.
-// Комментарий обязателен: в истории видно, кто и почему. Когда деньги двигает помощник,
-// владелец получает тревогу: угнанная сессия помощника не начислит себе тихо.
-func (c *Core) AdminAdjust(ctx context.Context, actor Actor, userID, amount int64, comment string) (LedgerEntry, error) {
-	return c.adminAdjust(ctx, actor, userID, amount, comment, "")
-}
-
-// AdminAdjustOnce это AdminAdjust по ключу повтора из админки: повтор с тем же ключом ничего не двигает и не пишет
-// в журнал, replayed true.
+// AdminAdjustOnce начисляет (плюс) или списывает (минус) деньги абоненту от имени админа по ключу повтора из админки:
+// повтор с тем же ключом ничего не двигает и не пишет в журнал, replayed true. Комментарий обязателен: в истории
+// видно, кто и почему. Когда деньги двигает помощник, владелец получает тревогу: угнанная сессия помощника
+// не начислит себе тихо.
 func (c *Core) AdminAdjustOnce(ctx context.Context, actor Actor, userID, amount int64, comment, key string) (LedgerEntry, bool, error) {
 	if err := CheckRequestKey(key); err != nil {
 		return LedgerEntry{}, false, err

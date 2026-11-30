@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
 )
 
 const friendTg = 2002
@@ -156,16 +157,16 @@ func TestSubGiftPlanHasNoCancel(t *testing.T) {
 	a := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	b := e.tariff(t, "Год", core.Period{Days: 365, Price: 1000})
 	e.topup(t, u.ID, 10000)
-	if _, err := e.c.Buy(context.Background(), u.ID, a.ID, 30); err != nil {
+	if _, err := coretest.Buy(context.Background(), e.c, u.ID, a.ID, 30); err != nil {
 		t.Fatal(err)
 	}
 	e.sync(t)
 	// Друг с подпиской на Месяц получает подарок Год.
 	friend, _ := e.c.Register(context.Background(), friendTg, "friend", "ru")
-	if _, err := e.c.AdminAdjust(context.Background(), e.c.ConsoleActor(), friend.ID, 10000, "тест"); err != nil {
+	if _, err := coretest.Adjust(context.Background(), e.c, friend.ID, 10000, "тест"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.Buy(context.Background(), friend.ID, a.ID, 30); err != nil {
+	if _, err := coretest.Buy(context.Background(), e.c, friend.ID, a.ID, 30); err != nil {
 		t.Fatal(err)
 	}
 	e.sync(t)

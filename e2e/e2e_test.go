@@ -118,7 +118,7 @@ func TestSubscriberJourney(t *testing.T) {
 	}
 
 	w.pay(t, u.ID, 20000)
-	sub, err := w.c.Buy(ctx, u.ID, tr.ID, 30)
+	sub, err := coretest.Buy(ctx, w.c, u.ID, tr.ID, 30)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestSubscriberJourney(t *testing.T) {
 
 	w.clock.Add(25 * 24 * time.Hour)
 	w.pay(t, u.ID, 10000)
-	renewed, err := w.c.Buy(ctx, u.ID, tr.ID, 30)
+	renewed, err := coretest.Buy(ctx, w.c, u.ID, tr.ID, 30)
 	if err != nil {
 		t.Fatal(err)
 	}

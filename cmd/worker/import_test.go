@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
 	"github.com/32-Enterprise/worker/panel"
 	"github.com/32-Enterprise/worker/panel/paneltest"
 	"github.com/32-Enterprise/worker/settings"
@@ -142,7 +143,7 @@ func TestImportedLimitedUntouchedBySync(t *testing.T) {
 		t.Fatalf("панель после сверки: %s %q", u.Status, u.Description)
 	}
 	// Синхронизация всё равно случится (выдача дней, истечение): описание и имя не трогаются.
-	if _, err := c.GrantDays(context.Background(), c.ConsoleActor(), mustUser(t, db, 5001), 3); err != nil {
+	if _, _, err := c.GrantDaysOnce(context.Background(), c.ConsoleActor(), mustUser(t, db, 5001), 3, coretest.Key()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.ProcessDue(context.Background()); err != nil {

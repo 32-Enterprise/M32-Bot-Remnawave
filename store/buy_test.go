@@ -19,13 +19,13 @@ func TestBuyOnSQLite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Buy(ctx, uid, tr.ID, 30); !errors.Is(err, core.ErrNotEnoughMoney) {
+	if _, err := coretest.Buy(ctx, c, uid, tr.ID, 30); !errors.Is(err, core.ErrNotEnoughMoney) {
 		t.Fatalf("без денег: ждали ErrNotEnoughMoney, получили %v", err)
 	}
-	if _, err := c.AdminAdjust(ctx, c.ConsoleActor(), uid, 20000, "тест"); err != nil {
+	if _, err := coretest.Adjust(ctx, c, uid, 20000, "тест"); err != nil {
 		t.Fatal(err)
 	}
-	sub, err := c.Buy(ctx, uid, tr.ID, 30)
+	sub, err := coretest.Buy(ctx, c, uid, tr.ID, 30)
 	if err != nil {
 		t.Fatal(err)
 	}

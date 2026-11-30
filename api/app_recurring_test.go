@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
 )
 
 func (e *appEnv) setCfg(kv map[string]string) {
@@ -36,7 +37,7 @@ func subscribeAutopay(t *testing.T, e *appEnv, tgID int64) (string, core.Tariff)
 		ExtAmount: 25000, Status: core.PayPaid, Method: "pm-api-1"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.Buy(t.Context(), u.ID, tr.ID, 30); err != nil {
+	if _, err := coretest.Buy(t.Context(), e.c, u.ID, tr.ID, 30); err != nil {
 		t.Fatal(err)
 	}
 	e.process()

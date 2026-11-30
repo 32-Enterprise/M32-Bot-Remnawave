@@ -39,10 +39,10 @@ func TestRefStatsOnSQLite(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := pc.ConfirmManual(ctx, pc.ConsoleActor(), p.ID); err != nil {
+		if err := pc.ConfirmPayment(ctx, pc.ConsoleActor(), p.ID); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := c.Buy(ctx, f.ID, tr.ID, 30); err != nil {
+		if _, err := coretest.Buy(ctx, c, f.ID, tr.ID, 30); err != nil {
 			t.Fatal(err)
 		}
 	}

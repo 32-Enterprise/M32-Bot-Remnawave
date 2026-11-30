@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
 	"github.com/32-Enterprise/worker/texts"
 	"github.com/32-Enterprise/worker/tg"
 )
@@ -83,7 +84,7 @@ func TestEnglishScreens(t *testing.T) {
 
 	tr := e.tariff(t, "Month", core.Period{Days: 30, Price: 25000})
 	e.topup(t, u.ID, 30000)
-	if _, err := e.c.Buy(context.Background(), u.ID, tr.ID, 30); err != nil {
+	if _, err := coretest.Buy(context.Background(), e.c, u.ID, tr.ID, 30); err != nil {
 		t.Fatal(err)
 	}
 	e.sync(t)
@@ -168,7 +169,7 @@ func TestSubScreens(t *testing.T) {
 
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
 	e.topup(t, u.ID, 30000)
-	if _, err := e.c.Buy(context.Background(), u.ID, tr.ID, 30); err != nil {
+	if _, err := coretest.Buy(context.Background(), e.c, u.ID, tr.ID, 30); err != nil {
 		t.Fatal(err)
 	}
 	e.sync(t)
@@ -223,7 +224,7 @@ func TestBuyOtherTariff(t *testing.T) {
 	a := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	b := e.tariff(t, "Год", core.Period{Days: 365, Price: 1000})
 	e.topup(t, u.ID, 10000)
-	if _, err := e.c.Buy(context.Background(), u.ID, a.ID, 30); err != nil {
+	if _, err := coretest.Buy(context.Background(), e.c, u.ID, a.ID, 30); err != nil {
 		t.Fatal(err)
 	}
 	id := strconv.FormatInt(b.ID, 10)
@@ -246,7 +247,7 @@ func TestDevices(t *testing.T) {
 	u := e.start(t)
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	e.topup(t, u.ID, 1000)
-	if _, err := e.c.Buy(context.Background(), u.ID, tr.ID, 30); err != nil {
+	if _, err := coretest.Buy(context.Background(), e.c, u.ID, tr.ID, 30); err != nil {
 		t.Fatal(err)
 	}
 	e.sync(t)
@@ -293,7 +294,7 @@ func TestAutoRenewToggle(t *testing.T) {
 	u := e.start(t)
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	e.topup(t, u.ID, 1000)
-	if _, err := e.c.Buy(context.Background(), u.ID, tr.ID, 30); err != nil {
+	if _, err := coretest.Buy(context.Background(), e.c, u.ID, tr.ID, 30); err != nil {
 		t.Fatal(err)
 	}
 	e.press(t, userTg, 5, "ar:1")
@@ -406,7 +407,7 @@ func TestGraceStatus(t *testing.T) {
 	e.set(t, "grace.enabled", "true", "grace.squads", "sq-grace", "grace.days", "3")
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
 	e.topup(t, u.ID, 30000)
-	if _, err := e.c.Buy(context.Background(), u.ID, tr.ID, 30); err != nil {
+	if _, err := coretest.Buy(context.Background(), e.c, u.ID, tr.ID, 30); err != nil {
 		t.Fatal(err)
 	}
 	e.sync(t)
@@ -428,7 +429,7 @@ func TestDeviceRename(t *testing.T) {
 	u := e.start(t)
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	e.topup(t, u.ID, 1000)
-	if _, err := e.c.Buy(context.Background(), u.ID, tr.ID, 30); err != nil {
+	if _, err := coretest.Buy(context.Background(), e.c, u.ID, tr.ID, 30); err != nil {
 		t.Fatal(err)
 	}
 	e.sync(t)
@@ -485,7 +486,7 @@ func TestDevicesPaging(t *testing.T) {
 	u := e.start(t)
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	e.topup(t, u.ID, 1000)
-	if _, err := e.c.Buy(context.Background(), u.ID, tr.ID, 30); err != nil {
+	if _, err := coretest.Buy(context.Background(), e.c, u.ID, tr.ID, 30); err != nil {
 		t.Fatal(err)
 	}
 	e.sync(t)
