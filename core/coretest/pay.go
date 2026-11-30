@@ -2,6 +2,7 @@ package coretest
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"time"
 
@@ -26,6 +27,25 @@ func (s *Store) Payment(id int64) core.Payment {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.st.pays[id]
+}
+
+// AllPayments отдаёт все платежи по порядку номеров, для проверок в тестах.
+func (s *Store) AllPayments() []core.Payment {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]core.Payment, 0, len(s.st.pays))
+	for _, p := range s.st.pays {
+		out = append(out, p)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out
+}
+
+// AllLedger отдаёт всю историю денег в порядке записи, для проверок в тестах.
+func (s *Store) AllLedger() []core.LedgerEntry {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.st.ledger)
 }
 
 func (t *tx) CreatePayment(p core.Payment) (int64, error) {

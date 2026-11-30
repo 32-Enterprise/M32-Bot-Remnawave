@@ -73,6 +73,18 @@ func (s *sqliteStore) Payment(id int64) core.Payment {
 	return v
 }
 
+func (s *sqliteStore) AllPayments() []core.Payment {
+	v, err := s.in.AllPayments(bg)
+	s.check(err)
+	return v
+}
+
+func (s *sqliteStore) AllLedger() []core.LedgerEntry {
+	v, err := s.in.AllLedger(bg)
+	s.check(err)
+	return v
+}
+
 func (s *sqliteStore) CampaignOf(userID int64) int64 {
 	v, err := s.in.CampaignOf(bg, userID)
 	s.check(err)

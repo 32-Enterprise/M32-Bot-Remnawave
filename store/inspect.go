@@ -94,6 +94,29 @@ func (in *Inspector) Payment(ctx context.Context, id int64) (core.Payment, error
 	return p, err
 }
 
+// AllPayments отдаёт все платежи по порядку номеров.
+func (in *Inspector) AllPayments(ctx context.Context) ([]core.Payment, error) {
+	rows, err := in.s.db.R.QueryContext(ctx, "SELECT "+payCols+" FROM payments ORDER BY id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []core.Payment
+	for rows.Next() {
+		p, err := scanPayment(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// AllLedger отдаёт всю историю денег всех абонентов в порядке записи.
+func (in *Inspector) AllLedger(ctx context.Context) ([]core.LedgerEntry, error) {
+	return ledgerRows(ctx, in.s.db.R, "ORDER BY id")
+}
+
 // SetUser подменяет строку абонента в обход ядра, баланс тоже (без истории денег).
 func (in *Inspector) SetUser(ctx context.Context, u core.User) error {
 	_, err := in.s.db.W.ExecContext(ctx,

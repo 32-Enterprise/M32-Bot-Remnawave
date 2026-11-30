@@ -16,6 +16,10 @@ type Inspect interface {
 	Pending(kind string) int
 	// Payment отдаёт платёж; нет такого: пустой платёж.
 	Payment(id int64) core.Payment
+	// AllPayments отдаёт все платежи по порядку номеров.
+	AllPayments() []core.Payment
+	// AllLedger отдаёт всю историю денег всех абонентов в порядке записи.
+	AllLedger() []core.LedgerEntry
 	// SetUser подменяет абонента в обход ядра, баланс тоже.
 	SetUser(u core.User)
 	// SetSub подменяет подписку в обход сценариев ядра.

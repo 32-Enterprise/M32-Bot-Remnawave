@@ -42,9 +42,13 @@ func (s *CoreStore) UserByTg(ctx context.Context, tgID int64) (core.User, error)
 }
 
 func (s *CoreStore) Ledger(ctx context.Context, userID int64, limit int) ([]core.LedgerEntry, error) {
-	rows, err := s.db.R.QueryContext(ctx,
-		`SELECT id, user_id, amount, reason, ref_type, ref_id, admin_id, comment, created_at
-		 FROM ledger WHERE user_id = ? ORDER BY id DESC LIMIT ?`, userID, limit)
+	return ledgerRows(ctx, s.db.R, "WHERE user_id = ? ORDER BY id DESC LIMIT ?", userID, limit)
+}
+
+// ledgerRows читает строки истории денег; tail это условие и порядок запроса.
+func ledgerRows(ctx context.Context, q querier, tail string, args ...any) ([]core.LedgerEntry, error) {
+	rows, err := q.QueryContext(ctx,
+		"SELECT id, user_id, amount, reason, ref_type, ref_id, admin_id, comment, created_at FROM ledger "+tail, args...)
 	if err != nil {
 		return nil, err
 	}
