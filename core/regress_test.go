@@ -76,7 +76,7 @@ func TestExtraTrafficBurnsAfterRenewal(t *testing.T) {
 	}
 }
 
-// Автоподписка Stars на «Месяц», абонент перешёл на «Год»: очередное списание Stars само ставит смену обратно на «Месяц».
+// Автоплатёж звёздами на «Месяц», абонент перешёл на «Год»: очередное списание Stars само ставит смену обратно на «Месяц».
 func TestStarsChargeKeepsSwitchedTariff(t *testing.T) {
 	e := newStarsEnv(t)
 	ctx := context.Background()

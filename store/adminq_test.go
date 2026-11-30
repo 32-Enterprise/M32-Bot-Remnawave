@@ -326,14 +326,14 @@ func TestStatsStuckUsers(t *testing.T) {
 	}
 }
 
-// Абонент зависшей отмены автоподписки Stars и зависшего письма есть в сводке; подтверждение админу абонента не называет.
+// Абонент зависшей отмены автоплатежа звёздами и зависшего письма есть в сводке; подтверждение админу абонента не называет.
 func TestStatsStuckUserKinds(t *testing.T) {
 	for _, c := range []struct {
 		name, kind string
 		body       func(userID int64) any
 		user       bool
 	}{
-		{"отмена автоподписки Stars", core.KindStarsCancel, func(id int64) any {
+		{"отмена автоплатежа звёздами", core.KindStarsCancel, func(id int64) any {
 			return map[string]any{"user_id": id, "tg_id": 1001, "charge_id": "ch1"}
 		}, true},
 		{"письмо", core.KindMail, func(id int64) any { return core.MailTask{UserID: id, Key: "mail.test"} }, true},

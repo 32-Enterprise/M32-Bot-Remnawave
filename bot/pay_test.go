@@ -95,22 +95,22 @@ func TestStarsSubscription(t *testing.T) {
 	id := strconv.FormatInt(tr.ID, 10)
 	e.press(t, userTg, 5, "bt:"+id)
 	if strings.Contains(render(e.api.take()), "звёздами") {
-		t.Fatal("кнопка автоподписки без настройки")
+		t.Fatal("кнопка автоплатежа звёздами без настройки")
 	}
 	e.set(t, "stars.subscription", "true")
 	e.press(t, userTg, 5, "bt:"+id)
 	if !strings.Contains(render(e.api.take()), "ss:"+id) {
-		t.Fatal("нет кнопки автоподписки")
+		t.Fatal("нет кнопки автоплатежа звёздами")
 	}
 	e.press(t, userTg, 5, "ss:"+id)
 	if got := render(e.api.take()); !strings.Contains(got, "XTR s:"+id+" [{Месяц 200}] period=2592000") {
-		t.Fatalf("ссылка автоподписки: %s", got)
+		t.Fatalf("ссылка автоплатежа звёздами: %s", got)
 	}
 	e.paid(t, userTg, &tg.SuccessfulPayment{Currency: "XTR", TotalAmount: 200, InvoicePayload: "s:" + id,
 		TelegramPaymentChargeID: "rc-1", IsRecurring: true, IsFirstRecurring: true}, nil)
 	u, _ := e.c.UserByTg(context.Background(), userTg)
 	if s, err := e.c.Sub(context.Background(), u.ID); err != nil || s.TariffID != tr.ID {
-		t.Fatalf("автоподписка не оформила тариф: %+v %v", s, err)
+		t.Fatalf("автоплатёж звёздами не оформил тариф: %+v %v", s, err)
 	}
 }
 
@@ -210,7 +210,7 @@ func TestGatewayLimitsText(t *testing.T) {
 	cases := []struct{ min, max, want string }{
 		{"0", "10000", "Этим способом можно оплатить до 100 ₽."},
 		{"50000", "0", "Этим способом можно оплатить от 500 ₽."},
-		{"50000", "100000", "Этим способом можно оплатить от 500 ₽ до 1000 ₽."},
+		{"50000", "100000", "Этим способом можно оплатить от 500 ₽ до 1\u00a0000 ₽."},
 	}
 	for _, c := range cases {
 		e := payEnv(t)

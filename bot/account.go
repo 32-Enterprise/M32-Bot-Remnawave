@@ -41,9 +41,28 @@ func (b *Bot) showRef(ctx context.Context, r *req) error {
 		return err
 	}
 	link := "https://t.me/" + b.botName() + "?start=ref_" + r.user.RefCode
-	return b.show(ctx, r, Screen{Text: b.t(r, "ref.show", map[string]string{"link": link,
+	return b.show(ctx, r, Screen{Text: b.t(r, "ref.show", map[string]string{"link": link, "bonus": b.refBonus(r),
 		"invited": strconv.Itoa(st.Invited), "bought": strconv.Itoa(st.Bought), "earned": money(st.Earned)}),
 		Rows: [][]Button{{{Text: b.t(r, "btn.copy_ref", nil), Copy: link}}, b.up(r, "ref")}})
+}
+
+// refBonus это строка о том, что получит пригласивший за первую оплату друга, с пустой строкой перед ней.
+// Бонус из настроек ref.first_fixed и ref.first_percent; бонуса нет: строки нет.
+func (b *Bot) refBonus(r *req) string {
+	fixed, pct := b.cfg.Int("ref.first_fixed"), b.cfg.Int("ref.first_percent")
+	vars := map[string]string{"amount": money(fixed), "percent": strconv.FormatInt(pct, 10)}
+	key := ""
+	switch {
+	case fixed > 0 && pct > 0:
+		key = "ref.bonus_both"
+	case fixed > 0:
+		key = "ref.bonus_fixed"
+	case pct > 0:
+		key = "ref.bonus_percent"
+	default:
+		return ""
+	}
+	return "\n\n" + b.t(r, key, vars)
 }
 
 func (b *Bot) onPromoAsk(ctx context.Context, r *req, _ Data) error {

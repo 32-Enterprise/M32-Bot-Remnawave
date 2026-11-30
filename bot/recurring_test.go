@@ -55,9 +55,9 @@ func TestAutopayScreensAndConsent(t *testing.T) {
 	e.payRecurring(t, "pm-bot-1")
 	e.sync(t)
 	e.api.take()
-	e.press(t, userTg, 5, "sub")
-	if got := render(e.api.take()); !strings.Contains(got, "Автоплатёж") {
-		t.Fatalf("на экране подписки нет автоплатежа: %s", got)
+	e.press(t, userTg, 5, "auto")
+	if got := render(e.api.take()); !strings.Contains(got, "[🔁 Автоплатёж → rec]") {
+		t.Fatalf("в автопродлении нет автоплатежа: %s", got)
 	}
 	e.press(t, userTg, 5, "rec")
 	golden(t, "autopay_on", e.api.take())
@@ -164,9 +164,9 @@ func TestAutopayShowsStarsSub(t *testing.T) {
 		TelegramPaymentChargeID: "rc-1", IsRecurring: true, IsFirstRecurring: true}, nil)
 	e.sync(t)
 	e.api.take()
-	e.press(t, userTg, 5, "sub")
+	e.press(t, userTg, 5, "auto")
 	if got := render(e.api.take()); !strings.Contains(got, "→ rec]") {
-		t.Fatalf("на экране подписки нет автоплатежа при автоподписке Stars: %s", got)
+		t.Fatalf("на экране подписки нет автоплатежа при автоплатеже звёздами: %s", got)
 	}
 	e.press(t, userTg, 5, "rec")
 	golden(t, "autopay_stars", e.api.take())
@@ -174,6 +174,6 @@ func TestAutopayShowsStarsSub(t *testing.T) {
 	golden(t, "autopay_stars_off", e.api.take())
 	u, _ := e.c.UserByTg(context.Background(), userTg)
 	if subs, err := e.c.LiveStarSubs(context.Background(), u.ID); err != nil || len(subs) != 0 {
-		t.Fatalf("автоподписка Stars не отменена: %v %v", subs, err)
+		t.Fatalf("автоплатёж звёздами не отменён: %v %v", subs, err)
 	}
 }

@@ -166,8 +166,8 @@ func TestConfirmPaymentByHelperAndGateway(t *testing.T) {
 	}
 }
 
-// Автоподписка Stars: неполное списание отклоняется, цена в звёздах за 30 дней округляется вверх
-// и есть, только когда автоподписка и звёзды включены.
+// Автоплатёж звёздами: неполное списание отклоняется, цена в звёздах за 30 дней округляется вверх
+// и есть, только когда он и звёзды включены.
 func TestStarsInputs(t *testing.T) {
 	e := newStarsEnv(t)
 	ctx := context.Background()
@@ -180,7 +180,7 @@ func TestStarsInputs(t *testing.T) {
 		}
 	}
 	if got := e.c.StarsFor30(e.tariff); got != 0 {
-		t.Fatalf("автоподписка выключена, а цена %d", got)
+		t.Fatalf("автоплатёж звёздами выключен, а цена %d", got)
 	}
 	for k, v := range map[string]string{"stars.subscription": "true", "stars.rate": "140"} {
 		if err := e.cfg.Set(k, v); err != nil {

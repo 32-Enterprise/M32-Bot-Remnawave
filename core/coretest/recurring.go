@@ -14,7 +14,7 @@ type recState struct {
 	consents map[int64]core.Consent
 	offers   map[int64]core.ConsentOffer
 	attempts map[int64]core.ChargeAttempt
-	stars    map[[2]int64]core.StarSub // автоподписки Stars по (абонент, тариф)
+	stars    map[[2]int64]core.StarSub // автоплатежи звёздами по (абонент, тариф)
 }
 
 func (r recState) clone() recState {

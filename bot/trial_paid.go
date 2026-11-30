@@ -128,8 +128,5 @@ func (b *Bot) onPaidTrialBuy(ctx context.Context, r *req, d Data) error {
 		return b.showGateways(ctx, r, out.Short.Missing)
 	}
 	r.user.TrialUsed = true
-	if err := b.say(ctx, r.chatID, b.t(r, "trial.paid_done", map[string]string{"days": strconv.Itoa(out.Sub.PeriodDays)})); err != nil {
-		return err
-	}
-	return b.showConnect(ctx, r)
+	return b.showConnectAfter(ctx, r, b.t(r, "trial.paid_done", map[string]string{"days": strconv.Itoa(out.Sub.PeriodDays)}))
 }

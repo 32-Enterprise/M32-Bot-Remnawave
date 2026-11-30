@@ -7,7 +7,7 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
-// showPaid показывает статус платежа после возврата из кассы. Чужой или несуществующий платёж: меню.
+// showPaid показывает статус платежа после возврата из кассы и следующий шаг. Чужой или несуществующий платёж: меню.
 func (b *Bot) showPaid(ctx context.Context, r *req, id int64) error {
 	p, err := b.core.MyPayment(ctx, r.user.ID, id)
 	if errors.Is(err, core.ErrNotFound) {
@@ -18,8 +18,15 @@ func (b *Bot) showPaid(ctx context.Context, r *req, id int64) error {
 	}
 	vars := map[string]string{"amount": money(p.Amount)}
 	s := Screen{Text: b.t(r, "pay.status."+string(p.Status), vars)}
-	if p.Status == core.PayPending {
+	switch p.Status {
+	case core.PayPending:
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.check_pay", data("pchk", p.ID))})
+	case core.PayPaid:
+		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.sub", "sub")})
+	case core.PayFailed:
+		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.topup", "tp")})
+	case core.PayExpired: // деньги могли уйти: тогда разберётся поддержка
+		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.topup", "tp"), b.btn(r, "btn.support", "help")})
 	}
 	s.Rows = append(s.Rows, b.up(r, "paid"))
 	return b.show(ctx, r, s)

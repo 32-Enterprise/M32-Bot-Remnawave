@@ -232,7 +232,7 @@ type Deps struct {
 	Secrets SecretFilter
 	// Methods шифрует способы оплаты автоплатежа. nil: автоплатёж выключен.
 	Methods MethodSealer
-	// StarSubs отменяет автоподписки Stars в Telegram. nil: задачи отмены ждут, пока его подключат.
+	// StarSubs отменяет автоплатежи звёздами в Telegram. nil: задачи отмены ждут, пока его подключат.
 	StarSubs StarSubCanceler
 	Log      *slog.Logger
 }

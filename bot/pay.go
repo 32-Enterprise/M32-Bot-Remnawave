@@ -10,7 +10,7 @@ import (
 )
 
 // onPreCheckout отвечает Telegram, можно ли проводить оплату Stars. «Да» только если платёж наш, этого абонента,
-// ещё ждёт оплаты и сумма та. Автоподписку проверяем по тарифу: цена считается при списании.
+// ещё ждёт оплаты и сумма та. Автоплатёж звёздами проверяем по тарифу: цена считается при списании.
 func (b *Bot) onPreCheckout(ctx context.Context, q *tg.PreCheckoutQuery) error {
 	r := &req{lang: b.lang(q.From.LanguageCode)}
 	kind, id, ok := parsePayload(q.InvoicePayload)
@@ -71,7 +71,7 @@ func (b *Bot) wrongCurrency(ctx context.Context, tgID int64, currency string) er
 	return b.core.ReportError(ctx, "admin.wrong_currency", map[string]string{"tg_id": strconv.FormatInt(tgID, 10), "currency": currency})
 }
 
-// onStarsSub выставляет ссылку на автоподписку Stars: каждые 30 дней Telegram сам списывает звёзды
+// onStarsSub выставляет ссылку на автоплатёж звёздами: каждые 30 дней Telegram сам списывает звёзды
 // за 30-дневный срок тарифа, ядро продлевает подписку.
 func (b *Bot) onStarsSub(ctx context.Context, r *req, d Data) error {
 	id, ok := d.Int(0)

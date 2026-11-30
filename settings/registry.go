@@ -185,7 +185,7 @@ var base = []Def{
 	{Key: "addons.device_month", Kind: KindMoney, Default: "0", Group: "pay", Money: true,
 		Desc: "Цена одного дополнительного устройства за 30 дней в копейках, 0: докупки устройств нет"},
 	{Key: "stars.subscription", Kind: KindBool, Default: "false", Group: "pay", Money: true,
-		Desc: "Автоподписка Stars: Telegram сам списывает звёзды раз в 30 дней за 30-дневный срок тарифа"},
+		Desc: "Автоплатёж звёздами: Telegram сам списывает звёзды раз в 30 дней за 30-дневный срок тарифа"},
 	{Key: "pay.presets", Kind: KindString, Default: "100,250,500,1000", Group: "pay",
 		Desc: "Готовые суммы пополнения в рублях через запятую"},
 	{Key: "stars.rate", Kind: KindMoney, Default: "150", Group: "pay", Money: true,

@@ -87,7 +87,7 @@ func planBuy(c *Core, tx Tx, userID, tariffID int64, days int, now time.Time) (b
 	return b, nil
 }
 
-// buyTx это покупка внутри уже открытой транзакции. Её зовут Buy и списание автоподписки Stars.
+// buyTx это покупка внутри уже открытой транзакции. Её зовут Buy и списание автоплатежа звёздами.
 func (c *Core) buyTx(tx Tx, userID, tariffID int64, days int, now time.Time) (Subscription, error) {
 	b, err := planBuy(c, tx, userID, tariffID, days, now)
 	if err != nil {

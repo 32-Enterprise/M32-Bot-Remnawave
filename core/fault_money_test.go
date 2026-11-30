@@ -101,7 +101,7 @@ func TestFaultMoneyCredit(t *testing.T) {
 			}
 			return e.st, func() error { return e.c.RefundStars(ctxBg, owner, p.ID) }
 		}},
-		{name: "звёзды: автоподписка", build: func(t *testing.T) (coretest.Inspect, func() error) {
+		{name: "звёзды: автоплатёж звёздами", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newStarsEnv(t)
 			return e.st, func() error {
 				_, err := e.c.ChargeRecurring(ctxBg, e.user.ID, e.tariff.ID, "charge-1", 100, true)

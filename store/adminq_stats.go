@@ -66,7 +66,7 @@ func (s *CoreStore) StatsData(ctx context.Context, q core.StatsQuery) (core.Stat
 }
 
 // stuckUsers находит абонентов, у которых зависла задача: синхронизация или действие с панелью по подписке
-// (отвязка, сброс устройств, перевыпуск ссылки), уведомление, письмо или отмена автоподписки Stars.
+// (отвязка, сброс устройств, перевыпуск ссылки), уведомление, письмо или отмена автоплатежа звёздами.
 // У задач без подписки абонент берётся из поля user_id; у подтверждения админу его нет.
 func (s *CoreStore) stuckUsers(ctx context.Context, before time.Time) ([]int64, error) {
 	rows, err := s.db.R.QueryContext(ctx,

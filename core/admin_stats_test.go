@@ -196,7 +196,7 @@ func TestStatsStuckPanelOp(t *testing.T) {
 	}
 }
 
-// Зависшая отмена автоподписки Stars и зависшее письмо показывают абонента в сводке: он может продолжать платить
+// Зависшая отмена автоплатежа звёздами и зависшее письмо показывают абонента в сводке: он может продолжать платить
 // звёздами или не получать писем. Подтверждение админу абонента не называет: в сводке только число задач.
 func TestStatsStuckUserKinds(t *testing.T) {
 	for _, c := range []struct {
@@ -204,7 +204,7 @@ func TestStatsStuckUserKinds(t *testing.T) {
 		body       func(userID int64) any
 		user       bool
 	}{
-		{"отмена автоподписки Stars", core.KindStarsCancel, func(id int64) any {
+		{"отмена автоплатежа звёздами", core.KindStarsCancel, func(id int64) any {
 			return map[string]any{"user_id": id, "tg_id": 1001, "charge_id": "ch1"}
 		}, true},
 		{"письмо", core.KindMail, func(id int64) any { return core.MailTask{UserID: id, Key: "mail.test"} }, true},

@@ -104,7 +104,7 @@ func (b *Bot) onGateway(ctx context.Context, r *req, d Data) error {
 	return b.show(ctx, r, s)
 }
 
-// Данные счёта Stars: p:<платёж> для пополнения, s:<тариф> для автоподписки.
+// Данные счёта Stars: p:<платёж> для пополнения, s:<тариф> для автоплатежа звёздами.
 func payPayload(id int64) string     { return "p:" + strconv.FormatInt(id, 10) }
 func subPayload(tariff int64) string { return "s:" + strconv.FormatInt(tariff, 10) }
 

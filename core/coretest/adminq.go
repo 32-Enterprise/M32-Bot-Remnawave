@@ -216,7 +216,7 @@ func cmpTime(refunded, paid time.Time) time.Time {
 }
 
 // taskUser находит абонента задачи очереди, как SQLite: у синхронизации и действия с панелью по подписке,
-// у уведомления, письма, подтверждения и отмены автоподписки Stars по полю user_id (у подтверждения его нет).
+// у уведомления, письма, подтверждения и отмены автоплатежа звёздами по полю user_id (у подтверждения его нет).
 func (s *Store) taskUser(t core.Task) int64 {
 	switch t.Kind {
 	case core.KindPanelSync, core.KindPanelOp:

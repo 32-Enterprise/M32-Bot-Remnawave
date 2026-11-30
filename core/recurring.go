@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/32-Enterprise/worker/texts"
 )
 
 // ConsentRequest это согласие абонента при оплате: на какой тариф и срок, и явная галка.
@@ -106,14 +108,8 @@ func (c *Core) renderTerms(lang, tariff string, amount int64, days int) string {
 	return strings.NewReplacer(pairs...).Replace(raw)
 }
 
-// moneyText пишет копейки рублями: 25000 это «250 ₽», 25050 это «250,50 ₽».
-func moneyText(kop int64) string {
-	rub := strconv.FormatInt(kop/100, 10)
-	if k := kop % 100; k != 0 {
-		rub += "," + strconv.FormatInt(k/10, 10) + strconv.FormatInt(k%10, 10)
-	}
-	return rub + " ₽"
-}
+// moneyText пишет копейки рублями тем же видом, что и бот: «250 ₽», «1 000 ₽».
+func moneyText(kop int64) string { return texts.Money(kop) }
 
 // consentFromOffer превращает согласие при оплате в согласие на автоплатёж, когда касса подтвердила платёж.
 // Её зовут после зачисления своей транзакцией (saveMethod): способ не зашифровался, согласие не создаётся,

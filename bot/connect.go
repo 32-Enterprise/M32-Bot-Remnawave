@@ -9,7 +9,11 @@ import (
 // showConnect показывает подключение: одно-два приложения, где скачать и кнопку «Добавить подписку».
 // Своя схема приложения (happ://) текстом не показывается: Telegram не открывает её кнопкой,
 // поэтому кнопка ведёт на /dl, а сервер переводит браузер в приложение.
-func (b *Bot) showConnect(ctx context.Context, r *req) error {
+func (b *Bot) showConnect(ctx context.Context, r *req) error { return b.showConnectAfter(ctx, r, "") }
+
+// showConnectAfter показывает подключение с первой строкой head: что только что случилось, например «пробный
+// включён». Так итог и следующий шаг идут одним сообщением, а не двумя.
+func (b *Bot) showConnectAfter(ctx context.Context, r *req, head string) error {
 	sub, hasSub, err := b.sub(ctx, r)
 	if err != nil {
 		return err
@@ -17,10 +21,13 @@ func (b *Bot) showConnect(ctx context.Context, r *req) error {
 	if !hasSub {
 		return b.showSub(ctx, r) // там предложат пробный период или покупку
 	}
-	if sub.SubURL == "" {
-		return b.show(ctx, r, Screen{Text: b.t(r, "sub.pending", nil), Rows: [][]Button{{b.btn(r, "btn.check", "con")}, b.up(r, "connect")}})
+	if head != "" {
+		head += "\n\n"
 	}
-	s := Screen{Text: b.t(r, "connect.title", nil)}
+	if sub.SubURL == "" {
+		return b.show(ctx, r, Screen{Text: head + b.t(r, "sub.pending", nil), Rows: [][]Button{{b.btn(r, "btn.refresh", "con")}, b.up(r, "connect")}})
+	}
+	s := Screen{Text: head + b.t(r, "connect.title", nil)}
 	tok := apps.Token(b.dlKey, r.user.ID, sub.SubURL, b.now())
 	for _, a := range apps.List(b.cfg.String("connect.apps")) {
 		var stores []Button

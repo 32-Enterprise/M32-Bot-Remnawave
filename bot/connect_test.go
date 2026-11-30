@@ -36,7 +36,7 @@ func TestConnectScreen(t *testing.T) {
 			}
 		}
 	}
-	if strings.Count(got, "Добавить в") != 2 {
+	if strings.Count(got, "[➕ Добавить в") != 2 {
 		t.Fatalf("на экране не два приложения: %s", got)
 	}
 }

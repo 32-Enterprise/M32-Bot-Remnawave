@@ -90,7 +90,7 @@
           "key": "stars.subscription",
           "kind": "bool",
           "group": "pay",
-          "desc": "Автоподписка Stars: Telegram сам списывает звёзды раз в 30 дней за 30-дневный срок тарифа",
+          "desc": "Автоплатёж звёздами: Telegram сам списывает звёзды раз в 30 дней за 30-дневный срок тарифа",
           "default": "false",
           "value": "false",
           "changed": false,

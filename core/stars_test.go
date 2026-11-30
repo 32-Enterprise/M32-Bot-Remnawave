@@ -63,7 +63,7 @@ func TestRecurringCharge(t *testing.T) {
 		t.Fatalf("второе списание: срок %v", next.ExpiresAt)
 	}
 	if b := balance(t, e.st, e.user.ID); b != 0 {
-		t.Fatalf("деньги автоподписки должны уйти на продление, баланс %d", b)
+		t.Fatalf("деньги автоплатежа звёздами должны уйти на продление, баланс %d", b)
 	}
 }
 
@@ -73,7 +73,7 @@ func TestRecurringCanceledLivesToEnd(t *testing.T) {
 	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-1", 100, false); err != nil {
 		t.Fatal(err)
 	}
-	// Абонент отменил автоподписку в Telegram: следующего списания нет.
+	// Абонент отменил автоплатёж звёздами в Telegram: следующего списания нет.
 	e.clock.Add(29 * 24 * time.Hour)
 	if n, _ := e.c.ExpireDue(ctx); n != 0 {
 		t.Fatal("подписка отключилась до конца оплаченного срока")

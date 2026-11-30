@@ -9,7 +9,7 @@
 | Касса | Что принимает | Ключи | Уведомления | Проверена вживую |
 |---|---|---|---|---|
 | Ручной перевод | перевод по реквизитам, админ подтверждает | `manual.details` | нет | нет |
-| Telegram Stars | звёзды, автоподписка | `stars.rate` | через бота | нет |
+| Telegram Stars | звёзды, автоплатёж | `stars.rate` | через бота | нет |
 | ЮKassa | карты, СБП | `yookassa.shop_id`, `yookassa.secret_key` | только с адресов ЮKassa, сверка с API | нет |
 | CryptoBot | крипта в Telegram | `cryptobot.token` | подпись HMAC | нет |
 | Platega | СБП, карты | `platega.merchant_id`, `platega.secret` | сверка с API | нет |

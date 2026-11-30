@@ -27,14 +27,14 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 	switch {
 	case sub.Imported:
 		tb, dv := core.Limits(sub, core.Tariff{})
-		name, traffic, devices = b.t(r, "sub.imported_name", nil), b.gb(r, tb), b.count(r, dv)
+		name, traffic, devices = b.t(r, "sub.imported_name", nil), b.gb(r, tb), b.devicesMax(r, dv)
 	case !sub.Trial:
 		t, err := b.core.Tariff(ctx, sub.TariffID)
 		if err != nil {
 			return err
 		}
 		tb, dv := core.Limits(sub, t)
-		name, traffic, devices = t.Name, b.gb(r, tb), b.count(r, dv)
+		name, traffic, devices = t.Name, b.gb(r, tb), b.devicesMax(r, dv)
 	}
 	if sub.InGrace(b.now()) { // в мягком доступе трафик свой, устройства как были
 		traffic = b.gb(r, max(b.cfg.Int("grace.traffic_gb"), 1)<<30)
@@ -47,6 +47,7 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 		"traffic": traffic, "devices": devices, "autorenew": auto})}
 	if sub.SubURL == "" {
 		s.Text += "\n\n" + b.t(r, "sub.pending", nil)
+		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.refresh", "sub")})
 	} else {
 		s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.copy", nil), Copy: sub.SubURL}})
 	}
@@ -75,17 +76,38 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 			s.Rows = append(s.Rows, row)
 		}
 	}
-	if !sub.Trial && !sub.Imported {
+	if renewable(sub) || b.hasAutopay(ctx, r) {
+		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.autorenew", "auto")})
+	}
+	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.devices", "dev"), b.btn(r, "btn.revoke", "rv")}, b.up(r, "sub"))
+	return b.show(ctx, r, s)
+}
+
+// renewable говорит, что подписку можно продлевать с баланса: пробный и перенесённая из панели не продлеваются.
+func renewable(s core.Subscription) bool { return !s.Trial && !s.Imported }
+
+// showAuto это выбор, как подписка продлевается сама: с баланса (переключатель) и автоплатёж с карты или звёздами.
+func (b *Bot) showAuto(ctx context.Context, r *req) error {
+	sub, hasSub, err := b.sub(ctx, r)
+	if err != nil {
+		return err
+	}
+	if !hasSub {
+		return b.showSub(ctx, r)
+	}
+	s := Screen{Text: b.t(r, "auto.screen_autopay", nil)}
+	if renewable(sub) {
+		state, toggle := b.t(r, "sub.off", nil), b.btn(r, "btn.autorenew_on", "ar:1")
 		if sub.AutoRenew {
-			s.Rows = append(s.Rows, []Button{b.btn(r, "btn.autorenew_off", "ar:0")})
-		} else {
-			s.Rows = append(s.Rows, []Button{b.btn(r, "btn.autorenew_on", "ar:1")})
+			state, toggle = b.t(r, "sub.on", nil), b.btn(r, "btn.autorenew_off", "ar:0")
 		}
+		s.Text = b.t(r, "auto.screen", map[string]string{"state": state})
+		s.Rows = append(s.Rows, []Button{toggle})
 	}
 	if b.hasAutopay(ctx, r) {
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.autopay", "rec")})
 	}
-	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.devices", "dev"), b.btn(r, "btn.revoke", "rv")}, b.up(r, "sub"))
+	s.Rows = append(s.Rows, b.up(r, "auto"))
 	return b.show(ctx, r, s)
 }
 
@@ -94,7 +116,7 @@ func (b *Bot) onAutoRenew(ctx context.Context, r *req, d Data) error {
 	if err := b.core.SetAutoRenew(ctx, r.user.ID, on); err != nil {
 		return err
 	}
-	return b.showSub(ctx, r)
+	return b.showAuto(ctx, r)
 }
 
 func (b *Bot) onRevokeAsk(ctx context.Context, r *req, _ Data) error {
@@ -126,10 +148,7 @@ func (b *Bot) onTrial(ctx context.Context, r *req, _ Data) error {
 		return err
 	}
 	r.user.TrialUsed = true
-	if err := b.say(ctx, r.chatID, b.t(r, "trial.done", map[string]string{"days": strconv.Itoa(sub.PeriodDays)})); err != nil {
-		return err
-	}
-	return b.showConnect(ctx, r)
+	return b.showConnectAfter(ctx, r, b.t(r, "trial.done", map[string]string{"days": strconv.Itoa(sub.PeriodDays)}))
 }
 
 // channelURL делает ссылку на канал: ссылка из настройки, если она есть (нужна для закрытого канала
@@ -141,7 +160,7 @@ func channelURL(link, ch string) string {
 	return "https://t.me/" + strings.TrimPrefix(ch, "@")
 }
 
-// hasAutopay говорит, что экран автоплатежа нужен: автоплатёж включён в настройках, есть согласие или автоподписка Stars.
+// hasAutopay говорит, что экран автоплатежа нужен: автоплатёж включён в настройках, есть согласие или автоплатёж звёздами.
 func (b *Bot) hasAutopay(ctx context.Context, r *req) bool {
 	if b.core.RecurringOn() {
 		return true

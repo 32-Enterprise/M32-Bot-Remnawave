@@ -45,5 +45,5 @@ func (b *Bot) onWebLogin(ctx context.Context, r *req, d Data) error {
 	case ans.Locked:
 		key = "bot.web_login_locked"
 	}
-	return b.show(ctx, r, Screen{Text: b.t(r, key, nil)})
+	return b.show(ctx, r, Screen{Text: b.t(r, key, nil), Rows: [][]Button{b.up(r, "done")}})
 }

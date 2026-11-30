@@ -63,7 +63,7 @@ func (b *Bot) onGatewaySaving(ctx context.Context, r *req, d Data) error {
 	if !b.once(r, d) {
 		return b.answer(ctx, r, b.t(r, "bot.busy", nil))
 	}
-	_, inv, err := b.core.CreateSavingPayment(ctx, r.user.ID, d.Args[0], amount, "",
+	p, inv, err := b.core.CreateSavingPayment(ctx, r.user.ID, d.Args[0], amount, "",
 		core.ConsentRequest{TariffID: pb.TariffID, Days: pb.Days, Agree: true, Amount: shown, Trial: pb.Trial})
 	if errors.Is(err, core.ErrConsentChanged) {
 		b.forget(pressKey(r.from.ID, r.msgID, d))
@@ -84,11 +84,11 @@ func (b *Bot) onGatewaySaving(ctx context.Context, r *req, d Data) error {
 	if inv.URL != "" {
 		s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.pay", vars), URL: inv.URL}})
 	}
-	s.Rows = append(s.Rows, b.up(r, "invoice"))
+	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.check_pay", data("pchk", p.ID))}, b.up(r, "invoice"))
 	return b.show(ctx, r, s)
 }
 
-// showRecurring показывает автоплатёж: состояние, автоподписки Stars, отключение и подтверждение новых условий.
+// showRecurring показывает автоплатёж: состояние, автоплатежи звёздами, отключение и подтверждение новых условий.
 func (b *Bot) showRecurring(ctx context.Context, r *req) error {
 	stars, err := b.starSubsText(ctx, r)
 	if err != nil {
@@ -97,7 +97,8 @@ func (b *Bot) showRecurring(ctx context.Context, r *req) error {
 	cs, err := b.core.LiveConsent(ctx, r.user.ID)
 	if errors.Is(err, core.ErrNoConsent) {
 		if stars == "" {
-			return b.show(ctx, r, Screen{Text: b.t(r, "recurring.screen_none", nil), Rows: [][]Button{b.up(r, "recurring")}})
+			return b.show(ctx, r, Screen{Text: b.t(r, "recurring.screen_none", nil),
+				Rows: [][]Button{{b.btn(r, "btn.choose_tariff", "buy")}, b.up(r, "recurring")}})
 		}
 		return b.show(ctx, r, Screen{Text: stars, Rows: [][]Button{{b.btn(r, "btn.autopay_off", "recoff")}, b.up(r, "recurring")}})
 	}
@@ -128,7 +129,7 @@ func (b *Bot) showRecurring(ctx context.Context, r *req) error {
 	return b.show(ctx, r, s)
 }
 
-// starSubsText описывает идущие автоподписки Stars абонента, по строке на тариф. Нет их: пустая строка.
+// starSubsText описывает идущие автоплатежи звёздами абонента, по строке на тариф. Нет их: пустая строка.
 func (b *Bot) starSubsText(ctx context.Context, r *req) (string, error) {
 	subs, err := b.core.LiveStarSubs(ctx, r.user.ID)
 	if err != nil {

@@ -17,6 +17,7 @@ func (b *Bot) register() {
 	b.acts["help"] = func(ctx context.Context, r *req, _ Data) error { return b.showHelp(ctx, r) }
 	b.acts["sub"] = func(ctx context.Context, r *req, _ Data) error { return b.showSub(ctx, r) }
 	b.acts["ar"] = b.onAutoRenew
+	b.acts["auto"] = func(ctx context.Context, r *req, _ Data) error { return b.showAuto(ctx, r) }
 	b.acts["rv"] = b.onRevokeAsk
 	b.acts["rvok"] = b.onRevoke
 	b.acts["dev"] = func(ctx context.Context, r *req, d Data) error {

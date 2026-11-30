@@ -11,7 +11,7 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
-// fakeStarSubs запоминает отмены автоподписки Stars в Telegram.
+// fakeStarSubs запоминает отмены автоплатежа звёздами в Telegram.
 type fakeStarSubs struct {
 	mu       sync.Mutex
 	canceled []string // «tg:номер списания»
@@ -24,7 +24,7 @@ func (f *fakeStarSubs) CancelStarSub(_ context.Context, userTg int64, chargeID s
 	return nil
 }
 
-// newStarSubsEnv это касса Stars с отменой автоподписки и абонент, оформивший её на «Месяц» (первое списание sub-1,
+// newStarSubsEnv это касса Stars с отменой автоплатежа звёздами и абонент, оформивший его на «Месяц» (первое списание sub-1,
 // второе sub-2: отменяется подписка по номеру первого).
 func newStarSubsEnv(t *testing.T) (*starsEnv, *fakeStarSubs) {
 	t.Helper()
@@ -113,7 +113,7 @@ func TestStarSubCanceled(t *testing.T) {
 	}
 }
 
-// Без автоподписки и согласия отключать нечего, Telegram не зовётся.
+// Без автоплатежа звёздами и согласия отключать нечего, Telegram не зовётся.
 func TestNoStarSubNothingToCancel(t *testing.T) {
 	e := newStarsEnv(t)
 	f := &fakeStarSubs{}
@@ -130,7 +130,7 @@ func TestNoStarSubNothingToCancel(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := f.list(); len(got) != 0 {
-		t.Fatalf("отмена без автоподписки: %v", got)
+		t.Fatalf("отмена без автоплатежа звёздами: %v", got)
 	}
 }
 
@@ -139,7 +139,7 @@ func TestLiveStarSubsAfterDisable(t *testing.T) {
 	e, _ := newStarSubsEnv(t)
 	subs, err := e.c.LiveStarSubs(ctx, e.user.ID)
 	if err != nil || len(subs) != 1 || subs[0].TariffID != e.tariff.ID || subs[0].ChargeID != "sub-1" {
-		t.Fatalf("идущие автоподписки: %+v %v", subs, err)
+		t.Fatalf("идущие автоплатежи звёздами: %+v %v", subs, err)
 	}
 	if err := e.c.DisableRecurring(ctx, e.user.ID); err != nil {
 		t.Fatal(err)

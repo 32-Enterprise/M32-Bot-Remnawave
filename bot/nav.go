@@ -7,7 +7,8 @@ var parents = map[string]string{
 	"sub":            "m",
 	"connect":        "m",
 	"devices":        "sub",
-	"recurring":      "sub",
+	"auto":           "sub",
+	"recurring":      "auto",
 	"addons_traffic": "sub",
 	"addons_need":    "sub",
 	"tariffs":        "m",
@@ -36,6 +37,7 @@ var parents = map[string]string{
 	"gift_confirm":   "gt",
 	"gift_mine":      "gf",
 	"gift_claimed":   "m",
+	"done":           "m", // итог без пути дальше: привязка, вход на сайт
 }
 
 // up это ряд с кнопкой шага назад с экрана screen. args это аргументы экрана-родителя, например тариф.

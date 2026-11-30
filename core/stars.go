@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// recurringDays это срок автоподписки Stars. Другого Telegram не даёт.
+// recurringDays это срок автоплатежа звёздами. Другого Telegram не даёт.
 const recurringDays = 30
 
 // Refunder это касса, которая умеет возвращать оплату. У Stars возврат делает бот через Telegram.
@@ -19,7 +19,7 @@ type Refunder interface {
 // Тогда возврат считается сделанным: так повтор после сбоя базы доводит отмену зачисления до конца.
 var ErrAlreadyRefunded = errors.New("оплата уже возвращена")
 
-// ChargeRecurring проводит очередное списание автоподписки Stars. Сначала платёж и зачисление по реально
+// ChargeRecurring проводит очередное списание автоплатежа звёздами. Сначала платёж и зачисление по реально
 // уплаченным звёздам и текущему курсу, отдельной транзакцией: Telegram звёзды уже списал, и деньги не должны
 // пропасть ни при какой ошибке продления. Потом продление на 30 дней с баланса. Если продлить нельзя
 // (тариф скрыт, абонент сменил тариф, денег по новой цене не хватает), деньги остаются на балансе,
@@ -73,7 +73,7 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 			done = true
 			return nil
 		}
-		// Автоподписка продлевает только свой тариф. Абонент перешёл на другой: смену назад она не ставит.
+		// Автоплатёж звёздами продлевает только свой тариф. Абонент перешёл на другой: смену назад он не ставит.
 		if cur, err := tx.SubByUser(userID); err == nil && !cur.Trial && cur.TariffID != tariffID &&
 			cur.Status == SubActive && cur.ExpiresAt.After(now) {
 			return ErrOtherTariff
@@ -91,7 +91,7 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 		return cur, serr
 	}
 	if err != nil {
-		c.log.Warn("автоподписка: деньги зачислены, продлить не вышло", "user", userID, "tariff", tariffID, "err", err)
+		c.log.Warn("автоплатёж звёздами: деньги зачислены, продлить не вышло", "user", userID, "tariff", tariffID, "err", err)
 		stop := errors.Is(err, ErrOtherTariff) || errors.Is(err, ErrBanned)
 		if nerr := c.tx(ctx, func(tx Tx) error {
 			now := c.clock.Now()
@@ -107,7 +107,7 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 			return enqueueAdmin(tx, AdminTask{Topic: TopicErrors, Key: "admin.recurring_failed",
 				Vars: map[string]string{"user_id": itoa(userID), "tariff": itoa(tariffID)}}, now)
 		}); nerr != nil {
-			c.log.Error("автоподписка: уведомление и отмена не записаны", "user", userID, "err", nerr)
+			c.log.Error("автоплатёж звёздами: уведомление и отмена не записаны", "user", userID, "err", nerr)
 		}
 		return Subscription{}, err
 	}
@@ -243,8 +243,8 @@ func (c *Core) closeGifts(tx Tx, userID, rest int64, now time.Time) (int64, erro
 	return rest, nil
 }
 
-// StarsFor30 отдаёт цену автоподписки Stars на тариф: 30-дневный срок по текущему курсу, с округлением вверх.
-// 0 значит, что автоподписка недоступна: выключена, нет 30-дневного срока или курс не задан.
+// StarsFor30 отдаёт цену автоплатежа звёздами на тариф: 30-дневный срок по текущему курсу, с округлением вверх.
+// 0 значит, что автоплатёж звёздами недоступен: выключен, нет 30-дневного срока или курс не задан.
 func (c *Core) StarsFor30(t Tariff) int64 {
 	rate := c.cfg.Int("stars.rate")
 	p, ok := t.period(30)

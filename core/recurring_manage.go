@@ -8,7 +8,7 @@ import (
 )
 
 // DisableRecurring отключает автоплатёж абонента одним действием: списаний больше нет, способ оплаты отзывается
-// у кассы, автоподписка Stars отменяется в Telegram через очередь. Недоступная касса отключению не мешает:
+// у кассы, автоплатёж звёздами отменяется в Telegram через очередь. Недоступная касса отключению не мешает:
 // отзыв повторяет фоновая задача. Отключать нечего: ErrNoConsent.
 func (c *Core) DisableRecurring(ctx context.Context, userID int64) error {
 	var cs Consent
@@ -25,7 +25,7 @@ func (c *Core) DisableRecurring(ctx context.Context, userID int64) error {
 }
 
 // AdminDisableRecurring отключает автоплатёж абонента от имени админа: списаний больше нет, способ оплаты отзывается
-// у кассы, автоподписка Stars отменяется, абонент получает сообщение. Нужно право grant: действие влияет на деньги
+// у кассы, автоплатёж звёздами отменяется, абонент получает сообщение. Нужно право grant: действие влияет на деньги
 // абонента. Запись в журнале действий идёт в той же транзакции.
 func (c *Core) AdminDisableRecurring(ctx context.Context, actorTg, userID int64) error {
 	var cs Consent
@@ -45,7 +45,7 @@ func (c *Core) AdminDisableRecurring(ctx context.Context, actorTg, userID int64)
 	return err
 }
 
-// disableRecurringTx отзывает согласие на автоплатёж и отменяет автоподписки Stars. Отдаёт отозванное согласие
+// disableRecurringTx отзывает согласие на автоплатёж и отменяет автоплатежи звёздами. Отдаёт отозванное согласие
 // (пустое, если его не было). Нет ни того, ни другого: ErrNoConsent.
 func disableRecurringTx(tx Tx, userID int64, now time.Time) (Consent, error) {
 	cs, err := tx.LiveConsent(userID)

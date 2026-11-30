@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// StarSub это автоподписка Stars абонента на тариф: Telegram сам списывает звёзды раз в 30 дней.
+// StarSub это автоплатёж звёздами абонента на тариф: Telegram сам списывает звёзды раз в 30 дней.
 type StarSub struct {
 	UserID   int64
 	TariffID int64
@@ -17,22 +17,22 @@ type StarSub struct {
 	CanceledAt time.Time // нулевое: подписка идёт
 }
 
-// StarSubCanceler отменяет автоподписку Stars в Telegram (editUserStarSubscription). Реализует бот.
+// StarSubCanceler отменяет автоплатёж звёздами в Telegram (editUserStarSubscription). Реализует бот.
 type StarSubCanceler interface {
 	CancelStarSub(ctx context.Context, userTgID int64, chargeID string) error
 }
 
-// StarSubTx это автоподписки Stars внутри транзакции.
+// StarSubTx это автоплатежи звёздами внутри транзакции.
 type StarSubTx interface {
-	// StarSub отдаёт автоподписку абонента на тариф. Нет: ErrNotFound.
+	// StarSub отдаёт автоплатёж звёздами абонента на тариф. Нет: ErrNotFound.
 	StarSub(userID, tariffID int64) (StarSub, error)
-	// SaveStarSub записывает автоподписку: новая пара (абонент, тариф) добавляется, прежняя заменяется.
+	// SaveStarSub записывает автоплатёж звёздами: новая пара (абонент, тариф) добавляется, прежняя заменяется.
 	SaveStarSub(s StarSub) error
-	// LiveStarSubs отдаёт неотменённые автоподписки абонента.
+	// LiveStarSubs отдаёт неотменённые автоплатежи звёздами абонента.
 	LiveStarSubs(userID int64) ([]StarSub, error)
 }
 
-// KindStarsCancel отменяет автоподписку Stars в Telegram.
+// KindStarsCancel отменяет автоплатёж звёздами в Telegram.
 const KindStarsCancel = "stars.cancel"
 
 type starCancelTask struct {
@@ -41,10 +41,10 @@ type starCancelTask struct {
 	ChargeID string `json:"charge_id"`
 }
 
-// errNoStarSubs значит, что отменять автоподписку Stars некому: бот не подключён.
-var errNoStarSubs = errors.New("отмена автоподписки Stars не подключена")
+// errNoStarSubs значит, что отменять автоплатёж звёздами некому: бот не подключён.
+var errNoStarSubs = errors.New("отмена автоплатежа звёздами не подключена")
 
-// noteStarSub запоминает автоподписку по списанию. Первое списание новой подписки даёт её номер. Подписка уже
+// noteStarSub запоминает автоплатёж звёздами по списанию. Первое списание новой подписки даёт её номер. Подписка уже
 // известна: очередное списание ничего не меняет, а отменённую не оживляет, пока абонент не оформит её заново.
 func noteStarSub(tx Tx, userID, tariffID int64, chargeID string, first bool, now time.Time) error {
 	_, err := tx.StarSub(userID, tariffID)
@@ -57,7 +57,7 @@ func noteStarSub(tx Tx, userID, tariffID int64, chargeID string, first bool, now
 	return tx.SaveStarSub(StarSub{UserID: userID, TariffID: tariffID, ChargeID: chargeID, CreatedAt: now})
 }
 
-// cancelStarSubsTx отмечает отменёнными автоподписки абонента (tariffID 0: все) и ставит их отмену в Telegram
+// cancelStarSubsTx отмечает отменёнными автоплатежи звёздами абонента (tariffID 0: все) и ставит их отмену в Telegram
 // в очередь. Отдаёт, сколько отменено.
 func cancelStarSubsTx(tx Tx, userID, tariffID int64, now time.Time) (int, error) {
 	subs, err := tx.LiveStarSubs(userID)
@@ -92,7 +92,7 @@ func cancelStarSubsTx(tx Tx, userID, tariffID int64, now time.Time) (int, error)
 	return n, nil
 }
 
-// runStarCancel отменяет автоподписку в Telegram. Ошибка: задача повторится по расписанию очереди.
+// runStarCancel отменяет автоплатёж звёздами в Telegram. Ошибка: задача повторится по расписанию очереди.
 func (c *Core) runStarCancel(ctx context.Context, payload []byte) error {
 	var t starCancelTask
 	if err := json.Unmarshal(payload, &t); err != nil {
@@ -104,7 +104,7 @@ func (c *Core) runStarCancel(ctx context.Context, payload []byte) error {
 	return c.starSubs.CancelStarSub(ctx, t.TgID, t.ChargeID)
 }
 
-// LiveStarSubs отдаёт идущие автоподписки Stars абонента: экран автоплатежа показывает их рядом с согласием
+// LiveStarSubs отдаёт идущие автоплатежи звёздами абонента: экран автоплатежа показывает их рядом с согласием
 // на карту, кнопка отключения отменяет их через DisableRecurring.
 func (c *Core) LiveStarSubs(ctx context.Context, userID int64) ([]StarSub, error) {
 	var out []StarSub

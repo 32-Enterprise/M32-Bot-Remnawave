@@ -3,6 +3,8 @@ package bot
 import (
 	"html"
 	"strconv"
+
+	"github.com/32-Enterprise/worker/texts"
 )
 
 // rawVars это подстановки, которые уже собраны из текстов по ключу и экранированы: их не трогаем.
@@ -25,18 +27,8 @@ func (b *Bot) t(r *req, key string, vars map[string]string) string {
 // английский, пустой код язык по умолчанию из настройки lang.default (или русский).
 func (b *Bot) lang(code string) string { return b.core.Lang(code) }
 
-// money пишет копейки рублями: 25000 → «250 ₽», 25050 → «250,50 ₽».
-func money(kop int64) string {
-	sign := ""
-	if kop < 0 {
-		sign, kop = "-", -kop
-	}
-	rub := strconv.FormatInt(kop/100, 10)
-	if k := kop % 100; k != 0 {
-		rub += "," + strconv.FormatInt(k/10, 10) + strconv.FormatInt(k%10, 10)
-	}
-	return sign + rub + " ₽"
-}
+// money пишет копейки рублями: 25000 → «250 ₽», 100000 → «1 000 ₽».
+func money(kop int64) string { return texts.Money(kop) }
 
 // gb пишет байты гигабайтами, 0 значит без лимита.
 func (b *Bot) gb(r *req, bytes int64) string {
@@ -52,6 +44,14 @@ func (b *Bot) count(r *req, n int) string {
 		return b.t(r, "sub.unlimited", nil)
 	}
 	return strconv.Itoa(n)
+}
+
+// devicesMax пишет предел устройств подписки: «до 3», 0 значит без лимита.
+func (b *Bot) devicesMax(r *req, n int) string {
+	if n <= 0 {
+		return b.t(r, "sub.unlimited", nil)
+	}
+	return b.t(r, "sub.devices_max", map[string]string{"n": strconv.Itoa(n)})
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }

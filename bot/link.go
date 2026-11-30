@@ -34,12 +34,12 @@ func (b *Bot) onLink(ctx context.Context, r *req, d Data) error {
 			return err
 		}
 		r.user, r.lang = u, u.Lang
-		return b.show(ctx, r, Screen{Text: b.t(r, "bot.link_ok", nil), Rows: [][]Button{{b.btn(r, "btn.menu", "m")}}})
+		return b.show(ctx, r, Screen{Text: b.t(r, "bot.link_ok", nil), Rows: [][]Button{b.up(r, "done")}})
 	case "no":
 		if err := b.core.LinkTgCancel(ctx, id, r.from.ID); err != nil {
 			return err
 		}
-		return b.show(ctx, r, Screen{Text: b.t(r, "bot.link_no", nil)})
+		return b.show(ctx, r, Screen{Text: b.t(r, "bot.link_no", nil), Rows: [][]Button{b.up(r, "done")}})
 	}
 	return core.ErrInvalid
 }

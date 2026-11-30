@@ -5,10 +5,10 @@
       "params": [
         "days"
       ],
-      "default_ru": "🆓 Пробный период на {days} дн. включён! Осталось подключиться.",
-      "default_en": "🆓 Your {days}-day free trial is on! Now just connect.",
+      "default_ru": "🆓 Пробный период на {days} дн. включён.",
+      "default_en": "🆓 Your {days}-day free trial is on.",
       "ru": "Готово, ещё {days} дн.",
-      "en": "🆓 Your {days}-day free trial is on! Now just connect.",
+      "en": "🆓 Your {days}-day free trial is on.",
       "changed_ru": true,
       "changed_en": false
     }
