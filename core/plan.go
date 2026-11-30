@@ -38,8 +38,9 @@ func (c *Core) CancelPlan(ctx context.Context, userID int64) error {
 }
 
 // dropPlan стирает ждущую смену и возвращает её цену на баланс одной транзакцией.
+// Цена подарочной смены не деньги абонента, её не возвращают.
 func (c *Core) dropPlan(tx Tx, sub Subscription, now time.Time) error {
-	if sub.NextPrice > 0 {
+	if sub.NextPrice > 0 && !sub.NextGift {
 		if _, err := move(tx, now, LedgerEntry{UserID: sub.UserID, Amount: sub.NextPrice, Reason: ReasonRefund,
 			RefType: "plan_cancel", Comment: "отмена смены тарифа"}); err != nil {
 			return err
@@ -51,12 +52,15 @@ func (c *Core) dropPlan(tx Tx, sub Subscription, now time.Time) error {
 }
 
 // startPlan включает ждущую смену в день окончания: новый тариф продлевает срок от старой даты окончания.
-// Тарифа больше нет: смена отменяется, деньги возвращаются, подписка истекает как обычно (switched=false).
+// Тарифа больше нет: смена отменяется, деньги возвращаются (кроме подарка), подписка истекает как обычно (switched=false).
 func (c *Core) startPlan(tx Tx, s Subscription, now time.Time) (switched bool, err error) {
 	t, err := tx.Tariff(s.NextTariffID)
 	if errors.Is(err, ErrNotFound) {
 		if err := c.dropPlan(tx, s, now); err != nil {
 			return false, err
+		}
+		if s.NextGift {
+			return false, enqueueNotify(tx, NotifyTask{UserID: s.UserID, Key: "notify.gift_plan_dropped"}, now)
 		}
 		return false, enqueueNotify(tx, NotifyTask{UserID: s.UserID, Key: "notify.plan_dropped",
 			Vars: map[string]string{"amount": itoa(s.NextPrice)}}, now)

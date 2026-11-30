@@ -33,6 +33,8 @@ var notifyDefs = []Def{
 		En: "✅ Your {tariff} plan is on, active until {until}."},
 	{Key: "notify.plan_dropped", Params: []string{"amount"}, Default: "Тариф, на который вы перешли, больше не продаётся. {amount} вернулись на баланс.",
 		En: "The plan you switched to is no longer sold. {amount} went back to your balance."},
+	{Key: "notify.gift_plan_dropped", Default: "Тариф из подарка больше не продаётся, смена тарифа отменена.",
+		En: "The gifted plan is no longer sold, the plan switch is cancelled."},
 	{Key: "notify.refunded", Params: []string{"amount", "gateway", "payment_id"}, Default: "↩️ Платёж на {amount} возвращён.",
 		En: "↩️ The {amount} payment was refunded."},
 

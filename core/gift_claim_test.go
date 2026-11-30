@@ -535,3 +535,43 @@ func TestGiftLimitsPruned(t *testing.T) {
 		t.Error("счётчики подарков остались после окна")
 	}
 }
+
+// Тарифа подарочной смены больше нет: смена снимается, но получатель не получает на баланс цену подарка,
+// которую он не платил.
+func TestGiftPlanDroppedGivesNoMoney(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	month := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	pro := e.tariff(t, "Про", core.Period{Days: 30, Price: 300})
+	e.topup(t, 10000)
+	friend := newEnvUser(t, e, 2002)
+	e.st.SetUser(core.User{ID: friend, TgID: 2002, Lang: "ru", RefCode: "FRIENDREF", Balance: 1000, CreatedAt: t0})
+	if _, err := e.c.Buy(ctx, friend, month.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.ClaimGift(ctx, friend, giftFor(t, e, pro, 30, giftKey)); err != nil {
+		t.Fatal(err)
+	}
+	before := balance(t, e.st, friend)
+	e.st.DeleteTariff(pro.ID)
+	e.clock.Add(31 * 24 * time.Hour)
+	if _, err := e.c.ExpireDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if after := balance(t, e.st, friend); after != before {
+		t.Fatalf("получатель подарка получил деньги: %d -> %d", before, after)
+	}
+	sub, _ := e.c.Sub(ctx, friend)
+	if sub.NextTariffID != 0 || sub.NextGift || sub.Status != core.SubExpired {
+		t.Fatalf("смена не снята: %+v", sub)
+	}
+	keys := map[string]bool{}
+	for _, n := range notifyTasks(t, e) {
+		if n.UserID == friend {
+			keys[n.Key] = true
+		}
+	}
+	if keys["notify.plan_dropped"] || !keys["notify.gift_plan_dropped"] {
+		t.Fatalf("уведомления получателю: %v", keys)
+	}
+}
