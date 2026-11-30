@@ -322,10 +322,15 @@ func (c *Core) SessionAdmin(ctx context.Context, token string, info LoginInfo) (
 	return a, s, err
 }
 
-// Sessions отдаёт открытые сессии: владельцу все, помощнику только свои.
+// Sessions отдаёт открытые сессии: владельцу все, помощнику только свои. Не админ получает отказ, он пишется
+// в журнал и уходит владельцу тревогой.
 func (c *Core) Sessions(ctx context.Context, actorTg int64) ([]Session, error) {
+	a, err := c.Require(ctx, actorTg, "", "session.list")
+	if err != nil {
+		return nil, err
+	}
 	all, err := c.store.Sessions(ctx, c.clock.Now())
-	if err != nil || c.isOwner(actorTg) {
+	if err != nil || a.Owner {
 		return all, err
 	}
 	var own []Session
@@ -337,8 +342,13 @@ func (c *Core) Sessions(ctx context.Context, actorTg int64) ([]Session, error) {
 	return own, nil
 }
 
-// CloseSession закрывает сессию. Свою может закрыть любой, чужую только владелец.
+// CloseSession закрывает сессию. Свою может закрыть любой админ, чужую только владелец. Отказ пишется в журнал
+// и уходит владельцу тревогой.
 func (c *Core) CloseSession(ctx context.Context, actorTg int64, id string) error {
+	a, err := c.Require(ctx, actorTg, "", "session.close")
+	if err != nil {
+		return err
+	}
 	list, err := c.store.Sessions(ctx, c.clock.Now())
 	if err != nil {
 		return err
@@ -347,7 +357,8 @@ func (c *Core) CloseSession(ctx context.Context, actorTg int64, id string) error
 		if s.ID != id {
 			continue
 		}
-		if s.AdminTg != actorTg && !c.isOwner(actorTg) {
+		if s.AdminTg != actorTg && !a.Owner {
+			c.deny(ctx, actorTg, "session.close")
 			return ErrOwnerOnly
 		}
 		return c.tx(ctx, func(tx Tx) error {
