@@ -244,11 +244,12 @@ func (a *adminAPI) userBalance(w http.ResponseWriter, r *http.Request, ad adminC
 	var in struct {
 		Amount  int64  `json:"amount"`
 		Comment string `json:"comment"`
+		Key     string `json:"key"` // ключ повтора: тот же запрос после обрыва связи не начислит второй раз
 	}
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	if _, err := a.d.Core.AdminAdjust(r.Context(), ad.Admin.TgID, id, in.Amount, in.Comment); err != nil {
+	if _, _, err := a.d.Core.AdminAdjustOnce(r.Context(), ad.Admin.TgID, id, in.Amount, in.Comment, in.Key); err != nil {
 		return nil, err
 	}
 	u, err := a.d.Core.User(r.Context(), id)
@@ -266,12 +267,13 @@ func (a *adminAPI) userDays(w http.ResponseWriter, r *http.Request, ad adminCtx)
 		return nil, err
 	}
 	var in struct {
-		Days int `json:"days"`
+		Days int    `json:"days"`
+		Key  string `json:"key"` // ключ повтора: тот же запрос после обрыва связи не продлит второй раз
 	}
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	sub, err := a.d.Core.GrantDays(r.Context(), ad.Admin.TgID, id, in.Days)
+	sub, _, err := a.d.Core.GrantDaysOnce(r.Context(), ad.Admin.TgID, id, in.Days, in.Key)
 	return AdminExpires{ExpiresAt: sub.ExpiresAt}, err
 }
 

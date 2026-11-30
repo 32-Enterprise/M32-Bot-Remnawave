@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -70,29 +71,29 @@ func TestAdminUserActions(t *testing.T) {
 	base := fmt.Sprintf("/api/admin/users/%d", u.ID)
 	before, _ := e.c.User(contextBG, u.ID)
 
-	rec := e.post(e.owner, base+"/balance", `{"amount":10000,"comment":"компенсация"}`)
+	rec := e.post(e.owner, base+"/balance", `{"amount":10000,"comment":"компенсация","key":"adm-key-000000000001"}`)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), fmt.Sprintf(`"balance":%d`, before.Balance+10000)) {
 		t.Fatalf("начисление: %d %s", rec.Code, rec.Body)
 	}
-	rec = e.post(e.owner, base+"/balance", `{"amount":10000,"comment":""}`)
+	rec = e.post(e.owner, base+"/balance", `{"amount":10000,"comment":"","key":"adm-key-000000000002"}`)
 	if rec.Code != 400 || errCode(t, rec) != core.ErrNeedComment.Code {
 		t.Errorf("без комментария: %d %s", rec.Code, rec.Body)
 	}
 	if after, _ := e.c.User(contextBG, u.ID); after.Balance != before.Balance+10000 {
 		t.Errorf("баланс изменился без комментария: %d", after.Balance)
 	}
-	rec = e.post(e.owner, base+"/balance", `{"amount":-99999999,"comment":"много"}`)
+	rec = e.post(e.owner, base+"/balance", `{"amount":-99999999,"comment":"много","key":"adm-key-000000000003"}`)
 	if rec.Code != 402 {
 		t.Errorf("списание ниже нуля: %d", rec.Code)
 	}
 
 	subBefore, _ := e.c.Sub(contextBG, u.ID)
-	rec = e.post(e.owner, base+"/days", `{"days":30}`)
+	rec = e.post(e.owner, base+"/days", `{"days":30,"key":"adm-key-000000000004"}`)
 	subAfter, _ := e.c.Sub(contextBG, u.ID)
 	if rec.Code != 200 || subAfter.ExpiresAt.Sub(subBefore.ExpiresAt) != 30*24*60*60*1e9 {
 		t.Errorf("дни: %d %s", rec.Code, rec.Body)
 	}
-	if rec = e.post(e.owner, base+"/days", `{"days":0}`); rec.Code != 400 {
+	if rec = e.post(e.owner, base+"/days", `{"days":0,"key":"adm-key-000000000005"}`); rec.Code != 400 {
 		t.Errorf("ноль дней: %d", rec.Code)
 	}
 
@@ -115,8 +116,36 @@ func TestAdminUserActions(t *testing.T) {
 	if rec = e.post(e.owner, base+"/link/revoke", `{}`); rec.Code != 200 {
 		t.Errorf("перевыпуск ссылки: %d %s", rec.Code, rec.Body)
 	}
-	if rec = e.post(e.owner, base+"/balance", `{"amount":1,"comment":"x","лишнее":1}`); rec.Code != 400 {
+	if rec = e.post(e.owner, base+"/balance", `{"amount":1,"comment":"x","key":"adm-key-000000000006","лишнее":1}`); rec.Code != 400 {
 		t.Errorf("неизвестное поле тела: %d", rec.Code)
+	}
+}
+
+// Повтор запроса админки с тем же ключом не начисляет второй раз, без ключа запрос не проходит.
+func TestAdminUserActionsRepeatKey(t *testing.T) {
+	e := newAdminEnv(t)
+	u := e.subscriber(2001, "ivan")
+	base := fmt.Sprintf("/api/admin/users/%d", u.ID)
+	before, _ := e.c.User(contextBG, u.ID)
+	subBefore, _ := e.c.Sub(contextBG, u.ID)
+	for range 2 {
+		if rec := e.post(e.owner, base+"/balance", `{"amount":10000,"comment":"компенсация","key":"adm-repeat-00000001"}`); rec.Code != 200 {
+			t.Fatalf("начисление: %d %s", rec.Code, rec.Body)
+		}
+		if rec := e.post(e.owner, base+"/days", `{"days":30,"key":"adm-repeat-00000002"}`); rec.Code != 200 {
+			t.Fatalf("дни: %d %s", rec.Code, rec.Body)
+		}
+	}
+	if after, _ := e.c.User(contextBG, u.ID); after.Balance != before.Balance+10000 {
+		t.Errorf("повтор начислил второй раз: было %d, стало %d", before.Balance, after.Balance)
+	}
+	if subAfter, _ := e.c.Sub(contextBG, u.ID); subAfter.ExpiresAt.Sub(subBefore.ExpiresAt) != 30*24*time.Hour {
+		t.Errorf("повтор выдал дни второй раз: %v", subAfter.ExpiresAt.Sub(subBefore.ExpiresAt))
+	}
+	for path, body := range map[string]string{"/balance": `{"amount":1,"comment":"x"}`, "/days": `{"days":1}`} {
+		if rec := e.post(e.owner, base+path, body); rec.Code != 400 {
+			t.Errorf("%s без ключа: %d %s", path, rec.Code, rec.Body)
+		}
 	}
 }
 

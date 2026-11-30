@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { AdminUserCard } from '../lib/types.gen'
-  import { api, errText } from './api'
+  import { ApiError, api, errText } from './api'
   import { dt, parseRub, rub } from './format'
+  import { repeatKey } from './repeatKey'
   import { cardView } from './usersView'
 
   let { id }: { id: number } = $props()
@@ -24,15 +25,21 @@
     }
   }
 
-  // act выполняет действие, показывает итог и перечитывает карточку.
-  async function act(path: string, body: unknown, done: string) {
+  // Деньги и дни идут с ключом повтора: повтор после обрыва связи не начислит второй раз.
+  const keys = repeatKey()
+
+  // act выполняет действие, показывает итог и перечитывает карточку. keyed: тело несёт ключ повтора.
+  async function act(path: string, body: object, done: string, keyed = false) {
     error = ''
     note = ''
+    const send = keyed ? { ...body, key: keys.for(path, body) } : body
     try {
-      await api('POST', `/users/${id}/${path}`, body)
+      await api('POST', `/users/${id}/${path}`, send)
+      if (keyed) keys.done(path, body)
       note = done
       await load()
     } catch (e) {
+      if (keyed && e instanceof ApiError) keys.done(path, body)
       error = errText(e)
     }
   }
@@ -43,7 +50,7 @@
       error = 'Сумма: число рублей, например 100 или 50,5'
       return
     }
-    void act('balance', { amount: sign * kop, comment }, sign > 0 ? 'Начислено' : 'Списано')
+    void act('balance', { amount: sign * kop, comment }, sign > 0 ? 'Начислено' : 'Списано', true)
   }
 
   $effect(() => {
@@ -127,7 +134,7 @@
     </div>
     <div class="row">
       <label for="days">Дней</label><input id="days" size="4" inputmode="numeric" bind:value={days} />
-      <button onclick={() => act('days', { days: Number(days) }, 'Дни выданы')}>Выдать дни</button>
+      <button onclick={() => act('days', { days: Number(days) }, 'Дни выданы', true)}>Выдать дни</button>
     </div>
     <div class="row">
       {#if card.banned}

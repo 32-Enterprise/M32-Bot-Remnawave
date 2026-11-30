@@ -13,11 +13,32 @@ const maxGrantDays = 365
 // Живая подписка продлевается от даты окончания, истёкшая от сегодня. Без подписки дни не выдаются:
 // тариф выбирает админ в админке. Когда дни выдаёт помощник, владелец получает тревогу.
 func (c *Core) GrantDays(ctx context.Context, actorTg, userID int64, days int) (Subscription, error) {
+	return c.grantDays(ctx, actorTg, userID, days, "")
+}
+
+// GrantDaysOnce это GrantDays по ключу повтора из админки или кнопки бота: повтор с тем же ключом не продлевает
+// второй раз и не пишет в журнал, отдаёт подписку как есть и replayed true.
+func (c *Core) GrantDaysOnce(ctx context.Context, actorTg, userID int64, days int, key string) (Subscription, bool, error) {
+	if err := CheckRequestKey(key); err != nil {
+		return Subscription{}, false, err
+	}
+	sub, err := c.grantDays(ctx, actorTg, userID, days, key)
+	if !errors.Is(err, errReplayed) {
+		return sub, false, err
+	}
+	sub, err = c.store.SubByUser(ctx, userID)
+	return sub, true, err
+}
+
+func (c *Core) grantDays(ctx context.Context, actorTg, userID int64, days int, key string) (Subscription, error) {
 	if days < 1 || days > maxGrantDays {
 		return Subscription{}, ErrInvalid
 	}
 	var out Subscription
 	err := c.asAdmin(ctx, actorTg, PermGrant, "sub.grant_days", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
+		if err := seen(tx, userID, "grant", key); err != nil {
+			return "", nil, err
+		}
 		sub, err := tx.SubByUser(userID)
 		if errors.Is(err, ErrNotFound) {
 			return "", nil, ErrNoSub
@@ -46,7 +67,7 @@ func (c *Core) GrantDays(ctx context.Context, actorTg, userID int64, days int) (
 			return "", nil, err
 		}
 		out = sub
-		return userTarget(userID), map[string]string{"days": itoa(int64(days))}, nil
+		return userTarget(userID), map[string]string{"days": itoa(int64(days))}, claim(tx, userID, "grant", key, now)
 	})
 	return out, err
 }

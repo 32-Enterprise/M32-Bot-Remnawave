@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/tg"
@@ -272,6 +273,9 @@ func TestDaysButtonOnce(t *testing.T) {
 	before, _ := e.c.Sub(context.Background(), u.ID)
 	days := "adm:days:" + itoa(u.ID) + ":p"
 	e.pressIn(t, chat, owner, 9, days)
+	e.pressIn(t, chat, owner, 9, days)
+	// Бот забыл нажатие (перезапуск или прошло время): ключ повтора в ядре не даёт продлить второй раз.
+	e.clock.Add(3 * time.Minute)
 	e.pressIn(t, chat, owner, 9, days)
 	after, _ := e.c.Sub(context.Background(), u.ID)
 	if got := after.ExpiresAt.Sub(before.ExpiresAt).Hours() / 24; got != 7 {

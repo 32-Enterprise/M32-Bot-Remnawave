@@ -2,6 +2,8 @@ package bot
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"time"
 
@@ -186,6 +188,13 @@ func topicLetter(topic string) string {
 	return ""
 }
 
+// eventKey это ключ повтора ядра для кнопки под событием группы: одно сообщение и одна кнопка дают один ключ,
+// кто бы ни нажал, так что и после перезапуска бота «+7 дней» не выдаются второй раз.
+func eventKey(press string) string {
+	sum := sha256.Sum256([]byte("event:" + press))
+	return hex.EncodeToString(sum[:16])
+}
+
 // onUserAction это «Бан», «Разбанить» и «+7 дней» под событием в группе.
 func (b *Bot) onUserAction(ctx context.Context, r *req, q *tg.CallbackQuery, d Data) error {
 	uid, ok := d.Int(1)
@@ -211,7 +220,7 @@ func (b *Bot) onUserAction(ctx context.Context, r *req, q *tg.CallbackQuery, d D
 		err = b.core.Unban(ctx, q.From.ID, uid, "")
 	case "days":
 		topic = core.TopicPayments
-		_, err = b.core.GrantDays(ctx, q.From.ID, uid, 7)
+		_, _, err = b.core.GrantDaysOnce(ctx, q.From.ID, uid, 7, eventKey(key))
 	default:
 		return b.answer(ctx, r, "")
 	}

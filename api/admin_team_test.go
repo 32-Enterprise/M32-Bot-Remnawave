@@ -100,7 +100,7 @@ func TestAdminSessionsCloseForeign(t *testing.T) {
 func TestAdminAuditList(t *testing.T) {
 	e := newAdminEnv(t)
 	u := e.subscriber(2001, "ivan")
-	if rec := e.post(e.owner, fmt.Sprintf("/api/admin/users/%d/days", u.ID), `{"days":30}`); rec.Code != 200 {
+	if rec := e.post(e.owner, fmt.Sprintf("/api/admin/users/%d/days", u.ID), `{"days":30,"key":"adm-team-key-0000001"}`); rec.Code != 200 {
 		t.Fatal(rec.Body)
 	}
 	rec := e.get(e.owner, "/api/admin/audit?action=sub.grant_days")
