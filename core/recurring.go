@@ -84,7 +84,7 @@ func (c *Core) consentTerms(ctx context.Context, userID, tariffID int64, days in
 	if !ok || p.Price <= 0 {
 		return "", 0, ErrNoPeriod
 	}
-	price := c.renewPrice(t, p, sub, has)
+	price := c.renewPrice(t, p, sub, has, c.clock.Now())
 	return c.renderTerms(u.Lang, t.Name, price, days), price, nil
 }
 
@@ -191,11 +191,12 @@ func (c *Core) PendingChoice(ctx context.Context, userID int64) (PendingBuy, boo
 // minAutopayDays это срок, до которого включительно автоплатёж не предлагается: повтор через сутки не успел бы до окончания.
 const minAutopayDays = 2
 
-// renewPrice это цена продления: цена срока и, для того же тарифа, оплаченные докупленные устройства.
-// Ровно столько спишет покупка (buyTx), поэтому столько же стоит в согласии и в списании.
-func (c *Core) renewPrice(t Tariff, p Period, s Subscription, has bool) int64 {
+// renewPrice это цена продления в момент now: цена срока и, для того же тарифа, пока период продолжается,
+// оплаченные докупленные устройства. Ровно столько спишет покупка (buyTx), поэтому столько же стоит в согласии
+// и в списании.
+func (c *Core) renewPrice(t Tariff, p Period, s Subscription, has bool, now time.Time) int64 {
 	if has {
-		return p.Price + devicesCost(c, s.renewDevices(t.ID), p.Days)
+		return p.Price + devicesCost(c, s.renewDevices(t.ID, now), p.Days)
 	}
 	return p.Price
 }
@@ -231,7 +232,7 @@ func (c *Core) proposal(tx Tx, userID int64) (ConsentProposal, error) {
 	if err != nil {
 		return ConsentProposal{}, err
 	}
-	price := c.renewPrice(t, p, sub, true)
+	price := c.renewPrice(t, p, sub, true, c.clock.Now())
 	return ConsentProposal{TariffID: t.ID, Tariff: t.Name, Days: days, Amount: price, Terms: c.renderTerms(u.Lang, t.Name, price, days)}, nil
 }
 

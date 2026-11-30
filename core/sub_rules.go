@@ -45,6 +45,13 @@ func (s Subscription) running(now time.Time) bool {
 	return s.Status == SubActive && s.ExpiresAt.After(now)
 }
 
+// periodOver говорит, что оплаченный период закончился: срок вышел и мягкого доступа нет. Решает срок,
+// а не статус: между концом срока и прогоном истечения статус ещё «активна», но продление уже начинает новый
+// период. Мягкий доступ период продолжает, пока не кончится сам.
+func (s Subscription) periodOver(now time.Time) bool {
+	return !s.running(now) && !s.InGrace(now)
+}
+
 // switchWaits говорит, что покупка тарифа tariffID встанет ждущей сменой: идёт платная подписка другого тарифа,
 // она доживает свой срок, новый тариф включится со следующего периода.
 func (s Subscription) switchWaits(tariffID int64, now time.Time) bool {
@@ -84,11 +91,9 @@ func (s *Subscription) extend(days int, now time.Time) bool {
 }
 
 // addPaidDays это купленный срок тарифа: тариф, срок и цена подписки становятся купленными, пробный и перенос
-// из панели снимаются. Докупленное живёт на своём тарифе: из мягкого доступа на другой тариф оно не переезжает.
+// из панели снимаются.
 func (s *Subscription) addPaidDays(tariffID int64, days int, price int64, now time.Time) bool {
-	if s.InGrace(now) && s.TariffID != tariffID {
-		s.dropExtras()
-	}
+	s.keepExtras(tariffID, now)
 	s.TariffID, s.PeriodDays, s.Price, s.Trial, s.Imported = tariffID, days, price, false, false
 	s.AfterTariffID, s.AfterDays = 0, 0
 	return s.extend(days, now)
@@ -101,16 +106,26 @@ func (s *Subscription) addGiftDays(tariffID int64, days int, price int64, now ti
 }
 
 // addFreeDays это бесплатные дни к текущей подписке (дни от админа, промокод): тариф прежний, докупленные
-// устройства заканчиваются с оплаченным сроком.
+// устройства заканчиваются с оплаченным сроком, а у закончившегося периода сгорают сразу.
 func (s *Subscription) addFreeDays(days int, now time.Time) bool {
+	s.keepExtras(s.TariffID, now)
 	s.endPaidDevices(now)
 	return s.extend(days, now)
+}
+
+// keepExtras решает, что из докупленного переходит в продление на тариф tariffID. Закончившийся период
+// (periodOver) продлевается новым периодом, и докупленное сгорает. Пока период продолжается, докупленное
+// живёт на своём тарифе: из мягкого доступа на другой тариф оно не переезжает.
+func (s *Subscription) keepExtras(tariffID int64, now time.Time) {
+	if s.periodOver(now) || (s.InGrace(now) && s.TariffID != tariffID) {
+		s.dropExtras()
+	}
 }
 
 // endPaidDevices ограничивает докупленные устройства оплаченным сроком перед бесплатным продлением: подаренные
 // дни идут с лимитами тарифа. Срок, уже ограниченный раньше, остаётся прежним.
 func (s *Subscription) endPaidDevices(now time.Time) {
-	if s.ExtraDevices == 0 || !s.ExtraDevicesUntil.IsZero() || !(s.running(now) || s.InGrace(now)) {
+	if s.ExtraDevices == 0 || !s.ExtraDevicesUntil.IsZero() || s.periodOver(now) {
 		return
 	}
 	s.ExtraDevicesUntil = s.ExpiresAt
@@ -131,9 +146,10 @@ func (s Subscription) deviceDays(now time.Time) int {
 }
 
 // renewDevices это сколько докупленных устройств продлевается и оплачивается вместе со сроком тарифа tariffID:
-// только у своего тарифа и только те, что не кончаются раньше подаренных дней.
-func (s Subscription) renewDevices(tariffID int64) int {
-	if s.Trial || s.TariffID != tariffID || !s.ExtraDevicesUntil.IsZero() {
+// только у своего тарифа, только пока период продолжается (у нового периода докупленного нет) и только те,
+// что не кончаются раньше подаренных дней.
+func (s Subscription) renewDevices(tariffID int64, now time.Time) int {
+	if s.Trial || s.TariffID != tariffID || !s.ExtraDevicesUntil.IsZero() || s.periodOver(now) {
 		return 0
 	}
 	return s.ExtraDevices
@@ -226,10 +242,16 @@ func (s *Subscription) endGrace() bool {
 }
 
 // cutForRefund срезает срок за возврат платежа, который баланс не покрыл: столько дней, сколько стоит остаток
-// rest по цене подписки, но не раньше этого момента. Новый мягкий доступ на этот срок не открывается.
-// false: срезать нечего (пробная подписка или без цены).
+// rest по цене подписки, но не раньше этого момента. Дата окончания вперёд не сдвигается никогда: срезается
+// только идущий срок. Новый мягкий доступ на этот срок не открывается, а идущий кончается сейчас: срок уже
+// вышел, бесплатный доступ после невозвращённых денег не продолжается, и следующее продление начнёт новый
+// период от дня покупки. false: подписка не изменилась (срок не идёт, пробная подписка или без цены).
 func (s *Subscription) cutForRefund(rest int64, now time.Time) bool {
-	if s.Trial || s.Price <= 0 || s.PeriodDays <= 0 {
+	if s.InGrace(now) {
+		s.GraceUntil, s.UpdatedAt = now, now
+		return true
+	}
+	if !s.running(now) || s.Trial || s.Price <= 0 || s.PeriodDays <= 0 {
 		return false
 	}
 	cut := (rest*int64(s.PeriodDays) + s.Price - 1) / s.Price

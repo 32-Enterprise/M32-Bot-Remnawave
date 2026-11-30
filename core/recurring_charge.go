@@ -79,7 +79,7 @@ func (c *Core) review(tx Tx, cs Consent, now time.Time) (Subscription, bool, err
 	if terr == nil {
 		var p Period
 		if p, hasPeriod = t.period(cs.Days); hasPeriod {
-			price = c.renewPrice(t, p, sub, has)
+			price = c.renewPrice(t, p, sub, has, now)
 		}
 	}
 	switch {

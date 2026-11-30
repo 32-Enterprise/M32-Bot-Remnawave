@@ -42,6 +42,13 @@ func inGrace() Subscription {
 	return s
 }
 
+// graceOver это мягкий доступ, конец которого прошёл, а прогон истечения ещё нет.
+func graceOver() Subscription {
+	s := inGrace()
+	s.ExpiresAt, s.GraceUntil = at(-4), ruleNow.Add(-time.Hour)
+	return s
+}
+
 func trialSub() Subscription {
 	return Subscription{ID: 1, UserID: 7, PeriodDays: 3, Trial: true, Status: SubActive, ExpiresAt: at(2), AfterTariffID: 1, AfterDays: 30}
 }
@@ -100,7 +107,8 @@ func TestSubGrantRules(t *testing.T) {
 		{"оплаченные: новая подписка", Subscription{UserID: 7, CreatedAt: ruleNow}, paid(1, 30), bought(1, 30, at(30)), false},
 		{"оплаченные: идёт, тот же тариф, докупленное остаётся", withExtras(running()), paid(1, 30), bought(1, 30, at(35)), false},
 		{"оплаченные: истекла, от сегодня", expiredSub(), paid(1, 30), bought(1, 30, at(30)), false},
-		{"оплаченные: срок вышел до прогона истечения", overdue(), paid(1, 30), bought(1, 30, at(30)), false},
+		{"оплаченные: срок вышел до прогона истечения, новый период без докупленного", overdue(), paid(1, 30), and(bought(1, 30, at(30)), noExtras), false},
+		{"оплаченные: срок вышел до прогона, другой тариф без докупленного", overdue(), paid(2, 30), and(bought(2, 30, at(30)), noExtras), false},
 		{"оплаченные: мягкий доступ, тот же тариф", inGrace(), paid(1, 30), and(bought(1, 30, at(29)), graceDone), true},
 		{"оплаченные: мягкий доступ, другой тариф, докупленное сгорает", inGrace(), paid(2, 30), and(bought(2, 30, at(29)), graceDone, noExtras), true},
 		{"оплаченные: мягкий доступ, короткий срок от сегодня", inGrace(), paid(1, 1), and(bought(1, 1, at(1)), graceDone), true},
@@ -113,6 +121,7 @@ func TestSubGrantRules(t *testing.T) {
 		{"подарок: мягкий доступ, другой тариф", inGrace(), gift(2, 30), and(bought(2, 30, at(29)), graceDone, noExtras), true},
 		{"подарок: пробная", trialSub(), gift(1, 30), bought(1, 30, at(32)), false},
 		{"подарок: истекла", expiredSub(), gift(1, 30), bought(1, 30, at(30)), false},
+		{"подарок: срок вышел до прогона истечения, новый период без докупленного", overdue(), gift(1, 30), and(bought(1, 30, at(30)), noExtras), false},
 
 		{"бесплатные: идёт, устройства до оплаченного срока", withExtras(running()), free(7), and(extended(at(12)), devicesUntil(at(5))), false},
 		{"бесплатные: второй раз срок устройств не двигают", func() Subscription {
@@ -121,7 +130,8 @@ func TestSubGrantRules(t *testing.T) {
 			return s
 		}(), free(7), extended(at(19)), false},
 		{"бесплатные: истекла, от сегодня", expiredSub(), free(7), extended(at(7)), false},
-		{"бесплатные: срок вышел до прогона истечения", overdue(), free(7), extended(at(7)), false},
+		{"бесплатные: срок вышел до прогона истечения, новый период без докупленного", overdue(), free(7), and(extended(at(7)), noExtras), false},
+		{"бесплатные: мягкий доступ кончился до прогона", graceOver(), free(7), and(extended(at(7)), graceDone, noExtras), false},
 		{"бесплатные: пробная остаётся пробной", trialSub(), free(7), extended(at(9)), false},
 		{"бесплатные: перенесённая остаётся перенесённой", importedRunning(), free(7), extended(at(17)), false},
 		{"бесплатные: ждущая смена остаётся", queued(), free(7), extended(at(12)), false},
@@ -213,21 +223,21 @@ func TestSubAddonRules(t *testing.T) {
 	if d := s.deviceDays(ruleNow.Add(-time.Hour)); d != 6 { // 5 дней и час: неполный день целым
 		t.Fatalf("дни устройства %d", d)
 	}
-	if n := s.renewDevices(1); n != 1 {
+	if n := s.renewDevices(1, ruleNow); n != 1 {
 		t.Fatalf("продление своего тарифа оплачивает %d устройств", n)
 	}
-	if n := s.renewDevices(2); n != 0 {
+	if n := s.renewDevices(2, ruleNow); n != 0 {
 		t.Fatalf("другой тариф оплачивает %d устройств", n)
 	}
 	s.ExtraDevicesUntil = at(2)
-	if s.deviceEnd() != at(2) || s.deviceDays(ruleNow) != 2 || s.renewDevices(1) != 0 {
-		t.Fatalf("устройства до подаренных дней: конец %v, продление %d", s.deviceEnd(), s.renewDevices(1))
+	if s.deviceEnd() != at(2) || s.deviceDays(ruleNow) != 2 || s.renewDevices(1, ruleNow) != 0 {
+		t.Fatalf("устройства до подаренных дней: конец %v, продление %d", s.deviceEnd(), s.renewDevices(1, ruleNow))
 	}
 	s.ExtraDevicesUntil = at(9) // после конца подписки: живут до её конца
 	if s.deviceEnd() != at(5) {
 		t.Fatalf("конец устройств %v", s.deviceEnd())
 	}
-	if n := trialSub().renewDevices(0); n != 0 {
+	if n := trialSub().renewDevices(0, ruleNow); n != 0 {
 		t.Fatalf("пробная оплачивает %d устройств", n)
 	}
 
@@ -291,32 +301,6 @@ func TestSubExpireAndGraceRules(t *testing.T) {
 	g.startGrace(at(2), ruleNow)
 	if !g.InGrace(ruleNow) || g.EndsAt() != at(2) || !g.Live(ruleNow) || g.Live(at(2)) || g.ExpiresAt != at(-1) {
 		t.Fatalf("мягкий доступ: %+v", g)
-	}
-}
-
-func TestSubRefundCutRule(t *testing.T) {
-	trial := trialSub()
-	free := running()
-	free.Price = 0
-	cases := []struct {
-		name string
-		in   Subscription
-		rest int64
-		ok   bool
-		want time.Time
-	}{
-		{"день по цене", running(), 1000, true, at(4)},
-		{"неполный день целым", running(), 1001, true, at(3)},
-		{"не раньше сегодня", running(), 30000, true, ruleNow},
-		{"пробная", trial, 1000, false, at(2)},
-		{"без цены", free, 1000, false, at(5)},
-	}
-	for _, tc := range cases {
-		s := tc.in
-		ok := s.cutForRefund(tc.rest, ruleNow)
-		if ok != tc.ok || s.ExpiresAt != tc.want || (ok && s.GraceEndedAt != s.ExpiresAt) {
-			t.Errorf("%s: срезано %v, до %v, конец мягкого %v; ждали %v до %v", tc.name, ok, s.ExpiresAt, s.GraceEndedAt, tc.ok, tc.want)
-		}
 	}
 }
 

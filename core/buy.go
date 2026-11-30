@@ -50,9 +50,10 @@ func planBuy(c *Core, tx Tx, userID, tariffID int64, days int, now time.Time) (b
 	}
 	b.queue = b.exists && b.sub.switchWaits(tariffID, now)
 	b.cost = b.period.Price
-	// Докупленные устройства своего тарифа продлеваются за деньги вместе со сроком (renewDevices).
+	// Докупленные устройства своего тарифа продлеваются за деньги вместе со сроком, пока период продолжается
+	// (renewDevices): у закончившегося периода продление новое, без докупленного.
 	if b.exists {
-		b.cost += devicesCost(c, b.sub.renewDevices(tariffID), days)
+		b.cost += devicesCost(c, b.sub.renewDevices(tariffID, now), days)
 	}
 	return b, nil
 }
