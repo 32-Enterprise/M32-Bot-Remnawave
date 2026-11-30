@@ -30,6 +30,9 @@ func command(env Env, args []string, in io.Reader, out io.Writer) error {
 	if len(args) > 0 && args[0] == "restore" {
 		return restoreCommand(env, args[1:], out)
 	}
+	if len(args) > 1 && args[0] == "import" && args[1] == "bot" {
+		return importBotCommand(env, args[2:], out)
+	}
 	switch strings.Join(args, " ") {
 	case "rotate":
 		return rotate(env, out)
@@ -42,7 +45,7 @@ func command(env Env, args []string, in io.Reader, out io.Writer) error {
 	case "import panel --apply":
 		return importPanel(env, true, out)
 	}
-	return errors.New("неизвестная команда, есть: rotate, admin password, admin allow-all, import panel [--apply], backup [--check файл], restore файл, update [--version v1.2.3]")
+	return errors.New("неизвестная команда, есть: rotate, admin password, admin allow-all, import panel [--apply], import bot <bedolaga|remnashop> <файл> [--apply], backup [--check файл], restore файл, update [--version v1.2.3]")
 }
 
 // ownerPassword задаёт пароль владельца. Пароль просится дважды; в терминале ввод не виден.

@@ -45,3 +45,20 @@ func TestRead(t *testing.T) {
 		t.Fatalf("неизвестный бот: %v", err)
 	}
 }
+
+// Файл больше предела не читается вовсе, ноль в пределе значит 2 ГБ.
+func TestReadFileLimit(t *testing.T) {
+	dump := file(t, "COPY public.users (id, telegram_id) FROM stdin;\n1\t10\n\\.\n")
+	if _, err := Read("remnashop", dump, Limits{File: 10}); !errors.Is(err, ErrFileTooBig) {
+		t.Fatalf("предел файла: %v", err)
+	}
+	if _, err := Read("bedolaga", dump, Limits{File: 10}); !errors.Is(err, ErrFileTooBig) {
+		t.Fatalf("предел файла Bedolaga: %v", err)
+	}
+	if got, err := Read("remnashop", dump, Limits{}); err != nil || len(got.Users) != 1 {
+		t.Fatalf("без предела: %+v %v", got, err)
+	}
+	if DefaultFile != 2<<30 {
+		t.Fatal(DefaultFile)
+	}
+}
