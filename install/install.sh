@@ -538,6 +538,8 @@ nginx_config() {
 server {
     listen 80;
     server_name $DOMAIN;
+    # Бэкап для переезда из другого бота загружается в админке файлом до 512 МБ.
+    client_max_body_size 512m;
 
     location / {
         proxy_pass http://$HTTP_ADDR;

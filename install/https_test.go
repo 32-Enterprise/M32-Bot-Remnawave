@@ -49,7 +49,7 @@ func TestSetupHTTPSBusyPorts(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	for _, want := range []string{
-		"server_name bot.example.com;", "proxy_pass http://127.0.0.1:8080;", "proxy_set_header X-Real-IP", "nginx -t",
+		"server_name bot.example.com;", "proxy_pass http://127.0.0.1:8080;", "proxy_set_header X-Real-IP", "client_max_body_size 512m;", "nginx -t",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("в подсказке нет %q\n%s", want, out)
