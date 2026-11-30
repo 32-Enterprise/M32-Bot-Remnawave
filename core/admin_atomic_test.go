@@ -10,7 +10,7 @@ import (
 )
 
 // brokenTx это хранилище, у которого транзакции записи не проходят: так выглядит сбой базы при правке.
-type brokenTx struct{ *coretest.Store }
+type brokenTx struct{ coretest.Inspect }
 
 func (brokenTx) Tx(context.Context, func(core.Tx) error) error {
 	return errors.New("сбой базы")

@@ -13,7 +13,7 @@ import (
 // queueSpy это панель, которая в момент вызова смотрит, лежит ли действие в очереди: задача пишется до панели.
 type queueSpy struct {
 	*coretest.Panel
-	st     *coretest.Store
+	st     coretest.Inspect
 	queued []int
 }
 

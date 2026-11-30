@@ -95,20 +95,20 @@ func TestSummaryHourCheck(t *testing.T) {
 
 // countStats считает, сколько раз ядро просило у хранилища цифры сводки.
 type countStats struct {
-	*coretest.Store
+	coretest.Inspect
 	n int
 }
 
 func (s *countStats) StatsData(ctx context.Context, q core.StatsQuery) (core.StatsData, error) {
 	s.n++
-	return s.Store.StatsData(ctx, q)
+	return s.Inspect.StatsData(ctx, q)
 }
 
 // Итог за день уже отправлен: задача раз в минуту не считает сводку заново.
 func TestSummaryDoesNotRecountAfterSent(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)
-	st := &countStats{Store: e.st}
+	st := &countStats{Inspect: e.st}
 	c := core.New(core.Deps{Store: st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner})
 	e.clock.Add(20*time.Hour + 59*time.Minute)
 	if n, _ := c.SendSummary(ctx); n != 0 || st.n != 0 {

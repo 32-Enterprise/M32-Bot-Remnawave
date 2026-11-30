@@ -14,7 +14,7 @@ import (
 // транзакция прочитала выбор и закончилась, а выбор остался на месте. В этот промежуток один раз
 // выполняется gap, как будто в ту же секунду пришёл другой запрос.
 type cartGapStore struct {
-	*coretest.Store
+	coretest.Inspect
 	gap func()
 }
 
@@ -30,11 +30,11 @@ func (t cartReadTx) PendingBuy(userID int64) (core.PendingBuy, error) {
 
 func (s *cartGapStore) Tx(ctx context.Context, fn func(core.Tx) error) error {
 	var read int64
-	err := s.Store.Tx(ctx, func(tx core.Tx) error { return fn(cartReadTx{Tx: tx, read: &read}) })
+	err := s.Inspect.Tx(ctx, func(tx core.Tx) error { return fn(cartReadTx{Tx: tx, read: &read}) })
 	if err != nil || read == 0 || s.gap == nil {
 		return err
 	}
-	left := s.Store.Tx(ctx, func(tx core.Tx) error {
+	left := s.Inspect.Tx(ctx, func(tx core.Tx) error {
 		_, err := tx.PendingBuy(read)
 		return err
 	}) == nil
@@ -66,7 +66,7 @@ func TestSmartCartNoSecondCharge(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newPayEnv(t)
-			gs := &cartGapStore{Store: e.st}
+			gs := &cartGapStore{Inspect: e.st}
 			e.c = core.New(core.Deps{Store: gs, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes,
 				OwnerID: owner, Gateways: []core.Gateway{e.fake, manual.New(e.cfg)}})
 			tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 30000})

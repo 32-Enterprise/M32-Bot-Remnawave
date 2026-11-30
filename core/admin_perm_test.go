@@ -107,19 +107,19 @@ func TestDeniedAlertOncePerHour(t *testing.T) {
 
 // writeCounter считает транзакции записи: обычный запрос админки идёт чтением.
 type writeCounter struct {
-	*coretest.Store
+	coretest.Inspect
 	n int
 }
 
 func (s *writeCounter) Tx(ctx context.Context, fn func(core.Tx) error) error {
 	s.n++
-	return s.Store.Tx(ctx, fn)
+	return s.Inspect.Tx(ctx, fn)
 }
 
 func TestAdminRequestIsReadOnly(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
-	st := &writeCounter{Store: e.st}
+	st := &writeCounter{Inspect: e.st}
 	c := core.New(core.Deps{Store: st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner})
 	if err := c.SetOwnerPassword(ctx, ownerPass); err != nil {
 		t.Fatal(err)

@@ -12,9 +12,9 @@ import (
 
 var t0 = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
-func newCore(t *testing.T) (*core.Core, *coretest.Store, core.User) {
+func newCore(t *testing.T) (*core.Core, coretest.Inspect, core.User) {
 	t.Helper()
-	st := coretest.NewStore()
+	st := newStore(t)
 	c := core.New(core.Deps{Store: st, Clock: coretest.NewClock(t0), Config: coretest.NewConfig(t), OwnerID: owner})
 	u, err := c.Register(context.Background(), 1001, "ivan", "ru")
 	if err != nil {
@@ -24,14 +24,14 @@ func newCore(t *testing.T) (*core.Core, *coretest.Store, core.User) {
 }
 
 // moveTx проводит одно движение денег в своей транзакции.
-func moveTx(st *coretest.Store, e core.LedgerEntry) error {
+func moveTx(st coretest.Inspect, e core.LedgerEntry) error {
 	return st.Tx(context.Background(), func(tx core.Tx) error {
 		_, err := core.Move(tx, t0, e)
 		return err
 	})
 }
 
-func balance(t *testing.T, st *coretest.Store, id int64) int64 {
+func balance(t *testing.T, st coretest.Inspect, id int64) int64 {
 	t.Helper()
 	u, err := st.User(context.Background(), id)
 	if err != nil {

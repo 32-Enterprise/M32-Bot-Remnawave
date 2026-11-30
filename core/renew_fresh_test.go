@@ -12,7 +12,7 @@ import (
 // subsGapStore выполняет gap один раз сразу после того, как прогон автопродления прочитал список подписок:
 // подписка меняется между снимком и транзакцией продления.
 type subsGapStore struct {
-	*coretest.Store
+	coretest.Inspect
 	gap func()
 }
 
@@ -28,7 +28,7 @@ func (t subsReadTx) ActiveSubsUntil(at time.Time) ([]core.Subscription, error) {
 
 func (s *subsGapStore) Tx(ctx context.Context, fn func(core.Tx) error) error {
 	read := false
-	err := s.Store.Tx(ctx, func(tx core.Tx) error { return fn(subsReadTx{Tx: tx, read: &read}) })
+	err := s.Inspect.Tx(ctx, func(tx core.Tx) error { return fn(subsReadTx{Tx: tx, read: &read}) })
 	if err == nil && read && s.gap != nil {
 		gap := s.gap
 		s.gap = nil
@@ -42,7 +42,7 @@ func (s *subsGapStore) Tx(ctx context.Context, fn func(core.Tx) error) error {
 func TestAutoRenewUsesFreshSub(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
-	gs := &subsGapStore{Store: e.st}
+	gs := &subsGapStore{Inspect: e.st}
 	e.c = core.New(core.Deps{Store: gs, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner})
 	month := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	pro := e.tariff(t, "Про", core.Period{Days: 30, Price: 300}, core.Period{Days: 90, Price: 800})

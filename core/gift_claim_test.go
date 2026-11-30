@@ -152,8 +152,13 @@ func TestClaimGiftTrialAndHiddenTariff(t *testing.T) {
 		t.Fatal(err)
 	}
 	friend := newEnvUser(t, e, 2002)
-	e.st.SetSub(core.Subscription{ID: 500, UserID: friend, Trial: true, PeriodDays: 3, Status: core.SubActive,
-		ExpiresAt: t0.Add(2 * 24 * time.Hour), CreatedAt: t0, UpdatedAt: t0})
+	if err := e.st.Tx(ctx, func(tx core.Tx) error {
+		_, err := tx.SaveSub(core.Subscription{UserID: friend, Trial: true, PeriodDays: 3, Status: core.SubActive,
+			ExpiresAt: t0.Add(2 * 24 * time.Hour), CreatedAt: t0, UpdatedAt: t0})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	got, err := e.c.ClaimGift(ctx, friend, code)
 	if err != nil || got.Sub.Trial || got.Queued || !got.Sub.ExpiresAt.Equal(t0.Add(32*24*time.Hour)) {
 		t.Fatalf("пробная заменена подарком, дни пробной остались: %+v %v", got.Sub, err)

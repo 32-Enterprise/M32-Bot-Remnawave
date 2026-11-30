@@ -3,12 +3,14 @@ GOVULNCHECK ?= $(shell go env GOPATH)/bin/govulncheck
 
 .PHONY: check vuln fuzz build types web web-check
 
-# Всё, что должно быть зелёным перед коммитом.
+# Всё, что должно быть зелёным перед коммитом. Тесты ядра идут второй раз на настоящей SQLite: фейк хранилища
+# в памяти не должен прятать расхождения с базой.
 check:
 	@out="$$(gofmt -l .)"; if [ -n "$$out" ]; then echo "не отформатировано:"; echo "$$out"; exit 1; fi
 	go vet ./...
 	$(STATICCHECK) ./...
 	go test -race ./...
+	WORKER_CORE_STORE=sqlite go test -race ./core/...
 
 # Известные уязвимости в Go и зависимостях, до которых доходит наш код. Нужна сеть.
 vuln:

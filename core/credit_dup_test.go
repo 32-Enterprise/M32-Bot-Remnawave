@@ -13,7 +13,7 @@ import (
 // dupStore отвечает ErrDuplicate на выбранный шаг зачисления, как будто база нашла повтор не там,
 // где повтор вебхука: второе живое согласие или старая строка истории без отметки «оплачен».
 type dupStore struct {
-	*coretest.Store
+	coretest.Inspect
 	consent, ledger bool
 }
 
@@ -37,7 +37,7 @@ func (t dupTx) AddLedger(l core.LedgerEntry) (int64, error) {
 }
 
 func (s *dupStore) Tx(ctx context.Context, fn func(core.Tx) error) error {
-	return s.Store.Tx(ctx, func(tx core.Tx) error { return fn(dupTx{Tx: tx, s: s}) })
+	return s.Inspect.Tx(ctx, func(tx core.Tx) error { return fn(dupTx{Tx: tx, s: s}) })
 }
 
 // Зачисление отличает повтор вебхука (платёж уже оплачен) от сбоя внутри зачисления. Сбой согласия
@@ -58,7 +58,7 @@ func TestCreditDuplicateNotPaid(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newRecEnv(t)
-			ds := &dupStore{Store: e.st}
+			ds := &dupStore{Inspect: e.st}
 			e.c = core.New(core.Deps{Store: ds, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner,
 				Gateways: []core.Gateway{e.gw, manual.New(e.cfg)}, Methods: e.cfg})
 			ctx := context.Background()

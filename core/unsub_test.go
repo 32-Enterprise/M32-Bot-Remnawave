@@ -143,7 +143,7 @@ func TestNoUnsubscribeWithoutPublicURL(t *testing.T) {
 }
 
 func FuzzParseUnsubToken(f *testing.F) {
-	st := coretest.NewStore()
+	st := coretest.NewStore() // разбор ссылки базу не читает
 	c := core.New(core.Deps{Store: st, Clock: coretest.NewClock(t0), Config: nil, MailKey: []byte("fuzz key for the unsubscribe link")})
 	for _, s := range []string{"", ".", "a.b", "MToxOnh4.AAAA", strings.Repeat("A", 300), "%%%.%%%", "MTox.Og"} {
 		f.Add(s)
