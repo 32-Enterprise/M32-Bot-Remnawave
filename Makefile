@@ -1,7 +1,8 @@
 STATICCHECK ?= $(shell go env GOPATH)/bin/staticcheck
 GOVULNCHECK ?= $(shell go env GOPATH)/bin/govulncheck
+GREMLINS ?= $(shell go env GOPATH)/bin/gremlins
 
-.PHONY: check cover-core vuln fuzz build types web web-check
+.PHONY: check cover-core vuln fuzz mutate build types web web-check
 
 # Всё, что должно быть зелёным перед коммитом. Тесты ядра идут на фейке с замером покрытия (cover-core), потом второй
 # раз на настоящей SQLite: фейк хранилища в памяти не должен прятать расхождения с базой. Второй прогон без -race:
@@ -27,6 +28,17 @@ cover-core:
 		go tool cover -func="$$prof" | grep -v '^total:' | sort -k3 -n | head -20; \
 		exit 1; \
 	fi
+
+# Мутационные тесты ядра: gremlins портит код core по одному месту и прогоняет тесты, выживший мутант значит место,
+# которое тесты не проверяют. Долго, поэтому не входит в check: в CI раз в неделю и по кнопке (mutate.yml). Отчёт
+# в bin/mutate.json, свои флаги через MUTATE_FLAGS (например -E для исключения файлов).
+# -count=1: время первого прогона тестов задаёт предел для мутанта, а взятый из кэша прогон дал бы предел в секунду,
+# и почти все мутанты вышли бы «зависшими». --test-cpu не задаём: gremlins v0.6.0 передаёт его go test одной
+# строкой «-cpu N», и прогон мутанта ломался бы на разборе флагов, а не на тестах.
+MUTATE_FLAGS ?=
+mutate:
+	@mkdir -p bin
+	GOFLAGS=-count=1 $(GREMLINS) unleash ./core -E '^coretest/' --timeout-coefficient 5 -o bin/mutate.json $(MUTATE_FLAGS)
 
 # Известные уязвимости в Go и зависимостях, до которых доходит наш код. Нужна сеть.
 vuln:

@@ -1,0 +1,42 @@
+name: mutate
+
+# Мутационные тесты ядра раз в неделю и по кнопке, а не на пуш и PR: прогон долгий и CI не перегружается.
+# Выжившие мутанты видны в отчёте, прогон ими не падает.
+on:
+  schedule:
+    - cron: "41 1 * * 0"
+  workflow_dispatch:
+
+concurrency:
+  group: mutate
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  mutate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      # Действия закреплены по хэшу коммита: подмена тега у автора действия не попадёт в сборку.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+      - run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
+      - name: Мутанты ядра
+        shell: bash
+        run: |
+          mkdir -p bin
+          make mutate 2>&1 | tee bin/mutate.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: mutate
+          path: |
+            bin/mutate.json
+            bin/mutate.txt
+          if-no-files-found: warn
