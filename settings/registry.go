@@ -243,6 +243,11 @@ func find(key string) (Def, bool) {
 			return d, true
 		}
 	}
+	for _, d := range internal {
+		if d.Key == key {
+			return d, true
+		}
+	}
 	return Def{}, false
 }
 

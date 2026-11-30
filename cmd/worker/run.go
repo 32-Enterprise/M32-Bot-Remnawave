@@ -80,6 +80,12 @@ func build(env Env, base slog.Handler) (*app, error) {
 		return nil, err
 	}
 	secrets.Add(secretValues(env, cfg)...)
+	gk, err := storedGiftKey(cfg, env.SecretKey)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	secrets.Add(base64.StdEncoding.EncodeToString(gk))
 	tx, err := texts.New(store.NewTextsStore(db), func() string { return cfg.String("lang.default") }, time.Now)
 	if err != nil {
 		db.Close()
@@ -113,7 +119,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 		Telegram:  tokenAPI{t: t, base: env.TelegramURL, Tokens: bot.Tokens{BaseURL: env.TelegramURL, Hook: t.hook, Secret: func() string { return t.secret }}},
 		Channels:  bot.Channels{API: t.client},
 		OwnerID:   env.OwnerID,
-		GiftKey:   giftKey(env.SecretKey),
+		GiftKey:   gk,
 		Secrets:   secrets,
 		Methods:   cfg,
 		StarSubs:  starSubs{c: t.client},
@@ -247,6 +253,16 @@ func giftKey(secret []byte) []byte {
 	m := hmac.New(sha256.New, secret)
 	m.Write([]byte("worker/gifts/v1"))
 	return m.Sum(nil)
+}
+
+// storedGiftKey берёт ключ подарков из базы. Первый запуск выводит его из SECRET_KEY, как раньше, поэтому
+// выданные ссылки работают, а дальше смена мастер-ключа его не меняет: rotate только перешифровывает его.
+func storedGiftKey(cfg *settings.Settings, secret []byte) ([]byte, error) {
+	v, err := cfg.Internal(settings.KeyGifts, func() string { return base64.StdEncoding.EncodeToString(giftKey(secret)) })
+	if err != nil {
+		return nil, err
+	}
+	return base64.StdEncoding.DecodeString(v)
 }
 
 // warnPublicListen предупреждает, если служба слушает не локальный адрес: она рассчитана на прокси с https перед ней.

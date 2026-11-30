@@ -245,9 +245,10 @@ func (s *Settings) Int(key string) int64 {
 }
 
 // IsSecret говорит, что настройка секретная: хранится зашифрованной и меняется только подтверждением владельца.
+// Служебный секрет владелец не меняет, для него false.
 func (s *Settings) IsSecret(key string) bool {
 	def, ok := find(key)
-	return ok && def.Secret
+	return ok && def.Secret && !isInternal(key)
 }
 
 // Money отдаёт сумму в копейках.
