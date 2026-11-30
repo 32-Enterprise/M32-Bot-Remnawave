@@ -308,4 +308,6 @@ var botDefs = []Def{
 		En: "You need <b>{missing}</b> more on your balance."},
 	{Key: "support.contact", Params: []string{"contact"}, Default: "Напишите в поддержку: {contact}",
 		En: "Contact support: {contact}"},
+	{Key: "support.none", Default: "Сообщение не отправлено: поддержка пока не подключена. Загляните позже.",
+		En: "Message not sent: support isn't set up yet. Please check back later."},
 }

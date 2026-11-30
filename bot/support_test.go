@@ -128,6 +128,17 @@ func TestSupportWithoutGroup(t *testing.T) {
 	}
 }
 
+// Ни группы, ни контакта: абонент узнаёт, что сообщение не ушло, без пустого места после «напишите в поддержку:».
+func TestSupportWithoutGroupAndContact(t *testing.T) {
+	e := newEnv(t)
+	e.start(t)
+	e.text(t, userTg, "помогите")
+	got := render(e.api.take())
+	if !strings.Contains(got, "не отправлено") || strings.Contains(got, "поддержку:") {
+		t.Fatalf("без группы и контакта: %s", got)
+	}
+}
+
 func TestSupportCleanup(t *testing.T) {
 	e, thread := supportEnv(t)
 	e.text(t, userTg, "вопрос")

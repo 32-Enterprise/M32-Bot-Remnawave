@@ -83,11 +83,15 @@ func (s *supportState) cardSent(id int64, now time.Time) {
 }
 
 // toSupport копирует сообщение абонента в тему «Поддержка» с карточкой раз в час.
-// Группы нет или тема выключена: абонент видит контакт поддержки из настроек.
+// Группы нет или тема выключена: абонент видит контакт поддержки из настроек, а без контакта, что сообщение не ушло.
 func (b *Bot) toSupport(ctx context.Context, r *req, m *tg.Message) error {
 	ch, err := b.core.AdminChat(ctx)
 	if errors.Is(err, core.ErrNotFound) || (err == nil && !b.cfg.Bool("notify.support")) {
-		return b.say(ctx, r.chatID, b.t(r, "support.contact", map[string]string{"contact": b.cfg.String("support.contact")}))
+		contact, _ := b.supportContact()
+		if contact == "" {
+			return b.say(ctx, r.chatID, b.t(r, "support.none", nil))
+		}
+		return b.say(ctx, r.chatID, b.t(r, "support.contact", map[string]string{"contact": contact}))
 	}
 	if err != nil {
 		return err
