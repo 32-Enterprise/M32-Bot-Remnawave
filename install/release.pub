@@ -1,3 +1,3 @@
-# ЗАГЛУШКА. Здесь должен лежать открытый ключ подписи релизов (PEM, блок PUBLIC KEY).
-# Пока ключа нет, worker update и install.sh отказываются принимать любой релиз.
-# Ключ создаёт владелец командой worker sign keygen, порядок в docs/release.md.
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAiq60Z7R4LqyDf8LfyqPi41sAu3kByiwiJ1mYDyLdCts=
+-----END PUBLIC KEY-----

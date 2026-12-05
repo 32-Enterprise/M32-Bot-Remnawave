@@ -29,9 +29,9 @@ TTY_IN="${WORKER_INSTALL_TTY:-/dev/tty}"
 
 # Открытый ключ подписи релизов. Должен совпадать с install/release.pub (это проверяет тест).
 # BEGIN RELEASE KEY
-RELEASE_KEY='# ЗАГЛУШКА. Здесь должен лежать открытый ключ подписи релизов (PEM, блок PUBLIC KEY).
-# Пока ключа нет, worker update и install.sh отказываются принимать любой релиз.
-# Ключ создаёт владелец командой worker sign keygen, порядок в docs/release.md.'
+RELEASE_KEY='-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAiq60Z7R4LqyDf8LfyqPi41sAu3kByiwiJ1mYDyLdCts=
+-----END PUBLIC KEY-----'
 # END RELEASE KEY
 
 die() {

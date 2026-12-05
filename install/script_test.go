@@ -215,7 +215,8 @@ func TestScriptVerifyRelease(t *testing.T) {
 func TestScriptVerifyStubKeyRefuses(t *testing.T) {
 	requireOpenSSL(t)
 	dir, _ := releaseDir(t, "бинарник")
-	stub, _ := os.ReadFile("release.pub")
+	// Заглушка такая, какая стоит в форке до worker sign keygen: комментарий без блока PUBLIC KEY.
+	stub := []byte("# ЗАГЛУШКА. Здесь должен лежать открытый ключ подписи релизов (PEM, блок PUBLIC KEY).\n")
 	out, err := verify(t, dir, stub)
 	if err == nil || !strings.Contains(out, "нет ключа") {
 		t.Fatalf("с заглушкой установка должна останавливаться: %v\n%s", err, out)
