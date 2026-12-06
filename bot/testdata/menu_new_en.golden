@@ -1,9 +1,13 @@
 == send chat=1001 msg=101 rich
-No subscription yet
-💰 Balance: <b>0 ₽</b>
-[🆓 Try for free → trial]
-[📱 My subscription → sub] | [🚀 Connect → con]
-[🛒 Buy or renew → buy] | [💰 Balance → bal]
+## Main menu
+
+| Subscription | none |
+| Balance | 0 ₽ |
+
+Pick an action below
+[(success) 🆓 Try for free → trial]
+[(primary) 📱 My subscription → sub] | [🚀 Connect → con]
+[(success) 🛒 Buy or renew → buy] | [💰 Balance → bal]
 [👥 Invite a friend → ref] | [🎟 Promo code → promo]
 [💬 Support → help] | [🎁 Gift a subscription → gf]
 [🌐 Language → lang]

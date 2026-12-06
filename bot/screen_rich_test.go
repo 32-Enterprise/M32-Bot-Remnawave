@@ -1,8 +1,11 @@
 package bot
 
 import (
+	"strconv"
 	"testing"
+	"time"
 
+	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/tg"
 )
 
@@ -34,3 +37,36 @@ func TestButtonStyle(t *testing.T) {
 		t.Fatalf("цвет не ушёл: %+v", kb.InlineKeyboard[0][0])
 	}
 }
+
+// Таблица статуса по состоянию подписки: что написано и есть ли строка «Осталось».
+func TestStatusRows(t *testing.T) {
+	e := newEnv(t)
+	r := &req{lang: "ru"}
+	now := e.clock.Now()
+	day := 24 * time.Hour
+	cases := []struct {
+		name   string
+		sub    core.Subscription
+		hasSub bool
+		want   string
+	}{
+		{"нет подписки", core.Subscription{}, false, "| Подписка | нет |"},
+		{"активна", core.Subscription{Status: core.SubActive, ExpiresAt: now.Add(5 * day)}, true,
+			"| Подписка | ✅ активна |\n| Действует до | {дата " + unix(now.Add(5*day)) + " 06.01.2026} |\n| Осталось | {дата " + unix(now.Add(5*day)) + " 5 дней} |"},
+		{"пробная", core.Subscription{Status: core.SubActive, Trial: true, ExpiresAt: now.Add(day)}, true,
+			"| Подписка | 🆓 пробная |\n| Действует до | {дата " + unix(now.Add(day)) + " 02.01.2026} |\n| Осталось | {дата " + unix(now.Add(day)) + " 1 день} |"},
+		{"закончилась", core.Subscription{Status: core.SubActive, ExpiresAt: now.Add(-day)}, true,
+			"| Подписка | ⛔ закончилась |\n| Действует до | {дата " + unix(now.Add(-day)) + " 31.12.2025} |"},
+		{"мягкий доступ", core.Subscription{Status: core.SubActive, ExpiresAt: now.Add(-day), GraceUntil: now.Add(2 * day)}, true,
+			"| Подписка | ⏳ ограниченный доступ |\n| Действует до | {дата " + unix(now.Add(2*day)) + " 03.01.2026} |\n| Осталось | {дата " + unix(now.Add(2*day)) + " 2 дня} |"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := dumpBlock(tg.NewTable(e.b.statusRows(r, tc.sub, tc.hasSub)), ""); got != tc.want {
+				t.Fatalf("\n%s\nждали\n%s", got, tc.want)
+			}
+		})
+	}
+}
+
+func unix(t time.Time) string { return strconv.FormatInt(t.Unix(), 10) }

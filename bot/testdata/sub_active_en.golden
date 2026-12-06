@@ -1,13 +1,17 @@
 == edit chat=1001 msg=101 rich
-<b>My subscription</b>
+## My subscription
 
-Plan: Month
-✅ Subscribed until 31.01.2026, 30 days left
-Traffic: 100 GB
-Devices: up to 3
-Auto-renewal: off
-[📋 Copy link ⧉ https://sub.test/ref-1/0]
-[🚀 Connect → con] | [🔄 Renew → buy]
+| Plan | Month |
+| Subscription | ✅ active |
+| Valid until | {дата 1769860801 31.01.2026} |
+| Left | {дата 1769860801 30 days} |
+| Traffic | 100 GB |
+| Devices | up to 3 |
+| Auto-renewal | off |
+
+Copy the link with the button below and paste it into the app
+[(primary) 📋 Copy link ⧉ https://sub.test/ref-1/0]
+[🚀 Connect → con] | [(success) 🔄 Renew → buy]
 [🔁 Auto-renewal → auto]
 [💻 Devices → dev] | [♻️ Reissue link → rv]
 [← Menu → m]

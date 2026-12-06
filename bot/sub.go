@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 // showSub показывает подписку: тариф, срок, лимиты, ссылку и действия.
@@ -20,7 +21,7 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 		if b.trialOpen(r, false) {
 			s.Rows = append(s.Rows, []Button{b.btn(r, "btn.trial", "trial")})
 		}
-		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.buy", "buy")}, b.up(r, "sub"))
+		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.buy", "buy").as(stylePay)}, b.up(r, "sub"))
 		return b.show(ctx, r, s)
 	}
 	name, traffic, devices := b.t(r, "sub.trial_name", nil), b.t(r, "sub.unlimited", nil), b.t(r, "sub.unlimited", nil)
@@ -43,13 +44,17 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 	if sub.AutoRenew {
 		auto = b.t(r, "sub.on", nil)
 	}
-	s := Screen{Text: b.t(r, "sub.show", map[string]string{"tariff": name, "status": b.status(r, sub, true),
-		"traffic": traffic, "devices": devices, "autorenew": auto})}
+	rows := append([][]tg.TableCell{b.row(r, "row.tariff", name)}, b.statusRows(r, sub, true)...)
+	rows = append(rows, b.row(r, "row.traffic", tg.HTMLToRich(traffic)), b.row(r, "row.devices", tg.HTMLToRich(devices)),
+		b.row(r, "row.autorenew", tg.HTMLToRich(auto)))
+	s := Screen{Blocks: []tg.RichBlock{tg.NewHeading(b.tr(r, "sub.title", nil), 2), table(rows)}}
+	s.Blocks = append(s.Blocks, tg.HTMLParagraphs(b.t(r, "sub.show", map[string]string{"tariff": name, "status": b.status(r, sub, true),
+		"traffic": traffic, "devices": devices, "autorenew": auto}))...)
 	if sub.SubURL == "" {
-		s.Text += "\n\n" + b.t(r, "sub.pending", nil)
+		s.Blocks = append(s.Blocks, tg.HTMLParagraphs(b.t(r, "sub.pending", nil))...)
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.refresh", "sub")})
 	} else {
-		s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.copy", nil), Copy: sub.SubURL}})
+		s.Rows = append(s.Rows, []Button{Button{Text: b.t(r, "btn.copy", nil), Copy: sub.SubURL}.as(styleMain)})
 	}
 	if sub.NextTariffID != 0 {
 		key := "sub.next"
@@ -57,13 +62,13 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 			key = "sub.next_gift" // подарок отменить нельзя, кнопки отмены нет
 		}
 		if t, err := b.core.Tariff(ctx, sub.NextTariffID); err == nil {
-			s.Text += "\n\n" + b.t(r, key, map[string]string{"tariff": t.Name, "date": date(sub.ExpiresAt)})
+			s.Blocks = append(s.Blocks, tg.HTMLParagraphs(b.t(r, key, map[string]string{"tariff": t.Name, "date": date(sub.ExpiresAt)}))...)
 		}
 		if !sub.NextGift {
 			s.Rows = append(s.Rows, []Button{b.btn(r, "btn.cancel_plan", "pcan")})
 		}
 	}
-	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.connect", "con"), b.btn(r, "btn.extend", "buy")})
+	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.connect", "con"), b.btn(r, "btn.extend", "buy").as(stylePay)})
 	if offer, err := b.core.Addons(ctx, r.user.ID); err == nil {
 		var row []Button
 		if len(offer.Traffic) > 0 {
@@ -121,7 +126,7 @@ func (b *Bot) onAutoRenew(ctx context.Context, r *req, d Data) error {
 
 func (b *Bot) onRevokeAsk(ctx context.Context, r *req, _ Data) error {
 	return b.show(ctx, r, Screen{Text: b.t(r, "revoke.ask", nil),
-		Rows: [][]Button{{b.btn(r, "btn.revoke", "rvok"), b.btn(r, "btn.cancel", "sub")}}})
+		Rows: [][]Button{{b.btn(r, "btn.revoke", "rvok").as(styleDanger), b.btn(r, "btn.cancel", "sub")}}})
 }
 
 func (b *Bot) onRevoke(ctx context.Context, r *req, _ Data) error {

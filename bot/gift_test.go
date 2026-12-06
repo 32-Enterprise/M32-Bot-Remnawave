@@ -58,7 +58,7 @@ func TestGiftBuyFlow(t *testing.T) {
 		t.Fatalf("баланс %d, ждали 5000", b)
 	}
 	// Ссылка идёт отдельным сообщением, а нажатое сообщение становится меню.
-	if !strings.Contains(got, "== send") || !strings.Contains(got, "💰 Баланс: <b>") {
+	if !strings.Contains(got, "== send") || !strings.Contains(got, "## Главное меню") {
 		t.Fatalf("ссылка и меню: %s", got)
 	}
 

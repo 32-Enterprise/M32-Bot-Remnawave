@@ -108,6 +108,6 @@ func (b *Bot) menuNotice(ctx context.Context, r *req, notice string) error {
 		b.log.Warn("меню после ошибки", "user", r.user.ID, "err", err)
 		return b.show(ctx, r, Screen{Text: notice, Rows: [][]Button{{b.btn(r, "btn.menu", "m")}}})
 	}
-	s.Text = notice + "\n\n" + s.Text
+	s.prepend(notice)
 	return b.show(ctx, r, s)
 }

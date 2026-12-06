@@ -29,6 +29,15 @@ type Button struct {
 	Style string
 }
 
+// prepend ставит текст в HTML-разметке текстов над экраном: подсказка «кнопка устарела» над меню.
+func (s *Screen) prepend(text string) {
+	if len(s.Blocks) == 0 {
+		s.Text = text + "\n\n" + s.Text
+		return
+	}
+	s.Blocks = append(tg.HTMLParagraphs(text), s.Blocks...)
+}
+
 // rich собирает Rich-сообщение экрана. Пустой экран получает пустой абзац: Telegram не шлёт сообщение без блоков.
 func (s Screen) rich() tg.InputRichMessage {
 	blocks := s.Blocks

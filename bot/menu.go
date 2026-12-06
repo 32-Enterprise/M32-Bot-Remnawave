@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 // register связывает действия кнопок с обработчиками. Короткие имена экономят 64 байта данных кнопки.
@@ -76,13 +77,18 @@ func (b *Bot) menu(ctx context.Context, r *req) (Screen, error) {
 	if err != nil {
 		return Screen{}, err
 	}
-	s := Screen{Text: b.t(r, "bot.menu", map[string]string{"status": b.status(r, sub, hasSub), "balance": money(r.user.Balance)})}
+	rows := append(b.statusRows(r, sub, hasSub), b.row(r, "row.balance", money(r.user.Balance)))
+	s := Screen{Blocks: []tg.RichBlock{
+		tg.NewHeading(b.tr(r, "menu.title", nil), 2),
+		table(rows),
+	}}
+	s.Blocks = append(s.Blocks, tg.HTMLParagraphs(b.t(r, "bot.menu", map[string]string{"status": b.status(r, sub, hasSub), "balance": money(r.user.Balance)}))...)
 	if b.trialOpen(r, hasSub) {
-		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.trial", "trial")})
+		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.trial", "trial").as(stylePay)})
 	}
 	s.Rows = append(s.Rows,
-		[]Button{b.btn(r, "btn.sub", "sub"), b.btn(r, "btn.connect", "con")},
-		[]Button{b.btn(r, "btn.buy", "buy"), b.btn(r, "btn.balance", "bal")},
+		[]Button{b.btn(r, "btn.sub", "sub").as(styleMain), b.btn(r, "btn.connect", "con")},
+		[]Button{b.btn(r, "btn.buy", "buy").as(stylePay), b.btn(r, "btn.balance", "bal")},
 		[]Button{b.btn(r, "btn.ref", "ref"), b.btn(r, "btn.promo", "promo")},
 		[]Button{b.btn(r, "btn.support", "help")},
 	)

@@ -101,11 +101,11 @@ func TestLangButtonAlwaysVisible(t *testing.T) {
 	}
 	e.press(t, userTg, 5, "ln:en")
 	got := render(e.api.take())
-	if !strings.Contains(got, "💰 Balance: <b>") {
+	if !strings.Contains(got, "## Main menu") {
 		t.Fatalf("меню не на английском: %s", got)
 	}
 	e.press(t, userTg, 5, "ln:ru")
-	if got := render(e.api.take()); !strings.Contains(got, "💰 Баланс: <b>") {
+	if got := render(e.api.take()); !strings.Contains(got, "## Главное меню") {
 		t.Fatalf("меню не вернулось на русский: %s", got)
 	}
 }
@@ -129,7 +129,7 @@ func TestPromoLink(t *testing.T) {
 	}
 	e.text(t, userTg, "/start promo_SPRING26")
 	got := render(e.api.take())
-	if !strings.Contains(got, "+100 ₽ на баланс") || !strings.Contains(got, "Баланс: <b>100 ₽</b>") {
+	if !strings.Contains(got, "+100 ₽ на баланс") || !strings.Contains(got, "| Баланс | 100 ₽ |") {
 		t.Fatalf("промокод ссылкой: %s", got)
 	}
 }
@@ -140,7 +140,7 @@ func TestStartGarbage(t *testing.T) {
 	for _, arg := range []string{"<script>", strings.Repeat("a", 70), "ref_", "paid_abc", "promo_a b"} {
 		e.clock.Add(time.Second) // не упираться в защиту от флуда
 		e.text(t, userTg, "/start "+arg)
-		if got := render(e.api.take()); !strings.Contains(got, "💰 Баланс: <b>") {
+		if got := render(e.api.take()); !strings.Contains(got, "## Главное меню") {
 			t.Fatalf("%q: не меню: %s", arg, got)
 		}
 	}

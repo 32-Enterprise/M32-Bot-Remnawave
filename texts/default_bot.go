@@ -20,8 +20,8 @@ var botDefs = []Def{
 		En: "Already on it"},
 
 	{Key: "bot.menu", Params: []string{"status", "balance"},
-		Default: "{status}\n💰 Баланс: <b>{balance}</b>",
-		En:      "{status}\n💰 Balance: <b>{balance}</b>"},
+		Default: "Выберите действие кнопкой ниже",
+		En:      "Pick an action below"},
 	{Key: "status.none", Default: "Подписки пока нет",
 		En: "No subscription yet"},
 	{Key: "status.active", Params: []string{"date", "days"}, Default: "✅ Подписка до {date}, осталось {days|день|дня|дней}",

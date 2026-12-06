@@ -115,7 +115,7 @@ func TestUnknownButtonShowsMenu(t *testing.T) {
 	e.press(t, userTg, 5, "nope:1")
 	calls := e.api.take()
 	if len(calls) < 2 || calls[0].method != "edit" || !strings.HasPrefix(calls[0].text, "Кнопка устарела") ||
-		!strings.Contains(calls[0].text, "💰 Баланс: <b>") || calls[1].method != "answer" {
+		!strings.Contains(calls[0].text, "## Главное меню") || calls[1].method != "answer" {
 		t.Fatalf("устаревшая кнопка: %s", render(calls))
 	}
 }
