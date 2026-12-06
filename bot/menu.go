@@ -133,7 +133,7 @@ func (b *Bot) status(r *req, s core.Subscription, hasSub bool) string {
 
 // btn это кнопка с текстом по ключу и данными действия.
 func (b *Bot) btn(r *req, key, data string) Button {
-	return Button{Text: b.t(r, key, nil), Data: data, Emoji: buttonEmoji(b.cfg.String("bot.button_emoji"), key)}
+	return Button{Key: key, Text: b.t(r, key, nil), Data: data}
 }
 
 func date(t time.Time) string { return t.Format("02.01.2006") }
@@ -165,7 +165,7 @@ func (b *Bot) showHelp(ctx context.Context, r *req) error {
 		if contact, link := b.supportContact(); contact != "" {
 			s.Text = b.t(r, "support.screen_contact", map[string]string{"contact": contact})
 			if link != "" {
-				s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.support", nil), URL: link}})
+				s.Rows = append(s.Rows, []Button{{Key: "btn.support", Text: b.t(r, "btn.support", nil), URL: link}})
 			}
 		}
 	}

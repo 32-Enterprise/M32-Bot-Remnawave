@@ -26,7 +26,7 @@ func (b *Bot) onTrialEntry(ctx context.Context, r *req, d Data) error {
 		offer, _ := b.core.PaidTrial()
 		return b.show(ctx, r, Screen{Text: b.t(r, "trial.choose", nil), Rows: [][]Button{
 			{b.btn(r, "btn.trial_free", "trialf")},
-			{{Text: b.t(r, "btn.trial_paid", map[string]string{"price": money(offer.Price)}), Data: "ptt"}},
+			{{Key: "btn.trial_paid", Text: b.t(r, "btn.trial_paid", map[string]string{"price": money(offer.Price)}), Data: "ptt"}},
 			b.up(r, "trial_choose")}})
 	case paid:
 		return b.showPaidTrialTariffs(ctx, r)
@@ -65,7 +65,7 @@ func (b *Bot) onPaidTrialPeriods(ctx context.Context, r *req, d Data) error {
 	}
 	s := Screen{Text: b.t(r, "trial.paid_periods", map[string]string{"tariff": t.Name})}
 	for _, p := range t.Periods {
-		s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.period", map[string]string{"days": strconv.Itoa(p.Days), "price": money(p.Price)}),
+		s.Rows = append(s.Rows, []Button{{Key: "btn.period", Text: b.t(r, "btn.period", map[string]string{"days": strconv.Itoa(p.Days), "price": money(p.Price)}),
 			Data: data("ptc", t.ID, p.Days)}})
 	}
 	s.Rows = append(s.Rows, b.up(r, "trial_periods"))
@@ -94,10 +94,10 @@ func (b *Bot) onPaidTrialConfirm(ctx context.Context, r *req, d Data) error {
 		"price": money(offer.Price), "balance": money(u.Balance), "missing": money(max(offer.Price-u.Balance, 0))}
 	if u.Balance >= offer.Price {
 		return b.show(ctx, r, Screen{Text: b.t(r, "trial.paid_confirm", vars), Rows: [][]Button{
-			{{Text: b.t(r, "btn.trial_pay", vars), Data: data("ptk", id, days, offer.Price)}}, b.up(r, "trial_confirm", id)}})
+			{{Key: "btn.trial_pay", Text: b.t(r, "btn.trial_pay", vars), Data: data("ptk", id, days, offer.Price)}}, b.up(r, "trial_confirm", id)}})
 	}
 	return b.show(ctx, r, Screen{Text: b.t(r, "trial.paid_need", vars), Rows: [][]Button{
-		{{Text: b.t(r, "btn.topup_missing", vars), Data: data("ptk", id, days, offer.Price)}}, b.up(r, "trial_confirm", id)}})
+		{{Key: "btn.topup_missing", Text: b.t(r, "btn.topup_missing", vars), Data: data("ptk", id, days, offer.Price)}}, b.up(r, "trial_confirm", id)}})
 }
 
 // onPaidTrialBuy покупает пробный с баланса. Не хватает денег: ядро запоминает выбор, дальше пополнение на разницу.

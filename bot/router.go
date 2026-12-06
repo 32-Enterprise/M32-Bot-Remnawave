@@ -148,7 +148,7 @@ func (b *Bot) banNotice(ctx context.Context, r *req) error {
 	if contact, link := b.supportContact(); contact != "" {
 		s.Text = b.t(r, "bot.banned", map[string]string{"contact": contact})
 		if link != "" {
-			s.Rows = [][]Button{{{Text: b.t(r, "btn.support", nil), URL: link}}}
+			s.Rows = [][]Button{{{Key: "btn.support", Text: b.t(r, "btn.support", nil), URL: link}}}
 		}
 	}
 	_, err := b.send(ctx, r.chatID, s)

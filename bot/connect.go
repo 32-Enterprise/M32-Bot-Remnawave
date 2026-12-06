@@ -33,13 +33,13 @@ func (b *Bot) showConnectAfter(ctx context.Context, r *req, head string) error {
 		var stores []Button
 		for _, p := range apps.Platforms {
 			if url, ok := a.Stores[p]; ok {
-				stores = append(stores, Button{Text: b.t(r, "btn.store", map[string]string{"app": a.Name,
+				stores = append(stores, Button{Key: "btn.store", Text: b.t(r, "btn.store", map[string]string{"app": a.Name,
 					"platform": b.t(r, "platform."+string(p), nil)}), URL: url})
 			}
 		}
 		s.Rows = append(s.Rows, stores,
-			[]Button{Button{Text: b.t(r, "btn.add", map[string]string{"app": a.Name}), URL: b.url + "/dl/" + a.ID + "/" + tok}.as(stylePay)})
+			[]Button{Button{Key: "btn.add", Text: b.t(r, "btn.add", map[string]string{"app": a.Name}), URL: b.url + "/dl/" + a.ID + "/" + tok}.as(stylePay)})
 	}
-	s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.copy", nil), Copy: sub.SubURL}}, b.up(r, "connect"))
+	s.Rows = append(s.Rows, []Button{{Key: "btn.copy", Text: b.t(r, "btn.copy", nil), Copy: sub.SubURL}}, b.up(r, "connect"))
 	return b.show(ctx, r, s)
 }

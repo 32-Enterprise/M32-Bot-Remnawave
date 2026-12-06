@@ -52,7 +52,7 @@ func (b *Bot) onGiftTariff(ctx context.Context, r *req, d Data) error {
 	}
 	s := Screen{Text: b.t(r, "gift.periods", map[string]string{"tariff": t.Name})}
 	for _, p := range t.Periods {
-		s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.period", map[string]string{"days": strconv.Itoa(p.Days), "price": money(p.Price)}),
+		s.Rows = append(s.Rows, []Button{{Key: "btn.period", Text: b.t(r, "btn.period", map[string]string{"days": strconv.Itoa(p.Days), "price": money(p.Price)}),
 			Data: data("gp", t.ID, p.Days)}})
 	}
 	s.Rows = append(s.Rows, b.up(r, "gift_periods"))
@@ -81,7 +81,7 @@ func (b *Bot) onGiftPeriod(ctx context.Context, r *req, d Data) error {
 			{b.btn(r, "btn.gift_pay", data("gok", id, days)).as(stylePay)}, back}})
 	}
 	return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, "gift.need", vars, true), Rows: [][]Button{
-		{Button{Text: b.t(r, "btn.topup_missing", vars), Data: data("tp", q.Missing)}.as(stylePay)}, back}})
+		{Button{Key: "btn.topup_missing", Text: b.t(r, "btn.topup_missing", vars), Data: data("tp", q.Missing)}.as(stylePay)}, back}})
 }
 
 // onGiftBuy покупает подарок. Повторный клик по той же кнопке получает «уже обрабатываем». Ссылка уходит отдельным
@@ -162,7 +162,7 @@ func (b *Bot) showMyGifts(ctx context.Context, r *req) error {
 			return err
 		}
 		s.Rows = append(s.Rows, []Button{
-			{Text: b.t(r, "btn.gift_show", map[string]string{"tariff": t.Name, "days": strconv.Itoa(g.Days)}), Data: data("gs", g.ID)},
+			{Key: "btn.gift_show", Text: b.t(r, "btn.gift_show", map[string]string{"tariff": t.Name, "days": strconv.Itoa(g.Days)}), Data: data("gs", g.ID)},
 			b.btn(r, "btn.gift_back", data("gr", g.ID))})
 	}
 	if len(s.Rows) == 0 {

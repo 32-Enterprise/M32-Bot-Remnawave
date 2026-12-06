@@ -26,7 +26,7 @@ func (b *Bot) autopayRows(ctx context.Context, r *req, s *Screen, amount int64) 
 		return
 	}
 	for _, g := range b.core.RecurringGateways() {
-		s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.gw_autopay", map[string]string{"title": g.Title}), Data: data("tpc", g.Name, amount)}})
+		s.Rows = append(s.Rows, []Button{{Key: "btn.gw_autopay", Text: b.t(r, "btn.gw_autopay", map[string]string{"title": g.Title}), Data: data("tpc", g.Name, amount)}})
 	}
 }
 
@@ -82,7 +82,7 @@ func (b *Bot) onGatewaySaving(ctx context.Context, r *req, d Data) error {
 	vars := map[string]string{"amount": money(amount)}
 	s := Screen{Text: b.t(r, "topup.link", vars)}
 	if inv.URL != "" {
-		s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.pay", vars), URL: inv.URL}})
+		s.Rows = append(s.Rows, []Button{{Key: "btn.pay", Text: b.t(r, "btn.pay", vars), URL: inv.URL}})
 	}
 	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.check_pay", data("pchk", p.ID))}, b.up(r, "invoice"))
 	return b.show(ctx, r, s)

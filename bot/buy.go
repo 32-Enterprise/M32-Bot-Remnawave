@@ -89,7 +89,7 @@ func (b *Bot) onTariff(ctx context.Context, r *req, d Data) error {
 	s := Screen{Blocks: afterHeading(textBlocks(b.t(r, "buy.periods", map[string]string{"tariff": t.Name, "traffic": b.gb(r, t.TrafficBytes), "devices": b.count(r, t.Devices)})),
 		table([][]tg.TableCell{b.row(r, "row.traffic", tg.HTMLToRich(b.gb(r, t.TrafficBytes))), b.row(r, "row.devices", tg.HTMLToRich(b.count(r, t.Devices)))}))}
 	for _, p := range t.Periods {
-		s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.period", map[string]string{"days": strconv.Itoa(p.Days), "price": money(p.Price)}),
+		s.Rows = append(s.Rows, []Button{{Key: "btn.period", Text: b.t(r, "btn.period", map[string]string{"days": strconv.Itoa(p.Days), "price": money(p.Price)}),
 			Data: data("bp", t.ID, p.Days)}})
 	}
 	if b.core.StarsFor30(t) > 0 {
@@ -128,7 +128,7 @@ func (b *Bot) onPeriod(ctx context.Context, r *req, d Data) error {
 		return err
 	}
 	return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, "buy.need", vars, true), Rows: [][]Button{
-		{Button{Text: b.t(r, "btn.topup_missing", vars), Data: data("tp", q.Missing)}.as(stylePay)}, b.up(r, "confirm", id)}})
+		{Button{Key: "btn.topup_missing", Text: b.t(r, "btn.topup_missing", vars), Data: data("tp", q.Missing)}.as(stylePay)}, b.up(r, "confirm", id)}})
 }
 
 // onBuy покупает с баланса по цене с кнопки. Повторный клик по той же кнопке получает «уже обрабатываем»,

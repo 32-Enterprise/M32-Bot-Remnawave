@@ -117,7 +117,7 @@ func (b *Bot) adminRows(r *req, topic string, uid int64, banned bool) [][]Button
 	}
 	rows := [][]Button{row}
 	if b.url != "" {
-		rows = append(rows, []Button{{Text: b.t(r, "btn.open_admin", nil), URL: b.url + "/admin/#/users/" + itoa(uid)}})
+		rows = append(rows, []Button{{Key: "btn.open_admin", Text: b.t(r, "btn.open_admin", nil), URL: b.url + "/admin/#/users/" + itoa(uid)}})
 	}
 	return rows
 }

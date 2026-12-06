@@ -15,10 +15,10 @@ func (b *Bot) showLegal(ctx context.Context, r *req) error {
 	}
 	var rows [][]Button
 	if t.OfferURL != "" {
-		rows = append(rows, []Button{{Text: b.t(r, "btn.legal_offer", nil), URL: t.OfferURL}})
+		rows = append(rows, []Button{{Key: "btn.legal_offer", Text: b.t(r, "btn.legal_offer", nil), URL: t.OfferURL}})
 	}
 	if t.PrivacyURL != "" {
-		rows = append(rows, []Button{{Text: b.t(r, "btn.legal_privacy", nil), URL: t.PrivacyURL}})
+		rows = append(rows, []Button{{Key: "btn.legal_privacy", Text: b.t(r, "btn.legal_privacy", nil), URL: t.PrivacyURL}})
 	}
 	rows = append(rows, []Button{b.btn(r, "btn.legal_accept", data("tos", t.Version)).as(stylePay)}, []Button{b.btn(r, "btn.support", "help")})
 	_ = b.answer(ctx, r, "")

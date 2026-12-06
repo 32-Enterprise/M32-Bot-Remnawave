@@ -104,7 +104,7 @@ func (b *Bot) onGateway(ctx context.Context, r *req, d Data) error {
 		s.Text = b.t(r, "topup.manual", vars)
 	}
 	if inv.URL != "" {
-		s.Rows = append(s.Rows, []Button{Button{Text: b.t(r, "btn.pay", vars), URL: inv.URL}.as(stylePay)})
+		s.Rows = append(s.Rows, []Button{Button{Key: "btn.pay", Text: b.t(r, "btn.pay", vars), URL: inv.URL}.as(stylePay)})
 	}
 	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.check_pay", data("pchk", p.ID))}, b.up(r, "invoice"))
 	return b.show(ctx, r, s)

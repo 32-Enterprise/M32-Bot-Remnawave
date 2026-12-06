@@ -54,7 +54,7 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 		s.Blocks = append(s.Blocks, tg.HTMLParagraphs(b.t(r, "sub.pending", nil))...)
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.refresh", "sub")})
 	} else {
-		s.Rows = append(s.Rows, []Button{Button{Text: b.t(r, "btn.copy", nil), Copy: sub.SubURL}.as(styleMain)})
+		s.Rows = append(s.Rows, []Button{Button{Key: "btn.copy", Text: b.t(r, "btn.copy", nil), Copy: sub.SubURL}.as(styleMain)})
 	}
 	if sub.NextTariffID != 0 {
 		key := "sub.next"
@@ -144,7 +144,7 @@ func (b *Bot) onTrial(ctx context.Context, r *req, _ Data) error {
 	sub, err := b.core.Trial(ctx, r.user.ID)
 	if errors.Is(err, core.ErrNotSubscribed) {
 		return b.show(ctx, r, Screen{Text: b.t(r, "trial.channel", nil), Rows: [][]Button{
-			{{Text: b.t(r, "btn.channel", nil), URL: channelURL(b.cfg.String("trial.channel_url"), b.cfg.String("trial.channel"))}},
+			{{Key: "btn.channel", Text: b.t(r, "btn.channel", nil), URL: channelURL(b.cfg.String("trial.channel_url"), b.cfg.String("trial.channel"))}},
 			{b.btn(r, "btn.check", "trial")},
 			b.up(r, "trial_channel"),
 		}})

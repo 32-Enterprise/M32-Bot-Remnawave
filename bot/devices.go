@@ -47,8 +47,8 @@ func (b *Bot) showDevicesPage(ctx context.Context, r *req, page int, hwid string
 		dv := list[i]
 		n := strconv.Itoa(i + 1)
 		lines = append(lines, strings.TrimSpace(b.t(r, "devices.item", map[string]string{"n": n, "name": deviceTitle(dv), "details": b.deviceDetails(r, dv)})))
-		dels = append(dels, Button{Text: b.t(r, "btn.dev_del", map[string]string{"n": n}), Data: data("devdel", i+1, len(list))})
-		rens = append(rens, Button{Text: b.t(r, "btn.dev_rename", map[string]string{"n": n}), Data: data("devren", i+1, len(list))})
+		dels = append(dels, Button{Key: "btn.dev_del", Text: b.t(r, "btn.dev_del", map[string]string{"n": n}), Data: data("devdel", i+1, len(list))})
+		rens = append(rens, Button{Key: "btn.dev_rename", Text: b.t(r, "btn.dev_rename", map[string]string{"n": n}), Data: data("devren", i+1, len(list))})
 	}
 	s.Rows = slices.AppendSeq(s.Rows, slices.Chunk(rens, 4))
 	s.Rows = slices.AppendSeq(s.Rows, slices.Chunk(dels, 4))
@@ -60,10 +60,10 @@ func (b *Bot) showDevicesPage(ctx context.Context, r *req, page int, hwid string
 	s.Text = b.t(r, "devices.list", map[string]string{"count": strconv.Itoa(len(list)), "limit": limit, "list": text})
 	var nav []Button
 	if page > 1 {
-		nav = append(nav, Button{Text: b.t(r, "btn.dev_prev", nil), Data: data("dev", page-1)})
+		nav = append(nav, Button{Key: "btn.dev_prev", Text: b.t(r, "btn.dev_prev", nil), Data: data("dev", page-1)})
 	}
 	if page < pages {
-		nav = append(nav, Button{Text: b.t(r, "btn.dev_next", nil), Data: data("dev", page+1)})
+		nav = append(nav, Button{Key: "btn.dev_next", Text: b.t(r, "btn.dev_next", nil), Data: data("dev", page+1)})
 	}
 	if len(nav) > 0 {
 		s.Rows = append(s.Rows, nav)

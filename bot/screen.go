@@ -23,8 +23,10 @@ type Button struct {
 	URL    string // ссылка
 	Copy   string // текст в буфер обмена
 	WebApp string // адрес Mini App
-	// Emoji это id custom emoji для значка кнопки из настройки bot.button_emoji. Пусто: кнопка без значка.
+	// Emoji это id Premium-эмодзи для значка кнопки, его ставит оформление владельца. Пусто: кнопка без значка.
 	Emoji string
+	// Key это ключ текста кнопки: по нему накладывается оформление владельца (bot.buttons). Пусто: кнопка не настраивается.
+	Key string
 	// Style это цвет кнопки по смыслу: primary, success, danger. Пусто: цвет клиента.
 	Style string
 }
@@ -84,6 +86,7 @@ func (s Screen) markup() *tg.InlineKeyboardMarkup {
 // (сообщение удалено или старше 48 часов) или экран открыт командой, бот шлёт новое сообщение
 // и запоминает его как сообщение-экран абонента.
 func (b *Bot) show(ctx context.Context, r *req, s Screen) error {
+	s = b.dress(s)
 	if r.msgID != 0 {
 		msg := s.rich()
 		err := b.api.EditMessageText(ctx, tg.EditParams{ChatID: r.chatID, MessageID: r.msgID, Rich: &msg, Markup: s.markup()})
@@ -95,7 +98,7 @@ func (b *Bot) show(ctx context.Context, r *req, s Screen) error {
 			return err
 		}
 	}
-	m, err := b.send(ctx, r.chatID, s)
+	m, err := b.sendDressed(ctx, r.chatID, s)
 	if err != nil {
 		return err
 	}
@@ -106,8 +109,12 @@ func (b *Bot) show(ctx context.Context, r *req, s Screen) error {
 	return nil
 }
 
-// send шлёт экран абоненту новым Rich-сообщением.
+// send шлёт экран абоненту новым Rich-сообщением в оформлении владельца.
 func (b *Bot) send(ctx context.Context, chatID int64, s Screen) (tg.Message, error) {
+	return b.sendDressed(ctx, chatID, b.dress(s))
+}
+
+func (b *Bot) sendDressed(ctx context.Context, chatID int64, s Screen) (tg.Message, error) {
 	return b.api.SendRichMessage(ctx, tg.RichParams{ChatID: chatID, Rich: s.rich(), Markup: s.markup()})
 }
 
