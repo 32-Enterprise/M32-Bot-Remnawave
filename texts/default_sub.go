@@ -50,8 +50,8 @@ var subDefs = []Def{
 	{Key: "revoke.done", Default: "♻️ Ссылка перевыпущена. Добавьте её в приложение заново.",
 		En: "♻️ Link reissued. Add it to the app again."},
 
-	{Key: "devices.list", Params: []string{"count", "limit", "list"}, Default: "<b>Устройства</b>: {count} из {limit}\n\n{list}",
-		En: "<b>Devices</b>: {count} of {limit}\n\n{list}"},
+	{Key: "devices.list", Params: []string{"count", "limit", "list"}, Default: "<b>Устройства: {count} из {limit}</b>\n\n{list}",
+		En: "<b>Devices: {count} of {limit}</b>\n\n{list}"},
 	{Key: "devices.empty", Default: "Подключённых устройств нет.",
 		En: "No devices connected."},
 	{Key: "devices.item", Params: []string{"n", "name", "details"}, Default: "{n}. <b>{name}</b>\n{details}",

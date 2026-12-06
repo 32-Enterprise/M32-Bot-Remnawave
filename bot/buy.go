@@ -120,20 +120,14 @@ func (b *Bot) onPeriod(ctx context.Context, r *req, d Data) error {
 	if q.Queued {
 		confirm = "buy.queue_confirm" // другой тариф при живой подписке: начнётся, когда закончится текущий
 	}
-	rows := [][]tg.TableCell{
-		b.row(r, "row.term", b.tr(r, "row.days", map[string]string{"days": vars["days"]})),
-		b.row(r, "row.price", tg.Bold(vars["price"])),
-		b.row(r, "row.on_balance", vars["balance"]),
-	}
 	if q.Missing == 0 {
-		return b.show(ctx, r, Screen{Blocks: afterHeading(textBlocks(b.t(r, confirm, vars)), table(rows)), Rows: [][]Button{
+		return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, confirm, vars, false), Rows: [][]Button{
 			{b.btn(r, "btn.pay_balance", data("bok", id, days, q.Price)).as(stylePay)}, b.up(r, "confirm", id)}})
 	}
-	rows = append(rows, b.row(r, "row.missing", tg.Bold(vars["missing"])))
 	if err := b.core.RememberBuy(ctx, r.user.ID, id, int(days)); err != nil {
 		return err
 	}
-	return b.show(ctx, r, Screen{Blocks: afterHeading(textBlocks(b.t(r, "buy.need", vars)), table(rows)), Rows: [][]Button{
+	return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, "buy.need", vars, true), Rows: [][]Button{
 		{Button{Text: b.t(r, "btn.topup_missing", vars), Data: data("tp", q.Missing)}.as(stylePay)}, b.up(r, "confirm", id)}})
 }
 
@@ -176,4 +170,17 @@ func (b *Bot) onBuy(ctx context.Context, r *req, d Data) error {
 	}
 	return b.show(ctx, r, Screen{Text: b.t(r, "buy.done", map[string]string{"date": date(sub.ExpiresAt)}),
 		Rows: [][]Button{{b.btn(r, "btn.connect", "con").as(styleMain)}, b.up(r, "bought")}})
+}
+
+// priceBlocks это текст покупки с таблицей под заголовком: срок, цена, баланс и, если не хватает, недостача.
+func (b *Bot) priceBlocks(r *req, key string, vars map[string]string, short bool) []tg.RichBlock {
+	rows := [][]tg.TableCell{
+		b.row(r, "row.term", b.tr(r, "row.days", map[string]string{"days": vars["days"]})),
+		b.row(r, "row.price", tg.Bold(vars["price"])),
+		b.row(r, "row.on_balance", vars["balance"]),
+	}
+	if short {
+		rows = append(rows, b.row(r, "row.missing", tg.Bold(vars["missing"])))
+	}
+	return afterHeading(textBlocks(b.t(r, key, vars)), table(rows))
 }

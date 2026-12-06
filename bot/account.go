@@ -42,9 +42,12 @@ func (b *Bot) showRef(ctx context.Context, r *req) error {
 		return err
 	}
 	link := "https://t.me/" + b.botName() + "?start=ref_" + r.user.RefCode
-	return b.show(ctx, r, Screen{Text: b.t(r, "ref.show", map[string]string{"link": link, "bonus": b.refBonus(r),
-		"invited": strconv.Itoa(st.Invited), "bought": strconv.Itoa(st.Bought), "earned": money(st.Earned)}),
-		Rows: [][]Button{{{Text: b.t(r, "btn.copy_ref", nil), Copy: link}}, b.up(r, "ref")}})
+	s := Screen{Blocks: textBlocks(b.t(r, "ref.show", map[string]string{"link": link, "bonus": b.refBonus(r),
+		"invited": strconv.Itoa(st.Invited), "bought": strconv.Itoa(st.Bought), "earned": money(st.Earned)})),
+		Rows: [][]Button{{Button{Text: b.t(r, "btn.copy_ref", nil), Copy: link}.as(styleMain)}, b.up(r, "ref")}}
+	s.Blocks = append(s.Blocks, table([][]tg.TableCell{b.row(r, "row.invited", strconv.Itoa(st.Invited)),
+		b.row(r, "row.bought", strconv.Itoa(st.Bought)), b.row(r, "row.earned", money(st.Earned))}))
+	return b.show(ctx, r, s)
 }
 
 // refBonus это строка о том, что получит пригласивший за первую оплату друга, с пустой строкой перед ней.

@@ -279,6 +279,10 @@ func TestBalanceRefPromo(t *testing.T) {
 	if !strings.Contains(got, "https://t.me/workerbot?start=ref_"+u.RefCode) {
 		t.Fatalf("реферальная ссылка: %s", got)
 	}
+	if !strings.Contains(got, "## Пригласите друга") || !strings.Contains(got, "| Приглашено | 0 |\n| Купили | 0 |\n| Заработано | 0 ₽ |") ||
+		!strings.Contains(got, "[(primary) ") {
+		t.Fatalf("экран приглашения: заголовок, таблица и кнопка копирования: %s", got)
+	}
 	if _, err := e.c.SavePromo(context.Background(), e.c.ConsoleActor(), core.Promo{Code: "BONUS7", Kind: core.PromoMoney, Value: 700, MaxUses: 1000, Active: true}); err != nil {
 		t.Fatal(err)
 	}

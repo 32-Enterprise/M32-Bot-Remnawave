@@ -140,7 +140,7 @@ func (b *Bot) onDeviceDelete(ctx context.Context, r *req, d Data) error {
 func (b *Bot) onDeviceReset(ctx context.Context, r *req, d Data) error {
 	if len(d.Args) != 1 || d.Args[0] != "ok" {
 		return b.show(ctx, r, Screen{Text: b.t(r, "devices.reset_ask", nil),
-			Rows: [][]Button{{b.btn(r, "btn.dev_reset", data("devrst", "ok")), b.btn(r, "btn.cancel", "dev")}}})
+			Rows: [][]Button{{b.btn(r, "btn.dev_reset", data("devrst", "ok")).as(styleDanger), b.btn(r, "btn.cancel", "dev")}}})
 	}
 	if err := b.core.ResetDevices(ctx, r.user.ID); err != nil {
 		return err

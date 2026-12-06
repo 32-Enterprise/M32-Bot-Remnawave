@@ -38,7 +38,7 @@ func (b *Bot) showConnectAfter(ctx context.Context, r *req, head string) error {
 			}
 		}
 		s.Rows = append(s.Rows, stores,
-			[]Button{{Text: b.t(r, "btn.add", map[string]string{"app": a.Name}), URL: b.url + "/dl/" + a.ID + "/" + tok}})
+			[]Button{Button{Text: b.t(r, "btn.add", map[string]string{"app": a.Name}), URL: b.url + "/dl/" + a.ID + "/" + tok}.as(stylePay)})
 	}
 	s.Rows = append(s.Rows, []Button{{Text: b.t(r, "btn.copy", nil), Copy: sub.SubURL}}, b.up(r, "connect"))
 	return b.show(ctx, r, s)

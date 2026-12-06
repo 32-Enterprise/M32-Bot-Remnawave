@@ -115,8 +115,8 @@ var botDefs = []Def{
 		En: "💳 Top up"},
 
 	{Key: "ref.show", Params: []string{"link", "bonus", "invited", "bought", "earned"},
-		Default: "<b>Пригласите друга</b>{bonus}\n\nВаша ссылка:\n{link}\n\nПриглашено: {invited}, купили: {bought}\nЗаработано: {earned}",
-		En:      "<b>Invite a friend</b>{bonus}\n\nYour link:\n{link}\n\nInvited: {invited}, bought: {bought}\nEarned: {earned}"},
+		Default: "<b>Пригласите друга</b>{bonus}\n\nВаша ссылка:\n{link}",
+		En:      "<b>Invite a friend</b>{bonus}\n\nYour link:\n{link}"},
 	{Key: "ref.bonus_percent", Params: []string{"percent"}, Default: "За первую оплату друга по вашей ссылке вам придёт на баланс {percent}% от неё.",
 		En: "When a friend makes their first payment via your link, you get {percent}% of it on your balance."},
 	{Key: "ref.bonus_fixed", Params: []string{"amount"}, Default: "За первую оплату друга по вашей ссылке вам придёт на баланс {amount}.",

@@ -77,11 +77,11 @@ func (b *Bot) onGiftPeriod(ctx context.Context, r *req, d Data) error {
 		"balance": money(q.Balance), "missing": money(q.Missing)}
 	back := b.up(r, "gift_confirm", id)
 	if q.Missing == 0 {
-		return b.show(ctx, r, Screen{Text: b.t(r, "gift.confirm", vars), Rows: [][]Button{
-			{b.btn(r, "btn.gift_pay", data("gok", id, days))}, back}})
+		return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, "gift.confirm", vars, false), Rows: [][]Button{
+			{b.btn(r, "btn.gift_pay", data("gok", id, days)).as(stylePay)}, back}})
 	}
-	return b.show(ctx, r, Screen{Text: b.t(r, "gift.need", vars), Rows: [][]Button{
-		{{Text: b.t(r, "btn.topup_missing", vars), Data: data("tp", q.Missing)}}, back}})
+	return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, "gift.need", vars, true), Rows: [][]Button{
+		{Button{Text: b.t(r, "btn.topup_missing", vars), Data: data("tp", q.Missing)}.as(stylePay)}, back}})
 }
 
 // onGiftBuy покупает подарок. Повторный клик по той же кнопке получает «уже обрабатываем». Ссылка уходит отдельным
