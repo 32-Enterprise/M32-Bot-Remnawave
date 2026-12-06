@@ -76,6 +76,7 @@ func (t *tx) SaveAdmin(a core.Admin) error {
 }
 
 func (t *tx) AddAudit(a core.AuditEntry) error {
+	noteAudit(a.Action)
 	a.Details = maps.Clone(a.Details)
 	t.st.audit = append(t.st.audit, a)
 	return nil

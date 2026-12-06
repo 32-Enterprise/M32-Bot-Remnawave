@@ -37,10 +37,12 @@ type AdminSessionList struct {
 	Items []AdminSession `json:"items"`
 }
 
-// AdminAuditList это страница журнала действий.
+// AdminAuditList это страница журнала действий. Actions это все виды действий, которые ядро пишет в журнал
+// (кроме отказов denied:): по ним админка сверяет, что у каждого действия есть подпись.
 type AdminAuditList struct {
-	Items []AdminAudit `json:"items"`
-	Next  int64        `json:"next"`
+	Items   []AdminAudit `json:"items"`
+	Next    int64        `json:"next"`
+	Actions []string     `json:"actions"`
 }
 
 func (a *adminAPI) teamList(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
@@ -133,7 +135,7 @@ func (a *adminAPI) auditList(_ http.ResponseWriter, r *http.Request, ad adminCtx
 	if err != nil {
 		return nil, err
 	}
-	out := AdminAuditList{Items: make([]AdminAudit, 0, len(page.Items)), Next: page.Next}
+	out := AdminAuditList{Items: make([]AdminAudit, 0, len(page.Items)), Next: page.Next, Actions: core.AuditActions()}
 	for _, e := range page.Items {
 		out.Items = append(out.Items, auditDTO(e))
 	}

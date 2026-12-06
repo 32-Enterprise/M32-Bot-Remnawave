@@ -27,6 +27,7 @@ export interface AdminAudit {
 export interface AdminAuditList {
   items: AdminAudit[];
   next: number;
+  actions: string[];
 }
 
 export interface AdminBalance {
