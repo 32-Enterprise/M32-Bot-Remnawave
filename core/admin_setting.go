@@ -35,10 +35,12 @@ func settingWaits(p Pending) SettingResult {
 }
 
 // settingPayload это то, что владелец подтверждает кнопкой «Да»: настройка и новое значение (или сброс).
+// Items это несколько настроек одной правкой (SetSettings): применяются все вместе одной транзакцией.
 type settingPayload struct {
-	Key   string `json:"key"`
-	Value string `json:"value,omitempty"`
-	Reset bool   `json:"reset,omitempty"`
+	Key   string           `json:"key,omitempty"`
+	Value string           `json:"value,omitempty"`
+	Reset bool             `json:"reset,omitempty"`
+	Items []settingPayload `json:"items,omitempty"`
 }
 
 func (c *Core) configAdmin() (ConfigAdmin, error) {
@@ -103,18 +105,8 @@ func (c *Core) changeSetting(ctx context.Context, actor Actor, p settingPayload)
 			return res, settingErr(err)
 		}
 	}
-	if err := c.checkGatewayKeys(p); err != nil {
+	if err := c.checkLinked(p, c.cfg); err != nil {
 		return res, err
-	}
-	if err := c.checkGraceSquads(p); err != nil {
-		return res, err
-	}
-	if err := c.checkBotMode(p); err != nil {
-		return res, err
-	}
-	// Тему «Безопасность» выключить нельзя ни здесь, ни в чужой проверке: о входах и смене ключей владелец знает всегда.
-	if p.Key == "notify.security" && !p.Reset && p.Value != "true" {
-		return res, WithDetail(ErrBadSetting, "тему безопасности выключить нельзя")
 	}
 	var wait Pending
 	switch {
@@ -133,6 +125,26 @@ func (c *Core) changeSetting(ctx context.Context, actor Actor, p settingPayload)
 		return SettingResult{}, err
 	}
 	return res, nil
+}
+
+// checkLinked проверяет настройку вместе с теми, от которых она зависит: касса без ключей, мягкий доступ без сквада,
+// режим Mini App без раздела. Связанные настройки читаются из cfg: сохранённые или, при правке нескольких сразу,
+// какими они станут.
+func (c *Core) checkLinked(p settingPayload, cfg Config) error {
+	if err := c.checkGatewayKeys(p); err != nil {
+		return err
+	}
+	if err := c.checkGraceSquads(p, cfg); err != nil {
+		return err
+	}
+	if err := c.checkBotMode(p, cfg); err != nil {
+		return err
+	}
+	// Тему «Безопасность» выключить нельзя ни здесь, ни в чужой проверке: о входах и смене ключей владелец знает всегда.
+	if p.Key == "notify.security" && !p.Reset && p.Value != "true" {
+		return WithDetail(ErrBadSetting, "тему безопасности выключить нельзя")
+	}
+	return nil
 }
 
 // botTokenElsewhere не пускает bot.token общим путём настроек: токен меняет только RequestBotToken, который
@@ -197,6 +209,9 @@ func (c *Core) onSettingApproved(ctx context.Context, payload []byte) error {
 	cfg, err := c.configAdmin()
 	if err != nil {
 		return err
+	}
+	if len(p.Items) > 0 {
+		return c.onSettingsApproved(ctx, cfg, p.Items)
 	}
 	return c.ownerAction(ctx, c.ownerActor(), "setting.set", func(tx Tx, now time.Time, res *ownerResult) error {
 		return c.applySetting(tx, cfg, p, now, res)
