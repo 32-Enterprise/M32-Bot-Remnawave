@@ -37,6 +37,7 @@ var parents = map[string]string{
 	"gift_confirm":   "gt",
 	"gift_mine":      "gf",
 	"gift_claimed":   "m",
+	"page":           "m",
 	"done":           "m", // итог без пути дальше: привязка, вход на сайт
 }
 

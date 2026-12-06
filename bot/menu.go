@@ -58,6 +58,7 @@ func (b *Bot) register() {
 	b.acts["gl"] = func(ctx context.Context, r *req, _ Data) error { return b.showMyGifts(ctx, r) }
 	b.acts["gs"] = b.onGiftShow
 	b.acts["gr"] = b.onGiftBack
+	b.acts["pg"] = b.onPage
 	b.inputs[waitPromo] = b.onPromoInput
 	b.inputs[waitAmount] = b.onAmountInput
 	b.inputs[waitDevName] = b.onDeviceNameInput
@@ -86,18 +87,7 @@ func (b *Bot) menu(ctx context.Context, r *req) (Screen, error) {
 		table(rows),
 	}}
 	s.Blocks = append(s.Blocks, tg.HTMLParagraphs(b.t(r, "bot.menu", map[string]string{"status": b.status(r, sub, hasSub), "balance": money(r.user.Balance)}))...)
-	if b.trialOpen(r, hasSub) {
-		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.trial", "trial").as(stylePay)})
-	}
-	s.Rows = append(s.Rows,
-		[]Button{b.btn(r, "btn.sub", "sub").as(styleMain), b.btn(r, "btn.connect", "con")},
-		[]Button{b.btn(r, "btn.buy", "buy").as(stylePay), b.on(core.FeatureBalance, b.btn(r, "btn.balance", "bal"))},
-		[]Button{b.on(core.FeatureReferrals, b.btn(r, "btn.ref", "ref")), b.on(core.FeaturePromo, b.btn(r, "btn.promo", "promo"))},
-		[]Button{b.on(core.FeatureSupport, b.btn(r, "btn.support", "help")), b.on(core.FeatureGifts, b.btn(r, "btn.gift", "gf"))},
-	)
-	if len(b.tx.Langs()) > 1 {
-		s.Rows = append(s.Rows, []Button{b.on(core.FeatureLang, b.btn(r, "btn.lang", "lang"))})
-	}
+	s.Rows = b.menuRows(r, hasSub)
 	return s, nil
 }
 
