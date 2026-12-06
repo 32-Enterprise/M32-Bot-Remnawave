@@ -22,7 +22,7 @@ func (b *Bot) showLegal(ctx context.Context, r *req) error {
 	}
 	rows = append(rows, []Button{b.btn(r, "btn.legal_accept", data("tos", t.Version)).as(stylePay)}, []Button{b.btn(r, "btn.support", "help")})
 	_ = b.answer(ctx, r, "")
-	return b.show(ctx, r, Screen{Text: b.t(r, "legal.ask", nil), Rows: rows})
+	return b.show(ctx, r, Screen{Photo: "legal", Text: b.t(r, "legal.ask", nil), Rows: rows})
 }
 
 // onLegal принимает согласие. Версия в кнопке та, что абонент видел: если условия сменились за это время,

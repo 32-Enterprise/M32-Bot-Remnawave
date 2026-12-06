@@ -14,6 +14,8 @@ type Screen struct {
 	Text   string
 	Blocks []tg.RichBlock
 	Rows   [][]Button
+	// Photo это ключ экрана для фото владельца (core.ScreenKeys). Пусто: общий баннер, если он задан.
+	Photo string
 }
 
 // Button это кнопка экрана. Заполнено ровно одно из Data, URL, Copy, WebApp.
@@ -38,6 +40,14 @@ func (s *Screen) prepend(text string) {
 		return
 	}
 	s.Blocks = append(tg.HTMLParagraphs(text), s.Blocks...)
+}
+
+// withPhoto ставит фото первым блоком. Пустой id: экран без фото.
+func (s Screen) withPhoto(fileID string) Screen {
+	if fileID != "" {
+		s.Blocks = append([]tg.RichBlock{tg.NewPhoto(fileID)}, s.rich().Blocks...)
+	}
+	return s
 }
 
 // rich собирает Rich-сообщение экрана. Пустой экран получает пустой абзац: Telegram не шлёт сообщение без блоков.
@@ -84,9 +94,13 @@ func (s Screen) markup() *tg.InlineKeyboardMarkup {
 
 // show показывает экран. Нажатие кнопки правит сообщение, в котором она была. Если править нельзя
 // (сообщение удалено или старше 48 часов) или экран открыт командой, бот шлёт новое сообщение
-// и запоминает его как сообщение-экран абонента.
+// и запоминает его как сообщение-экран абонента. Фото экрана или общий баннер встаёт первым блоком.
 func (b *Bot) show(ctx context.Context, r *req, s Screen) error {
 	s = b.dress(s)
+	return b.withPhoto(ctx, s.Photo, func(photo string) error { return b.showOnce(ctx, r, s.withPhoto(photo)) })
+}
+
+func (b *Bot) showOnce(ctx context.Context, r *req, s Screen) error {
 	if r.msgID != 0 {
 		msg := s.rich()
 		err := b.api.EditMessageText(ctx, tg.EditParams{ChatID: r.chatID, MessageID: r.msgID, Rich: &msg, Markup: s.markup()})

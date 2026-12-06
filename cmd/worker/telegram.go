@@ -171,6 +171,11 @@ func (n *notifier) Admin(ctx context.Context, x core.AdminTask) error     { retu
 func (n *notifier) Confirm(ctx context.Context, x core.ConfirmTask) error { return n.b.Confirm(ctx, x) }
 func (n *notifier) Owner(ctx context.Context, x core.AdminTask) error     { return n.b.Owner(ctx, x) }
 
+// UploadPhoto загружает фото экрана через бота: notifier уже связывает ядро с ботом, собранным после ядра.
+func (n *notifier) UploadPhoto(ctx context.Context, data []byte, mime string) (string, error) {
+	return n.b.UploadPhoto(ctx, data, mime)
+}
+
 // starSubs отменяет автоплатёж звёздами в Telegram.
 type starSubs struct{ c *tg.Client }
 

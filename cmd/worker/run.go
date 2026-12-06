@@ -117,6 +117,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 		Panel:    panel.CoreAdapter{Client: panel.New(env.PanelURL, env.PanelToken, nil).WithCookie(env.PanelCookie)},
 		Gateways: pay.CoreGateways(gws),
 		Notifier: notes,
+		Photos:   notes,
 		Mailer: &mail.Sender{Config: mail.FromSettings(cfg), Texts: tx, App: func() string { return cfg.String("app.name") },
 			Now: time.Now},
 		MailKey:    mk,

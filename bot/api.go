@@ -22,6 +22,8 @@ type API interface {
 	CreateForumTopic(ctx context.Context, chat int64, name string) (int, error)
 	GetChatMember(ctx context.Context, chat string, user int64) (string, error)
 	LeaveChat(ctx context.Context, chat int64) error
+	SendPhoto(ctx context.Context, chatID int64, data []byte, name, mime string) (tg.Message, error)
+	DeleteMessage(ctx context.Context, chatID int64, msgID int) error
 }
 
 var _ API = (*tg.Client)(nil)

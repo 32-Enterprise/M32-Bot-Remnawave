@@ -82,7 +82,7 @@ func (b *Bot) menu(ctx context.Context, r *req) (Screen, error) {
 	if b.core.Feature(core.FeatureBalance) {
 		rows = append(rows, b.row(r, "row.balance", money(r.user.Balance)))
 	}
-	s := Screen{Blocks: []tg.RichBlock{
+	s := Screen{Photo: "menu", Blocks: []tg.RichBlock{
 		tg.NewHeading(b.tr(r, "menu.title", nil), 2),
 		table(rows),
 	}}
@@ -149,7 +149,7 @@ func (b *Bot) showHelp(ctx context.Context, r *req) error {
 	if err != nil {
 		return err
 	}
-	s := Screen{Text: b.t(r, "help.text", nil)}
+	s := Screen{Photo: "help", Text: b.t(r, "help.text", nil)}
 	if !on {
 		s.Text = b.t(r, "support.screen_none", nil)
 		if contact, link := b.supportContact(); contact != "" {

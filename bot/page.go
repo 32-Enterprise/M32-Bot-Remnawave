@@ -14,7 +14,7 @@ func (b *Bot) onPage(ctx context.Context, r *req, d Data) error {
 	if !ok || c.Title == "" {
 		return b.showMenu(ctx, r)
 	}
-	s := Screen{Blocks: append([]tg.RichBlock{tg.NewHeading(tg.HTMLToRich(c.Title), 2)}, tg.HTMLParagraphs(c.Body)...),
+	s := Screen{Photo: "page", Blocks: append([]tg.RichBlock{tg.NewHeading(tg.HTMLToRich(c.Title), 2)}, tg.HTMLParagraphs(c.Body)...),
 		Rows: [][]Button{b.up(r, "page")}}
 	return b.show(ctx, r, s)
 }

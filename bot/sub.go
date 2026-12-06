@@ -17,7 +17,7 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 		return err
 	}
 	if !hasSub {
-		s := Screen{Text: b.t(r, "sub.none", nil)}
+		s := Screen{Photo: "sub", Text: b.t(r, "sub.none", nil)}
 		if b.trialOpen(r, false) {
 			s.Rows = append(s.Rows, []Button{b.btn(r, "btn.trial", "trial")})
 		}
@@ -47,7 +47,7 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 	rows := append([][]tg.TableCell{b.row(r, "row.tariff", name)}, b.statusRows(r, sub, true)...)
 	rows = append(rows, b.row(r, "row.traffic", tg.HTMLToRich(traffic)), b.row(r, "row.devices", tg.HTMLToRich(devices)),
 		b.row(r, "row.autorenew", tg.HTMLToRich(auto)))
-	s := Screen{Blocks: []tg.RichBlock{tg.NewHeading(b.tr(r, "sub.title", nil), 2), table(rows)}}
+	s := Screen{Photo: "sub", Blocks: []tg.RichBlock{tg.NewHeading(b.tr(r, "sub.title", nil), 2), table(rows)}}
 	s.Blocks = append(s.Blocks, tg.HTMLParagraphs(b.t(r, "sub.show", map[string]string{"tariff": name, "status": b.status(r, sub, true),
 		"traffic": traffic, "devices": devices, "autorenew": auto}))...)
 	if sub.SubURL == "" {

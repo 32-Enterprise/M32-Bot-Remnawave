@@ -162,7 +162,7 @@ func (b *Bot) showMaintenance(ctx context.Context, r *req) error {
 	if again == "" {
 		again = "m"
 	}
-	if err := b.show(ctx, r, Screen{Text: b.t(r, "bot.maintenance", nil), Rows: [][]Button{{b.btn(r, "btn.retry", again)}}}); err != nil {
+	if err := b.show(ctx, r, Screen{Photo: "maintenance", Text: b.t(r, "bot.maintenance", nil), Rows: [][]Button{{b.btn(r, "btn.retry", again)}}}); err != nil {
 		return err
 	}
 	return b.answer(ctx, r, "")

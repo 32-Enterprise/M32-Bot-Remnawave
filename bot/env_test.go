@@ -43,12 +43,14 @@ type call struct {
 
 // fakeAPI это Telegram, который записывает вызовы. editErr подменяет ответ на правку сообщения.
 type fakeAPI struct {
-	mu      sync.Mutex
-	calls   []call
-	nextMsg int
-	editErr error
-	sendErr error // ошибка на отправку нового сообщения
-	member  string
+	mu       sync.Mutex
+	calls    []call
+	nextMsg  int
+	editErr  error
+	sendErr  error // ошибка на отправку нового сообщения
+	member   string
+	photoErr error           // ответ на загрузку фото
+	badFiles map[string]bool // file_id, которых Telegram не знает
 	// rejectIcons заставляет Telegram отвечать 400 на кнопки со значком: так он отказывает, когда значок недоступен боту.
 	rejectIcons bool
 	iconRejects int // сколько запросов со значками Telegram отклонил
@@ -84,6 +86,9 @@ func (f *fakeAPI) SendRichMessage(_ context.Context, p tg.RichParams) (tg.Messag
 		f.iconRejects++
 		return tg.Message{}, errIcon
 	}
+	if f.badFile(p.Rich) {
+		return tg.Message{}, errBadFile
+	}
 	f.mu.Lock()
 	if f.sendErr != nil {
 		defer f.mu.Unlock()
@@ -100,6 +105,9 @@ func (f *fakeAPI) EditMessageText(_ context.Context, p tg.EditParams) error {
 	if f.rejectIcons && hasIcons(p.Markup) {
 		f.iconRejects++
 		return errIcon
+	}
+	if p.Rich != nil && f.badFile(*p.Rich) {
+		return errBadFile
 	}
 	c := call{method: "edit", chat: p.ChatID, msg: p.MessageID, text: p.Text, markup: p.Markup}
 	if p.Rich != nil {
@@ -176,6 +184,39 @@ func (f *fakeAPI) LeaveChat(_ context.Context, chat int64) error {
 }
 
 // take отдаёт вызовы с прошлого take.
+var errBadFile = &tg.Error{Code: 400, Description: "Bad Request: wrong remote file identifier specified"}
+
+func (f *fakeAPI) badFile(m tg.InputRichMessage) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, bl := range m.Blocks {
+		if p, ok := bl.(tg.PhotoBlock); ok && f.badFiles[p.Photo.Media] {
+			return true
+		}
+	}
+	return false
+}
+
+// SendPhoto отдаёт фото с двумя размерами: file_id крупного это photo<номер сообщения>.
+func (f *fakeAPI) SendPhoto(_ context.Context, chat int64, data []byte, name, mime string) (tg.Message, error) {
+	f.mu.Lock()
+	if f.photoErr != nil {
+		defer f.mu.Unlock()
+		return tg.Message{}, f.photoErr
+	}
+	f.nextMsg++
+	id := f.nextMsg + 100
+	f.mu.Unlock()
+	f.add(call{method: "photo", chat: chat, msg: id, text: name + " " + mime + " " + itoa(int64(len(data)))})
+	sizes := `[{"file_id":"small","width":90,"height":45},{"file_id":"photo` + itoa(int64(id)) + `","width":800,"height":400}]`
+	return tg.Message{MessageID: id, Chat: tg.Chat{ID: chat}, Photo: []byte(sizes)}, nil
+}
+
+func (f *fakeAPI) DeleteMessage(_ context.Context, chat int64, msg int) error {
+	f.add(call{method: "delete", chat: chat, msg: msg})
+	return nil
+}
+
 func (f *fakeAPI) take() []call {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -288,7 +329,7 @@ func newEnv(t *testing.T) *env {
 	e.fake = e.rec.Fake
 	e.notify = &lazyNotifier{}
 	e.c = core.New(core.Deps{Store: store.NewCoreStore(db), Clock: e.clock, Config: e.cfg, Panel: e.panel,
-		Notifier: e.notify, OwnerID: owner, Channels: Channels{API: e.api}, Texts: e.tx,
+		Notifier: e.notify, Photos: e.notify, OwnerID: owner, Channels: Channels{API: e.api}, Texts: e.tx,
 		Gateways: []core.Gateway{stars.New(e.cfg), e.rec}, Methods: e.cfg})
 	e.b = New(Options{Core: e.c, Texts: e.tx, API: e.api, Config: e.cfg, Now: e.clock.Now,
 		Name: "workerbot", URL: "https://vpn.example", Owner: owner, DLKey: []byte(strings.Repeat("d", 32))})
@@ -469,4 +510,8 @@ func (e *env) emailUser(t *testing.T, email string) int64 {
 		t.Fatal(err)
 	}
 	return id
+}
+
+func (l *lazyNotifier) UploadPhoto(ctx context.Context, data []byte, mime string) (string, error) {
+	return l.b.UploadPhoto(ctx, data, mime)
 }

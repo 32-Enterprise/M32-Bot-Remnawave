@@ -65,7 +65,7 @@ func (b *Bot) showTariffs(ctx context.Context, r *req) error {
 	if err != nil {
 		return err
 	}
-	s := Screen{Text: b.t(r, "buy.tariffs", nil)}
+	s := Screen{Photo: "buy", Text: b.t(r, "buy.tariffs", nil)}
 	if len(list) == 0 {
 		s.Text = b.t(r, "buy.no_tariffs", nil)
 	}
@@ -86,7 +86,7 @@ func (b *Bot) onTariff(ctx context.Context, r *req, d Data) error {
 	if err != nil {
 		return err
 	}
-	s := Screen{Blocks: afterHeading(textBlocks(b.t(r, "buy.periods", map[string]string{"tariff": t.Name, "traffic": b.gb(r, t.TrafficBytes), "devices": b.count(r, t.Devices)})),
+	s := Screen{Photo: "period", Blocks: afterHeading(textBlocks(b.t(r, "buy.periods", map[string]string{"tariff": t.Name, "traffic": b.gb(r, t.TrafficBytes), "devices": b.count(r, t.Devices)})),
 		table([][]tg.TableCell{b.row(r, "row.traffic", tg.HTMLToRich(b.gb(r, t.TrafficBytes))), b.row(r, "row.devices", tg.HTMLToRich(b.count(r, t.Devices)))}))}
 	for _, p := range t.Periods {
 		s.Rows = append(s.Rows, []Button{{Key: "btn.period", Text: b.t(r, "btn.period", map[string]string{"days": strconv.Itoa(p.Days), "price": money(p.Price)}),

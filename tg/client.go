@@ -75,6 +75,12 @@ func (e *Error) IsNotFound() bool {
 	return false
 }
 
+// IsBadFile: Telegram не знает file_id, например после смены токена бота.
+func (e *Error) IsBadFile() bool {
+	d := strings.ToLower(e.Description)
+	return strings.Contains(d, "wrong remote file identifier") || strings.Contains(d, "wrong file identifier")
+}
+
 // IsNotModified: новый текст совпал со старым.
 func (e *Error) IsNotModified() bool {
 	return strings.Contains(strings.ToLower(e.Description), "message is not modified")
@@ -154,6 +160,10 @@ func (c *Client) call(ctx context.Context, method string, params, out any) error
 
 func (c *Client) once(ctx context.Context, method string, params, out any) error {
 	var body io.Reader = http.NoBody
+	ctype := "application/json"
+	if mp, ok := params.(multipartBody); ok {
+		body, ctype, params = bytes.NewReader(mp.data), mp.ctype, nil
+	}
 	if params != nil {
 		b, err := json.Marshal(params)
 		if err != nil {
@@ -169,7 +179,7 @@ func (c *Client) once(ctx context.Context, method string, params, out any) error
 	if err != nil {
 		return c.cleanErr(method, err)
 	}
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", ctype)
 	hc := c.HTTP
 	if hc == nil {
 		hc = &http.Client{Timeout: 75 * time.Second}

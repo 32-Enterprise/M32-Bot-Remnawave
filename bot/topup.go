@@ -22,7 +22,7 @@ func (b *Bot) onTopup(ctx context.Context, r *req, d Data) error {
 	if err := b.core.Need(core.FeatureBalance); err != nil {
 		return err // без раздела баланса пополнение только на недостачу к покупке, с суммой на кнопке
 	}
-	s := Screen{Text: b.t(r, "topup.amount", nil)}
+	s := Screen{Photo: "topup", Text: b.t(r, "topup.amount", nil)}
 	var presets []Button
 	for _, kop := range b.core.TopupPresets() {
 		presets = append(presets, Button{Text: money(kop), Data: data("tp", kop)})
@@ -57,7 +57,7 @@ func (b *Bot) showGateways(ctx context.Context, r *req, amount int64) error {
 	if amount <= 0 || amount > maxTopupRub*100 {
 		return core.ErrInvalid
 	}
-	s := Screen{Text: b.t(r, "topup.gateways", map[string]string{"amount": money(amount)})}
+	s := Screen{Photo: "pay", Text: b.t(r, "topup.gateways", map[string]string{"amount": money(amount)})}
 	for _, g := range b.core.Gateways() {
 		s.Rows = append(s.Rows, []Button{{Text: g.Title, Data: data("tpg", g.Name, amount)}})
 	}
@@ -98,7 +98,7 @@ func (b *Bot) onGateway(ctx context.Context, r *req, d Data) error {
 			Prices: []tg.LabeledPrice{{Label: b.t(r, "stars.title", vars), Amount: inv.ExtAmount}}})
 		return err
 	}
-	s := Screen{Text: b.t(r, "topup.link", vars)}
+	s := Screen{Photo: "pay", Text: b.t(r, "topup.link", vars)}
 	if inv.Text != "" {
 		vars["details"] = inv.Text
 		s.Text = b.t(r, "topup.manual", vars)

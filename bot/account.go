@@ -18,7 +18,7 @@ func (b *Bot) showBalance(ctx context.Context, r *req) error {
 	if err != nil {
 		return err
 	}
-	s := Screen{Blocks: textBlocks(b.t(r, "balance.show", map[string]string{"balance": money(r.user.Balance), "history": ""})),
+	s := Screen{Photo: "balance", Blocks: textBlocks(b.t(r, "balance.show", map[string]string{"balance": money(r.user.Balance), "history": ""})),
 		Rows: [][]Button{{b.btn(r, "btn.topup", "tp").as(stylePay)}, b.up(r, "balance")}}
 	if len(list) > 0 {
 		rows := make([][]tg.TableCell, 0, len(list))
@@ -42,7 +42,7 @@ func (b *Bot) showRef(ctx context.Context, r *req) error {
 		return err
 	}
 	link := "https://t.me/" + b.botName() + "?start=ref_" + r.user.RefCode
-	s := Screen{Blocks: textBlocks(b.t(r, "ref.show", map[string]string{"link": link, "bonus": b.refBonus(r),
+	s := Screen{Photo: "ref", Blocks: textBlocks(b.t(r, "ref.show", map[string]string{"link": link, "bonus": b.refBonus(r),
 		"invited": strconv.Itoa(st.Invited), "bought": strconv.Itoa(st.Bought), "earned": money(st.Earned)})),
 		Rows: [][]Button{{Button{Key: "btn.copy_ref", Text: b.t(r, "btn.copy_ref", nil), Copy: link}.as(styleMain)}, b.up(r, "ref")}}
 	s.Blocks = append(s.Blocks, table([][]tg.TableCell{b.row(r, "row.invited", strconv.Itoa(st.Invited)),
@@ -105,7 +105,7 @@ func (b *Bot) showLangs(ctx context.Context, r *req) error {
 	if err := b.core.Need(core.FeatureLang); err != nil {
 		return err
 	}
-	s := Screen{Text: b.t(r, "lang.choose", nil)}
+	s := Screen{Photo: "lang", Text: b.t(r, "lang.choose", nil)}
 	var row []Button
 	for _, l := range b.tx.Langs() {
 		row = append(row, Button{Text: strings.ToUpper(l), Data: data("ln", l)})

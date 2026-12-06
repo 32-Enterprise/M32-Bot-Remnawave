@@ -29,7 +29,7 @@ func (b *Bot) showGiftTariffs(ctx context.Context, r *req) error {
 	if err != nil {
 		return err
 	}
-	s := Screen{Text: b.t(r, "gift.tariffs", nil)}
+	s := Screen{Photo: "gifts", Text: b.t(r, "gift.tariffs", nil)}
 	if len(list) == 0 {
 		s.Text = b.t(r, "buy.no_tariffs", nil)
 	}

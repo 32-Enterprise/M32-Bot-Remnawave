@@ -25,9 +25,9 @@ func (b *Bot) showConnectAfter(ctx context.Context, r *req, head string) error {
 		head += "\n\n"
 	}
 	if sub.SubURL == "" {
-		return b.show(ctx, r, Screen{Text: head + b.t(r, "sub.pending", nil), Rows: [][]Button{{b.btn(r, "btn.refresh", "con")}, b.up(r, "connect")}})
+		return b.show(ctx, r, Screen{Photo: "connect", Text: head + b.t(r, "sub.pending", nil), Rows: [][]Button{{b.btn(r, "btn.refresh", "con")}, b.up(r, "connect")}})
 	}
-	s := Screen{Text: head + b.t(r, "connect.title", nil)}
+	s := Screen{Photo: "connect", Text: head + b.t(r, "connect.title", nil)}
 	tok := apps.Token(b.dlKey, r.user.ID, sub.SubURL, b.now())
 	for _, a := range apps.List(b.cfg.String("connect.apps")) {
 		var stores []Button

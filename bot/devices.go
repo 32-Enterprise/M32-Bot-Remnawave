@@ -40,7 +40,7 @@ func (b *Bot) showDevicesPage(ctx context.Context, r *req, page int, hwid string
 			limit = b.count(r, dv)
 		}
 	}
-	s := Screen{}
+	s := Screen{Photo: "devices"}
 	var lines []string
 	var dels, rens []Button
 	for i := first; i < min(first+devicesPerPage, len(list)); i++ {
