@@ -222,10 +222,22 @@ func (u *updater) schema() int {
 }
 
 // latestTag узнаёт тег последнего релиза по перенаправлению /latest. Дальше всё скачивается по этому тегу,
-// поэтому выход нового релиза посреди обновления не смешает файлы двух версий.
+// поэтому выход нового релиза посреди обновления не смешает файлы двух версий. После переименования репо
+// GitHub сначала ведёт на /latest нового имени, поэтому идём по перенаправлениям до адреса с тегом.
 func (u *updater) latestTag(ctx context.Context) (string, error) {
+	const maxHops = 5
+	var tag string
 	c := *u.Client
-	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if t := lastSegment(req.URL.Path); versionTag.MatchString(t) {
+			tag = t
+			return http.ErrUseLastResponse
+		}
+		if len(via) >= maxHops {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.BaseURL+"/latest", nil)
 	if err != nil {
 		return "", err
@@ -235,13 +247,13 @@ func (u *updater) latestTag(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("последний релиз: %w", err)
 	}
 	resp.Body.Close()
-	loc := resp.Header.Get("Location")
-	tag := loc[strings.LastIndex(loc, "/")+1:]
-	if resp.StatusCode < 300 || resp.StatusCode > 399 || !versionTag.MatchString(tag) {
+	if tag == "" {
 		return "", errors.New("не удалось узнать версию последнего релиза, укажите --version v1.2.3")
 	}
 	return tag, nil
 }
+
+func lastSegment(path string) string { return path[strings.LastIndex(path, "/")+1:] }
 
 // signedVersion достаёт из подписанного списка строку "version vX.Y.Z".
 func signedVersion(sums []byte) (string, error) {

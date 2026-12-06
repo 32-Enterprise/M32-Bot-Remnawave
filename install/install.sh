@@ -98,14 +98,21 @@ fetch() {
 }
 
 # latest_tag печатает тег последнего релиза по перенаправлению /latest. Скачивание идёт по этому тегу,
-# поэтому выход нового релиза посреди установки не смешает файлы двух версий.
+# поэтому выход нового релиза посреди установки не смешает файлы двух версий. После переименования репо
+# GitHub сначала ведёт на /latest нового имени, поэтому идём по перенаправлениям до адреса с тегом.
 latest_tag() {
-  local loc tag
-  loc=$(curl -sS -o /dev/null -w '%{redirect_url}' --proto '=https' --tlsv1.2 --max-time 30 "$RELEASES_URL/latest") ||
-    die "не удалось узнать последний релиз"
-  tag="${loc##*/}"
-  printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || die "не удалось узнать версию последнего релиза, укажите --version v1.2.3"
-  echo "$tag"
+  local url="$RELEASES_URL/latest" tag hop
+  for hop in 1 2 3 4 5; do
+    url=$(curl -sS -o /dev/null -w '%{redirect_url}' --proto '=https' --tlsv1.2 --max-time 30 "$url") ||
+      die "не удалось узнать последний релиз"
+    [ -n "$url" ] || break
+    tag="${url##*/}"
+    if printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+      echo "$tag"
+      return 0
+    fi
+  done
+  die "не удалось узнать версию последнего релиза, укажите --version v1.2.3 (шагов: $hop)"
 }
 
 # download_release DIR ARCH VERSION кладёт в DIR бинарник, SHA256SUMS и подпись.
