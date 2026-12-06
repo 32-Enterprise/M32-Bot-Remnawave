@@ -541,6 +541,28 @@ caddy_present() {
   command -v caddy >/dev/null 2>&1
 }
 
+# apt_get запускает apt-get и ждёт, пока система отпустит замок apt (на свежем сервере идёт автообновление).
+# apt-get update замок списков сам не ждёт, поэтому повторяем только при занятом замке, до 10 минут.
+apt_get() {
+  local i err
+  for i in $(seq 1 120); do
+    if { err=$(DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=60 "$@" 2>&1 1>&4); } 4>&1; then
+      return 0
+    fi
+    case "$err" in
+      *"Could not get lock"* | *"Unable to lock"*)
+        [ "$i" -gt 1 ] || say "apt занят автообновлением системы, жду..."
+        sleep 5
+        ;;
+      *)
+        printf '%s\n' "$err" >&2
+        return 1
+        ;;
+    esac
+  done
+  die "apt занят дольше 10 минут. Дождитесь конца автообновления системы и запустите установщик снова"
+}
+
 # install_caddy ставит Caddy из официального репозитория проекта.
 install_caddy() {
   command -v gpg >/dev/null 2>&1 || die "для установки Caddy нужен gpg: apt install gnupg"
@@ -550,8 +572,8 @@ install_caddy() {
   curl -fsSL --proto '=https' --tlsv1.2 https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt \
     -o /etc/apt/sources.list.d/caddy-stable.list
   chmod 0644 /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
-  DEBIAN_FRONTEND=noninteractive apt-get update -qq
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq caddy
+  apt_get update -qq
+  apt_get install -y -qq caddy
 }
 
 # caddy_config печатает Caddyfile для домена. Текст совпадает с install/Caddyfile.tmpl (это проверяет тест).
