@@ -89,12 +89,19 @@ type EditParams struct {
 	ParseMode      string
 	Markup         *InlineKeyboardMarkup
 	DisablePreview bool
+	// Rich задан: сообщение становится Rich-сообщением, Text и ParseMode не уходят.
+	Rich *InputRichMessage
 }
 
 // EditMessageText правит текст и клавиатуру сообщения.
 func (c *Client) EditMessageText(ctx context.Context, p EditParams) error {
-	req := map[string]any{"chat_id": p.ChatID, "message_id": p.MessageID, "text": p.Text}
-	if p.ParseMode != "" {
+	req := map[string]any{"chat_id": p.ChatID, "message_id": p.MessageID}
+	if p.Rich != nil {
+		req["rich_message"] = p.Rich
+	} else {
+		req["text"] = p.Text
+	}
+	if p.ParseMode != "" && p.Rich == nil {
 		req["parse_mode"] = p.ParseMode
 	}
 	if p.Markup != nil {

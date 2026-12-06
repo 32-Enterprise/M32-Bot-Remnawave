@@ -126,6 +126,8 @@ type InlineKeyboardButton struct {
 	CopyText     *CopyTextButton `json:"copy_text,omitempty"`
 	// IconCustomEmojiID это значок кнопки: id custom emoji. Телеграм принимает его не от каждого бота.
 	IconCustomEmojiID string `json:"icon_custom_emoji_id,omitempty"`
+	// Style это цвет кнопки: primary, success, danger. Пусто: цвет клиента.
+	Style string `json:"style,omitempty"`
 }
 
 // WebAppInfo это адрес мини-приложения.
