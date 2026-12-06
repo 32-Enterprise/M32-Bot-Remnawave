@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,13 +23,26 @@ type Env struct {
 	PublicURL  string
 	PanelURL   string
 	PanelToken string
-	SecretKey  []byte // мастер-ключ, 32 байта, им шифруются секреты в базе
-	DBPath     string
+	// PanelCookie это кука ворот перед панелью (имя=значение). Пусто: панель без ворот.
+	PanelCookie string
+	SecretKey   []byte // мастер-ключ, 32 байта, им шифруются секреты в базе
+	DBPath      string
 	// TelegramURL это адрес Bot API. Пусто: боевой api.telegram.org. Нужен для своего сервера Bot API.
 	TelegramURL string
 	// HTTPAddr это адрес, на котором слушает HTTP. Пусто: берётся настройка http.addr из базы. Установщик ставит
 	// сюда 127.0.0.1:8080, чтобы служба не торчала наружу мимо https.
 	HTTPAddr string
+}
+
+// envSecrets это секреты из окружения, которые журнал и ошибки вычищают. У куки ворот прячется и значение
+// отдельно: в чужом тексте оно может стоять без имени.
+func envSecrets(env Env) []string {
+	vals := []string{env.BotToken, env.PanelToken, base64.StdEncoding.EncodeToString(env.SecretKey)}
+	if env.PanelCookie != "" {
+		_, value, _ := strings.Cut(env.PanelCookie, "=")
+		vals = append(vals, env.PanelCookie, value)
+	}
+	return vals
 }
 
 // listenAddr это адрес HTTP: HTTP_ADDR из окружения главнее настройки из базы.
@@ -123,6 +137,9 @@ func loadEnv(path string, getenv func(string) string) (Env, []string, error) {
 	if env.PanelURL, err = cleanURL(get("PANEL_URL"), false); err != nil {
 		return Env{}, warns, fmt.Errorf("PANEL_URL: %w", err)
 	}
+	if env.PanelCookie = get("PANEL_COOKIE"); env.PanelCookie != "" && !gateCookie.MatchString(env.PanelCookie) {
+		return Env{}, warns, errors.New("PANEL_COOKIE: нужна одна кука вида имя=значение, без пробелов и точки с запятой")
+	}
 	env.SecretKey, err = base64.StdEncoding.DecodeString(get("SECRET_KEY"))
 	if err != nil || len(env.SecretKey) != 32 {
 		return Env{}, warns, errors.New("SECRET_KEY: нужно 32 байта в base64, получить: openssl rand -base64 32")
@@ -190,8 +207,12 @@ func validPort(p string) bool {
 	return err == nil && n > 0 && n < 65536
 }
 
+// gateCookie это одна кука ворот панели: имя по RFC 6265 и значение без пробелов, кавычек и разделителей.
+var gateCookie = regexp.MustCompile(`^[A-Za-z0-9!#$%&'*+.^_|~-]+=[A-Za-z0-9!#$%&'()*+./:<>?@\[\]^_{|}~-]+$`)
+
 func knownKey(key string) bool {
-	return key == "DB_PATH" || key == "HTTP_ADDR" || key == "TELEGRAM_API_URL" || slices.Contains(requiredKeys, key)
+	return key == "DB_PATH" || key == "HTTP_ADDR" || key == "TELEGRAM_API_URL" || key == "PANEL_COOKIE" ||
+		slices.Contains(requiredKeys, key)
 }
 
 // cleanURL проверяет адрес и убирает слэш в конце. Публичный адрес только https: иначе Telegram не примет вебхук.

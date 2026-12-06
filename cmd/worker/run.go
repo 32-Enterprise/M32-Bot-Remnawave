@@ -51,7 +51,7 @@ const hookLimit = 120
 
 // secretValues это все известные секреты: из окружения и из секретных настроек. Их вычищает журнал.
 func secretValues(env Env, cfg *settings.Settings) []string {
-	vals := []string{env.BotToken, env.PanelToken, base64.StdEncoding.EncodeToString(env.SecretKey)}
+	vals := envSecrets(env)
 	for _, d := range settings.Registry() {
 		if d.Secret {
 			vals = append(vals, cfg.Secret(d.Key))
@@ -67,7 +67,7 @@ func secretValues(env Env, cfg *settings.Settings) []string {
 // build собирает процесс из окружения. Журнал пишет в log, пропуская его через фильтр секретов.
 func build(env Env, base slog.Handler) (*app, error) {
 	secrets := &redact.Set{}
-	secrets.Add(env.BotToken, env.PanelToken, base64.StdEncoding.EncodeToString(env.SecretKey))
+	secrets.Add(envSecrets(env)...)
 	log := slog.New(redact.Handler(base, secrets))
 	slog.SetDefault(log) // и журнал пакетов, которые пишут в общий журнал, идёт через фильтр
 
@@ -114,7 +114,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 	c := core.New(core.Deps{
 		Store:    store.NewCoreStore(db),
 		Config:   cfg,
-		Panel:    panel.CoreAdapter{Client: panel.New(env.PanelURL, env.PanelToken, nil)},
+		Panel:    panel.CoreAdapter{Client: panel.New(env.PanelURL, env.PanelToken, nil).WithCookie(env.PanelCookie)},
 		Gateways: pay.CoreGateways(gws),
 		Notifier: notes,
 		Mailer: &mail.Sender{Config: mail.FromSettings(cfg), Texts: tx, App: func() string { return cfg.String("app.name") },

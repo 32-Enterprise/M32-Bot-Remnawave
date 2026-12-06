@@ -38,7 +38,7 @@ func importPanel(env Env, apply bool, out io.Writer) error {
 		return err
 	}
 	c := core.New(core.Deps{Store: store.NewCoreStore(db), Config: cfg, OwnerID: env.OwnerID,
-		Panel: panel.CoreAdapter{Client: panel.New(env.PanelURL, env.PanelToken, nil)}})
+		Panel: panel.CoreAdapter{Client: panel.New(env.PanelURL, env.PanelToken, nil).WithCookie(env.PanelCookie)}})
 	rep, err := c.ImportPanel(context.Background(), c.ConsoleActor(), apply)
 	if err != nil {
 		return err

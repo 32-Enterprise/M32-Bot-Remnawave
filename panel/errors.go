@@ -53,12 +53,14 @@ func (c *Client) netError(method, path string, err error) *Error {
 	return &Error{Status: 0, Msg: text}
 }
 
-// redact прячет токен, если он вдруг попал в чужой текст.
+// redact прячет токен и куку ворот, если они вдруг попали в чужой текст.
 func (c *Client) redact(s string) string {
-	if c.token == "" {
-		return s
+	for _, v := range []string{c.token, c.cookie} {
+		if v != "" {
+			s = strings.ReplaceAll(s, v, "***")
+		}
 	}
-	return strings.ReplaceAll(s, c.token, "***")
+	return s
 }
 
 func cut(s string, n int) string {

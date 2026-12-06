@@ -16,10 +16,11 @@ const maxBody = 4 << 20
 
 // Client говорит с одной панелью Remnawave. Безопасен для одновременного использования.
 type Client struct {
-	base  string
-	token string
-	http  *http.Client
-	now   func() time.Time
+	base   string
+	token  string
+	cookie string // секретная кука ворот перед панелью, пустая, если ворот нет
+	http   *http.Client
+	now    func() time.Time
 
 	mu       sync.Mutex
 	contract *contract
@@ -40,6 +41,13 @@ func New(base, token string, httpClient *http.Client) *Client {
 	}
 }
 
+// WithCookie задаёт куку ворот вида имя=значение. Нужна панели, которую nginx пускает только со
+// секретной кукой из ссылки входа: без неё ворота рвут соединение. Пустая строка значит без ворот.
+func (c *Client) WithCookie(cookie string) *Client {
+	c.cookie = cookie
+	return c
+}
+
 // do шлёт запрос и разбирает ответ панели. Панель кладёт данные в поле response.
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
 	var reader io.Reader
@@ -56,6 +64,9 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	req.Header.Set("Accept", "application/json")
+	if c.cookie != "" {
+		req.Header.Set("Cookie", c.cookie)
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

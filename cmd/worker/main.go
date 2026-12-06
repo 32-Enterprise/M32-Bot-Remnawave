@@ -14,7 +14,6 @@ package main
 
 import (
 	"context"
-	"encoding/base64"
 	"fmt"
 	"log/slog"
 	"net"
@@ -55,7 +54,7 @@ func main() {
 	if len(os.Args) > 1 {
 		if err := command(env, os.Args[1:], os.Stdin, os.Stdout); err != nil {
 			secrets := &redact.Set{}
-			secrets.Add(env.BotToken, env.PanelToken, base64.StdEncoding.EncodeToString(env.SecretKey))
+			secrets.Add(envSecrets(env)...)
 			fmt.Fprintln(os.Stderr, "ошибка:", secrets.String(err.Error()))
 			os.Exit(1)
 		}

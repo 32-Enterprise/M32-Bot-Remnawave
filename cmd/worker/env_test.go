@@ -206,3 +206,44 @@ func TestLoadEnvGroupReadable(t *testing.T) {
 		t.Errorf("604 должен давать предупреждение: %v", warns)
 	}
 }
+
+// PANEL_COOKIE необязательна: кука ворот панели вида имя=значение, без пробелов и разделителей.
+func TestLoadEnvPanelCookie(t *testing.T) {
+	env, warns, err := loadEnv(writeEnv(t, goodFile()+"PANEL_COOKIE=gate_x=Ab-12_cd\n", 0o600), noEnv)
+	if err != nil || len(warns) != 0 {
+		t.Fatalf("кука не принята: %v %v", err, warns)
+	}
+	if env.PanelCookie != "gate_x=Ab-12_cd" {
+		t.Fatalf("кука прочитана неверно: %q", env.PanelCookie)
+	}
+	for name, bad := range map[string]string{
+		"без знака равно": "gatevalue",
+		"пустое имя":      "=value",
+		"пустое значение": "gate=",
+		"две куки":        "a=1; b=2",
+		"пробел":          "gate=a b",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, _, err := loadEnv(writeEnv(t, goodFile()+"PANEL_COOKIE="+bad+"\n", 0o600), noEnv)
+			if err == nil {
+				t.Fatal("ждали ошибку")
+			}
+			if strings.Contains(err.Error(), "value") || strings.Contains(err.Error(), "gatevalue") {
+				t.Fatalf("значение куки в ошибке: %v", err)
+			}
+		})
+	}
+}
+
+// Кука ворот и её значение отдельно вычищаются из журнала и ошибок.
+func TestEnvSecretsHasGateCookie(t *testing.T) {
+	vals := envSecrets(Env{BotToken: "b", PanelToken: "p", PanelCookie: "gate=cookie-value-123", SecretKey: make([]byte, 32)})
+	var whole, value bool
+	for _, v := range vals {
+		whole = whole || v == "gate=cookie-value-123"
+		value = value || v == "cookie-value-123"
+	}
+	if !whole || !value {
+		t.Fatalf("кука не в секретах: %q", vals)
+	}
+}

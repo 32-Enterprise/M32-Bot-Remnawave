@@ -97,7 +97,7 @@ func importBotCommand(env Env, args []string, out io.Writer) error {
 		return err
 	}
 	c := core.New(core.Deps{Store: store.NewCoreStore(db), Config: cfg, OwnerID: env.OwnerID,
-		Panel: panel.CoreAdapter{Client: panel.New(env.PanelURL, env.PanelToken, nil)}})
+		Panel: panel.CoreAdapter{Client: panel.New(env.PanelURL, env.PanelToken, nil).WithCookie(env.PanelCookie)}})
 	rep, err := c.ImportBot(context.Background(), c.ConsoleActor(), bundle, a.apply)
 	if err != nil {
 		return err
