@@ -28,16 +28,17 @@ const notBuilt = `<!doctype html>
 // поэтому его можно кэшировать на год.
 var hashed = regexp.MustCompile(`^assets/[^/]+-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$`)
 
-// Handler отдаёт вшитый фронт. Подключается на "/app/", "/admin/" и "/assets/".
-func Handler() http.Handler {
+// Handler отдаёт вшитый фронт. Подключается на "/app/", "/admin/" и "/assets/". theme отдаёт палитру, которую
+// сервер вшивает в index.html при каждой отдаче; nil: страница без палитры.
+func Handler(theme func() Theme) http.Handler {
 	sub, err := fs.Sub(embedded, "build")
 	if err != nil {
 		panic(err) // имя папки в go:embed и здесь одно: ошибка может быть только при правке кода
 	}
-	return newHandler(sub)
+	return newHandler(sub, theme)
 }
 
-func newHandler(fsys fs.FS) http.Handler {
+func newHandler(fsys fs.FS, theme func() Theme) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		secure(w.Header(), r.URL.Path)
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -65,6 +66,11 @@ func newHandler(fsys fs.FS) http.Handler {
 		if err != nil {
 			http.NotFound(w, r)
 			return
+		}
+		if name == section+"/index.html" {
+			var csp string
+			data, csp = withTheme(data, theme, w.Header().Get("Content-Security-Policy"))
+			w.Header().Set("Content-Security-Policy", csp)
 		}
 		cache := "no-cache"
 		if hashed.MatchString(name) {

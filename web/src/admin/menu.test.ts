@@ -17,7 +17,7 @@ describe('меню по правам', () => {
   })
 
   it('раздел только владельца не открывается правом', () => {
-    const me: AdminMe = { tg_id: 5, owner: false, perms: ['users', 'grant', 'ban', 'promo', 'tariffs', 'broadcast', 'stats', 'support', 'owner'] }
+    const me: AdminMe = { ...golden<AdminMe>('admin_me_helper'), tg_id: 5, owner: false, perms: ['users', 'grant', 'ban', 'promo', 'tariffs', 'broadcast', 'stats', 'support', 'owner'] }
     const ids = visible(me).map((s) => s.id)
     for (const id of ['texts', 'design', 'settings', 'gateways', 'notifications', 'team', 'audit']) expect(ids).not.toContain(id)
     expect(ids).toEqual(['overview', 'users', 'payments', 'tariffs', 'promos', 'campaigns', 'broadcasts'])

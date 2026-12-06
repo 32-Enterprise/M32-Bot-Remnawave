@@ -293,6 +293,7 @@ export interface AdminMe {
   tg_id: number;
   owner: boolean;
   perms: string[];
+  palette: PaletteView;
 }
 
 export interface AdminMember {
@@ -723,6 +724,7 @@ export interface MeResponse {
   telegram_name: string;
   unlink_until: string | null;
   mail_off: boolean;
+  palette: PaletteView;
   legal?: LegalView | null;
   recurring: RecurringView;
   paid_trial: PaidTrialView | null;
@@ -751,6 +753,27 @@ export interface PaidTrialView {
   price: number;
   days: number;
   free_too: boolean;
+}
+
+export interface PaletteSideView {
+  bg: string;
+  surface: string;
+  surface2: string;
+  text: string;
+  hint: string;
+  line: string;
+  accent: string;
+  accent_text: string;
+  link: string;
+  danger: string;
+  ok: string;
+  warn: string;
+}
+
+export interface PaletteView {
+  name: string;
+  light: PaletteSideView;
+  dark: PaletteSideView;
 }
 
 export interface PaymentResponse {

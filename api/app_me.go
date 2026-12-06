@@ -12,6 +12,7 @@ import (
 func (a *App) meRoutes() {
 	a.handleOpen("GET /api/app/me", a.me)
 	a.srv.Handle("GET /api/app/texts", a.texts)
+	a.srv.Handle("GET /api/app/palette", a.palette)
 	a.handleOpen("POST /api/app/legal/accept", a.acceptLegal)
 }
 
@@ -25,7 +26,7 @@ func (a *App) me(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
 		Email: au.User.Email, HasTelegram: au.User.TgID != 0, EmailOn: a.Core.EmailOn(),
 		NotifyMail: au.User.NotifyMail, MailOff: au.User.MailOff, TelegramName: au.User.Username,
 		Gateways: []GatewayView{}, BotLink: a.botLink(), TopupPresets: append([]int64{}, a.Core.TopupPresets()...),
-		Features: a.Core.Features()}
+		Features: a.Core.Features(), Palette: paletteView(a.Core.Palette())}
 	if until := a.Core.TgUnlinkUntil(ctx, au.User); !until.IsZero() {
 		out.UnlinkUntil = &until
 	}

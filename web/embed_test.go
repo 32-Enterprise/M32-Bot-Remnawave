@@ -32,7 +32,7 @@ func get(h http.Handler, method, path string) *httptest.ResponseRecorder {
 }
 
 func TestNotBuilt(t *testing.T) {
-	h := newHandler(fstest.MapFS{"README.txt": {Data: []byte("заглушка")}})
+	h := newHandler(fstest.MapFS{"README.txt": {Data: []byte("заглушка")}}, nil)
 	for _, p := range []string{"/app/", "/admin/"} {
 		rec := get(h, "GET", p)
 		if rec.Code != http.StatusServiceUnavailable {
@@ -52,14 +52,14 @@ func TestNotBuilt(t *testing.T) {
 
 func TestEmbeddedHandlerWorks(t *testing.T) {
 	// Настоящая вшитая сборка: либо заглушка, либо кабинет, в любом случае страница отвечает.
-	rec := get(Handler(), "GET", "/app/")
+	rec := get(Handler(nil), "GET", "/app/")
 	if rec.Code != 200 && rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("статус %d", rec.Code)
 	}
 }
 
 func TestServeBuilt(t *testing.T) {
-	h := newHandler(built())
+	h := newHandler(built(), nil)
 	rec := get(h, "GET", "/app/")
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "кабинет") {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
@@ -83,7 +83,7 @@ func TestServeBuilt(t *testing.T) {
 }
 
 func TestCache(t *testing.T) {
-	h := newHandler(built())
+	h := newHandler(built(), nil)
 	year := "public, max-age=31536000, immutable"
 	cases := []struct {
 		path string
@@ -110,7 +110,7 @@ func TestCache(t *testing.T) {
 }
 
 func TestNotFoundAndMethods(t *testing.T) {
-	h := newHandler(built())
+	h := newHandler(built(), nil)
 	for _, p := range []string{"/app/nope.js", "/README.txt", "/", "/assets/", "/assets/../README.txt", "/app/../README.txt", "/other/", "/assets/missing-ABCDEFGH.js"} {
 		if rec := get(h, "GET", p); rec.Code != http.StatusNotFound {
 			t.Errorf("%s: статус %d, ждали 404", p, rec.Code)

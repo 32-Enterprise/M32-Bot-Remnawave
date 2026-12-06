@@ -58,3 +58,16 @@ func TestHelperRemovedLosesSession(t *testing.T) {
 		t.Errorf("после удаления помощника: %d", rec.Code)
 	}
 }
+
+// Админка берёт палитру из /api/admin/me: та же, что у кабинета.
+func TestAdminMePalette(t *testing.T) {
+	e := newAdminEnv(t)
+	if err := e.cfg.Set("brand.palette", "ocean"); err != nil {
+		t.Fatal(err)
+	}
+	var me AdminMe
+	decode(t, e.get(e.owner, "/api/admin/me"), &me)
+	if me.Palette.Name != "ocean" || me.Palette.Dark.Bg == "" {
+		t.Errorf("палитра админки: %+v", me.Palette)
+	}
+}

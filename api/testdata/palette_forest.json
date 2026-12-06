@@ -1,0 +1,31 @@
+{
+  "name": "forest",
+  "light": {
+    "bg": "#f3f0ea",
+    "surface": "#fffdf8",
+    "surface2": "#ebe7de",
+    "text": "#1d1c1a",
+    "hint": "#6f6b61",
+    "line": "#ddd8cb",
+    "accent": "#1f6f5c",
+    "accent_text": "#ffffff",
+    "link": "#1f6f5c",
+    "danger": "#b3382c",
+    "ok": "#2b7a4b",
+    "warn": "#8f5c12"
+  },
+  "dark": {
+    "bg": "#121413",
+    "surface": "#1b1e1c",
+    "surface2": "#262a27",
+    "text": "#ece9e1",
+    "hint": "#959a91",
+    "line": "#2c312d",
+    "accent": "#5fd1a7",
+    "accent_text": "#0b1f17",
+    "link": "#5fd1a7",
+    "danger": "#ff8a7a",
+    "ok": "#6fd391",
+    "warn": "#e0a85a"
+  }
+}

@@ -7,7 +7,7 @@ import (
 )
 
 func TestAppHeaders(t *testing.T) {
-	h := newHandler(built())
+	h := newHandler(built(), nil)
 	rec := get(h, "GET", "/app/")
 	want := map[string]string{
 		"Content-Security-Policy": "default-src 'self'; script-src 'self' https://telegram.org; frame-ancestors https://web.telegram.org",
@@ -25,7 +25,7 @@ func TestAppHeaders(t *testing.T) {
 }
 
 func TestAdminHeaders(t *testing.T) {
-	rec := get(newHandler(built()), "GET", "/admin/")
+	rec := get(newHandler(built(), nil), "GET", "/admin/")
 	got := rec.Header().Get("Content-Security-Policy")
 	if got != "default-src 'self'; script-src 'self'; frame-ancestors 'none'" {
 		t.Errorf("CSP админки: %q", got)
@@ -45,18 +45,18 @@ func TestAdminHeaders(t *testing.T) {
 }
 
 func TestAssetsAndStubHeaders(t *testing.T) {
-	rec := get(newHandler(built()), "GET", "/assets/app-DkQ3xYzA.js")
+	rec := get(newHandler(built(), nil), "GET", "/assets/app-DkQ3xYzA.js")
 	if rec.Header().Get("X-Content-Type-Options") != "nosniff" || rec.Header().Get("Referrer-Policy") != "no-referrer" {
 		t.Errorf("файлы сборки без nosniff или Referrer-Policy")
 	}
-	stub := get(newHandler(fstest.MapFS{"README.txt": {}}), "GET", "/app/")
+	stub := get(newHandler(fstest.MapFS{"README.txt": {}}, nil), "GET", "/app/")
 	if stub.Header().Get("Content-Security-Policy") == "" {
 		t.Errorf("у заглушки тоже есть CSP")
 	}
 }
 
 func TestNotFoundHasHeaders(t *testing.T) {
-	rec := get(newHandler(built()), "GET", "/app/nope.js")
+	rec := get(newHandler(built(), nil), "GET", "/app/nope.js")
 	if rec.Header().Get("Referrer-Policy") != "no-referrer" {
 		t.Errorf("у 404 нет Referrer-Policy")
 	}

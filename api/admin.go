@@ -77,6 +77,8 @@ type AdminMe struct {
 	TgID  int64    `json:"tg_id"`
 	Owner bool     `json:"owner"`
 	Perms []string `json:"perms"`
+	// Palette это палитра бренда: админка берёт из неё все цвета.
+	Palette PaletteView `json:"palette"`
 }
 
 func (a *adminAPI) me(_ http.ResponseWriter, _ *http.Request, ad adminCtx) (any, error) {
@@ -84,7 +86,7 @@ func (a *adminAPI) me(_ http.ResponseWriter, _ *http.Request, ad adminCtx) (any,
 	for _, p := range ad.Admin.Perms {
 		perms = append(perms, string(p))
 	}
-	return AdminMe{TgID: ad.Admin.TgID, Owner: ad.Admin.Owner, Perms: perms}, nil
+	return AdminMe{TgID: ad.Admin.TgID, Owner: ad.Admin.Owner, Perms: perms, Palette: paletteView(a.d.Core.Palette())}, nil
 }
 
 // clientInfo это откуда пришёл запрос: адрес соединения (или своего прокси, его ставит guard.RealIP) и браузер.
