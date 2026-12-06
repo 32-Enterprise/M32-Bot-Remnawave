@@ -7,10 +7,17 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
-// AdminPaymentList это страница платежей.
+// AdminPaymentList это страница платежей и все подключённые кассы для фильтра.
 type AdminPaymentList struct {
-	Items []AdminPayment `json:"items"`
-	Next  int64          `json:"next"`
+	Items    []AdminPayment     `json:"items"`
+	Next     int64              `json:"next"`
+	Gateways []AdminGatewayName `json:"gateways"`
+}
+
+// AdminGatewayName это касса для фильтра и подписи: имя и название, которое видит абонент.
+type AdminGatewayName struct {
+	Name  string `json:"name"`
+	Title string `json:"title"`
 }
 
 // parseDay читает дату из запроса: 2026-01-31 или полное время RFC 3339. Пусто: нулевое время.
@@ -46,9 +53,13 @@ func (a *adminAPI) paymentsList(_ http.ResponseWriter, r *http.Request, ad admin
 	if err != nil {
 		return nil, err
 	}
-	out := AdminPaymentList{Items: make([]AdminPayment, 0, len(page.Items)), Next: page.Next}
+	out := AdminPaymentList{Items: make([]AdminPayment, 0, len(page.Items)), Next: page.Next,
+		Gateways: make([]AdminGatewayName, 0, len(page.Gateways))}
 	for _, row := range page.Items {
-		out.Items = append(out.Items, paymentDTO(row.Payment, row.Username))
+		out.Items = append(out.Items, paymentDTO(row))
+	}
+	for _, g := range page.Gateways {
+		out.Gateways = append(out.Gateways, AdminGatewayName{Name: g.Name, Title: g.Title})
 	}
 	return out, nil
 }

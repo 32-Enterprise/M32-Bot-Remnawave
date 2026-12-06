@@ -68,7 +68,7 @@ type UserCard struct {
 	// NextTariff это название тарифа в ждущей смене, пусто если смены нет.
 	NextTariff string
 	Ledger     []LedgerEntry
-	Payments   []Payment
+	Payments   []PaymentRow // с названием кассы и тем, что смотрящий может сделать с платежом
 	Audit      []AuditRow
 	Devices    []PanelDevice
 	// Consents это журнал согласий на автоплатёж, новые первыми, с отозванными.
@@ -84,7 +84,8 @@ type UserCard struct {
 // сбой панели не роняет карточку.
 func (c *Core) UserCard(ctx context.Context, actor Actor, userID int64) (UserCard, error) {
 	var card UserCard
-	if _, err := c.readAs(ctx, actor, PermUsers, "user.card"); err != nil {
+	a, err := c.readAs(ctx, actor, PermUsers, "user.card")
+	if err != nil {
 		return card, err
 	}
 	u, err := c.store.User(ctx, userID)
@@ -108,8 +109,14 @@ func (c *Core) UserCard(ctx context.Context, actor Actor, userID int64) (UserCar
 	if card.Ledger, err = c.store.Ledger(ctx, userID, cardLimit); err != nil {
 		return card, err
 	}
-	if card.Payments, err = c.store.UserPayments(ctx, userID, cardLimit); err != nil {
+	pays, err := c.store.UserPayments(ctx, userID, cardLimit)
+	if err != nil {
 		return card, err
+	}
+	for _, p := range pays {
+		r := PaymentRow{Payment: p, Username: u.Username, TgID: u.TgID}
+		c.fillPaymentRow(a, &r)
+		card.Payments = append(card.Payments, r)
 	}
 	if card.Audit, err = c.store.AuditLog(ctx, AuditFilter{Target: userTarget(userID)}, cardLimit); err != nil {
 		return card, err

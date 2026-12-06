@@ -79,6 +79,11 @@ type AdminPayment struct {
 	Status    string     `json:"status"`
 	CreatedAt time.Time  `json:"created_at"`
 	PaidAt    *time.Time `json:"paid_at"`
+	// GatewayTitle, CanConfirm и CanRefund считает ядро: название кассы для абонента и можно ли тому, кто смотрит,
+	// подтвердить платёж вручную или вернуть его.
+	GatewayTitle string `json:"gateway_title"`
+	CanConfirm   bool   `json:"can_confirm"`
+	CanRefund    bool   `json:"can_refund"`
 }
 
 // AdminAudit это строка журнала действий.
@@ -189,7 +194,7 @@ func (a *adminAPI) userCard(_ http.ResponseWriter, r *http.Request, ad adminCtx)
 			AdminTg: e.AdminID, CreatedAt: e.CreatedAt})
 	}
 	for _, p := range c.Payments {
-		out.Payments = append(out.Payments, paymentDTO(p, u.Username))
+		out.Payments = append(out.Payments, paymentDTO(p))
 	}
 	for _, e := range c.Audit {
 		out.Audit = append(out.Audit, auditDTO(e))
@@ -218,9 +223,11 @@ func (a *adminAPI) userRecurringOff(w http.ResponseWriter, r *http.Request, ad a
 	return nil, a.d.Core.AdminDisableRecurring(r.Context(), ad.Actor, id)
 }
 
-func paymentDTO(p core.Payment, username string) AdminPayment {
-	return AdminPayment{ID: p.ID, UserID: p.UserID, Username: username, Gateway: p.Gateway, Amount: p.Amount,
-		Status: string(p.Status), CreatedAt: p.CreatedAt, PaidAt: optTime(p.PaidAt)}
+func paymentDTO(r core.PaymentRow) AdminPayment {
+	p := r.Payment
+	return AdminPayment{ID: p.ID, UserID: p.UserID, Username: r.Username, Gateway: p.Gateway, Amount: p.Amount,
+		Status: string(p.Status), CreatedAt: p.CreatedAt, PaidAt: optTime(p.PaidAt), GatewayTitle: r.GatewayTitle,
+		CanConfirm: r.CanConfirm, CanRefund: r.CanRefund}
 }
 
 func auditDTO(e core.AuditRow) AdminAudit {

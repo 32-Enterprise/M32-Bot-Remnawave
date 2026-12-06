@@ -8,8 +8,25 @@
       "amount": 20000,
       "status": "pending",
       "created_at": "2026-01-01T12:00:00Z",
-      "paid_at": null
+      "paid_at": null,
+      "gateway_title": "Перевод по реквизитам",
+      "can_confirm": true,
+      "can_refund": false
     }
   ],
-  "next": 0
+  "next": 0,
+  "gateways": [
+    {
+      "name": "manual",
+      "title": "Перевод по реквизитам"
+    },
+    {
+      "name": "stars",
+      "title": "Telegram Stars"
+    },
+    {
+      "name": "fake",
+      "title": "Тестовая касса"
+    }
+  ]
 }

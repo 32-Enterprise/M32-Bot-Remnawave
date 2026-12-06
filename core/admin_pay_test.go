@@ -39,7 +39,7 @@ func TestPaymentsFilters(t *testing.T) {
 	if err := c.ConfirmManual(ctx, core.AsActor(owner), b.ID); err != nil {
 		t.Fatal(err)
 	}
-	ids := func(p core.Page[core.PaymentRow]) []int64 {
+	ids := func(p core.PaymentPage) []int64 {
 		var out []int64
 		for _, r := range p.Items {
 			out = append(out, r.Payment.ID)

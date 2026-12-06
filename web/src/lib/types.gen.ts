@@ -236,6 +236,11 @@ export interface AdminGatewayList {
   items: AdminGateway[];
 }
 
+export interface AdminGatewayName {
+  name: string;
+  title: string;
+}
+
 export interface AdminGatewayRevenue {
   gateway: string;
   revenue: number;
@@ -334,11 +339,15 @@ export interface AdminPayment {
   status: string;
   created_at: string;
   paid_at: string | null;
+  gateway_title: string;
+  can_confirm: boolean;
+  can_refund: boolean;
 }
 
 export interface AdminPaymentList {
   items: AdminPayment[];
   next: number;
+  gateways: AdminGatewayName[];
 }
 
 export interface AdminPeriod {

@@ -112,6 +112,10 @@ type PaymentRow struct {
 	Payment  Payment
 	Username string
 	TgID     int64
+	// Заполняет ядро для смотрящего админа: название кассы и можно ли подтвердить или вернуть платёж.
+	GatewayTitle string
+	CanConfirm   bool
+	CanRefund    bool
 }
 
 // AdminStore это чтение для админки: списки, поиск, журнал. Пишет админка только через Tx, как всё ядро.
