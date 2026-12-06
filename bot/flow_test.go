@@ -38,7 +38,7 @@ func TestWholeFlow(t *testing.T) {
 	// Покупка: денег нет, пополняем звёздами ровно на недостачу, подписка оформляется сама.
 	id := strconv.FormatInt(tr.ID, 10)
 	e.press(t, userTg, 101, "bp:"+id+":30")
-	if got := render(e.api.take()); !strings.Contains(got, "Не хватает: <b>300 ₽</b>") {
+	if got := render(e.api.take()); !strings.Contains(got, "| Не хватает | <b>300 ₽</b> |") {
 		t.Fatalf("недостача: %s", got)
 	}
 	e.press(t, userTg, 101, "tpg:stars:30000")

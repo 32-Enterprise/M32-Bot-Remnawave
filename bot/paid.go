@@ -22,7 +22,7 @@ func (b *Bot) showPaid(ctx context.Context, r *req, id int64) error {
 	case core.PayPending:
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.check_pay", data("pchk", p.ID))})
 	case core.PayPaid:
-		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.sub", "sub")})
+		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.sub", "sub").as(styleMain)})
 	case core.PayFailed:
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.topup", "tp")})
 	case core.PayExpired: // деньги могли уйти: тогда разберётся поддержка

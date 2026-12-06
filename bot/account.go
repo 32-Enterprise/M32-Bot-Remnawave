@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 // historyLines это сколько последних движений денег показывает экран баланса.
@@ -17,21 +18,21 @@ func (b *Bot) showBalance(ctx context.Context, r *req) error {
 	if err != nil {
 		return err
 	}
-	history := ""
+	s := Screen{Blocks: textBlocks(b.t(r, "balance.show", map[string]string{"balance": money(r.user.Balance), "history": ""})),
+		Rows: [][]Button{{b.btn(r, "btn.topup", "tp").as(stylePay)}, b.up(r, "balance")}}
 	if len(list) > 0 {
-		lines := make([]string, 0, len(list))
+		rows := make([][]tg.TableCell, 0, len(list))
 		for _, e := range list {
 			amount := money(e.Amount)
 			if e.Amount > 0 {
 				amount = "+" + amount
 			}
-			lines = append(lines, b.t(r, "balance.item", map[string]string{"date": date(e.CreatedAt), "amount": amount,
-				"reason": b.t(r, "reason."+string(e.Reason), nil)}))
+			rows = append(rows, []tg.TableCell{tg.Cell(tg.NewDateTime(date(e.CreatedAt), e.CreatedAt.Unix(), "d")), tg.Cell(amount),
+				tg.Cell(b.tr(r, "reason."+string(e.Reason), nil))})
 		}
-		history = b.t(r, "balance.history", map[string]string{"list": strings.Join(lines, "\n")})
+		s.Blocks = append(s.Blocks, tg.NewHeading(b.tr(r, "balance.history", map[string]string{"list": ""}), 4), table(rows))
 	}
-	return b.show(ctx, r, Screen{Text: b.t(r, "balance.show", map[string]string{"balance": money(r.user.Balance), "history": history}),
-		Rows: [][]Button{{b.btn(r, "btn.topup", "tp")}, b.up(r, "balance")}})
+	return b.show(ctx, r, s)
 }
 
 // showRef показывает реферальную ссылку и цифры приглашений.

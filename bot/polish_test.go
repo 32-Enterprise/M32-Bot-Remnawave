@@ -24,7 +24,7 @@ func TestPaidScreens(t *testing.T) {
 		{"pending", []string{"→ pchk:1]", "[← Меню → m]"}},
 		{"failed", []string{"Попробуйте ещё раз", "[💳 Пополнить → tp]", "[← Меню → m]"}},
 		{"expired", []string{"[💳 Пополнить → tp]", "[💬 Поддержка → help]"}},
-		{"paid", []string{"[📱 Моя подписка → sub]", "[← Меню → m]"}},
+		{"paid", []string{"[(primary) 📱 Моя подписка → sub]", "[← Меню → m]"}},
 	} {
 		if _, err := e.db.W.Exec(`UPDATE payments SET status = ? WHERE id = 1`, c.status); err != nil {
 			t.Fatal(err)

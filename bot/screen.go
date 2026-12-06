@@ -42,7 +42,7 @@ func (s *Screen) prepend(text string) {
 func (s Screen) rich() tg.InputRichMessage {
 	blocks := s.Blocks
 	if len(blocks) == 0 {
-		blocks = tg.HTMLParagraphs(s.Text)
+		blocks = textBlocks(s.Text)
 	}
 	if len(blocks) == 0 {
 		blocks = []tg.RichBlock{tg.Paragraph(" ")}

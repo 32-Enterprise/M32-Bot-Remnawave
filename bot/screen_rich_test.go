@@ -17,7 +17,7 @@ func TestScreenRich(t *testing.T) {
 		s    Screen
 		want string
 	}{
-		{"текст абзацами", Screen{Text: "<b>Баланс</b>\n\nстрока"}, "<b>Баланс</b>\n\nстрока"},
+		{"текст абзацами", Screen{Text: "Баланс <b>5</b>\n\nстрока"}, "Баланс <b>5</b>\n\nстрока"},
 		{"блоки важнее текста", Screen{Text: "старое", Blocks: []tg.RichBlock{tg.NewHeading("Новое", 2)}}, "## Новое"},
 		{"пустой экран", Screen{}, " "},
 	}
@@ -70,3 +70,26 @@ func TestStatusRows(t *testing.T) {
 }
 
 func unix(t time.Time) string { return strconv.FormatInt(t.Unix(), 10) }
+
+// Жирная первая строка становится заголовком, остальное абзацами; жирное внутри строки заголовком не становится.
+func TestTextBlocks(t *testing.T) {
+	cases := []struct{ name, in, want string }{
+		{"заголовок и абзац", "<b>Пополнение</b>\n\nВыберите сумму:", "## Пополнение\n\nВыберите сумму:"},
+		{"заголовок и строка сразу", "<b>Тариф</b>\nТрафик: 5 ГБ", "## Тариф\n\nТрафик: 5 ГБ"},
+		{"только заголовок", "<b>Выберите тариф</b>", "## Выберите тариф"},
+		{"жирное в строке", "Цена: <b>100 ₽</b>", "Цена: <b>100 ₽</b>"},
+		{"два жирных", "<b>а</b> и <b>б</b>", "<b>а</b> и <b>б</b>"},
+		{"пустой жирный", "<b></b>\nтекст", "<b></b>\nтекст"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := dumpRich(tg.InputRichMessage{Blocks: textBlocks(tc.in)}); got != tc.want {
+				t.Fatalf("%q, ждали %q", got, tc.want)
+			}
+		})
+	}
+	got := dumpRich(tg.InputRichMessage{Blocks: afterHeading(textBlocks("<b>T</b>\n\nx"), tg.NewDivider())})
+	if got != "## T\n\n---\n\nx" {
+		t.Fatalf("afterHeading: %q", got)
+	}
+}
