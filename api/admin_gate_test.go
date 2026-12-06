@@ -1,0 +1,161 @@
+package api
+
+import (
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/32-Enterprise/worker/guard"
+)
+
+// gateEnv это админка за воротами так, как её подключает cmd/worker: страница, API и адрес /admin без косой черты.
+type gateEnv struct {
+	*adminEnv
+	mux *http.ServeMux
+}
+
+func newGateEnv(t *testing.T, wrong *guard.Limiter) *gateEnv {
+	t.Helper()
+	e := newAdminEnv(t)
+	if err := e.c.EnsureAdminGate(contextBG); err != nil {
+		t.Fatal(err)
+	}
+	gate := AdminGate(e.c, wrong)
+	page := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("admin page")) })
+	mux := http.NewServeMux()
+	mux.Handle("/api/admin/", gate(e.s))
+	mux.Handle("/admin/", gate(page))
+	mux.Handle("/admin", gate(page))
+	return &gateEnv{adminEnv: e, mux: mux}
+}
+
+func (g *gateEnv) send(method, target, ip string, cookies ...string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, target, strings.NewReader("{}"))
+	req.RemoteAddr = ip
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Worker", "1")
+	if len(cookies) > 0 {
+		req.Header.Set("Cookie", strings.Join(cookies, "; "))
+	}
+	rec := httptest.NewRecorder()
+	g.mux.ServeHTTP(rec, req)
+	return rec
+}
+
+// secret отдаёт текущий секрет из ссылки ворот.
+func (g *gateEnv) secret() string {
+	g.t.Helper()
+	link, err := g.c.AdminGateLink(contextBG, g.c.ConsoleActor())
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	_, s, ok := strings.Cut(link.URL, "/admin/g/")
+	if !ok {
+		g.t.Fatalf("ссылка ворот: %q", link.URL)
+	}
+	return s
+}
+
+// gateCookieFrom достаёт куку ворот из ответа и проверяет её флаги.
+func gateCookieFrom(t *testing.T, rec *httptest.ResponseRecorder) string {
+	t.Helper()
+	for _, c := range rec.Result().Cookies() {
+		if c.Name != GateCookie {
+			continue
+		}
+		if !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteStrictMode || c.Path != "/" ||
+			c.MaxAge != int(30*24*time.Hour/time.Second) || c.Value == "" {
+			t.Fatalf("кука ворот: %+v", c)
+		}
+		return c.Name + "=" + c.Value
+	}
+	t.Fatalf("кука ворот не поставлена: %v", rec.Header())
+	return ""
+}
+
+// Без куки ворот страница, адрес без косой черты и API админки отвечают так же, как несуществующий адрес: тот же
+// код, тело и заголовки. Ссылка ставит куку и ведёт на вход, с кукой страница и API работают как раньше.
+func TestAdminGateHidesAdmin(t *testing.T) {
+	g := newGateEnv(t, &guard.Limiter{Max: 5, Window: time.Minute})
+	nothing := g.send("GET", "/nope-"+strings.Repeat("x", 7), adminIP)
+	for _, c := range []struct{ method, path string }{
+		{"GET", "/admin/"}, {"GET", "/admin"}, {"GET", "/admin/settings"}, {"GET", "/api/admin/me"},
+		{"POST", "/api/admin/login"}, {"GET", "/api/admin/nope"},
+	} {
+		rec := g.send(c.method, c.path, adminIP, g.owner)
+		if rec.Code != nothing.Code || rec.Body.String() != nothing.Body.String() || !maps.EqualFunc(rec.Header(), nothing.Header(), slices.Equal) {
+			t.Errorf("%s %s без куки ворот: %d %v %q, у несуществующего %d %v %q", c.method, c.path,
+				rec.Code, rec.Header(), rec.Body, nothing.Code, nothing.Header(), nothing.Body)
+		}
+	}
+
+	rec := g.send("GET", "/admin/g/"+g.secret(), adminIP)
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/admin/" || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("ссылка ворот: %d %v", rec.Code, rec.Header())
+	}
+	gate := gateCookieFrom(t, rec)
+	if rec := g.send("GET", "/admin/", adminIP, gate); rec.Code != 200 || rec.Body.String() != "admin page" {
+		t.Errorf("страница с кукой: %d %q", rec.Code, rec.Body)
+	}
+	if rec := g.send("GET", "/api/admin/me", adminIP, gate); rec.Code != 401 {
+		t.Errorf("API с кукой ворот без сессии: %d", rec.Code)
+	}
+	if rec := g.send("GET", "/api/admin/me", adminIP, gate, g.owner); rec.Code != 200 {
+		t.Errorf("API с кукой ворот и сессией: %d %s", rec.Code, rec.Body)
+	}
+	if rec := g.send("POST", "/admin/g/"+g.secret(), adminIP); rec.Code != 404 {
+		t.Errorf("ссылка не методом GET: %d", rec.Code)
+	}
+}
+
+// Неверные попытки ограничиваются по адресу: после предела не проходит и верная ссылка, другой адрес проходит.
+// Слишком длинный секрет до ядра не доходит и тоже считается неверной попыткой.
+func TestAdminGateLimitsWrongTries(t *testing.T) {
+	g := newGateEnv(t, &guard.Limiter{Max: 3, Window: time.Minute})
+	const scanner = "198.51.100.7:1000"
+	for _, s := range []string{"wrong", "", strings.Repeat("a", 4096)} {
+		if rec := g.send("GET", "/admin/g/"+s, scanner); rec.Code != 404 || len(rec.Result().Cookies()) != 0 {
+			t.Fatalf("неверный секрет %.10q: %d", s, rec.Code)
+		}
+	}
+	if rec := g.send("GET", "/admin/g/"+g.secret(), scanner); rec.Code != 404 {
+		t.Fatalf("после предела верная ссылка: %d", rec.Code)
+	}
+	if rec := g.send("GET", "/admin/g/"+g.secret(), adminIP); rec.Code != http.StatusFound {
+		t.Fatalf("другой адрес: %d", rec.Code)
+	}
+}
+
+// Смена секрета в админке: только владелец, ответ несёт новую ссылку и ставит новую куку, старые куки не пускают.
+func TestAdminGateRotate(t *testing.T) {
+	g := newGateEnv(t, &guard.Limiter{Max: 5, Window: time.Minute})
+	old := gateCookieFrom(t, g.send("GET", "/admin/g/"+g.secret(), adminIP))
+	rec := g.send("POST", "/api/admin/gate/rotate", adminIP, old, g.owner)
+	if rec.Code != 200 {
+		t.Fatalf("смена: %d %s", rec.Code, rec.Body)
+	}
+	fresh := gateCookieFrom(t, rec)
+	if !strings.Contains(rec.Body.String(), `"url":"/admin/g/`+g.secret()+`"`) || !strings.Contains(rec.Body.String(), `"on":true`) {
+		t.Fatalf("ответ смены: %s", rec.Body)
+	}
+	if rec := g.send("GET", "/admin/", adminIP, old); rec.Code != 404 {
+		t.Errorf("старая кука после смены: %d", rec.Code)
+	}
+	if rec := g.send("GET", "/api/admin/me", adminIP, fresh, g.owner); rec.Code != 200 {
+		t.Errorf("новая кука: %d", rec.Code)
+	}
+	if err := g.c.AdminGateOff(contextBG); err != nil {
+		t.Fatal(err)
+	}
+	if rec := g.send("GET", "/admin/", adminIP); rec.Code != 200 {
+		t.Errorf("выключенные ворота: %d", rec.Code)
+	}
+	rec = g.send("GET", "/admin/g/old-link", adminIP)
+	if rec.Code != http.StatusFound || len(rec.Result().Cookies()) != 0 {
+		t.Errorf("ссылка при выключенных воротах: %d %v", rec.Code, rec.Header())
+	}
+}

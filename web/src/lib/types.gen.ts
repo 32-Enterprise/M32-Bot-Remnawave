@@ -222,6 +222,11 @@ export interface AdminExpires {
   expires_at: string;
 }
 
+export interface AdminGateLink {
+  url: string;
+  on: boolean;
+}
+
 export interface AdminGateway {
   name: string;
   title: string;

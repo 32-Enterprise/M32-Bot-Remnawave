@@ -57,10 +57,12 @@ func (r *recordingTelegram) messagesTo(chat int64) []map[string]any {
 	return out
 }
 
-// adminClient ходит в API админки настоящего процесса: cookie ведёт сам, как это делает страница.
+// adminClient ходит в API админки настоящего процесса: cookie ведёт сам, как это делает страница. gate это кука
+// ворот админки (gatePass), без неё админка отвечает 404.
 type adminClient struct {
 	t      *testing.T
 	base   string
+	gate   string
 	cookie string
 }
 
@@ -71,8 +73,14 @@ func (c *adminClient) do(method, path, body string) (int, string, http.Header) {
 		req.Header.Set("X-Worker", "1")
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if c.cookie != "" {
-		req.Header.Set("Cookie", c.cookie)
+	var cookies []string
+	for _, v := range []string{c.gate, c.cookie} {
+		if v != "" {
+			cookies = append(cookies, v)
+		}
+	}
+	if len(cookies) > 0 {
+		req.Header.Set("Cookie", strings.Join(cookies, "; "))
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -130,6 +138,12 @@ func TestAdminEndToEnd(t *testing.T) {
 	}
 
 	c := &adminClient{t: t, base: srv.URL}
+
+	// 0. Без ссылки ворот админки не видно.
+	if code, _, _ := c.do("GET", "/api/admin/me", ""); code != 404 {
+		t.Fatalf("без куки ворот: %d", code)
+	}
+	c.gate = gatePass(t, a)
 
 	// 1. Вход: пароль, код на экране, нажатие кнопки с этим кодом в Telegram, опрос.
 	if code, _, _ := c.do("GET", "/api/admin/me", ""); code != 401 {
@@ -288,7 +302,7 @@ func TestAdminEndToEnd(t *testing.T) {
 
 	// 6. Чужая форма с cookie админа без X-Worker не меняет ничего.
 	req, _ := http.NewRequest("POST", srv.URL+fmt.Sprintf("/api/admin/users/%d/days", u.ID), strings.NewReader(`days=30`))
-	req.Header.Set("Cookie", c.cookie)
+	req.Header.Set("Cookie", c.gate+"; "+c.cookie)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

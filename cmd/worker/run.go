@@ -134,6 +134,11 @@ func build(env Env, base slog.Handler) (*app, error) {
 		BotBackups: migrate.Files{Dir: importDir(env.DBPath), Max: core.MaxBotBackup},
 		Log:        log,
 	})
+	// Ворота админки: секрет создаётся при первом запуске, дальше только кладётся в фильтр журнала.
+	if err := c.EnsureAdminGate(context.Background()); err != nil {
+		db.Close()
+		return nil, err
+	}
 	t.source = func(id int64) string {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()

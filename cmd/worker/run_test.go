@@ -83,11 +83,15 @@ func TestServeAndStop(t *testing.T) {
 	go func() { done <- a.serve(ctx, ln) }()
 
 	base := "http://" + ln.Addr().String()
+	gate := gatePass(t, a)
 	check := func(method, path string, want int) {
 		t.Helper()
 		req, _ := http.NewRequest(method, base+path, strings.NewReader("{}"))
 		req.Header.Set("X-Worker", "1")
 		req.Header.Set("Content-Type", "application/json")
+		if strings.HasPrefix(path, "/api/admin/") {
+			req.Header.Set("Cookie", gate) // админка за воротами: без куки ворот 404 (gate_test.go)
+		}
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
