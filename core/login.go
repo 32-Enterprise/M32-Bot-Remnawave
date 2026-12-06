@@ -215,7 +215,7 @@ func (c *Core) LoginStart(ctx context.Context, tgID int64, password string, info
 			}
 		}
 		body, _ := json.Marshal(loginPayload{IP: info.IP, Key: info.Key, Agent: info.Agent, NonceHash: hex.EncodeToString(sha(step.Nonce)), Code: code})
-		cf, err := c.newConfirm(tx, tgID, "login", body,
+		cf, err := c.newConfirm(tx, tgID, 0, "login", body,
 			map[string]string{"ip": info.IP, "agent": info.Agent, "codes": strings.Join(options, ",")}, nil, now)
 		step.ConfirmID = cf.ID
 		return err

@@ -18,7 +18,7 @@ func helperWith(t *testing.T, e *env, tg int64, perms ...core.Perm) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.AnswerConfirm(ctx, id, owner, true); err != nil {
+	if err := e.c.AnswerConfirm(ctx, id.ID, owner, true); err != nil {
 		t.Fatal(err)
 	}
 }

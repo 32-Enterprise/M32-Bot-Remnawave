@@ -161,7 +161,7 @@ func (e *adminEnv) helper(tg int64, perms ...core.Perm) string {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	if err := e.c.AnswerConfirm(ctx, id, adminOwner, true); err != nil {
+	if err := e.c.AnswerConfirm(ctx, id.ID, adminOwner, true); err != nil {
 		e.t.Fatal(err)
 	}
 	return e.session(tg, "helper password 1")

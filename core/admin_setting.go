@@ -23,10 +23,15 @@ type ConfigAdmin interface {
 }
 
 // SettingResult это итог правки настройки. Pending значит, что настройка секретная или денежная: она применится
-// только после «Да» владельца в Telegram, до тех пор действует старое значение.
+// только после «Да» владельца в Telegram (заявка ConfirmID до ExpiresAt), до тех пор действует старое значение.
 type SettingResult struct {
 	Pending   bool
 	ConfirmID int64
+	ExpiresAt time.Time
+}
+
+func settingWaits(p Pending) SettingResult {
+	return SettingResult{Pending: true, ConfirmID: p.ID, ExpiresAt: p.ExpiresAt}
 }
 
 // settingPayload это то, что владелец подтверждает кнопкой «Да»: настройка и новое значение (или сброс).
@@ -108,19 +113,23 @@ func (c *Core) changeSetting(ctx context.Context, actor Actor, p settingPayload)
 	if p.Key == "notify.security" && !p.Reset && p.Value != "true" {
 		return res, WithDetail(ErrBadSetting, "тему безопасности выключить нельзя")
 	}
+	var wait Pending
 	switch {
 	case def.Secret && !p.Reset:
-		res.ConfirmID, err = c.requestSecret(ctx, actor, p.Key, p.Value)
-		res.Pending = true
+		wait, err = c.requestSecret(ctx, actor, p.Key, p.Value)
+		res = settingWaits(wait)
 	case settings.NeedsConfirm(p.Key):
-		res.ConfirmID, err = c.requestAction(ctx, actor, "setting", p)
-		res.Pending = true
+		wait, err = c.requestAction(ctx, actor, "setting", p)
+		res = settingWaits(wait)
 	default:
 		err = c.ownerAction(ctx, actor, "setting.set", func(tx Tx, now time.Time, res *ownerResult) error {
 			return c.applySetting(tx, cfg, p, now, res)
 		})
 	}
-	return res, err
+	if err != nil {
+		return SettingResult{}, err
+	}
+	return res, nil
 }
 
 // botTokenElsewhere не пускает bot.token общим путём настроек: токен меняет только RequestBotToken, который

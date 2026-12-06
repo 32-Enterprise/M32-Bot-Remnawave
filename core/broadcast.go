@@ -188,27 +188,27 @@ func broadcastHash(b Broadcast) string {
 
 // StartBroadcast просит запустить черновик. Нужно право broadcast. Рассылка уходит всем абонентам сегмента,
 // поэтому запуск ждёт «Да» владельца в Telegram, даже если просит сам владелец (угнанная сессия не разошлёт текст).
-// Владелец видит сегмент, число получателей и рассылку целиком, как её увидят абоненты. Отдаёт номер подтверждения.
+// Владелец видит сегмент, число получателей и рассылку целиком, как её увидят абоненты. Отдаёт номер и срок заявки.
 // Пока идёт другая рассылка: ErrBroadcastBusy сразу.
-func (c *Core) StartBroadcast(ctx context.Context, actor Actor, id int64) (int64, error) {
+func (c *Core) StartBroadcast(ctx context.Context, actor Actor, id int64) (Pending, error) {
 	if _, err := c.readAs(ctx, actor, PermBroadcast, "broadcast.start"); err != nil {
-		return 0, err
+		return Pending{}, err
 	}
 	b, err := c.store.BroadcastByID(ctx, id)
 	if err != nil {
-		return 0, err
+		return Pending{}, err
 	}
 	if b.Status != BcDraft {
-		return 0, ErrInvalid
+		return Pending{}, ErrInvalid
 	}
 	if cur, err := c.runningBroadcast(ctx); err != nil {
-		return 0, err
+		return Pending{}, err
 	} else if cur.ID != 0 {
-		return 0, ErrBroadcastBusy
+		return Pending{}, ErrBroadcastBusy
 	}
 	total, err := c.store.SegmentCount(ctx, b.Segment, c.clock.Now())
 	if err != nil {
-		return 0, err
+		return Pending{}, err
 	}
 	preview := []rune(b.Text)
 	return c.requestAction(ctx, actor, "broadcast_start", broadcastStartPayload{ID: id, By: actor.tg, Segment: b.Segment,

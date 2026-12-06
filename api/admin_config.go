@@ -46,9 +46,19 @@ type AdminSettingList struct {
 }
 
 // AdminSettingResult это итог правки: pending значит, что ждём «Да» владельца, до него действует старое значение.
+// Номер и срок заявки даёт ядро: после expires_at «Да» уже не примут. Если ничего не ждёт, срока нет.
 type AdminSettingResult struct {
-	Pending   bool  `json:"pending"`
-	ConfirmID int64 `json:"confirm_id"`
+	Pending   bool       `json:"pending"`
+	ConfirmID int64      `json:"confirm_id"`
+	ExpiresAt *time.Time `json:"expires_at"`
+}
+
+// pendingResult это ответ на действие, которое всегда ждёт «Да»: номер и срок заявки из ядра.
+func pendingResult(p core.Pending, err error) (any, error) {
+	if err != nil {
+		return nil, err
+	}
+	return AdminSettingResult{Pending: true, ConfirmID: p.ID, ExpiresAt: optTime(p.ExpiresAt)}, nil
 }
 
 // AdminGateway это касса: состояние и её настройки (ключи маской).
@@ -95,7 +105,7 @@ func (a *adminAPI) textSet(w http.ResponseWriter, r *http.Request, ad adminCtx) 
 		return nil, err
 	}
 	res, err := a.d.Core.ChangeText(r.Context(), ad.Actor, in.Key, in.Lang, in.Value)
-	return AdminSettingResult{Pending: res.Pending, ConfirmID: res.ConfirmID}, err
+	return AdminSettingResult{Pending: res.Pending, ConfirmID: res.ConfirmID, ExpiresAt: optTime(res.ExpiresAt)}, err
 }
 
 func (a *adminAPI) textReset(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
@@ -133,7 +143,7 @@ func (a *adminAPI) settingsList(_ http.ResponseWriter, r *http.Request, ad admin
 }
 
 func settingResult(res core.SettingResult, err error) (any, error) {
-	return AdminSettingResult{Pending: res.Pending, ConfirmID: res.ConfirmID}, err
+	return AdminSettingResult{Pending: res.Pending, ConfirmID: res.ConfirmID, ExpiresAt: optTime(res.ExpiresAt)}, err
 }
 
 func (a *adminAPI) settingSet(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
@@ -185,8 +195,9 @@ type AdminMaintenance struct {
 	On   bool   `json:"on"`
 	Text string `json:"text"`
 	// Pending: новый текст ждёт «Да» владельца в Telegram (ConfirmID), абоненты пока видят прежний. Только в ответе.
-	Pending   bool  `json:"pending,omitempty"`
-	ConfirmID int64 `json:"confirm_id,omitempty"`
+	Pending   bool       `json:"pending,omitempty"`
+	ConfirmID int64      `json:"confirm_id,omitempty"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
 
 func (a *adminAPI) maintenanceGet(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
@@ -204,5 +215,5 @@ func (a *adminAPI) maintenanceSet(w http.ResponseWriter, r *http.Request, ad adm
 		return nil, err
 	}
 	m, err := a.d.Core.MaintenanceState(r.Context(), ad.Actor)
-	return AdminMaintenance{On: m.On, Text: m.Text, Pending: res.Pending, ConfirmID: res.ConfirmID}, err
+	return AdminMaintenance{On: m.On, Text: m.Text, Pending: res.Pending, ConfirmID: res.ConfirmID, ExpiresAt: optTime(res.ExpiresAt)}, err
 }

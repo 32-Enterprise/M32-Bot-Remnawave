@@ -44,7 +44,7 @@ func TestImportButtonAfterYes(t *testing.T) {
 	e := newCfgEnv(t)
 	e.listed("r1", "old_one", 2001, 0)
 	id, err := e.c.RequestImport(ctx, core.AsActor(owner))
-	if err != nil || id == 0 {
+	if err != nil || id.ID == 0 {
 		t.Fatal(id, err)
 	}
 	if _, err := e.c.UserByTg(ctx, 2001); !errors.Is(err, core.ErrNotFound) {

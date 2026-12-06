@@ -23,6 +23,7 @@ func Types() []reflect.Type {
 		reflect.TypeFor[AdminTextList](),
 		reflect.TypeFor[AdminSettingList](),
 		reflect.TypeFor[AdminSettingResult](),
+		reflect.TypeFor[AdminConfirmList](),
 		reflect.TypeFor[AdminGatewayList](),
 		reflect.TypeFor[AdminNotify](),
 		reflect.TypeFor[AdminChatCode](),

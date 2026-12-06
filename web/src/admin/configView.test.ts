@@ -25,9 +25,9 @@ describe('настройки бота на эталонах API', () => {
   })
 
   it('ответ о смене: ждём «Да» или применено', () => {
-    const wait: AdminSettingResult = { pending: true, confirm_id: 5 }
+    const wait: AdminSettingResult = { pending: true, confirm_id: 5, expires_at: '2026-01-01T12:02:00Z' }
     expect(settingNote(wait)).toContain('Подтвердите в Telegram')
-    expect(settingNote({ pending: false, confirm_id: 0 })).toContain('5 секунд')
+    expect(settingNote({ pending: false, confirm_id: 0, expires_at: null })).toContain('5 секунд')
   })
 
   it('текст: подстановки и правка рядом с умолчанием', () => {

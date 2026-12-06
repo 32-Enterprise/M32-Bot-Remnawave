@@ -65,8 +65,7 @@ func (c *Core) SetMaintenance(ctx context.Context, actor Actor, on bool, text st
 	if err != nil || !change {
 		return TextResult{}, err
 	}
-	id, err := c.requestAction(ctx, actor, "maintenance_text", maintenancePayload{Text: text})
-	return TextResult{Pending: err == nil, ConfirmID: id}, err
+	return textWaits(c.requestAction(ctx, actor, "maintenance_text", maintenancePayload{Text: text}))
 }
 
 // maintenancePayload это новый текст о работах. Владелец перед «Да» видит его так, как увидят абоненты.

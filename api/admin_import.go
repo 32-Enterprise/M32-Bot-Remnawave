@@ -43,6 +43,5 @@ func (a *adminAPI) importPreview(_ http.ResponseWriter, r *http.Request, ad admi
 
 // importApply просит владельца нажать «Да» в Telegram: запись идёт только после него.
 func (a *adminAPI) importApply(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
-	id, err := a.d.Core.RequestImport(r.Context(), ad.Actor)
-	return AdminSettingResult{Pending: true, ConfirmID: id}, err
+	return pendingResult(a.d.Core.RequestImport(r.Context(), ad.Actor))
 }

@@ -87,7 +87,7 @@ func TestRequestBotImportApplyAfterYes(t *testing.T) {
 	var details string
 	for _, task := range e.st.Tasks() {
 		var ct core.ConfirmTask
-		if task.Kind == core.KindNotifyConfirm && json.Unmarshal(task.Payload, &ct) == nil && ct.ConfirmID == id {
+		if task.Kind == core.KindNotifyConfirm && json.Unmarshal(task.Payload, &ct) == nil && ct.ConfirmID == id.ID {
 			details = ct.Vars["details"]
 		}
 	}
@@ -100,7 +100,7 @@ func TestRequestBotImportApplyAfterYes(t *testing.T) {
 	if n, _ := e.c.CleanBotImports(ctx); n != 0 || fb.count() != 1 {
 		t.Fatal("уборка убрала файл, который ждёт «Да»")
 	}
-	if err := e.c.AnswerConfirm(ctx, id, owner, true); err != nil {
+	if err := e.c.AnswerConfirm(ctx, id.ID, owner, true); err != nil {
 		t.Fatal(err)
 	}
 	if u := e.tgUser(t, 5001); u.Balance != 700 {
@@ -138,7 +138,7 @@ func TestBotImportFileLifetime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.AnswerConfirm(ctx, no, owner, false); err != nil {
+	if err := e.c.AnswerConfirm(ctx, no.ID, owner, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.RequestBotImport(ctx, core.AsActor(owner), core.MigBedolaga, bundleFile(t, migBundle())); err != nil {
@@ -158,7 +158,7 @@ func TestBotImportFileLifetime(t *testing.T) {
 		t.Fatal(err)
 	}
 	restarted := core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner, BotBackups: fb})
-	if err := restarted.AnswerConfirm(ctx, id, owner, true); !errors.Is(err, core.ErrConfirmGone) {
+	if err := restarted.AnswerConfirm(ctx, id.ID, owner, true); !errors.Is(err, core.ErrConfirmGone) {
 		t.Fatalf("«Да» после перезапуска: %v", err)
 	}
 	if _, err := e.c.UserByTg(ctx, 5001); !errors.Is(err, core.ErrNotFound) {
@@ -174,7 +174,7 @@ func TestBotImportFileLifetime(t *testing.T) {
 		t.Fatal(err)
 	}
 	fb.files = map[string][]byte{}
-	if err := restarted.AnswerConfirm(ctx, id, owner, true); !errors.Is(err, core.ErrBadBackup) {
+	if err := restarted.AnswerConfirm(ctx, id.ID, owner, true); !errors.Is(err, core.ErrBadBackup) {
 		t.Fatalf("«Да» без файла: %v", err)
 	}
 }
@@ -189,7 +189,7 @@ func TestBotImportBusy(t *testing.T) {
 	}
 	fb.reading, fb.hold = make(chan struct{}), make(chan struct{})
 	done := make(chan error, 1)
-	go func() { done <- e.c.AnswerConfirm(ctx, id, owner, true) }()
+	go func() { done <- e.c.AnswerConfirm(ctx, id.ID, owner, true) }()
 	<-fb.reading
 	if _, err := e.c.PreviewBotImport(ctx, core.AsActor(owner), core.MigBedolaga, bundleFile(t, migBundle())); !errors.Is(err, core.ErrImportBusy) {
 		t.Errorf("прогон во время переноса: %v", err)
@@ -232,7 +232,7 @@ func TestBotImportForgedRequest(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = c.c.AnswerConfirm(ctx, id, owner, true)
+		err = c.c.AnswerConfirm(ctx, id.ID, owner, true)
 		if err == nil || (c.want != nil && !errors.Is(err, c.want)) {
 			t.Errorf("%s: %v", c.name, err)
 		}

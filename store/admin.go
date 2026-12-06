@@ -90,12 +90,12 @@ func (t *coreTx) AddAudit(a core.AuditEntry) error {
 	return err
 }
 
-const confirmCols = `id, admin_tg_id, kind, payload, created_at, expires_at, answer, answered_at, used_at`
+const confirmCols = `id, admin_tg_id, by_tg_id, kind, payload, created_at, expires_at, answer, answered_at, used_at`
 
 func (t *coreTx) CreateConfirm(cf core.Confirm) (int64, error) {
 	res, err := t.q.ExecContext(t.ctx,
-		"INSERT INTO confirms (admin_tg_id, kind, payload, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
-		cf.AdminTg, cf.Kind, string(cf.Payload), cf.CreatedAt.Unix(), cf.ExpiresAt.Unix())
+		"INSERT INTO confirms (admin_tg_id, by_tg_id, kind, payload, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+		cf.AdminTg, cf.By, cf.Kind, string(cf.Payload), cf.CreatedAt.Unix(), cf.ExpiresAt.Unix())
 	if err != nil {
 		return 0, err
 	}
@@ -103,23 +103,45 @@ func (t *coreTx) CreateConfirm(cf core.Confirm) (int64, error) {
 }
 
 func (t *coreTx) Confirm(id int64) (core.Confirm, error) {
+	cf, err := scanConfirm(t.q.QueryRowContext(t.ctx, "SELECT "+confirmCols+" FROM confirms WHERE id = ?", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return cf, core.ErrNotFound
+	}
+	return cf, err
+}
+
+func scanConfirm(row interface{ Scan(...any) error }) (core.Confirm, error) {
 	var cf core.Confirm
 	var payload string
 	var answer sql.NullString
 	var created, expires int64
 	var answered, used sql.NullInt64
-	err := t.q.QueryRowContext(t.ctx, "SELECT "+confirmCols+" FROM confirms WHERE id = ?", id).
-		Scan(&cf.ID, &cf.AdminTg, &cf.Kind, &payload, &created, &expires, &answer, &answered, &used)
-	if errors.Is(err, sql.ErrNoRows) {
-		return cf, core.ErrNotFound
-	}
-	if err != nil {
+	if err := row.Scan(&cf.ID, &cf.AdminTg, &cf.By, &cf.Kind, &payload, &created, &expires, &answer, &answered, &used); err != nil {
 		return cf, err
 	}
 	cf.Payload, cf.Answer = []byte(payload), answer.String
 	cf.CreatedAt, cf.ExpiresAt = time.Unix(created, 0).UTC(), time.Unix(expires, 0).UTC()
 	cf.AnsweredAt, cf.UsedAt = unix(answered), unix(used)
 	return cf, nil
+}
+
+// ConfirmsBy отдаёт заявки «Да» этого автора, созданные не раньше since, новые первыми.
+func (s *CoreStore) ConfirmsBy(ctx context.Context, byTg int64, since time.Time) ([]core.Confirm, error) {
+	rows, err := s.db.R.QueryContext(ctx,
+		"SELECT "+confirmCols+" FROM confirms WHERE by_tg_id = ? AND created_at >= ? ORDER BY id DESC", byTg, since.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []core.Confirm
+	for rows.Next() {
+		cf, err := scanConfirm(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, cf)
+	}
+	return out, rows.Err()
 }
 
 // AnswerConfirm это условное обновление: второе нажатие и нажатие после срока не меняют ничего.

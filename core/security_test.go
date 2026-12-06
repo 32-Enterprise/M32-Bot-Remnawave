@@ -90,7 +90,7 @@ func (e *secEnv) addHelperTg(t *testing.T, tg int64, perms ...core.Perm) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.approve(t, id)
+	e.approve(t, id.ID)
 }
 
 // login проходит оба шага входа и отдаёт токен сессии.
@@ -349,7 +349,7 @@ func TestDangerousNeedsOwnerYes(t *testing.T) {
 	if e.cfg.Secret("yookassa.secret_key") != "" {
 		t.Fatal("ключ сменился до «Да» владельца")
 	}
-	e.approve(t, id)
+	e.approve(t, id.ID)
 	if got := e.cfg.Secret("yookassa.secret_key"); got != "live_new_key" {
 		t.Fatalf("после «Да» ключ не сменился: %q", got)
 	}
@@ -371,7 +371,7 @@ func TestHelperRemovedLosesSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.approve(t, id)
+	e.approve(t, id.ID)
 	if _, _, _, err := e.c.SessionAdmin(ctx, token, core.LoginInfo{}); err == nil {
 		t.Fatal("отключённый помощник остался в админке")
 	}
@@ -438,7 +438,7 @@ func TestBotToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.approve(t, id)
+	e.approve(t, id.ID)
 	if e.tg.changed != "123:good" {
 		t.Fatalf("смена токена не доведена до Telegram: %q", e.tg.changed)
 	}
@@ -682,7 +682,7 @@ func TestExternalActionRechecksAuthor(t *testing.T) {
 	if got := e.lastConfirm(t).Vars["details"]; !strings.Contains(got, "https://phish.example") {
 		t.Fatalf("владелец видит не весь текст: %q", got)
 	}
-	e.approve(t, id)
+	e.approve(t, id.ID)
 	if len(sent) != 1 || sent[0] != text {
 		t.Fatalf("после «Да» ушло не то: %q", sent)
 	}
@@ -696,8 +696,8 @@ func TestExternalActionRechecksAuthor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.approve(t, rm)
-	if err := e.c.AnswerConfirm(ctx, id, owner, true); !errors.Is(err, core.ErrForbidden) {
+	e.approve(t, rm.ID)
+	if err := e.c.AnswerConfirm(ctx, id.ID, owner, true); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("действие отключённого помощника: %v", err)
 	}
 	if len(sent) != 1 {

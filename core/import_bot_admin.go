@@ -99,12 +99,12 @@ func (c *Core) PreviewBotImport(ctx context.Context, actor Actor, source MigSour
 // RequestBotImport просит владельца подтвердить переезд кнопкой «Да» в Telegram: переносятся деньги. Бэкап из r
 // сохраняется и проверяется сразу, битый файл заявки не даёт. Файл ждёт «Да» до истечения заявки, после «Да»
 // переезд идёт по нему той же функцией, что у команды `worker import bot`, и файл убирается. Только владелец.
-func (c *Core) RequestBotImport(ctx context.Context, actor Actor, source MigSource, r io.Reader) (int64, error) {
+func (c *Core) RequestBotImport(ctx context.Context, actor Actor, source MigSource, r io.Reader) (Pending, error) {
 	if err := c.botImportAllowed(ctx, actor, source, "import.bot.request"); err != nil {
-		return 0, err
+		return Pending{}, err
 	}
 	if !c.importMu.TryLock() {
-		return 0, ErrImportBusy
+		return Pending{}, ErrImportBusy
 	}
 	name, b, err := c.saveBackup(source, r)
 	if err != nil {
@@ -112,7 +112,7 @@ func (c *Core) RequestBotImport(ctx context.Context, actor Actor, source MigSour
 		if name != "" {
 			c.dropBackup(name)
 		}
-		return 0, err
+		return Pending{}, err
 	}
 	// Файл отмечается ждущим до снятия замка: уборка смотрит на отметки только под замком и его не тронет.
 	c.botFiles.put(name, c.clock.Now().Add(botFileTTL))

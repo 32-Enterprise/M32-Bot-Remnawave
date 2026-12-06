@@ -139,6 +139,8 @@ type AdminStore interface {
 	AdminByTg(ctx context.Context, tgID int64) (Admin, error)
 	// AdminSession читает сессию админки по хэшу токена без транзакции записи. Нет такой: ErrNotFound.
 	AdminSession(ctx context.Context, tokenHash []byte) (Session, error)
+	// ConfirmsBy отдаёт заявки «Да» этого автора, созданные не раньше since, новые первыми.
+	ConfirmsBy(ctx context.Context, byTg int64, since time.Time) ([]Confirm, error)
 	// UserPayments отдаёт платежи абонента, новые первыми.
 	UserPayments(ctx context.Context, userID int64, limit int) ([]Payment, error)
 	// AuditLog отдаёт записи журнала, новые первыми.

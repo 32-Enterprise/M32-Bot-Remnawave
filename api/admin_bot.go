@@ -11,6 +11,5 @@ func (a *adminAPI) botToken(w http.ResponseWriter, r *http.Request, ad adminCtx)
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	id, err := a.d.Core.RequestBotToken(r.Context(), ad.Actor, in.Token)
-	return AdminSettingResult{Pending: err == nil, ConfirmID: id}, err
+	return pendingResult(a.d.Core.RequestBotToken(r.Context(), ad.Actor, in.Token))
 }

@@ -52,7 +52,7 @@ func TestStaffActor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.AnswerConfirm(ctx, id, owner, true); err != nil {
+	if err := e.c.AnswerConfirm(ctx, id.ID, owner, true); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.GrantDays(ctx, a, e.user.ID, 5); !errors.Is(err, core.ErrForbidden) {

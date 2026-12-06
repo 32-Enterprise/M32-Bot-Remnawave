@@ -66,6 +66,20 @@ func (s *Store) AuditLog(_ context.Context, f core.AuditFilter, limit int) ([]co
 	return out, nil
 }
 
+func (s *Store) ConfirmsBy(_ context.Context, byTg int64, since time.Time) ([]core.Confirm, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []core.Confirm
+	for _, cf := range s.st.confirms {
+		// Как в SQLite: время хранится секундами.
+		if cf.By == byTg && cf.CreatedAt.Unix() >= since.Unix() {
+			out = append(out, cf)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID > out[j].ID })
+	return out, nil
+}
+
 func (s *Store) UserPayments(_ context.Context, userID int64, limit int) ([]core.Payment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

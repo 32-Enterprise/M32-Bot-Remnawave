@@ -36,11 +36,12 @@ func validTariff(t *Tariff) error {
 }
 
 // TariffSave это итог сохранения тарифа. Pending: помощнику изменили цену или срок, это ждёт «Да» владельца
-// (ConfirmID), тариф пока прежний.
+// (заявка ConfirmID до ExpiresAt), тариф пока прежний.
 type TariffSave struct {
 	Tariff    Tariff
 	Pending   bool
 	ConfirmID int64
+	ExpiresAt time.Time
 }
 
 // SaveTariff создаёт тариф или меняет его, как SaveTariffAs, но изменение, которое ждёт «Да» владельца,
@@ -74,8 +75,11 @@ func (c *Core) SaveTariffAs(ctx context.Context, actor Actor, t Tariff) (TariffS
 			}
 			req.Base = tariffPrint(old)
 		}
-		id, err := c.requestAction(ctx, actor, "tariff_save", req)
-		return TariffSave{Tariff: t, Pending: err == nil, ConfirmID: id}, err
+		wait, err := c.requestAction(ctx, actor, "tariff_save", req)
+		if err != nil {
+			return TariffSave{Tariff: t}, err
+		}
+		return TariffSave{Tariff: t, Pending: true, ConfirmID: wait.ID, ExpiresAt: wait.ExpiresAt}, nil
 	}
 	changed, err := c.pricesChange(ctx, t)
 	if err != nil {

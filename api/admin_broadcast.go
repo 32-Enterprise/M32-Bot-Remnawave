@@ -102,8 +102,7 @@ func (a *adminAPI) broadcastStart(_ http.ResponseWriter, r *http.Request, ad adm
 	if err != nil {
 		return nil, err
 	}
-	cid, err := a.d.Core.StartBroadcast(r.Context(), ad.Actor, id)
-	return AdminSettingResult{Pending: true, ConfirmID: cid}, err
+	return pendingResult(a.d.Core.StartBroadcast(r.Context(), ad.Actor, id))
 }
 
 func (a *adminAPI) broadcastCancel(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {

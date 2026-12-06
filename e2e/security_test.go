@@ -45,7 +45,7 @@ func TestSecurityJourney(t *testing.T) {
 	if w.cfg.Secret("yookassa.secret_key") != "" {
 		t.Fatal("ключ кассы сменился без «Да»")
 	}
-	if err := w.c.AnswerConfirm(ctx, stolen, owner, false); err != nil {
+	if err := w.c.AnswerConfirm(ctx, stolen.ID, owner, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -54,7 +54,7 @@ func TestSecurityJourney(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := w.c.AnswerConfirm(ctx, genuine, owner, true); err != nil {
+	if err := w.c.AnswerConfirm(ctx, genuine.ID, owner, true); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.cfg.Secret("yookassa.secret_key"); got != "live_real_key" {

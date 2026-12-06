@@ -115,6 +115,19 @@ export interface AdminChatCode {
   code: string;
 }
 
+export interface AdminConfirm {
+  id: number;
+  kind: string;
+  status: string;
+  created_at: string;
+  expires_at: string;
+  answered_at: string | null;
+}
+
+export interface AdminConfirmList {
+  items: AdminConfirm[];
+}
+
 export interface AdminConsent {
   id: number;
   status: string;
@@ -267,6 +280,7 @@ export interface AdminMaintenance {
   text: string;
   pending?: boolean;
   confirm_id?: number;
+  expires_at?: string | null;
 }
 
 export interface AdminMe {
@@ -409,6 +423,7 @@ export interface AdminSettingList {
 export interface AdminSettingResult {
   pending: boolean;
   confirm_id: number;
+  expires_at: string | null;
 }
 
 export interface AdminSquad {
@@ -465,6 +480,7 @@ export interface AdminTariff {
   periods: AdminPeriod[];
   pending?: boolean;
   confirm_id?: number;
+  expires_at?: string | null;
 }
 
 export interface AdminTariffList {

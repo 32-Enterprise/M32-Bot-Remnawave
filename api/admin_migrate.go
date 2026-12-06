@@ -68,8 +68,7 @@ func (a *adminAPI) migrateApply(w http.ResponseWriter, r *http.Request, ad admin
 	if err != nil {
 		return nil, err
 	}
-	id, err := a.d.Core.RequestBotImport(r.Context(), ad.Actor, core.MigSource(r.URL.Query().Get("source")), body)
-	return AdminSettingResult{Pending: true, ConfirmID: id}, err
+	return pendingResult(a.d.Core.RequestBotImport(r.Context(), ad.Actor, core.MigSource(r.URL.Query().Get("source")), body))
 }
 
 // backupBody это тело запроса с файлом бэкапа. Длина нужна заранее: файл больше предела отклоняется до чтения,

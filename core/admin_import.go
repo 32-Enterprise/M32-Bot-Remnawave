@@ -11,9 +11,9 @@ const importPreviewEvery = time.Minute
 // RequestImport просит владельца подтвердить импорт абонентов из панели кнопкой «Да» в Telegram. Только владелец.
 // Сначала страница показывает отчёт пробного прогона (ImportPanel без записи), запись идёт после «Да»: та же
 // функция, что у команды `worker import panel`. Итог импорта пишется в журнал действий.
-func (c *Core) RequestImport(ctx context.Context, actor Actor) (int64, error) {
+func (c *Core) RequestImport(ctx context.Context, actor Actor) (Pending, error) {
 	if _, err := c.readAs(ctx, actor, PermOwner, "import.request"); err != nil {
-		return 0, err
+		return Pending{}, err
 	}
 	return c.requestAction(ctx, actor, "import", struct{}{})
 }

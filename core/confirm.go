@@ -14,7 +14,8 @@ const confirmTTL = 2 * time.Minute
 // Confirm это подтверждение кнопкой в Telegram: вход или опасное действие.
 type Confirm struct {
 	ID         int64
-	AdminTg    int64
+	AdminTg    int64 // кому пришло сообщение с кнопками
+	By         int64 // кто попросил: автор заявки на опасное действие; у входа 0
 	Kind       string
 	Payload    []byte
 	CreatedAt  time.Time
@@ -44,10 +45,18 @@ type Preview struct {
 // KindNotifyConfirm шлёт админу подтверждение с кнопками.
 const KindNotifyConfirm = "notify.confirm"
 
-// newConfirm создаёт подтверждение на 2 минуты и ставит в очередь сообщение админу.
+// Pending это заявка, которая ждёт «Да» владельца в Telegram: номер и срок, после которого «Да» уже не примут.
+type Pending struct {
+	ID        int64
+	ExpiresAt time.Time
+}
+
+func pendingOf(cf Confirm) Pending { return Pending{ID: cf.ID, ExpiresAt: cf.ExpiresAt} }
+
+// newConfirm создаёт подтверждение на 2 минуты и ставит в очередь сообщение админу. by это автор заявки.
 // preview не nil: перед кнопками админ получает сообщение так, как его увидят абоненты.
-func (c *Core) newConfirm(tx Tx, adminTg int64, kind string, payload []byte, vars map[string]string, preview *Preview, now time.Time) (Confirm, error) {
-	cf := Confirm{AdminTg: adminTg, Kind: kind, Payload: payload, CreatedAt: now, ExpiresAt: now.Add(confirmTTL)}
+func (c *Core) newConfirm(tx Tx, adminTg, by int64, kind string, payload []byte, vars map[string]string, preview *Preview, now time.Time) (Confirm, error) {
+	cf := Confirm{AdminTg: adminTg, By: by, Kind: kind, Payload: payload, CreatedAt: now, ExpiresAt: now.Add(confirmTTL)}
 	var err error
 	if cf.ID, err = tx.CreateConfirm(cf); err != nil {
 		return cf, err

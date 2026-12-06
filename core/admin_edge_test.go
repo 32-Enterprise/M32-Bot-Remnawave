@@ -101,7 +101,7 @@ func TestBotTokenWebhookFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.AnswerConfirm(ctx, id, owner, true); !errors.Is(err, core.ErrBadToken) {
+	if err := e.c.AnswerConfirm(ctx, id.ID, owner, true); !errors.Is(err, core.ErrBadToken) {
 		t.Fatalf("ждали ErrBadToken, получили %v", err)
 	}
 	if e.cfg.Secret("bot.token") != "" || e.tg.changed != "" {

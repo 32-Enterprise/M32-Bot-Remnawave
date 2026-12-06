@@ -52,24 +52,26 @@ func TestFaultApprove(t *testing.T) {
 		do   req
 	}{
 		{"помощник", true, func(f *permFix) (int64, error) {
-			return f.c.RequestAddHelper(ctxBg, core.AsActor(owner), 60, []core.Perm{core.PermUsers}, helpPw)
+			return idOf(f.c.RequestAddHelper(ctxBg, core.AsActor(owner), 60, []core.Perm{core.PermUsers}, helpPw))
 		}},
 		{"помощник: нет", false, func(f *permFix) (int64, error) {
-			return f.c.RequestAddHelper(ctxBg, core.AsActor(owner), 60, []core.Perm{core.PermUsers}, helpPw)
+			return idOf(f.c.RequestAddHelper(ctxBg, core.AsActor(owner), 60, []core.Perm{core.PermUsers}, helpPw))
 		}},
 		{"секрет", true, func(f *permFix) (int64, error) {
-			return f.c.RequestSecret(ctxBg, core.AsActor(owner), "yookassa.secret_key", "live_0123456789abcdef")
+			return idOf(f.c.RequestSecret(ctxBg, core.AsActor(owner), "yookassa.secret_key", "live_0123456789abcdef"))
 		}},
-		{"токен бота", true, func(f *permFix) (int64, error) { return f.c.RequestBotToken(ctxBg, core.AsActor(owner), "123:good") }},
+		{"токен бота", true, func(f *permFix) (int64, error) {
+			return idOf(f.c.RequestBotToken(ctxBg, core.AsActor(owner), "123:good"))
+		}},
 		{"реквизиты", true, settingReq("manual.details", "Карта 1111 2222")},
 		{"доступ по адресам", true, settingReq("admin.allow_ips", "203.0.113.5")},
 		{"техработы", true, func(f *permFix) (int64, error) {
 			res, err := f.c.SetMaintenance(ctxBg, core.AsActor(owner), true, "Обновляем серверы")
 			return res.ConfirmID, err
 		}},
-		{"рассылка", true, func(f *permFix) (int64, error) { return f.c.StartBroadcast(ctxBg, core.AsActor(owner), f.bc) }},
+		{"рассылка", true, func(f *permFix) (int64, error) { return idOf(f.c.StartBroadcast(ctxBg, core.AsActor(owner), f.bc)) }},
 		{"внешнее действие", true, func(f *permFix) (int64, error) {
-			return f.c.RequestAction(ctxBg, core.AsActor(owner), "export", map[string]string{"what": "users"})
+			return idOf(f.c.RequestAction(ctxBg, core.AsActor(owner), "export", map[string]string{"what": "users"}))
 		}},
 	}
 	var cases []sweepCase

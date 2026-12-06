@@ -26,6 +26,7 @@ func (a *adminAPI) routes() []adminRoute {
 	return []adminRoute{
 		{"GET /api/admin/me", "", a.me},
 		{"POST /api/admin/logout", "", a.logout},
+		{"GET /api/admin/confirms", "", a.confirmsList},
 
 		{"GET /api/admin/users", core.PermUsers, a.usersList},
 		{"GET /api/admin/users/{id}", core.PermUsers, a.userCard},

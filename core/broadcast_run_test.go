@@ -16,7 +16,7 @@ func (e *bcEnv) start(actor, id int64) (core.Broadcast, error) {
 	if err != nil {
 		return core.Broadcast{}, err
 	}
-	if err := e.c.AnswerConfirm(ctx, cid, owner, true); err != nil {
+	if err := e.c.AnswerConfirm(ctx, cid.ID, owner, true); err != nil {
 		return core.Broadcast{}, err
 	}
 	return e.c.BroadcastByID(ctx, core.AsActor(owner), id)

@@ -146,6 +146,9 @@ var permTable = map[string]permCase{
 	}},
 
 	// Сессии админки: свои видит и закрывает любой админ, чужую закрывает только владелец.
+	"PendingConfirms": {anyAdmin, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.PendingConfirms(ctx, a))
+	}},
 	"Sessions": {anyAdmin, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.Sessions(ctx, a))
 	}},

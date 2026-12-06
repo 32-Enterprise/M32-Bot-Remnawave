@@ -79,6 +79,13 @@ func (s faultStore) Campaigns(a0 context.Context) (_ []core.Campaign, err error)
 	return
 }
 
+func (s faultStore) ConfirmsBy(a0 context.Context, a1 int64, a2 time.Time) (_ []core.Confirm, err error) {
+	if err = s.f.hit("Store.ConfirmsBy"); err == nil {
+		return s.Inspect.ConfirmsBy(a0, a1, a2)
+	}
+	return
+}
+
 func (s faultStore) DeleteSupportBefore(a0 context.Context, a1 time.Time) (_ int, err error) {
 	if err = s.f.hit("Store.DeleteSupportBefore"); err == nil {
 		return s.Inspect.DeleteSupportBefore(a0, a1)

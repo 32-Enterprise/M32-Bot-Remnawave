@@ -51,7 +51,7 @@ func TestHelperRemovedLosesSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.AnswerConfirm(ctx, id, adminOwner, true); err != nil {
+	if err := e.c.AnswerConfirm(ctx, id.ID, adminOwner, true); err != nil {
 		t.Fatal(err)
 	}
 	if rec := e.get(cookie, "/api/admin/me"); rec.Code != 401 {

@@ -171,7 +171,7 @@ func TestBroadcastStartNeedsYes(t *testing.T) {
 	helperWith(t, e.env, 50, core.PermBroadcast)
 	b := e.draft(t, core.SegAll)
 	cid, err := e.c.StartBroadcast(ctx, core.AsActor(50), b.ID)
-	if err != nil || cid == 0 {
+	if err != nil || cid.ID == 0 {
 		t.Fatalf("помощник просит запуск: %v", err)
 	}
 	if st, _ := e.c.BroadcastByID(ctx, core.AsActor(owner), b.ID); st.Status != core.BcDraft {
@@ -183,7 +183,7 @@ func TestBroadcastStartNeedsYes(t *testing.T) {
 			t.Fatalf("без «Да» ушло %d сообщений", n)
 		}
 	}
-	if err := e.c.AnswerConfirm(ctx, cid, owner, false); err != nil {
+	if err := e.c.AnswerConfirm(ctx, cid.ID, owner, false); err != nil {
 		t.Fatal(err)
 	}
 	if st, _ := e.c.BroadcastByID(ctx, core.AsActor(owner), b.ID); st.Status != core.BcDraft {
@@ -197,7 +197,7 @@ func TestBroadcastStartNeedsYes(t *testing.T) {
 	if st, _ := e.c.BroadcastByID(ctx, core.AsActor(owner), b.ID); st.Status != core.BcDraft {
 		t.Fatalf("владелец без «Да»: %+v", st)
 	}
-	if err := e.c.AnswerConfirm(ctx, cid, owner, true); err != nil {
+	if err := e.c.AnswerConfirm(ctx, cid.ID, owner, true); err != nil {
 		t.Fatal(err)
 	}
 	e.clock.Add(time.Second)

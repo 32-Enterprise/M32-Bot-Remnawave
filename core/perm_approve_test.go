@@ -27,13 +27,13 @@ func TestApprovedActionRechecksRight(t *testing.T) {
 			return err == nil && tr.Periods[0].Price == 200
 		}},
 		{"запуск рассылки", core.PermBroadcast, func(ctx context.Context, f *permFix, a core.Actor) (int64, error) {
-			return f.c.StartBroadcast(ctx, a, f.bc)
+			return idOf(f.c.StartBroadcast(ctx, a, f.bc))
 		}, func(ctx context.Context, f *permFix) bool {
 			b, err := f.c.BroadcastByID(ctx, core.AsActor(owner), f.bc)
 			return err == nil && b.Status != core.BcDraft
 		}},
 		{"внешнее действие", core.PermStats, func(ctx context.Context, f *permFix, a core.Actor) (int64, error) {
-			return f.c.RequestAction(ctx, a, "export", map[string]string{"what": "users"})
+			return idOf(f.c.RequestAction(ctx, a, "export", map[string]string{"what": "users"}))
 		}, func(_ context.Context, f *permFix) bool { return f.exported > 0 }},
 	}
 	const tg = 50
@@ -70,17 +70,20 @@ func TestApprovedActionRechecksRight(t *testing.T) {
 }
 
 // ownerYes подтверждает владельцем заявку, которую вернул вызов: f.ownerYes(t)(f.c.RequestAddHelper(...)).
-func (f *permFix) ownerYes(t *testing.T) func(int64, error) {
-	return func(id int64, err error) {
+func (f *permFix) ownerYes(t *testing.T) func(core.Pending, error) {
+	return func(p core.Pending, err error) {
 		t.Helper()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := f.c.AnswerConfirm(context.Background(), id, owner, true); err != nil {
+		if err := f.c.AnswerConfirm(context.Background(), p.ID, owner, true); err != nil {
 			t.Fatal(err)
 		}
 	}
 }
+
+// idOf отдаёт номер заявки из ответа функции, которая её создала.
+func idOf(p core.Pending, err error) (int64, error) { return p.ID, err }
 
 // Повторное добавление помощника с другими правами меняет права, а дата добавления остаётся прежней, как в SQLite.
 func TestHelperReaddedKeepsCreatedAt(t *testing.T) {

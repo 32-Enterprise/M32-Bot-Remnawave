@@ -82,10 +82,20 @@ func ProtectedText(key string) bool {
 	return strings.HasPrefix(key, "confirm.") || strings.HasPrefix(key, "admin.")
 }
 
-// TextResult это итог правки текста. Pending: правка ждёт «Да» владельца (ConfirmID), до него действует прежний текст.
+// TextResult это итог правки текста. Pending: правка ждёт «Да» владельца (заявка ConfirmID до ExpiresAt),
+// до него действует прежний текст.
 type TextResult struct {
 	Pending   bool
 	ConfirmID int64
+	ExpiresAt time.Time
+}
+
+// textWaits это итог заявки на правку: ждёт «Да», если заявка создана.
+func textWaits(p Pending, err error) (TextResult, error) {
+	if err != nil {
+		return TextResult{}, err
+	}
+	return TextResult{Pending: true, ConfirmID: p.ID, ExpiresAt: p.ExpiresAt}, nil
 }
 
 type textPayload struct {
@@ -118,8 +128,7 @@ func (c *Core) ChangeText(ctx context.Context, actor Actor, key, lang, value str
 	if err := c.checkText(key, lang, value); err != nil {
 		return TextResult{}, err
 	}
-	id, err := c.requestAction(ctx, actor, "text_set", textPayload{Key: key, Lang: lang, Value: value})
-	return TextResult{Pending: err == nil, ConfirmID: id}, err
+	return textWaits(c.requestAction(ctx, actor, "text_set", textPayload{Key: key, Lang: lang, Value: value}))
 }
 
 // checkText проверяет правку, ничего не записывая: длина, разметка, ключ и подстановки.

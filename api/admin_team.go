@@ -72,8 +72,7 @@ func (a *adminAPI) teamAdd(w http.ResponseWriter, r *http.Request, ad adminCtx) 
 	for _, p := range in.Perms {
 		perms = append(perms, core.Perm(p))
 	}
-	id, err := a.d.Core.RequestAddHelper(r.Context(), ad.Actor, in.TgID, perms, in.Password)
-	return AdminSettingResult{Pending: true, ConfirmID: id}, err
+	return pendingResult(a.d.Core.RequestAddHelper(r.Context(), ad.Actor, in.TgID, perms, in.Password))
 }
 
 func (a *adminAPI) teamRemove(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
@@ -83,8 +82,7 @@ func (a *adminAPI) teamRemove(w http.ResponseWriter, r *http.Request, ad adminCt
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	id, err := a.d.Core.RequestRemoveHelper(r.Context(), ad.Actor, in.TgID)
-	return AdminSettingResult{Pending: true, ConfirmID: id}, err
+	return pendingResult(a.d.Core.RequestRemoveHelper(r.Context(), ad.Actor, in.TgID))
 }
 
 func (a *adminAPI) sessionsList(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {

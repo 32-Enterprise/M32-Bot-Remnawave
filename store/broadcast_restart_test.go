@@ -43,7 +43,7 @@ func TestBroadcastSurvivesRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.AnswerConfirm(ctx, cid, 1, true); err != nil {
+	if err := c.AnswerConfirm(ctx, cid.ID, 1, true); err != nil {
 		t.Fatal(err)
 	}
 	if b, err = c.BroadcastByID(ctx, c.ConsoleActor(), b.ID); err != nil || b.Total != 1000 {
