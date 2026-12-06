@@ -11,10 +11,16 @@ const KeyGifts = "internal.gift_key"
 // ссылка отписки из старого письма и код входа из только что отправленного письма работают.
 const KeyMail = "internal.mail_key"
 
+// KeyAdminGate это секрет ворот админки: без куки, выведенной из него, адрес админки отвечает 404. Служебный:
+// ядро создаёт его при первом запуске и меняет само (смена в админке и `worker admin gate rotate`), `worker rotate`
+// перешифровывает его вместе с остальными секретами.
+const KeyAdminGate = "internal.admin_gate"
+
 // internal это служебные секреты программы. Их нет в Registry, поэтому админка их не видит и не меняет.
 var internal = []Def{
 	{Key: KeyGifts, Kind: KindString, Group: "internal", Secret: true, Desc: "Ключ кодов подарков"},
 	{Key: KeyMail, Kind: KindString, Group: "internal", Secret: true, Desc: "Ключ кодов из писем и ссылок отписки"},
+	{Key: KeyAdminGate, Kind: KindString, Group: "internal", Secret: true, Desc: "Секрет ворот админки"},
 }
 
 func isInternal(key string) bool {

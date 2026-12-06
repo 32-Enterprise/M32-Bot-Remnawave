@@ -47,6 +47,8 @@ var permExempt = map[string]string{
 	"Logout": whyLogin, "LoginStart": whyLogin, "LoginPoll": whyLogin, "LoginFinish": whyLogin,
 	"SessionAdmin": whyLogin, "WebLoginStart": whyLogin, "WebLoginOpen": whyLogin, "WebLoginPoll": whyLogin,
 	"LinkTgOpen": whyLogin,
+	// Ворота админки: кука или секрет из ссылки и есть проверка, прав у посетителя ещё нет.
+	"AdminGateEnter": whyLogin, "AdminGatePass": whyLogin,
 
 	"AnswerConfirm": whyButton, "AnswerLogin": whyButton, "AnswerLoginCode": whyButton,
 	"WebLoginAnswer": whyButton, "LinkTgConfirm": whyButton, "LinkTgCancel": whyButton,
@@ -63,6 +65,7 @@ var permExempt = map[string]string{
 	"AdminAdjust": whyTestOnly, "GrantDays": whyTestOnly, "ConfirmManual": whyTestOnly,
 
 	"AllowAllAdminIPs": whyStart, "SetOwnerPassword": whyStart, "OnApproved": whyStart,
+	"EnsureAdminGate": whyStart, "AdminGateOff": whyStart,
 	"SetChatTopics": "служебная: бот записывает темы, которые сам создал в уже привязанной группе",
 
 	"AdminChat": whyRead, "AppIcon": whyRead, "EmailOn": whyRead, "FreeTrialOn": whyRead, "Gateways": whyRead,

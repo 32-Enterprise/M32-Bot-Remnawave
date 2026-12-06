@@ -15,6 +15,9 @@
   "next": 0,
   "actions": [
     "admin.allow_all",
+    "admin.gate.create",
+    "admin.gate.off",
+    "admin.gate.rotate",
     "app.icon_reset",
     "app.icon_set",
     "approve:add_admin",

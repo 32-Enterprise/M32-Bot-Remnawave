@@ -202,6 +202,12 @@ var permTable = map[string]permCase{
 	"MaintenanceState": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.MaintenanceState(ctx, a))
 	}},
+	"AdminGateLink": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.AdminGateLink(ctx, a))
+	}},
+	"RotateAdminGate": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.RotateAdminGate(ctx, a))
+	}},
 	"SetMaintenance": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.SetMaintenance(ctx, a, true, "Обновляем серверы"))
 	}},
