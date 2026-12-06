@@ -1,6 +1,30 @@
-/* Цвета и размеры страницы. Светлая тема по умолчанию. Тёмная включается тремя способами:
-   data-theme="dark" (его ставит Telegram или настройка системы через theme.ts), а до загрузки скрипта
-   prefers-color-scheme. В Telegram поверх этого ложатся цвета его темы (--bg, --text и другие). */
+/* Общая система стилей кабинета, Mini App и админки: 12 токенов палитры, шрифт и размеры.
+   Цвета приходят с сервера: он вшивает палитру бренда в index.html стилем после этого файла (web/theme.go),
+   там же правило prefers-color-scheme до загрузки скрипта. Здесь только запасные значения набора forest,
+   на случай если вставки нет. Тёмную сторону включает data-theme="dark": его ставят theme.ts по настройке системы
+   и telegram.ts по теме Telegram. Цвета Telegram в страницу не переносятся. */
+
+/* Onest, переменный (вес 100-900), лицензия OFL (fonts/OFL.txt). Кириллица и латиница отдельными файлами:
+   браузер качает только тот, чьи знаки есть на странице. */
+@font-face {
+  font-family: 'Onest';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('./fonts/onest-cyrillic-wght-normal.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+  font-family: 'Onest';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('./fonts/onest-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   color-scheme: light;
   --bg: #f3f0ea;
@@ -14,11 +38,11 @@
   --link: #1f6f5c;
   --danger: #b3382c;
   --ok: #2b7a4b;
-  --warn: #a8691a;
-  --radius: 16px;
-  --radius-sm: 10px;
+  --warn: #8f5c12;
+  --radius: 12px;
+  --radius-sm: 8px;
   --gap: 16px;
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font: 'Onest', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 
@@ -36,22 +60,4 @@
   --danger: #ff8a7a;
   --ok: #6fd391;
   --warn: #e0a85a;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    color-scheme: dark;
-    --bg: #121413;
-    --surface: #1b1e1c;
-    --surface-2: #262a27;
-    --text: #ece9e1;
-    --hint: #959a91;
-    --line: #2c312d;
-    --accent: #5fd1a7;
-    --accent-text: #0b1f17;
-    --link: #5fd1a7;
-    --danger: #ff8a7a;
-    --ok: #6fd391;
-    --warn: #e0a85a;
-  }
 }

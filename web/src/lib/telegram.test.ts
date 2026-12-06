@@ -19,6 +19,7 @@ function fakeApp(over: Partial<TgWebApp> = {}): TgWebApp & { fire(name: string):
   const app = {
     initData: 'query_id=x&hash=y',
     colorScheme: 'dark',
+    // Telegram присылает свои цвета, страница их не берёт.
     themeParams: { bg_color: '#111111', text_color: '#eeeeee', button_color: '#22aa66', secondary_bg_color: '#222222' },
     visible: false,
     clicks,
@@ -101,25 +102,36 @@ describe('loadTelegram', () => {
 })
 
 describe('тема', () => {
-  it('берёт цвета Telegram и схему', () => {
+  it('берёт сторону палитры по теме Telegram, цвета Telegram не переносит', () => {
     const root = document.createElement('html')
     applyTheme(fakeApp(), root)
     expect(root.dataset.theme).toBe('dark')
-    expect(root.style.getPropertyValue('--bg')).toBe('#111111')
-    expect(root.style.getPropertyValue('--accent')).toBe('#22aa66')
-    expect(root.style.getPropertyValue('--surface')).toBe('#222222')
-    expect(root.style.getPropertyValue('--link')).toBe('') // Telegram не прислал: остаётся своё
+    for (const v of ['--bg', '--text', '--accent', '--accent-text', '--surface', '--link', '--hint']) {
+      expect(root.style.getPropertyValue(v), v).toBe('')
+    }
+  })
+
+  it('светлая тема Telegram: светлая сторона', () => {
+    const root = document.createElement('html')
+    applyTheme(fakeApp({ colorScheme: 'light' }), root)
+    expect(root.dataset.theme).toBe('light')
+  })
+
+  it('неизвестная схема: светлая сторона', () => {
+    const root = document.createElement('html')
+    applyTheme(fakeApp({ colorScheme: undefined as unknown as 'light' }), root)
+    expect(root.dataset.theme).toBe('light')
   })
 
   it('меняется вместе с темой Telegram, отписка работает', () => {
     const root = document.createElement('html')
     const app = fakeApp()
     const stop = watchTheme(app, root)
-    app.themeParams = { bg_color: '#ffffff' }
+    expect(root.dataset.theme).toBe('dark')
     app.colorScheme = 'light'
     app.fire('themeChanged')
     expect(root.dataset.theme).toBe('light')
-    expect(root.style.getPropertyValue('--bg')).toBe('#ffffff')
+    expect(root.style.getPropertyValue('--bg')).toBe('')
     stop()
     app.colorScheme = 'dark'
     app.fire('themeChanged')

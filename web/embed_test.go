@@ -120,3 +120,20 @@ func TestNotFoundAndMethods(t *testing.T) {
 		t.Errorf("POST: %d", rec.Code)
 	}
 }
+
+// Шрифт из сборки уходит как font/woff2 и кэшируется на год: с X-Content-Type-Options: nosniff браузер не возьмёт
+// шрифт с чужим типом.
+func TestFontServed(t *testing.T) {
+	fs := built()
+	fs["assets/onest-latin-wght-normal-Dun_Rd-l.woff2"] = &fstest.MapFile{Data: []byte("wOF2\x00\x01\x00\x00rest")}
+	rec := get(newHandler(fs, nil), "GET", "/assets/onest-latin-wght-normal-Dun_Rd-l.woff2")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("статус %d", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "font/woff2" {
+		t.Errorf("тип %q", ct)
+	}
+	if cc := rec.Header().Get("Cache-Control"); cc != "public, max-age=31536000, immutable" {
+		t.Errorf("кэш %q", cc)
+	}
+}

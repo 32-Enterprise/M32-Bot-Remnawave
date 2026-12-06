@@ -9,7 +9,6 @@ export type InvoiceStatus = 'paid' | 'cancelled' | 'failed' | 'pending'
 export interface TgWebApp {
   initData: string
   colorScheme: 'light' | 'dark'
-  themeParams: Record<string, string>
   ready(): void
   expand(): void
   openInvoice(url: string, cb: (status: InvoiceStatus) => void): void
@@ -62,23 +61,12 @@ function addScript(doc: Document, src: string): Promise<void> {
   })
 }
 
-/** Цвета темы Telegram в CSS-переменные страницы. Что Telegram не прислал, остаётся из стилей страницы. */
-const THEME_VARS: Record<string, string> = {
-  bg_color: '--bg',
-  text_color: '--text',
-  hint_color: '--hint',
-  link_color: '--link',
-  button_color: '--accent',
-  button_text_color: '--accent-text',
-  secondary_bg_color: '--surface',
-}
-
+/**
+ * Тема Telegram выбирает сторону палитры бренда: светлую или тёмную. Сами цвета Telegram в страницу не переносятся,
+ * все цвета берутся из палитры (theme.css и стиль, который вшивает сервер).
+ */
 export function applyTheme(app: TgWebApp, root: HTMLElement): void {
-  root.dataset.theme = app.colorScheme
-  for (const [key, cssVar] of Object.entries(THEME_VARS)) {
-    const v = app.themeParams[key]
-    if (v) root.style.setProperty(cssVar, v)
-  }
+  root.dataset.theme = app.colorScheme === 'dark' ? 'dark' : 'light'
 }
 
 /** Тема Telegram меняется на лету: подписка на смену, отписка возвращается. */
