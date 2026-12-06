@@ -49,6 +49,26 @@ describe('Home', () => {
     expect(buttons(root)).not.toContain('Попробовать бесплатно')
   })
 
+  it('выключенные разделы: нет их плиток, баланса и поддержки', async () => {
+    const me = { ...golden<MeResponse>('me_with_sub'), features: ['app', 'trial'] }
+    const { root } = await show(me)
+    const b = buttons(root)
+    for (const key of ['app.tile_devices', 'app.tile_ref', 'app.tile_gift', 'app.tile_promo', 'app.tile_history', 'Поддержка']) {
+      expect(b).not.toContain(key)
+    }
+    expect(b).toContain('app.tile_sub')
+    expect(root.querySelector('.chip')).toBeNull()
+  })
+
+  it('всё включено: плитки разделов и баланс на месте', async () => {
+    const { root } = await show(golden<MeResponse>('me_with_sub'))
+    const b = buttons(root)
+    for (const key of ['app.tile_devices', 'app.tile_ref', 'app.tile_gift', 'app.tile_promo', 'app.tile_history']) {
+      expect(b).toContain(key)
+    }
+    expect(root.querySelector('.chip')).not.toBeNull()
+  })
+
   it('«Подключить» ведёт на подключение', async () => {
     const { root, router } = await show(golden<MeResponse>('me_with_sub'))
     ;[...root.querySelectorAll('button')].find((b) => b.textContent === 'Подключить')?.click()

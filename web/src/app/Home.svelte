@@ -12,6 +12,9 @@
   const me = app.me
   const { ep, router } = app
 
+  // on говорит, включён ли раздел: выключенные владелец убрал, их плиток и кнопок нет.
+  const on = (m: { features: string[] }, f: string) => f === '' || m.features.includes(f)
+
   let busy = $state(false)
   let failure = $state('')
 
@@ -29,14 +32,15 @@
     }
   }
 
+  // Плитка: адрес, текст, значок и раздел, без которого её не видно (пусто: видна всегда).
   const tiles = [
-    ['/sub', 'app.tile_sub', 'M12 3l8 4v5c0 4.5-3.2 8.3-8 9-4.8-.7-8-4.5-8-9V7z'],
-    ['/devices', 'app.tile_devices', 'M7 3h10a1 1 0 011 1v16a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1zm5 15h.01'],
-    ['/ref', 'app.tile_ref', 'M16 11a3 3 0 100-6 3 3 0 000 6zM8 12a3 3 0 100-6 3 3 0 000 6zm0 2c-3 0-5 1.5-5 3.5V19h10v-1.5C13 15.5 11 14 8 14zm8 0c-.6 0-1.2.1-1.7.2 1.1.9 1.7 2 1.7 3.3V19h5v-1.5c0-2-2-3.5-5-3.5z'],
-    ['/gift', 'app.tile_gift', 'M20 12v8H4v-8M2 7h20v5H2zM12 7v13M12 7H8a2.5 2.5 0 010-5c2 0 4 2.5 4 5zm0 0h4a2.5 2.5 0 000-5c-2 0-4 2.5-4 5z'],
-    ['/promo', 'app.tile_promo', 'M4 8a2 2 0 012-2h12a2 2 0 012 2v2a2 2 0 000 4v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2a2 2 0 000-4zm8-2v12'],
-    ['/link', 'app.tile_link', 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1'],
-    ['/history', 'app.tile_history', 'M12 7v5l3 2M4 12a8 8 0 108-8 8 8 0 00-6 2.7M4 4v4h4'],
+    ['/sub', 'app.tile_sub', 'M12 3l8 4v5c0 4.5-3.2 8.3-8 9-4.8-.7-8-4.5-8-9V7z', ''],
+    ['/devices', 'app.tile_devices', 'M7 3h10a1 1 0 011 1v16a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1zm5 15h.01', 'devices'],
+    ['/ref', 'app.tile_ref', 'M16 11a3 3 0 100-6 3 3 0 000 6zM8 12a3 3 0 100-6 3 3 0 000 6zm0 2c-3 0-5 1.5-5 3.5V19h10v-1.5C13 15.5 11 14 8 14zm8 0c-.6 0-1.2.1-1.7.2 1.1.9 1.7 2 1.7 3.3V19h5v-1.5c0-2-2-3.5-5-3.5z', 'referrals'],
+    ['/gift', 'app.tile_gift', 'M20 12v8H4v-8M2 7h20v5H2zM12 7v13M12 7H8a2.5 2.5 0 010-5c2 0 4 2.5 4 5zm0 0h4a2.5 2.5 0 000-5c-2 0-4 2.5-4 5z', 'gifts'],
+    ['/promo', 'app.tile_promo', 'M4 8a2 2 0 012-2h12a2 2 0 012 2v2a2 2 0 000 4v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2a2 2 0 000-4zm8-2v12', 'promo'],
+    ['/link', 'app.tile_link', 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1', ''],
+    ['/history', 'app.tile_history', 'M12 7v5l3 2M4 12a8 8 0 108-8 8 8 0 00-6 2.7M4 4v4h4', 'balance'],
   ] as const
 </script>
 
@@ -45,10 +49,12 @@
     <main class="home">
       <div class="top">
         <span class="brand" aria-hidden="true"></span>
-        <button class="chip" type="button" onclick={() => router.go('/topup')}>
-          <span class="hint">{$t('app.home_balance')}</span>
-          <b class="num">{money($t, m.balance, m.lang)}</b>
-        </button>
+        {#if on(m, 'balance')}
+          <button class="chip" type="button" onclick={() => router.go('/topup')}>
+            <span class="hint">{$t('app.home_balance')}</span>
+            <b class="num">{money($t, m.balance, m.lang)}</b>
+          </button>
+        {/if}
       </div>
 
       <section class="hero card" class:expired={m.sub?.state === 'expired'}>
@@ -85,13 +91,13 @@
       </section>
 
       <nav class="tiles" aria-label="menu">
-        {#each tiles as [to, key, icon] (to)}
+        {#each tiles.filter(([, , , f]) => on(m, f)) as [to, key, icon] (to)}
           <button class="tile" type="button" onclick={() => router.go(to)}>
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={icon} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
             <span>{$t(key)}</span>
           </button>
         {/each}
-        {#if m.bot_link}
+        {#if m.bot_link && on(m, 'support')}
           <button class="tile" type="button" onclick={() => openChat(app.tg, app.win, m.bot_link)}>
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
             <span>{$t('app.tile_support')}</span>
