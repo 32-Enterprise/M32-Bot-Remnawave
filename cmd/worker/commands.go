@@ -40,12 +40,18 @@ func command(env Env, args []string, in io.Reader, out io.Writer) error {
 		return ownerPassword(env, in, out)
 	case "admin allow-all":
 		return adminAllowAll(env, out)
+	case "admin link":
+		return adminLink(env, out)
+	case "admin gate rotate":
+		return adminGateRotate(env, out)
+	case "admin gate off":
+		return adminGateOff(env, out)
 	case "import panel":
 		return importPanel(env, false, out)
 	case "import panel --apply":
 		return importPanel(env, true, out)
 	}
-	return errors.New("неизвестная команда, есть: rotate, admin password, admin allow-all, import panel [--apply], import bot <bedolaga|remnashop> <файл> [--apply], backup [--check файл], restore файл, update [--version v1.2.3]")
+	return errors.New("неизвестная команда, есть: rotate, admin password, admin allow-all, admin link, admin gate rotate, admin gate off, import panel [--apply], import bot <bedolaga|remnashop> <файл> [--apply], backup [--check файл], restore файл, update [--version v1.2.3]")
 }
 
 // ownerPassword задаёт пароль владельца. Пароль просится дважды; в терминале ввод не виден.

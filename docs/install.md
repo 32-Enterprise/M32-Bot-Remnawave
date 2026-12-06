@@ -137,6 +137,7 @@ curl -fsSL https://raw.githubusercontent.com/32-Enterprise/Worker/main/install/i
 
 ```sh
 sudo -u worker worker admin password     # задать пароль владельца
+sudo -u worker worker admin link         # ссылка на админку
 sudo -u worker worker backup             # бэкап прямо сейчас, бота останавливать не нужно
 sudo -u worker worker backup --check /var/lib/worker/backups/worker-20261101-030000.db.enc
 sudo worker update                       # обновить из подписанного релиза, с бэкапом и откатом
@@ -145,6 +146,17 @@ journalctl -u worker -f                  # журнал
 ```
 
 Переезд из бэкапа Bedolaga или remnashop (`worker import bot`) описан отдельно: [переезд из другого бота](migrate.md).
+
+## Вход в админку
+
+Админка закрыта воротами: без секретной ссылки `/admin` отвечает 404, как несуществующий адрес. Ссылку вида
+`https://ваш-домен/admin/g/<секрет>` пришлёт бот на команду `/admin` (только владельцу, в личке) или напечатает
+`sudo -u worker worker admin link`. Откройте её в браузере, где работаете с админкой: она пускает этот браузер на 30 дней,
+дальше вход паролем и кодом в Telegram.
+
+Ссылка утекла: `sudo -u worker worker admin gate rotate`, старая ссылка и пропуска браузеров
+перестают действовать. Нет ни бота, ни ссылки: `sudo -u worker worker admin gate off` открывает админку без ссылки,
+`rotate` включает ворота снова. Обе команды работают без сети и при лежащем боте.
 
 ## Обновление
 
