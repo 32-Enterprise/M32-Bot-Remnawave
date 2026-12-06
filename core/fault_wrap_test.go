@@ -177,6 +177,20 @@ func (s faultStore) RefStats(a0 context.Context, a1 int64) (_ core.RefStats, err
 	return
 }
 
+func (s faultStore) ScreenPhoto(a0 context.Context, a1 string) (_ core.ScreenPhoto, err error) {
+	if err = s.f.hit("Store.ScreenPhoto"); err == nil {
+		return s.Inspect.ScreenPhoto(a0, a1)
+	}
+	return
+}
+
+func (s faultStore) ScreenPhotos(a0 context.Context) (_ []core.ScreenPhoto, err error) {
+	if err = s.f.hit("Store.ScreenPhotos"); err == nil {
+		return s.Inspect.ScreenPhotos(a0)
+	}
+	return
+}
+
 func (s faultStore) SegmentCount(a0 context.Context, a1 string, a2 time.Time) (_ int, err error) {
 	if err = s.f.hit("Store.SegmentCount"); err == nil {
 		return s.Inspect.SegmentCount(a0, a1, a2)
@@ -590,6 +604,13 @@ func (s faultTx) DeletePendingBuy(a0 int64) (err error) {
 	return
 }
 
+func (s faultTx) DeleteScreenPhoto(a0 string) (err error) {
+	if err = s.f.hit("Tx.DeleteScreenPhoto"); err == nil {
+		return s.Tx.DeleteScreenPhoto(a0)
+	}
+	return
+}
+
 func (s faultTx) DeleteSetting(a0 string) (err error) {
 	if err = s.f.hit("Tx.DeleteSetting"); err == nil {
 		return s.Tx.DeleteSetting(a0)
@@ -926,6 +947,13 @@ func (s faultTx) SavePromo(a0 core.Promo) (_ int64, err error) {
 	return
 }
 
+func (s faultTx) SaveScreenPhoto(a0 core.ScreenPhoto) (err error) {
+	if err = s.f.hit("Tx.SaveScreenPhoto"); err == nil {
+		return s.Tx.SaveScreenPhoto(a0)
+	}
+	return
+}
+
 func (s faultTx) SaveSetting(a0 string, a1 string, a2 time.Time) (err error) {
 	if err = s.f.hit("Tx.SaveSetting"); err == nil {
 		return s.Tx.SaveSetting(a0, a1, a2)
@@ -1069,6 +1097,13 @@ func (s faultTx) SetReferrer(a0 int64, a1 int64) (err error) {
 func (s faultTx) SetScreenMsg(a0 int64, a1 int64) (err error) {
 	if err = s.f.hit("Tx.SetScreenMsg"); err == nil {
 		return s.Tx.SetScreenMsg(a0, a1)
+	}
+	return
+}
+
+func (s faultTx) SetScreenPhotoFileID(a0 string, a1 string, a2 string) (err error) {
+	if err = s.f.hit("Tx.SetScreenPhotoFileID"); err == nil {
+		return s.Tx.SetScreenPhotoFileID(a0, a1, a2)
 	}
 	return
 }

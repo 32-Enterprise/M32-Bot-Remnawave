@@ -86,6 +86,7 @@ type state struct {
 	grow      growState
 	devNames  devNames        // свои имена устройств
 	icon      *appIcon        // своя иконка кабинета
+	photos    photos          // фото экранов бота
 	rec       recState        // автоплатёж
 	refUsed   map[int64]int64 // настоящие деньги абонента, уже ушедшие в счёт процента рефералки
 }
@@ -120,6 +121,7 @@ func (s *state) clone() *state {
 		grow:      s.grow.clone(),
 		devNames:  cloneDevNames(s.devNames),
 		icon:      s.icon,
+		photos:    maps.Clone(s.photos),
 		rec:       s.rec.clone(),
 		refUsed:   maps.Clone(s.refUsed),
 		nextID:    s.nextID,

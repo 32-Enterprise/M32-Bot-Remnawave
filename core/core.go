@@ -26,6 +26,7 @@ type Store interface {
 	AdminStore
 	GrowthStore
 	RetentionStore
+	ScreenPhotoStore
 	// EmailCode читает код из письма с читающего соединения: письмо собирается вне транзакции.
 	EmailCode(ctx context.Context, id int64) (EmailCode, error)
 	RecurringStore
@@ -69,6 +70,7 @@ type Tx interface {
 	CabinetTx
 	GrowthTx
 	RetentionTx
+	ScreenPhotoTx
 	EmailTx
 	LinkTx
 	RecurringTx
@@ -215,6 +217,8 @@ type Deps struct {
 	Mailer   Mailer
 	Gateways []Gateway
 	Telegram TelegramAPI
+	// Photos загружает фото экранов в Telegram. nil: фото экранов не задаются.
+	Photos PhotoUploader
 	// Sender шлёт сообщения рассылки. Может быть nil: рассылки не отправляются.
 	Sender BroadcastSender
 	// Texts это редактор текстов бота. Может быть nil: правка текстов недоступна.
@@ -258,6 +262,9 @@ type Core struct {
 	mailer   Mailer
 	gateways []Gateway
 	telegram TelegramAPI
+	photos   PhotoUploader
+	// photoMu не даёт сотне абонентов разом загружать одно фото заново после смены токена бота.
+	photoMu  sync.Mutex
 	sender   BroadcastSender
 	texts    TextEditor
 	importMu sync.Mutex
@@ -296,7 +303,7 @@ func New(d Deps) *Core {
 	}
 	c := &Core{
 		mailer: d.Mailer, store: d.Store, clock: d.Clock, cfg: d.Config, panel: d.Panel,
-		notifier: d.Notifier, gateways: d.Gateways, telegram: d.Telegram, channels: d.Channels, owner: d.OwnerID, log: d.Log,
+		notifier: d.Notifier, gateways: d.Gateways, telegram: d.Telegram, photos: d.Photos, channels: d.Channels, owner: d.OwnerID, log: d.Log,
 		kick: make(chan struct{}, 1), actions: map[string]action{}, filter: d.Secrets, methods: d.Methods,
 		sender: d.Sender, texts: d.Texts, starSubs: d.StarSubs, backups: d.BotBackups,
 	}

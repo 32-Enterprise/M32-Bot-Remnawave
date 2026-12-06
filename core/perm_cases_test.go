@@ -208,6 +208,15 @@ var permTable = map[string]permCase{
 	"ResetAppIcon": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return f.c.ResetAppIcon(ctx, a)
 	}},
+	"SetScreenPhoto": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return f.c.SetScreenPhoto(ctx, a, "menu", f.icon)
+	}},
+	"ResetScreenPhoto": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return f.c.ResetScreenPhoto(ctx, a, "menu")
+	}},
+	"ScreenPhotos": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.ScreenPhotos(ctx, a))
+	}},
 	"PreviewImport": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.PreviewImport(ctx, a))
 	}},
