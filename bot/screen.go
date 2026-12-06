@@ -58,6 +58,9 @@ func (s Screen) markup() *tg.InlineKeyboardMarkup {
 	for _, row := range s.Rows {
 		out := make([]tg.InlineKeyboardButton, 0, len(row))
 		for _, b := range row {
+			if b.Text == "" {
+				continue // спрятанная кнопка: раздел выключен или владелец скрыл
+			}
 			btn := tg.InlineKeyboardButton{Text: b.Text, CallbackData: b.Data, URL: b.URL, IconCustomEmojiID: b.Emoji, Style: b.Style}
 			if b.Copy != "" {
 				btn.CopyText = &tg.CopyTextButton{Text: b.Copy}
@@ -67,7 +70,12 @@ func (s Screen) markup() *tg.InlineKeyboardMarkup {
 			}
 			out = append(out, btn)
 		}
-		kb.InlineKeyboard = append(kb.InlineKeyboard, out)
+		if len(out) > 0 {
+			kb.InlineKeyboard = append(kb.InlineKeyboard, out)
+		}
+	}
+	if len(kb.InlineKeyboard) == 0 {
+		return nil
 	}
 	return kb
 }

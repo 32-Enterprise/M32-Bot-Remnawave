@@ -19,6 +19,9 @@ func (b *Bot) onTopup(ctx context.Context, r *req, d Data) error {
 	if amount, ok := d.Int(0); ok {
 		return b.showGateways(ctx, r, amount)
 	}
+	if err := b.core.Need(core.FeatureBalance); err != nil {
+		return err // без раздела баланса пополнение только на недостачу к покупке, с суммой на кнопке
+	}
 	s := Screen{Text: b.t(r, "topup.amount", nil)}
 	var presets []Button
 	for _, kop := range b.core.TopupPresets() {
@@ -30,6 +33,9 @@ func (b *Bot) onTopup(ctx context.Context, r *req, d Data) error {
 }
 
 func (b *Bot) onOwnAmount(ctx context.Context, r *req, _ Data) error {
+	if err := b.core.Need(core.FeatureBalance); err != nil {
+		return err
+	}
 	b.expect(r, waitAmount)
 	return b.show(ctx, r, Screen{Text: b.t(r, "topup.own", map[string]string{"max": money(maxTopupRub * 100)}),
 		Rows: [][]Button{b.up(r, "own_amount")}})

@@ -77,7 +77,10 @@ func (b *Bot) menu(ctx context.Context, r *req) (Screen, error) {
 	if err != nil {
 		return Screen{}, err
 	}
-	rows := append(b.statusRows(r, sub, hasSub), b.row(r, "row.balance", money(r.user.Balance)))
+	rows := b.statusRows(r, sub, hasSub)
+	if b.core.Feature(core.FeatureBalance) {
+		rows = append(rows, b.row(r, "row.balance", money(r.user.Balance)))
+	}
 	s := Screen{Blocks: []tg.RichBlock{
 		tg.NewHeading(b.tr(r, "menu.title", nil), 2),
 		table(rows),
@@ -88,16 +91,12 @@ func (b *Bot) menu(ctx context.Context, r *req) (Screen, error) {
 	}
 	s.Rows = append(s.Rows,
 		[]Button{b.btn(r, "btn.sub", "sub").as(styleMain), b.btn(r, "btn.connect", "con")},
-		[]Button{b.btn(r, "btn.buy", "buy").as(stylePay), b.btn(r, "btn.balance", "bal")},
-		[]Button{b.btn(r, "btn.ref", "ref"), b.btn(r, "btn.promo", "promo")},
-		[]Button{b.btn(r, "btn.support", "help")},
+		[]Button{b.btn(r, "btn.buy", "buy").as(stylePay), b.on(core.FeatureBalance, b.btn(r, "btn.balance", "bal"))},
+		[]Button{b.on(core.FeatureReferrals, b.btn(r, "btn.ref", "ref")), b.on(core.FeaturePromo, b.btn(r, "btn.promo", "promo"))},
+		[]Button{b.on(core.FeatureSupport, b.btn(r, "btn.support", "help")), b.on(core.FeatureGifts, b.btn(r, "btn.gift", "gf"))},
 	)
-	if b.cfg.Bool("gifts.enabled") {
-		last := len(s.Rows) - 1
-		s.Rows[last] = append(s.Rows[last], b.btn(r, "btn.gift", "gf"))
-	}
 	if len(b.tx.Langs()) > 1 {
-		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.lang", "lang")})
+		s.Rows = append(s.Rows, []Button{b.on(core.FeatureLang, b.btn(r, "btn.lang", "lang"))})
 	}
 	return s, nil
 }
@@ -153,6 +152,9 @@ func (b *Bot) showPaySupport(ctx context.Context, r *req) error {
 // showHelp это экран поддержки, его открывают кнопка «Поддержка» и /help. Есть группа поддержки: вопрос пишется
 // сюда сообщением. Нет: контакт из настроек с кнопкой, а без контакта, что поддержка не подключена.
 func (b *Bot) showHelp(ctx context.Context, r *req) error {
+	if err := b.core.Need(core.FeatureSupport); err != nil {
+		return err
+	}
 	on, err := b.supportChatOn(ctx)
 	if err != nil {
 		return err

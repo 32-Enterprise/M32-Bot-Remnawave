@@ -3,6 +3,7 @@ package bot
 import (
 	"context"
 
+	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/tg"
 )
 
@@ -27,7 +28,7 @@ func (b *Bot) Setup(ctx context.Context) error {
 			return err
 		}
 	}
-	if b.cfg.Bool("app.miniapp") && b.url != "" {
+	if b.cfg.Bool("app.miniapp") && b.core.Feature(core.FeatureApp) && b.url != "" {
 		r := &req{lang: b.lang("")}
 		return b.api.SetChatMenuButton(ctx, 0, b.t(r, "btn.app", nil), b.url+"/app/")
 	}

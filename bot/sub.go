@@ -84,7 +84,7 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 	if renewable(sub) || b.hasAutopay(ctx, r) {
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.autorenew", "auto")})
 	}
-	s.Rows = append(s.Rows, []Button{b.btn(r, "btn.devices", "dev"), b.btn(r, "btn.revoke", "rv")}, b.up(r, "sub"))
+	s.Rows = append(s.Rows, []Button{b.on(core.FeatureDevices, b.btn(r, "btn.devices", "dev")), b.btn(r, "btn.revoke", "rv")}, b.up(r, "sub"))
 	return b.show(ctx, r, s)
 }
 

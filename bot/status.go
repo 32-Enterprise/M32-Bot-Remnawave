@@ -49,6 +49,14 @@ func table(rows [][]tg.TableCell) tg.Table {
 	return t
 }
 
+// on отдаёт кнопку, если раздел включён, и пустую кнопку, если выключен: пустую клавиатура пропускает.
+func (b *Bot) on(feature string, bt Button) Button {
+	if !b.core.Feature(feature) {
+		return Button{}
+	}
+	return bt
+}
+
 // as задаёт кнопке цвет по смыслу.
 func (bt Button) as(style string) Button {
 	bt.Style = style

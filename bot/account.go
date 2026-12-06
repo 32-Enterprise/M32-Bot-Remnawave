@@ -70,6 +70,9 @@ func (b *Bot) refBonus(r *req) string {
 }
 
 func (b *Bot) onPromoAsk(ctx context.Context, r *req, _ Data) error {
+	if err := b.core.Need(core.FeaturePromo); err != nil {
+		return err
+	}
 	b.expect(r, waitPromo)
 	return b.show(ctx, r, Screen{Text: b.t(r, "promo.ask", nil), Rows: [][]Button{b.cancel(r, waitPromo)}})
 }
@@ -99,6 +102,9 @@ func (b *Bot) applyPromo(ctx context.Context, r *req, code string) error {
 
 // showLangs показывает языки, на которых у бота есть тексты.
 func (b *Bot) showLangs(ctx context.Context, r *req) error {
+	if err := b.core.Need(core.FeatureLang); err != nil {
+		return err
+	}
 	s := Screen{Text: b.t(r, "lang.choose", nil)}
 	var row []Button
 	for _, l := range b.tx.Langs() {
