@@ -1,0 +1,60 @@
+<script lang="ts">
+  import type { AdminDesign } from '../lib/types.gen'
+  import { api, errText } from './api'
+  import { toBase64 } from './appIconView'
+  import { photoProblem, screenTitle, sizeText } from './designView'
+
+  let { design, onsaved, onpick }: { design: AdminDesign; onsaved: (msg: string) => void; onpick: (key: string) => void } = $props()
+  let busy = $state('')
+  let error = $state('')
+
+  async function pick(key: string, ev: Event) {
+    const input = ev.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    error = photoProblem(file)
+    if (error) return
+    busy = key
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      await api('POST', '/design/photo', { screen: key, data_base64: toBase64(bytes) })
+      onpick(key)
+      onsaved(`Фото «${screenTitle(key)}» сохранено`)
+    } catch (e) {
+      error = errText(e)
+    } finally {
+      busy = ''
+    }
+  }
+
+  async function reset(key: string) {
+    busy = key
+    error = ''
+    try {
+      await api('POST', '/design/photo/reset', { screen: key })
+      onsaved(`Фото «${screenTitle(key)}» убрано`)
+    } catch (e) {
+      error = errText(e)
+    } finally {
+      busy = ''
+    }
+  }
+</script>
+
+<p class="muted">JPEG или PNG до 5 МБ. Экран без своего фото показывает общий баннер, без баннера идёт без фото. Лучше картинка 2:1, например 1280 на 640.</p>
+{#if error}<p class="err">{error}</p>{/if}
+<table class="tbl">
+  <tbody>
+    {#each design.screens as s (s.key)}
+      <tr>
+        <td data-label="Экран"><button class="link" onclick={() => onpick(s.key)}>{screenTitle(s.key)}</button></td>
+        <td data-label="Фото" class="muted">{s.photo ? `${s.photo.mime === 'image/png' ? 'PNG' : 'JPEG'}, ${sizeText(s.photo.size)}` : 'нет фото'}</td>
+        <td data-label="Загрузить">
+          <input type="file" accept="image/jpeg,image/png" aria-label={`Фото: ${screenTitle(s.key)}`} disabled={!!busy} onchange={(e) => pick(s.key, e)} />
+          {#if s.photo}<button disabled={!!busy} onclick={() => reset(s.key)}>Убрать</button>{/if}
+        </td>
+      </tr>
+    {/each}
+  </tbody>
+</table>

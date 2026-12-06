@@ -17,6 +17,7 @@ export const sections: Section[] = [
   { id: 'campaigns', title: 'Кампании', perm: 'stats' },
   { id: 'broadcasts', title: 'Рассылки', perm: 'broadcast' },
   { id: 'texts', title: 'Тексты', perm: 'owner' },
+  { id: 'design', title: 'Оформление', perm: 'owner' },
   { id: 'settings', title: 'Настройки', perm: 'owner' },
   { id: 'gateways', title: 'Кассы', perm: 'owner' },
   { id: 'notifications', title: 'Уведомления', perm: 'owner' },

@@ -2,6 +2,7 @@ import type { Component } from 'svelte'
 import Audit from './Audit.svelte'
 import Broadcasts from './Broadcasts.svelte'
 import Campaigns from './Campaigns.svelte'
+import Design from './Design.svelte'
 import Gateways from './Gateways.svelte'
 import Notify from './Notify.svelte'
 import Overview from './Overview.svelte'
@@ -28,6 +29,7 @@ export const screens: Record<string, Screen> = {
   campaigns: plain(Campaigns),
   broadcasts: plain(Broadcasts),
   texts: plain(Texts),
+  design: plain(Design),
   settings: plain(Settings),
   gateways: plain(Gateways),
   notifications: plain(Notify),
