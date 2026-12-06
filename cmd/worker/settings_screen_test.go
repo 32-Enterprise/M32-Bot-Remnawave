@@ -29,7 +29,7 @@ func TestSettingScreens(t *testing.T) {
 		"trial.days":     "", "summary.hour": "", "bot.polling": "", "http.addr": "", "pay.presets": "",
 	}
 	prefixes := map[string]string{"notify.": settings.ScreenNotify, "feature.": settings.ScreenDesign, "app.": settings.ScreenBot,
-		"brand.": "brand"}
+		"brand.": settings.ScreenBrand}
 	seen := 0
 	for _, d := range reg {
 		want, ok := named[d.Key]
