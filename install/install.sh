@@ -550,7 +550,7 @@ apt_get() {
       return 0
     fi
     case "$err" in
-      *"Could not get lock"* | *"Unable to lock"*)
+      *"Could not get lock"* | *"Unable to lock"* | *"Unable to acquire the dpkg frontend lock"*)
         [ "$i" -gt 1 ] || say "apt занят автообновлением системы, жду..."
         sleep 5
         ;;

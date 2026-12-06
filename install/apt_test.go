@@ -37,3 +37,19 @@ apt_get update`)
 		t.Fatalf("ждали ошибку про занятый apt: %v\n%s", err, out)
 	}
 }
+
+// Все тексты занятого замка, которые печатает apt 2.x, считаются ожиданием, а не ошибкой.
+func TestAptLockMessages(t *testing.T) {
+	for _, msg := range []string{
+		"E: Could not get lock /var/lib/apt/lists/lock. It is held by process 1 (apt-get)",
+		"E: Unable to lock directory /var/lib/apt/lists/",
+		"E: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), is another process using it?",
+	} {
+		out, err := bash(t, nil, `c=$(mktemp); sleep() { :; }
+apt-get() { echo >>"$c"; if [ $(wc -l <"$c") -lt 2 ]; then echo "`+msg+`" >&2; return 100; fi; }
+apt_get update; rm -f "$c"`)
+		if err != nil || !strings.Contains(out, "жду") {
+			t.Errorf("%q не считается занятым замком: %v\n%s", msg, err, out)
+		}
+	}
+}
