@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
@@ -13,7 +14,8 @@ import (
 
 // previewActs это экраны, которые «Оформление» показывает в превью, и действие, которое их открывает.
 // Своя страница идёт как page:<id>.
-var previewActs = map[string]string{"menu": "m", "sub": "sub", "buy": "buy", "balance": "bal", "ref": "ref",
+// Экран app это меню в режиме Mini App.
+var previewActs = map[string]string{"app": "m", "menu": "m", "sub": "sub", "buy": "buy", "balance": "bal", "ref": "ref",
 	"connect": "con", "help": "help", "gifts": "gf", "topup": "tp", "devices": "dev", "lang": "lang"}
 
 // PreviewScreens отдаёт экраны превью по алфавиту.
@@ -46,7 +48,7 @@ func (b *Bot) Preview(ctx context.Context, adminTg int64, screen string, draft m
 		var out []PreviewButton
 		for _, bt := range row {
 			if bt.Text != "" {
-				out = append(out, PreviewButton{Text: bt.Text, Style: bt.Style, Icon: bt.Emoji, Action: bt.Data, URL: bt.URL})
+				out = append(out, PreviewButton{Text: bt.Text, Style: bt.Style, Icon: bt.Emoji, Action: bt.Data, URL: cmp.Or(bt.URL, bt.WebApp)})
 			}
 		}
 		if len(out) > 0 {
@@ -82,6 +84,13 @@ func (b *Bot) capture(ctx context.Context, adminTg int64, screen string, draft m
 	d, err := parseData(act)
 	if err != nil {
 		return Screen{}, err
+	}
+	if screen == "app" {
+		draft = maps.Clone(draft)
+		if draft == nil {
+			draft = map[string]string{}
+		}
+		draft["bot.mode"] = core.BotModeApp
 	}
 	r := &req{from: tg.User{ID: adminTg}, chatID: adminTg, draft: draft, capture: &Screen{}}
 	if u, err := b.core.UserByTg(ctx, adminTg); err == nil {

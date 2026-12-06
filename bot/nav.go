@@ -50,5 +50,8 @@ func (b *Bot) up(r *req, screen string, args ...any) []Button {
 	if act == "m" {
 		return []Button{b.btn(r, "btn.menu", "m")}
 	}
+	if menuAct(act) && b.appMode(r) {
+		args = append(args, noticeArg) // в режиме Mini App сюда пришли действием: шаг назад ведёт в раздел
+	}
 	return []Button{b.btn(r, "btn.back", data(act, args...))}
 }

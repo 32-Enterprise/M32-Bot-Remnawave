@@ -28,7 +28,8 @@ const maxEmojiBytes = 16
 
 // noHide это кнопки, которые скрыть нельзя: без них абонент застрянет или не подтвердит действие.
 var noHide = map[string]bool{"btn.yes": true, "btn.no": true, "btn.not_me": true, "btn.ban": true, "btn.unban": true,
-	"btn.days7": true, "btn.back": true, "btn.menu": true, "btn.cancel": true}
+	"btn.days7": true, "btn.back": true, "btn.menu": true, "btn.cancel": true,
+	"btn.open_app": true} // в режиме Mini App без неё абонент не попадёт в приложение
 
 var styles = map[string]bool{"": true, styleMain: true, stylePay: true, styleDanger: true}
 

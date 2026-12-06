@@ -62,9 +62,10 @@ func (b *Bot) register() {
 	b.inputs[waitPromo] = b.onPromoInput
 	b.inputs[waitAmount] = b.onAmountInput
 	b.inputs[waitDevName] = b.onDeviceNameInput
+	b.wrapMenuActs()
 }
 
-// showMenu показывает главное меню.
+// showMenu показывает главное меню, в режиме Mini App экран «Открыть приложение».
 func (b *Bot) showMenu(ctx context.Context, r *req) error {
 	s, err := b.menu(ctx, r)
 	if err != nil {
@@ -78,17 +79,25 @@ func (b *Bot) menu(ctx context.Context, r *req) (Screen, error) {
 	if err != nil {
 		return Screen{}, err
 	}
-	rows := b.statusRows(r, sub, hasSub)
-	if b.feature(r, core.FeatureBalance) {
-		rows = append(rows, b.row(r, "row.balance", money(r.user.Balance)))
+	if b.appMode(r) {
+		return b.appScreen(r, sub, hasSub), nil
 	}
 	s := Screen{Photo: "menu", Blocks: []tg.RichBlock{
 		tg.NewHeading(b.tr(r, "menu.title", nil), 2),
-		table(rows),
+		table(b.menuStatus(r, sub, hasSub)),
 	}}
 	s.Blocks = append(s.Blocks, tg.HTMLParagraphs(b.t(r, "bot.menu", map[string]string{"status": b.status(r, sub, hasSub), "balance": money(r.user.Balance)}))...)
 	s.Rows = b.menuRows(r, hasSub)
 	return s, nil
+}
+
+// menuStatus это таблица статуса главного меню: подписка и баланс, если раздел баланса включён.
+func (b *Bot) menuStatus(r *req, sub core.Subscription, hasSub bool) [][]tg.TableCell {
+	rows := b.statusRows(r, sub, hasSub)
+	if b.feature(r, core.FeatureBalance) {
+		rows = append(rows, b.row(r, "row.balance", money(r.user.Balance)))
+	}
+	return rows
 }
 
 // sub берёт подписку абонента. hasSub=false, если её никогда не было.

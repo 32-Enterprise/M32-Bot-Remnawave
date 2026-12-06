@@ -42,6 +42,7 @@ const screenTitles: Record<string, string> = {
   legal: 'Оферта',
   maintenance: 'Техработы',
   page: 'Свои страницы',
+  app: 'Открыть приложение (режим Mini App)',
 }
 
 export function screenTitle(key: string): string {

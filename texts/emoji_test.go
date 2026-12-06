@@ -53,7 +53,7 @@ var emojiDict = map[string]emojiWord{
 	"⬅": {"листать назад", []string{"btn.dev_prev"}},
 	"➡": {"листать дальше", []string{"btn.dev_next"}},
 	"⬇": {"скачать", []string{"btn.store"}},
-	"📲": {"открыть кабинет", []string{"btn.app"}},
+	"📲": {"открыть кабинет", []string{"btn.app", "btn.open_app"}},
 	"🌐": {"язык", []string{"btn.lang"}},
 	"🎟": {"промокод", []string{"btn.promo"}},
 	"🎉": {"бонус начислен", []string{"promo.money", "promo.days"}},

@@ -23,7 +23,7 @@ const ScreenDefault = "default"
 
 // screenKeys это экраны бота, которым можно задать фото.
 var screenKeys = []string{ScreenDefault, "menu", "sub", "buy", "period", "pay", "balance", "topup", "ref", "gifts",
-	"devices", "connect", "help", "lang", "legal", "maintenance", "page"}
+	"devices", "connect", "help", "lang", "legal", "maintenance", "page", "app"}
 
 // ScreenKeys отдаёт экраны, которым можно задать фото, общий баннер первым.
 func ScreenKeys() []string { return slices.Clone(screenKeys) }

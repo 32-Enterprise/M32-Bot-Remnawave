@@ -78,7 +78,11 @@ func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 	}
 	s := Screen{Text: b.t(r, key, moneyFmt(n.Vars))}
 	if btn, ok := userButton[key]; ok {
-		s.Rows = [][]Button{{b.btn(r, btn[0], btn[1])}}
+		act := btn[1]
+		if menuAct(act) {
+			act = data(act, noticeArg) // кнопка уведомления это действие: в режиме Mini App тоже открывает раздел
+		}
+		s.Rows = [][]Button{{b.btn(r, btn[0], act)}}
 	}
 	_, err = b.send(ctx, u.TgID, s)
 	var te *tg.Error

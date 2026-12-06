@@ -164,6 +164,8 @@ var botDefs = []Def{
 		En: "Help"},
 	{Key: "btn.app", Default: "📲 Открыть приложение",
 		En: "📲 Open the app"},
+	{Key: "btn.open_app", Params: []string{"app"}, Default: "📲 Открыть {app}",
+		En: "📲 Open {app}"},
 
 	{Key: "pay.status.pending", Params: []string{"amount"}, Default: "⏳ Платёж на {amount} ждёт оплаты. Оплатили? Нажмите «Проверить оплату».",
 		En: "⏳ Waiting for your {amount} payment. Already paid? Tap “Check payment”."},

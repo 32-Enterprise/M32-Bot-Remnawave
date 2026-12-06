@@ -14,12 +14,9 @@ func (b *Bot) onCommand(ctx context.Context, r *req, cmd, arg string) error {
 	switch cmd {
 	case "start":
 		return b.onStart(ctx, r, arg)
-	case "buy":
-		return b.showTariffs(ctx, r)
-	case "sub":
-		return b.showSub(ctx, r)
-	case "balance":
-		return b.showBalance(ctx, r)
+	case "buy", "sub", "balance": // как кнопка раздела: в режиме Mini App экран «Открыть приложение»
+		act := map[string]string{"buy": "buy", "sub": "sub", "balance": "bal"}[cmd]
+		return b.acts[act](ctx, r, Data{Act: act})
 	case "help":
 		return b.showHelp(ctx, r)
 	case "paysupport":
