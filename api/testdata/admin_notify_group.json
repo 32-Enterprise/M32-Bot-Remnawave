@@ -1,0 +1,67 @@
+{
+  "bound": true,
+  "group": {
+    "id": -100500,
+    "title": "Админы",
+    "forum": true,
+    "reachable": true,
+    "bound_at": "2026-01-01T12:00:00Z",
+    "rights": {
+      "status": "administrator",
+      "manage_topics": true,
+      "delete_messages": true,
+      "pin_messages": false
+    }
+  },
+  "topics": [
+    {
+      "id": "payments",
+      "title": "ru:topic.payments",
+      "enabled": true,
+      "locked": false,
+      "thread": 11
+    },
+    {
+      "id": "trials",
+      "title": "ru:topic.trials",
+      "enabled": true,
+      "locked": false,
+      "thread": 12
+    },
+    {
+      "id": "new",
+      "title": "ru:topic.new",
+      "enabled": true,
+      "locked": false,
+      "thread": 0
+    },
+    {
+      "id": "support",
+      "title": "ru:topic.support",
+      "enabled": true,
+      "locked": false,
+      "thread": 0
+    },
+    {
+      "id": "errors",
+      "title": "ru:topic.errors",
+      "enabled": true,
+      "locked": false,
+      "thread": 0
+    },
+    {
+      "id": "security",
+      "title": "ru:topic.security",
+      "enabled": true,
+      "locked": true,
+      "thread": 0
+    },
+    {
+      "id": "summary",
+      "title": "ru:topic.summary",
+      "enabled": true,
+      "locked": false,
+      "thread": 0
+    }
+  ]
+}

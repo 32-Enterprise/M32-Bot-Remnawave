@@ -44,6 +44,7 @@ func TestCallAPIError(t *testing.T) {
 		{"403 не про блок", `{"ok":false,"error_code":403,"description":"Forbidden: bot is not a member"}`, 403, false, false, false},
 		{"нет сообщения", `{"ok":false,"error_code":400,"description":"Bad Request: message to edit not found"}`, 400, false, true, false},
 		{"нет темы", `{"ok":false,"error_code":400,"description":"Bad Request: message thread not found"}`, 400, false, true, false},
+		{"тему удалили", `{"ok":false,"error_code":400,"description":"Bad Request: TOPIC_DELETED"}`, 400, false, true, false},
 		{"нельзя править", `{"ok":false,"error_code":400,"description":"Bad Request: message can't be edited"}`, 400, false, true, false},
 		{"не изменено", `{"ok":false,"error_code":400,"description":"Bad Request: message is not modified: specified new message content"}`, 400, false, false, true},
 	}

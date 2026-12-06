@@ -48,6 +48,31 @@ type adminEnv struct {
 	owner   string // cookie владельца
 	backups string // каталог бэкапов переезда
 	tg      *adminTG
+	group   *adminGroup
+}
+
+// adminGroup это Telegram для группы уведомлений: группа «Админы» с темами, бот в ней админ.
+type adminGroup struct {
+	gone   map[int64]bool // номера тем, которых в группе нет
+	probes int
+	next   int64
+}
+
+func (g *adminGroup) GroupInfo(context.Context, int64) (core.GroupInfo, error) {
+	return core.GroupInfo{Title: "Админы", Forum: true, Rights: core.ChatRights{Status: "administrator", ManageTopics: true, DeleteMessages: true}}, nil
+}
+
+func (g *adminGroup) ProbeTopic(_ context.Context, _, thread int64, _ string) error {
+	if g.gone[thread] {
+		return core.ErrTopicGone
+	}
+	g.probes++
+	return nil
+}
+
+func (g *adminGroup) CreateTopic(context.Context, int64, string) (int64, error) {
+	g.next++
+	return 200 + g.next, nil
 }
 
 // adminTG это Telegram для смены токена бота: принимает только токен 123:good.
@@ -72,7 +97,7 @@ func newAdminEnv(t *testing.T) *adminEnv {
 func newAdminEnvWith(t *testing.T, design Designer, photos core.PhotoUploader) *adminEnv {
 	t.Helper()
 	e := &adminEnv{t: t, st: coretest.NewStore(), clock: coretest.NewClock(adminT0), cfg: coretest.NewConfig(t),
-		panel: coretest.NewPanel(), notes: &coretest.Notifier{}, tg: &adminTG{}}
+		panel: coretest.NewPanel(), notes: &coretest.Notifier{}, tg: &adminTG{}, group: &adminGroup{gone: map[int64]bool{}}}
 	for k, v := range map[string]string{"manual.enabled": "true", "manual.details": "Карта 0000", "stars.enabled": "true", "fake.enabled": "true", "recurring.enabled": "true"} {
 		if err := e.cfg.Set(k, v); err != nil {
 			t.Fatal(err)
@@ -87,7 +112,7 @@ func newAdminEnvWith(t *testing.T, design Designer, photos core.PhotoUploader) *
 	e.backups = filepath.Join(t.TempDir(), "import")
 	e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: adminOwner, Sender: e.sender, Texts: coretest.NewTexts(t),
 		Gateways: []core.Gateway{manual.New(e.cfg), e.stars, e.rec}, Methods: e.cfg,
-		BotBackups: migrate.Files{Dir: e.backups, Max: core.MaxBotBackup}, Photos: photos, Telegram: e.tg})
+		BotBackups: migrate.Files{Dir: e.backups, Max: core.MaxBotBackup}, Photos: photos, Telegram: e.tg, Group: e.group})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	// Часы лимита запросов идут вперёд сами: тесты шлют много запросов подряд, а часы ядра стоят на месте.
 	var tick atomic.Int64

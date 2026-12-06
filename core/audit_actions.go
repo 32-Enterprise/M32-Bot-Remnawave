@@ -9,7 +9,7 @@ import (
 // Новое действие добавляется сюда: тест ядра падает, если журнал получил действие не из списка.
 var auditBase = []string{
 	"admin.allow_all", "admin.gate.create", "admin.gate.off", "admin.gate.rotate", "app.icon_reset", "app.icon_set", "balance.adjust", "broadcast.cancel", "broadcast.create",
-	"broadcast.start", "campaign.save", "chat.bind", "chat.code", "design.photo_reset", "design.photo_set",
+	"broadcast.start", "campaign.save", "chat.bind", "chat.check", "chat.code", "chat.topics", "chat.unbind", "design.photo_reset", "design.photo_set",
 	"devices.reset", "devices.reset.request", "import.bot", "import.panel", "link.revoke", "link.revoke.request",
 	"login", "maintenance.off", "maintenance.on", "maintenance.text", "owner.password", "payment.confirm",
 	"payment.refund", "promo.save", "recurring.disable", "secret.set", "session.close", "setting.set",

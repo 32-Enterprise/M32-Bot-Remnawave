@@ -1,0 +1,199 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"slices"
+	"sync"
+	"time"
+)
+
+// GroupTelegram это то, что ядру нужно от Telegram для группы уведомлений. Реализует бот.
+type GroupTelegram interface {
+	// GroupInfo спрашивает Telegram о группе (getChat) и о правах бота в ней (getChatMember).
+	GroupInfo(ctx context.Context, chatID int64) (GroupInfo, error)
+	// ProbeTopic шлёт в тему пробное сообщение. Темы в группе нет: ErrTopicGone.
+	ProbeTopic(ctx context.Context, chatID, thread int64, topic string) error
+	// CreateTopic создаёт тему ядра в группе и отдаёт её номер в Telegram.
+	CreateTopic(ctx context.Context, chatID int64, topic string) (int64, error)
+}
+
+// ErrTopicGone отвечает GroupTelegram, когда темы с таким номером в группе нет: её удалили в Telegram.
+// Админ видит не ошибку, а итог проверки «тема не найдена».
+var ErrTopicGone = errors.New("тема не найдена в группе")
+
+// ChatRights это права бота в группе: статус участника и права админа, которые нужны темам.
+type ChatRights struct {
+	Status         string // creator, administrator, member, restricted, left, kicked
+	ManageTopics   bool
+	DeleteMessages bool
+	PinMessages    bool
+}
+
+// GroupInfo это то, что Telegram говорит о группе.
+type GroupInfo struct {
+	Title  string
+	Forum  bool
+	Rights ChatRights
+}
+
+// ChatTopic это тема ядра и её номер в Telegram. Thread 0: тему ещё не создали.
+type ChatTopic struct {
+	Topic  string
+	Thread int64
+}
+
+// ChatState это группа уведомлений для админки: что записано в базе и что о ней говорит Telegram.
+type ChatState struct {
+	Bound   bool
+	ChatID  int64
+	BoundAt time.Time
+	// Reachable значит, что Telegram ответил о группе. false: бота убрали, группы нет или Telegram недоступен.
+	Reachable bool
+	GroupInfo
+	Topics []ChatTopic // в порядке Topics
+}
+
+// probeEvery это как часто один админ может слать пробное сообщение в тему.
+const probeEvery = 5 * time.Second
+
+// probeLimit помнит, когда админ последний раз проверял тему.
+type probeLimit struct {
+	mu   sync.Mutex
+	last map[int64]time.Time
+}
+
+func (l *probeLimit) allow(tg int64, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.last == nil {
+		l.last = map[int64]time.Time{}
+	}
+	if t, ok := l.last[tg]; ok && now.Sub(t) < probeEvery {
+		return false
+	}
+	maps.DeleteFunc(l.last, func(_ int64, t time.Time) bool { return now.Sub(t) >= probeEvery })
+	l.last[tg] = now
+	return true
+}
+
+// errNoBot отвечает на действия с группой, когда бот не подключён к ядру.
+var errNoBot = WithDetail(ErrInvalid, "бот не подключён")
+
+// ChatState отдаёт группу уведомлений, её темы и права бота. Telegram не ответил: состояние из базы
+// с Reachable false, это не ошибка, админка так и показывает.
+func (c *Core) ChatState(ctx context.Context, actor Actor) (ChatState, error) {
+	if _, err := c.readAs(ctx, actor, PermOwner, "chat.state"); err != nil {
+		return ChatState{}, err
+	}
+	ch, err := c.AdminChat(ctx)
+	if errors.Is(err, ErrNotFound) {
+		return ChatState{}, nil
+	}
+	if err != nil {
+		return ChatState{}, err
+	}
+	st := ChatState{Bound: true, ChatID: ch.ChatID, BoundAt: ch.BoundAt, Topics: make([]ChatTopic, 0, len(Topics))}
+	for _, t := range Topics {
+		st.Topics = append(st.Topics, ChatTopic{Topic: t, Thread: ch.Topics[t]})
+	}
+	if c.group == nil {
+		return st, nil
+	}
+	info, err := c.group.GroupInfo(ctx, ch.ChatID)
+	if err != nil {
+		c.log.Warn("Telegram не ответил о группе уведомлений", "chat", ch.ChatID, "err", err)
+		return st, nil
+	}
+	st.Reachable, st.GroupInfo = true, info
+	return st, nil
+}
+
+// CheckChatTopic шлёт пробное сообщение в тему группы. true: доставлено, false: темы в группе нет
+// (удалили в Telegram или ещё не создали), её можно пересоздать. Не чаще раза в 5 секунд на админа.
+func (c *Core) CheckChatTopic(ctx context.Context, actor Actor, topic string) (bool, error) {
+	if _, err := c.readAs(ctx, actor, PermOwner, "chat.check"); err != nil {
+		return false, err
+	}
+	if !slices.Contains(Topics, topic) {
+		return false, ErrInvalid
+	}
+	if c.group == nil {
+		return false, errNoBot
+	}
+	ch, err := c.AdminChat(ctx)
+	if err != nil {
+		return false, err
+	}
+	if !c.probes.allow(actor.tg, c.clock.Now()) {
+		return false, ErrTooManyTries
+	}
+	delivered := false
+	if thread := ch.Topics[topic]; thread != 0 {
+		err := c.group.ProbeTopic(ctx, ch.ChatID, thread, topic)
+		if err != nil && !errors.Is(err, ErrTopicGone) {
+			return false, err
+		}
+		delivered = err == nil
+	}
+	result := "gone"
+	if delivered {
+		result = "ok"
+	}
+	err = c.asAdmin(ctx, actor, PermOwner, "chat.check", func(Tx, Admin, time.Time) (string, map[string]string, error) {
+		return topic, map[string]string{"result": result}, nil
+	})
+	return delivered, err
+}
+
+// RecreateChatTopics создаёт все темы группы заново и запоминает их номера. Telegram отказал на середине:
+// созданные темы запомнены, ошибка уходит наверх.
+func (c *Core) RecreateChatTopics(ctx context.Context, actor Actor) error {
+	if _, err := c.readAs(ctx, actor, PermOwner, "chat.topics"); err != nil {
+		return err
+	}
+	if c.group == nil {
+		return errNoBot
+	}
+	ch, err := c.AdminChat(ctx)
+	if err != nil {
+		return err
+	}
+	created := map[string]int64{}
+	var failed error
+	for _, t := range Topics {
+		id, err := c.group.CreateTopic(ctx, ch.ChatID, t)
+		if err != nil {
+			failed = err
+			break
+		}
+		created[t] = id
+	}
+	err = c.asAdmin(ctx, actor, PermOwner, "chat.topics", func(tx Tx, _ Admin, _ time.Time) (string, map[string]string, error) {
+		cur, err := tx.AdminChat()
+		if err != nil || cur.ChatID != ch.ChatID {
+			return "", nil, ErrNotFound // группу отвязали или сменили, пока создавались темы
+		}
+		if cur.Topics == nil {
+			cur.Topics = map[string]int64{}
+		}
+		maps.Copy(cur.Topics, created)
+		return itoa(ch.ChatID), map[string]string{"created": itoa(int64(len(created)))}, tx.SaveAdminChat(cur)
+	})
+	return errors.Join(failed, err)
+}
+
+// UnbindChat отвязывает группу уведомлений. События в неё больше не идут, бот выйдет из неё на следующем сообщении.
+func (c *Core) UnbindChat(ctx context.Context, actor Actor) error {
+	return c.asAdmin(ctx, actor, PermOwner, "chat.unbind", func(tx Tx, _ Admin, _ time.Time) (string, map[string]string, error) {
+		ch, err := tx.AdminChat()
+		if err == nil && ch.ChatID == 0 {
+			err = ErrNotFound
+		}
+		if err != nil {
+			return "", nil, err
+		}
+		return itoa(ch.ChatID), nil, tx.SaveAdminChat(AdminChat{})
+	})
+}

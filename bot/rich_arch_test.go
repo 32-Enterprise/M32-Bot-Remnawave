@@ -13,6 +13,7 @@ var htmlSenders = map[string]string{
 	"notify_admin.go": "уведомления и подтверждения админам",
 	"support.go":      "карточка абонента в группе поддержки",
 	"group.go":        "ответы в группе админов",
+	"group_state.go":  "пробное сообщение в тему группы админов",
 }
 
 func TestSubscriberGetsOnlyRich(t *testing.T) {

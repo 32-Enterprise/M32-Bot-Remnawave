@@ -36,6 +36,7 @@ type call struct {
 	chat   int64
 	msg    int
 	text   string
+	thread int
 	markup *tg.InlineKeyboardMarkup
 	alert  bool
 	rich   bool // Rich-сообщение: text это его блоки в читаемом виде
@@ -53,8 +54,12 @@ type fakeAPI struct {
 	badFiles map[string]bool // file_id, которых Telegram не знает
 	// rejectIcons заставляет Telegram отвечать 400 на кнопки со значком: так он отказывает, когда значок недоступен боту.
 	rejectIcons bool
-	iconRejects int   // сколько запросов со значками Telegram отклонил
-	menuErr     error // ответ на setChatMenuButton; неудачный вызов не записывается
+	iconRejects int           // сколько запросов со значками Telegram отклонил
+	menuErr     error         // ответ на setChatMenuButton; неудачный вызов не записывается
+	chat        tg.Chat       // ответ getChat
+	chatErr     error         // ошибка getChat
+	full        tg.ChatMember // ответ getChatMember с правами
+	memberOf    int64         // у кого последний раз спросили права
 }
 
 func (f *fakeAPI) add(c call) {
@@ -78,7 +83,7 @@ func (f *fakeAPI) SendMessage(_ context.Context, p tg.SendParams) (tg.Message, e
 	f.nextMsg++
 	id := f.nextMsg + 100
 	f.mu.Unlock()
-	f.add(call{method: "send", chat: p.ChatID, msg: id, text: p.Text, markup: p.Markup})
+	f.add(call{method: "send", chat: p.ChatID, msg: id, text: p.Text, thread: p.ThreadID, markup: p.Markup})
 	return tg.Message{MessageID: id, Chat: tg.Chat{ID: p.ChatID}}, nil
 }
 
@@ -196,6 +201,24 @@ func (f *fakeAPI) CreateForumTopic(_ context.Context, chat int64, name string) (
 
 func (f *fakeAPI) GetChatMember(_ context.Context, chat string, user int64) (string, error) {
 	return f.member, nil
+}
+
+// botID это Telegram ID бота в тестах.
+const botID = 5000
+
+func (f *fakeAPI) GetMe(context.Context) (tg.User, error) {
+	return tg.User{ID: botID, IsBot: true, Username: "worker_bot"}, nil
+}
+
+func (f *fakeAPI) GetChat(_ context.Context, chat int64) (tg.Chat, error) {
+	return f.chat, f.chatErr
+}
+
+func (f *fakeAPI) GetChatMemberFull(_ context.Context, chat, user int64) (tg.ChatMember, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.memberOf = user
+	return f.full, nil
 }
 
 func (f *fakeAPI) LeaveChat(_ context.Context, chat int64) error {

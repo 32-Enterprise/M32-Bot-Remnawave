@@ -95,6 +95,10 @@ type RefundedPayment struct {
 type ChatMember struct {
 	Status string `json:"status"`
 	User   User   `json:"user"`
+	// Права админа. У создателя чата их нет в ответе: ему можно всё.
+	CanManageTopics   bool `json:"can_manage_topics,omitempty"`
+	CanDeleteMessages bool `json:"can_delete_messages,omitempty"`
+	CanPinMessages    bool `json:"can_pin_messages,omitempty"`
 }
 
 // ChatMemberUpdated это смена статуса участника, например бота в личке (заблокировал или вернулся).

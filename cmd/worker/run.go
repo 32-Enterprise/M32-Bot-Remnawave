@@ -118,6 +118,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 		Gateways: pay.CoreGateways(gws),
 		Notifier: notes,
 		Photos:   notes,
+		Group:    notes,
 		Mailer: &mail.Sender{Config: mail.FromSettings(cfg), Texts: tx, App: func() string { return cfg.String("app.name") },
 			Now: time.Now},
 		MailKey:    mk,

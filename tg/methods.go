@@ -179,6 +179,20 @@ func (c *Client) GetChatMember(ctx context.Context, chat string, user int64) (st
 	return m.Status, err
 }
 
+// GetChatMemberFull возвращает участника чата целиком: статус и права админа.
+func (c *Client) GetChatMemberFull(ctx context.Context, chat, user int64) (ChatMember, error) {
+	var m ChatMember
+	err := c.call(ctx, "getChatMember", map[string]any{"chat_id": chat, "user_id": user}, &m)
+	return m, err
+}
+
+// GetChat возвращает чат: название, тип и включены ли темы.
+func (c *Client) GetChat(ctx context.Context, chat int64) (Chat, error) {
+	var ch Chat
+	err := c.call(ctx, "getChat", map[string]any{"chat_id": chat}, &ch)
+	return ch, err
+}
+
 // LeaveChat выходит из чата.
 func (c *Client) LeaveChat(ctx context.Context, chat int64) error {
 	return c.call(ctx, "leaveChat", map[string]any{"chat_id": chat}, nil)

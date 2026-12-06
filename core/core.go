@@ -225,6 +225,8 @@ type Deps struct {
 	Texts TextEditor
 	// Channels проверяет подписку на канал перед пробным периодом. Может быть nil: проверки не будет.
 	Channels Channels
+	// Group спрашивает Telegram о группе уведомлений и шлёт в её темы. nil: админка видит группу только из базы.
+	Group GroupTelegram
 	// OwnerID это Telegram ID владельца из окружения. Изнутри системы он не меняется.
 	OwnerID int64
 	// GiftKey это секрет, из которого выводятся коды подарков. Пусто: ключ случайный на время жизни процесса.
@@ -271,6 +273,8 @@ type Core struct {
 	importAt atomic.Value // time.Time: когда был последний пробный прогон импорта
 	bcNext   atomic.Value // time.Time: раньше этого момента пачка рассылки не уходит
 	channels Channels
+	group    GroupTelegram
+	probes   probeLimit
 	owner    int64
 	giftKey  []byte
 	mailKey  []byte
@@ -303,7 +307,7 @@ func New(d Deps) *Core {
 	}
 	c := &Core{
 		mailer: d.Mailer, store: d.Store, clock: d.Clock, cfg: d.Config, panel: d.Panel,
-		notifier: d.Notifier, gateways: d.Gateways, telegram: d.Telegram, photos: d.Photos, channels: d.Channels, owner: d.OwnerID, log: d.Log,
+		notifier: d.Notifier, gateways: d.Gateways, telegram: d.Telegram, photos: d.Photos, channels: d.Channels, group: d.Group, owner: d.OwnerID, log: d.Log,
 		kick: make(chan struct{}, 1), actions: map[string]action{}, filter: d.Secrets, methods: d.Methods,
 		sender: d.Sender, texts: d.Texts, starSubs: d.StarSubs, backups: d.BotBackups,
 	}

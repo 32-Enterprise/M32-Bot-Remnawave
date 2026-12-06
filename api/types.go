@@ -28,6 +28,8 @@ func Types() []reflect.Type {
 		reflect.TypeFor[AdminGatewayList](),
 		reflect.TypeFor[AdminNotify](),
 		reflect.TypeFor[AdminChatCode](),
+		reflect.TypeFor[AdminTopicCheckReq](),
+		reflect.TypeFor[AdminTopicCheck](),
 		reflect.TypeFor[AdminMaintenance](),
 		reflect.TypeFor[AdminAppIcon](),
 		reflect.TypeFor[AdminAppIconSet](),

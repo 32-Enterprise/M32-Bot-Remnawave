@@ -67,7 +67,7 @@ func (e *Error) IsBlocked() bool {
 // IsNotFound: сообщение или тему править нельзя, их нет.
 func (e *Error) IsNotFound() bool {
 	d := strings.ToLower(e.Description)
-	for _, s := range []string{"message to edit not found", "message thread not found", "message can't be edited"} {
+	for _, s := range []string{"message to edit not found", "message thread not found", "message can't be edited", "topic_deleted"} {
 		if strings.Contains(d, s) {
 			return true
 		}

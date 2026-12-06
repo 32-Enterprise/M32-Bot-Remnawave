@@ -159,4 +159,6 @@ var notifyDefs = []Def{
 		En: "Turn on topics (forum mode) in the group, then send the code again."},
 	{Key: "chat.bad_code", Default: "Код не подошёл. Получите новый в админке.",
 		En: "That code didn't work. Get a new one in the admin panel."},
+	{Key: "chat.probe", Params: []string{"topic"}, Default: "✅ Проверка из админки: события темы «{topic}» приходят сюда.",
+		En: "✅ Check from the admin panel: {topic} events arrive here."},
 }

@@ -253,6 +253,22 @@ export interface AdminGatewayRevenue {
   revenue: number;
 }
 
+export interface AdminGroup {
+  id: number;
+  title: string;
+  forum: boolean;
+  reachable: boolean;
+  bound_at: string;
+  rights: AdminGroupRights;
+}
+
+export interface AdminGroupRights {
+  status: string;
+  manage_topics: boolean;
+  delete_messages: boolean;
+  pin_messages: boolean;
+}
+
 export interface AdminImportReason {
   reason: string;
   count: number;
@@ -311,6 +327,7 @@ export interface AdminMember {
 
 export interface AdminNotify {
   bound: boolean;
+  group: AdminGroup | null;
   topics: AdminTopic[];
 }
 
@@ -530,6 +547,16 @@ export interface AdminTopic {
   title: string;
   enabled: boolean;
   locked: boolean;
+  thread: number;
+}
+
+export interface AdminTopicCheck {
+  topic: string;
+  delivered: boolean;
+}
+
+export interface AdminTopicCheckReq {
+  topic: string;
 }
 
 export interface AdminUserCard {

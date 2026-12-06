@@ -21,6 +21,9 @@ type API interface {
 	SetChatMenuButton(ctx context.Context, chatID int64, text, webAppURL string) error
 	CreateForumTopic(ctx context.Context, chat int64, name string) (int, error)
 	GetChatMember(ctx context.Context, chat string, user int64) (string, error)
+	GetChatMemberFull(ctx context.Context, chat, user int64) (tg.ChatMember, error)
+	GetChat(ctx context.Context, chat int64) (tg.Chat, error)
+	GetMe(ctx context.Context) (tg.User, error)
 	LeaveChat(ctx context.Context, chat int64) error
 	SendPhoto(ctx context.Context, chatID int64, data []byte, name, mime string) (tg.Message, error)
 	DeleteMessage(ctx context.Context, chatID int64, msgID int) error

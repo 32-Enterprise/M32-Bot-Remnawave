@@ -95,6 +95,9 @@ func (a *adminAPI) routes() []adminRoute {
 		{"POST /api/admin/design/send", core.PermOwner, a.designSend},
 		{"GET /api/admin/notifications", core.PermOwner, a.notifyGet},
 		{"POST /api/admin/notifications/code", core.PermOwner, a.notifyCode},
+		{"POST /api/admin/notifications/check", core.PermOwner, a.notifyCheck},
+		{"POST /api/admin/notifications/topics", core.PermOwner, a.notifyTopics},
+		{"POST /api/admin/notifications/unbind", core.PermOwner, a.notifyUnbind},
 
 		{"GET /api/admin/payments", core.PermStats, a.paymentsList},
 		{"POST /api/admin/payments/{id}/confirm", core.PermGrant, a.paymentConfirm},

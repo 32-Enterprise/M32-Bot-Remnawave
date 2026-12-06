@@ -250,6 +250,18 @@ var permTable = map[string]permCase{
 	"NewChatCode": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.NewChatCode(ctx, a))
 	}},
+	"ChatState": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.ChatState(ctx, a))
+	}},
+	"CheckChatTopic": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.CheckChatTopic(ctx, a, core.TopicPayments))
+	}},
+	"RecreateChatTopics": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return f.c.RecreateChatTopics(ctx, a)
+	}},
+	"UnbindChat": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return f.c.UnbindChat(ctx, a)
+	}},
 	// Проверка права на адрес API: тот же readAs, что у функций.
 	"Require": {need(core.PermStats), "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.Require(ctx, a, core.PermStats, "test"))

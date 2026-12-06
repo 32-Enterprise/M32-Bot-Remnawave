@@ -177,6 +177,19 @@ func (n *notifier) UploadPhoto(ctx context.Context, data []byte, mime string) (s
 	return n.b.UploadPhoto(ctx, data, mime)
 }
 
+// GroupInfo, ProbeTopic и CreateTopic отдают боту вопросы ядра о группе уведомлений (core.GroupTelegram).
+func (n *notifier) GroupInfo(ctx context.Context, chatID int64) (core.GroupInfo, error) {
+	return n.b.GroupInfo(ctx, chatID)
+}
+
+func (n *notifier) ProbeTopic(ctx context.Context, chatID, thread int64, topic string) error {
+	return n.b.ProbeTopic(ctx, chatID, thread, topic)
+}
+
+func (n *notifier) CreateTopic(ctx context.Context, chatID int64, topic string) (int64, error) {
+	return n.b.CreateTopic(ctx, chatID, topic)
+}
+
 // starSubs отменяет автоплатёж звёздами в Telegram.
 type starSubs struct{ c *tg.Client }
 
