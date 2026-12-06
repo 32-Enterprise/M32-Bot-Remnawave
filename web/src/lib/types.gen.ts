@@ -114,6 +114,7 @@ export interface AdminCampaignReport {
 
 export interface AdminChatCode {
   code: string;
+  link: string;
 }
 
 export interface AdminConfirm {

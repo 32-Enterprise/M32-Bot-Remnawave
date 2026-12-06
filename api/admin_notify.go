@@ -22,10 +22,16 @@ type AdminNotify struct {
 	Topics []AdminTopic `json:"topics"`
 }
 
-// AdminChatCode это одноразовый код привязки группы.
+// AdminChatCode это одноразовый код привязки группы и ссылка подключения в один клик. Link пустая, пока бот
+// не узнал своё имя: тогда остаётся /bind <код>.
 type AdminChatCode struct {
 	Code string `json:"code"`
+	Link string `json:"link"`
 }
+
+// groupRights это права админа, которые ссылка startgroup просит для бота: темы, удаление и закреп.
+// Telegram ждёт их в параметре admin через «+» (core.telegram.org/api/links, «Bot links»).
+const groupRights = "manage_topics+delete_messages+pin_messages"
 
 func (a *adminAPI) notifyGet(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
 	list, err := a.d.Core.SettingList(r.Context(), ad.Actor)
@@ -53,5 +59,20 @@ func (a *adminAPI) notifyGet(_ http.ResponseWriter, r *http.Request, ad adminCtx
 
 func (a *adminAPI) notifyCode(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
 	code, err := a.d.Core.NewChatCode(r.Context(), ad.Actor)
-	return AdminChatCode{Code: code}, err
+	if err != nil {
+		return nil, err
+	}
+	out := AdminChatCode{Code: code}
+	if name := a.botName(); name != "" {
+		out.Link = "https://t.me/" + name + "?startgroup=" + code + "&admin=" + groupRights
+	}
+	return out, nil
+}
+
+// botName это имя бота без @ для ссылок t.me. Пусто, пока Telegram не ответил или бот не подключён.
+func (a *adminAPI) botName() string {
+	if a.d.Bot == nil {
+		return ""
+	}
+	return a.d.Bot()
 }

@@ -19,6 +19,10 @@ func TestAdminNotifications(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &code); err != nil || len(code.Code) < 8 {
 		t.Fatalf("код: %s", rec.Body)
 	}
+	// Ссылка подключения в один клик: Telegram предлагает выбрать группу и сразу просит права на темы, удаление и закреп.
+	if want := "https://t.me/test_bot?startgroup=" + code.Code + "&admin=manage_topics+delete_messages+pin_messages"; code.Link != want {
+		t.Errorf("ссылка: %q, ждали %q", code.Link, want)
+	}
 	// Владелец прислал код в группу: бот зовёт BindChat.
 	if err := e.c.BindChat(contextBG, e.c.ConsoleActor(), -100500, code.Code); err != nil {
 		t.Fatal(err)

@@ -14,12 +14,13 @@ import (
 // joinWait это сколько бот ждёт код привязки в группе, куда его добавили. Потом выходит.
 const joinWait = 10 * time.Minute
 
-// onGroup разбирает сообщения в группах: привязка группы кодом и ответы поддержки.
+// onGroup разбирает сообщения в группах: привязка группы кодом (/bind или /start из ссылки) и ответы поддержки.
 func (b *Bot) onGroup(ctx context.Context, m *tg.Message) error {
 	if m.From == nil || m.From.IsBot {
 		return nil
 	}
-	if cmd, arg, ok := command(m.Text); ok && cmd == "bind" {
+	// /start <код> присылает Telegram, когда владелец добавил бота ссылкой startgroup из админки: это тот же /bind.
+	if cmd, arg, ok := command(m.Text); ok && (cmd == "bind" || (cmd == "start" && arg != "")) {
 		if m.From.ID != b.owner {
 			return nil // привязывает только владелец, остальным не отвечаем
 		}
