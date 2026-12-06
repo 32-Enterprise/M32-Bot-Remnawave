@@ -16,7 +16,7 @@ func TestBroadcastSend(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := e.api.take()
-	if len(got) != 1 || got[0].chat != 777 || got[0].text != "<b>Привет</b>" ||
+	if len(got) != 1 || got[0].chat != 777 || !got[0].rich || got[0].text != "## Привет" ||
 		got[0].markup == nil || got[0].markup.InlineKeyboard[0][0].URL != "https://example.com" {
 		t.Fatalf("ушло: %+v", got)
 	}

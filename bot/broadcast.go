@@ -11,15 +11,15 @@ import (
 
 var _ core.BroadcastSender = (*Bot)(nil)
 
-// Send отправляет одно сообщение рассылки в личку: текст как разметка Telegram HTML (ядро проверило её при
-// сохранении) и по желанию одна кнопка-ссылка. Заблокировавший бота даёт core.ErrRecipientGone,
+// Send отправляет одно сообщение рассылки в личку Rich-сообщением: текст в разметке Telegram HTML (ядро проверило
+// её при сохранении) и по желанию одна кнопка-ссылка. Заблокировавший бота даёт core.ErrRecipientGone,
 // ответ 429 даёт *core.RetryAfter.
 func (b *Bot) Send(ctx context.Context, tgID int64, text, buttonText, buttonURL string) error {
-	p := tg.SendParams{ChatID: tgID, Text: text, ParseMode: "HTML", DisablePreview: true}
+	s := Screen{Text: text}
 	if buttonText != "" && buttonURL != "" {
-		p.Markup = &tg.InlineKeyboardMarkup{InlineKeyboard: [][]tg.InlineKeyboardButton{{{Text: buttonText, URL: buttonURL}}}}
+		s.Rows = [][]Button{{{Text: buttonText, URL: buttonURL}}}
 	}
-	_, err := b.api.SendMessage(ctx, p)
+	_, err := b.send(ctx, tgID, s)
 	var te *tg.Error
 	switch {
 	case !errors.As(err, &te):

@@ -31,7 +31,7 @@ func (r *recordingTelegram) handler(w http.ResponseWriter, req *http.Request) {
 	case strings.HasSuffix(req.URL.Path, "/getUpdates"):
 		_, _ = w.Write([]byte(`{"ok":true,"result":[]}`))
 		return
-	case strings.HasSuffix(req.URL.Path, "/sendMessage"):
+	case strings.HasSuffix(req.URL.Path, "/sendMessage"), strings.HasSuffix(req.URL.Path, "/sendRichMessage"):
 		var m map[string]any
 		if json.Unmarshal(body, &m) == nil {
 			r.mu.Lock()
@@ -187,7 +187,12 @@ func TestAdminEndToEnd(t *testing.T) {
 	c.json("POST", "/api/admin/broadcasts", `{"segment":"all","text":"<b>Проверка</b>"}`, &bc)
 	c.json("POST", fmt.Sprintf("/api/admin/broadcasts/%d/test", bc.ID), `{}`, nil)
 	got := rec.messagesTo(1)
-	if len(got) != 1 || got[0]["text"] != "<b>Проверка</b>" || got[0]["parse_mode"] != "HTML" {
+	// Рассылка уходит Rich-сообщением, жирная строка становится заголовком.
+	if len(got) != 1 {
+		t.Fatalf("тест себе: %+v", got)
+	}
+	rich, _ := json.Marshal(got[0]["rich_message"])
+	if string(rich) != `{"blocks":[{"size":2,"text":"Проверка","type":"heading"}]}` {
 		t.Fatalf("тест себе: %+v", got)
 	}
 	if n := len(rec.messagesTo(2001)); n != 0 {
