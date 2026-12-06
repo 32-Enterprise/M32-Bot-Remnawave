@@ -1,4 +1,4 @@
-== send chat=1001 msg=102
+== send chat=1001 msg=102 rich
 <b>Payments and refunds</b>
 
 Send a message here: what you paid for, the amount, the date and method, and the payment number if you have it. We'll check and reply right here.

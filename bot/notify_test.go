@@ -40,6 +40,10 @@ func (b blockedAPI) SendMessage(context.Context, tg.SendParams) (tg.Message, err
 	return tg.Message{}, &tg.Error{Code: 403, Description: "Forbidden: bot was blocked by the user"}
 }
 
+func (b blockedAPI) SendRichMessage(context.Context, tg.RichParams) (tg.Message, error) {
+	return tg.Message{}, &tg.Error{Code: 403, Description: "Forbidden: bot was blocked by the user"}
+}
+
 func TestBlockedMarksUnreachable(t *testing.T) {
 	e := newEnv(t)
 	u := e.start(t)

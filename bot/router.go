@@ -151,7 +151,7 @@ func (b *Bot) banNotice(ctx context.Context, r *req) error {
 			s.Rows = [][]Button{{{Text: b.t(r, "btn.support", nil), URL: link}}}
 		}
 	}
-	_, err := b.api.SendMessage(ctx, tg.SendParams{ChatID: r.chatID, Text: s.Text, ParseMode: "HTML", Markup: s.markup(), DisablePreview: true})
+	_, err := b.send(ctx, r.chatID, s)
 	return err
 }
 

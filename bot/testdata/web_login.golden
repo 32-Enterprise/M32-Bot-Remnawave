@@ -1,4 +1,4 @@
-== send chat=1001 msg=101
+== send chat=1001 msg=101 rich
 🔐 <b>Вход на сайт</b>
 IP: 203.0.113.7
 Устройство: Firefox, Windows

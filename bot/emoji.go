@@ -158,6 +158,19 @@ func (g *iconGuard) SendMessage(ctx context.Context, p tg.SendParams) (tg.Messag
 	return m, err
 }
 
+func (g *iconGuard) SendRichMessage(ctx context.Context, p tg.RichParams) (tg.Message, error) {
+	if g.skip() {
+		p.Markup = withoutIcons(p.Markup)
+	}
+	m, err := g.API.SendRichMessage(ctx, p)
+	if rejectedIcons(err, p.Markup) {
+		g.reject()
+		p.Markup = withoutIcons(p.Markup)
+		return g.API.SendRichMessage(ctx, p)
+	}
+	return m, err
+}
+
 func (g *iconGuard) EditMessageText(ctx context.Context, p tg.EditParams) error {
 	if g.skip() {
 		p.Markup = withoutIcons(p.Markup)

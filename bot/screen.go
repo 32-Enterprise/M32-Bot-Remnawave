@@ -7,11 +7,13 @@ import (
 	"github.com/32-Enterprise/worker/tg"
 )
 
-// Screen это один экран бота: текст и кнопки рядами. Экран собирает функция без побочных действий,
-// а показывает его show. Так экран легко сравнить с эталоном в тесте.
+// Screen это один экран бота: блоки Rich-сообщения и кнопки рядами. Экран собирает функция без побочных действий,
+// а показывает его show. Так экран легко сравнить с эталоном в тесте. Text это текст в HTML-разметке текстов:
+// если блоков нет, он становится абзацами.
 type Screen struct {
-	Text string
-	Rows [][]Button
+	Text   string
+	Blocks []tg.RichBlock
+	Rows   [][]Button
 }
 
 // Button это кнопка экрана. Заполнено ровно одно из Data, URL, Copy, WebApp.
@@ -23,6 +25,20 @@ type Button struct {
 	WebApp string // адрес Mini App
 	// Emoji это id custom emoji для значка кнопки из настройки bot.button_emoji. Пусто: кнопка без значка.
 	Emoji string
+	// Style это цвет кнопки по смыслу: primary, success, danger. Пусто: цвет клиента.
+	Style string
+}
+
+// rich собирает Rich-сообщение экрана. Пустой экран получает пустой абзац: Telegram не шлёт сообщение без блоков.
+func (s Screen) rich() tg.InputRichMessage {
+	blocks := s.Blocks
+	if len(blocks) == 0 {
+		blocks = tg.HTMLParagraphs(s.Text)
+	}
+	if len(blocks) == 0 {
+		blocks = []tg.RichBlock{tg.Paragraph(" ")}
+	}
+	return tg.InputRichMessage{Blocks: blocks}
 }
 
 func (s Screen) markup() *tg.InlineKeyboardMarkup {
@@ -33,7 +49,7 @@ func (s Screen) markup() *tg.InlineKeyboardMarkup {
 	for _, row := range s.Rows {
 		out := make([]tg.InlineKeyboardButton, 0, len(row))
 		for _, b := range row {
-			btn := tg.InlineKeyboardButton{Text: b.Text, CallbackData: b.Data, URL: b.URL, IconCustomEmojiID: b.Emoji}
+			btn := tg.InlineKeyboardButton{Text: b.Text, CallbackData: b.Data, URL: b.URL, IconCustomEmojiID: b.Emoji, Style: b.Style}
 			if b.Copy != "" {
 				btn.CopyText = &tg.CopyTextButton{Text: b.Copy}
 			}
@@ -52,8 +68,8 @@ func (s Screen) markup() *tg.InlineKeyboardMarkup {
 // и запоминает его как сообщение-экран абонента.
 func (b *Bot) show(ctx context.Context, r *req, s Screen) error {
 	if r.msgID != 0 {
-		err := b.api.EditMessageText(ctx, tg.EditParams{ChatID: r.chatID, MessageID: r.msgID, Text: s.Text,
-			ParseMode: "HTML", Markup: s.markup(), DisablePreview: true})
+		msg := s.rich()
+		err := b.api.EditMessageText(ctx, tg.EditParams{ChatID: r.chatID, MessageID: r.msgID, Rich: &msg, Markup: s.markup()})
 		var te *tg.Error
 		switch {
 		case err == nil, errors.As(err, &te) && te.IsNotModified():
@@ -62,8 +78,7 @@ func (b *Bot) show(ctx context.Context, r *req, s Screen) error {
 			return err
 		}
 	}
-	m, err := b.api.SendMessage(ctx, tg.SendParams{ChatID: r.chatID, Text: s.Text, ParseMode: "HTML",
-		Markup: s.markup(), DisablePreview: true})
+	m, err := b.send(ctx, r.chatID, s)
 	if err != nil {
 		return err
 	}
@@ -74,8 +89,13 @@ func (b *Bot) show(ctx context.Context, r *req, s Screen) error {
 	return nil
 }
 
-// say шлёт отдельное короткое сообщение, не трогая экран.
+// send шлёт экран абоненту новым Rich-сообщением.
+func (b *Bot) send(ctx context.Context, chatID int64, s Screen) (tg.Message, error) {
+	return b.api.SendRichMessage(ctx, tg.RichParams{ChatID: chatID, Rich: s.rich(), Markup: s.markup()})
+}
+
+// say шлёт абоненту отдельное короткое сообщение, не трогая экран.
 func (b *Bot) say(ctx context.Context, chatID int64, text string) error {
-	_, err := b.api.SendMessage(ctx, tg.SendParams{ChatID: chatID, Text: text, ParseMode: "HTML", DisablePreview: true})
+	_, err := b.send(ctx, chatID, Screen{Text: text})
 	return err
 }

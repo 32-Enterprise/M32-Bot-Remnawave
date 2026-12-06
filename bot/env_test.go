@@ -38,6 +38,7 @@ type call struct {
 	text   string
 	markup *tg.InlineKeyboardMarkup
 	alert  bool
+	rich   bool // Rich-сообщение: text это его блоки в читаемом виде
 }
 
 // fakeAPI это Telegram, который записывает вызовы. editErr подменяет ответ на правку сообщения.
@@ -78,12 +79,33 @@ func (f *fakeAPI) SendMessage(_ context.Context, p tg.SendParams) (tg.Message, e
 	return tg.Message{MessageID: id, Chat: tg.Chat{ID: p.ChatID}}, nil
 }
 
+func (f *fakeAPI) SendRichMessage(_ context.Context, p tg.RichParams) (tg.Message, error) {
+	if f.rejectIcons && hasIcons(p.Markup) {
+		f.iconRejects++
+		return tg.Message{}, errIcon
+	}
+	f.mu.Lock()
+	if f.sendErr != nil {
+		defer f.mu.Unlock()
+		return tg.Message{}, f.sendErr
+	}
+	f.nextMsg++
+	id := f.nextMsg + 100
+	f.mu.Unlock()
+	f.add(call{method: "send", chat: p.ChatID, msg: id, text: dumpRich(p.Rich), markup: p.Markup, rich: true})
+	return tg.Message{MessageID: id, Chat: tg.Chat{ID: p.ChatID}}, nil
+}
+
 func (f *fakeAPI) EditMessageText(_ context.Context, p tg.EditParams) error {
 	if f.rejectIcons && hasIcons(p.Markup) {
 		f.iconRejects++
 		return errIcon
 	}
-	f.add(call{method: "edit", chat: p.ChatID, msg: p.MessageID, text: p.Text, markup: p.Markup})
+	c := call{method: "edit", chat: p.ChatID, msg: p.MessageID, text: p.Text, markup: p.Markup}
+	if p.Rich != nil {
+		c.text, c.rich = dumpRich(*p.Rich), true
+	}
+	f.add(c)
 	return f.editErr
 }
 
@@ -170,6 +192,9 @@ func render(calls []call) string {
 		if c.alert {
 			sb.WriteString(" alert")
 		}
+		if c.rich {
+			sb.WriteString(" rich")
+		}
 		sb.WriteString("\n")
 		if c.text != "" {
 			sb.WriteString(c.text + "\n")
@@ -183,6 +208,9 @@ func render(calls []call) string {
 					sb.WriteString("[")
 					if btn.IconCustomEmojiID != "" {
 						sb.WriteString("{" + btn.IconCustomEmojiID + "} ")
+					}
+					if btn.Style != "" {
+						sb.WriteString("(" + btn.Style + ") ")
 					}
 					sb.WriteString(btn.Text)
 					switch {
