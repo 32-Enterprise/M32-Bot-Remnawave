@@ -70,3 +70,15 @@ func (b *Bot) DesignLooks() string {
 func (b *Bot) DesignSaved() (menu, custom string, legacy bool) {
 	return b.cfg.String("bot.menu"), b.cfg.String("bot.custom"), strings.TrimSpace(b.cfg.String("bot.button_emoji")) != ""
 }
+
+// DesignLimits это пределы конструктора меню: рядов, кнопок в ряду, своих пунктов, длины текста кнопки, заголовка
+// и текста страницы, ссылки. Те же числа проверяют checkMenu и checkCustom.
+type DesignLimits struct {
+	MenuRows, MenuInRow, Custom, CustomText, PageTitle, PageBody, CustomURL int
+}
+
+// DesignLimits отдаёт пределы конструктора меню.
+func (b *Bot) DesignLimits() DesignLimits {
+	return DesignLimits{MenuRows: maxMenuRows, MenuInRow: maxMenuInRow, Custom: maxCustom, CustomText: maxCustomText,
+		PageTitle: maxPageTitle, PageBody: maxPageBody, CustomURL: maxCustomURL}
+}

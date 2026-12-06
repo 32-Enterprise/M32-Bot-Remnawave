@@ -156,6 +156,7 @@ export interface AdminDesign {
   previews: string[];
   buttons: AdminDesignButton[];
   items: AdminDesignItem[];
+  limits: AdminDesignLimits;
   features: AdminDesignFeature[];
   looks: string;
   menu: string;
@@ -188,6 +189,16 @@ export interface AdminDesignItem {
   text: string;
 }
 
+export interface AdminDesignLimits {
+  menu_rows: number;
+  menu_in_row: number;
+  custom: number;
+  custom_text: number;
+  page_title: number;
+  page_body: number;
+  custom_url: number;
+}
+
 export interface AdminDesignPhotoSet {
   screen: string;
   data_base64: string;
@@ -197,6 +208,7 @@ export interface AdminDesignPreview {
   blocks: unknown[];
   rows: AdminPreviewButton[][];
   photo: string;
+  problems: AdminSettingProblem[];
 }
 
 export interface AdminDesignPreviewReq {
@@ -454,10 +466,25 @@ export interface AdminSettingList {
   items: AdminSetting[];
 }
 
+export interface AdminSettingProblem {
+  key: string;
+  code: string;
+  text: string;
+}
+
 export interface AdminSettingResult {
   pending: boolean;
   confirm_id: number;
   expires_at: string | null;
+}
+
+export interface AdminSettingValue {
+  key: string;
+  value: string;
+}
+
+export interface AdminSettingsSetMany {
+  items: AdminSettingValue[];
 }
 
 export interface AdminSquad {

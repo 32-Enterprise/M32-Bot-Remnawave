@@ -21,7 +21,8 @@ type fakeDesigner struct {
 func (f *fakeDesigner) DesignInfo() DesignInfo {
 	return DesignInfo{Previews: []string{"menu", "sub"}, Looks: `{"btn.buy":{"icon":"5"}}`, Menu: `[["sub","buy"]]`, Legacy: true,
 		Buttons: []AdminDesignButton{{Key: "btn.buy", Text: "🛒 Купить"}, {Key: "btn.back", Text: "← Назад", NoHide: true}},
-		Items:   []AdminDesignItem{{ID: "buy", Text: "🛒 Купить"}, {ID: "sub", Text: "📱 Моя подписка"}}}
+		Items:   []AdminDesignItem{{ID: "buy", Text: "🛒 Купить"}, {ID: "sub", Text: "📱 Моя подписка"}},
+		Limits:  AdminDesignLimits{MenuRows: 12, MenuInRow: 3, Custom: 10, CustomText: 40, PageTitle: 64, PageBody: 3000, CustomURL: 512}}
 }
 
 func (f *fakeDesigner) Preview(_ context.Context, adminTg int64, screen string, draft map[string]string) (AdminDesignPreview, error) {
@@ -62,7 +63,8 @@ func TestAdminDesign(t *testing.T) {
 	golden(t, "admin_design", first.Body.Bytes())
 	decode(t, first, &got)
 	if len(got.Screens) == 0 || got.Screens[0].Key != "default" || got.Screens[0].Photo != nil || got.Looks == "" ||
-		len(got.Features) == 0 || got.Features[0].Key == "" || len(got.Buttons) != 2 || !got.Legacy || got.Menu == "" {
+		len(got.Features) == 0 || got.Features[0].Key == "" || len(got.Buttons) != 2 || !got.Legacy || got.Menu == "" ||
+		got.Limits.MenuRows != 12 || got.Limits.PageBody != 3000 || len(got.Items) != 2 {
 		t.Fatalf("раздел: %+v", got)
 	}
 	pic := designJPEG(t)
@@ -113,8 +115,23 @@ func TestAdminDesignPreview(t *testing.T) {
 	rec := e.post(e.owner, "/api/admin/design/preview", `{"screen":"menu","draft":{"buttons":"{}","features":{"promo":false}}}`)
 	golden(t, "admin_design_preview", rec.Body.Bytes())
 	decode(t, rec, &p)
-	if len(p.Rows) != 1 || d.draft["feature.promo"] != "false" {
+	if len(p.Rows) != 1 || d.draft["feature.promo"] != "false" || p.Problems == nil || len(p.Problems) != 0 {
 		t.Fatalf("превью: %+v %v", p, d.draft)
+	}
+	// Проблемы черновика проверяет сервер теми же проверками, что и при сохранении: раздел Mini App не выключить,
+	// пока бот в режиме Mini App. Экран всё равно собирается.
+	if err := e.cfg.Set("bot.mode", "app"); err != nil {
+		t.Fatal(err)
+	}
+	rec = e.post(e.owner, "/api/admin/design/preview", `{"screen":"menu","draft":{"features":{"app":false,"promo":false}}}`)
+	golden(t, "admin_design_preview_problems", rec.Body.Bytes())
+	decode(t, rec, &p)
+	if len(p.Rows) != 1 || len(p.Problems) != 1 || p.Problems[0].Key != "feature.app" || p.Problems[0].Code != core.ErrAppModeOn.Code ||
+		p.Problems[0].Text == "" {
+		t.Fatalf("проблемы черновика: %+v", p.Problems)
+	}
+	if e.cfg.Bool("feature.promo") != true {
+		t.Fatal("превью записало настройку")
 	}
 	// Черновик принимает только оформление и разделы: прочие настройки через превью не подсунуть.
 	if rec := e.post(e.owner, "/api/admin/design/preview", `{"screen":"menu","draft":{"features":{"token":true}}}`); rec.Code != 400 {

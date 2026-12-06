@@ -33,6 +33,7 @@ type DesignInfo struct {
 	Buttons  []AdminDesignButton
 	Items    []AdminDesignItem
 	Looks    string
+	Limits   AdminDesignLimits
 	Menu     string // сохранённая bot.menu
 	Custom   string // сохранённая bot.custom
 	Legacy   bool   // задана устаревшая bot.button_emoji: при сохранении кнопок её очищают
@@ -44,6 +45,7 @@ type AdminDesign struct {
 	Previews []string             `json:"previews"`
 	Buttons  []AdminDesignButton  `json:"buttons"`
 	Items    []AdminDesignItem    `json:"items"`
+	Limits   AdminDesignLimits    `json:"limits"`
 	Features []AdminDesignFeature `json:"features"`
 	Looks    string               `json:"looks"`
 	Menu     string               `json:"menu"`
@@ -82,6 +84,18 @@ type AdminDesignButton struct {
 type AdminDesignItem struct {
 	ID   string `json:"id"`
 	Text string `json:"text"`
+}
+
+// AdminDesignLimits это пределы конструктора меню, те же, что проверяет бот при записи: рядов, кнопок в ряду,
+// своих пунктов, знаков в тексте кнопки, заголовке и тексте страницы, байт в ссылке.
+type AdminDesignLimits struct {
+	MenuRows   int `json:"menu_rows"`
+	MenuInRow  int `json:"menu_in_row"`
+	Custom     int `json:"custom"`
+	CustomText int `json:"custom_text"`
+	PageTitle  int `json:"page_title"`
+	PageBody   int `json:"page_body"`
+	CustomURL  int `json:"custom_url"`
 }
 
 // AdminDesignFeature это выключатель раздела и его настройка.
@@ -135,11 +149,20 @@ func (d AdminDesignDraft) settings() (map[string]string, error) {
 	return out, nil
 }
 
-// AdminDesignPreview это экран, как его покажет бот. Blocks это блоки Rich-сообщения Telegram.
+// AdminDesignPreview это экран, как его покажет бот. Blocks это блоки Rich-сообщения Telegram. Problems это
+// что не так с черновиком: проверки те же, что при сохранении. Пусто: черновик можно сохранять.
 type AdminDesignPreview struct {
-	Blocks []any                  `json:"blocks"`
-	Rows   [][]AdminPreviewButton `json:"rows"`
-	Photo  string                 `json:"photo"`
+	Blocks   []any                  `json:"blocks"`
+	Rows     [][]AdminPreviewButton `json:"rows"`
+	Photo    string                 `json:"photo"`
+	Problems []AdminSettingProblem  `json:"problems"`
+}
+
+// AdminSettingProblem это что не так с настройкой черновика: ключ, код ошибки и пояснение владельцу.
+type AdminSettingProblem struct {
+	Key  string `json:"key"`
+	Code string `json:"code"`
+	Text string `json:"text"`
 }
 
 // AdminPreviewButton это кнопка превью.
@@ -192,7 +215,7 @@ func (a *adminAPI) designGet(_ http.ResponseWriter, r *http.Request, ad adminCtx
 		return nil, err
 	}
 	info := d.DesignInfo()
-	out := AdminDesign{Previews: info.Previews, Buttons: info.Buttons, Items: info.Items, Looks: info.Looks,
+	out := AdminDesign{Previews: info.Previews, Buttons: info.Buttons, Items: info.Items, Limits: info.Limits, Looks: info.Looks,
 		Menu: info.Menu, Custom: info.Custom, Legacy: info.Legacy}
 	for _, key := range core.ScreenKeys() {
 		s := AdminDesignScreen{Key: key}
@@ -260,7 +283,19 @@ func (a *adminAPI) designPreview(w http.ResponseWriter, r *http.Request, ad admi
 	if err != nil {
 		return nil, err
 	}
-	return d.Preview(r.Context(), ad.Admin.TgID, screen, draft)
+	p, err := d.Preview(r.Context(), ad.Admin.TgID, screen, draft)
+	if err != nil {
+		return nil, err
+	}
+	p.Problems = []AdminSettingProblem{}
+	problems, err := a.d.Core.CheckSettings(r.Context(), ad.Actor, draft)
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range problems {
+		p.Problems = append(p.Problems, AdminSettingProblem{Key: x.Key, Code: x.Code, Text: x.Text})
+	}
+	return p, nil
 }
 
 func (a *adminAPI) designSend(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {

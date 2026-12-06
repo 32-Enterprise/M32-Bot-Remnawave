@@ -101,6 +101,15 @@
       "text": "📱 Моя подписка"
     }
   ],
+  "limits": {
+    "menu_rows": 12,
+    "menu_in_row": 3,
+    "custom": 10,
+    "custom_text": 40,
+    "page_title": 64,
+    "page_body": 3000,
+    "custom_url": 512
+  },
   "features": [
     {
       "name": "app",

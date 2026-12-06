@@ -157,6 +157,34 @@ func (a *adminAPI) settingSet(w http.ResponseWriter, r *http.Request, ad adminCt
 	return settingResult(a.d.Core.SetSetting(r.Context(), ad.Actor, in.Key, in.Value))
 }
 
+// AdminSettingValue это настройка и новое значение.
+type AdminSettingValue struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
+// AdminSettingsSetMany это несколько настроек одной правкой: применяются все или ни одной. Значение, равное
+// умолчанию, сбрасывает настройку: «Меню по умолчанию» шлёт пустые bot.menu и bot.custom.
+type AdminSettingsSetMany struct {
+	Items []AdminSettingValue `json:"items"`
+}
+
+func (a *adminAPI) settingsSetMany(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
+	var in AdminSettingsSetMany
+	// Свои пункты меню со страницами длиннее обычного тела: предел как у черновика «Оформления».
+	if err := DecodeMax(w, r, &in, maxDraftBody); err != nil {
+		return nil, err
+	}
+	values := make(map[string]string, len(in.Items))
+	for _, it := range in.Items {
+		if _, dup := values[it.Key]; dup {
+			return nil, core.WithDetail(core.ErrInvalid, "настройка повторяется")
+		}
+		values[it.Key] = it.Value
+	}
+	return settingResult(a.d.Core.SetSettings(r.Context(), ad.Actor, values))
+}
+
 func (a *adminAPI) settingReset(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
 	var in struct {
 		Key string `json:"key"`

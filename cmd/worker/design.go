@@ -13,6 +13,9 @@ type designer struct{ b *bot.Bot }
 func (d designer) DesignInfo() api.DesignInfo {
 	info := api.DesignInfo{Previews: bot.PreviewScreens(), Looks: d.b.DesignLooks()}
 	info.Menu, info.Custom, info.Legacy = d.b.DesignSaved()
+	l := d.b.DesignLimits()
+	info.Limits = api.AdminDesignLimits{MenuRows: l.MenuRows, MenuInRow: l.MenuInRow, Custom: l.Custom, CustomText: l.CustomText,
+		PageTitle: l.PageTitle, PageBody: l.PageBody, CustomURL: l.CustomURL}
 	for _, x := range d.b.DesignButtons() {
 		info.Buttons = append(info.Buttons, api.AdminDesignButton{Key: x.Key, Text: x.Text, NoHide: x.NoHide, NoIcon: x.NoIcon})
 	}

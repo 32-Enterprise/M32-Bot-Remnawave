@@ -100,3 +100,39 @@ func TestDesignLooks(t *testing.T) {
 		t.Fatalf("пункты меню: %+v", items)
 	}
 }
+
+// Проблемы черновика «Оформления» находят те же проверки, что и запись настроек: checkMenu, checkCustom,
+// checkButtons. Текст проблемы это подсказка проверки владельцу.
+func TestDesignDraftProblems(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	menu, custom, buttons := `[["sub"]]`, `[{"id":11,"text":"Канал","url":"https://t.me/x"}]`, `{"btn.back":{"hide":true}}`
+	got, err := e.c.CheckSettings(ctx, e.c.ConsoleActor(), map[string]string{"bot.menu": menu, "bot.custom": custom,
+		"bot.buttons": buttons, "feature.promo": "false"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []core.SettingProblem{
+		{Key: "bot.buttons", Code: core.ErrBadSetting.Code, Text: checkButtons(buttons).String()},
+		{Key: "bot.custom", Code: core.ErrBadSetting.Code, Text: checkCustom(custom).String()},
+		{Key: "bot.menu", Code: core.ErrBadSetting.Code, Text: checkMenu(menu).String()},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("проблемы:\n%+v\nждали\n%+v", got, want)
+	}
+	got, err = e.c.CheckSettings(ctx, e.c.ConsoleActor(), map[string]string{"bot.menu": `[["sub","buy"],["c:1"]]`,
+		"bot.custom": `[{"id":1,"text":"Канал","url":"https://t.me/x"}]`})
+	if err != nil || len(got) != 0 {
+		t.Errorf("годный черновик: %+v %v", got, err)
+	}
+}
+
+// Пределы конструктора меню отдаёт бот: у фронта нет своих чисел.
+func TestDesignLimits(t *testing.T) {
+	e := newEnv(t)
+	want := DesignLimits{MenuRows: maxMenuRows, MenuInRow: maxMenuInRow, Custom: maxCustom, CustomText: maxCustomText,
+		PageTitle: maxPageTitle, PageBody: maxPageBody, CustomURL: maxCustomURL}
+	if got := e.b.DesignLimits(); got != want || got.MenuRows == 0 {
+		t.Fatalf("пределы: %+v", got)
+	}
+}

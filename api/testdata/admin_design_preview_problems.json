@@ -1,0 +1,27 @@
+{
+  "blocks": [
+    {
+      "text": "menu",
+      "type": "heading"
+    }
+  ],
+  "rows": [
+    [
+      {
+        "text": "Купить",
+        "style": "",
+        "icon": "",
+        "action": "buy",
+        "url": ""
+      }
+    ]
+  ],
+  "photo": "",
+  "problems": [
+    {
+      "key": "feature.app",
+      "code": "E1062",
+      "text": "бот в режиме Mini App: сначала переключите его в текстовый режим"
+    }
+  ]
+}
