@@ -12,6 +12,8 @@ func TestCheckMenu(t *testing.T) {
 	}{
 		{"пусто: меню как было", "", true},
 		{"обычная", `[["sub","con"],["buy"],["c:1","c:2"]]`, true},
+		{"с пунктом app", `[["app","sub"],["buy"]]`, true},
+		{"app дважды", `[["app","sub"],["buy","app"]]`, false},
 		{"без покупки", `[["sub","con"]]`, false},
 		{"без подписки", `[["buy"]]`, false},
 		{"четыре в ряду", `[["sub","con","buy","bal"]]`, false},
@@ -116,4 +118,23 @@ func FuzzMenuLayout(f *testing.F) {
 			}
 		}
 	})
+}
+
+// Пункт app в первом ряду: кнопка открывает Mini App. Раздел Mini App выключен: пункт пропадает.
+func TestMenuAppItem(t *testing.T) {
+	e := newEnv(t)
+	e.set(t, "bot.menu", `[["app","sub"],["buy"]]`)
+	e.start(t)
+	e.press(t, userTg, 5, "m")
+	golden(t, "menu_app_item", e.api.take())
+	e.set(t, "feature.app", "false")
+	e.press(t, userTg, 5, "m")
+	if got := render(e.api.take()); strings.Contains(got, "▣") || !strings.Contains(got, "→ sub]") {
+		t.Fatalf("пункт app при выключенном разделе: %s", got)
+	}
+	e.set(t, "feature.app", "true", "bot.mode", "app")
+	e.press(t, userTg, 5, "m")
+	if got := render(e.api.take()); strings.Contains(got, "Открыть приложение ▣") || strings.Contains(got, "→ sub]") {
+		t.Fatalf("в режиме app меню нет: %s", got)
+	}
 }

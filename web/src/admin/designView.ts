@@ -166,7 +166,7 @@ export function applyPreset(current: Looks, preset: Looks, known: string[]): Loo
   return out
 }
 
-export const builtinItems = ['trial', 'sub', 'con', 'buy', 'bal', 'ref', 'promo', 'help', 'gf', 'lang']
+export const builtinItems = ['trial', 'sub', 'con', 'buy', 'bal', 'ref', 'promo', 'help', 'gf', 'lang', 'app']
 
 export function parseMenu(raw: string): string[][] {
   if (!raw.trim()) return defaultMenu.map((r) => [...r])

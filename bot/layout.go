@@ -25,7 +25,7 @@ const (
 const customPrefix = "c:"
 
 // menuItems это встроенные пункты меню: ключ текста кнопки и раздел, без которого пункт не показывается.
-// Имя пункта совпадает с действием кнопки.
+// Имя пункта совпадает с действием кнопки. Пункт app не действие, а кнопка web_app на Mini App.
 var menuItems = map[string]struct{ key, feature string }{
 	"trial": {"btn.trial", ""},
 	"sub":   {"btn.sub", ""},
@@ -37,6 +37,7 @@ var menuItems = map[string]struct{ key, feature string }{
 	"help":  {"btn.support", core.FeatureSupport},
 	"gf":    {"btn.gift", core.FeatureGifts},
 	"lang":  {"btn.lang", core.FeatureLang},
+	"app":   {"btn.app", core.FeatureApp},
 }
 
 // defaultMenu это меню без раскладки владельца.
@@ -92,7 +93,7 @@ func checkMenu(v string) *settings.Hint {
 		}
 		for _, it := range row {
 			if !knownItem(it) {
-				return settings.Bad("пункт не найден: встроенные sub, con, buy, bal, ref, promo, help, gf, lang, trial, свои c:1 … c:10")
+				return settings.Bad("пункт не найден: встроенные sub, con, buy, bal, ref, promo, help, gf, lang, trial, app, свои c:1 … c:10")
 			}
 			if seen[it] {
 				return settings.Bad("пункт повторяется: каждый пункт в меню один раз")
@@ -244,9 +245,13 @@ func (b *Bot) menuItem(r *req, it string, hasSub bool, custom map[int]customItem
 		return Button{}, false
 	case it == "lang" && len(b.tx.Langs()) < 2:
 		return Button{}, false
+	case it == "app" && (b.url == "" || b.appMode(r)): // в режиме Mini App меню нет, а без адреса кнопка не откроется
+		return Button{}, false
 	}
 	bt := b.btn(r, m.key, it)
 	switch it {
+	case "app":
+		bt.Data, bt.WebApp = "", b.miniAppURL()
 	case "trial", "buy":
 		bt = bt.as(stylePay)
 	case "sub":

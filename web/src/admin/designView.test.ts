@@ -39,6 +39,7 @@ describe('раскладка меню', () => {
       ['чужой пункт', [['sub', 'buy', 'nope']], 'не найден'],
       ['свой пункт 11', [['sub', 'buy', 'c:11']], 'не найден'],
       ['свои пункты', [['sub', 'buy'], ['c:1', 'c:10']], ''],
+      ['пункт app', [['app', 'sub'], ['buy']], ''],
     ]
     for (const [name, rows, want] of cases) {
       const got = menuProblem(rows)

@@ -212,7 +212,7 @@ var base = []Def{
 	{Key: "bot.buttons", Kind: KindString, Default: "", Group: "bot", Screen: ScreenDesign,
 		Desc: "Оформление кнопок бота, JSON по ключу кнопки: emoji (обычный эмодзи вместо эмодзи из текста, «-» убирает), icon (id Premium-эмодзи), style (primary, success, danger), hide (скрыть). Удобнее править в разделе «Оформление»"},
 	{Key: "bot.menu", Kind: KindString, Default: "", Group: "bot", Screen: ScreenDesign,
-		Desc: "Раскладка главного меню, JSON рядов по 1-3 пункта: sub, con, buy, bal, ref, promo, help, gf, lang, trial и свои c:1 … c:10. Нужны buy и sub. Пусто: меню как было. Удобнее править в разделе «Оформление»"},
+		Desc: "Раскладка главного меню, JSON рядов по 1-3 пункта: sub, con, buy, bal, ref, promo, help, gf, lang, trial, app (открыть Mini App) и свои c:1 … c:10. Нужны buy и sub. Пусто: меню как было. Удобнее править в разделе «Оформление»"},
 	{Key: "bot.custom", Kind: KindString, Default: "", Group: "bot", Screen: ScreenDesign,
 		Desc: "Свои пункты меню, до 10: id, text, emoji, style и ровно одно из url (https:// или t.me/) и страницы (title до 64, body до 3000 символов). В меню попадают через c:id в bot.menu"},
 	{Key: "bot.polling", Kind: KindBool, Default: "false", Group: "bot", Restart: true,
