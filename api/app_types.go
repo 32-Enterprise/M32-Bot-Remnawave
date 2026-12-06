@@ -55,10 +55,12 @@ func appTypes() []reflect.Type {
 
 // MeResponse это главная кабинета.
 type MeResponse struct {
-	Lang           string        `json:"lang"`
-	Username       string        `json:"username"`
-	Balance        int64         `json:"balance"` // копейки
-	Maintenance    bool          `json:"maintenance"`
+	Lang        string `json:"lang"`
+	Username    string `json:"username"`
+	Balance     int64  `json:"balance"` // копейки
+	Maintenance bool   `json:"maintenance"`
+	// Features это включённые разделы (core.Feature*): страница прячет остальные.
+	Features       []string      `json:"features"`
 	TrialAvailable bool          `json:"trial_available"`
 	Sub            *SubView      `json:"sub"`
 	Gateways       []GatewayView `json:"gateways"`

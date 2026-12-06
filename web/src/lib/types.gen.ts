@@ -600,6 +600,7 @@ export interface MeResponse {
   username: string;
   balance: number;
   maintenance: boolean;
+  features: string[];
   trial_available: boolean;
   sub: SubView | null;
   gateways: GatewayView[];

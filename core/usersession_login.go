@@ -100,6 +100,9 @@ type WebLoginResult struct {
 
 // WebLoginStart начинает вход в браузере: запрос живёт 5 минут. IP и браузер берёт вызывающий из соединения.
 func (c *Core) WebLoginStart(ctx context.Context, info LoginInfo) (WebLoginStarted, error) {
+	if err := c.Need(FeatureApp); err != nil {
+		return WebLoginStarted{}, err
+	}
 	info = cleanInfo(info)
 	st := WebLoginStarted{ID: randomToken(), Nonce: randomToken()}
 	st.Code, _ = loginCodes()

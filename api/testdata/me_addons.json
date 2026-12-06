@@ -3,6 +3,17 @@
   "username": "ivan72",
   "balance": 75000,
   "maintenance": false,
+  "features": [
+    "app",
+    "balance",
+    "devices",
+    "gifts",
+    "lang",
+    "promo",
+    "referrals",
+    "support",
+    "trial"
+  ],
   "trial_available": false,
   "sub": {
     "state": "active",

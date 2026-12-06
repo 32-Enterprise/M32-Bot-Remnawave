@@ -60,6 +60,9 @@ type CabinetTx interface {
 
 // OpenSession выдаёт токен сессии абоненту. Забаненному сессия не выдаётся.
 func (c *Core) OpenSession(ctx context.Context, userID int64, kind SessionKind, info LoginInfo) (string, UserSession, error) {
+	if err := c.Need(FeatureApp); err != nil {
+		return "", UserSession{}, err
+	}
 	var token string
 	var s UserSession
 	err := c.tx(ctx, func(tx Tx) error {
@@ -97,6 +100,9 @@ func (c *Core) openSessionTx(tx Tx, userID int64, kind SessionKind, info LoginIn
 // (браузер без запросов 7 дней) сессия и неизвестный токен дают одну и ту же ErrSessionGone, забаненный ErrBanned.
 // Проверка идёт на читающих соединениях и ничего не пишет; время последнего запроса обновляется не чаще раза в минуту.
 func (c *Core) SessionUser(ctx context.Context, token string) (User, UserSession, error) {
+	if err := c.Need(FeatureApp); err != nil {
+		return User{}, UserSession{}, err
+	}
 	if token == "" || len(token) > 128 {
 		return User{}, UserSession{}, ErrSessionGone
 	}

@@ -3,6 +3,17 @@
   "username": "ivan11",
   "balance": 0,
   "maintenance": true,
+  "features": [
+    "app",
+    "balance",
+    "devices",
+    "gifts",
+    "lang",
+    "promo",
+    "referrals",
+    "support",
+    "trial"
+  ],
   "trial_available": true,
   "sub": null,
   "gateways": [

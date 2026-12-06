@@ -37,6 +37,7 @@ type LimitDetails struct {
 var statuses = map[*core.Error]int{
 	core.ErrNotFound:       http.StatusNotFound,
 	core.ErrForbidden:      http.StatusForbidden,
+	core.ErrFeatureOff:     http.StatusForbidden,
 	core.ErrBanned:         http.StatusForbidden,
 	core.ErrOwnerOnly:      http.StatusForbidden,
 	core.ErrInvalid:        http.StatusBadRequest,
