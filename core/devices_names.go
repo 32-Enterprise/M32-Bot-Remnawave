@@ -16,6 +16,9 @@ const maxHWIDLen = 128
 // RenameDevice задаёт устройству своё имя до 32 знаков. Пустое имя снимает его. Имя хранится у нас, панель
 // о нём не знает. Переименовать можно только устройство из списка самого абонента в панели.
 func (c *Core) RenameDevice(ctx context.Context, userID int64, hwid, name string) error {
+	if err := c.Need(FeatureDevices); err != nil {
+		return err
+	}
 	if err := c.asUser(ctx, userID, userAct{}, "", nil); err != nil {
 		return err
 	}

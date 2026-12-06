@@ -28,6 +28,9 @@ func (c *Core) panelErr(op string, err error) error {
 
 // Devices отдаёт устройства абонента из панели: к ним добавлены своё имя абонента и приложение из белого списка.
 func (c *Core) Devices(ctx context.Context, userID int64) ([]PanelDevice, error) {
+	if err := c.Need(FeatureDevices); err != nil {
+		return nil, err
+	}
 	s, err := c.panelSub(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -49,6 +52,9 @@ func (c *Core) Devices(ctx context.Context, userID int64) ([]PanelDevice, error)
 
 // DeleteDevice отвязывает одно устройство абонента. Действие идёт через очередь и выполняется сразу.
 func (c *Core) DeleteDevice(ctx context.Context, userID int64, hwid string) error {
+	if err := c.Need(FeatureDevices); err != nil {
+		return err
+	}
 	if err := c.asUser(ctx, userID, userAct{}, "", nil); err != nil {
 		return err
 	}
@@ -60,6 +66,9 @@ func (c *Core) DeleteDevice(ctx context.Context, userID int64, hwid string) erro
 
 // ResetDevices отвязывает все устройства абонента. Действие идёт через очередь и выполняется сразу.
 func (c *Core) ResetDevices(ctx context.Context, userID int64) error {
+	if err := c.Need(FeatureDevices); err != nil {
+		return err
+	}
 	if err := c.asUser(ctx, userID, userAct{}, "", nil); err != nil {
 		return err
 	}

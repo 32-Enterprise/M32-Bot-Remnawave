@@ -1,6 +1,7 @@
 package core_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -32,5 +33,80 @@ func TestFeatures(t *testing.T) {
 	}
 	if e.c.Feature("опечатка") || !errors.Is(e.c.Need("опечатка"), core.ErrFeatureOff) {
 		t.Fatal("неизвестный раздел должен быть выключен")
+	}
+}
+
+// Выключенный раздел отвечает E1007 в каждом своём сценарии, ничего не меняя.
+func TestFeatureOffScenarios(t *testing.T) {
+	e := newPayEnv(t)
+	ctx := context.Background()
+	for _, k := range []string{"feature.referrals", "feature.promo", "feature.balance", "feature.lang", "feature.support", "feature.devices"} {
+		if err := e.cfg.Set(k, "false"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id := e.user.ID
+	cases := []struct {
+		name string
+		call func() error
+	}{
+		{"приглашения", func() error { _, err := e.c.RefStats(ctx, id); return err }},
+		{"промокод", func() error { _, err := e.c.ApplyPromo(ctx, id, "BONUS7"); return err }},
+		{"история баланса", func() error { _, err := e.c.History(ctx, id, 10); return err }},
+		{"пополнение на свою сумму", func() error { _, _, err := e.c.CreatePayment(ctx, id, "fake", 10000); return err }},
+		{"язык", func() error { return e.c.SetLang(ctx, id, "en") }},
+		{"карточка поддержки", func() error { _, err := e.c.SupportCard(ctx, id); return err }},
+		{"связь с поддержкой", func() error { return e.c.LinkSupport(ctx, -100, 5, id) }},
+		{"устройства", func() error { _, err := e.c.Devices(ctx, id); return err }},
+		{"отвязать устройство", func() error { return e.c.DeleteDevice(ctx, id, "hw") }},
+		{"отвязать все", func() error { return e.c.ResetDevices(ctx, id) }},
+		{"имя устройства", func() error { return e.c.RenameDevice(ctx, id, "hw", "Телефон") }},
+	}
+	for _, tc := range cases {
+		if err := tc.call(); !errors.Is(err, core.ErrFeatureOff) {
+			t.Errorf("%s: ждали E1007, получили %v", tc.name, err)
+		}
+	}
+	if u, _ := e.c.User(ctx, id); u.Lang != "ru" {
+		t.Errorf("язык поменялся при выключенном разделе: %s", u.Lang)
+	}
+}
+
+// Без раздела баланса пополнение идёт только на недостачу к покупке, а деньги на балансе тратятся как обычно.
+func TestBalanceOffStillSpends(t *testing.T) {
+	e := newPayEnv(t)
+	ctx := context.Background()
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 27900})
+	e.topup(t, 30000)
+	if err := e.cfg.Set("feature.balance", "false"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, 27900, "manual-buy-0000000001"); err != nil {
+		t.Fatalf("покупка с баланса при выключенном разделе: %v", err)
+	}
+	if e.balance(t) != 2100 {
+		t.Fatalf("списано не 279 ₽: остаток %d", e.balance(t))
+	}
+	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.c.CreatePayment(ctx, e.user.ID, "fake", 25800); err != nil {
+		t.Fatalf("пополнение на недостачу к покупке: %v", err)
+	}
+}
+
+// Без приглашений пришедший по ссылке не записывается приглашённым, бонусов нет.
+func TestReferralsOffNoInvite(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	if err := e.cfg.Set("feature.referrals", "false"); err != nil {
+		t.Fatal(err)
+	}
+	u, err := e.c.RegisterRef(ctx, 2002, "petr", "ru", e.user.RefCode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.ReferrerID != 0 {
+		t.Fatalf("пригласивший записан при выключенных приглашениях: %d", u.ReferrerID)
 	}
 }

@@ -143,6 +143,9 @@ func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, 
 	if err := c.asUser(ctx, userID, userAct{legal: true}, "", nil); err != nil {
 		return Payment{}, Invoice{}, err
 	}
+	if err := c.topupAllowed(ctx, userID, offer); err != nil {
+		return Payment{}, Invoice{}, err
+	}
 	g, ok := c.gateway(gateway)
 	if !ok || !c.visible(g) {
 		return Payment{}, Invoice{}, ErrNoGateway
@@ -473,5 +476,20 @@ func (c *Core) ownPayment(ctx context.Context, userID, paymentID int64) error {
 			return ErrNotFound
 		}
 		return nil
+	})
+}
+
+// topupAllowed пропускает пополнение при выключенном балансе только под покупку: есть запомненный выбор или это
+// автоплатёж. Пополнять баланс на свою сумму без раздела баланса нельзя.
+func (c *Core) topupAllowed(ctx context.Context, userID int64, offer *ConsentOffer) error {
+	if offer != nil || c.Feature(FeatureBalance) {
+		return nil
+	}
+	return c.store.Tx(ctx, func(tx Tx) error {
+		_, err := tx.PendingBuy(userID)
+		if errors.Is(err, ErrNotFound) {
+			return ErrFeatureOff
+		}
+		return err
 	})
 }

@@ -102,7 +102,7 @@ func realPart(tx Tx, userID, price int64) (int64, error) {
 // иначе пачка новых аккаунтов по своей ссылке давала бы бесплатные деньги. Бонус уникален для абонента.
 func (c *Core) welcomeBonus(tx Tx, userID int64, now time.Time) error {
 	bonus := c.cfg.Int("ref.welcome_bonus")
-	if bonus <= 0 {
+	if bonus <= 0 || !c.Feature(FeatureReferrals) {
 		return nil
 	}
 	u, err := tx.User(userID)
@@ -125,7 +125,7 @@ func (c *Core) welcomeBonus(tx Tx, userID int64, now time.Time) error {
 // считается от той части цены, что оплачена настоящими деньгами (realPart): деньги админа, промокода и подарков
 // процента не дают.
 func (c *Core) referralBonus(tx Tx, buyer User, refType RefType, refID, price int64, now time.Time) error {
-	if buyer.ReferrerID == 0 || buyer.ReferrerID == buyer.ID || price <= 0 {
+	if buyer.ReferrerID == 0 || buyer.ReferrerID == buyer.ID || price <= 0 || !c.Feature(FeatureReferrals) {
 		return nil
 	}
 	// Настоящие деньги покупки учитываются и до порога: потом они не превратятся в процент с денег админа.
@@ -159,5 +159,8 @@ func (c *Core) referralBonus(tx Tx, buyer User, refType RefType, refID, price in
 
 // RefStats отдаёт цифры приглашений абонента: сколько пришло, сколько купили, сколько заработано.
 func (c *Core) RefStats(ctx context.Context, userID int64) (RefStats, error) {
+	if err := c.Need(FeatureReferrals); err != nil {
+		return RefStats{}, err
+	}
 	return c.store.RefStats(ctx, userID)
 }

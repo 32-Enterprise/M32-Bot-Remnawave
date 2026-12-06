@@ -17,6 +17,9 @@ type SupportCard struct {
 // SupportCard собирает карточку абонента для поддержки. Только чтение, права не нужны:
 // карточку видят админы в своей группе, абонент её не получает.
 func (c *Core) SupportCard(ctx context.Context, userID int64) (SupportCard, error) {
+	if err := c.Need(FeatureSupport); err != nil {
+		return SupportCard{}, err
+	}
 	var card SupportCard
 	u, err := c.store.User(ctx, userID)
 	if err != nil {
@@ -49,6 +52,9 @@ const supportKeep = 30 * 24 * time.Hour
 
 // LinkSupport запоминает, что сообщение chatMsgID в группе chatID относится к абоненту userID.
 func (c *Core) LinkSupport(ctx context.Context, chatID, chatMsgID, userID int64) error {
+	if err := c.Need(FeatureSupport); err != nil {
+		return err
+	}
 	return c.tx(ctx, func(tx Tx) error { return tx.AddSupportMsg(chatID, chatMsgID, userID, c.clock.Now()) })
 }
 

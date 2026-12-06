@@ -102,6 +102,9 @@ func (c *Core) savePromoTx(ctx context.Context, tx Tx, a Admin, p *Promo, now ti
 // своей транзакцией, а удачная возвращает попытку назад. После 10 неудачных за 10 минут любые попытки
 // отклоняются до конца окна, даже верные. Так пачка параллельных запросов счётчик не обходит.
 func (c *Core) ApplyPromo(ctx context.Context, userID int64, code string) (Promo, error) {
+	if err := c.Need(FeaturePromo); err != nil {
+		return Promo{}, err
+	}
 	if err := c.asUser(ctx, userID, userAct{legal: true}, "", nil); err != nil {
 		return Promo{}, err
 	}

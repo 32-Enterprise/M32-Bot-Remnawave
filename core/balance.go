@@ -19,6 +19,9 @@ func (c *Core) RegisterRef(ctx context.Context, tgID int64, username, lang, refC
 	if lang == "" {
 		lang = "ru"
 	}
+	if !c.Feature(FeatureReferrals) {
+		refCode = "" // приглашения выключены: пришедший по ссылке заводится как обычный абонент
+	}
 	var out User
 	err := c.tx(ctx, func(tx Tx) error {
 		u, err := tx.UserByTg(tgID)
@@ -37,6 +40,9 @@ func (c *Core) RegisterRef(ctx context.Context, tgID int64, username, lang, refC
 
 // History отдаёт последние движения денег абонента.
 func (c *Core) History(ctx context.Context, userID int64, limit int) ([]LedgerEntry, error) {
+	if err := c.Need(FeatureBalance); err != nil {
+		return nil, err
+	}
 	if limit <= 0 || limit > 100 {
 		limit = 100
 	}

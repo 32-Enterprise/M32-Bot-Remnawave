@@ -42,6 +42,9 @@ func (c *Core) UserByTg(ctx context.Context, tgID int64) (User, error) {
 
 // SetLang меняет язык абонента. Код языка вида ru, en или pt-br.
 func (c *Core) SetLang(ctx context.Context, userID int64, lang string) error {
+	if err := c.Need(FeatureLang); err != nil {
+		return err
+	}
 	if !validLang(lang) {
 		return ErrInvalid
 	}
