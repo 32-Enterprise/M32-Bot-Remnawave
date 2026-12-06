@@ -45,7 +45,20 @@ type Def struct {
 	// её меняют только через «Да» владельца в Telegram.
 	Money  bool
 	Secret bool // секрет хранится в базе зашифрованным и наружу целиком не отдаётся
+	// Restart значит, что процесс читает настройку один раз при старте: новое значение действует после перезапуска.
+	Restart bool
+	// Screen это экран админки, на котором настройку правят (Screen*). Пусто: правят в общих «Настройках».
+	Screen string
 }
+
+// Экраны админки, у которых есть свои настройки.
+const (
+	ScreenGateways    = "gateways"
+	ScreenNotify      = "notify"
+	ScreenDesign      = "design"
+	ScreenBot         = "bot"
+	ScreenMaintenance = "maintenance"
+)
 
 // Ошибки, по которым вызывающий отличает отказы.
 var (
@@ -71,6 +84,12 @@ func AddGateway(name, title string, extra ...Def) {
 			registry = append(registry, d)
 		}
 	}
+	// Экран «Кассы» показывает все ключи с именем кассы в начале, и те, что заведены в общем реестре (stars.rate).
+	for i := range registry {
+		if strings.HasPrefix(registry[i].Key, name+".") {
+			registry[i].Screen = ScreenGateways
+		}
+	}
 }
 
 // gatewayDefs описывает общие настройки кассы: включена, название, порядок, пределы суммы.
@@ -88,7 +107,7 @@ func gatewayDefs(name, title string) []Def {
 var base = []Def{
 	{Key: "pay.pending_hours", Kind: KindInt, Default: "24", Group: "pay",
 		Desc: "Через сколько часов неоплаченный платёж считается истёкшим"},
-	{Key: "trial.enabled", Kind: KindBool, Default: "true", Group: "trial",
+	{Key: "trial.enabled", Kind: KindBool, Default: "true", Group: "trial", Screen: ScreenDesign,
 		Desc: "Выдавать ли пробный период новым абонентам"},
 	{Key: "mail.enabled", Kind: KindBool, Default: "false", Group: "mail",
 		Desc: "Вход по почте и письма абонентам. Работает, когда настроен SMTP-сервер"},
@@ -130,19 +149,19 @@ var base = []Def{
 		Desc: "Ссылка на канал для кнопки, если канал закрытый: https://t.me/+…. Для открытого хватит @имени"},
 	{Key: "trial.max_per_hour", Kind: KindInt, Default: "30", Group: "trial",
 		Desc: "Сколько пробных периодов выдать за час всем вместе, 0 без предела. Поток новых аккаунтов упрётся в предел"},
-	{Key: "notify.payments", Kind: KindBool, Default: "true", Group: "notify",
+	{Key: "notify.payments", Kind: KindBool, Default: "true", Group: "notify", Screen: ScreenNotify,
 		Desc: "Слать в группу тему «Платежи»"},
-	{Key: "notify.trials", Kind: KindBool, Default: "true", Group: "notify",
+	{Key: "notify.trials", Kind: KindBool, Default: "true", Group: "notify", Screen: ScreenNotify,
 		Desc: "Слать в группу тему «Пробные»"},
-	{Key: "notify.new", Kind: KindBool, Default: "true", Group: "notify",
+	{Key: "notify.new", Kind: KindBool, Default: "true", Group: "notify", Screen: ScreenNotify,
 		Desc: "Слать в группу тему «Новые»"},
-	{Key: "notify.support", Kind: KindBool, Default: "true", Group: "notify",
+	{Key: "notify.support", Kind: KindBool, Default: "true", Group: "notify", Screen: ScreenNotify,
 		Desc: "Слать в группу тему «Поддержка»"},
-	{Key: "notify.errors", Kind: KindBool, Default: "true", Group: "notify",
+	{Key: "notify.errors", Kind: KindBool, Default: "true", Group: "notify", Screen: ScreenNotify,
 		Desc: "Слать в группу тему «Ошибки»"},
-	{Key: "notify.security", Kind: KindBool, Default: "true", Group: "notify",
+	{Key: "notify.security", Kind: KindBool, Default: "true", Group: "notify", Screen: ScreenNotify,
 		Desc: "Слать в группу тему «Безопасность (выключить нельзя)»"},
-	{Key: "notify.summary", Kind: KindBool, Default: "true", Group: "notify",
+	{Key: "notify.summary", Kind: KindBool, Default: "true", Group: "notify", Screen: ScreenNotify,
 		Desc: "Слать в группу тему «Сводка за день»"},
 	{Key: "grace.enabled", Kind: KindBool, Default: "false", Group: "grace",
 		Desc: "Мягкий доступ: после окончания платной подписки абонент ещё несколько дней сидит на отдельном скваде с малым лимитом. Включается только при заполненных сквадах"},
@@ -182,25 +201,25 @@ var base = []Def{
 		Desc: "Готовые суммы пополнения в рублях через запятую"},
 	{Key: "stars.rate", Kind: KindMoney, Default: "150", Group: "pay", Money: true,
 		Desc: "Сколько копеек стоит одна звезда Telegram"},
-	{Key: "connect.apps", Kind: KindString, Default: "happ,v2raytun", Group: "bot",
+	{Key: "connect.apps", Kind: KindString, Default: "happ,v2raytun", Group: "bot", Screen: ScreenBot,
 		Desc: "Приложения на экране подключения через запятую, первое главное. Лучше одно-два"},
-	{Key: "app.miniapp", Kind: KindBool, Default: "false", Group: "bot",
+	{Key: "app.miniapp", Kind: KindBool, Default: "false", Group: "bot", Screen: ScreenBot, Restart: true,
 		Desc: "Кнопка меню бота открывает Mini App (кабинет). Выключено: обычный список команд"},
-	{Key: "app.name", Kind: KindString, Default: "Worker", Group: "bot",
+	{Key: "app.name", Kind: KindString, Default: "Worker", Group: "bot", Screen: ScreenBot,
 		Desc: "Название кабинета под иконкой на экране телефона и в манифесте, до 45 знаков. Иконку загружают в разделе «Настройки» над списком"},
-	{Key: "bot.button_emoji", Kind: KindString, Default: "", Group: "bot",
+	{Key: "bot.button_emoji", Kind: KindString, Default: "", Group: "bot", Screen: ScreenDesign,
 		Desc: "Устарела, значки теперь в bot.buttons (поле icon). Пока у кнопки нет своего значка там, берётся отсюда: ключ кнопки и id custom emoji через равно, пары через запятую"},
-	{Key: "bot.buttons", Kind: KindString, Default: "", Group: "bot",
+	{Key: "bot.buttons", Kind: KindString, Default: "", Group: "bot", Screen: ScreenDesign,
 		Desc: "Оформление кнопок бота, JSON по ключу кнопки: emoji (обычный эмодзи вместо эмодзи из текста, «-» убирает), icon (id Premium-эмодзи), style (primary, success, danger), hide (скрыть). Удобнее править в разделе «Оформление»"},
-	{Key: "bot.menu", Kind: KindString, Default: "", Group: "bot",
+	{Key: "bot.menu", Kind: KindString, Default: "", Group: "bot", Screen: ScreenDesign,
 		Desc: "Раскладка главного меню, JSON рядов по 1-3 пункта: sub, con, buy, bal, ref, promo, help, gf, lang, trial и свои c:1 … c:10. Нужны buy и sub. Пусто: меню как было. Удобнее править в разделе «Оформление»"},
-	{Key: "bot.custom", Kind: KindString, Default: "", Group: "bot",
+	{Key: "bot.custom", Kind: KindString, Default: "", Group: "bot", Screen: ScreenDesign,
 		Desc: "Свои пункты меню, до 10: id, text, emoji, style и ровно одно из url (https:// или t.me/) и страницы (title до 64, body до 3000 символов). В меню попадают через c:id в bot.menu"},
-	{Key: "bot.polling", Kind: KindBool, Default: "false", Group: "bot",
+	{Key: "bot.polling", Kind: KindBool, Default: "false", Group: "bot", Restart: true,
 		Desc: "Опрос getUpdates вместо вебхука: для запуска на своём компьютере без https. Применяется после перезапуска"},
-	{Key: "support.contact", Kind: KindString, Default: "", Group: "bot",
+	{Key: "support.contact", Kind: KindString, Default: "", Group: "bot", Screen: ScreenBot,
 		Desc: "Контакт поддержки: @имя или ссылка. Его видят заблокированные абоненты, а если админ-группа не привязана, все. Пусто: текст без контакта"},
-	{Key: "maintenance.on", Kind: KindBool, Default: "false", Group: "bot",
+	{Key: "maintenance.on", Kind: KindBool, Default: "false", Group: "bot", Screen: ScreenMaintenance,
 		Desc: "Техработы: абоненты видят текст о работах, админы пользуются ботом. Оплаты и панель работают"},
 	{Key: "lang.default", Kind: KindString, Default: "ru", Group: "texts",
 		Desc: "Язык текстов, если нужного перевода нет"},
@@ -214,13 +233,13 @@ var base = []Def{
 		Desc: "Версия оферты и политики. Сменили документы: поменяйте версию, и абоненты согласятся снова"},
 	{Key: "promo.days_max_uses", Kind: KindInt, Default: "100", Group: "trial",
 		Desc: "Наибольшее число активаций промокода на дни. У такого промокода предел активаций обязателен, без него ставится 1"},
-	{Key: "http.addr", Kind: KindString, Default: "127.0.0.1:8080", Group: "http",
+	{Key: "http.addr", Kind: KindString, Default: "127.0.0.1:8080", Group: "http", Restart: true,
 		Desc: "Адрес, на котором Worker принимает вебхуки (за обратным прокси с https). Применяется после перезапуска"},
 	{Key: "http.trusted_proxies", Kind: KindString, Default: "127.0.0.1,::1", Group: "http",
 		Desc: "Адреса обратных прокси, которым верим в заголовках X-Real-IP и X-Forwarded-For: IP и сети через запятую. Пусто: заголовки не читаются. Меняется только через «Да» владельца"},
 	{Key: "backup.keep", Kind: KindInt, Default: "14", Group: "backup",
 		Desc: "Сколько последних ежедневных бэкапов базы хранить, остальные удаляются"},
-	{Key: "bot.token", Kind: KindString, Default: "", Group: "bot", Secret: true,
+	{Key: "bot.token", Kind: KindString, Default: "", Group: "bot", Secret: true, Screen: ScreenBot,
 		Desc: "Новый токен бота после смены из админки. Пустой значит токен из .env"},
 	{Key: "panel.reconcile_minutes", Kind: KindInt, Default: "60", Group: "panel",
 		Desc: "Как часто сверять базу с панелью, минуты"},

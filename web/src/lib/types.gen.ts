@@ -398,6 +398,8 @@ export interface AdminSetting {
   changed: boolean;
   secret: boolean;
   confirm: boolean;
+  restart: boolean;
+  screen: string;
 }
 
 export interface AdminSettingList {

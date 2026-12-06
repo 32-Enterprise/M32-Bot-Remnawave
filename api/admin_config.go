@@ -36,6 +36,8 @@ type AdminSetting struct {
 	Changed bool   `json:"changed"`
 	Secret  bool   `json:"secret"`
 	Confirm bool   `json:"confirm"` // меняется только через «Да» владельца в Telegram
+	Restart bool   `json:"restart"` // новое значение действует после перезапуска службы
+	Screen  string `json:"screen"`  // экран админки, где настройку правят; пусто: общие «Настройки»
 }
 
 // AdminSettingList это настройки, подходящие под поиск.
@@ -109,7 +111,7 @@ func (a *adminAPI) textReset(w http.ResponseWriter, r *http.Request, ad adminCtx
 
 func settingDTO(s core.SettingInfo) AdminSetting {
 	return AdminSetting{Key: s.Key, Kind: s.Kind, Group: s.Group, Desc: s.Desc, Default: s.Default, Value: s.Value,
-		Changed: s.Changed, Secret: s.Secret, Confirm: s.Confirm}
+		Changed: s.Changed, Secret: s.Secret, Confirm: s.Confirm, Restart: s.Restart, Screen: s.Screen}
 }
 
 func (a *adminAPI) settingsList(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {

@@ -9,7 +9,9 @@
       "value": "7",
       "changed": true,
       "secret": false,
-      "confirm": false
+      "confirm": false,
+      "restart": false,
+      "screen": ""
     }
   ]
 }

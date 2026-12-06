@@ -17,7 +17,7 @@ describe('настройки бота на эталонах API', () => {
 
   it('секрет: поле пустое, значение только маской, нужно «Да»', () => {
     const v = settingView({ key: 'yookassa.secret_key', kind: 'string', group: 'pay', desc: '', default: '', value: '••••XYZ1',
-      changed: true, secret: true, confirm: true })
+      changed: true, secret: true, confirm: true, restart: false, screen: 'gateways' })
     expect(v.input).toBe('')
     expect(v.placeholder).toContain('••••XYZ1')
     expect(v.inputType).toBe('password')

@@ -18,7 +18,9 @@
           "value": "true",
           "changed": true,
           "secret": false,
-          "confirm": true
+          "confirm": true,
+          "restart": false,
+          "screen": "gateways"
         },
         {
           "key": "manual.title",
@@ -29,7 +31,9 @@
           "value": "Перевод по реквизитам",
           "changed": false,
           "secret": false,
-          "confirm": false
+          "confirm": false,
+          "restart": false,
+          "screen": "gateways"
         },
         {
           "key": "manual.sort",
@@ -40,7 +44,9 @@
           "value": "0",
           "changed": false,
           "secret": false,
-          "confirm": false
+          "confirm": false,
+          "restart": false,
+          "screen": "gateways"
         },
         {
           "key": "manual.min",
@@ -51,7 +57,9 @@
           "value": "0",
           "changed": false,
           "secret": false,
-          "confirm": true
+          "confirm": true,
+          "restart": false,
+          "screen": "gateways"
         },
         {
           "key": "manual.max",
@@ -62,7 +70,9 @@
           "value": "0",
           "changed": false,
           "secret": false,
-          "confirm": true
+          "confirm": true,
+          "restart": false,
+          "screen": "gateways"
         },
         {
           "key": "manual.details",
@@ -73,7 +83,9 @@
           "value": "Карта 0000",
           "changed": true,
           "secret": false,
-          "confirm": true
+          "confirm": true,
+          "restart": false,
+          "screen": "gateways"
         }
       ]
     },
@@ -95,7 +107,9 @@
           "value": "false",
           "changed": false,
           "secret": false,
-          "confirm": true
+          "confirm": true,
+          "restart": false,
+          "screen": "gateways"
         },
         {
           "key": "stars.rate",
@@ -106,7 +120,9 @@
           "value": "150",
           "changed": false,
           "secret": false,
-          "confirm": true
+          "confirm": true,
+          "restart": false,
+          "screen": "gateways"
         },
         {
           "key": "stars.enabled",
@@ -117,7 +133,9 @@
           "value": "true",
           "changed": true,
           "secret": false,
-          "confirm": true
+          "confirm": true,
+          "restart": false,
+          "screen": "gateways"
         },
         {
           "key": "stars.title",
@@ -128,7 +146,9 @@
           "value": "Telegram Stars",
           "changed": false,
           "secret": false,
-          "confirm": false
+          "confirm": false,
+          "restart": false,
+          "screen": "gateways"
         },
         {
           "key": "stars.sort",
@@ -139,7 +159,9 @@
           "value": "0",
           "changed": false,
           "secret": false,
-          "confirm": false
+          "confirm": false,
+          "restart": false,
+          "screen": "gateways"
         },
         {
           "key": "stars.min",
@@ -150,7 +172,9 @@
           "value": "0",
           "changed": false,
           "secret": false,
-          "confirm": true
+          "confirm": true,
+          "restart": false,
+          "screen": "gateways"
         },
         {
           "key": "stars.max",
@@ -161,7 +185,9 @@
           "value": "0",
           "changed": false,
           "secret": false,
-          "confirm": true
+          "confirm": true,
+          "restart": false,
+          "screen": "gateways"
         }
       ]
     },
@@ -183,7 +209,9 @@
           "value": "true",
           "changed": true,
           "secret": false,
-          "confirm": true
+          "confirm": true,
+          "restart": false,
+          "screen": "gateways"
         },
         {
           "key": "fake.title",
@@ -194,7 +222,9 @@
           "value": "Тестовая касса",
           "changed": false,
           "secret": false,
-          "confirm": false
+          "confirm": false,
+          "restart": false,
+          "screen": "gateways"
         },
         {
           "key": "fake.sort",
@@ -205,7 +235,9 @@
           "value": "0",
           "changed": false,
           "secret": false,
-          "confirm": false
+          "confirm": false,
+          "restart": false,
+          "screen": "gateways"
         },
         {
           "key": "fake.min",
@@ -216,7 +248,9 @@
           "value": "0",
           "changed": false,
           "secret": false,
-          "confirm": true
+          "confirm": true,
+          "restart": false,
+          "screen": "gateways"
         },
         {
           "key": "fake.max",
@@ -227,7 +261,9 @@
           "value": "0",
           "changed": false,
           "secret": false,
-          "confirm": true
+          "confirm": true,
+          "restart": false,
+          "screen": "gateways"
         }
       ]
     }

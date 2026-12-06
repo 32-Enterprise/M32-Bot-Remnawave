@@ -1,0 +1,17 @@
+{
+  "items": [
+    {
+      "key": "app.miniapp",
+      "kind": "bool",
+      "group": "bot",
+      "desc": "Кнопка меню бота открывает Mini App (кабинет). Выключено: обычный список команд",
+      "default": "false",
+      "value": "false",
+      "changed": false,
+      "secret": false,
+      "confirm": false,
+      "restart": true,
+      "screen": "bot"
+    }
+  ]
+}
