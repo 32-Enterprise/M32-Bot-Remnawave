@@ -274,8 +274,23 @@ tg_get_me() {
 
 # panel_status АДРЕС ТОКЕН: код ответа панели на запрос версии (000, если панель не отвечает).
 panel_status() {
-  printf 'url = "%s/api/system/metadata"\nheader = "Authorization: Bearer %s"\n' "$1" "$2" |
-    curl -s -o /dev/null -w '%{http_code}' --max-time 15 -K - || true
+  {
+    printf 'url = "%s/api/system/metadata"\nheader = "Authorization: Bearer %s"\n' "$1" "$2"
+    if [ -n "${3:-}" ]; then printf 'header = "Cookie: %s"\n' "$3"; fi
+  } | curl -s -o /dev/null -w '%{http_code}' --max-time 15 -K - || true
+}
+
+# gate_cookie ВВОД: кука ворот панели из ссылки входа (https://panel/...?имя=значение) или из строки имя=значение.
+# Печатает имя=значение. Не похоже ни на то, ни на другое: код 1.
+gate_cookie() {
+  local v="$1"
+  case "$v" in
+    *\?*) v="${v#*\?}" ;;
+  esac
+  v="${v%%&*}"
+  v="${v%%#*}"
+  printf '%s' "$v" | grep -Eq '^[A-Za-z0-9._~-]+=[A-Za-z0-9._~%+/:@-]+$' || return 1
+  printf '%s' "$v"
 }
 
 # resolve_a ДОМЕН: IPv4-адреса из A-записи.
@@ -403,7 +418,8 @@ check_panel() {
       return 1
     } ;;
   esac
-  code=$(panel_status "$url" "$token")
+  code=$(panel_status "$url" "$token" "${PANEL_COOKIE:-}")
+  PANEL_CODE="$code"
   case "$code" in
     200) ;;
     401 | 403)
@@ -440,6 +456,16 @@ ask_all() {
     PANEL_URL="${ANSWER%/}"
     read_answer "API-токен панели (ввод не виден): " secret
     PANEL_TOKEN="$ANSWER"
+    PANEL_COOKIE="" PANEL_CODE=""
+    check_panel "$PANEL_URL" "$PANEL_TOKEN" && break
+    # Ворота перед панелью (nginx пускает только с секретной кукой из ссылки входа) рвут соединение: код 000.
+    [ "$PANEL_CODE" = 000 ] || continue
+    read_answer "Если панель открывается только секретной ссылкой, вставьте эту ссылку или куку имя=значение (Enter, если нет): " secret
+    [ -n "$ANSWER" ] || continue
+    if ! PANEL_COOKIE=$(gate_cookie "$ANSWER"); then
+      say "Это не ссылка с секретом и не кука имя=значение."
+      continue
+    fi
     check_panel "$PANEL_URL" "$PANEL_TOKEN" && break
   done
   SECRET_KEY=$(openssl rand -base64 32)
@@ -468,6 +494,7 @@ write_env() {
       printf 'PUBLIC_URL=https://%s\n' "$DOMAIN"
       printf 'PANEL_URL=%s\n' "$PANEL_URL"
       printf 'PANEL_TOKEN=%s\n' "$PANEL_TOKEN"
+      if [ -n "${PANEL_COOKIE:-}" ]; then printf 'PANEL_COOKIE=%s\n' "$PANEL_COOKIE"; fi
       printf 'SECRET_KEY=%s\n' "$SECRET_KEY"
       printf 'DB_PATH=%s/worker.db\n' "$DATA_DIR"
       printf 'HTTP_ADDR=%s\n' "$HTTP_ADDR"

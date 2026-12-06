@@ -22,6 +22,7 @@ tg_get_me() { [ "$1" = ` + goodToken + ` ] && echo workerbot; }
 panel_status() {
   case "$1:$2" in
     https://panel.example.com:goodpanel) echo 200 ;;
+    https://gated.example.com:goodpanel) if [ "${3:-}" = "gate=ok" ]; then echo 200; else echo 000; fi ;;
     https://panel.example.com:*) echo 401 ;;
     *) echo 000 ;;
   esac
