@@ -18,7 +18,7 @@ var adminOnly = map[string]bool{
 	// Ошибки админки и входа в неё: абонент их не видит (список из раздела 3 отчёта).
 	"err.bad_markup": true, "err.bad_text": true, "err.bad_setting": true, "err.period_too_long": true,
 	"err.broadcast_busy": true, "err.unreachable": true, "err.zero_amount": true, "err.need_comment": true,
-	"err.already_paid": true, "err.refund_failed": true, "err.no_keys": true, "err.grace_no_squad": true,
+	"err.already_paid": true, "err.refund_failed": true, "err.no_keys": true, "err.token_on_bot_screen": true, "err.grace_no_squad": true,
 	"err.campaign_code": true, "err.bad_login": true, "err.confirm_gone": true, "err.not_confirmed": true,
 	"err.weak_password": true, "err.no_password": true, "err.bad_token": true, "err.owner_only": true,
 	"err.confirm_pending": true, "err.bad_backup": true, "err.backup_too_big": true, "err.import_busy": true,

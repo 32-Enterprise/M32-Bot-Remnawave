@@ -24,6 +24,8 @@ var admDefs = []Def{
 		En: "The payment is already credited"},
 	{Key: "err.no_keys", Default: "Сначала заполните ключи",
 		En: "Fill in the keys first"},
+	{Key: "err.token_on_bot_screen", Default: "Токен бота меняется в разделе «Бот»: там его сначала проверит Telegram",
+		En: "The bot token is changed in the Bot section, where Telegram checks it first"},
 	{Key: "err.grace_no_squad", Default: "Сначала укажите сквады мягкого доступа",
 		En: "Set the grace access squads first"},
 	{Key: "admin.broadcast_done", Params: []string{"sent", "failed", "blocked", "total"},

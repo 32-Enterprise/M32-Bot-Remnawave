@@ -308,6 +308,7 @@
     "err.refund_failed": "The payment provider refused the refund",
     "err.session_gone": "You've been signed out. Please sign in again",
     "err.tariff_hidden": "This plan is no longer sold. Please choose another one",
+    "err.token_on_bot_screen": "The bot token is changed in the Bot section, where Telegram checks it first",
     "err.too_long": "Too long. Shorten it and send again",
     "err.too_many_tries": "Too many attempts. Wait a while, up to an hour, and try again",
     "err.trial_busy": "Lots of requests right now. Try the free trial in an hour or choose a plan",

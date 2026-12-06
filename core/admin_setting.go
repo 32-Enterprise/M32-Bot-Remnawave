@@ -136,7 +136,7 @@ func (c *Core) changeSetting(ctx context.Context, actor Actor, p settingPayload)
 // проверяет его в Telegram и после «Да» ставит вебхук. Сохранённый без вебхука токен выключил бы бота.
 func botTokenElsewhere(key string) error {
 	if key == "bot.token" {
-		return WithDetail(ErrNoKeys, "токен бота меняется в разделе «Бот»: там его сначала проверит Telegram")
+		return ErrTokenOnBotScreen
 	}
 	return nil
 }

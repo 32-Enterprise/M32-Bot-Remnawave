@@ -9,8 +9,8 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
-// Токен бота не меняется общим путём настроек: ни записью, ни сбросом, ни заявкой на секрет. Ответ E4050
-// с подсказкой про экран «Бот», заявки нет, токен прежний. Меняет его только RequestBotToken с проверкой.
+// Токен бота не меняется общим путём настроек: ни записью, ни сбросом, ни заявкой на секрет. Ответ E4051
+// «токен бота меняется в разделе «Бот»», заявки нет, токен прежний. Меняет его только RequestBotToken с проверкой.
 func TestBotTokenNotViaSettings(t *testing.T) {
 	e := newSecEnv(t)
 	ctx := context.Background()
@@ -28,9 +28,8 @@ func TestBotTokenNotViaSettings(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			before := e.st.Fingerprint()
 			err := c.call()
-			var d interface{ Detail() string }
-			if !errors.Is(err, core.ErrNoKeys) || !errors.As(err, &d) || !strings.Contains(d.Detail(), "«Бот»") {
-				t.Fatalf("ждали E4050 с подсказкой про «Бот», получили %v", err)
+			if !errors.Is(err, core.ErrTokenOnBotScreen) || !strings.Contains(err.Error(), "«Бот»") {
+				t.Fatalf("ждали E4051 с подсказкой про «Бот», получили %v", err)
 			}
 			if e.st.Fingerprint() != before || e.cfg.Secret("bot.token") != "" {
 				t.Fatal("отказ что-то изменил")
