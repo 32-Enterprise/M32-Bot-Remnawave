@@ -1,11 +1,15 @@
 import type { Component } from 'svelte'
 import Audit from './Audit.svelte'
+import Bot from './Bot.svelte'
 import Broadcasts from './Broadcasts.svelte'
 import Campaigns from './Campaigns.svelte'
 import Design from './Design.svelte'
 import Gateways from './Gateways.svelte'
+import MaintenanceScreen from './MaintenanceScreen.svelte'
+import MigrateScreen from './MigrateScreen.svelte'
 import Notify from './Notify.svelte'
 import Overview from './Overview.svelte'
+import Palette from './Palette.svelte'
 import Payments from './Payments.svelte'
 import Promos from './Promos.svelte'
 import Settings from './Settings.svelte'
@@ -28,11 +32,15 @@ export const screens: Record<string, Screen> = {
   promos: plain(Promos),
   campaigns: plain(Campaigns),
   broadcasts: plain(Broadcasts),
-  texts: plain(Texts),
+  bot: plain(Bot),
   design: plain(Design),
-  settings: plain(Settings),
+  palette: plain(Palette),
+  texts: plain(Texts),
   gateways: plain(Gateways),
   notifications: plain(Notify),
   team: plain(Team),
   audit: plain(Audit),
+  maintenance: plain(MaintenanceScreen),
+  migrate: plain(MigrateScreen),
+  settings: plain(Settings),
 }

@@ -195,7 +195,7 @@
     border-radius: 8px;
   }
   .mrow.new {
-    color: var(--muted);
+    color: var(--hint);
     align-items: center;
   }
   .chip {
@@ -205,7 +205,7 @@
     padding: 4px 8px;
     border: 1px solid var(--line);
     border-radius: 6px;
-    background: var(--panel);
+    background: var(--surface);
     cursor: grab;
   }
   .mini {

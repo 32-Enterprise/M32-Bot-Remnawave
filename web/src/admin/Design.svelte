@@ -150,7 +150,7 @@
   }
   .tabs .on {
     background: var(--accent);
-    color: #fff;
+    color: var(--accent-text);
   }
   .design {
     display: grid;
