@@ -24,6 +24,7 @@ func TestSettingScreens(t *testing.T) {
 		"bot.menu": settings.ScreenDesign, "bot.buttons": settings.ScreenDesign, "bot.custom": settings.ScreenDesign,
 		"bot.button_emoji": settings.ScreenDesign, "trial.enabled": settings.ScreenDesign, "gifts.enabled": settings.ScreenDesign,
 		"support.contact": settings.ScreenBot, "connect.apps": settings.ScreenBot, "bot.token": settings.ScreenBot,
+		"bot.mode":       settings.ScreenBot,
 		"maintenance.on": settings.ScreenMaintenance,
 		"trial.days":     "", "summary.hour": "", "bot.polling": "", "http.addr": "", "pay.presets": "",
 	}

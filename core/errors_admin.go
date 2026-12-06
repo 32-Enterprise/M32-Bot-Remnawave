@@ -20,6 +20,13 @@ var (
 // ErrTokenOnBotScreen отвечает на bot.token общим путём настроек: токен меняет экран «Бот» с проверкой в Telegram.
 var ErrTokenOnBotScreen = newErr("E4051", "err.token_on_bot_screen", "токен бота меняется в разделе «Бот»")
 
+// Режим бота Mini App: он ставится, только когда абонент сможет открыть Mini App, и держит раздел включённым.
+var (
+	ErrNeedAppFeature = newErr("E1060", "err.need_app_feature", "для режима Mini App включите раздел Mini App")
+	ErrNeedHTTPS      = newErr("E1061", "err.need_https", "для режима Mini App нужен адрес сервиса на https")
+	ErrAppModeOn      = newErr("E1062", "err.app_mode_on", "бот в режиме Mini App: сначала переключите его в текстовый режим")
+)
+
 // detailed это ошибка ядра с пояснением для админа: какой тег не разрешён, какие подстановки допустимы.
 type detailed struct {
 	base   *Error
