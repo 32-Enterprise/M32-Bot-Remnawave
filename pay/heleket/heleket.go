@@ -20,8 +20,8 @@ import (
 	"github.com/32-Enterprise/worker/settings"
 )
 
-// DefaultBaseURL это адрес API Heleket.
-const DefaultBaseURL = "https://api.heleket.com/v1"
+// DefaultBaseURL это адрес API Heleket. С ноября 2026 heleket.com не существует, API живёт на heleket.hk.
+const DefaultBaseURL = "https://api.heleket.hk/v1"
 
 const (
 	keyMerchant = "heleket.merchant"

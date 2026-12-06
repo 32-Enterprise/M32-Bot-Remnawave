@@ -248,3 +248,11 @@ func FuzzVerify(f *testing.F) {
 		}
 	})
 }
+
+// Домен heleket.com перестал существовать в ноябре 2026, API Heleket отвечает на heleket.hk.
+func TestDefaultBaseURL(t *testing.T) {
+	g := New(nil, "", nil)
+	if g.baseURL != "https://api.heleket.hk/v1" {
+		t.Fatalf("адрес API %q, нужен https://api.heleket.hk/v1", g.baseURL)
+	}
+}
