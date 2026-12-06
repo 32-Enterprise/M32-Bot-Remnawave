@@ -3,8 +3,8 @@ package texts
 // appDefs это тексты кабинета (ключи app.*) и тексты бота, которые нужны входу на сайт.
 var appDefs = []Def{
 	{Key: "bot.web_login", Params: []string{"ip", "device"},
-		Default: "🔐 <b>Вход на сайт</b>\nIP: {ip}\nУстройство: {device}\n\nНажмите код, только если сами видите его на своём экране в браузере прямо сейчас. Если ссылку или код вам прислал или продиктовал кто-то другой, нажмите «Это не я».",
-		En:      "🔐 <b>Website login</b>\nIP: {ip}\nDevice: {device}\n\nTap the code only if you can see it yourself on your own browser screen right now. If someone else sent you this link or told you the code, tap “Not me”."},
+		Default: "<b>🔐 Вход на сайт</b>\nIP: {ip}\nУстройство: {device}\n\nНажмите код, только если сами видите его на своём экране в браузере прямо сейчас. Если ссылку или код вам прислал или продиктовал кто-то другой, нажмите «Это не я».",
+		En:      "<b>🔐 Website login</b>\nIP: {ip}\nDevice: {device}\n\nTap the code only if you can see it yourself on your own browser screen right now. If someone else sent you this link or told you the code, tap “Not me”."},
 	{Key: "bot.web_device_unknown", Default: "неизвестное устройство", En: "unknown device"},
 	{Key: "bot.web_login_locked", Default: "🚫 Вход отклонён. Было три неверных кода подряд, вход на сайт для вас закрыт на час. Если это были не вы, завершите чужие сеансы в настройках Telegram.", En: "🚫 Login rejected. Three wrong codes in a row: website login is blocked for you for an hour. If it wasn't you, log out unknown devices in Telegram settings."},
 	{Key: "bot.web_login_ok", Default: "✅ Вход подтверждён. Вернитесь на сайт.",

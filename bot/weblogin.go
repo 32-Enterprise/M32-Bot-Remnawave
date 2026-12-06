@@ -24,7 +24,7 @@ func (b *Bot) showWebLogin(ctx context.Context, r *req, nonce string) error {
 	r.msgID = 0 // ссылка открывается командой: ответ идёт новым сообщением
 	return b.show(ctx, r, Screen{
 		Text: b.t(r, "bot.web_login", map[string]string{"ip": p.IP, "device": device}),
-		Rows: [][]Button{row, {b.btn(r, "btn.not_me", data("wl", p.ID, "no"))}},
+		Rows: [][]Button{row, {b.btn(r, "btn.not_me", data("wl", p.ID, "no")).as(styleDanger)}},
 	})
 }
 

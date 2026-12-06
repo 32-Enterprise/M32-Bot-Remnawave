@@ -20,7 +20,7 @@ func (b *Bot) showLegal(ctx context.Context, r *req) error {
 	if t.PrivacyURL != "" {
 		rows = append(rows, []Button{{Text: b.t(r, "btn.legal_privacy", nil), URL: t.PrivacyURL}})
 	}
-	rows = append(rows, []Button{b.btn(r, "btn.legal_accept", data("tos", t.Version))}, []Button{b.btn(r, "btn.support", "help")})
+	rows = append(rows, []Button{b.btn(r, "btn.legal_accept", data("tos", t.Version)).as(stylePay)}, []Button{b.btn(r, "btn.support", "help")})
 	_ = b.answer(ctx, r, "")
 	return b.show(ctx, r, Screen{Text: b.t(r, "legal.ask", nil), Rows: rows})
 }
