@@ -69,6 +69,7 @@ func (t *telegram) paidURL(paymentID int64) string {
 // настраивает в фоне с повторами: Telegram недоступен при старте, кассы и панель его не ждут.
 func (t *telegram) start(ctx context.Context, run func(func())) {
 	run(func() { t.bot.Run(ctx, t.updates) })
+	run(func() { t.bot.KeepMenuButton(ctx, bot.MenuButtonEvery) })
 	run(func() {
 		t.retry(ctx, "getMe", func() error {
 			me, err := t.client.GetMe(ctx)

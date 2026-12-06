@@ -3,12 +3,10 @@ package bot
 import (
 	"context"
 
-	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/tg"
 )
 
-// Setup ставит список команд на каждом языке бота и кнопку меню. Зовётся при старте процесса.
-// Если включён Mini App, кнопка меню открывает его, иначе это обычный список команд.
+// Setup ставит список команд на каждом языке бота. Зовётся при старте процесса. Кнопку меню ставит KeepMenuButton.
 func (b *Bot) Setup(ctx context.Context) error {
 	for _, lang := range b.tx.Langs() {
 		r := &req{lang: lang}
@@ -28,9 +26,5 @@ func (b *Bot) Setup(ctx context.Context) error {
 			return err
 		}
 	}
-	if b.cfg.Bool("app.miniapp") && b.core.Feature(core.FeatureApp) && b.url != "" {
-		r := &req{lang: b.lang("")}
-		return b.api.SetChatMenuButton(ctx, 0, b.t(r, "btn.app", nil), b.url+"/app/")
-	}
-	return b.api.SetChatMenuButton(ctx, 0, "", "")
+	return nil
 }

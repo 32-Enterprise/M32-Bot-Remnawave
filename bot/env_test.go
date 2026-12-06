@@ -53,7 +53,8 @@ type fakeAPI struct {
 	badFiles map[string]bool // file_id, которых Telegram не знает
 	// rejectIcons заставляет Telegram отвечать 400 на кнопки со значком: так он отказывает, когда значок недоступен боту.
 	rejectIcons bool
-	iconRejects int // сколько запросов со значками Telegram отклонил
+	iconRejects int   // сколько запросов со значками Telegram отклонил
+	menuErr     error // ответ на setChatMenuButton; неудачный вызов не записывается
 }
 
 func (f *fakeAPI) add(c call) {
@@ -161,8 +162,27 @@ func (f *fakeAPI) SetMyCommands(_ context.Context, cmds []tg.BotCommand, lang st
 }
 
 func (f *fakeAPI) SetChatMenuButton(_ context.Context, chat int64, text, url string) error {
+	f.mu.Lock()
+	err := f.menuErr
+	f.mu.Unlock()
+	if err != nil {
+		return err
+	}
 	f.add(call{method: "menu_button", chat: chat, text: text + " " + url})
 	return nil
+}
+
+// menuSeen отдаёт поставленные кнопки меню, не забирая вызовы.
+func (f *fakeAPI) menuSeen() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []string
+	for _, c := range f.calls {
+		if c.method == "menu_button" {
+			out = append(out, c.text)
+		}
+	}
+	return out
 }
 
 func (f *fakeAPI) CreateForumTopic(_ context.Context, chat int64, name string) (int, error) {

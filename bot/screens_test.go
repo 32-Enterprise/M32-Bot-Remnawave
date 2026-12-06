@@ -316,10 +316,6 @@ func TestSetupCommands(t *testing.T) {
 	if err := e.b.Setup(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	e.set(t, "app.miniapp", "true")
-	if err := e.b.Setup(context.Background()); err != nil {
-		t.Fatal(err)
-	}
 	golden(t, "setup", e.api.take())
 }
 

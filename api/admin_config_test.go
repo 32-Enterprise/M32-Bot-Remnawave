@@ -50,8 +50,10 @@ func TestAdminSettingsGoldenAndMask(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	golden(t, "admin_settings", e.get(e.owner, "/api/admin/settings?q=trial.days").Body.Bytes())
-	// Экран-владелец и перезапуск: Mini App правят на экране «Бот», кнопка меню ставится при старте.
+	// Экран-владелец: Mini App правят на экране «Бот», кнопка меню ставится без перезапуска. Опрос вместо вебхука
+	// читается при старте: у него перезапуск.
 	golden(t, "admin_settings_screen", e.get(e.owner, "/api/admin/settings?q=app.miniapp").Body.Bytes())
+	golden(t, "admin_settings_restart", e.get(e.owner, "/api/admin/settings?q=bot.polling").Body.Bytes())
 	if rec = e.post(e.owner, "/api/admin/settings/set", `{"key":"trial.days","value":"много"}`); rec.Code != 400 || errCode(t, rec) != core.ErrBadSetting.Code {
 		t.Errorf("неверный тип: %d %s", rec.Code, rec.Body)
 	}

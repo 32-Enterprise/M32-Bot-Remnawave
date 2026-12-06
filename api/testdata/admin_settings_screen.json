@@ -10,7 +10,7 @@
       "changed": false,
       "secret": false,
       "confirm": false,
-      "restart": true,
+      "restart": false,
       "screen": "bot"
     }
   ]

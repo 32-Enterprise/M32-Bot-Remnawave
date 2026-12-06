@@ -203,7 +203,7 @@ var base = []Def{
 		Desc: "Сколько копеек стоит одна звезда Telegram"},
 	{Key: "connect.apps", Kind: KindString, Default: "happ,v2raytun", Group: "bot", Screen: ScreenBot,
 		Desc: "Приложения на экране подключения через запятую, первое главное. Лучше одно-два"},
-	{Key: "app.miniapp", Kind: KindBool, Default: "false", Group: "bot", Screen: ScreenBot, Restart: true,
+	{Key: "app.miniapp", Kind: KindBool, Default: "false", Group: "bot", Screen: ScreenBot,
 		Desc: "Кнопка меню бота открывает Mini App (кабинет). Выключено: обычный список команд"},
 	{Key: "app.name", Kind: KindString, Default: "Worker", Group: "bot", Screen: ScreenBot,
 		Desc: "Название кабинета под иконкой на экране телефона и в манифесте, до 45 знаков. Иконку загружают в разделе «Настройки» над списком"},

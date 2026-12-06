@@ -58,7 +58,7 @@ func TestSettingScreens(t *testing.T) {
 
 // Перезапуск нужен только настройкам, которые процесс читает один раз при старте.
 func TestSettingRestart(t *testing.T) {
-	want := map[string]bool{"http.addr": true, "bot.polling": true, "app.miniapp": true}
+	want := map[string]bool{"http.addr": true, "bot.polling": true}
 	for _, d := range settings.Registry() {
 		if d.Restart != want[d.Key] {
 			t.Errorf("%s: перезапуск %v, ждали %v", d.Key, d.Restart, want[d.Key])

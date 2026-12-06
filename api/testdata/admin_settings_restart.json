@@ -1,0 +1,17 @@
+{
+  "items": [
+    {
+      "key": "bot.polling",
+      "kind": "bool",
+      "group": "bot",
+      "desc": "Опрос getUpdates вместо вебхука: для запуска на своём компьютере без https. Применяется после перезапуска",
+      "default": "false",
+      "value": "false",
+      "changed": false,
+      "secret": false,
+      "confirm": false,
+      "restart": true,
+      "screen": ""
+    }
+  ]
+}
