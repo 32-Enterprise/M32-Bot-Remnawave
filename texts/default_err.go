@@ -12,6 +12,8 @@ var errDefs = []Def{
 		En: "Too long. Shorten it and send again"},
 	{Key: "err.maintenance", Default: "Идут технические работы. Подписка работает как обычно, загляните сюда чуть позже",
 		En: "Maintenance in progress. Your subscription keeps working, check back here a bit later"},
+	{Key: "err.feature_off", Default: "Этот раздел сейчас недоступен. Откройте меню и выберите другое",
+		En: "This section isn't available right now. Open the menu and pick something else"},
 	{Key: "err.internal", Default: "Что-то пошло не так. Попробуйте через минуту, а если повторится, напишите в поддержку",
 		En: "Something went wrong. Try again in a minute, and if it happens again, contact support"},
 	{Key: "err.not_enough_money", Default: "Не хватает денег на балансе. Пополните его на разницу",

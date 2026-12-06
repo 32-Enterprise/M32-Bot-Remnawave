@@ -30,7 +30,7 @@ var nextButtons = map[string][2]string{
 // errNext это единственное место, где выбирается следующий шаг по коду ошибки ядра. Тест требует строку
 // для каждого кода, который видит абонент. Кода нет в таблице: шаг nextInternal.
 var errNext = map[string]string{
-	"E1001": nextMenu, "E1002": nextMenu, "E1003": nextMenu, "E1004": nextOK, "E1005": nextOK,
+	"E1001": nextMenu, "E1002": nextMenu, "E1003": nextMenu, "E1004": nextOK, "E1005": nextOK, "E1007": nextMenu,
 	"E1006": nextInternal,
 	"E2001": "topup",
 	"E3001": "buy", "E3002": "buy", "E3003": "sub", "E3004": "buy", "E3005": "buy", "E3006": "support",

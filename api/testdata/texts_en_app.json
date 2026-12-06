@@ -255,6 +255,7 @@
     "err.email_block": "Addresses from this email service are not accepted, please use another one",
     "err.email_code": "The code is wrong or has expired. Request a new one",
     "err.email_off": "Email sign-in is not available right now",
+    "err.feature_off": "This section isn't available right now. Open the menu and pick something else",
     "err.forbidden": "You don't have access to this",
     "err.gateway_down": "The payment system didn't respond. Try again or choose another payment method",
     "err.gift_claimed": "This gift has already been claimed, the link works once. If it was you, it's in “My subscription”",

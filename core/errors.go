@@ -31,6 +31,7 @@ var (
 	ErrTooLong     = newErr("E1004", "err.too_long", "слишком длинный текст")
 	ErrMaintenance = newErr("E1005", "err.maintenance", "идут технические работы, загляните позже")
 	ErrInternal    = newErr("E1006", "err.internal", "внутренняя ошибка")
+	ErrFeatureOff  = newErr("E1007", "err.feature_off", "раздел выключен")
 )
 
 // Деньги
