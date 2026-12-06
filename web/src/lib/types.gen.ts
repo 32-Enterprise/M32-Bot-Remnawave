@@ -136,6 +136,68 @@ export interface AdminDay {
   revenue: number;
 }
 
+export interface AdminDesign {
+  screens: AdminDesignScreen[];
+  previews: string[];
+  buttons: AdminDesignButton[];
+  items: AdminDesignItem[];
+  features: AdminDesignFeature[];
+  looks: string;
+  menu: string;
+  custom: string;
+  legacy: boolean;
+}
+
+export interface AdminDesignButton {
+  key: string;
+  text: string;
+  no_hide: boolean;
+  no_icon: boolean;
+}
+
+export interface AdminDesignDraft {
+  buttons: string | null;
+  menu: string | null;
+  custom: string | null;
+  features: Record<string, boolean>;
+}
+
+export interface AdminDesignFeature {
+  name: string;
+  key: string;
+  on: boolean;
+}
+
+export interface AdminDesignItem {
+  id: string;
+  text: string;
+}
+
+export interface AdminDesignPhotoSet {
+  screen: string;
+  data_base64: string;
+}
+
+export interface AdminDesignPreview {
+  blocks: unknown[];
+  rows: AdminPreviewButton[][];
+  photo: string;
+}
+
+export interface AdminDesignPreviewReq {
+  screen: string;
+  draft: AdminDesignDraft;
+}
+
+export interface AdminDesignScreen {
+  key: string;
+  photo: AdminScreenPhoto | null;
+}
+
+export interface AdminDesignScreenReq {
+  screen: string;
+}
+
 export interface AdminDevice {
   hwid: string;
   platform: string;
@@ -270,6 +332,14 @@ export interface AdminPeriod {
   price: number;
 }
 
+export interface AdminPreviewButton {
+  text: string;
+  style: string;
+  icon: string;
+  action: string;
+  url: string;
+}
+
 export interface AdminPromo {
   id: number;
   code: string;
@@ -287,6 +357,17 @@ export interface AdminPromo {
 export interface AdminPromoList {
   items: AdminPromo[];
   next: number;
+}
+
+export interface AdminScreenPhoto {
+  mime: string;
+  size: number;
+  updated_at: string;
+}
+
+export interface AdminScreenPhotoFile {
+  mime: string;
+  data_base64: string;
 }
 
 export interface AdminSegmentCount {

@@ -118,8 +118,8 @@ func (l *looks) get(raw string) map[string]buttonLook {
 
 // dress накладывает оформление владельца на кнопки экрана. Экран о нём не знает: цвет по смыслу задал экран,
 // цвет владельца важнее, скрытая кнопка становится пустой и пропадает из клавиатуры.
-func (b *Bot) dress(s Screen) Screen {
-	m := b.looks.get(b.cfg.String("bot.buttons"))
+func (b *Bot) dress(r *req, s Screen) Screen {
+	m := b.looks.get(b.setting(r, "bot.buttons"))
 	old := b.cfg.String("bot.button_emoji")
 	rows := make([][]Button, len(s.Rows))
 	for i, row := range s.Rows {

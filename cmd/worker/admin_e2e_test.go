@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -205,6 +206,35 @@ func TestAdminEndToEnd(t *testing.T) {
 	c.json("GET", fmt.Sprintf("/api/admin/broadcasts/%d", bc.ID), "", &state)
 	if state.Status != "draft" || state.Sent != 0 {
 		t.Fatalf("тест изменил рассылку: %+v", state)
+	}
+
+	// 4б. «Оформление»: превью меню по несохранённому цвету и «Прислать мне» Rich-сообщением владельцу.
+	var design struct {
+		Previews []string
+		Buttons  []struct{ Key string }
+	}
+	c.json("GET", "/api/admin/design", "", &design)
+	if !slices.Contains(design.Previews, "menu") || len(design.Buttons) == 0 {
+		t.Fatalf("раздел оформления: %+v", design)
+	}
+	var pv struct {
+		Rows [][]struct{ Text, Style, Action string }
+	}
+	c.json("POST", "/api/admin/design/preview", `{"screen":"menu","draft":{"buttons":"{\"btn.buy\":{\"style\":\"danger\"}}"}}`, &pv)
+	buy := ""
+	for _, row := range pv.Rows {
+		for _, b := range row {
+			if b.Action == "buy" {
+				buy = b.Style
+			}
+		}
+	}
+	if buy != "danger" {
+		t.Fatalf("превью без цвета из черновика: %+v", pv)
+	}
+	c.json("POST", "/api/admin/design/send", `{"screen":"menu","draft":{}}`, nil)
+	if got := rec.messagesTo(1); len(got) != 2 || got[1]["rich_message"] == nil {
+		t.Fatalf("прислать мне: %+v", got)
 	}
 
 	// 5. Смена реквизитов: до «Да» старые, после «Да» новые, в журнале запись.

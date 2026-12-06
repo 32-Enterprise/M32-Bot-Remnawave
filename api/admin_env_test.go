@@ -50,6 +50,12 @@ type adminEnv struct {
 
 func newAdminEnv(t *testing.T) *adminEnv {
 	t.Helper()
+	return newAdminEnvWith(t, nil, nil)
+}
+
+// newAdminEnvWith это окружение с ботом для превью оформления и загрузкой фото.
+func newAdminEnvWith(t *testing.T, design Designer, photos core.PhotoUploader) *adminEnv {
+	t.Helper()
 	e := &adminEnv{t: t, st: coretest.NewStore(), clock: coretest.NewClock(adminT0), cfg: coretest.NewConfig(t),
 		panel: coretest.NewPanel(), notes: &coretest.Notifier{}}
 	for k, v := range map[string]string{"manual.enabled": "true", "manual.details": "Карта 0000", "stars.enabled": "true", "fake.enabled": "true", "recurring.enabled": "true"} {
@@ -66,12 +72,12 @@ func newAdminEnv(t *testing.T) *adminEnv {
 	e.backups = filepath.Join(t.TempDir(), "import")
 	e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: adminOwner, Sender: e.sender, Texts: coretest.NewTexts(t),
 		Gateways: []core.Gateway{manual.New(e.cfg), e.stars, e.rec}, Methods: e.cfg,
-		BotBackups: migrate.Files{Dir: e.backups, Max: core.MaxBotBackup}})
+		BotBackups: migrate.Files{Dir: e.backups, Max: core.MaxBotBackup}, Photos: photos})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	// Часы лимита запросов идут вперёд сами: тесты шлют много запросов подряд, а часы ядра стоят на месте.
 	var tick atomic.Int64
 	e.s = New(Deps{Text: fakeTexts, Log: log, Now: func() time.Time { return adminT0.Add(time.Duration(tick.Add(1)) * time.Second) }})
-	RegisterAdmin(e.s, AdminDeps{Core: e.c, Bot: func() string { return "test_bot" }})
+	RegisterAdmin(e.s, AdminDeps{Core: e.c, Bot: func() string { return "test_bot" }, Design: design, Now: e.clock.Now})
 	if err := e.c.SetOwnerPassword(context.Background(), ownerPass); err != nil {
 		t.Fatal(err)
 	}

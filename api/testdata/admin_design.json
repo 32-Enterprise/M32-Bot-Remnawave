@@ -1,0 +1,151 @@
+{
+  "screens": [
+    {
+      "key": "default",
+      "photo": null
+    },
+    {
+      "key": "menu",
+      "photo": null
+    },
+    {
+      "key": "sub",
+      "photo": null
+    },
+    {
+      "key": "buy",
+      "photo": null
+    },
+    {
+      "key": "period",
+      "photo": null
+    },
+    {
+      "key": "pay",
+      "photo": null
+    },
+    {
+      "key": "balance",
+      "photo": null
+    },
+    {
+      "key": "topup",
+      "photo": null
+    },
+    {
+      "key": "ref",
+      "photo": null
+    },
+    {
+      "key": "gifts",
+      "photo": null
+    },
+    {
+      "key": "devices",
+      "photo": null
+    },
+    {
+      "key": "connect",
+      "photo": null
+    },
+    {
+      "key": "help",
+      "photo": null
+    },
+    {
+      "key": "lang",
+      "photo": null
+    },
+    {
+      "key": "legal",
+      "photo": null
+    },
+    {
+      "key": "maintenance",
+      "photo": null
+    },
+    {
+      "key": "page",
+      "photo": null
+    }
+  ],
+  "previews": [
+    "menu",
+    "sub"
+  ],
+  "buttons": [
+    {
+      "key": "btn.buy",
+      "text": "🛒 Купить",
+      "no_hide": false,
+      "no_icon": false
+    },
+    {
+      "key": "btn.back",
+      "text": "← Назад",
+      "no_hide": true,
+      "no_icon": false
+    }
+  ],
+  "items": [
+    {
+      "id": "buy",
+      "text": "🛒 Купить"
+    },
+    {
+      "id": "sub",
+      "text": "📱 Моя подписка"
+    }
+  ],
+  "features": [
+    {
+      "name": "app",
+      "key": "feature.app",
+      "on": true
+    },
+    {
+      "name": "balance",
+      "key": "feature.balance",
+      "on": true
+    },
+    {
+      "name": "devices",
+      "key": "feature.devices",
+      "on": true
+    },
+    {
+      "name": "gifts",
+      "key": "gifts.enabled",
+      "on": true
+    },
+    {
+      "name": "lang",
+      "key": "feature.lang",
+      "on": true
+    },
+    {
+      "name": "promo",
+      "key": "feature.promo",
+      "on": true
+    },
+    {
+      "name": "referrals",
+      "key": "feature.referrals",
+      "on": true
+    },
+    {
+      "name": "support",
+      "key": "feature.support",
+      "on": true
+    },
+    {
+      "name": "trial",
+      "key": "trial.enabled",
+      "on": true
+    }
+  ],
+  "looks": "{\"btn.buy\":{\"icon\":\"5\"}}",
+  "menu": "[[\"sub\",\"buy\"]]",
+  "custom": "",
+  "legacy": true
+}

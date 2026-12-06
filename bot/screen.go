@@ -96,7 +96,11 @@ func (s Screen) markup() *tg.InlineKeyboardMarkup {
 // (сообщение удалено или старше 48 часов) или экран открыт командой, бот шлёт новое сообщение
 // и запоминает его как сообщение-экран абонента. Фото экрана или общий баннер встаёт первым блоком.
 func (b *Bot) show(ctx context.Context, r *req, s Screen) error {
-	s = b.dress(s)
+	s = b.dress(r, s)
+	if r.capture != nil {
+		*r.capture = s
+		return nil
+	}
 	return b.withPhoto(ctx, s.Photo, func(photo string) error { return b.showOnce(ctx, r, s.withPhoto(photo)) })
 }
 
@@ -125,7 +129,7 @@ func (b *Bot) showOnce(ctx context.Context, r *req, s Screen) error {
 
 // send шлёт экран абоненту новым Rich-сообщением в оформлении владельца.
 func (b *Bot) send(ctx context.Context, chatID int64, s Screen) (tg.Message, error) {
-	return b.sendDressed(ctx, chatID, b.dress(s))
+	return b.sendDressed(ctx, chatID, b.dress(nil, s))
 }
 
 func (b *Bot) sendDressed(ctx context.Context, chatID int64, s Screen) (tg.Message, error) {

@@ -50,6 +50,14 @@ func (c *Core) ScreenPhotos(ctx context.Context, actor Actor) ([]ScreenPhoto, er
 	return c.store.ScreenPhotos(ctx)
 }
 
+// ScreenPhotoFile отдаёт фото экрана с файлом: превью в «Оформлении». Нет фото: ErrNotFound.
+func (c *Core) ScreenPhotoFile(ctx context.Context, actor Actor, screen string) (ScreenPhoto, error) {
+	if _, err := c.readAs(ctx, actor, PermOwner, "design.view"); err != nil {
+		return ScreenPhoto{}, err
+	}
+	return c.store.ScreenPhoto(ctx, screen)
+}
+
 // ScreenPhotoFor отдаёт фото, которое показывает экран: своё, иначе общий баннер, иначе ErrNotFound. Без файла.
 func (c *Core) ScreenPhotoFor(ctx context.Context, screen string) (ScreenPhoto, error) {
 	list, err := c.store.ScreenPhotos(ctx)

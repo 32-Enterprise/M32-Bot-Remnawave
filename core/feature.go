@@ -1,5 +1,7 @@
 package core
 
+import "slices"
+
 // Разделы, которые владелец выключает. Пробный и подарки идут своими настройками, остальные feature.<имя>.
 const (
 	FeatureTrial     = "trial"
@@ -16,6 +18,9 @@ const (
 // featureNames это все разделы по алфавиту.
 var featureNames = []string{FeatureApp, FeatureBalance, FeatureDevices, FeatureGifts, FeatureLang, FeaturePromo,
 	FeatureReferrals, FeatureSupport, FeatureTrial}
+
+// AllFeatures отдаёт все разделы по алфавиту: выключатели в «Оформлении».
+func AllFeatures() []string { return slices.Clone(featureNames) }
 
 // Feature говорит, включён ли раздел. Неизвестный раздел выключен: опечатка не открывает ничего. Ключи настроек
 // строками, чтобы сторож архитектуры проверил их по реестру.
@@ -60,4 +65,18 @@ func (c *Core) Features() []string {
 		}
 	}
 	return out
+}
+
+// FeatureSetting отдаёт ключ настройки, которым включается раздел: по нему превью «Оформления» подставляет
+// несохранённый выключатель. Неизвестный раздел: пусто.
+func FeatureSetting(name string) string {
+	switch name {
+	case FeatureTrial:
+		return "trial.enabled"
+	case FeatureGifts:
+		return "gifts.enabled"
+	case FeatureReferrals, FeaturePromo, FeatureBalance, FeatureLang, FeatureSupport, FeatureApp, FeatureDevices:
+		return "feature." + name
+	}
+	return ""
 }

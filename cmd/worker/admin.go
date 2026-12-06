@@ -23,7 +23,7 @@ func mountAdmin(mux *http.ServeMux, c *core.Core, tx *texts.Texts, t *telegram, 
 		// Админка ходит с одного адреса и опрашивает прогресс рассылки: предел по IP выше, чем у кабинета.
 		Rate: 40,
 	})
-	api.RegisterAdmin(srv, api.AdminDeps{Core: c, Bot: t.botName})
+	api.RegisterAdmin(srv, api.AdminDeps{Core: c, Bot: t.botName, Design: designer{b: t.bot}})
 	// Список адресов админки (admin.allow_ips) закрывает и страницу, и API до входа и сессии: чужой адрес получает 404.
 	allow := func() string { return cfg.String("admin.allow_ips") }
 	mux.Handle("/api/admin/", guard.OnlyFrom(allow, srv))

@@ -79,7 +79,7 @@ func (b *Bot) menu(ctx context.Context, r *req) (Screen, error) {
 		return Screen{}, err
 	}
 	rows := b.statusRows(r, sub, hasSub)
-	if b.core.Feature(core.FeatureBalance) {
+	if b.feature(r, core.FeatureBalance) {
 		rows = append(rows, b.row(r, "row.balance", money(r.user.Balance)))
 	}
 	s := Screen{Photo: "menu", Blocks: []tg.RichBlock{

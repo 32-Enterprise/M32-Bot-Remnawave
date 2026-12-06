@@ -110,3 +110,20 @@ func TestReferralsOffNoInvite(t *testing.T) {
 		t.Fatalf("пригласивший записан при выключенных приглашениях: %d", u.ReferrerID)
 	}
 }
+
+// Ключ настройки раздела тот же, что читает Feature: выключили по ключу, раздел выключен.
+func TestFeatureSetting(t *testing.T) {
+	e := newEnv(t)
+	for _, name := range e.c.Features() {
+		key := core.FeatureSetting(name)
+		if err := e.cfg.Set(key, "false"); err != nil {
+			t.Fatalf("%s: ключ %q: %v", name, key, err)
+		}
+		if e.c.Feature(name) {
+			t.Fatalf("%s выключен по %q, а Feature говорит включён", name, key)
+		}
+	}
+	if core.FeatureSetting("nope") != "" {
+		t.Fatal("неизвестный раздел получил ключ")
+	}
+}

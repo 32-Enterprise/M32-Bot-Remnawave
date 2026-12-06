@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/guard"
@@ -21,11 +22,16 @@ type AdminDeps struct {
 	Core *core.Core
 	// Bot отдаёт имя бота без @ для ссылок вида t.me/<бот>?start=promo_<код>. Пока Telegram не ответил, пусто.
 	Bot func() string
+	// Design это бот для превью раздела «Оформление». nil: раздел отвечает, что бот не подключён.
+	Design Designer
+	// Now это часы предела «Прислать мне». Пусто: настоящее время.
+	Now func() time.Time
 }
 
 type adminAPI struct {
-	s *Server
-	d AdminDeps
+	s     *Server
+	d     AdminDeps
+	sends sendLimit
 }
 
 // RegisterAdmin заводит адреса /api/admin/*: вход без сессии и таблицу прав со всем остальным.

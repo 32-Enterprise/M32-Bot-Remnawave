@@ -214,6 +214,9 @@ var permTable = map[string]permCase{
 	"ResetScreenPhoto": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return f.c.ResetScreenPhoto(ctx, a, "menu")
 	}},
+	"ScreenPhotoFile": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.ScreenPhotoFile(ctx, a, "menu"))
+	}},
 	"ScreenPhotos": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.ScreenPhotos(ctx, a))
 	}},

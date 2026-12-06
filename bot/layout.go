@@ -203,9 +203,9 @@ func fullURL(u string) string {
 
 // menuRows собирает кнопки меню по раскладке: неположенный пункт пропадает, пустой ряд пропадает в разметке.
 func (b *Bot) menuRows(r *req, hasSub bool) [][]Button {
-	custom := parseCustom(b.cfg.String("bot.custom"))
+	custom := parseCustom(b.setting(r, "bot.custom"))
 	var out [][]Button
-	for _, row := range parseMenu(b.cfg.String("bot.menu")) {
+	for _, row := range parseMenu(b.setting(r, "bot.menu")) {
 		var bs []Button
 		for _, it := range row {
 			if bt, ok := b.menuItem(r, it, hasSub, custom); ok {
@@ -238,9 +238,9 @@ func (b *Bot) menuItem(r *req, it string, hasSub bool, custom map[int]customItem
 	}
 	m, ok := menuItems[it]
 	switch {
-	case !ok, m.feature != "" && !b.core.Feature(m.feature):
+	case !ok, m.feature != "" && !b.feature(r, m.feature):
 		return Button{}, false
-	case it == "trial" && !b.trialOpen(r, hasSub):
+	case it == "trial" && (!b.trialOpen(r, hasSub) || !b.feature(r, core.FeatureTrial) && !b.paidTrialOn()):
 		return Button{}, false
 	case it == "lang" && len(b.tx.Langs()) < 2:
 		return Button{}, false
@@ -253,4 +253,10 @@ func (b *Bot) menuItem(r *req, it string, hasSub bool, custom map[int]customItem
 		bt = bt.as(styleMain)
 	}
 	return bt, true
+}
+
+// paidTrialOn говорит, продаётся ли платный пробный: он показывается и при выключенном бесплатном.
+func (b *Bot) paidTrialOn() bool {
+	_, paid := b.core.PaidTrial()
+	return paid
 }

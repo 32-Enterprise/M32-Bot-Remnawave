@@ -10,7 +10,7 @@ import (
 // ссылкой: абонент нажал старую кнопку, ему меню.
 func (b *Bot) onPage(ctx context.Context, r *req, d Data) error {
 	id, _ := d.Int(0)
-	c, ok := parseCustom(b.cfg.String("bot.custom"))[int(id)]
+	c, ok := parseCustom(b.setting(r, "bot.custom"))[int(id)]
 	if !ok || c.Title == "" {
 		return b.showMenu(ctx, r)
 	}

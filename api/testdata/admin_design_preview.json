@@ -1,0 +1,20 @@
+{
+  "blocks": [
+    {
+      "text": "menu",
+      "type": "heading"
+    }
+  ],
+  "rows": [
+    [
+      {
+        "text": "Купить",
+        "style": "",
+        "icon": "",
+        "action": "buy",
+        "url": ""
+      }
+    ]
+  ],
+  "photo": ""
+}
