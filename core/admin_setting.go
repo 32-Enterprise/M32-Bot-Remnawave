@@ -90,6 +90,9 @@ func (c *Core) changeSetting(ctx context.Context, actor Actor, p settingPayload)
 	if !ok {
 		return res, ErrNotFound
 	}
+	if err := botTokenElsewhere(p.Key); err != nil {
+		return res, err
+	}
 	if !p.Reset {
 		if err := cfg.Validate(p.Key, p.Value); err != nil {
 			return res, settingErr(err)
@@ -118,6 +121,15 @@ func (c *Core) changeSetting(ctx context.Context, actor Actor, p settingPayload)
 		})
 	}
 	return res, err
+}
+
+// botTokenElsewhere не пускает bot.token общим путём настроек: токен меняет только RequestBotToken, который
+// проверяет его в Telegram и после «Да» ставит вебхук. Сохранённый без вебхука токен выключил бы бота.
+func botTokenElsewhere(key string) error {
+	if key == "bot.token" {
+		return WithDetail(ErrNoKeys, "токен бота меняется в разделе «Бот»: там его сначала проверит Telegram")
+	}
+	return nil
 }
 
 // settingDef находит настройку в реестре.

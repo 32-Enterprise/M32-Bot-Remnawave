@@ -94,6 +94,9 @@ func (c *Core) RequestSecret(ctx context.Context, actor Actor, key, value string
 	if _, err := c.readAs(ctx, actor, PermOwner, "secret:"+key); err != nil {
 		return 0, err
 	}
+	if err := botTokenElsewhere(key); err != nil {
+		return 0, err
+	}
 	return c.requestSecret(ctx, actor, key, value)
 }
 

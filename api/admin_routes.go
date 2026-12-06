@@ -69,6 +69,7 @@ func (a *adminAPI) routes() []adminRoute {
 		{"POST /api/admin/settings/set", core.PermOwner, a.settingSet},
 		{"POST /api/admin/settings/reset", core.PermOwner, a.settingReset},
 		{"GET /api/admin/gateways", core.PermOwner, a.gatewaysList},
+		{"POST /api/admin/bot/token", core.PermOwner, a.botToken},
 		{"GET /api/admin/team", core.PermOwner, a.teamList},
 		{"POST /api/admin/team/add", core.PermOwner, a.teamAdd},
 		{"POST /api/admin/team/remove", core.PermOwner, a.teamRemove},

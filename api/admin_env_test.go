@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -46,7 +47,21 @@ type adminEnv struct {
 	sender  *coretest.Sender
 	owner   string // cookie владельца
 	backups string // каталог бэкапов переезда
+	tg      *adminTG
 }
+
+// adminTG это Telegram для смены токена бота: принимает только токен 123:good.
+type adminTG struct{ webhook, changed string }
+
+func (f *adminTG) CheckToken(_ context.Context, token string) error {
+	if token != "123:good" {
+		return errors.New("Unauthorized")
+	}
+	return nil
+}
+
+func (f *adminTG) SetWebhook(_ context.Context, token string) error { f.webhook = token; return nil }
+func (f *adminTG) TokenChanged(_ context.Context, token string)     { f.changed = token }
 
 func newAdminEnv(t *testing.T) *adminEnv {
 	t.Helper()
@@ -57,7 +72,7 @@ func newAdminEnv(t *testing.T) *adminEnv {
 func newAdminEnvWith(t *testing.T, design Designer, photos core.PhotoUploader) *adminEnv {
 	t.Helper()
 	e := &adminEnv{t: t, st: coretest.NewStore(), clock: coretest.NewClock(adminT0), cfg: coretest.NewConfig(t),
-		panel: coretest.NewPanel(), notes: &coretest.Notifier{}}
+		panel: coretest.NewPanel(), notes: &coretest.Notifier{}, tg: &adminTG{}}
 	for k, v := range map[string]string{"manual.enabled": "true", "manual.details": "Карта 0000", "stars.enabled": "true", "fake.enabled": "true", "recurring.enabled": "true"} {
 		if err := e.cfg.Set(k, v); err != nil {
 			t.Fatal(err)
@@ -72,7 +87,7 @@ func newAdminEnvWith(t *testing.T, design Designer, photos core.PhotoUploader) *
 	e.backups = filepath.Join(t.TempDir(), "import")
 	e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: adminOwner, Sender: e.sender, Texts: coretest.NewTexts(t),
 		Gateways: []core.Gateway{manual.New(e.cfg), e.stars, e.rec}, Methods: e.cfg,
-		BotBackups: migrate.Files{Dir: e.backups, Max: core.MaxBotBackup}, Photos: photos})
+		BotBackups: migrate.Files{Dir: e.backups, Max: core.MaxBotBackup}, Photos: photos, Telegram: e.tg})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	// Часы лимита запросов идут вперёд сами: тесты шлют много запросов подряд, а часы ядра стоят на месте.
 	var tick atomic.Int64
