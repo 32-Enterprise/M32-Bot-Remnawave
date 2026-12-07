@@ -4,6 +4,9 @@
   import { dt, parseRub, rub } from './format'
   import { repeatKey } from './repeatKey'
   import { cardView } from './usersView'
+  import { actionTitle, detailsText, ledgerReason } from './labels'
+  import PayActions from './PayActions.svelte'
+  import { payView } from './paymentsView'
 
   let { id }: { id: number } = $props()
 
@@ -154,27 +157,33 @@
     <thead><tr><th>Когда</th><th>Сумма</th><th>Причина</th><th>Комментарий</th></tr></thead>
     <tbody>
       {#each card.ledger as e (e.created_at + e.reason + e.amount)}
-        <tr><td data-label="Когда">{dt(e.created_at)}</td><td data-label="Сумма">{rub(e.amount)}</td><td data-label="Причина">{e.reason}</td><td data-label="Комментарий">{e.comment}</td></tr>
+        <tr><td data-label="Когда">{dt(e.created_at)}</td><td data-label="Сумма">{rub(e.amount)}</td><td data-label="Причина">{ledgerReason[e.reason] ?? e.reason}</td><td data-label="Комментарий">{e.comment}</td></tr>
       {/each}
     </tbody>
   </table>
 
   <h2>Платежи</h2>
   <table class="tbl">
-    <thead><tr><th>Когда</th><th>Касса</th><th>Сумма</th><th>Статус</th></tr></thead>
+    <thead><tr><th>Когда</th><th>Касса</th><th>Сумма</th><th>Статус</th><th></th></tr></thead>
     <tbody>
-      {#each card.payments as p (p.id)}
-        <tr><td data-label="Когда">{dt(p.created_at)}</td><td data-label="Касса">{p.gateway}</td><td data-label="Сумма">{rub(p.amount)}</td><td data-label="Статус">{p.status}</td></tr>
+      {#each card.payments.map(payView) as p (p.id)}
+        <tr>
+          <td data-label="Когда">{p.created}</td><td data-label="Касса">{p.gateway}</td><td data-label="Сумма">{p.amount}</td><td data-label="Статус">{p.status}</td>
+          <td data-label="">{#if p.canConfirm || p.canRefund}<PayActions {p} ondone={(n, e) => ((note = n), (error = e), void load())} />{/if}</td>
+        </tr>
       {/each}
     </tbody>
   </table>
 
   <h2>Журнал по абоненту</h2>
   <table class="tbl">
-    <thead><tr><th>Когда</th><th>Админ</th><th>Действие</th></tr></thead>
+    <thead><tr><th>Когда</th><th>Админ</th><th>Действие</th><th>Подробности</th></tr></thead>
     <tbody>
       {#each card.audit as a (a.id)}
-        <tr><td data-label="Когда">{dt(a.at)}</td><td data-label="Админ">{a.admin_tg}</td><td data-label="Действие">{a.action}</td></tr>
+        <tr>
+          <td data-label="Когда">{dt(a.at)}</td><td data-label="Админ">{a.admin_tg}</td><td data-label="Действие">{actionTitle(a.action)}</td>
+          <td data-label="Подробности">{detailsText(a.details) || '—'}</td>
+        </tr>
       {/each}
     </tbody>
   </table>
