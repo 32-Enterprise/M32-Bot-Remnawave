@@ -1,79 +1,141 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { golden } from '../lib/testing/golden'
-import type { AdminPaymentList, AdminStats } from '../lib/types.gen'
+import type { AdminAttention, AdminMe, AdminMenu, AdminOverview, AdminPayment, AdminPaymentList } from '../lib/types.gen'
+import App from './App.svelte'
 import Overview from './Overview.svelte'
+import { resetMenu } from './menuState.svelte'
+import { session } from './session.svelte'
 import { button, fakeServer, settle, showScreen, unmountScreen } from './testServer'
 
-afterEach(unmountScreen)
+const overview = golden<AdminOverview>('admin_overview')
+const attention = golden<AdminAttention>('admin_attention')
+const paid = (id: number, amount: number): AdminPayment => ({ ...golden<AdminPaymentList>('admin_payments_list').items[0]!, id, amount, status: 'paid' })
+const payments: AdminPaymentList = { items: Array.from({ length: 8 }, (_, i) => paid(20 - i, 24900)), next: 0, gateways: [] }
 
-// Сервер живёт в другом поясе, чем браузер: его «сегодня» 2026-01-01, а у браузера может быть уже 2 января.
-const stats = (from: string, to: string): AdminStats => ({ ...golden<AdminStats>('admin_stats'), from, to })
+const ofPeriod = (_: unknown, path: string) => ({ ...overview, period: new URLSearchParams(path.split('?')[1]).get('period') })
+
+function server(extra: Record<string, unknown> = {}) {
+  return fakeServer({ 'GET /overview': ofPeriod, 'GET /attention': attention, 'GET /payments': payments, ...extra })
+}
+
+const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim()
+
+afterEach(() => {
+  unmountScreen()
+  session.me = null
+  location.hash = ''
+})
 
 describe('экран «Сводка»', () => {
-  it('первый запрос без дат, быстрые периоды от сегодняшнего дня сервера', async () => {
-    const calls = fakeServer({
-      'GET /stats': (_: unknown, path: string) => {
-        const q = new URLSearchParams(path.split('?')[1] ?? '')
-        return stats(q.get('from') ?? '2026-01-01', q.get('to') ?? '2026-01-01')
-      },
-    })
+  it('сначала 30 дней, период меняется кнопкой и спрашивает ядро заново', async () => {
+    const calls = server()
     const root = await showScreen(Overview)
-    await settle()
-    const asked = () => calls.filter((c) => c.path.startsWith('/stats')).map((c) => c.path)
-    // Второй запрос каждого раза: прошлый период той же длины для стрелок.
-    expect(asked()[0]).toBe('/stats')
-    expect(asked()[1]).toBe('/stats?from=2025-12-31&to=2025-12-31')
-    expect(root.querySelector('h1')?.textContent).toBe('Сводка')
-    expect((root.querySelector('#of') as HTMLInputElement).value).toBe('2026-01-01')
-    expect(button(root, 'Сегодня').getAttribute('aria-pressed')).toBe('true')
+    const asked = () => calls.filter((c) => c.path.startsWith('/overview')).map((c) => c.path)
+    expect(asked()).toEqual(['/overview?period=30d'])
+    expect(button(root, '30 дней').getAttribute('aria-pressed')).toBe('true')
 
     button(root, '7 дней').click()
     await settle()
-    await settle()
-    expect(asked()[2]).toBe('/stats?from=2025-12-26&to=2026-01-01')
+    expect(asked().at(-1)).toBe('/overview?period=7d')
     expect(button(root, '7 дней').getAttribute('aria-pressed')).toBe('true')
-    expect((root.querySelector('#of') as HTMLInputElement).value).toBe('2025-12-26')
-
-    button(root, '30 дней').click()
-    await settle()
-    await settle()
-    expect(asked().at(-2)).toBe('/stats?from=2025-12-03&to=2026-01-01')
+    expect(button(root, '30 дней').getAttribute('aria-pressed')).toBe('false')
+    expect(text(root.querySelector('.lbl'))).toBe('Выручка за 7 дней')
   })
 
-  it('выручка крупно, полоса цифр, столбик дня, касса с названием, последние платежи', async () => {
-    fakeServer({ 'GET /stats': stats('2026-01-01', '2026-01-01'), 'GET /payments': golden<AdminPaymentList>('admin_payments_list') })
+  it('выручка крупно с ростом к прошлому периоду и графиком с пунктиром прошлого', async () => {
+    server()
     const root = await showScreen(Overview)
-    expect(root.querySelector('.hero h2')?.textContent).toBe('Выручка')
-    expect(root.querySelector('.hero-sum')?.textContent?.replace(/\s/g, ' ')).toBe('1 000,00 ₽')
-    const labels = [...root.querySelectorAll('.stats dt')].map((x) => x.textContent)
-    expect(labels).toEqual(['Новые абоненты', 'Пробные', 'Первые оплаты', 'Активные подписки'])
-    // Один день: один столбик нормальной ширины, не во всю ширину графика.
-    const bars = [...root.querySelectorAll('.chart rect.bar')]
-    expect(bars).toHaveLength(1)
-    expect(Number(bars[0]!.getAttribute('width'))).toBeLessThanOrEqual(40)
-    expect(root.textContent).toContain('Перевод по реквизитам')
-    const recent = root.querySelectorAll('.recent li')
-    expect(recent.length).toBeGreaterThan(0)
-    expect(recent.length).toBeLessThanOrEqual(6)
-    expect(root.querySelector('.recent a[href="#/payments"]')).not.toBeNull()
-    for (const td of root.querySelectorAll('td')) expect(td.hasAttribute('data-label')).toBe(true)
+    expect(text(root.querySelector('.big'))).toBe('250,50₽')
+    expect(text(root.querySelector('.rev-n .delta.up'))).toBe('+151%')
+    expect(text(root.querySelector('.rev-p'))).toBe('было 100 ₽ с 19 декабря по 25 декабря, 2 оплаты против 1')
+    expect(root.querySelector('.chart path.cur')).not.toBeNull()
+    expect(root.querySelector('.chart path.prev')).not.toBeNull()
+    expect([...root.querySelectorAll('.chart .x span')].at(-1)?.textContent).toBe('сегодня')
+    expect([...root.querySelectorAll('.legend span')].map((x) => x.textContent)).toEqual(['26 дек - 1 янв', 'прошлые 30 дней'])
   })
 
-  it('стрелки к прошлому периоду: прошлый период ответил', async () => {
-    fakeServer({
-      'GET /stats': (_: unknown, path: string) =>
-        path.includes('to=2025-12-31') ? { ...stats('2025-12-31', '2025-12-31'), new_users: 9 } : stats('2026-01-01', '2026-01-01'),
-    })
+  it('без оплат в обоих периодах вместо графика пояснение', async () => {
+    server({ 'GET /overview': { ...overview, days: [0, 0], prev_days: [0, 0], revenue_pct: null } })
     const root = await showScreen(Overview)
+    expect(root.querySelector('.chart')).toBeNull()
+    expect(root.querySelector('.quiet')?.textContent).toContain('Оплат за этот и прошлый период не было')
+    expect(root.querySelector('.rev-n .delta')).toBeNull()
+  })
+
+  it('«Нужно внимание»: у каждого пункта пояснение и кнопка экрана решения, первая главная', async () => {
+    server()
+    const root = await showScreen(Overview)
+    const attn = root.querySelector('.attn')!
+    expect(text(attn.querySelector('.n'))).toBe('3')
+    expect([...attn.querySelectorAll('.att b')].map((b) => b.textContent)).toEqual([
+      '2 платежа ждут ответа кассы',
+      'Группа уведомлений не привязана',
+      'Включены техработы',
+    ])
+    const go = [...attn.querySelectorAll<HTMLAnchorElement>('.go a')]
+    expect(go.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Проверить', '#/money/payments/pending'],
+      ['Привязать', '#/system/notifications'],
+      ['Открыть', '#/system/maintenance'],
+    ])
+    expect(go.map((a) => a.classList.contains('primary'))).toEqual([true, false, false])
+  })
+
+  it('сигналов нет: одна строка «Всё в порядке»', async () => {
+    server({ 'GET /attention': golden<AdminAttention>('admin_attention_ok') })
+    const root = await showScreen(Overview)
+    expect(text(root.querySelector('.attn'))).toBe('Всё в порядке')
+    expect(root.querySelector('.attn .att')).toBeNull()
+  })
+
+  it('полоса цифр и кассы за период', async () => {
+    server()
+    const root = await showScreen(Overview)
+    expect([...root.querySelectorAll('.kpi .l')].map((l) => l.textContent)).toEqual(['Активные подписки', 'Новые абоненты', 'Пробные в оплату', 'Средний чек'])
+    expect(text(root.querySelectorAll('.kpi')[1])).toBe('Новые абоненты 3 +200% было 1')
+    expect(text(root.querySelector('.barr'))).toBe('Перевод по реквизитам 250,50 ₽ 100%')
+  })
+
+  it('последние платежи: только оплаченные, шесть строк, ссылка на все платежи', async () => {
+    const calls = server()
+    const root = await showScreen(Overview)
+    expect(calls.some((c) => c.path === '/payments?status=paid')).toBe(true)
+    expect(root.querySelectorAll('.last tbody tr')).toHaveLength(6)
+    expect(root.querySelectorAll('.last li')).toHaveLength(6)
+    expect(root.querySelector('.last a.more')?.getAttribute('href')).toBe('#/money/payments')
+    expect(root.querySelector('.last td a')?.getAttribute('href')).toBe('#/users/10')
+    for (const td of root.querySelectorAll('.last td')) expect(td.hasAttribute('data-label')).toBe(true)
+  })
+
+  it('ошибка ядра видна, остальное работает', async () => {
+    server({ 'GET /overview': [500, { code: 'E500', text: 'сломалось' }] })
+    const root = await showScreen(Overview)
+    expect(root.querySelector('.note.danger')?.textContent).toContain('сломалось')
+    expect(root.querySelector('.attn')).not.toBeNull()
+  })
+})
+
+describe('быстрые действия в шапке', () => {
+  async function open(me: AdminMe, menu: string) {
+    location.hash = '#/overview'
+    resetMenu()
+    server({ 'GET /me': me, 'GET /menu': golden<AdminMenu>(menu), 'GET /confirms': { items: [] } })
+    const root = await showScreen(App)
     await settle()
-    const deltas = [...root.querySelectorAll('.stat-delta')].map((d) => d.textContent)
-    expect(deltas).toContain('78 %, было 9')
+    return [...root.querySelectorAll('.bar-acts a')].map((a) => [a.textContent, a.getAttribute('href')])
+  }
+
+  it('владелец видит все четыре, каждое ведёт на свой экран', async () => {
+    expect(await open(golden<AdminMe>('admin_me_owner'), 'admin_menu')).toEqual([
+      ['Выдать дни', '#/users'],
+      ['Начислить на баланс', '#/users'],
+      ['Промокод', '#/sales/promos'],
+      ['Рассылка', '#/sales/broadcasts'],
+    ])
   })
 
-  it('зависшие задачи панели со ссылками на абонентов', async () => {
-    fakeServer({ 'GET /stats': { ...stats('2026-01-01', '2026-01-01'), stuck_tasks: 2, stuck_users: [7, 9] } })
-    const root = await showScreen(Overview)
-    const links = [...root.querySelectorAll('.note a')].map((a) => a.getAttribute('href'))
-    expect(links).toEqual(['#/users/7', '#/users/9'])
+  it('помощник без прав на выдачу, промокоды и рассылки их не видит', async () => {
+    const helper = { ...golden<AdminMe>('admin_me_helper'), perms: ['users', 'stats'] }
+    expect(await open(helper, 'admin_menu_helper')).toEqual([])
   })
 })
