@@ -11,7 +11,7 @@
       "secret": false,
       "confirm": false,
       "restart": false,
-      "screen": "bot"
+      "screen": "miniapp"
     }
   ]
 }

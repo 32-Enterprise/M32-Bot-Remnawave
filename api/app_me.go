@@ -26,7 +26,8 @@ func (a *App) me(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
 		Email: au.User.Email, HasTelegram: au.User.TgID != 0, EmailOn: a.Core.EmailOn(),
 		NotifyMail: au.User.NotifyMail, MailOff: au.User.MailOff, TelegramName: au.User.Username,
 		Gateways: []GatewayView{}, BotLink: a.botLink(), TopupPresets: append([]int64{}, a.Core.TopupPresets()...),
-		Features: a.Core.Features(), Palette: paletteView(a.Core.Palette())}
+		Features: a.Core.Features(), Palette: paletteView(a.Core.Palette()),
+		Fullscreen: a.Config.Bool("app.fullscreen")}
 	if until := a.Core.TgUnlinkUntil(ctx, au.User); !until.IsZero() {
 		out.UnlinkUntil = &until
 	}

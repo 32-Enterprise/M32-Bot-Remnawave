@@ -24,12 +24,13 @@ func TestSettingScreens(t *testing.T) {
 		"bot.menu": settings.ScreenDesign, "bot.buttons": settings.ScreenDesign, "bot.custom": settings.ScreenDesign,
 		"bot.button_emoji": settings.ScreenDesign, "trial.enabled": settings.ScreenDesign, "gifts.enabled": settings.ScreenDesign,
 		"support.contact": settings.ScreenBot, "connect.apps": settings.ScreenBot, "bot.token": settings.ScreenBot,
-		"bot.mode":       settings.ScreenBot,
+		"bot.mode": settings.ScreenMiniApp, "app.miniapp": settings.ScreenMiniApp, "app.name": settings.ScreenMiniApp,
+		"app.fullscreen": settings.ScreenMiniApp,
 		"maintenance.on": settings.ScreenMaintenance,
 		"summary.hour":   settings.ScreenNotify, "summary.tz": settings.ScreenNotify, "remind.days": settings.ScreenNotify,
 		"trial.days": "", "bot.polling": "", "http.addr": "", "pay.presets": "",
 	}
-	prefixes := map[string]string{"notify.": settings.ScreenNotify, "feature.": settings.ScreenDesign, "app.": settings.ScreenBot,
+	prefixes := map[string]string{"notify.": settings.ScreenNotify, "feature.": settings.ScreenDesign, "app.": settings.ScreenMiniApp,
 		"brand.": settings.ScreenBrand}
 	seen := 0
 	for _, d := range reg {

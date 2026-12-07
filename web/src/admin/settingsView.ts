@@ -4,6 +4,7 @@ import { settingView, type SettingView } from './configView'
 // Экраны, у которых свои настройки (settings.Screen*): в «Настройках» таких ключей нет, есть ссылка на экран.
 export const SCREENS: Record<string, { title: string; href: string }> = {
   bot: { title: 'Бот', href: '#/bot' },
+  miniapp: { title: 'Mini App', href: '#/miniapp' },
   design: { title: 'Оформление', href: '#/design' },
   brand: { title: 'Палитра', href: '#/palette' },
   gateways: { title: 'Кассы', href: '#/gateways' },

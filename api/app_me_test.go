@@ -182,3 +182,21 @@ func TestMeInGrace(t *testing.T) {
 	}
 	golden(t, "me_grace", rec.Body.Bytes())
 }
+
+// Mini App берёт настройку полного экрана из главной: владелец выключил, следующее открытие не просит полный экран.
+func TestMeFullscreen(t *testing.T) {
+	e := newAppEnv(t)
+	tok := e.login(11)
+	var me MeResponse
+	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
+	if !me.Fullscreen {
+		t.Fatal("по умолчанию полный экран выключен")
+	}
+	if err := e.cfg.Set("app.fullscreen", "false"); err != nil {
+		t.Fatal(err)
+	}
+	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
+	if me.Fullscreen {
+		t.Fatal("выключенный полный экран не дошёл до главной")
+	}
+}

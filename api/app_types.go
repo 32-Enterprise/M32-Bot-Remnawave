@@ -81,6 +81,8 @@ type MeResponse struct {
 	MailOff      bool       `json:"mail_off"`
 	// Palette это палитра бренда: страница берёт из неё все цвета.
 	Palette PaletteView `json:"palette"`
+	// Fullscreen: Mini App на телефоне просит полный экран Telegram (app.fullscreen).
+	Fullscreen bool `json:"fullscreen"`
 	// Legal есть, только если заданы ссылки на оферту или политику.
 	Legal *LegalView `json:"legal,omitempty"`
 	// Recurring это автоплатёж: доступен ли и текущее согласие.

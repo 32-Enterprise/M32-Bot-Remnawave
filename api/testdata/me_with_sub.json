@@ -86,6 +86,7 @@
       "warn": "#e0a85a"
     }
   },
+  "fullscreen": true,
   "recurring": {
     "enabled": false,
     "gateways": [],

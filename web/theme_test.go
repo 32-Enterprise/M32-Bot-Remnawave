@@ -3,6 +3,7 @@ package web
 import (
 	"crypto/sha256"
 	"encoding/base64"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -103,4 +104,25 @@ func FuzzThemeStyle(f *testing.F) {
 			t.Fatalf("%q %q: %q", name, hex, css)
 		}
 	})
+}
+
+// Кабинет получает настройку полного экрана Mini App метатегом: скрипт читает её до запроса /api/app/me.
+// Метатег не зависит от палитры, админке он не нужен.
+func TestFullscreenMeta(t *testing.T) {
+	for _, on := range []bool{true, false} {
+		th := goodTheme()
+		th.Fullscreen = on
+		want := `<meta name="worker-fullscreen" content="` + strconv.FormatBool(on) + `">`
+		rec := get(newHandler(page(), func() Theme { return th }), "GET", "/app/")
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("полный экран %v: метатега нет: %s", on, rec.Body)
+		}
+		if rec := get(newHandler(page(), func() Theme { return th }), "GET", "/admin/"); strings.Contains(rec.Body.String(), "worker-fullscreen") {
+			t.Errorf("метатег в админке: %s", rec.Body)
+		}
+	}
+	rec := get(newHandler(page(), func() Theme { return Theme{} }), "GET", "/app/")
+	if !strings.Contains(rec.Body.String(), `<meta name="worker-fullscreen" content="false"></head>`) {
+		t.Errorf("без палитры метатега нет: %s", rec.Body)
+	}
 }

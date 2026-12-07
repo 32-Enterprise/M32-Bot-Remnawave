@@ -45,7 +45,7 @@ func TestRegistryKeysUnique(t *testing.T) {
 
 func TestDefaultValue(t *testing.T) {
 	s, _ := newSettings(t)
-	if !s.Bool("trial.enabled") || s.Int("trial.days") != 3 || s.Money("stars.rate") != 150 {
+	if !s.Bool("trial.enabled") || s.Int("trial.days") != 3 || s.Money("stars.rate") != 150 || !s.Bool("app.fullscreen") {
 		t.Fatal("умолчания из реестра не действуют")
 	}
 }

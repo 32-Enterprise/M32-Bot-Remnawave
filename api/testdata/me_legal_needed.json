@@ -71,6 +71,7 @@
       "warn": "#e0a85a"
     }
   },
+  "fullscreen": true,
   "legal": {
     "offer_url": "https://example.com/offer",
     "privacy_url": "https://example.com/privacy",

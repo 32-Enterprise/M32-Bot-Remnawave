@@ -8,6 +8,13 @@ import (
 // cssVar это имя CSS-переменной страницы для токена палитры ядра (web/src/lib/theme.css).
 var cssVar = map[string]string{"surface2": "surface-2", "accentText": "accent-text"}
 
+// pageTheme это то, что сервер вшивает в страницу: палитра и для кабинета настройка полного экрана Mini App.
+func pageTheme(p core.Palette, cfg core.Config) web.Theme {
+	th := paletteTheme(p)
+	th.Fullscreen = cfg.Bool("app.fullscreen")
+	return th
+}
+
 // paletteTheme переводит палитру ядра в переменные, которые сервер вшивает в страницу.
 func paletteTheme(p core.Palette) web.Theme {
 	return web.Theme{Light: themeVars(p.Light), Dark: themeVars(p.Dark)}

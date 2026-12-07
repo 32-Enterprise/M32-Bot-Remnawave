@@ -37,7 +37,7 @@ describe('экран «Настройки»', () => {
     expect(keys).not.toContain('yookassa.secret_key')
     expect(keys).not.toContain('brand.palette')
     expect(v.elsewhere.map((e) => [e.title, e.href, e.count])).toEqual([
-      ['Бот', '#/bot', 1],
+      ['Mini App', '#/miniapp', 1],
       ['Палитра', '#/palette', 1],
       ['Кассы', '#/gateways', 1],
     ])
