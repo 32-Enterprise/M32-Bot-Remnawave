@@ -1,0 +1,33 @@
+package texts
+
+// cardDefs это тексты вида «Карта» кабинета и Mini App (app.card_*). Общие тексты экранов лежат в appDefs и shellDefs.
+var cardDefs = []Def{
+	{Key: "app.card_close", Default: "Закрыть", En: "Close"},
+	{Key: "app.card_gift", Default: "Подарить", En: "Gift"},
+	{Key: "app.card_all", Default: "Все", En: "All"},
+	{Key: "app.card_free", Default: "Бесплатно", En: "Free"},
+	{Key: "app.card_free_start", Default: "начнётся после активации", En: "starts once you activate it"},
+	{Key: "app.card_for", Params: []string{"price"}, Default: "за {price}", En: "for {price}"},
+	{Key: "app.card_ending", Default: "Скоро закончится", En: "Ending soon"},
+	{Key: "app.card_ending_devices", Params: []string{"n"}, Default: "Потом VPN остановится на {n|устройстве|устройствах|устройствах}", En: "Then the VPN stops on {n|device|devices}"},
+	{Key: "app.card_ending_hint", Default: "Продлите, чтобы VPN не остановился", En: "Renew so the VPN keeps working"},
+	{Key: "app.card_ended", Default: "Подписка закончилась", En: "Your subscription has ended"},
+	{Key: "app.card_ended_hint", Default: "Продлите, и VPN снова заработает", En: "Renew and the VPN works again"},
+	{Key: "app.card_connect_device", Default: "Подключить устройство", En: "Connect a device"},
+	{Key: "app.card_connect_device_hint", Default: "Телефон, компьютер или телевизор", En: "Phone, computer or TV"},
+	{Key: "app.card_how", Default: "Как подключиться", En: "How to connect"},
+	{Key: "app.card_how_time", Default: "около минуты", En: "about a minute"},
+	{Key: "app.card_step_trial", Default: "Активируйте пробный период", En: "Start the free trial"},
+	{Key: "app.card_step_trial_hint", Default: "Срок пойдёт с этой минуты", En: "It starts right away"},
+	{Key: "app.card_step_buy", Default: "Выберите тариф", En: "Pick a plan"},
+	{Key: "app.card_step_buy_hint", Default: "Срок пойдёт сразу после оплаты", En: "It starts right after payment"},
+	{Key: "app.card_step_app", Default: "Поставьте приложение", En: "Install the app"},
+	{Key: "app.card_step_app_hint", Default: "Подскажем, какое, на экране подключения", En: "We'll suggest one on the connect screen"},
+	{Key: "app.card_step_add", Default: "Добавьте подписку", En: "Add the subscription"},
+	{Key: "app.card_step_add_hint", Default: "Одной кнопкой, VPN включите в нём", En: "With one tap, then turn the VPN on in the app"},
+	{Key: "app.card_plans_from", Params: []string{"price"}, Default: "Тарифы от {price}", En: "Plans from {price}"},
+	{Key: "app.card_promo_row", Default: "Есть промокод", En: "Have a promo code"},
+	{Key: "app.card_promo_hint", Default: "Введите его до оплаты", En: "Enter it before you pay"},
+	{Key: "app.card_support_hint", Default: "Ответим в чате", En: "We reply in the chat"},
+	{Key: "app.card_pick_plan", Default: "Выбрать тариф", En: "Pick a plan"},
+}
