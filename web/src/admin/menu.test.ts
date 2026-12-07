@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AdminMe } from '../lib/types.gen'
 import { golden } from '../lib/testing/golden'
-import { groupOf, menuGroups, sections, visible } from './menu'
+import { can, groupOf, menuGroups, sections, visible } from './menu'
 
 describe('меню по правам', () => {
   it('помощник с правами users и support видит только Абонентов', () => {
@@ -56,5 +56,12 @@ describe('группы меню', () => {
   it('у каждого раздела своё имя и подпись', () => {
     expect(new Set(sections.map((s) => s.id)).size).toBe(sections.length)
     expect(new Set(sections.map((s) => s.title)).size).toBe(sections.length)
+  })
+
+  it('право на кнопку: владельцу всё, помощнику только свои, owner только владельцу', () => {
+    const helper = golden<AdminMe>('admin_me_helper')
+    const owner = golden<AdminMe>('admin_me_owner')
+    expect([can(helper, 'support'), can(helper, 'grant'), can(helper, 'owner')]).toEqual([true, false, false])
+    expect([can(owner, 'grant'), can(owner, 'owner')]).toEqual([true, true])
   })
 })

@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import type { AdminStats } from '../lib/types.gen'
 import { golden } from '../lib/testing/golden'
-import { overviewView, payView, range } from './overviewView'
+import { dayLabel, overviewView, payView, period, shiftDay } from './overviewView'
 
 describe('сводка на эталоне API', () => {
   const s = golden<AdminStats>('admin_stats')
 
-  it('плитки и день', () => {
+  it('полоса цифр, день и касса с названием', () => {
     const v = overviewView(s)
-    expect(v.tiles.map((t) => t.title)).toEqual(['Выручка', 'Новые абоненты', 'Пробные', 'Первые оплаты', 'Активные подписки'])
-    expect(v.tiles[0]?.value).toBe('1 000,00 ₽')
-    expect(v.tiles[1]?.value).toBe('2')
-    expect(v.days[0]).toMatchObject({ day: '2026-01-01', share: 100, negative: false, refunded: '' })
-    expect(v.gateways).toEqual([{ name: 'manual', revenue: '1 000,00 ₽' }])
+    expect(v.stats.map((t) => t.label)).toEqual(['Выручка', 'Новые абоненты', 'Пробные', 'Первые оплаты', 'Активные подписки'])
+    expect(v.stats[0]?.value.replace(/\s/g, ' ')).toBe('1 000,00 ₽')
+    expect(v.stats[1]?.value).toBe('2')
+    expect(v.days[0]).toMatchObject({ day: '2026-01-01', label: '01.01', share: 100, negative: false, refunded: '' })
+    expect(v.gateways.map((g) => ({ ...g, revenue: g.revenue.replace(/\s/g, ' ') }))).toEqual([
+      { name: 'manual', title: 'Перевод по реквизитам', revenue: '1 000,00 ₽' },
+    ])
+    expect(v).toMatchObject({ from: '2026-01-01', to: '2026-01-01' })
     expect(v.stuck).toBeNull()
   })
 
@@ -25,11 +28,25 @@ describe('сводка на эталоне API', () => {
     const v = overviewView({ ...s, days: [{ day: '2026-01-02', gross: 0, refunded: 5000, revenue: -5000 }] })
     expect(v.days[0]).toMatchObject({ negative: true, refunded: 'возвраты 50,00 ₽', share: 100 })
   })
+})
 
-  it('быстрые периоды', () => {
-    const now = new Date(2026, 0, 31, 12)
-    expect(range(1, now)).toEqual({ from: '2026-01-31', to: '2026-01-31' })
-    expect(range(7, now)).toEqual({ from: '2026-01-25', to: '2026-01-31' })
+describe('даты периода по дню сервера', () => {
+  it('быстрые периоды считаются от сегодняшнего дня сервера, а не от часов браузера', () => {
+    expect(period('2026-01-31', 1)).toEqual({ from: '2026-01-31', to: '2026-01-31' })
+    expect(period('2026-01-31', 7)).toEqual({ from: '2026-01-25', to: '2026-01-31' })
+    expect(period('2026-03-02', 30)).toEqual({ from: '2026-02-01', to: '2026-03-02' })
+  })
+
+  it('сдвиг через месяц, год и переход на летнее время не зависит от пояса', () => {
+    expect(shiftDay('2026-03-01', -1)).toBe('2026-02-28')
+    expect(shiftDay('2024-03-01', -1)).toBe('2024-02-29')
+    expect(shiftDay('2026-01-01', -1)).toBe('2025-12-31')
+    expect(shiftDay('2026-03-29', -1)).toBe('2026-03-28')
+    expect(shiftDay('мусор', 3)).toBe('мусор')
+  })
+
+  it('подпись дня', () => {
+    expect(dayLabel('2026-01-31')).toBe('31.01')
   })
 })
 

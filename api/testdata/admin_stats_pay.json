@@ -48,6 +48,7 @@
   "gateways": [
     {
       "gateway": "manual",
+      "title": "Перевод по реквизитам",
       "revenue": 40000
     }
   ],

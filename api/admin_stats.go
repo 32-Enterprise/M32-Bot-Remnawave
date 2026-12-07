@@ -15,9 +15,10 @@ type AdminDay struct {
 	Revenue  int64  `json:"revenue"`
 }
 
-// AdminGatewayRevenue это выручка кассы за период.
+// AdminGatewayRevenue это выручка кассы за период. Title это название кассы для абонента от ядра.
 type AdminGatewayRevenue struct {
 	Gateway string `json:"gateway"`
+	Title   string `json:"title"`
 	Revenue int64  `json:"revenue"`
 }
 
@@ -105,7 +106,7 @@ func (a *adminAPI) statsGet(_ http.ResponseWriter, r *http.Request, ad adminCtx)
 		out.Days = append(out.Days, AdminDay{Day: d.Day.Format(dayLayout), Gross: d.Gross, Refunded: d.Refunded, Revenue: d.Revenue})
 	}
 	for _, g := range st.Gateways {
-		out.Gateways = append(out.Gateways, AdminGatewayRevenue{Gateway: g.Gateway, Revenue: g.Revenue})
+		out.Gateways = append(out.Gateways, AdminGatewayRevenue{Gateway: g.Gateway, Title: g.Title, Revenue: g.Revenue})
 	}
 	return out, nil
 }

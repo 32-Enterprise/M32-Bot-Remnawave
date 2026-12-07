@@ -1,5 +1,6 @@
 import type { AdminCampaign, AdminCampaignReport } from '../lib/types.gen'
 import { dt, rub } from './format'
+import type { Stat } from './ui/Stats.svelte'
 
 export interface CampaignForm {
   code: string
@@ -35,13 +36,13 @@ export function campaignView(c: AdminCampaign) {
 export function reportView(r: AdminCampaignReport) {
   return {
     title: `${r.campaign.name}, ${r.from} по ${r.to}`,
-    tiles: [
-      { title: 'Запуски', value: String(r.hits) },
-      { title: 'Новые', value: String(r.new_users) },
-      { title: 'Пробные', value: String(r.trials) },
-      { title: 'Оплаты', value: String(r.payments) },
-      { title: 'Выручка', value: rub(r.revenue) },
-      { title: `Доля партнёра ${r.campaign.partner_percent} %`, value: rub(r.partner_share) },
-    ],
+    stats: [
+      { label: 'Запуски', value: String(r.hits) },
+      { label: 'Новые', value: String(r.new_users) },
+      { label: 'Пробные', value: String(r.trials) },
+      { label: 'Оплаты', value: String(r.payments) },
+      { label: 'Выручка', value: rub(r.revenue) },
+      { label: `Доля партнёра ${r.campaign.partner_percent} %`, value: rub(r.partner_share) },
+    ] satisfies Stat[],
   }
 }

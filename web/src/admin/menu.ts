@@ -57,8 +57,13 @@ const GROUPS: MenuGroup[] = [
 
 export const sections: Section[] = GROUPS.flatMap((g) => g.items)
 
+/** Есть ли у админа право: владельцу можно всё, 'owner' только владельцу. Сайт лишь прячет кнопки, проверяет сервер. */
+export function can(me: AdminMe, perm: string): boolean {
+  return me.owner || (perm !== 'owner' && me.perms.includes(perm))
+}
+
 function allowed(me: AdminMe, s: Section): boolean {
-  return me.owner || (s.perm !== 'owner' && me.perms.includes(s.perm))
+  return can(me, s.perm)
 }
 
 export function visible(me: AdminMe): Section[] {

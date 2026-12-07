@@ -63,7 +63,7 @@ func TestStatsToday(t *testing.T) {
 	if st.NewUsers != 4 || st.Trials != 1 || st.FirstPaid != 1 || st.Revenue != 150000 || st.ActiveSubs != 1 {
 		t.Errorf("сегодня: %+v", st)
 	}
-	if len(st.Days) != 1 || st.Days[0].Revenue != 150000 || len(st.Gateways) != 1 || st.Gateways[0] != (core.GatewayRevenue{Gateway: "manual", Revenue: 150000}) {
+	if len(st.Days) != 1 || st.Days[0].Revenue != 150000 || len(st.Gateways) != 1 || st.Gateways[0] != (core.GatewayRevenue{Gateway: "manual", Title: "Перевод по реквизитам", Revenue: 150000}) {
 		t.Errorf("по дням и кассам: %+v", st)
 	}
 }

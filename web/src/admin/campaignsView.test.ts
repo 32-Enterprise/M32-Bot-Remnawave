@@ -16,7 +16,7 @@ describe('кампании на эталоне API', () => {
   it('отчёт: выручка 10 000 ₽ и доля партнёра 2 000 ₽', () => {
     const v = reportView(golden<AdminCampaignReport>('admin_campaign_report'))
     expect(v.title).toContain('Блог про VPN')
-    expect(Object.fromEntries(v.tiles.map((t) => [t.title, t.value.replace(/\s/g, ' ')]))).toEqual({
+    expect(Object.fromEntries(v.stats.map((t) => [t.label, t.value.replace(/\s/g, ' ')]))).toEqual({
       Запуски: '1',
       Новые: '1',
       Пробные: '0',

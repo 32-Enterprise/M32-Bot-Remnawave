@@ -20,6 +20,7 @@ type DayStat struct {
 // GatewayRevenue это выручка кассы за период за вычетом возвратов.
 type GatewayRevenue struct {
 	Gateway string
+	Title   string // название кассы для абонента, как в платежах
 	Revenue int64
 }
 
@@ -91,7 +92,7 @@ func (c *Core) stats(ctx context.Context, from, to time.Time) (Stats, error) {
 		st.Days = append(st.Days, d)
 	}
 	for gw, v := range byGateway {
-		st.Gateways = append(st.Gateways, GatewayRevenue{Gateway: gw, Revenue: v})
+		st.Gateways = append(st.Gateways, GatewayRevenue{Gateway: gw, Title: c.gatewayTitle(gw), Revenue: v})
 	}
 	sort.Slice(st.Gateways, func(i, j int) bool { return st.Gateways[i].Gateway < st.Gateways[j].Gateway })
 	return st, nil

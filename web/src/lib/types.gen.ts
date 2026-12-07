@@ -264,6 +264,7 @@ export interface AdminGatewayName {
 
 export interface AdminGatewayRevenue {
   gateway: string;
+  title: string;
   revenue: number;
 }
 
