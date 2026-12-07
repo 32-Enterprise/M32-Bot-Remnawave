@@ -96,6 +96,21 @@ describe('Кассы', () => {
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ key: 'manual.enabled', value: 'false' })
     expect(status(root)).toBe(appliesNote(false))
   })
+
+  it('предел кассы вводится в рублях и ждёт «Да» на общей плашке', async () => {
+    const list = golden<AdminGatewayList>('admin_gateways')
+    const calls = fakeServer({ 'GET /gateways': list, 'POST /settings/set': pending, 'GET /confirms': { items: [] } })
+    const root = await showScreen(Gateways)
+    const max = root.querySelector<HTMLInputElement>('#set-manual\\.max')!
+    expect(max).not.toBeNull()
+    type(max, '500')
+    max.closest('form')!.requestSubmit()
+    await settle()
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ key: 'manual.max', value: '50000' })
+    expect(confirmState.wait).toEqual([{ id: 41, expiresAt: '2026-01-01T12:02:00Z' }])
+    expect(root.textContent).not.toContain('manual.enabled</strong>')
+    expect([...root.querySelectorAll('.gw select')]).toHaveLength(0)
+  })
 })
 
 describe('подписи', () => {

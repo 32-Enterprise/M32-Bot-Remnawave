@@ -2,7 +2,7 @@
   import type { AdminGatewayList, AdminSettingResult } from '../lib/types.gen'
   import { api, errText } from './api'
   import { gatewayView } from './configView'
-  import SettingRow from './SettingRow.svelte'
+  import SettingField from './SettingField.svelte'
   import { trackPending } from './ui/confirms.svelte'
   import Note from './ui/Note.svelte'
   import { appliesNote } from './ui/saved'
@@ -80,7 +80,7 @@
   <details class="gw">
     <summary>{g.title}</summary>
     <div class="gw-body">
-      {#each g.settings as s (s.key)}<SettingRow {s} onchange={load} />{/each}
+      {#each g.settings as s (s.key)}<SettingField {s} onsaved={load} />{/each}
     </div>
   </details>
 {/each}

@@ -3,7 +3,7 @@
   import { api, errText } from './api'
   import { settingView } from './configView'
   import { bindHint, extraSettings, notifyView, WAIT_MS, WAIT_TRIES } from './notifyView'
-  import SettingRow from './SettingRow.svelte'
+  import SettingField from './SettingField.svelte'
   import { trackPending } from './ui/confirms.svelte'
   import DangerZone from './ui/DangerZone.svelte'
   import Note from './ui/Note.svelte'
@@ -216,7 +216,7 @@
 
   {#if extra.length}
     <h2>Сводка и напоминания</h2>
-    {#each extra as s (s.key)}<SettingRow {s} onchange={load} />{/each}
+    {#each extra as s (s.key)}<SettingField {s} onsaved={load} />{/each}
   {/if}
 
   {#if view.bound}
