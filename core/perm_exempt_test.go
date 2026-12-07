@@ -69,7 +69,7 @@ var permExempt = map[string]string{
 	"SetChatTopics": "служебная: бот записывает темы, которые сам создал в уже привязанной группе",
 
 	"AdminChat": whyRead, "AppIcon": whyRead, "EmailOn": whyRead, "FreeTrialOn": whyRead, "Gateways": whyRead,
-	"GiftTTLDays": whyRead, "Lang": whyRead, "LegalTerms": whyRead, "Location": whyRead, "Maintenance": whyRead,
+	"GiftTTLDays": whyRead, "Lang": whyRead, "LegalTerms": whyRead, "Location": whyRead, "DayEnd": whyRead, "DayOf": whyRead, "Maintenance": whyRead,
 	"PaidTrial": whyRead, "RecurringGateways": whyRead, "RecurringOn": whyRead, "StarsFor30": whyRead,
 	"Tariff": whyRead, "Tariffs": whyRead, "TopupPresets": whyRead,
 

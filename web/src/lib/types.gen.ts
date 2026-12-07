@@ -431,6 +431,7 @@ export interface AdminPromo {
   uses: number;
   new_only: boolean;
   expires_at: string | null;
+  until: string;
   active: boolean;
   link: string;
 }

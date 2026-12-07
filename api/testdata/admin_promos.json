@@ -10,6 +10,7 @@
       "uses": 0,
       "new_only": false,
       "expires_at": null,
+      "until": "",
       "active": true,
       "link": "https://t.me/test_bot?start=promo_SPRING26"
     }

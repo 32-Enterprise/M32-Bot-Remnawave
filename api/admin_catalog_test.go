@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -87,6 +88,25 @@ func TestAdminPromosGolden(t *testing.T) {
 	rec = e.post(e.owner, fmt.Sprintf("/api/admin/promos/%d/active", id), `{"active":false}`)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"active":false`) {
 		t.Errorf("выключение: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// Срок «до даты включительно» считает сервер по своему поясу: конец 10.12 по Москве, а не по браузеру админа.
+func TestAdminPromoUntil(t *testing.T) {
+	e := newAdminEnv(t)
+	if err := e.cfg.Set("summary.tz", "Europe/Moscow"); err != nil {
+		t.Fatal(err)
+	}
+	rec := e.post(e.owner, "/api/admin/promos", `{"code":"WINTER","kind":"days","value":7,"until":"2026-12-10"}`)
+	var p AdminPromo
+	if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil || rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if p.ExpiresAt == nil || !p.ExpiresAt.Equal(time.Date(2026, 12, 10, 20, 59, 59, 0, time.UTC)) || p.Until != "2026-12-10" {
+		t.Fatalf("срок %v, день %q", p.ExpiresAt, p.Until)
+	}
+	if rec := e.post(e.owner, "/api/admin/promos", `{"code":"BAD","kind":"days","value":7,"until":"10.12.2026"}`); rec.Code != 400 {
+		t.Fatalf("неверная дата: %d %s", rec.Code, rec.Body)
 	}
 }
 

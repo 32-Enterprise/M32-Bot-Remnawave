@@ -23,7 +23,7 @@ export interface PromoBody {
   tariff_id: number
   max_uses: number
   new_only: boolean
-  expires_at: string | null
+  until: string // последний день ГГГГ-ММ-ДД, конец дня сервер считает по своему поясу; пусто без срока
   active: boolean
 }
 
@@ -31,12 +31,6 @@ export function emptyPromo(): PromoForm {
   return { id: 0, code: '', kind: 'days', days: '7', kop: null, tariffId: 0, maxUses: '1', newOnly: false, until: '', active: true }
 }
 
-function day(iso: string | null): string {
-  if (!iso) return ''
-  const d = new Date(iso)
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
 
 export function promoToForm(p: AdminPromo): PromoForm {
   const money = p.kind === 'money'
@@ -49,25 +43,21 @@ export function promoToForm(p: AdminPromo): PromoForm {
     tariffId: p.tariff_id,
     maxUses: String(p.max_uses),
     newOnly: p.new_only,
-    until: day(p.expires_at),
+    until: p.until,
     active: p.active,
   }
 }
 
 const whole = (s: string) => (/^\d{1,9}$/.test(s.trim()) ? Number(s.trim()) : null)
 
-// formToPromo собирает тело запроса или говорит, какое поле не разобрано. Срок «до» включает весь этот день.
+// formToPromo собирает тело запроса или говорит, какое поле не разобрано. Срок «до» включает весь этот день
+// по поясу сервера: фронт отдаёт только дату.
 export function formToPromo(f: PromoForm): { body: PromoBody | null; error: string } {
   const value = f.kind === 'days' ? whole(f.days) : f.kop
   if (value === null) return { body: null, error: f.kind === 'days' ? 'Дни: целое число' : 'Сумма в рублях, например 100 или 50,5' }
   const uses = f.maxUses.trim() === '' ? 0 : whole(f.maxUses)
   if (uses === null) return { body: null, error: 'Активаций: целое число, 0 без лимита' }
-  let expires: string | null = null
-  if (f.until) {
-    const end = new Date(`${f.until}T23:59:59`)
-    if (Number.isNaN(end.getTime())) return { body: null, error: 'Срок: дата' }
-    expires = end.toISOString()
-  }
+  if (f.until && !/^\d{4}-\d{2}-\d{2}$/.test(f.until)) return { body: null, error: 'Срок: дата' }
   return {
     body: {
       code: f.code.trim(),
@@ -76,7 +66,7 @@ export function formToPromo(f: PromoForm): { body: PromoBody | null; error: stri
       tariff_id: f.kind === 'days' ? f.tariffId : 0,
       max_uses: uses,
       new_only: f.newOnly,
-      expires_at: expires,
+      until: f.until,
       active: f.active,
     },
     error: '',

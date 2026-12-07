@@ -10,14 +10,15 @@ import { session } from './session.svelte'
 const base = golden<AdminPromoList>('admin_promos').items[0]!
 
 describe('форма промокода', () => {
-  it('все поля ядра уходят на сервер, срок включает весь день', () => {
+  it('все поля ядра уходят на сервер, срок датой: конец дня считает сервер по своему поясу', () => {
     const f = { ...emptyPromo(), code: 'SPRING26', days: '14', tariffId: 3, maxUses: '50', newOnly: true, until: '2026-12-31' }
     const { body, error } = formToPromo(f)
     expect(error).toBe('')
     expect(body).toMatchObject({ code: 'SPRING26', kind: 'days', value: 14, tariff_id: 3, max_uses: 50, new_only: true, active: true })
-    const end = new Date(body!.expires_at!)
-    expect([end.getFullYear(), end.getMonth(), end.getDate(), end.getHours()]).toEqual([2026, 11, 31, 23])
-    expect(formToPromo({ ...f, until: '' }).body?.expires_at).toBeNull()
+    expect(body?.until).toBe('2026-12-31')
+    expect(body).not.toHaveProperty('expires_at')
+    expect(formToPromo({ ...f, until: '' }).body?.until).toBe('')
+    expect(formToPromo({ ...f, until: '31.12.2026' }).error).toBe('Срок: дата')
   })
 
   it('у кода на деньги сумма в копейках и без тарифа', () => {
@@ -33,11 +34,12 @@ describe('форма промокода', () => {
   })
 
   it('правка: форма из промокода и обратно без потерь', () => {
-    const p: AdminPromo = { ...base, tariff_id: 2, new_only: true, expires_at: new Date(2027, 0, 15, 23, 59, 59).toISOString(), active: false }
+    // День срока берётся из ответа сервера (until по его поясу), а не из expires_at по поясу браузера.
+    const p: AdminPromo = { ...base, tariff_id: 2, new_only: true, expires_at: '2027-01-15T20:59:59Z', until: '2027-01-15', active: false }
     const f = promoToForm(p)
     expect(f).toMatchObject({ id: 9, code: 'SPRING26', days: '7', tariffId: 2, maxUses: '100', newOnly: true, until: '2027-01-15', active: false })
     const { body } = formToPromo(f)
-    expect(body).toMatchObject({ value: 7, tariff_id: 2, max_uses: 100, new_only: true, active: false, expires_at: p.expires_at })
+    expect(body).toMatchObject({ value: 7, tariff_id: 2, max_uses: 100, new_only: true, active: false, until: '2027-01-15' })
   })
 
   it('строка таблицы: тариф по названию, кому, активации', () => {
@@ -89,7 +91,7 @@ describe('экран «Промокоды»', () => {
     btn('Сохранить').click()
     await tick()
     const saved = calls.find((c) => c.path === '/promos/9')
-    expect(saved?.body).toMatchObject({ code: 'SPRING26', kind: 'days', value: 7, tariff_id: 2, max_uses: 100, new_only: true, expires_at: null, active: true })
+    expect(saved?.body).toMatchObject({ code: 'SPRING26', kind: 'days', value: 7, tariff_id: 2, max_uses: 100, new_only: true, until: '', active: true })
     expect(r.root.textContent).toContain('Промокод сохранён')
   })
 })

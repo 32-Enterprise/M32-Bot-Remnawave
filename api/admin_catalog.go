@@ -115,6 +115,7 @@ type AdminPromo struct {
 	Uses      int        `json:"uses"`
 	NewOnly   bool       `json:"new_only"`
 	ExpiresAt *time.Time `json:"expires_at"`
+	Until     string     `json:"until"` // последний день срока ГГГГ-ММ-ДД по поясу сервера, пусто без срока
 	Active    bool       `json:"active"`
 	// Link это t.me/<бот>?start=promo_<код>. Пусто, пока бот не узнал своё имя.
 	Link string `json:"link"`
@@ -134,7 +135,8 @@ func (a *adminAPI) promoDTO(p core.Promo) AdminPromo {
 		}
 	}
 	return AdminPromo{ID: p.ID, Code: p.Code, Kind: string(p.Kind), Value: p.Value, TariffID: p.TariffID, MaxUses: p.MaxUses,
-		Uses: p.Uses, NewOnly: p.NewOnly, ExpiresAt: optTime(p.ExpiresAt), Active: p.Active, Link: link}
+		Uses: p.Uses, NewOnly: p.NewOnly, ExpiresAt: optTime(p.ExpiresAt), Until: a.d.Core.DayOf(p.ExpiresAt), Active: p.Active,
+		Link: link}
 }
 
 func (a *adminAPI) promosList(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
@@ -154,6 +156,7 @@ func (a *adminAPI) promosList(_ http.ResponseWriter, r *http.Request, ad adminCt
 }
 
 // promoSave создаёт промокод (адрес без id) или меняет его. Число активаций правка не трогает.
+// Срок until (ГГГГ-ММ-ДД) кончается в конце дня по поясу сервера; expires_at точным моментом тоже принимается.
 func (a *adminAPI) promoSave(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
 	var in struct {
 		Code      string     `json:"code"`
@@ -163,6 +166,7 @@ func (a *adminAPI) promoSave(w http.ResponseWriter, r *http.Request, ad adminCtx
 		MaxUses   int        `json:"max_uses"`
 		NewOnly   bool       `json:"new_only"`
 		ExpiresAt *time.Time `json:"expires_at"`
+		Until     string     `json:"until"`
 		Active    *bool      `json:"active"`
 	}
 	if err := Decode(w, r, &in); err != nil {
@@ -170,7 +174,14 @@ func (a *adminAPI) promoSave(w http.ResponseWriter, r *http.Request, ad adminCtx
 	}
 	p := core.Promo{Code: in.Code, Kind: core.PromoKind(in.Kind), Value: in.Value, TariffID: in.TariffID, MaxUses: in.MaxUses,
 		NewOnly: in.NewOnly, Active: in.Active == nil || *in.Active}
-	if in.ExpiresAt != nil {
+	switch {
+	case in.Until != "":
+		end, err := a.d.Core.DayEnd(in.Until)
+		if err != nil {
+			return nil, err
+		}
+		p.ExpiresAt = end
+	case in.ExpiresAt != nil:
 		p.ExpiresAt = *in.ExpiresAt
 	}
 	if r.PathValue("id") != "" {
