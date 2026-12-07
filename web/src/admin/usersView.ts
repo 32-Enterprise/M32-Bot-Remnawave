@@ -1,15 +1,7 @@
 import type { AdminUserCard, AdminUserRow } from '../lib/types.gen'
 import { dt, gib, rub } from './format'
-
-export const statusTitle: Record<string, string> = {
-  none: 'нет подписки',
-  trial: 'пробный',
-  active: 'есть подписка',
-  expired: 'истекла',
-}
-
-const consentStatus: Record<string, string> = { active: 'подключено', paused: 'приостановлено', revoked: 'отключено' }
-const consentWhy: Record<string, string> = { price: 'цена изменилась', tariff: 'сменили тариф', fails: 'два отказа' }
+import { actionTitle, consentStatusTitle, consentWhyTitle, detailsText, label, langTitle, ledgerReason, subStatusTitle } from './labels'
+import { payView } from './paymentsView'
 
 export const filters: { id: string; title: string }[] = [
   { id: '', title: 'все' },
@@ -26,7 +18,8 @@ export function rowView(r: AdminUserRow) {
     id: r.id,
     name: r.username ? '@' + r.username : r.tg_id ? 'id' + r.tg_id : r.email || 'абонент ' + r.id,
     tg: r.tg_id ? String(r.tg_id) : r.email,
-    status: r.banned ? 'забанен' : (statusTitle[r.status] ?? r.status),
+    status: r.banned ? 'забанен' : label(subStatusTitle, r.status),
+    banned: r.banned,
     until: dt(r.expires_at),
     balance: rub(r.balance),
   }
@@ -38,6 +31,8 @@ export function cardView(c: AdminUserCard) {
   return {
     title: c.username ? '@' + c.username : c.tg_id ? 'id' + c.tg_id : c.email || 'абонент ' + c.id,
     balance: rub(c.balance),
+    lang: label(langTitle, c.lang),
+    status: c.sub ? `${label(subStatusTitle, c.sub.trial ? 'trial' : c.sub.status)} до ${dt(c.sub.expires_at)}` : subStatusTitle.none!,
     sub: s
       ? {
           tariff: s.trial ? 'пробный период' : s.tariff || 'без тарифа',
@@ -64,10 +59,28 @@ export function cardView(c: AdminUserCard) {
     // Журнал согласий на автоплатёж: что абонент видел, сколько и как закончилось.
     consents: c.consents.map((x) => ({
       id: x.id,
-      title: `${consentStatus[x.status] ?? x.status}${x.why ? ` (${consentWhy[x.why] ?? x.why})` : ''}, ${x.gateway}, ${rub(x.amount)} за ${x.days} дн.`,
+      title: `${label(consentStatusTitle, x.status)}${x.why ? ` (${label(consentWhyTitle, x.why)})` : ''}, ${x.gateway}, ${rub(x.amount)} за ${x.days} дн.`,
       terms: x.terms,
-      when: `${dt(x.created_at)}${x.revoked_at ? ` — отозвано ${dt(x.revoked_at)}` : ''}`,
+      when: `${dt(x.created_at)}${x.revoked_at ? `, отозвано ${dt(x.revoked_at)}` : ''}`,
     })),
     hasLiveConsent: c.consents.some((x) => x.status !== 'revoked'),
+    // Деньги, платежи и журнал подписями: причина, касса и статус платежа, действие админа.
+    ledger: c.ledger.map((e, i) => ({
+      id: i,
+      when: dt(e.created_at),
+      amount: rub(e.amount),
+      minus: e.amount < 0,
+      reason: label(ledgerReason, e.reason),
+      comment: e.comment,
+    })),
+    // Кнопки «Подтвердить» и «Вернуть» по can_confirm и can_refund от сервера (payView).
+    payments: c.payments.map(payView),
+    audit: c.audit.map((a) => ({
+      id: a.id,
+      when: dt(a.at),
+      admin: String(a.admin_tg),
+      action: actionTitle(a.action),
+      details: detailsText(a.details) || '—',
+    })),
   }
 }

@@ -3,6 +3,7 @@ import type { AdminUserCard, AdminUserList } from '../lib/types.gen'
 import { golden } from '../lib/testing/golden'
 import { cardView, rowView } from './usersView'
 import { parseRub, rub } from './format'
+import { label, ledgerReason } from './labels'
 
 describe('абоненты на эталонах API', () => {
   it('строка поиска', () => {
@@ -98,5 +99,26 @@ describe('автоплатёж в карточке', () => {
     expect(v.consents[1]?.when).toContain('отозвано')
     expect(v.hasLiveConsent).toBe(true)
     expect(cardView({ ...base, consents: [consent({ status: 'revoked', revoked_at: '2026-03-11T12:00:00Z' })] }).hasLiveConsent).toBe(false)
+  })
+})
+
+describe('подписи вместо кодов в карточке', () => {
+  it('причины денег, кассы, статусы платежей и действия журнала словами', () => {
+    const c = golden<AdminUserCard>('admin_user_card')
+    const pay = { id: 3, user_id: 7, username: 'ivan', gateway: 'manual', amount: 10000, status: 'pending', created_at: '2026-01-01T12:00:00Z',
+      paid_at: null, gateway_title: 'Перевод по реквизитам', can_confirm: true, can_refund: false }
+    const v = cardView({ ...c, payments: [pay] })
+    expect(v.ledger.map((e) => e.reason)).toEqual(['покупка', 'правка админом'])
+    expect(v.ledger[0]?.minus).toBe(true)
+    expect(v.payments[0]).toMatchObject({ gateway: 'Перевод по реквизитам', status: 'ожидает' })
+    expect(v.audit[0]?.action).toBe('правка баланса')
+    expect(v.lang).toBe('русский')
+    expect(v.status).toMatch(/^есть подписка до /)
+  })
+
+  it('у каждой причины движения денег из ядра есть подпись, незнакомый код как есть', () => {
+    // core/types.go: Reason*
+    for (const r of ['topup', 'buy', 'promo', 'referral', 'admin', 'refund', 'import']) expect(ledgerReason[r], r).toBeTruthy()
+    expect(label(ledgerReason, 'новое')).toBe('новое')
   })
 })

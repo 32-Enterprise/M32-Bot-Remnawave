@@ -217,3 +217,26 @@ export function auditView(a: AdminAudit) {
     ip: a.ip || '—',
   }
 }
+
+// Подписи экрана «Абоненты» и карточки абонента. Незнакомый код показывается как есть: новое значение
+// с сервера не ломает экран.
+
+/** Подпись по словарю или сам код. */
+export function label(dict: Record<string, string>, code: string): string {
+  return dict[code] ?? code
+}
+
+/** Состояние подписки в списке абонентов. */
+export const subStatusTitle: Record<string, string> = {
+  none: 'нет подписки',
+  trial: 'пробный',
+  active: 'есть подписка',
+  expired: 'истекла',
+}
+
+/** Согласие на автоплатёж: состояние и почему приостановлено. */
+export const consentStatusTitle: Record<string, string> = { active: 'подключено', paused: 'приостановлено', revoked: 'отключено' }
+export const consentWhyTitle: Record<string, string> = { price: 'цена изменилась', tariff: 'сменили тариф', fails: 'два отказа' }
+
+/** Язык абонента. */
+export const langTitle: Record<string, string> = { ru: 'русский', en: 'английский' }

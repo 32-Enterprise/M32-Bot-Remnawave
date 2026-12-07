@@ -2,14 +2,20 @@
   import type { AdminUserList } from '../lib/types.gen'
   import { api, errText, qs } from './api'
   import { filters, rowView } from './usersView'
+  import Note from './ui/Note.svelte'
+  import ScreenHead from './ui/ScreenHead.svelte'
+  import Table from './ui/Table.svelte'
+  import Toolbar from './ui/Toolbar.svelte'
   import UserCard from './UserCard.svelte'
+
+  type Row = ReturnType<typeof rowView>
 
   let { arg = '' }: { arg?: string } = $props()
   const id = $derived(Number(arg) || 0)
 
   let q = $state('')
   let filter = $state('')
-  let rows = $state<ReturnType<typeof rowView>[]>([])
+  let rows = $state<Row[]>([])
   let next = $state(0)
   let error = $state('')
   let loaded = $state(false)
@@ -31,39 +37,38 @@
   })
 </script>
 
+{#snippet name(r: Row)}<a href={'#/users/' + r.id}>{r.name}</a>{/snippet}
+{#snippet status(r: Row)}<span class:err={r.banned}>{r.status}</span>{/snippet}
+
 {#if id}
-  <p><a href="#/users">← К списку</a></p>
   <UserCard {id} />
 {:else}
-  <h1>Абоненты</h1>
-  <form
-    class="row"
-    onsubmit={(e) => {
-      e.preventDefault()
-      void load(0)
-    }}
-  >
-    <input placeholder="Telegram ID, @имя, почта или код" bind:value={q} aria-label="Поиск" />
-    <select bind:value={filter} aria-label="Фильтр" onchange={() => load(0)}>
+  <ScreenHead title="Абоненты" note="Поиск по Telegram ID, @имени, почте или коду, карточка по клику." />
+  <Toolbar bind:q placeholder="Telegram ID, @имя, почта или код" onsearch={() => load(0)}>
+    <select
+      value={filter}
+      aria-label="Фильтр"
+      onchange={(e) => {
+        filter = e.currentTarget.value
+        void load(0)
+      }}
+    >
       {#each filters as f (f.id)}<option value={f.id}>{f.title}</option>{/each}
     </select>
     <button class="primary">Найти</button>
-  </form>
-  {#if error}<p class="err">{error}</p>{/if}
-  <table class="tbl">
-    <thead><tr><th>Абонент</th><th>Telegram ID или почта</th><th>Статус</th><th>До</th><th>Баланс</th></tr></thead>
-    <tbody>
-      {#each rows as r (r.id)}
-        <tr>
-          <td data-label="Абонент"><a href={'#/users/' + r.id}>{r.name}</a></td>
-          <td data-label="Telegram ID или почта">{r.tg}</td>
-          <td data-label="Статус">{r.status}</td>
-          <td data-label="До">{r.until}</td>
-          <td data-label="Баланс">{r.balance}</td>
-        </tr>
-      {/each}
-    </tbody>
-  </table>
-  {#if loaded && rows.length === 0}<p class="muted">Никого не нашли.</p>{/if}
-  {#if next}<p><button onclick={() => load(next)}>Ещё</button></p>{/if}
+  </Toolbar>
+  {#if error}<Note tone="danger">{error}</Note>{/if}
+  <Table
+    {rows}
+    key={(r) => r.id}
+    empty={loaded ? 'Никого не нашли' : 'Загрузка…'}
+    cols={[
+      { label: 'Абонент', cell: name },
+      { label: 'Telegram ID или почта', text: (r) => r.tg },
+      { label: 'Статус', cell: status },
+      { label: 'До', text: (r) => r.until },
+      { label: 'Баланс', num: true, text: (r) => r.balance },
+    ]}
+  />
+  {#if next}<p><button class="quiet" onclick={() => load(next)}>Показать ещё</button></p>{/if}
 {/if}
