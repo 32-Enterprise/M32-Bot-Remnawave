@@ -26,7 +26,8 @@ func TestSettingScreens(t *testing.T) {
 		"support.contact": settings.ScreenBot, "connect.apps": settings.ScreenBot, "bot.token": settings.ScreenBot,
 		"bot.mode":       settings.ScreenBot,
 		"maintenance.on": settings.ScreenMaintenance,
-		"trial.days":     "", "summary.hour": "", "bot.polling": "", "http.addr": "", "pay.presets": "",
+		"summary.hour":   settings.ScreenNotify, "summary.tz": settings.ScreenNotify, "remind.days": settings.ScreenNotify,
+		"trial.days": "", "bot.polling": "", "http.addr": "", "pay.presets": "",
 	}
 	prefixes := map[string]string{"notify.": settings.ScreenNotify, "feature.": settings.ScreenDesign, "app.": settings.ScreenBot,
 		"brand.": settings.ScreenBrand}
