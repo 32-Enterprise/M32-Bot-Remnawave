@@ -187,6 +187,9 @@ var permTable = map[string]permCase{
 	"SetSettings": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.SetSettings(ctx, a, map[string]string{"support.contact": "@help", "feature.promo": "false"}))
 	}},
+	"SetAppMode": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return f.c.SetAppMode(ctx, a, false)
+	}},
 	"CheckSettings": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.CheckSettings(ctx, a, map[string]string{"bot.menu": `[["sub","buy"]]`}))
 	}},

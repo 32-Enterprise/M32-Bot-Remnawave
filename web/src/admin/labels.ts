@@ -46,6 +46,7 @@ export const actionTitles: Record<string, string> = {
   'admin.gate.rotate': 'ссылка на админку сменена',
   'app.icon_reset': 'иконка приложения сброшена',
   'app.icon_set': 'иконка приложения изменена',
+  'app.mode': 'режим Mini App переключён',
   'balance.adjust': 'правка баланса',
   'broadcast.cancel': 'рассылка отменена',
   'broadcast.create': 'рассылка создана',

@@ -20,6 +20,7 @@
     "admin.gate.rotate",
     "app.icon_reset",
     "app.icon_set",
+    "app.mode",
     "approve:add_admin",
     "approve:bot_token",
     "approve:broadcast_start",
