@@ -7,6 +7,7 @@ import { SCREEN } from '.'
 import Buy from './Buy.svelte'
 import { loadedScreens, loadScreens, pick } from './load'
 import Pay from './Pay.svelte'
+import Promo from './Promo.svelte'
 import { OWN } from './routes'
 import Topup from './Topup.svelte'
 import WalletScreen from './WalletScreen.svelte'
@@ -31,6 +32,7 @@ describe('свои экраны «Кошелька»', () => {
     expect(pick(screens, '/buy/2/90')).toEqual({ screen: Buy, params: { tariff: '2', days: '90' } })
     expect(pick(screens, '/topup/50000')).toEqual({ screen: Topup, params: { amount: '50000' } })
     expect(pick(screens, '/pay/7')).toEqual({ screen: Pay, params: { id: '7' } })
+    expect(pick(screens, '/promo')).toEqual({ screen: Promo, params: {} })
     expect(pick(screens, '/nope')).toBeNull()
   })
 

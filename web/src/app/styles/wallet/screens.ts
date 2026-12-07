@@ -2,6 +2,7 @@
 import type { Component } from 'svelte'
 import Buy from './Buy.svelte'
 import Pay from './Pay.svelte'
+import Promo from './Promo.svelte'
 import type { OwnPattern } from './routes'
 import Topup from './Topup.svelte'
 import './forms.css'
@@ -19,4 +20,5 @@ export const SCREENS: Record<OwnPattern, Screen> = {
   '/topup': topup,
   '/topup/:amount': topup,
   '/pay/:id': Pay as unknown as Screen,
+  '/promo': Promo as unknown as Screen,
 }
