@@ -96,6 +96,7 @@
     }
   },
   "fullscreen": true,
+  "app_name": "Worker",
   "recurring": {
     "enabled": false,
     "gateways": [],

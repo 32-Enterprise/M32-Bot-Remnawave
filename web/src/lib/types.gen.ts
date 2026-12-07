@@ -808,6 +808,7 @@ export interface MeResponse {
   mail_off: boolean;
   palette: PaletteView;
   fullscreen: boolean;
+  app_name: string;
   legal?: LegalView | null;
   recurring: RecurringView;
   paid_trial: PaidTrialView | null;
