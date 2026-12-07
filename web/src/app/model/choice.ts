@@ -22,7 +22,7 @@ export function buyChoice(tariffs: TariffView[], sub: SubView | null, tariffId: 
 }
 
 export interface Deal {
-  /** Цена за 30 дней этого срока, копейки. */
+  /** Цена за 30 дней этого срока, копейки, округлено до рубля. */
   perMonth: number
   /** Скидка к самому короткому сроку тарифа в целых процентах; 0 без скидки. */
   off: number
@@ -30,7 +30,7 @@ export interface Deal {
 
 /** Сколько срок стоит за 30 дней и насколько он дешевле самого короткого срока того же тарифа. */
 export function periodDeal(tariff: TariffView, p: PeriodView): Deal {
-  const perMonth = Math.round((p.price * 30) / p.days)
+  const perMonth = Math.round((p.price * 30) / p.days / 100) * 100
   const base = shortestPeriod(tariff.periods)
   if (!base || base.days >= p.days || base.price <= 0) return { perMonth, off: 0 }
   const off = Math.round(100 - (p.price * base.days * 100) / (p.days * base.price))

@@ -44,7 +44,7 @@ describe('выгода срока', () => {
     const tr = list[0]!
     expect(periodDeal(tr, tr.periods[1]!)).toEqual({ perMonth: 25000, off: 0 })
     expect(periodDeal(tr, tr.periods[0]!)).toEqual({ perMonth: 22500, off: 10 })
-    expect(periodDeal(tr, tr.periods[2]!)).toEqual({ perMonth: 19726, off: 21 })
+    expect(periodDeal(tr, tr.periods[2]!)).toEqual({ perMonth: 19700, off: 21 })
   })
 
   it('длинный срок дороже короткого: скидки нет', () => {

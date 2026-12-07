@@ -93,3 +93,9 @@ export function renewTile(me: MeResponse): RenewTile {
   if (me.recurring.consent?.status === 'active') return 'autopay'
   return s.auto_renew ? 'autorenew' : 'renew'
 }
+
+/** Срок словами: целые годы по 365 дней годами, целые месяцы по 30 дней месяцами («3 месяца»), остальное днями. */
+export function termText(t: Translate, days: number): string {
+  if (days > 0 && days % 365 === 0) return t('app.aura_years', { n: days / 365 })
+  return days > 0 && days % 30 === 0 ? t('app.aura_months', { n: days / 30 }) : t('app.buy_days', { days })
+}

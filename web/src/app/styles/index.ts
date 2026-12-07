@@ -4,7 +4,7 @@ import type { Component } from 'svelte'
 import Buy from '../Buy.svelte'
 import Home from '../Home.svelte'
 import type { Tab } from '../ui/tabs'
-import { HOME as auraHome, TABS as auraTabs } from './aura'
+import { HOME as auraHome, SCREEN as auraScreen, SCREENS as auraScreens, TABS as auraTabs } from './aura'
 import { TABS as cardTabs } from './card/tabs'
 import { styleName, type StyleName } from './names'
 import { TABS as walletTabs } from './wallet/tabs'
@@ -32,7 +32,7 @@ const buy = Buy as unknown as Screen
 const STYLES: Record<StyleName, Style> = {
   card: { name: 'card', home, tabs: cardTabs, buy },
   wallet: { name: 'wallet', home, tabs: walletTabs, buy },
-  aura: { name: 'aura', home: auraHome, tabs: auraTabs, buy },
+  aura: { name: 'aura', home: auraHome, tabs: auraTabs, buy: auraScreen, screens: auraScreens },
 }
 
 /** Вид по имени; неизвестное имя: вид по умолчанию. */
