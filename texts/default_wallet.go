@@ -42,6 +42,6 @@ var walletDefs = []Def{
 	{Key: "app.wallet_confirm_short", Params: []string{"balance", "missing"}, Default: "На балансе {balance}, не хватает {missing}. После пополнения подписка оформится сама.", En: "Your balance is {balance}, {missing} short. Once you top up, the subscription is set up by itself."},
 	{Key: "app.wallet_close", Default: "Закрыть", En: "Close"},
 	{Key: "app.wallet_terms", Default: "Нажимая, вы соглашаетесь с", En: "By tapping, you accept the"},
-	{Key: "app.wallet_terms_link", Default: "условиями сервиса", En: "terms of service"},
+	{Key: "app.wallet_terms_link", Default: "офертой", En: "terms of service"},
 	{Key: "app.wallet_promo_row", Default: "Ввести промокод", En: "Enter a promo code"},
 }
