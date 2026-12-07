@@ -89,169 +89,26 @@
   color: var(--text);
 }
 /* Смена экрана только проявлением: сдвиг держал бы на обёртке экрана transform, и нижняя кнопка и шторка
-   (position: fixed) встали бы по низу страницы, а не окна. Содержимое въезжает само (.rise, .deal). */
+   (position: fixed) встали бы по низу страницы, а не окна. Содержимое въезжает само (.rise, .deal). После въезда
+   анимация снимается совсем: иначе обёртка остаётся отдельным слоем и шторка уходит под панель вкладок. */
 [data-style='card'] div.view {
   animation-name: card-view;
+  animation-fill-mode: backwards;
 }
 @keyframes card-view {
   from {
     opacity: 0;
   }
 }
+/* Экран держит свой слой (сцена под содержимым), и шторка внутри него оказалась бы под панелью вкладок и нижней
+   кнопкой. Пока шторка открыта, слой экрана поднимается над ними, затемнение закрывает всё. */
+[data-style='card'] main.page:has(.c-sheet) {
+  z-index: 50;
+}
 /* Экран с нижней кнопкой потока: панели вкладок нет, как у шага оплаты. */
 [data-style='card'] div.shell:has(.c-bar) nav.tabbar,
 [data-style='card'] div.shell:has(.c-bar)::after {
   display: none;
-}
-
-/* ---------- Общие части других экранов ---------- */
-[data-style='card'] main.screen {
-  padding-top: var(--top);
-}
-[data-style='card'] header.head h1 {
-  font: 650 28px/34px var(--font);
-  letter-spacing: -0.022em;
-}
-:where([data-style='card']) .card {
-  border: 0;
-  border-radius: 20px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--hair);
-}
-:where([data-style='card']) .btn {
-  min-height: 52px;
-  border-radius: 16px;
-  background: var(--text);
-  color: var(--bg);
-  font: 600 17px/1 var(--font);
-  letter-spacing: -0.012em;
-  transition: transform 0.14s var(--ease), background-color 0.2s, opacity 0.2s;
-}
-:where([data-style='card']) .btn:active:not(:disabled) {
-  transform: scale(0.97);
-}
-:where([data-style='card']) .btn.soft {
-  background: var(--surface-2);
-  color: var(--text);
-}
-:where([data-style='card']) .btn.line {
-  background: transparent;
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-:where([data-style='card']) .btn.quiet,
-:where([data-style='card']) .btn.ghost {
-  min-height: 48px;
-  background: transparent;
-  color: var(--link);
-  font-weight: 500;
-}
-:where([data-style='card']) .btn.danger {
-  background: color-mix(in srgb, var(--danger) 15%, transparent);
-  color: var(--danger);
-  box-shadow: none;
-}
-:where([data-style='card']) .field {
-  min-height: 52px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--bg);
-  box-shadow: inset 0 0 0 1px var(--line);
-  font: 500 17px/1 var(--font);
-}
-:where([data-style='card']) .field:focus-visible {
-  outline: 0;
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-
-/* Скелет первой загрузки (до главной): колода и ряд действий вместо героя и листа. */
-[data-style='card'] div.skeleton.home {
-  padding: var(--top) var(--m) 0;
-}
-[data-style='card'] div.skeleton.home .hero {
-  position: relative;
-  padding: 54px 0 0;
-  background: none;
-}
-[data-style='card'] div.skeleton.home .hero .bar {
-  background: var(--surface-2);
-  opacity: 1;
-  animation-name: none;
-}
-[data-style='card'] div.skeleton.home i.mark {
-  position: absolute;
-  top: 0;
-  left: 10px;
-  right: 10px;
-  width: auto;
-  height: 120px;
-  border-radius: 16px;
-  opacity: 0.55;
-}
-[data-style='card'] div.skeleton.home i.big {
-  position: relative;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1.586;
-  border-radius: 16px;
-  box-shadow: 0 -6px 14px -8px rgb(0 0 0 / 0.25);
-}
-[data-style='card'] div.skeleton.home i.strip {
-  display: none;
-}
-/* Лист скелета: четыре круга действий с подписями (кнопка, пара, первая строка) и блок строк с заголовком. */
-[data-style='card'] div.skeleton.home .sheet {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0;
-  margin-top: 28px;
-  padding: 0;
-  background: none;
-}
-[data-style='card'] div.skeleton.home .pair {
-  display: contents;
-}
-[data-style='card'] div.skeleton.home i.button,
-[data-style='card'] div.skeleton.home .pair i.bar,
-[data-style='card'] div.skeleton.home i.line:not(.short) {
-  position: relative;
-  justify-self: center;
-  width: 54px;
-  height: 54px;
-  margin-bottom: 30px;
-  border-radius: 50%;
-}
-[data-style='card'] div.skeleton.home i.button::after,
-[data-style='card'] div.skeleton.home .pair i.bar::after,
-[data-style='card'] div.skeleton.home i.line:not(.short)::after {
-  content: '';
-  position: absolute;
-  top: 66px;
-  left: -3px;
-  width: 60px;
-  height: 10px;
-  border-radius: 5px;
-  background: var(--surface-2);
-}
-[data-style='card'] div.skeleton.home i.line.short {
-  position: relative;
-  grid-column: 1 / -1;
-  width: 100%;
-  height: 192px;
-  margin-top: 64px;
-  border-radius: 20px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--hair);
-}
-[data-style='card'] div.skeleton.home i.line.short::before {
-  content: '';
-  position: absolute;
-  top: -44px;
-  left: 4px;
-  width: 42%;
-  height: 20px;
-  border-radius: 10px;
-  background: var(--surface-2);
 }
 
 /* ---------- Движение: появление до 0,7 с, без него при prefers-reduced-motion (base.css) ---------- */

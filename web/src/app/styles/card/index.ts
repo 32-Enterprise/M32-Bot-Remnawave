@@ -1,5 +1,8 @@
 // Вид «Карта»: главная в общем куске сборки, остальные экраны вида в своём (load.ts) и подменяют общие по маршруту.
 import './style.css'
+import './common.css'
+import './boot.css'
+import './plate.css'
 import type { Screen } from '..'
 import Home from './Home.svelte'
 import Lazy from './Lazy.svelte'
@@ -18,11 +21,22 @@ function lazy(name: ScreenName): Screen {
 
 const topup = lazy('Topup')
 const trial = lazy('Trial')
+const gift = lazy('Gift')
 
 export const CARD = {
   home: Home as unknown as Screen,
   buy: lazy('Buy'),
   screens: {
+    '/connect': lazy('Connect'),
+    '/sub': lazy('Sub'),
+    '/devices': lazy('Devices'),
+    '/ref': lazy('Ref'),
+    '/history': lazy('History'),
+    '/more': lazy('More'),
+    '/gift/claim': lazy('Claim'),
+    '/gift': gift,
+    '/gift/:tariff': gift,
+    '/gift/:tariff/:days': gift,
     '/topup': topup,
     '/topup/:amount': topup,
     '/pay/:id': lazy('Pay'),

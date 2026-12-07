@@ -1,0 +1,165 @@
+/* Вид «Карта»: общие экраны кабинета (без своей версии в виде) и общие классы base.css. Вход и согласие
+   с документами тоже здесь: они без вида, только перекрашены. */
+[data-style='card'] main.screen {
+  padding-top: var(--top);
+}
+[data-style='card'] header.head h1 {
+  font: 650 28px/34px var(--font);
+  letter-spacing: -0.022em;
+}
+:where([data-style='card']) .card {
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+:where([data-style='card']) .btn {
+  min-height: 52px;
+  border-radius: 16px;
+  background: var(--text);
+  color: var(--bg);
+  font: 600 17px/1 var(--font);
+  letter-spacing: -0.012em;
+  transition: transform 0.14s var(--ease), background-color 0.2s, opacity 0.2s;
+}
+:where([data-style='card']) .btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+:where([data-style='card']) .btn.soft {
+  background: var(--surface-2);
+  color: var(--text);
+}
+:where([data-style='card']) .btn.line {
+  background: transparent;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:where([data-style='card']) .btn.quiet,
+:where([data-style='card']) .btn.ghost {
+  min-height: 48px;
+  background: transparent;
+  color: var(--link);
+  font-weight: 500;
+}
+:where([data-style='card']) .btn.danger {
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  color: var(--danger);
+  box-shadow: none;
+}
+:where([data-style='card']) .field {
+  min-height: 52px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font: 500 17px/1 var(--font);
+}
+:where([data-style='card']) .field:focus-visible {
+  outline: 0;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* Вход: шаги нумерованным списком, как шаги подключения, код на карте цвета бренда. */
+[data-style='card'] main.login {
+  gap: 16px;
+  padding-left: var(--m);
+  padding-right: var(--m);
+}
+[data-style='card'] main.login h1,
+[data-style='card'] main.legal h1 {
+  font: 650 28px/34px var(--font);
+  letter-spacing: -0.022em;
+}
+[data-style='card'] main.login ol.steps {
+  gap: 0;
+  padding: 4px 0;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--hair);
+  color: var(--text);
+  font: 500 15px/20px var(--font);
+  list-style: none;
+  counter-reset: step;
+}
+[data-style='card'] main.login ol.steps li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  padding: 8px 16px 8px 68px;
+  counter-increment: step;
+}
+[data-style='card'] main.login ol.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-top: -18px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  font: 600 15px/1 var(--font);
+}
+[data-style='card'] main.login ol.steps li + li::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 68px;
+  right: 0;
+  height: 1px;
+  background: var(--hair);
+}
+[data-style='card'] main.login .plate {
+  align-items: flex-start;
+  justify-content: space-between;
+  aspect-ratio: 1.586;
+  padding: 20px 22px;
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(158deg, color-mix(in oklab, var(--accent) 80%, #fff), color-mix(in oklab, var(--accent) 66%, #000) 52%, color-mix(in oklab, var(--accent) 38%, #000));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.24),
+    inset 0 0 0 1px rgb(255 255 255 / 0.07),
+    0 1px 2px rgb(0 0 0 / 0.2),
+    0 24px 40px -20px color-mix(in srgb, var(--accent) 60%, transparent);
+  color: #fff;
+}
+/* Светлота задана, как у карты бренда: одинаково глубокая на любой палитре и в обеих темах. */
+@supports (color: oklch(from white l c h)) {
+  [data-style='card'] main.login .plate {
+    background: linear-gradient(158deg, oklch(from var(--accent) 0.5 min(c, 0.16) h), oklch(from var(--accent) 0.39 min(c, 0.15) h) 52%, oklch(from var(--accent) 0.26 min(c, 0.09) h));
+  }
+}
+[data-style='card'] main.login .plate .hint {
+  color: rgb(255 255 255 / 0.74);
+  font: 600 15px/20px var(--font);
+}
+[data-style='card'] main.login .plate .code {
+  font: 620 64px/1 var(--font);
+  letter-spacing: 0.06em;
+  padding-left: 0;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.12);
+}
+
+/* Согласие с документами: ссылки строками списка. */
+[data-style='card'] main.legal {
+  padding: var(--top) var(--m) 32px;
+}
+[data-style='card'] main.legal .card {
+  gap: 0;
+  padding: 4px 16px;
+}
+[data-style='card'] main.legal .card a {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  color: var(--link);
+  font: 500 17px/22px var(--font);
+  text-decoration: none;
+}
+[data-style='card'] main.legal .card a + a {
+  box-shadow: inset 0 1px 0 var(--hair);
+}

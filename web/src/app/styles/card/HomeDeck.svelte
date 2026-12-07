@@ -2,14 +2,14 @@
   // Колода главной: сзади карта баланса (видна верхней полосой и ведёт на пополнение), спереди карта подписки
   // со сроком, датой, трафиком и дорожкой остатка. Кончилась: та же карта заготовкой, без срока.
   import { useT } from '../../../lib/context'
-  import { money, plural, traffic } from '../../../lib/texts'
+  import { money } from '../../../lib/texts'
   import type { MeResponse, SubView } from '../../../lib/types.gen'
   import { useApp } from '../../context'
-  import { isLive, termShare, untilOf, type HomeKind } from '../../model/home'
+  import type { HomeKind } from '../../model/home'
   import { featureOn } from '../../model/sections'
   import Card from './Card.svelte'
-  import { around, dayMonth, MARK, monogram } from './format'
   import Icon from './Icon.svelte'
+  import SubCard from './SubCard.svelte'
 
   interface Props {
     me: MeResponse
@@ -20,11 +20,7 @@
   const t = useT()
   const { router } = useApp()
 
-  const live = $derived(isLive(sub))
   const balance = $derived(featureOn(me.features, 'balance'))
-  const tier = $derived(sub.trial ? $t('app.sub_trial') : sub.tariff || $t('app.sub_imported'))
-  const date = $derived(dayMonth(live ? untilOf(sub) : sub.expires_at, me.lang))
-  const line = $derived(around($t(live ? 'app.home_until' : 'app.home_ended', { date: MARK })))
 </script>
 
 <div class="deck" class:alone={!balance}>
@@ -36,25 +32,7 @@
       </span>
     </Card>
   {/if}
-  <Card material={live ? 'brand' : 'blank'} seed={3} class="front deal d1" tone={kind === 'ending' ? 'warn' : ''} term={live ? termShare(sub.days_left) : undefined} shine>
-    <span class="top">
-      <span class="mark">{monogram(me.app_name)}</span>
-      <span class="brand">{me.app_name}</span>
-      <span class="tier">{tier}</span>
-    </span>
-    <span></span>
-    <span class="foot">
-      <span>
-        {#if live}
-          <span class="days num">{sub.days_left}<small>{plural(sub.days_left, $t('app.days_forms').split('|'))}</small></span>
-        {:else}
-          <span class="word">{$t('app.home_status_expired')}</span>
-        {/if}
-        <span class="until">{line[0]}<b>{date}</b>{line[1]}</span>
-      </span>
-      {#if live}<span class="note">{$t('app.sub_traffic')}<b>{traffic($t, sub.traffic_bytes)}</b></span>{/if}
-    </span>
-  </Card>
+  <SubCard {sub} brand={me.app_name} lang={me.lang} ending={kind === 'ending'} class="front deal d1" />
 </div>
 
 <style>

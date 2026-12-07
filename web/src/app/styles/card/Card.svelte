@@ -7,7 +7,7 @@
 <script lang="ts">
   // Карта: предмет с глубиной, светом слева сверху, гильошем и зерном. Материалы выводятся из --accent: светлота
   // задана, тон и насыщенность берутся у бренда, поэтому карта одинаково глубокая на любой палитре и в обеих темах.
-  // Содержимое кладёт экран: классы top, tier, foot, days, until, note, mark внутри карты оформлены здесь.
+  // Содержимое кладёт экран: классы top, tier, foot, days, until, note, mark внутри карты оформлены в plate.css.
   import type { Snippet } from 'svelte'
   import { GUIL_H, GUIL_W, guilloche } from './guilloche'
 
@@ -54,11 +54,11 @@
 {/snippet}
 
 {#if onclick}
-  <button class="plate {material} {cls}" class:warn={tone === 'warn'} type="button" role={radio ? 'radio' : undefined} aria-checked={radio ? checked : undefined} aria-label={label} {onclick}>
+  <button class="plate c-plate {material} {cls}" class:warn={tone === 'warn'} type="button" role={radio ? 'radio' : undefined} aria-checked={radio ? checked : undefined} aria-label={label} {onclick}>
     {@render inner()}
   </button>
 {:else}
-  <div class="plate {material} {cls}" class:warn={tone === 'warn'} role="group" aria-label={label}>
+  <div class="plate c-plate {material} {cls}" class:warn={tone === 'warn'} role="group" aria-label={label}>
     {@render inner()}
   </div>
 {/if}
@@ -269,91 +269,6 @@
     .term.warn {
       --t-fill: oklch(from var(--warn) 0.84 0.13 h);
     }
-  }
-
-  /* Содержимое карты. Знак напечатан прямо на материале, без подложки. */
-  .plate :global(.top) {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 28px;
-  }
-  .plate :global(.mark) {
-    display: grid;
-    place-items: center;
-    min-width: 28px;
-    height: 28px;
-    margin-left: -2px;
-    font: 500 27px/1 var(--font);
-    letter-spacing: -0.02em;
-    text-shadow:
-      0 -0.5px 0 rgb(0 0 0 / 0.25),
-      0 1px 0 rgb(255 255 255 / 0.22);
-  }
-  .plate :global(.brand) {
-    min-width: 0;
-    overflow: hidden;
-    font: 600 15px/20px var(--font);
-    letter-spacing: -0.01em;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .plate :global(.tier) {
-    margin-left: auto;
-    flex: none;
-    font: 600 15px/20px var(--font);
-    letter-spacing: 0.01em;
-    color: var(--c-ink-2);
-  }
-  .plate :global(.foot) {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .plate :global(.days) {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    font: 620 56px/48px var(--font);
-    letter-spacing: -0.045em;
-    font-variant-numeric: tabular-nums;
-    text-shadow: 0 1px 1px rgb(0 0 0 / 0.12);
-  }
-  .plate :global(.days small) {
-    font: 550 24px/1 var(--font);
-    letter-spacing: -0.02em;
-    color: var(--c-ink-2);
-    text-shadow: none;
-  }
-  .plate :global(.word),
-  .plate :global(.until) {
-    display: block;
-  }
-  .plate :global(.word) {
-    font: 620 34px/38px var(--font);
-    letter-spacing: -0.03em;
-    text-shadow: 0 1px 1px rgb(0 0 0 / 0.12);
-  }
-  .plate :global(.until) {
-    margin-top: 10px;
-    font: 500 15px/20px var(--font);
-    color: var(--c-ink-2);
-  }
-  .plate :global(.until b) {
-    font-weight: 600;
-    color: var(--c-ink);
-  }
-  .plate :global(.note) {
-    flex: none;
-    text-align: right;
-    font: 500 13px/18px var(--font);
-    color: var(--c-ink-2);
-  }
-  .plate :global(.note b) {
-    display: block;
-    font: 600 15px/20px var(--font);
-    color: var(--c-ink);
   }
 
   /* Один проход блика по карте при открытии. */

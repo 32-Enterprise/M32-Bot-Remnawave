@@ -18,7 +18,7 @@
 
 <svelte:window onkeydown={key} />
 <button class="scrim" type="button" tabindex="-1" aria-label={$t('app.card_close')} onclick={onclose}></button>
-<div class="sheet" role="dialog" aria-modal="true" aria-label={label}>
+<div class="sheet c-sheet" role="dialog" aria-modal="true" aria-label={label}>
   <div class="grab" aria-hidden="true"></div>
   {@render children()}
 </div>
