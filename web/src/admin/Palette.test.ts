@@ -1,0 +1,86 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { flushSync } from 'svelte'
+import { golden } from '../lib/testing/golden'
+import type { AdminPalette, AdminPalettePreview } from '../lib/types.gen'
+import Palette from './Palette.svelte'
+import { applyPalette, paletteDraft, paletteItems, paletteVars, previewProblem } from './paletteView'
+import { button, cleanup, fakeServer, settle, show, type } from './screenTesting'
+
+afterEach(cleanup)
+
+describe('экран «Палитра»: помощники', () => {
+  it('переменные CSS из стороны палитры и перекраска элемента', () => {
+    const side = golden<AdminPalette>('admin_palette').sets[0]!.light
+    const vars = paletteVars(side)
+    expect(vars).toHaveLength(12)
+    expect(vars).toContainEqual(['--surface-2', side.surface2])
+    expect(vars).toContainEqual(['--accent-text', side.accent_text])
+    const el = document.createElement('div')
+    applyPalette(el, side)
+    expect(el.style.getPropertyValue('--accent')).toBe(side.accent)
+  })
+
+  it('черновик и запись: свой цвет только с набором custom', () => {
+    expect(paletteDraft('ocean', '#c2410c')).toEqual({ palette: 'ocean', accent: '' })
+    expect(paletteDraft('custom', ' #c2410c ')).toEqual({ palette: 'custom', accent: '#c2410c' })
+    expect(paletteItems('ocean', '#c2410c')).toEqual([{ key: 'brand.palette', value: 'ocean' }])
+    expect(paletteItems('custom', '#c2410c')).toEqual([
+      { key: 'brand.palette', value: 'custom' },
+      { key: 'brand.accent', value: '#c2410c' },
+    ])
+  })
+
+  it('отказ контраста текстом сервера', () => {
+    const p = golden<AdminPalettePreview>('admin_palette_preview_problems')
+    expect(previewProblem(p)).toContain('не читается')
+    expect(previewProblem(golden<AdminPalettePreview>('admin_palette_preview'))).toBe('')
+  })
+})
+
+describe('экран «Палитра»', () => {
+  function palServer() {
+    const good = golden<AdminPalettePreview>('admin_palette_preview')
+    const bad = golden<AdminPalettePreview>('admin_palette_preview_problems')
+    return fakeServer({
+      '/palette': () => ({ body: golden<AdminPalette>('admin_palette') }),
+      '/palette/preview': (b) => ({ body: (b as { accent: string }).accent === '#777777' ? bad : good }),
+      '/settings/set_many': () => ({ body: { pending: false, confirm_id: 0, expires_at: null } }),
+    })
+  }
+
+  it('свой цвет: живой пример в двух сторонах, после сохранения админка перекрашена', async () => {
+    const calls = palServer()
+    const root = show(Palette)
+    await settle()
+    expect(root.querySelectorAll('.sample')).toHaveLength(2)
+    ;(root.querySelector('input[value="custom"]') as HTMLInputElement).click()
+    flushSync()
+    type(root.querySelector('#accent-hex') as HTMLInputElement, '#c2410c')
+    await settle(300)
+    const sample = root.querySelector('.sample') as HTMLElement
+    expect(sample.style.getPropertyValue('--accent')).toBe('#c2410c')
+    button(root, 'Сохранить').click()
+    await settle()
+    expect(calls.find((c) => c.path === '/settings/set_many')?.body).toEqual({
+      items: [
+        { key: 'brand.palette', value: 'custom' },
+        { key: 'brand.accent', value: '#c2410c' },
+      ],
+    })
+    expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#c2410c')
+    await settle(300)
+    expect(root.textContent).toContain('Сохранено')
+  })
+
+  it('нечитаемый цвет: текст сервера, сохранить нельзя', async () => {
+    palServer()
+    const root = show(Palette)
+    await settle()
+    ;(root.querySelector('input[value="custom"]') as HTMLInputElement).click()
+    flushSync()
+    type(root.querySelector('#accent-hex') as HTMLInputElement, '#777777')
+    await settle(300)
+    expect(root.textContent).toContain('не читается ни белый, ни тёмный текст')
+    expect(button(root, 'Сохранить').disabled).toBe(true)
+  })
+})
