@@ -197,6 +197,9 @@
   color: var(--link);
   font-weight: 500;
 }
+.w-row.link .w-i {
+  margin: 0 4px 0 3px;
+}
 .w-row.danger {
   justify-content: center;
   color: var(--danger);
