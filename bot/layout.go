@@ -245,7 +245,7 @@ func (b *Bot) menuItem(r *req, it string, hasSub bool, custom map[int]customItem
 		return Button{}, false
 	case it == "lang" && len(b.tx.Langs()) < 2:
 		return Button{}, false
-	case it == "app" && (b.url == "" || b.appMode(r)): // в режиме Mini App меню нет, а без адреса кнопка не откроется
+	case it == "app" && (!b.webAppOK() || b.appMode(r)): // в режиме Mini App меню нет, а без https кнопку не примет Telegram
 		return Button{}, false
 	}
 	bt := b.btn(r, m.key, it)

@@ -17,7 +17,7 @@ type menuButton struct{ text, url string }
 // а раздел Mini App включён; иначе список команд. Подпись из текста btn.app на языке по умолчанию.
 func (b *Bot) wantMenuButton() menuButton {
 	on := b.cfg.Bool("app.miniapp") || b.core.AppMode()
-	if !on || !b.core.Feature(core.FeatureApp) || b.url == "" {
+	if !on || !b.core.Feature(core.FeatureApp) || !b.webAppOK() {
 		return menuButton{}
 	}
 	r := &req{lang: b.lang("")}

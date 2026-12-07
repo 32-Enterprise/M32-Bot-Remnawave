@@ -138,3 +138,24 @@ func TestMenuAppItem(t *testing.T) {
 		t.Fatalf("в режиме app меню нет: %s", got)
 	}
 }
+
+// PUBLIC_URL не на https: Telegram не принимает кнопку web_app на http и отклонил бы всё сообщение. Пункт app
+// пропадает, режим app не включается, кнопка меню остаётся списком команд, меню работает.
+func TestAppNeedsHTTPS(t *testing.T) {
+	e := newEnv(t)
+	e.b.url = "http://vpn.example"
+	e.set(t, "bot.menu", `[["app","sub"],["buy"]]`, "app.miniapp", "true")
+	e.start(t)
+	e.press(t, userTg, 5, "m")
+	if got := render(e.api.take()); strings.Contains(got, "▣") || !strings.Contains(got, "→ sub]") {
+		t.Fatalf("пункт app на http: %s", got)
+	}
+	e.set(t, "bot.mode", "app")
+	e.press(t, userTg, 5, "sub")
+	if got := render(e.api.take()); strings.Contains(got, "▣") || strings.Contains(got, "Открыть") {
+		t.Fatalf("режим app на http: %s", got)
+	}
+	if b := e.b.wantMenuButton(); b != (menuButton{}) {
+		t.Fatalf("кнопка меню на http: %+v", b)
+	}
+}

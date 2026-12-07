@@ -4,6 +4,7 @@ import (
 	"context"
 	"html"
 	"slices"
+	"strings"
 
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/tg"
@@ -18,10 +19,14 @@ import (
 const noticeArg = "n"
 
 // appMode говорит, рисует ли бот вместо экранов меню экран «Открыть приложение»: режим app (в превью из черновика),
-// раздел Mini App включён и адрес сервиса известен. Иначе бот остаётся текстовым: кнопка web_app не открылась бы.
+// раздел Mini App включён и адрес сервиса на https. Иначе бот остаётся текстовым: кнопка web_app не открылась бы.
 func (b *Bot) appMode(r *req) bool {
-	return b.setting(r, "bot.mode") == core.BotModeApp && b.feature(r, core.FeatureApp) && b.url != ""
+	return b.setting(r, "bot.mode") == core.BotModeApp && b.feature(r, core.FeatureApp) && b.webAppOK()
 }
+
+// webAppOK говорит, можно ли ставить кнопки web_app: Telegram принимает их только с адресом на https и отклоняет
+// всё сообщение или кнопку меню целиком, если адрес на http.
+func (b *Bot) webAppOK() bool { return strings.HasPrefix(b.url, "https://") }
 
 // miniAppURL это адрес Mini App: его открывают кнопка экрана app и кнопка меню бота.
 func (b *Bot) miniAppURL() string { return b.url + "/app/" }
