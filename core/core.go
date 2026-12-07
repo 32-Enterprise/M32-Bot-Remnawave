@@ -229,6 +229,9 @@ type Deps struct {
 	Group GroupTelegram
 	// OwnerID это Telegram ID владельца из окружения. Изнутри системы он не меняется.
 	OwnerID int64
+	// BotTokenEnvMark это отпечаток BOT_TOKEN из окружения (settings.BotTokenMark). Смена токена на экране «Бот»
+	// пишет его той же транзакцией, что новый токен: по нему settings.BotToken решает, какой токен главнее.
+	BotTokenEnvMark string
 	// GiftKey это секрет, из которого выводятся коды подарков. Пусто: ключ случайный на время жизни процесса.
 	GiftKey []byte
 	// MailKey это секрет, из которого считаются коды из писем и подписи ссылок отписки. Пусто: ключ случайный
@@ -282,6 +285,7 @@ type Core struct {
 	log      *slog.Logger
 	kick     chan struct{}
 	secrets  pending
+	envMark  string // отпечаток BOT_TOKEN окружения, пишется вместе с новым токеном бота
 	runs     runs
 	filter   SecretFilter
 	methods  MethodSealer
@@ -312,7 +316,7 @@ func New(d Deps) *Core {
 		kick: make(chan struct{}, 1), actions: map[string]action{}, filter: d.Secrets, methods: d.Methods,
 		sender: d.Sender, texts: d.Texts, starSubs: d.StarSubs, backups: d.BotBackups,
 	}
-	c.giftKey = d.GiftKey
+	c.giftKey, c.envMark = d.GiftKey, d.BotTokenEnvMark
 	if len(c.giftKey) == 0 {
 		c.giftKey = make([]byte, 32)
 		_, _ = rand.Read(c.giftKey) // rand.Read в Go не возвращает ошибку

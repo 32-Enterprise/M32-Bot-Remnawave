@@ -100,9 +100,9 @@ func build(env Env, base slog.Handler) (*app, error) {
 	}
 
 	// Токен бота: сохранённый в настройках (смена из админки) главнее токена из окружения и действует сразу,
-	// пока владелец сам не впишет в окружение другой токен (botTokenOf).
+	// пока владелец сам не впишет в окружение другой токен (settings.BotToken).
 	botToken := func() string {
-		return botTokenOf(env.BotToken, cfg.Secret("bot.token"), cfg.Secret(settings.KeyBotTokenEnv))
+		return settings.BotToken(env.BotToken, cfg.Secret("bot.token"), cfg.Secret(settings.KeyBotTokenEnv))
 	}
 	t := newTelegram(botToken, env.TelegramURL, env.PublicURL, func() bool { return cfg.Bool("bot.polling") }, log)
 	secrets.Add(t.secret)
@@ -119,20 +119,20 @@ func build(env Env, base slog.Handler) (*app, error) {
 		Group:    notes,
 		Mailer: &mail.Sender{Config: mail.FromSettings(cfg), Texts: tx, App: func() string { return cfg.String("app.name") },
 			Now: time.Now},
-		MailKey:   mk,
-		PublicURL: env.PublicURL,
-		Sender:    casts,
-		Texts:     tx,
-		Telegram: tokenAPI{t: t, base: env.TelegramURL, Tokens: bot.Tokens{BaseURL: env.TelegramURL, Hook: t.hook, Secret: func() string { return t.secret }},
-			marked: func() error { return cfg.SetSecret(settings.KeyBotTokenEnv, botTokenMark(env.BotToken)) }},
-		Channels:   bot.Channels{API: t.client},
-		OwnerID:    env.OwnerID,
-		GiftKey:    gk,
-		Secrets:    secrets,
-		Methods:    cfg,
-		StarSubs:   starSubs{c: t.client},
-		BotBackups: migrate.Files{Dir: importDir(env.DBPath), Max: core.MaxBotBackup},
-		Log:        log,
+		MailKey:         mk,
+		PublicURL:       env.PublicURL,
+		Sender:          casts,
+		Texts:           tx,
+		Telegram:        tokenAPI{t: t, base: env.TelegramURL, Tokens: bot.Tokens{BaseURL: env.TelegramURL, Hook: t.hook, Secret: func() string { return t.secret }}},
+		BotTokenEnvMark: settings.BotTokenMark(env.BotToken),
+		Channels:        bot.Channels{API: t.client},
+		OwnerID:         env.OwnerID,
+		GiftKey:         gk,
+		Secrets:         secrets,
+		Methods:         cfg,
+		StarSubs:        starSubs{c: t.client},
+		BotBackups:      migrate.Files{Dir: importDir(env.DBPath), Max: core.MaxBotBackup},
+		Log:             log,
 	})
 	// Ворота админки: секрет создаётся при первом запуске, дальше только кладётся в фильтр журнала.
 	if err := c.EnsureAdminGate(context.Background()); err != nil {

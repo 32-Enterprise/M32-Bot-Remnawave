@@ -138,12 +138,11 @@ func (t *telegram) TokenChanged(ctx context.Context, token string) {
 }
 
 // tokenAPI это core.TelegramAPI процесса: проверка токена и вебхук как у bot.Tokens, но в режиме опроса вебхук не
-// ставится, а смена токена доводится telegram.TokenChanged. marked запоминает отпечаток BOT_TOKEN окружения
-// на момент смены (botTokenOf).
+// ставится, а смена токена доводится telegram.TokenChanged. Отпечаток BOT_TOKEN окружения пишет ядро вместе
+// с токеном (core.Deps.BotTokenEnvMark).
 type tokenAPI struct {
-	t      *telegram
-	base   string
-	marked func() error
+	t    *telegram
+	base string
 	bot.Tokens
 }
 
@@ -154,14 +153,7 @@ func (a tokenAPI) SetWebhook(ctx context.Context, token string) error {
 	return a.Tokens.SetWebhook(ctx, token)
 }
 
-func (a tokenAPI) TokenChanged(ctx context.Context, token string) {
-	if a.marked != nil {
-		if err := a.marked(); err != nil {
-			a.t.log.Warn("отпечаток BOT_TOKEN не записан: новый BOT_TOKEN в окружении не перекроет токен из админки", "err", err)
-		}
-	}
-	a.t.TokenChanged(ctx, token)
-}
+func (a tokenAPI) TokenChanged(ctx context.Context, token string) { a.t.TokenChanged(ctx, token) }
 
 // retry повторяет шаг с паузой от retryWait до минуты, пока он не пройдёт или процесс не остановят.
 func (t *telegram) retry(ctx context.Context, step string, fn func() error) {

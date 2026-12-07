@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/settings"
 )
 
 // Токен бота не меняется общим путём настроек: ни записью, ни сбросом, ни заявкой на секрет. Ответ E4051
@@ -36,4 +37,38 @@ func TestBotTokenNotViaSettings(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Отпечаток BOT_TOKEN окружения пишется ядром той же транзакцией и той же записью журнала, что новый токен:
+// между записью токена и отпечатка нет окна, в котором процесс выбрал бы не тот токен.
+func TestBotTokenSavedWithEnvMark(t *testing.T) {
+	ctx := context.Background()
+	e := newSecEnv(t)
+	const mark = "отпечаток-окружения"
+	deps := core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, Telegram: e.tg,
+		OwnerID: owner, BotTokenEnvMark: mark}
+	c := core.New(deps)
+	p, err := c.RequestBotToken(ctx, core.AsActor(owner), "123:good")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.AnswerConfirm(ctx, p.ID, owner, true); err != nil {
+		t.Fatal(err)
+	}
+	if e.cfg.Secret("bot.token") != "123:good" || e.cfg.Secret(settings.KeyBotTokenEnv) != mark {
+		t.Fatal("токен или отпечаток окружения не записаны")
+	}
+	if v, ok := e.st.StoredSetting(settings.KeyBotTokenEnv); !ok || v == mark {
+		t.Fatalf("отпечаток в базе должен лежать шифротекстом: %v", ok)
+	}
+	n := 0
+	for _, a := range e.st.Audit() {
+		if a.Action == "secret.set" && a.Target == "bot.token" {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("смена токена в журнале %d раз, ждали одну запись", n)
+	}
+
 }

@@ -111,26 +111,6 @@ func jsonBody(m map[string]string) (string, error) {
 	return string(v), err
 }
 
-// Какой токен главнее: сохранённый на экране «Бот», пока BOT_TOKEN в окружении тот же, что был при смене;
-// окружение, если владелец вписал туда другой токен уже после смены.
-func TestBotTokenOf(t *testing.T) {
-	const env, saved, other = "1:env", "2:saved", "3:other"
-	for _, c := range []struct{ name, env, saved, mark, want string }{
-		{"смены не было", env, "", "", env},
-		{"смена до отпечатков", env, saved, "", saved},
-		{"смена, окружение прежнее", env, saved, botTokenMark(env), saved},
-		{"окружение сменили после смены", other, saved, botTokenMark(env), other},
-		{"окружение пустое", "", saved, botTokenMark(env), saved},
-	} {
-		if got := botTokenOf(c.env, c.saved, c.mark); got != c.want {
-			t.Errorf("%s: %q, ждали %q", c.name, got, c.want)
-		}
-	}
-	if m := botTokenMark(env); strings.Contains(m, "env") || m == botTokenMark(other) {
-		t.Error("отпечаток выдаёт токен или не различает токены")
-	}
-}
-
 // Смена токена на экране «Бот» на настоящем процессе: после «Да» процесс ходит новым токеном и после перезапуска
 // с прежним BOT_TOKEN тоже, новому боту ставятся команды и кнопка меню. Владелец вписал в окружение другой токен
 // уже после смены: после перезапуска действует он.

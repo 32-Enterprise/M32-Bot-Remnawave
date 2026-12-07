@@ -255,20 +255,38 @@ func (c *Core) runApproved(ctx context.Context, cf Confirm) error {
 // saveSecret записывает подтверждённый секрет: строка в базе и запись в журнал одной транзакцией, потом кэш.
 // В журнале только имя ключа.
 func (c *Core) saveSecret(ctx context.Context, w ConfigWriter, key, value string) error {
-	ch, err := w.PrepareSecret(key, value)
-	if err != nil {
-		return settingErr(err)
-	}
-	err = c.asAdmin(ctx, c.ownerActor(), PermOwner, "secret.set", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
-		if ch.Delete {
-			err = tx.DeleteSetting(ch.Key)
-		} else {
-			err = tx.SaveSetting(ch.Key, ch.Stored, now)
+	return c.saveSecrets(ctx, w, key, [2]string{key, value})
+}
+
+// saveSecrets записывает несколько секретов одной транзакцией с одной записью журнала (target), потом кэш
+// в том же порядке, в каком они перечислены.
+func (c *Core) saveSecrets(ctx context.Context, w ConfigWriter, target string, kv ...[2]string) error {
+	chs := make([]settings.Change, 0, len(kv))
+	for _, p := range kv {
+		ch, err := w.PrepareSecret(p[0], p[1])
+		if err != nil {
+			return settingErr(err)
 		}
-		return key, nil, err
+		chs = append(chs, ch)
+	}
+	err := c.asAdmin(ctx, c.ownerActor(), PermOwner, "secret.set", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
+		for _, ch := range chs {
+			var err error
+			if ch.Delete {
+				err = tx.DeleteSetting(ch.Key)
+			} else {
+				err = tx.SaveSetting(ch.Key, ch.Stored, now)
+			}
+			if err != nil {
+				return target, nil, err
+			}
+		}
+		return target, nil, nil
 	})
 	if err == nil {
-		w.Apply(ch)
+		for _, ch := range chs {
+			w.Apply(ch)
+		}
 	}
 	return err
 }
@@ -303,7 +321,9 @@ func (c *Core) execute(ctx context.Context, cf Confirm, now time.Time) error {
 			c.log.Error("вебхук на новый токен не поставлен", "err", err)
 			return ErrBadToken
 		}
-		if err := c.saveSecret(ctx, w, "bot.token", token); err != nil {
+		// Отпечаток окружения той же транзакцией и раньше токена в кэше: процесс не выбирает между новым токеном
+		// и старым отпечатком ни на миг (settings.BotToken).
+		if err := c.saveSecrets(ctx, w, "bot.token", [2]string{settings.KeyBotTokenEnv, c.envMark}, [2]string{"bot.token", token}); err != nil {
 			return err
 		}
 		c.telegram.TokenChanged(ctx, token)
