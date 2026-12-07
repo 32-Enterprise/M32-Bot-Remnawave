@@ -90,7 +90,7 @@ describe('тарифы «Кошелька»', () => {
     button(root, 'Оплатить 549 ₽')?.click()
     await tick()
     expect(ep.quote).toHaveBeenCalledWith(1, 90)
-    const dialog = root.querySelector('[role="dialog"]') as HTMLElement
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement
     expect(dialog.textContent).toContain('Базовый на 90 дней')
     expect(dialog.textContent).toContain('app.wallet_from_balance')
     const q = golden<QuoteResponse>('quote_enough')
@@ -104,12 +104,12 @@ describe('тарифы «Кошелька»', () => {
     const { root } = await show(me(), {}, { quote: vi.fn(async () => golden<QuoteResponse>('quote_short')) })
     button(root, 'Оплатить')?.click()
     await tick()
-    const dialog = root.querySelector('[role="dialog"]') as HTMLElement
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement
     expect(dialog.textContent).toContain('app.wallet_balance_short')
     expect(button(dialog, 'Пополнить на')).toBeDefined()
     ;(dialog.querySelector('[aria-label="app.wallet_close"]') as HTMLElement).click()
     flushSync()
-    expect(root.querySelector('[role="dialog"]')).toBeNull()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
   })
 
   it('в подарок, промокод; выключенные разделы пропадают', async () => {

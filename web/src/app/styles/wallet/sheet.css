@@ -1,0 +1,36 @@
+/* Шторка подтверждения вида «Кошелёк»: заголовок под знаком сервиса, пилюля «откуда деньги» и пояснение. */
+.w-title {
+  margin-top: 24px;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.w-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin-top: 10px;
+  padding: 0 12px 0 4px;
+  border-radius: 16px;
+  background: var(--w-fill);
+  font-size: 15px;
+  font-weight: 500;
+}
+.w-who .w-sq {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+.w-who .w-i {
+  width: 14px;
+  height: 14px;
+}
+.w-say {
+  margin: 14px 8px 20px;
+  font-size: 17px;
+  line-height: 24px;
+  text-wrap: balance;
+}

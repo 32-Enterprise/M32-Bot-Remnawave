@@ -1,6 +1,7 @@
 <script lang="ts">
   // Шторка снизу поверх экрана и панели вкладок: затемнение, ручка, крестик. Закрывается крестиком, нажатием
-  // на затемнение и клавишей Escape.
+  // на затемнение и клавишей Escape, фокус переходит в шторку. Слой переносится в body: у экрана свой слой
+  // наложения (сдвиг при смене экрана), без переноса панель вкладок легла бы поверх шторки.
   import type { Snippet } from 'svelte'
   import { useT } from '../../../lib/context'
   import I from './I.svelte'
@@ -13,20 +14,37 @@
   }
   let { labelledby, onclose, children }: Props = $props()
   const t = useT()
+  let box = $state<HTMLElement>()
+  $effect(() => box?.focus())
+
+  function toBody(node: HTMLElement) {
+    document.body.append(node)
+    return () => node.remove()
+  }
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
 
-<div class="scrim" aria-hidden="true" onclick={onclose}></div>
-<div class="drawer w-screen" role="dialog" aria-modal="true" aria-labelledby={labelledby}>
-  <div class="grab" aria-hidden="true"></div>
-  <div class="top">
-    <button class="close w-tap" type="button" aria-label={$t('app.wallet_close')} onclick={onclose}><I name="x" size="s16" /></button>
+<div class="spot">
+  <div class="layer" {@attach toBody}>
+    <div class="scrim" aria-hidden="true" onclick={onclose}></div>
+    <div class="drawer w-screen" role="dialog" aria-modal="true" aria-labelledby={labelledby} tabindex="-1" bind:this={box}>
+      <div class="grab" aria-hidden="true"></div>
+      <div class="top">
+        <button class="close w-tap" type="button" aria-label={$t('app.wallet_close')} onclick={onclose}><I name="x" size="s16" /></button>
+      </div>
+      {@render children()}
+    </div>
   </div>
-  {@render children()}
 </div>
 
 <style>
+  .spot {
+    display: none;
+  }
+  .drawer:focus {
+    outline: none;
+  }
   .scrim {
     position: fixed;
     inset: 0;

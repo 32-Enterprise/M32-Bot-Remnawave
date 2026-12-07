@@ -21,6 +21,7 @@
   import './tokens.css'
   import './parts.css'
   import './controls.css'
+  import './tiles.css'
   import './shell.css'
 
   const app = useApp()

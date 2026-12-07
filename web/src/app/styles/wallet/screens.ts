@@ -2,6 +2,7 @@
 import type { Component } from 'svelte'
 import Buy from './Buy.svelte'
 import type { OwnPattern } from './routes'
+import './sheet.css'
 
 type Screen = Component<{ params: Record<string, string> }>
 

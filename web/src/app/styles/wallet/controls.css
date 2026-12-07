@@ -1,4 +1,4 @@
-/* Кнопки, плитки, шкала, сегмент, выбор и скелет вида «Кошелёк». */
+/* Кнопки, главная кнопка внизу, сегмент, выбор, поле и скелет вида «Кошелёк». */
 
 /* Круглая кнопка 40, поле касания 44 невидимым краем. */
 .w-round {
@@ -117,87 +117,6 @@
 .w-mainbar .note b {
   font-weight: 500;
   color: var(--text);
-}
-
-/* Две плитки рядом; нижняя строка одной высоты, чтобы числа стояли на одной линии. */
-.w-tiles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 8px;
-}
-.w-tile {
-  display: flex;
-  flex-direction: column;
-  min-height: 116px;
-  padding: 14px 16px;
-  border-radius: 20px;
-  background: var(--w-card);
-  box-shadow: inset 0 0 0 1px var(--w-edge);
-  text-align: left;
-}
-.w-tile:only-child {
-  grid-column: 1 / -1;
-}
-.w-tile .k {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 15px;
-  line-height: 20px;
-  color: var(--hint);
-}
-.w-tile .val {
-  margin-top: auto;
-  font-size: 28px;
-  line-height: 32px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  font-variant-numeric: proportional-nums lining-nums;
-}
-.w-tile .val small,
-.w-big small {
-  font-size: 17px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  color: var(--hint);
-}
-.w-tile .note,
-.w-tile .w-meter {
-  height: 18px;
-  margin-top: 6px;
-}
-.w-tile .note {
-  overflow: hidden;
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--hint);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.w-tile .w-meter {
-  align-items: center;
-}
-.w-meter {
-  --n: 5;
-  display: grid;
-  grid-template-columns: repeat(var(--n), 1fr);
-  gap: 4px;
-  margin-top: 10px;
-}
-.w-meter i {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--w-fill-2);
-}
-.w-meter i.on {
-  background: var(--link);
-}
-.w-big {
-  font-size: 28px;
-  line-height: 32px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
 }
 
 /* Сегмент: в тёмной теме выбранное светлее дорожки, иначе кажется вдавленным. */
