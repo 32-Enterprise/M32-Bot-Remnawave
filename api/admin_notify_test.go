@@ -122,7 +122,9 @@ func TestAdminNotifyGroup(t *testing.T) {
 	}
 
 	rec = e.post(e.owner, "/api/admin/notifications/topics", `{}`)
-	if err := json.Unmarshal(rec.Body.Bytes(), &n); err != nil || rec.Code != 200 || n.Topics[0].Thread != 201 || n.Topics[6].Thread != 207 {
+	// Удалённая «Платежи» создаётся заново, живая «Пробные» (12) остаётся, несозданные создаются.
+	if err := json.Unmarshal(rec.Body.Bytes(), &n); err != nil || rec.Code != 200 || n.Topics[0].Thread != 201 ||
+		n.Topics[1].Thread != 12 || n.Topics[6].Thread != 206 {
 		t.Fatalf("пересоздать темы: %d %s", rec.Code, rec.Body)
 	}
 

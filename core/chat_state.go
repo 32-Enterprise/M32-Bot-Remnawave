@@ -147,8 +147,9 @@ func (c *Core) CheckChatTopic(ctx context.Context, actor Actor, topic string) (b
 	return delivered, err
 }
 
-// RecreateChatTopics создаёт все темы группы заново и запоминает их номера. Telegram отказал на середине:
-// созданные темы запомнены, ошибка уходит наверх.
+// RecreateChatTopics создаёт заново темы, которых в группе нет: ещё не созданные и удалённые в Telegram (живую тему
+// проверяет пробное сообщение), и запоминает их номера. Живые темы остаются, дублей в группе нет. Telegram отказал
+// на середине: созданные темы запомнены, ошибка уходит наверх.
 func (c *Core) RecreateChatTopics(ctx context.Context, actor Actor) error {
 	if _, err := c.readAs(ctx, actor, PermOwner, "chat.topics"); err != nil {
 		return err
@@ -163,6 +164,16 @@ func (c *Core) RecreateChatTopics(ctx context.Context, actor Actor) error {
 	created := map[string]int64{}
 	var failed error
 	for _, t := range Topics {
+		if thread := ch.Topics[t]; thread != 0 {
+			err := c.group.ProbeTopic(ctx, ch.ChatID, thread, t)
+			if err == nil {
+				continue // тема живая
+			}
+			if !errors.Is(err, ErrTopicGone) {
+				failed = c.telegramErr("тема группы не проверена", err)
+				break
+			}
+		}
 		id, err := c.group.CreateTopic(ctx, ch.ChatID, t)
 		if err != nil {
 			failed = c.telegramErr("тема группы не создана", err)

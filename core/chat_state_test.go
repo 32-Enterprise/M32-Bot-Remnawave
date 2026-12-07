@@ -180,28 +180,38 @@ func TestRecreateChatTopics(t *testing.T) {
 		t.Errorf("без бота: %v", err)
 	}
 
-	g := &fakeGroup{}
+	// В Telegram удалили только «Пробные» (12): живая «Платежи» (11) остаётся, создаются удалённая и несозданные,
+	// дублей живых тем в группе нет.
+	g := &fakeGroup{gone: map[int64]bool{12: true}}
 	e := chatEnv(t, g, true)
 	if err := e.c.RecreateChatTopics(ctx, a); err != nil {
 		t.Fatal(err)
 	}
 	ch, _ := e.c.AdminChat(ctx)
-	if !slices.Equal(g.created, core.Topics) || len(ch.Topics) != len(core.Topics) || ch.Topics[core.TopicPayments] != 501 {
+	if want := core.Topics[1:]; !slices.Equal(g.created, want) || len(ch.Topics) != len(core.Topics) ||
+		ch.Topics[core.TopicPayments] != 11 || ch.Topics[core.TopicTrials] != 501 {
 		t.Fatalf("темы: %v %+v", g.created, ch.Topics)
 	}
-	if last := lastAction(e); last.Action != "chat.topics" || last.Details["created"] != itoa(len(core.Topics)) {
+	if last := lastAction(e); last.Action != "chat.topics" || last.Details["created"] != itoa(len(core.Topics)-1) {
 		t.Errorf("журнал: %+v", last)
 	}
 
-	// Telegram отказал на третьей теме: две созданные запомнены, остальные прежние, ошибка наверх.
+	// Telegram отказал на третьей создаваемой теме: две созданные запомнены, живые прежние, ошибка наверх.
 	g = &fakeGroup{createErr: errors.New("not enough rights to manage topics"), failAfter: 2}
 	e = chatEnv(t, g, true)
 	if err := e.c.RecreateChatTopics(ctx, a); !errors.Is(err, core.ErrTelegramDown) {
 		t.Fatalf("отказ Telegram: %v", err)
 	}
 	ch, _ = e.c.AdminChat(ctx)
-	if ch.Topics[core.TopicPayments] != 501 || ch.Topics[core.TopicTrials] != 502 || len(ch.Topics) != 2 {
+	if ch.Topics[core.TopicPayments] != 11 || ch.Topics[core.TopicTrials] != 12 || ch.Topics[core.TopicNew] != 501 || len(ch.Topics) != 4 {
 		t.Fatalf("темы после отказа: %+v", ch.Topics)
+	}
+
+	// Telegram не ответил на проверку живой темы: ничего не создаётся, ошибка наверх.
+	g = &fakeGroup{probeErr: errors.New("timeout")}
+	e = chatEnv(t, g, true)
+	if err := e.c.RecreateChatTopics(ctx, a); !errors.Is(err, core.ErrTelegramDown) || len(g.created) != 0 {
+		t.Fatalf("сбой проверки: %v, создано %v", err, g.created)
 	}
 }
 
