@@ -7,12 +7,60 @@ const files = import.meta.glob(['./*.svelte', './ui/*.svelte'], { query: '?raw',
 const screens = Object.entries(files).map(([name, src]) => ({ name, src }))
 const ui = screens.filter((s) => s.name.startsWith('./ui/'))
 
-// Превью Telegram рисует чужой интерфейс его цветами, это не цвета админки (задача 5.4 переводит его на токены).
+// Превью Telegram рисует чужой интерфейс цветами Telegram, а не админки: свои цвета там законны.
 const ownColors = screens.filter((s) => s.name !== './RichPreview.svelte')
 
 // Узкий экран 360 пикселей: таблицы становятся карточками, ничего не шире экрана. Сам просмотр глазами
 // остаётся ручной проверкой, здесь только то, что ломается тихо при правках.
+describe('общие классы не ломают чужую вёрстку', () => {
+  it('нет глобального .code: им же превью Telegram рисует моноширинный текст, а Промокоды и Тексты код', () => {
+    expect(css).not.toMatch(/(^|[\s,}])\.code\s*[{,]/)
+    expect(files['./Login.svelte']).toContain('class="login-code"')
+  })
+
+  it('в превью Telegram ссылки и подпись своим цветом, читаемым на белом пузыре', () => {
+    const src = files['./RichPreview.svelte']!
+    expect(src).toMatch(/\.msg a\s*{[^}]*color:\s*#2a6db0/)
+    expect(src).toMatch(/\.foot\s*{[^}]*color:\s*#5f6170/)
+  })
+})
+
+describe('подсказка не лежит на surface-2: ядро держит её контраст только к фону и поверхности', () => {
+  const styleOf = (src: string) => src.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? src
+  const rules = (c: string) => [...c.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: (m[1] ?? '').trim(), body: m[2] ?? '' }))
+
+  it('ни в одном правиле фон surface-2 и цвет hint вместе', () => {
+    for (const { name, src } of [{ name: 'style.css', src: css }, ...screens]) {
+      for (const r of rules(styleOf(src))) {
+        const both = /background:\s*var\(--surface-2\)/.test(r.body) && /(^|[\s;])color:\s*var\(--hint\)/.test(r.body)
+        expect(both, `${name} ${r.sel}`).toBe(false)
+      }
+    }
+  })
+
+  it('тихая кнопка при наведении и подпись в примере техработ цветом текста', () => {
+    expect(css).toMatch(/button\.quiet:hover:not\(:disabled\)\s*{[^}]*color:\s*var\(--text\)/)
+    expect(files['./MaintenanceScreen.svelte']).toMatch(/figcaption\s*{[^}]*color:\s*var\(--text\)/)
+  })
+
+  it('кнопка-ссылка описана в общем стиле', () => {
+    expect(css).toMatch(/button\.link\s*{[^}]*color:\s*var\(--link\)/)
+  })
+})
+
 describe('вёрстка для телефона', () => {
+  it('спрятанное меню вне порядка Tab, кнопка меню знает, что открывает', () => {
+    expect(css).toMatch(/\.side\s*{[^}]*transform:\s*translateX\(-100%\);[^}]*visibility:\s*hidden/)
+    expect(css).toMatch(/\.shell\.open \.side\s*{[^}]*visibility:\s*visible/)
+    expect(files['./App.svelte']).toContain('aria-controls="side-menu"')
+    expect(files['./ui/Sidebar.svelte']).toContain('id="side-menu"')
+  })
+
+  it('полоса цифр: линии между ячейками не зависят от числа колонок', () => {
+    expect(css).not.toMatch(/\.stat[^{]*{[^}]*border-(left|top)/)
+    expect(css).toMatch(/\.stat\s*{[^}]*box-shadow:\s*-1px -1px 0 var\(--line\)/)
+  })
+
   it('таблица превращается в карточки по подписям data-label', () => {
     expect(css).toMatch(/@media \(max-width: 640px\)/)
     expect(css).toMatch(/table\.tbl td::before\s*{[^}]*content:\s*attr\(data-label\)/)

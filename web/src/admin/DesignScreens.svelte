@@ -53,7 +53,10 @@
   <tbody>
     {#each design.screens as s (s.key)}
       <tr>
-        <td data-label="Экран"><button class="link" onclick={() => onpick(s.key)}>{screenTitle(s.key)}</button></td>
+        <td data-label="Экран"
+          >{#if design.previews.includes(s.key)}<button class="link" onclick={() => onpick(s.key)}>{screenTitle(s.key)}</button
+            >{:else}{screenTitle(s.key)}{/if}</td
+        >
         <td data-label="Фото" class="muted">{s.photo ? `${s.photo.mime === 'image/png' ? 'PNG' : 'JPEG'}, ${sizeText(s.photo.size)}` : 'нет фото'}</td>
         <td data-label="Загрузить">
           <input type="file" accept="image/jpeg,image/png" aria-label={`Фото: ${screenTitle(s.key)}`} disabled={!!busy} onchange={(e) => pick(s.key, e)} />

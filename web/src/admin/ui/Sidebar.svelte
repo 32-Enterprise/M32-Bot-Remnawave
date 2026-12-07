@@ -10,7 +10,7 @@
   }: { groups: MenuGroup[]; current: string; onnavigate: () => void; onlogout: () => void } = $props()
 </script>
 
-<nav class="side" aria-label="Разделы">
+<nav id="side-menu" class="side" aria-label="Разделы">
   <div class="brand">Админка</div>
   {#each groups as g (g.title)}
     <div class="group">

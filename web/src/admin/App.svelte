@@ -62,7 +62,7 @@
     <button class="scrim" tabindex="-1" aria-label="Закрыть меню" onclick={() => (open = false)}></button>
     <div class="page">
       <header class="top">
-        <button class="menu-btn" aria-expanded={open} onclick={() => (open = !open)}>
+        <button class="menu-btn" aria-controls="side-menu" aria-expanded={open} onclick={() => (open = !open)}>
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" /></svg>
           Меню
         </button>

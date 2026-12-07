@@ -118,7 +118,7 @@
     padding: 1px 8px;
     border-radius: 999px;
     background: var(--surface-2);
-    color: var(--hint);
+    color: var(--text);
     font-size: 12px;
     font-weight: 400;
   }

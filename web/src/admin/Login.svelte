@@ -43,7 +43,7 @@
     </form>
     {#if code}
       <p>В Telegram вам пришло сообщение о входе. Нажмите кнопку с этим кодом:</p>
-      <div class="code">{code}</div>
+      <div class="login-code">{code}</div>
     {/if}
     {#if error}<p class="err">{error}</p>{/if}
   </section>

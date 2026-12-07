@@ -92,8 +92,11 @@
   .h2 {
     font-size: 17px;
   }
+  .msg a {
+    color: #2a6db0;
+  }
   .foot {
-    color: #778;
+    color: #5f6170;
     font-size: 12px;
   }
   .table {

@@ -83,7 +83,7 @@
   }
   figcaption {
     margin-bottom: 8px;
-    color: var(--hint);
+    color: var(--text); /* подсказка на surface-2 не читается: ядро держит её контраст только к фону и поверхности */
     font-size: 12px;
   }
   .bubble p {
