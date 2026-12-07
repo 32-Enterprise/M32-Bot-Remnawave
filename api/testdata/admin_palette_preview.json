@@ -13,7 +13,7 @@
       "link": "#c2410c",
       "danger": "#b3382c",
       "ok": "#2b7a4b",
-      "warn": "#8f5c12"
+      "warn": "#816c10"
     },
     "dark": {
       "bg": "#161210",
@@ -27,7 +27,7 @@
       "link": "#f47a48",
       "danger": "#ff8a7a",
       "ok": "#6fd391",
-      "warn": "#e0a85a"
+      "warn": "#e0c75a"
     }
   },
   "problems": []

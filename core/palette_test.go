@@ -14,7 +14,7 @@ import (
 var hexColor = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 
 // sideProblems проверяет одну сторону палитры: все цвета #rrggbb, текст, подсказка, ссылка и цвета состояний
-// читаются на фоне и на поверхности, текст на акценте читается.
+// читаются на фоне и на поверхности, текст на акценте читается, состояния не сливаются с акцентом.
 func sideProblems(s core.PaletteSide) []string {
 	var bad []string
 	for _, tk := range s.Tokens() {
@@ -38,7 +38,7 @@ func sideProblems(s core.PaletteSide) []string {
 		need(tk.Name+"/surface", tk.Hex, s.Surface, 4.5)
 	}
 	need("accentText/accent", s.AccentText, s.Accent, 4.5)
-	return bad
+	return append(bad, stateProblems(s)...)
 }
 
 // Каждый набор в обеих сторонах читается, а кнопка видна на фоне.

@@ -117,3 +117,11 @@ var (
 	Seen  = seen
 	Claim = claim
 )
+
+// HSL открывает перевод #rrggbb в HSL для проверок палитры: тон в градусах, насыщенность и светлота от 0 до 1.
+// Неразобранный цвет даёт нули.
+func HSL(hex string) (h, s, l float64) {
+	c, _ := parseHex(hex)
+	x := c.hsl()
+	return x.h, x.s, x.l
+}
