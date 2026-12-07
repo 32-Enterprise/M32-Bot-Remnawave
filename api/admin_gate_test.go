@@ -55,26 +55,57 @@ func (g *gateEnv) secret() string {
 	}
 	_, s, ok := strings.Cut(link.URL, "/admin/g/")
 	if !ok {
-		g.t.Fatalf("ссылка ворот: %q", link.URL)
+		g.t.Fatalf("в ссылке ворот нет /admin/g/, ворота включены: %v", link.On)
 	}
 	return s
 }
 
-// gateCookieFrom достаёт куку ворот из ответа и проверяет её флаги.
+// gateCookieFrom достаёт куку ворот из ответа и проверяет её флаги. Куки ставятся по порядку, действует последняя.
+// Значение куки и ссылку ворот тест не печатает даже при падении: это пропуск в админку.
 func gateCookieFrom(t *testing.T, rec *httptest.ResponseRecorder) string {
 	t.Helper()
-	for _, c := range rec.Result().Cookies() {
+	cookies := rec.Result().Cookies()
+	for i := len(cookies) - 1; i >= 0; i-- {
+		c := cookies[i]
 		if c.Name != GateCookie {
 			continue
 		}
 		if !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteStrictMode || c.Path != "/" ||
 			c.MaxAge != int(30*24*time.Hour/time.Second) || c.Value == "" {
-			t.Fatalf("кука ворот: %+v", c)
+			t.Fatalf("кука ворот: HttpOnly %v, Secure %v, SameSite %v, путь %q, срок %d, пустая %v",
+				c.HttpOnly, c.Secure, c.SameSite, c.Path, c.MaxAge, c.Value == "")
 		}
 		return c.Name + "=" + c.Value
 	}
-	t.Fatalf("кука ворот не поставлена: %v", rec.Header())
+	t.Fatalf("кука ворот не поставлена: %d", rec.Code)
 	return ""
+}
+
+// noGateCookie проверяет, что ответ не ставит куку ворот.
+func noGateCookie(t *testing.T, what string, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == GateCookie {
+			t.Errorf("%s поставил куку ворот", what)
+		}
+	}
+}
+
+// enteredGate проверяет ответ на ссылку ворот: страница без кэша, которая сама переходит на /admin/, а не редирект.
+// После редиректа браузер считает переход из Telegram чужим и не шлёт куку SameSite=Strict, переход со своей
+// страницы для него свой.
+func enteredGate(t *testing.T, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	h := rec.Header()
+	if rec.Code != 200 || h.Get("Location") != "" || h.Get("Cache-Control") != "no-store" ||
+		h.Get("Referrer-Policy") != "no-referrer" || !strings.HasPrefix(h.Get("Content-Type"), "text/html") {
+		t.Fatalf("ссылка ворот: %d, Location %q, Cache-Control %q, Referrer-Policy %q, Content-Type %q", rec.Code,
+			h.Get("Location"), h.Get("Cache-Control"), h.Get("Referrer-Policy"), h.Get("Content-Type"))
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `<meta http-equiv="refresh" content="0;url=/admin/">`) || !strings.Contains(body, `href="/admin/"`) {
+		t.Fatalf("страница ворот не ведёт на /admin/: %q", body)
+	}
 }
 
 // Без куки ворот страница, адрес без косой черты и API админки отвечают так же, как несуществующий адрес: тот же
@@ -94,9 +125,7 @@ func TestAdminGateHidesAdmin(t *testing.T) {
 	}
 
 	rec := g.send("GET", "/admin/g/"+g.secret(), adminIP)
-	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/admin/" || rec.Header().Get("Cache-Control") != "no-store" {
-		t.Fatalf("ссылка ворот: %d %v", rec.Code, rec.Header())
-	}
+	enteredGate(t, rec)
 	gate := gateCookieFrom(t, rec)
 	if rec := g.send("GET", "/admin/", adminIP, gate); rec.Code != 200 || rec.Body.String() != "admin page" {
 		t.Errorf("страница с кукой: %d %q", rec.Code, rec.Body)
@@ -125,9 +154,7 @@ func TestAdminGateLimitsWrongTries(t *testing.T) {
 	if rec := g.send("GET", "/admin/g/"+g.secret(), scanner); rec.Code != 404 {
 		t.Fatalf("после предела верная ссылка: %d", rec.Code)
 	}
-	if rec := g.send("GET", "/admin/g/"+g.secret(), adminIP); rec.Code != http.StatusFound {
-		t.Fatalf("другой адрес: %d", rec.Code)
-	}
+	enteredGate(t, g.send("GET", "/admin/g/"+g.secret(), adminIP))
 }
 
 // Смена секрета в админке: только владелец, ответ несёт новую ссылку и ставит новую куку, старые куки не пускают.
@@ -155,7 +182,24 @@ func TestAdminGateRotate(t *testing.T) {
 		t.Errorf("выключенные ворота: %d", rec.Code)
 	}
 	rec = g.send("GET", "/admin/g/old-link", adminIP)
-	if rec.Code != http.StatusFound || len(rec.Result().Cookies()) != 0 {
-		t.Errorf("ссылка при выключенных воротах: %d %v", rec.Code, rec.Header())
+	enteredGate(t, rec)
+	noGateCookie(t, "ссылка при выключенных воротах", rec)
+}
+
+// Годная кука продлевается на каждом запросе к админке: 30 дней считаются от последней работы, админка не закрывается
+// посреди работы. Без куки и с чужой кукой ответ куку не ставит.
+func TestAdminGateSlidingCookie(t *testing.T) {
+	g := newGateEnv(t, &guard.Limiter{Max: 5, Window: time.Minute})
+	gate := gateCookieFrom(t, g.send("GET", "/admin/g/"+g.secret(), adminIP))
+	for _, c := range []struct{ method, path string }{{"GET", "/admin/"}, {"GET", "/admin"}, {"GET", "/api/admin/me"}} {
+		rec := g.send(c.method, c.path, adminIP, gate, g.owner)
+		if rec.Code == 404 {
+			t.Fatalf("%s %s с кукой ворот: 404", c.method, c.path)
+		}
+		if gateCookieFrom(t, rec) != gate {
+			t.Errorf("%s %s продлил куку другим значением", c.method, c.path)
+		}
 	}
+	noGateCookie(t, "запрос без куки", g.send("GET", "/admin/", adminIP))
+	noGateCookie(t, "запрос с чужой кукой", g.send("GET", "/admin/", adminIP, GateCookie+"=forged"))
 }

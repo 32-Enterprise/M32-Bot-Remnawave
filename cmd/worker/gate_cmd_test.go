@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -21,9 +22,16 @@ func gateLinkIn(t *testing.T, out string) string {
 			return f
 		}
 	}
-	t.Fatalf("в выводе нет ссылки ворот: %q", out)
+	t.Fatalf("в выводе нет ссылки ворот: %d строк", strings.Count(out, "\n"))
 	return ""
 }
+
+// hideGate прячет секрет ссылок ворот в выводе: тест не печатает пропуск в админку даже при падении.
+func hideGate(out string) string {
+	return gateSecretRe.ReplaceAllString(out, "/admin/g/***")
+}
+
+var gateSecretRe = regexp.MustCompile(`/admin/g/\S+`)
 
 // gateState открывает базу так, как её откроет служба, и говорит, пускает ли админка без куки и пускает ли кука
 // из ссылки link.
@@ -79,13 +87,13 @@ func TestAdminGateCommands(t *testing.T) {
 
 	out := run("admin", "gate", "off")
 	if !strings.Contains(out, "https://bot.example.com/admin/") || strings.Contains(out, "/admin/g/") {
-		t.Fatalf("вывод off: %q", out)
+		t.Fatalf("вывод off: %q", hideGate(out))
 	}
 	if open, _ := gateState(t, env, ""); !open {
 		t.Fatal("после off админка закрыта")
 	}
 	if out := run("admin", "link"); !strings.Contains(out, "https://bot.example.com/admin/") || strings.Contains(out, "/admin/g/") {
-		t.Fatalf("link при выключенных воротах: %q", out)
+		t.Fatalf("link при выключенных воротах: %q", hideGate(out))
 	}
 
 	db, err := store.Open(env.DBPath)

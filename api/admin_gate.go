@@ -29,7 +29,8 @@ type GateKeeper interface {
 // AdminGate закрывает админку воротами. Без годной куки ворот любой адрес под обёрткой отвечает ровно как
 // несуществующий (http.NotFound): сканер не узнаёт, что админка есть, и не доходит до формы входа.
 // Ссылка /admin/g/<секрет> ставит куку и ведёт на /admin/. Неверные попытки считает wrong по адресу клиента:
-// после предела не проходит и верная ссылка, пока окно не кончится.
+// после предела не проходит и верная ссылка, пока окно не кончится. Годная кука продлевается на каждом запросе:
+// срок 30 дней считается от последней работы в админке, и она не закрывается посреди работы.
 func AdminGate(k GateKeeper, wrong *guard.Limiter) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -45,12 +46,18 @@ func AdminGate(k GateKeeper, wrong *guard.Limiter) func(http.Handler) http.Handl
 				http.NotFound(w, r)
 				return
 			}
+			if cookie != "" {
+				setGateCookie(w, cookie)
+			}
 			next.ServeHTTP(w, r)
 		})
 	}
 }
 
 // enterGate это переход по секретной ссылке. Ворота выключены: ведёт на /admin/ без куки.
+// Вместо редиректа 302 отдаётся страница, которая сама переходит на /admin/: ссылку открывают из Telegram,
+// и после редиректа браузер считает запрос пришедшим с чужого сайта и не шлёт куку SameSite=Strict, админка
+// ответила бы 404. Переход со своей страницы для браузера свой, кука уходит.
 func enterGate(w http.ResponseWriter, r *http.Request, k GateKeeper, wrong *guard.Limiter, secret string) {
 	if r.Method != http.MethodGet {
 		http.NotFound(w, r)
@@ -73,9 +80,17 @@ func enterGate(w http.ResponseWriter, r *http.Request, k GateKeeper, wrong *guar
 	if cookie != "" {
 		setGateCookie(w, cookie)
 	}
-	w.Header().Set("Cache-Control", "no-store")
-	http.Redirect(w, r, "/admin/", http.StatusFound)
+	h := w.Header()
+	h.Set("Cache-Control", "no-store")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write([]byte(gatePage))
 }
+
+// gatePage переходит на вход в админку. Слов на странице нет: она видна долю секунды, ссылка на случай,
+// если браузер не выполнил переход сам.
+const gatePage = `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex">` +
+	`<meta http-equiv="refresh" content="0;url=/admin/"><a href="/admin/">/admin/</a>`
 
 func setGateCookie(w http.ResponseWriter, value string) {
 	http.SetCookie(w, &http.Cookie{Name: GateCookie, Value: value, Path: "/", MaxAge: int(gateTTL / time.Second),

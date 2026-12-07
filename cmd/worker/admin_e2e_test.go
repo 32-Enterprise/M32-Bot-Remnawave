@@ -162,9 +162,14 @@ func TestAdminEndToEnd(t *testing.T) {
 	if code != 200 || !strings.Contains(raw, `"ok"`) {
 		t.Fatalf("опрос входа: %d %s", code, raw)
 	}
-	c.cookie = strings.SplitN(hdr.Get("Set-Cookie"), ";", 2)[0]
-	if !strings.HasPrefix(c.cookie, "worker_admin=") {
-		t.Fatalf("cookie админки не поставлена: %q", hdr.Get("Set-Cookie"))
+	// Ворота продлевают свою куку на каждом ответе: сессию ищем среди всех кук ответа по имени.
+	for _, ck := range (&http.Response{Header: hdr}).Cookies() {
+		if ck.Name == "worker_admin" {
+			c.cookie = ck.Name + "=" + ck.Value
+		}
+	}
+	if c.cookie == "" {
+		t.Fatalf("cookie админки не поставлена, кук в ответе: %d", len(hdr.Values("Set-Cookie")))
 	}
 	var me struct {
 		TgID  int64 `json:"tg_id"`
