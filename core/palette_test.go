@@ -157,6 +157,36 @@ func TestPaletteFromSettings(t *testing.T) {
 	}
 }
 
+// Превью черновика палитры ничего не пишет и выбирает набор той же логикой, что Palette() после записи:
+// у готового набора свой цвет не учитывается, нечитаемый свой цвет даёт проблему и пустую палитру.
+func TestPalettePreview(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	for _, tc := range []struct {
+		name, palette, accent, want string
+		problem                     bool
+	}{
+		{name: "набор, свой цвет не учитывается", palette: "ocean", accent: "#777777", want: "ocean"},
+		{name: "свой", palette: "custom", accent: "#c2410c", want: "custom"},
+		{name: "свой нечитаемый", palette: "custom", accent: "#777777", problem: true},
+		{name: "чужое имя", palette: "neon", problem: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			before := e.st.Fingerprint()
+			p, problems, err := e.c.PalettePreview(ctx, core.AsActor(owner), tc.palette, tc.accent)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.problem != (len(problems) > 0) || p.Name != tc.want {
+				t.Fatalf("набор %q, проблемы %+v", p.Name, problems)
+			}
+			if e.st.Fingerprint() != before {
+				t.Fatal("превью что-то записало")
+			}
+		})
+	}
+}
+
 // mapConfig подменяет отдельные настройки мимо проверок реестра: так в базе мог остаться старый или битый цвет.
 type mapConfig struct {
 	core.Config

@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"slices"
 	"strings"
 
@@ -103,9 +104,14 @@ func AccentReadable(accent string) bool {
 // Palette отдаёт палитру по настройкам brand.palette и brand.accent. Значение, которое проверка записи не
 // пропустила бы (осталось от старой версии или вписано в базу руками), не ломает страницу: отдаётся forest.
 func (c *Core) Palette() Palette {
-	name := c.cfg.String("brand.palette")
+	return paletteOf(c.cfg.String("brand.palette"), c.cfg.String("brand.accent"))
+}
+
+// paletteOf выбирает палитру по значениям brand.palette и brand.accent: свой цвет только у набора custom,
+// негодное значение даёт forest. Одна логика для страниц и для превью черновика в админке.
+func paletteOf(name, accent string) Palette {
 	if name == PaletteCustom {
-		if p, ok := CustomPalette(c.cfg.String("brand.accent")); ok {
+		if p, ok := CustomPalette(accent); ok {
 			return p
 		}
 	}
@@ -113,6 +119,20 @@ func (c *Core) Palette() Palette {
 		return p
 	}
 	return paletteSets[0]
+}
+
+// PalettePreview проверяет черновик палитры теми же проверками, что запись brand.palette и brand.accent, и отдаёт
+// палитру, какой её отдаст Palette() после записи. Проблемы есть: палитра пустая. Ничего не пишет. Только владелец.
+func (c *Core) PalettePreview(ctx context.Context, actor Actor, name, accent string) (Palette, []SettingProblem, error) {
+	values := map[string]string{"brand.palette": name}
+	if name == PaletteCustom {
+		values["brand.accent"] = accent
+	}
+	problems, err := c.CheckSettings(ctx, actor, values)
+	if err != nil || len(problems) > 0 {
+		return Palette{}, problems, err
+	}
+	return paletteOf(name, accent), nil, nil
 }
 
 func init() {

@@ -45,11 +45,7 @@ func (a *adminAPI) palettePreview(w http.ResponseWriter, r *http.Request, ad adm
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	values := map[string]string{"brand.palette": in.Palette}
-	if in.Palette == core.PaletteCustom {
-		values["brand.accent"] = in.Accent
-	}
-	problems, err := a.d.Core.CheckSettings(r.Context(), ad.Actor, values)
+	p, problems, err := a.d.Core.PalettePreview(r.Context(), ad.Actor, in.Palette, in.Accent)
 	if err != nil {
 		return nil, err
 	}
@@ -57,14 +53,7 @@ func (a *adminAPI) palettePreview(w http.ResponseWriter, r *http.Request, ad adm
 	for _, x := range problems {
 		out.Problems = append(out.Problems, AdminSettingProblem{Key: x.Key, Code: x.Code, Text: x.Text})
 	}
-	if len(out.Problems) > 0 {
-		return out, nil
-	}
-	p, ok := core.PaletteSet(in.Palette)
-	if in.Palette == core.PaletteCustom {
-		p, ok = core.CustomPalette(in.Accent)
-	}
-	if ok {
+	if len(out.Problems) == 0 {
 		v := paletteView(p)
 		out.Palette = &v
 	}
