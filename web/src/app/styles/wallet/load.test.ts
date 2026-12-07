@@ -1,0 +1,43 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { golden } from '../../../lib/testing/golden'
+import { fakeApp, flushSync, render } from '../../../lib/testing/mountTexts'
+import type { MeResponse } from '../../../lib/types.gen'
+import { styleOf } from '..'
+import { SCREEN } from '.'
+import Buy from './Buy.svelte'
+import { loadedScreens, loadScreens, pick } from './load'
+import { OWN } from './routes'
+import WalletScreen from './WalletScreen.svelte'
+
+let stop: (() => void) | undefined
+afterEach(() => {
+  stop?.()
+  window.location.hash = ''
+})
+
+describe('свои экраны «Кошелька»', () => {
+  it('реестр ведёт каждый свой маршрут на проводник', () => {
+    const s = styleOf('wallet')
+    for (const p of OWN) expect(s.screens?.[p], p).toBe(SCREEN)
+  })
+
+  it('кусок сборки грузится один раз, экран по адресу с параметрами', async () => {
+    const a = loadScreens()
+    expect(loadScreens()).toBe(a)
+    const screens = await a
+    expect(loadedScreens()).toBe(screens)
+    expect(pick(screens, '/buy/2/90')).toEqual({ screen: Buy, params: { tariff: '2', days: '90' } })
+    expect(pick(screens, '/nope')).toBeNull()
+  })
+
+  it('проводник рисует свой экран по адресу', async () => {
+    window.location.hash = '#/buy'
+    await loadScreens()
+    const f = fakeApp(golden<MeResponse>('me_no_sub'), { tariffs: vi.fn(async () => ({ tariffs: [] })) } as never, { style: 'wallet' })
+    await f.loader.reload()
+    const r = render(WalletScreen, {}, {}, f.extra)
+    stop = r.unmount
+    flushSync()
+    expect(r.root.querySelector('.w-head h1')?.textContent).toBe('app.tab_tariffs')
+  })
+})

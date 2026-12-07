@@ -1,12 +1,13 @@
 <script lang="ts">
   // Тариф абонента с ценой продления и ссылка подписки с копированием. Ссылка догружается отдельно и есть,
   // пока доступ есть; пока не пришла, на её месте скелет.
+  import { untrack } from 'svelte'
   import { useT } from '../../../lib/context'
   import { money, traffic } from '../../../lib/texts'
   import type { SubView, TariffView } from '../../../lib/types.gen'
-  import { createLoader } from '../../../lib/view'
   import { useApp } from '../../context'
   import { Copier, shortUrl } from '../../model/copy.svelte'
+  import { connectLoader } from '../../model/data'
   import type { RenewOffer } from '../../model/renew'
   import { stackIcon } from './icons'
   import I from './I.svelte'
@@ -21,8 +22,9 @@
   }
   let { sub, offer, tariffs, lang, link }: Props = $props()
   const t = useT()
-  const { ep, router, tg, win } = useApp()
-  const conn = createLoader(() => (link ? ep.connect() : Promise.resolve({ sub_url: '', apps: [] })))
+  const app = useApp()
+  const { router, tg, win } = app
+  const conn = connectLoader(app, untrack(() => link))
   const clip = new Copier(win, tg)
   const place = $derived(tariffs.findIndex((x) => x.id === sub.tariff_id))
   // Число мест, трафик только с лимитом: «без лимита» по трафику подразумевается.

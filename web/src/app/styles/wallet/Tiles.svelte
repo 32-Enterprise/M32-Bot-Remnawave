@@ -1,12 +1,13 @@
 <script lang="ts">
   // Две плитки главной: устройства (занято из предела и шкала мест) и баланс (хватит ли на продление).
   // Выключенный раздел пропадает, одна плитка встаёт во всю ширину. Список устройств догружается отдельно.
+  import { untrack } from 'svelte'
   import { useT } from '../../../lib/context'
   import { money } from '../../../lib/texts'
   import type { MeResponse, PeriodView } from '../../../lib/types.gen'
-  import { createLoader } from '../../../lib/view'
   import { useApp } from '../../context'
   import { missing } from '../../model/buy.svelte'
+  import { devicesLoader } from '../../model/data'
   import I from './I.svelte'
   import Money from './Money.svelte'
 
@@ -21,8 +22,9 @@
   }
   let { me, devices, balance, period }: Props = $props()
   const t = useT()
-  const { ep, router } = useApp()
-  const list = createLoader(() => (devices ? ep.devices() : Promise.resolve({ devices: [] })))
+  const app = useApp()
+  const { router } = app
+  const list = devicesLoader(app, untrack(() => devices))
   const used = $derived($list.status === 'ready' ? $list.data.devices.length : null)
   const max = $derived(me.sub?.devices ?? 0)
   const short = $derived(period ? missing(period.price, me.balance) : null)

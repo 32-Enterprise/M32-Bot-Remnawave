@@ -2,15 +2,17 @@
   // Главная «Кошелька»: сцена бренда со сроком и действиями, на неё наезжает лист с блоками. С подпиской:
   // друзья, плитки устройств и баланса, тариф и ссылка, последние операции. Без подписки: что даёт подписка,
   // тарифы, промокод и вопрос. Выключенные владельцем разделы не показываются. Что показать, решает модель главной.
+  import { onMount } from 'svelte'
   import Async from '../../../lib/Async.svelte'
   import type { TariffView } from '../../../lib/types.gen'
-  import { createLoader } from '../../../lib/view'
   import { useApp } from '../../context'
+  import { tariffsLoader } from '../../model/data'
   import { isLive } from '../../model/home'
   import { renewOffer } from '../../model/renew'
   import { featureOn } from '../../model/sections'
   import HomeOps from './HomeOps.svelte'
   import HomeSkeleton from './HomeSkeleton.svelte'
+  import { loadScreens } from './load'
   import NoneSheet from './NoneSheet.svelte'
   import PlanGroup from './PlanGroup.svelte'
   import RefRow from './RefRow.svelte'
@@ -22,10 +24,11 @@
   import './shell.css'
 
   const app = useApp()
-  const { ep } = app
   const me = app.me
-  const tariffs = createLoader(() => ep.tariffs())
+  const tariffs = tariffsLoader(app)
   const list = $derived<TariffView[]>($tariffs.status === 'ready' ? $tariffs.data.tariffs : [])
+  // Остальные экраны вида грузятся заранее, пока абонент на главной.
+  onMount(() => void loadScreens().catch(() => {}))
 </script>
 
 <Async view={$me} retry={() => me.reload()}>

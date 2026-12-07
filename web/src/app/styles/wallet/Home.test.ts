@@ -3,6 +3,7 @@ import { golden } from '../../../lib/testing/golden'
 import { fakeApp, flushSync, render } from '../../../lib/testing/mountTexts'
 import type { ConnectResponse, DevicesResponse, HistoryResponse, MeResponse, SubView, TariffsResponse } from '../../../lib/types.gen'
 import { styleOf } from '..'
+import { HOME } from '.'
 import Home from './Home.svelte'
 
 const dict = {
@@ -60,7 +61,8 @@ const click = (root: HTMLElement, label: string) => {
 
 describe('главная «Кошелька»', () => {
   it('вид wallet берёт свою главную', () => {
-    expect(styleOf('wallet').home).toBe(Home)
+    expect(styleOf('wallet').home).toBe(HOME)
+    expect(HOME).toBe(Home)
   })
 
   it('подписка идёт: дни, дата, четыре действия и блоки листа', async () => {

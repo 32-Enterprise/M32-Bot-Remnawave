@@ -7,9 +7,9 @@
   import { haptic } from '../../../lib/telegram'
   import { money } from '../../../lib/texts'
   import type { MeResponse, TariffView } from '../../../lib/types.gen'
-  import { createLoader } from '../../../lib/view'
   import { useApp } from '../../context'
   import { BuyFlow, missing } from '../../model/buy.svelte'
+  import { tariffsLoader } from '../../model/data'
   import { isLive, untilOf } from '../../model/home'
   import { shortestPeriod } from '../../model/period'
   import { featureOn } from '../../model/sections'
@@ -25,9 +25,9 @@
   let { params }: Props = $props()
   const t = useT()
   const app = useApp()
-  const { ep, router, tg } = app
+  const { router, tg } = app
   const me = app.me
-  const tariffs = createLoader(() => ep.tariffs())
+  const tariffs = tariffsLoader(app)
   const flow = new BuyFlow({ ...app, t })
 
   // Выбор живёт на экране: смена тарифа или срока не трогает адрес и прокрутку. Пока не выбрано, из адреса.

@@ -2,8 +2,8 @@
   // Строка «Пригласить друзей» на главной: сколько пришло и сколько получено, пока никого нет, за что бонус.
   import { useT } from '../../../lib/context'
   import { money } from '../../../lib/texts'
-  import { createLoader } from '../../../lib/view'
   import { useApp } from '../../context'
+  import { refLoader } from '../../model/data'
   import I from './I.svelte'
 
   interface Props {
@@ -11,8 +11,9 @@
   }
   let { lang }: Props = $props()
   const t = useT()
-  const { ep, router } = useApp()
-  const ref = createLoader(() => ep.ref())
+  const app = useApp()
+  const { router } = app
+  const ref = refLoader(app)
   const stats = $derived($ref.status === 'ready' && $ref.data.invited > 0 ? $ref.data : null)
 </script>
 
