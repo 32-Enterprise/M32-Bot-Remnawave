@@ -17,9 +17,13 @@
   let note = $state('')
   let busy = $state(false)
   let seq = 0 // ответ старого превью не перетирает новое
+  let shownFor = $state('') // для какого черновика пришло превью на экране
+
+  const draftKey = (n: string, a: string) => JSON.stringify(paletteDraft(n, a))
 
   const dirty = $derived(!!data && (name !== data.name || (name === CUSTOM && accent.trim() !== data.accent)))
-  const canSave = $derived(dirty && !!preview && !problem && !busy)
+  // Сохраняется только черновик, превью которого уже пришло: иначе админка перекрасилась бы старым превью.
+  const canSave = $derived(dirty && !!preview && shownFor === draftKey(name, accent) && !problem && !busy)
   const ready = $derived(!!data)
 
   async function load() {
@@ -28,6 +32,7 @@
       name = data.name
       accent = data.accent
       preview = data.current
+      shownFor = draftKey(data.name, data.accent)
     } catch (e) {
       error = errText(e)
     }
@@ -39,7 +44,10 @@
       const p = await api<AdminPalettePreview>('POST', '/palette/preview', paletteDraft(n, a))
       if (my !== seq) return
       problem = previewProblem(p)
-      if (p.palette) preview = p.palette
+      if (p.palette) {
+        preview = p.palette
+        shownFor = draftKey(n, a)
+      }
     } catch (e) {
       if (my === seq) problem = errText(e)
     }

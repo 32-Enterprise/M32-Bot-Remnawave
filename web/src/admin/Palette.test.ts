@@ -48,6 +48,18 @@ describe('экран «Палитра»', () => {
     })
   }
 
+  it('«Сохранить» ждёт превью именно этого черновика: старое превью не сохраняется как новое', async () => {
+    palServer()
+    const root = show(Palette)
+    await settle()
+    const other = golden<AdminPalette>('admin_palette').sets.find((x) => x.name !== golden<AdminPalette>('admin_palette').name)!
+    ;(root.querySelector(`input[value="${other.name}"]`) as HTMLInputElement).click()
+    flushSync()
+    expect(button(root, 'Сохранить').disabled).toBe(true)
+    await settle(300)
+    expect(button(root, 'Сохранить').disabled).toBe(false)
+  })
+
   it('свой цвет: живой пример в двух сторонах, после сохранения админка перекрашена', async () => {
     const calls = palServer()
     const root = show(Palette)
