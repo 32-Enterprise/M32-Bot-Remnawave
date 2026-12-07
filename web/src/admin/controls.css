@@ -1,0 +1,132 @@
+/* Админка: шапка экрана, поля и кнопки. Порядок файлов стиля в style.css. */
+
+/* Шапка экрана: заголовок, пояснение, главное действие справа. */
+.screen-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 24px;
+}
+
+.screen-note {
+  margin: 4px 0 0;
+  color: var(--hint);
+}
+
+.screen-action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Старые экраны пишут заголовок прямо в main: отступ как у шапки. */
+main > h1 {
+  margin-bottom: 20px;
+}
+
+/* Поля и кнопки. */
+input,
+select,
+textarea,
+button {
+  max-width: 100%;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  min-height: 0;
+  accent-color: var(--accent);
+}
+
+textarea {
+  width: 100%;
+  min-height: 90px;
+  line-height: 1.5;
+}
+
+button {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+button:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--accent);
+  opacity: 0.9;
+}
+
+button.danger {
+  color: var(--danger);
+}
+
+button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--hint);
+}
+
+/* Наведение кладёт фон surface-2, а подсказка на нём не читается. */
+button.quiet:hover:not(:disabled) {
+  color: var(--text);
+}
+
+/* Кнопка, которая выглядит ссылкой: название в таблице, по которому открывается подробность. */
+button.link {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  text-align: left;
+}
+
+button.link:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+progress {
+  max-width: 100%;
+  accent-color: var(--accent);
+}

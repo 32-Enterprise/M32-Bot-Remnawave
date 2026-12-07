@@ -21,6 +21,6 @@
 | `DangerZone.svelte` | опасная зона внизу экрана | `title`, `note?`, кнопки `class="danger"` детьми |
 | `Sidebar.svelte` | боковое меню с группами | ставит каркас (`App.svelte`) |
 
-Классы `style.css` для разметки: `.form2` (форма в две колонки), `.split` (превью рядом с настройкой), `section.box`
+Классы стиля админки (`style.css`, `controls.css`, `blocks.css`, `responsive.css`) для разметки: `.form2` (форма в две колонки), `.split` (превью рядом с настройкой), `section.box`
 (блок на поверхности), `.row`, `.muted`, `.err`, `.ok`, `.warn`, `.num`, `dl.kv`; кнопки `primary`, `danger`, `quiet`.
 На ширине до 860 пикселей меню прячется в кнопку, `.form2` и `.split` в одну колонку, до 640 таблицы становятся карточками.

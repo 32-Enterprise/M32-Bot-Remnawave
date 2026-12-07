@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import css from './style.css?inline'
+import base from './style.css?inline'
+import controls from './controls.css?inline'
+import blocks from './blocks.css?inline'
+import responsive from './responsive.css?inline'
 import theme from '../lib/theme.css?inline'
+
+// Стиль админки в четырёх файлах в порядке подключения (main.ts): проверки смотрят их вместе.
+const css = [base, controls, blocks, responsive].join('\n')
 
 // Исходники экранов и общих блоков читаются как текст: тест проверяет вёрстку, а не запускает экраны.
 const files = import.meta.glob(['./*.svelte', './ui/*.svelte'], { query: '?raw', eager: true, import: 'default' }) as Record<string, string>
