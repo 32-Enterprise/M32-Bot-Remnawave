@@ -9,6 +9,13 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
+func (s faultStore) ActiveSubs(a0 context.Context, a1 time.Time) (_ int, err error) {
+	if err = s.f.hit("Store.ActiveSubs"); err == nil {
+		return s.Inspect.ActiveSubs(a0, a1)
+	}
+	return
+}
+
 func (s faultStore) AdminByTg(a0 context.Context, a1 int64) (_ core.Admin, err error) {
 	if err = s.f.hit("Store.AdminByTg"); err == nil {
 		return s.Inspect.AdminByTg(a0, a1)
@@ -47,6 +54,13 @@ func (s faultStore) AuditLog(a0 context.Context, a1 core.AuditFilter, a2 int) (_
 func (s faultStore) BroadcastByID(a0 context.Context, a1 int64) (_ core.Broadcast, err error) {
 	if err = s.f.hit("Store.BroadcastByID"); err == nil {
 		return s.Inspect.BroadcastByID(a0, a1)
+	}
+	return
+}
+
+func (s faultStore) BroadcastRunning(a0 context.Context) (_ bool, err error) {
+	if err = s.f.hit("Store.BroadcastRunning"); err == nil {
+		return s.Inspect.BroadcastRunning(a0)
 	}
 	return
 }
@@ -159,6 +173,13 @@ func (s faultStore) Payments(a0 context.Context, a1 core.PaymentFilter, a2 int) 
 func (s faultStore) PendingPayments(a0 context.Context, a1 time.Time) (_ []core.Payment, err error) {
 	if err = s.f.hit("Store.PendingPayments"); err == nil {
 		return s.Inspect.PendingPayments(a0, a1)
+	}
+	return
+}
+
+func (s faultStore) PendingPays(a0 context.Context, a1 time.Time) (_ core.PendingPays, err error) {
+	if err = s.f.hit("Store.PendingPays"); err == nil {
+		return s.Inspect.PendingPays(a0, a1)
 	}
 	return
 }

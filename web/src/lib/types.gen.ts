@@ -269,6 +269,11 @@ export interface AdminGatewayRevenue {
   revenue: number;
 }
 
+export interface AdminGatewaysOn {
+  on: number;
+  all: number;
+}
+
 export interface AdminGroup {
   id: number;
   title: string;
@@ -339,6 +344,15 @@ export interface AdminMember {
   owner: boolean;
   perms: string[];
   disabled: boolean;
+}
+
+export interface AdminMenu {
+  pending_payments: number | null;
+  gateways: AdminGatewaysOn | null;
+  active_subs: number | null;
+  broadcast_running: boolean | null;
+  miniapp: boolean | null;
+  maintenance: boolean | null;
 }
 
 export interface AdminNotify {

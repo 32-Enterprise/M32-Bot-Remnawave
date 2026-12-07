@@ -1,0 +1,85 @@
+package core
+
+import (
+	"context"
+	"time"
+)
+
+// ConsoleStore это чтение для меню, блока «Нужно внимание» и поиска админки: числа и короткие выборки с пределом.
+type ConsoleStore interface {
+	// PendingPays считает платежи в ожидании ответа кассы, созданные не позже before.
+	PendingPays(ctx context.Context, before time.Time) (PendingPays, error)
+	// ActiveSubs считает подписки, живые на момент at: статус active, созданы не позже at, кончаются после at.
+	ActiveSubs(ctx context.Context, at time.Time) (int, error)
+	// BroadcastRunning говорит, идёт ли сейчас рассылка.
+	BroadcastRunning(ctx context.Context) (bool, error)
+}
+
+// PendingPays это платежи в ожидании ответа кассы: сколько, на какую сумму и когда создан самый старый.
+type PendingPays struct {
+	Count  int
+	Amount int64     // копейки
+	Oldest time.Time // нулевое время, если ждущих нет
+}
+
+// GatewaysOn это кассы в меню: сколько включено из всех подключённых.
+type GatewaysOn struct {
+	On, All int
+}
+
+// MenuState это живое состояние пунктов меню админки. nil значит, что у админа нет права на экран пункта
+// и ядро это число не считало.
+type MenuState struct {
+	PendingPays *int        // Деньги: платежи в ожидании ответа кассы, право stats
+	Gateways    *GatewaysOn // Кассы: включено из всех, только владелец
+	ActiveSubs  *int        // Абоненты: живые подписки, пробные тоже, право users
+	Broadcast   *bool       // Рассылки: идёт рассылка, право broadcast
+	MiniApp     *bool       // Mini App: бот в режиме Mini App, только владелец
+	Maintenance *bool       // Техработы: включены, только владелец
+}
+
+// MenuState отдаёт состояние пунктов меню одним вызовом. Любой вошедший админ: каждое число считается, только если
+// у админа есть право на экран пункта. Журнал не пишется: это чтение, которое админка повторяет при переходах.
+func (c *Core) MenuState(ctx context.Context, actor Actor) (MenuState, error) {
+	var m MenuState
+	a, err := c.readAs(ctx, actor, "", "menu.state")
+	if err != nil {
+		return m, err
+	}
+	now := c.clock.Now()
+	if allowed(a, PermStats) {
+		p, err := c.store.PendingPays(ctx, now)
+		if err != nil {
+			return m, err
+		}
+		m.PendingPays = &p.Count
+	}
+	if allowed(a, PermUsers) {
+		n, err := c.store.ActiveSubs(ctx, now)
+		if err != nil {
+			return m, err
+		}
+		m.ActiveSubs = &n
+	}
+	if allowed(a, PermBroadcast) {
+		on, err := c.store.BroadcastRunning(ctx)
+		if err != nil {
+			return m, err
+		}
+		m.Broadcast = &on
+	}
+	if a.Owner {
+		gw := GatewaysOn{All: len(c.gateways)}
+		for _, g := range c.gateways {
+			if c.cfg.Bool(g.Name() + ".enabled") {
+				gw.On++
+			}
+		}
+		app, maint := c.AppMode(), c.cfg.Bool("maintenance.on")
+		m.Gateways, m.MiniApp, m.Maintenance = &gw, &app, &maint
+	}
+	return m, nil
+}
+
+// allowed говорит, есть ли у админа право p: так ядро решает, какие части ответа ему считать.
+func allowed(a Admin, p Perm) bool { return permits(a, p) == nil }
