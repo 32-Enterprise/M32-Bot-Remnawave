@@ -2,7 +2,8 @@
   import type { AdminSearch, AdminSetting, AdminSettingList } from '../lib/types.gen'
   import { api, errText } from './api'
   import { can } from './menu'
-  import { marks, scopesOf, searchGroups, step, type Hit, type Kind } from './searchView'
+  import SearchList from './SearchList.svelte'
+  import { scopesOf, searchGroups, step, type Hit, type Kind } from './searchView'
   import { session } from './session.svelte'
   import Icon from './ui/Icon.svelte'
   import { shell } from './ui/shell.svelte'
@@ -91,8 +92,6 @@
   const rowIndex = (h: Hit) => flat.indexOf(h)
 </script>
 
-{#snippet text(s: string)}{#each marks(s, q) as p, i (i)}{#if p.m}<mark>{p.t}</mark>{:else}{p.t}{/if}{/each}{/snippet}
-
 {#if shell.search && me}
   <button class="scrim" tabindex="-1" aria-label="Закрыть поиск" onclick={close}></button>
   <div class="cmdk pop" role="dialog" aria-modal="true" aria-label="Найти или сделать">
@@ -123,36 +122,11 @@
         <span class="tabh"><span class="kbd">Tab</span>раздел</span>
       </div>
     {/if}
-    <div class="split">
-      <div class="res" id="cmdk-list" role="listbox" aria-label="Найдено">
-        {#each shown as g (g.kind)}
-          <div class="sh" role="presentation">{g.title}</div>
-          {#each g.hits as h (h.key)}
-            <button
-              type="button"
-              tabindex="-1"
-              role="option"
-              id={'cmdk-' + h.key}
-              aria-selected={current === h}
-              class="it"
-              class:on={current === h}
-              onmousemove={() => (sel = rowIndex(h))}
-              onclick={() => open(h)}
-            >
-              {#if h.av}<span class="av v{h.av.hue}">{h.av.letter}</span>{:else if h.icon}<span class="ic {h.tone ?? ''}"><Icon name={h.icon} size={14} /></span>{/if}
-              <span class="main"><b class:mono={h.mono}>{@render text(h.title)}</b><span class="hint">{@render text(h.hint)}</span></span>
-              {#if h.side}<span class="side" class:danger={h.tone === 'danger'}>{h.side}</span>{/if}
-            </button>
-          {/each}
-        {/each}
-        {#if error}
-          <p class="note-line err">{error}</p>
-        {:else if q.trim() && flat.length === 0 && server}
-          <p class="note-line">Ничего не нашлось. Ник начните с @, номер платежа с #.</p>
-        {/if}
-      </div>
+    <div class="panes">
+      <SearchList groups={shown} {current} {q} {error} empty={!!q.trim() && flat.length === 0 && !!server} onhover={(h) => (sel = rowIndex(h))} onpick={open} />
       <aside class="pv" aria-live="polite">
         {#if current}
+          {#if current.av}<span class="av v{current.av.hue}" aria-hidden="true">{current.av.letter}</span>{/if}
           <h3 class:mono={current.mono}>{current.title}</h3>
           <span class="sub">{current.hint}</span>
           {#if current.details.length}
@@ -248,107 +222,25 @@
     color: var(--ink-3);
     font-size: 12px;
   }
-  .split {
+  /* Своё имя сетки: общий .split складывает колонки на узком экране. */
+  .panes {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 280px;
     min-height: 0;
     flex: 1;
-  }
-  .res {
-    min-height: 120px;
-    padding: 6px 8px 10px;
-    overflow-y: auto;
-  }
-  .sh {
-    padding: 10px 12px 4px;
-    color: var(--ink-3);
-    font-size: 12px;
-    font-weight: 500;
-  }
-  .it {
-    justify-content: flex-start;
-    gap: 12px;
-    width: 100%;
-    height: 42px;
-    padding: 0 12px;
-    border: 0;
-    background: none;
-    font-size: 14px;
-    font-weight: 400;
-    text-align: left;
-  }
-  .it:hover:not(:disabled) {
-    background: none;
-  }
-  .it.on,
-  .it.on:hover:not(:disabled) {
-    background: var(--fill-2);
-  }
-  .ic {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    border-radius: var(--r-s);
-    background: var(--fill-2);
-    color: var(--ink-2);
-  }
-  .ic.warn {
-    background: var(--soft-warn);
-    color: var(--warn);
-  }
-  .ic.danger {
-    background: var(--soft-danger);
-    color: var(--danger);
-  }
-  .main {
-    display: flex;
-    flex: 1;
-    align-items: baseline;
-    gap: 8px;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-  }
-  .main b {
-    font-weight: 500;
-  }
-  .main .hint {
-    overflow: hidden;
-    color: var(--ink-3);
-    font-size: 13px;
-    text-overflow: ellipsis;
-  }
-  .side {
-    color: var(--ink-3);
-    font-size: 12px;
-    white-space: nowrap;
-  }
-  .side.danger {
-    color: var(--danger);
-  }
-  mark {
-    background: none;
-    color: var(--ink);
-    font-weight: 600;
-    text-decoration: underline;
-    text-decoration-color: color-mix(in srgb, var(--ink-3) 70%, transparent);
-    text-decoration-thickness: 1px;
-    text-underline-offset: 3px;
-  }
-  .note-line {
-    margin: 0;
-    padding: 12px;
-    color: var(--ink-3);
   }
   .pv {
     display: flex;
     flex-direction: column;
     padding: 20px;
     border-left: 1px solid var(--rule-2);
-    background: var(--fill-1);
     overflow-y: auto;
+  }
+  .pv .av {
+    width: 40px;
+    height: 40px;
+    margin-bottom: 12px;
+    font-size: 14px;
   }
   .pv h3 {
     margin: 0;
@@ -415,15 +307,12 @@
       width: calc(100vw - 16px);
       max-height: calc(100vh - 16px);
     }
-    .split {
+    .panes {
       grid-template-columns: minmax(0, 1fr);
     }
     .pv,
     .tabh,
     .foot .hk:nth-child(n + 2) {
-      display: none;
-    }
-    .it .side {
       display: none;
     }
   }
