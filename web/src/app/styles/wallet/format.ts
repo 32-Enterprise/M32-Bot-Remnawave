@@ -31,3 +31,12 @@ const OPS: Record<string, WIcon> = {
 export function opIcon(reason: string): WIcon {
   return OPS[reason] ?? 'wallet'
 }
+
+/** Текст по ключу, где одно подставленное значение выделяется разметкой: части до него, оно само и после. */
+export function marked(t: Translate, key: string, params: Record<string, string | number>, mark: string): { before: string; mid: string; after: string } {
+  const at = '\u0001'
+  const whole = t(key, { ...params, [mark]: at })
+  const i = whole.indexOf(at)
+  if (i < 0) return { before: whole, mid: '', after: '' }
+  return { before: whole.slice(0, i), mid: String(params[mark] ?? ''), after: whole.slice(i + at.length) }
+}

@@ -15,6 +15,7 @@ export const W_ICONS = {
   renew: '<path d="M19.25 12a7.25 7.25 0 1 1-2.12-5.13"/><path d="M19.25 4.5v4h-4"/>',
   plug: '<path d="M9 3.75v4M15 3.75v4M6.75 7.75h10.5v3.5a5.25 5.25 0 0 1-10.5 0zM12 16.5v3.75"/>',
   chev: '<path d="m9.5 6 6 6-6 6"/>',
+  back: '<path d="m14.5 6-6 6 6 6"/>',
   'chev-down': '<path d="m6.5 9.5 5.5 5.5 5.5-5.5"/>',
   card: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M6.5 14.75h3.5"/>',
   wallet:

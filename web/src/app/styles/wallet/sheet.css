@@ -34,3 +34,7 @@
   line-height: 24px;
   text-wrap: balance;
 }
+/* Опасное действие в шторке: красный текст на розоватой подложке, на цвете шторки кнопка видна. */
+.w-btn.danger.tint {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
