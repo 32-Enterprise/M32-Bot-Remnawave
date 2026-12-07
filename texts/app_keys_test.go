@@ -29,7 +29,9 @@ func TestWebKeysExist(t *testing.T) {
 			return err
 		}
 		name := d.Name()
-		if strings.Contains(path, string(filepath.Separator)+"testing"+string(filepath.Separator)) ||
+		sep := string(filepath.Separator)
+		// Админка текстов абонента не зовёт: её 'app.name' и 'app.icon_set' это ключи настроек и действия журнала.
+		if strings.Contains(path, sep+"admin"+sep) || strings.Contains(path, sep+"testing"+sep) ||
 			strings.HasSuffix(name, ".test.ts") || strings.HasSuffix(name, ".gen.ts") ||
 			!(strings.HasSuffix(name, ".ts") || strings.HasSuffix(name, ".svelte")) {
 			return nil
