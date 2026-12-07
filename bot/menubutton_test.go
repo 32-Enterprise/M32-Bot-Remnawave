@@ -19,7 +19,8 @@ func (e *env) menuCalls() []string {
 }
 
 // Кнопка меню ставится только при отличии от поставленной: смена настройки, раздела, режима или текста дают
-// один вызов, без изменений вызовов нет. Ошибка Telegram повторяется на следующей сверке.
+// один вызов, без изменений вызовов нет. Ошибка Telegram повторяется на следующей сверке. После смены токена
+// кнопка ставится новому боту заново, хоть настройки и те же.
 func TestMenuButtonSync(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
@@ -43,6 +44,8 @@ func TestMenuButtonSync(t *testing.T) {
 		{"включили раздел в режиме app", func() { e.set(t, "feature.app", "true") }, []string{"Кабинет https://vpn.example/app/"}},
 		{"Telegram не ответил", func() { e.api.menuErr = errors.New("сеть"); e.set(t, "bot.mode", "text") }, nil},
 		{"повтор после ошибки", func() { e.api.menuErr = nil }, []string{" "}},
+		{"без изменений", func() {}, nil},
+		{"сменили токен бота", func() { e.b.ResetMenuButton() }, []string{" "}},
 		{"без изменений", func() {}, nil},
 	}
 	for _, s := range steps {

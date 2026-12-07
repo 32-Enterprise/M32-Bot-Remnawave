@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/32-Enterprise/worker/core"
@@ -56,6 +57,9 @@ type Bot struct {
 	joined     map[int64]time.Time  // группы, куда добавили бота, и когда: не привязали за 10 минут, выходим
 	support    *supportState
 	looks      looks // разобранная bot.buttons
+	// menuGen растёт, когда кнопку меню надо поставить заново, хоть она и не изменилась: сменили токен бота,
+	// у нового бота кнопки нет.
+	menuGen atomic.Int64
 }
 
 // action это обработчик нажатия кнопки абонента.

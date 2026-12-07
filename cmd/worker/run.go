@@ -99,12 +99,10 @@ func build(env Env, base slog.Handler) (*app, error) {
 		return nil, err
 	}
 
-	// Токен бота: сохранённый в настройках (смена из админки) главнее токена из окружения и действует сразу.
+	// Токен бота: сохранённый в настройках (смена из админки) главнее токена из окружения и действует сразу,
+	// пока владелец сам не впишет в окружение другой токен (botTokenOf).
 	botToken := func() string {
-		if v := cfg.Secret("bot.token"); v != "" {
-			return v
-		}
-		return env.BotToken
+		return botTokenOf(env.BotToken, cfg.Secret("bot.token"), cfg.Secret(settings.KeyBotTokenEnv))
 	}
 	t := newTelegram(botToken, env.TelegramURL, env.PublicURL, func() bool { return cfg.Bool("bot.polling") }, log)
 	secrets.Add(t.secret)
@@ -121,11 +119,12 @@ func build(env Env, base slog.Handler) (*app, error) {
 		Group:    notes,
 		Mailer: &mail.Sender{Config: mail.FromSettings(cfg), Texts: tx, App: func() string { return cfg.String("app.name") },
 			Now: time.Now},
-		MailKey:    mk,
-		PublicURL:  env.PublicURL,
-		Sender:     casts,
-		Texts:      tx,
-		Telegram:   tokenAPI{t: t, base: env.TelegramURL, Tokens: bot.Tokens{BaseURL: env.TelegramURL, Hook: t.hook, Secret: func() string { return t.secret }}},
+		MailKey:   mk,
+		PublicURL: env.PublicURL,
+		Sender:    casts,
+		Texts:     tx,
+		Telegram: tokenAPI{t: t, base: env.TelegramURL, Tokens: bot.Tokens{BaseURL: env.TelegramURL, Hook: t.hook, Secret: func() string { return t.secret }},
+			marked: func() error { return cfg.SetSecret(settings.KeyBotTokenEnv, botTokenMark(env.BotToken)) }},
 		Channels:   bot.Channels{API: t.client},
 		OwnerID:    env.OwnerID,
 		GiftKey:    gk,

@@ -25,17 +25,26 @@ func (b *Bot) wantMenuButton() menuButton {
 	return menuButton{text: html.UnescapeString(b.t(r, "btn.app", nil)), url: b.miniAppURL()}
 }
 
-// menuButtonState это последняя поставленная кнопка и была ли ошибка на прошлой попытке.
+// menuButtonState это последняя поставленная кнопка, поколение menuGen, для которого она поставлена, и была ли
+// ошибка на прошлой попытке.
 type menuButtonState struct {
 	set     bool
 	last    menuButton
+	gen     int64
 	failing bool
 }
+
+// ResetMenuButton просит поставить кнопку меню заново на ближайшей сверке. Зовётся после смены токена: Telegram
+// хранит кнопку у бота, у нового бота её нет, а настройки не менялись.
+func (b *Bot) ResetMenuButton() { b.menuGen.Add(1) }
 
 // syncMenuButton ставит кнопку меню, только если она отличается от поставленной. Ошибка Telegram: кнопка
 // не считается поставленной и ставится на следующем тике, в журнал пишется только первая ошибка подряд.
 func (b *Bot) syncMenuButton(ctx context.Context, st *menuButtonState) {
 	want := b.wantMenuButton()
+	if g := b.menuGen.Load(); g != st.gen {
+		st.set, st.gen = false, g
+	}
 	if st.set && st.last == want {
 		return
 	}

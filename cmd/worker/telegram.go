@@ -103,7 +103,8 @@ func (t *telegram) startPoll() {
 }
 
 // TokenChanged доводит смену токена: у старого бота снимается вебхук, опрос идёт на новом токене с нуля, имя
-// бота перечитывается, чтобы ссылки оплаты, кабинет и вход через бота брали текущее.
+// бота перечитывается, чтобы ссылки оплаты, кабинет и вход через бота брали текущее. Новому боту ставятся список
+// команд и кнопка меню: Telegram хранит их у бота, у нового их нет.
 func (t *telegram) TokenChanged(ctx context.Context, token string) {
 	t.pollMu.Lock()
 	old := t.known
@@ -127,13 +128,22 @@ func (t *telegram) TokenChanged(ctx context.Context, token string) {
 	} else {
 		t.log.Warn("имя бота после смены токена не узнано", "err", err)
 	}
+	if t.bot == nil {
+		return
+	}
+	t.bot.ResetMenuButton()
+	if err := t.bot.Setup(ctx); err != nil {
+		t.log.Warn("команды новому боту не поставлены, поставятся при перезапуске", "err", err)
+	}
 }
 
 // tokenAPI это core.TelegramAPI процесса: проверка токена и вебхук как у bot.Tokens, но в режиме опроса вебхук не
-// ставится, а смена токена доводится telegram.TokenChanged.
+// ставится, а смена токена доводится telegram.TokenChanged. marked запоминает отпечаток BOT_TOKEN окружения
+// на момент смены (botTokenOf).
 type tokenAPI struct {
-	t    *telegram
-	base string
+	t      *telegram
+	base   string
+	marked func() error
 	bot.Tokens
 }
 
@@ -144,7 +154,14 @@ func (a tokenAPI) SetWebhook(ctx context.Context, token string) error {
 	return a.Tokens.SetWebhook(ctx, token)
 }
 
-func (a tokenAPI) TokenChanged(ctx context.Context, token string) { a.t.TokenChanged(ctx, token) }
+func (a tokenAPI) TokenChanged(ctx context.Context, token string) {
+	if a.marked != nil {
+		if err := a.marked(); err != nil {
+			a.t.log.Warn("отпечаток BOT_TOKEN не записан: новый BOT_TOKEN в окружении не перекроет токен из админки", "err", err)
+		}
+	}
+	a.t.TokenChanged(ctx, token)
+}
 
 // retry повторяет шаг с паузой от retryWait до минуты, пока он не пройдёт или процесс не остановят.
 func (t *telegram) retry(ctx context.Context, step string, fn func() error) {

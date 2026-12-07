@@ -16,11 +16,16 @@ const KeyMail = "internal.mail_key"
 // перешифровывает его вместе с остальными секретами.
 const KeyAdminGate = "internal.admin_gate"
 
+// KeyBotTokenEnv это отпечаток BOT_TOKEN из окружения на момент смены токена на экране «Бот». Служебный: пишет его
+// процесс после смены, по нему видно, что владелец потом вписал в окружение другой токен, и тогда главнее окружение.
+const KeyBotTokenEnv = "internal.bot_token_env"
+
 // internal это служебные секреты программы. Их нет в Registry, поэтому админка их не видит и не меняет.
 var internal = []Def{
 	{Key: KeyGifts, Kind: KindString, Group: "internal", Secret: true, Desc: "Ключ кодов подарков"},
 	{Key: KeyMail, Kind: KindString, Group: "internal", Secret: true, Desc: "Ключ кодов из писем и ссылок отписки"},
 	{Key: KeyAdminGate, Kind: KindString, Group: "internal", Secret: true, Desc: "Секрет ворот админки"},
+	{Key: KeyBotTokenEnv, Kind: KindString, Group: "internal", Secret: true, Desc: "Отпечаток BOT_TOKEN на момент смены токена в админке"},
 }
 
 func isInternal(key string) bool {
