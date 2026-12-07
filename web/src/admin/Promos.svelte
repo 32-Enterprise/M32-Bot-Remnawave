@@ -1,50 +1,73 @@
 <script lang="ts">
-  import type { AdminPromoList } from '../lib/types.gen'
+  import type { AdminPromo, AdminPromoList, AdminTariffList } from '../lib/types.gen'
   import { api, errText } from './api'
-  import { parseRub } from './format'
-  import { promoView } from './catalogView'
+  import { emptyPromo, formToPromo, promoRow, promoToForm, type PromoForm, type PromoRow } from './promosView'
+  import Field from './ui/Field.svelte'
+  import Money from './ui/Money.svelte'
+  import ScreenHead from './ui/ScreenHead.svelte'
+  import Table from './ui/Table.svelte'
+  import Toggle from './ui/Toggle.svelte'
+  import Toolbar from './ui/Toolbar.svelte'
 
-  let rows = $state<ReturnType<typeof promoView>[]>([])
+  let items = $state<AdminPromo[]>([])
+  let tariffs = $state<{ id: number; name: string }[]>([])
   let next = $state(0)
   let error = $state('')
   let note = $state('')
-  let code = $state('')
-  let kind = $state('days')
-  let value = $state('7')
-  let maxUses = $state('0')
+  let q = $state('')
+  let form = $state<PromoForm | null>(null)
+  let formError = $state('')
+  let busy = $state(false)
+
+  const names = $derived(Object.fromEntries(tariffs.map((t) => [t.id, t.name])) as Record<number, string>)
+  const rows = $derived(items.map((p) => promoRow(p, names)).filter((r) => !q.trim() || r.code.toLowerCase().includes(q.trim().toLowerCase())))
 
   async function load(cursor: number) {
     try {
       const res = await api<AdminPromoList>('GET', '/promos' + (cursor ? `?cursor=${cursor}` : ''))
-      const view = res.items.map(promoView)
-      rows = cursor ? [...rows, ...view] : view
+      items = cursor ? [...items, ...res.items] : res.items
       next = res.next
     } catch (e) {
       error = errText(e)
     }
   }
 
-  async function create(e: Event) {
-    e.preventDefault()
-    error = ''
-    note = ''
-    const v = kind === 'days' ? Number(value) : parseRub(value)
-    const uses = Number(maxUses)
-    if (v === null || !Number.isInteger(v) || v <= 0 || !Number.isInteger(uses) || uses < 0) {
-      error = 'Значение: дни целым числом или рубли, лимит: целое число'
-      return
-    }
+  // Тарифы нужны для кода на дни. Без права на тарифы список пуст: у кода остаётся его тариф по номеру.
+  async function loadTariffs() {
     try {
-      await api('POST', '/promos', { code, kind, value: v, max_uses: uses })
-      note = 'Промокод создан'
-      code = ''
+      tariffs = (await api<AdminTariffList>('GET', '/tariffs')).tariffs.map((t) => ({ id: t.id, name: t.name }))
+    } catch {
+      tariffs = []
+    }
+  }
+
+  function edit(p: AdminPromo | null) {
+    form = p ? promoToForm(p) : emptyPromo()
+    formError = ''
+    note = ''
+  }
+
+  async function save(e: Event) {
+    e.preventDefault()
+    if (!form) return
+    const { body, error: bad } = formToPromo(form)
+    formError = bad
+    if (!body) return
+    busy = true
+    try {
+      await api('POST', form.id ? `/promos/${form.id}` : '/promos', body)
+      note = form.id ? 'Промокод сохранён' : 'Промокод создан'
+      form = null
       await load(0)
     } catch (err) {
-      error = errText(err)
+      formError = errText(err)
+    } finally {
+      busy = false
     }
   }
 
   async function toggle(id: number, active: boolean) {
+    error = ''
     try {
       await api('POST', `/promos/${id}/active`, { active })
       await load(0)
@@ -64,36 +87,101 @@
 
   $effect(() => {
     void load(0)
+    void loadTariffs()
   })
 </script>
 
-<h1>Промокоды</h1>
-{#if error}<p class="err">{error}</p>{/if}
-{#if note}<p class="ok">{note}</p>{/if}
-<section class="box">
-  <form class="row" onsubmit={create}>
-    <input placeholder="Код, 6–32 знака" aria-label="Код" bind:value={code} />
-    <select bind:value={kind} aria-label="Вид"><option value="days">дни</option><option value="money">деньги, ₽</option></select>
-    <input size="6" aria-label="Сколько" bind:value={value} />
-    <label for="mu">лимит активаций</label><input id="mu" size="4" bind:value={maxUses} />
-    <button class="primary">Создать</button>
-  </form>
-</section>
-<table class="tbl">
-  <thead><tr><th>Код</th><th>Даёт</th><th>Активаций</th><th>Действует до</th><th>Ссылка</th><th></th></tr></thead>
-  <tbody>
-    {#each rows as r (r.id)}
-      <tr>
-        <td data-label="Код">{r.code}{r.active ? '' : ' (выключен)'}</td>
-        <td data-label="Даёт">{r.gives}</td>
-        <td data-label="Активаций">{r.uses}</td>
-        <td data-label="Действует до">{r.until}</td>
-        <td data-label="Ссылка">
-          {#if r.link}<button onclick={() => copy(r.link)}>Скопировать</button>{:else}<span class="muted">нет имени бота</span>{/if}
-        </td>
-        <td><button onclick={() => toggle(r.id, !r.active)}>{r.active ? 'Выключить' : 'Включить'}</button></td>
-      </tr>
-    {/each}
-  </tbody>
-</table>
+<ScreenHead title="Промокоды" note="Коды на дни подписки или деньги на баланс, со сроком и пределом активаций.">
+  {#snippet action()}
+    <button class="primary" onclick={() => edit(null)}>Новый промокод</button>
+  {/snippet}
+</ScreenHead>
+{#if error}<p class="err" role="alert">{error}</p>{/if}
+{#if note}<p class="ok" role="status">{note}</p>{/if}
+
+{#if form}
+  <section class="box">
+    <h2>{form.id ? `Промокод ${form.code}` : 'Новый промокод'}</h2>
+    <form class="form2" onsubmit={save}>
+      <Field label="Код" id="pc-code" hint="6–32 знака: латиница, цифры, _ и -">
+        <input id="pc-code" autocomplete="off" bind:value={form.code} />
+      </Field>
+      <Field label="Что даёт" id="pc-kind">
+        <select id="pc-kind" bind:value={form.kind}>
+          <option value="days">Дни подписки</option>
+          <option value="money">Деньги на баланс</option>
+        </select>
+      </Field>
+      {#if form.kind === 'days'}
+        <Field label="Дней" id="pc-days">
+          <input id="pc-days" inputmode="numeric" bind:value={form.days} />
+        </Field>
+        <Field label="Тариф" id="pc-tariff" hint="Если у абонента нет подписки, дни идут на этот тариф">
+          <select id="pc-tariff" value={String(form.tariffId)} onchange={(e) => form && (form.tariffId = Number(e.currentTarget.value))}>
+            <option value="0">Без тарифа</option>
+            {#each tariffs as t (t.id)}<option value={String(t.id)}>{t.name}</option>{/each}
+            {#if form.tariffId && !names[form.tariffId]}<option value={String(form.tariffId)}>Тариф {form.tariffId}</option>{/if}
+          </select>
+        </Field>
+      {:else}
+        <Money label="Сумма" id="pc-sum" bind:kop={form.kop} />
+      {/if}
+      <Field label="Активаций" id="pc-uses" hint="0 без лимита; у кода на деньги лимит обязателен">
+        <input id="pc-uses" inputmode="numeric" bind:value={form.maxUses} />
+      </Field>
+      <Field label="Действует до" id="pc-until" hint="Пусто: без срока. Включая этот день">
+        <input id="pc-until" type="date" bind:value={form.until} />
+      </Field>
+      <div class="field wide flags">
+        <Toggle label="Только новым" hint="Код примут только абоненты без платной подписки, пробный не в счёт" bind:checked={form.newOnly} />
+        <Toggle label="Включён" bind:checked={form.active} />
+      </div>
+      {#if formError}<p class="err wide" role="alert">{formError}</p>{/if}
+      <div class="row wide">
+        <button class="primary" disabled={busy}>{form.id ? 'Сохранить' : 'Создать'}</button>
+        <button type="button" disabled={busy} onclick={() => (form = null)}>Отмена</button>
+      </div>
+    </form>
+  </section>
+{/if}
+
+<Toolbar bind:q placeholder="Найти код" onsearch={() => {}} />
+{#snippet code(r: PromoRow)}<span class="code">{r.code}</span>{#if !r.active}<span class="muted"> выключен</span>{/if}{/snippet}
+{#snippet acts(r: PromoRow)}
+  <div class="row acts">
+    {#if r.link}<button class="quiet" onclick={() => copy(r.link)}>Ссылка</button>{/if}
+    <button class="quiet" onclick={() => edit(r.promo)}>Править</button>
+    <button class="quiet" onclick={() => toggle(r.id, !r.active)}>{r.active ? 'Выключить' : 'Включить'}</button>
+  </div>
+{/snippet}
+<Table
+  {rows}
+  key={(r) => r.id}
+  empty={q ? 'Ничего не нашлось' : 'Промокодов пока нет'}
+  cols={[
+    { label: 'Код', cell: code },
+    { label: 'Даёт', num: true, text: (r) => r.gives },
+    { label: 'Тариф', text: (r) => r.tariff },
+    { label: 'Кому', text: (r) => r.who },
+    { label: 'Активаций', num: true, text: (r) => r.uses },
+    { label: 'До', text: (r) => r.until },
+    { label: 'Действия', cell: acts },
+  ]}
+/>
 {#if next}<p><button onclick={() => load(next)}>Ещё</button></p>{/if}
+
+<style>
+  h2 {
+    margin-top: 0;
+  }
+  .wide {
+    grid-column: 1 / -1;
+  }
+  .flags {
+    gap: 0;
+  }
+  .acts {
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+</style>
