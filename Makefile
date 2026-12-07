@@ -2,7 +2,7 @@ STATICCHECK ?= $(shell go env GOPATH)/bin/staticcheck
 GOVULNCHECK ?= $(shell go env GOPATH)/bin/govulncheck
 GREMLINS ?= $(shell go env GOPATH)/bin/gremlins
 
-.PHONY: check cover-core vuln fuzz mutate build types web web-check
+.PHONY: check cover-core vuln fuzz mutate build types web web-check demo shots
 
 # Всё, что должно быть зелёным перед коммитом. Тесты ядра идут на фейке с замером покрытия (cover-core), потом второй
 # раз на настоящей SQLite: фейк хранилища в памяти не должен прятать расхождения с базой. Второй прогон без -race:
@@ -79,3 +79,17 @@ web:
 # Проверки фронта: типы Svelte, тесты, сборка с проверкой веса, уязвимости уровня high. Зависимости: npm ci в web/.
 web-check:
 	cd web && npm run check && npm test && npm run build && npm run size && npm run audit
+
+# Витрина для работы над дизайном (docs/development.md, «Витрина»): весь Worker в процессе с фейковыми панелью
+# и Telegram, правдоподобные данные, вход владельца выполнен. Слушает DEMO_ADDR (127.0.0.1:8099), пока не прервут.
+# Перед запуском собирает фронт: сервер отдаёт вшитую сборку.
+DEMO_ADDR ?= 127.0.0.1:8099
+DEMO_STATE ?= $(CURDIR)/web/.demo/state.json
+demo:
+	cd web && npm run build
+	DEMO_ADDR=$(DEMO_ADDR) DEMO_STATE=$(DEMO_STATE) go test -tags demo -run TestDemo ./cmd/worker -timeout 0 -v -count=1
+
+# Снимки всех экранов витрины в web/.demo/shots (витрина должна работать). Свои аргументы: SHOTS="admin users".
+SHOTS ?=
+shots:
+	cd web && DEMO_STATE=$(DEMO_STATE) node scripts/shots.mjs $(SHOTS)
