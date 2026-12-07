@@ -49,6 +49,7 @@
 }
 .au-sec button {
   appearance: none;
+  min-width: 44px;
   min-height: 44px;
   margin: -12px -8px -12px 0;
   padding: 0 8px;
@@ -260,7 +261,7 @@ button.au-tile:active {
 :root[data-style='aura'] .btn.au-sm {
   display: inline-flex;
   width: auto;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 16px;
   border-radius: 20px;
   font-size: 15px;

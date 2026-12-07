@@ -154,6 +154,15 @@
   color: var(--danger);
   box-shadow: none;
 }
+:root[data-style='aura'] .btn.danger.ghost {
+  background: transparent;
+  font-size: 15px;
+}
+:root[data-style='aura'] .btn.danger.solid {
+  background: var(--au-danger-fill);
+  color: var(--au-on-danger);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 20%, transparent);
+}
 :root[data-style='aura'] .btn.soft::before,
 :root[data-style='aura'] .btn.line::before,
 :root[data-style='aura'] .btn.quiet::before,

@@ -12,7 +12,7 @@
   import { renewNote, renewOffer } from '../../../model/renew'
   import { featureOn } from '../../../model/sections'
   import Icon from '../ui/Icon.svelte'
-  import type { AuraIcon } from '../ui/icons'
+  import { deviceIcon } from '../devices/platform'
   import { dayMonth, renewTile } from '../view'
 
   interface Props {
@@ -35,14 +35,6 @@
   const kind = $derived(renewTile(me))
   const consent = $derived(me.recurring.consent)
 
-  const icon = (platform: string): AuraIcon => {
-    const p = platform.toLowerCase()
-    if (/ios|iphone|ipad/.test(p)) return 'phone'
-    if (/android/.test(p)) return 'android'
-    if (/tv/.test(p)) return 'tv'
-    if (/mac/.test(p)) return 'laptop'
-    return 'desktop'
-  }
 </script>
 
 <section class="bento" class:pair={!showDevices} aria-label={$t('app.tile_sub')}>
@@ -55,7 +47,7 @@
           {#each { length: slots }, i (i)}
             {@const d = devs[i]}
             {#if d}
-              <i class="slot"><Icon name={icon(d.platform)} size={14} stroke={2} />{deviceTitle(d)}</i>
+              <i class="slot"><Icon name={deviceIcon(d.platform)} size={14} stroke={2} />{deviceTitle(d)}</i>
             {:else}
               <i class="slot free"></i>
             {/if}
