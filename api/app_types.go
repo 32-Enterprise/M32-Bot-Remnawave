@@ -83,6 +83,8 @@ type MeResponse struct {
 	Palette PaletteView `json:"palette"`
 	// Fullscreen: Mini App на телефоне просит полный экран Telegram (app.fullscreen).
 	Fullscreen bool `json:"fullscreen"`
+	// Style это вид кабинета (app.style): card, wallet или aura.
+	Style string `json:"style"`
 	// AppName это название сервиса (app.name): Mini App пишет его рядом с иконкой на главной.
 	AppName string `json:"app_name"`
 	// Legal есть, только если заданы ссылки на оферту или политику.

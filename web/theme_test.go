@@ -126,3 +126,30 @@ func TestFullscreenMeta(t *testing.T) {
 		t.Errorf("без палитры метатега нет: %s", rec.Body)
 	}
 }
+
+// Вид кабинета приходит метатегом рядом с полным экраном: скрипт ставит его на корень до первой отрисовки.
+// В метатег идёт только имя из строчных латинских букв, иначе метатега нет и кабинет берёт вид по умолчанию.
+func TestStyleMeta(t *testing.T) {
+	cases := []struct{ style, want string }{
+		{"wallet", `<meta name="worker-style" content="wallet">`},
+		{"aura", `<meta name="worker-style" content="aura">`},
+		{`card"><script>`, ""},
+		{"Card", ""},
+		{"", ""},
+		{strings.Repeat("a", 40), ""},
+	}
+	for _, tc := range cases {
+		th := goodTheme()
+		th.Style = tc.style
+		body := get(newHandler(page(), func() Theme { return th }), "GET", "/app/").Body.String()
+		if tc.want != "" && !strings.Contains(body, tc.want) {
+			t.Errorf("%q: метатега нет: %s", tc.style, body)
+		}
+		if tc.want == "" && strings.Contains(body, "worker-style") {
+			t.Errorf("%q: вшито непроверенное: %s", tc.style, body)
+		}
+		if admin := get(newHandler(page(), func() Theme { return th }), "GET", "/admin/").Body.String(); strings.Contains(admin, "worker-style") {
+			t.Errorf("метатег вида в админке: %s", admin)
+		}
+	}
+}

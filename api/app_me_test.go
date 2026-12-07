@@ -200,3 +200,21 @@ func TestMeFullscreen(t *testing.T) {
 		t.Fatal("выключенный полный экран не дошёл до главной")
 	}
 }
+
+// Mini App получает вид кабинета из главной: владелец сменил вид, следующее открытие в новом виде.
+func TestMeStyle(t *testing.T) {
+	e := newAppEnv(t)
+	tok := e.login(11)
+	var me MeResponse
+	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
+	if me.Style != "card" {
+		t.Fatalf("вид по умолчанию %q", me.Style)
+	}
+	if err := e.cfg.Set("app.style", "wallet"); err != nil {
+		t.Fatal(err)
+	}
+	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
+	if me.Style != "wallet" {
+		t.Fatalf("новый вид не дошёл до главной: %q", me.Style)
+	}
+}

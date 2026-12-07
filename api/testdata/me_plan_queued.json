@@ -93,6 +93,7 @@
     }
   },
   "fullscreen": true,
+  "style": "card",
   "app_name": "Worker",
   "recurring": {
     "enabled": false,
