@@ -1,6 +1,7 @@
 // Свои экраны вида «Кошелёк» кроме главной: отдельный кусок сборки (load.ts), грузится только у этого вида.
 import type { Component } from 'svelte'
 import Buy from './Buy.svelte'
+import Pay from './Pay.svelte'
 import type { OwnPattern } from './routes'
 import Topup from './Topup.svelte'
 import './forms.css'
@@ -17,4 +18,5 @@ export const SCREENS: Record<OwnPattern, Screen> = {
   '/buy/:tariff/:days': buy,
   '/topup': topup,
   '/topup/:amount': topup,
+  '/pay/:id': Pay as unknown as Screen,
 }
