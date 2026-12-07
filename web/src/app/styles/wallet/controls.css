@@ -1,0 +1,369 @@
+/* Кнопки, плитки, шкала, сегмент, выбор и скелет вида «Кошелёк». */
+
+/* Круглая кнопка 40, поле касания 44 невидимым краем. */
+.w-round {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.w-round::after,
+.w-hit::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+.w-round .w-i {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+.w-round.soft {
+  background: var(--w-fill);
+  color: var(--link);
+}
+.w-round.quiet {
+  background: var(--w-fill);
+  color: var(--hint);
+}
+.w-round.quiet .w-i {
+  width: 18px;
+  height: 18px;
+}
+.w-hit {
+  position: relative;
+}
+.w-hit::after {
+  inset: -12px -10px;
+}
+
+.w-btn {
+  width: 100%;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 14px;
+  background: var(--w-primary);
+  color: var(--w-on-primary);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.w-btn .w-i {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.1;
+}
+.w-btn.soft {
+  background: var(--w-tint);
+  color: var(--link);
+}
+.w-btn.danger {
+  background: var(--w-card);
+  color: var(--danger);
+}
+.w-btn.on-hero {
+  background: var(--w-on-hero);
+  color: var(--w-hero);
+}
+.w-btn.small {
+  position: relative;
+  width: auto;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  font-size: 15px;
+}
+.w-btn.small::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+.w-btn:disabled {
+  opacity: 0.5;
+}
+
+/* Главная кнопка внизу: прилипает над панелью вкладок, под ней фон экрана, содержимое тает в него. */
+.w-mainbar {
+  position: sticky;
+  z-index: 5;
+  bottom: calc(var(--w-tabs) + var(--safe-bottom));
+  margin: 24px -16px 0;
+  padding: 10px 16px 12px;
+  background: var(--bg);
+}
+.w-mainbar::before {
+  content: '';
+  position: absolute;
+  inset: -24px 0 100% 0;
+  background: linear-gradient(color-mix(in srgb, var(--bg) 0%, transparent), var(--bg));
+  pointer-events: none;
+}
+.w-mainbar .note {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 4px 10px;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--hint);
+}
+.w-mainbar .note b {
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* Две плитки рядом; нижняя строка одной высоты, чтобы числа стояли на одной линии. */
+.w-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.w-tile {
+  display: flex;
+  flex-direction: column;
+  min-height: 116px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--w-card);
+  box-shadow: inset 0 0 0 1px var(--w-edge);
+  text-align: left;
+}
+.w-tile:only-child {
+  grid-column: 1 / -1;
+}
+.w-tile .k {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--hint);
+}
+.w-tile .val {
+  margin-top: auto;
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: proportional-nums lining-nums;
+}
+.w-tile .val small,
+.w-big small {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--hint);
+}
+.w-tile .note,
+.w-tile .w-meter {
+  height: 18px;
+  margin-top: 6px;
+}
+.w-tile .note {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--hint);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.w-tile .w-meter {
+  align-items: center;
+}
+.w-meter {
+  --n: 5;
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  gap: 4px;
+  margin-top: 10px;
+}
+.w-meter i {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--w-fill-2);
+}
+.w-meter i.on {
+  background: var(--link);
+}
+.w-big {
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+/* Сегмент: в тёмной теме выбранное светлее дорожки, иначе кажется вдавленным. */
+.w-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  height: 44px;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--w-fill);
+}
+.w-seg button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 11px;
+  font-size: 15px;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--text) 75%, transparent);
+}
+.w-seg button.on {
+  background: var(--w-card);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 2px 8px -2px rgb(0 0 0 / 0.08), inset 0 0 0 1px var(--w-edge);
+}
+[data-theme='dark'] .w-seg button.on {
+  background: var(--w-raised);
+  box-shadow: none;
+}
+.w-seg .w-i {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2;
+}
+.w-radio {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--hint) 60%, transparent);
+}
+.sel .w-radio {
+  background: var(--link);
+  box-shadow: none;
+  color: var(--w-card);
+}
+.w-radio .w-i {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+.w-opts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.w-opt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px 14px;
+  border-radius: 20px;
+  background: var(--w-card);
+  box-shadow: inset 0 0 0 1px var(--w-edge);
+  text-align: left;
+}
+.w-opt .top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--hint);
+}
+.w-opt b {
+  margin-top: 8px;
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.w-opt small {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--hint);
+}
+.w-opt.on {
+  background: var(--w-tint);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.w-opt.on .top {
+  color: var(--link);
+  font-weight: 500;
+}
+.w-save {
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 13%, transparent);
+}
+.w-field {
+  width: 100%;
+  height: 56px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--w-card);
+  box-shadow: inset 0 0 0 1px var(--w-edge);
+  color: var(--text);
+  font: 500 17px/22px var(--font);
+}
+.w-field::placeholder {
+  color: var(--hint);
+}
+.w-error {
+  margin: 10px 4px 0;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--danger);
+}
+
+/* Скелет: серые формы с бегущим бликом. */
+.w-sk {
+  display: block;
+  border-radius: 8px;
+  background-color: var(--w-fill-2);
+  background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--w-card) 60%, transparent) 50%, transparent 70%);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: w-shimmer 1.3s linear infinite;
+}
+@keyframes w-shimmer {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -130% 0;
+  }
+}
+
+/* Появление: короткий подъём, листу чуть дольше. Без движения при prefers-reduced-motion (base.css). */
+.w-rise {
+  animation: w-rise 520ms var(--w-ease) both;
+}
+.w-rise.d1 {
+  animation-delay: 50ms;
+}
+.w-rise.d2 {
+  animation-delay: 100ms;
+}
+.w-rise.d3 {
+  animation-delay: 150ms;
+}
+@keyframes w-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}

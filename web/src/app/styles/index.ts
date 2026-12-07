@@ -7,6 +7,7 @@ import type { Tab } from '../ui/tabs'
 import { TABS as auraTabs } from './aura/tabs'
 import { TABS as cardTabs } from './card/tabs'
 import { styleName, type StyleName } from './names'
+import WalletHome from './wallet/Home.svelte'
 import { TABS as walletTabs } from './wallet/tabs'
 
 export { applyStyle, DEFAULT_STYLE, pageStyle, STYLE_NAMES, styleName, type StyleName } from './names'
@@ -31,7 +32,7 @@ const buy = Buy as unknown as Screen
 
 const STYLES: Record<StyleName, Style> = {
   card: { name: 'card', home, tabs: cardTabs, buy },
-  wallet: { name: 'wallet', home, tabs: walletTabs, buy },
+  wallet: { name: 'wallet', home: WalletHome as unknown as Screen, tabs: walletTabs, buy },
   aura: { name: 'aura', home, tabs: auraTabs, buy },
 }
 

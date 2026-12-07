@@ -1,0 +1,30 @@
+package texts
+
+// walletDefs это тексты вида «Кошелёк» в кабинете и Mini App: сцена главной, плитки, строки и шторки.
+var walletDefs = []Def{
+	{Key: "app.wallet_active", Default: "Подписка активна", En: "Subscription active"},
+	{Key: "app.wallet_ending", Default: "Скоро закончится", En: "Ending soon"},
+	{Key: "app.wallet_expired", Default: "Подписка закончилась", En: "Subscription ended"},
+	{Key: "app.wallet_pick", Default: "Выберите тариф", En: "Choose a plan"},
+	{Key: "app.wallet_free", Default: "Бесплатно", En: "Free"},
+	{Key: "app.wallet_trial_free", Default: "без оплаты", En: "no payment"},
+	{Key: "app.wallet_gift", Default: "Подарить", En: "Gift"},
+	{Key: "app.wallet_of", Params: []string{"max"}, Default: "из {max}", En: "of {max}"},
+	{Key: "app.wallet_balance_enough", Default: "Хватит на продление", En: "Enough to renew"},
+	{Key: "app.wallet_balance_short", Params: []string{"amount"}, Default: "Не хватает {amount}", En: "{amount} short"},
+	{Key: "app.wallet_devices", Params: []string{"n"}, Default: "{n|устройство|устройства|устройств}", En: "{n|device|devices}"},
+	{Key: "app.wallet_devices_any", Default: "Устройств без лимита", En: "Unlimited devices"},
+	{Key: "app.wallet_limits", Params: []string{"devices", "traffic"}, Default: "{devices}, трафик {traffic}", En: "{devices}, {traffic} traffic"},
+	{Key: "app.wallet_per", Params: []string{"days"}, Default: "за {days|день|дня|дней}", En: "per {days|day|days}"},
+	{Key: "app.wallet_ops", Default: "Операции", En: "Activity"},
+	{Key: "app.wallet_all", Default: "Все", En: "All"},
+	{Key: "app.wallet_ref_stats", Params: []string{"n", "amount"}, Default: "Пригласили {n}, получили {amount}", En: "Invited {n}, earned {amount}"},
+	{Key: "app.wallet_ref_hint", Default: "Бонус на баланс, когда друг купит подписку", En: "A bonus to your balance when a friend subscribes"},
+	{Key: "app.wallet_none_apps", Default: "Телефон и компьютер", En: "Phone and computer"},
+	{Key: "app.wallet_none_apps_hint", Default: "Подписка добавляется в приложение для VPN на каждом устройстве", En: "The subscription goes into a VPN app on each device"},
+	{Key: "app.wallet_none_free", Default: "Ничего не спишется", En: "Nothing is charged"},
+	{Key: "app.wallet_none_free_hint", Default: "Когда пробный период кончится, доступ просто закончится", En: "When the trial is over, access simply stops"},
+	{Key: "app.wallet_none_pay", Default: "Оплата как удобно", En: "Pay your way"},
+	{Key: "app.wallet_yours", Params: []string{"what"}, Default: "{what}, ваш тариф", En: "{what}, your plan"},
+	{Key: "app.wallet_in_tg", Default: "в Telegram", En: "in Telegram"},
+}

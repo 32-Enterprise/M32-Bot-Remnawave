@@ -37,13 +37,15 @@ describe('виды кабинета', () => {
     expect(root.getAttribute('data-style')).toBe('wallet')
   })
 
-  it('главная и выбор тарифа у всех видов общие', () => {
+  it('у каждого вида своя главная или общая, и выбор тарифа', () => {
     for (const n of STYLE_NAMES) {
       const s = styleOf(n)
       expect(s.name).toBe(n)
-      expect(s.home).toBe(Home)
-      expect(s.buy).toBe(Buy)
+      expect(typeof s.home).toBe('function')
+      expect(typeof s.buy).toBe('function')
     }
+    expect(styleOf('card').home).toBe(Home)
+    expect(styleOf('card').buy).toBe(Buy)
     expect(styleOf('neon').name).toBe('card')
   })
 
