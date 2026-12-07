@@ -2,7 +2,6 @@ package bot
 
 import (
 	"context"
-	"html"
 	"slices"
 	"strings"
 
@@ -94,8 +93,8 @@ func markAct(bt Button) Button {
 // и поддержка, если раздел включён.
 func (b *Bot) appScreen(r *req, sub core.Subscription, hasSub bool) Screen {
 	name := b.setting(r, "app.name")
-	// Текст кнопки не HTML: экранированное t название вернулось бы в кнопку с &lt; вместо <.
-	text := html.UnescapeString(b.t(r, "btn.open_app", map[string]string{"app": name}))
+	// Текст кнопки возвращает из HTML dress: экранированное t название не попадёт в кнопку с &lt; вместо <.
+	text := b.t(r, "btn.open_app", map[string]string{"app": name})
 	open := Button{Key: "btn.open_app", Text: text, WebApp: b.miniAppURL()}
 	s := Screen{Photo: "app", Blocks: []tg.RichBlock{tg.NewHeading(name, 2), table(b.menuStatus(r, sub, hasSub))},
 		Rows: [][]Button{{open.as(styleMain)}}}

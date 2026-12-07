@@ -151,3 +151,22 @@ func TestPreviewAppScreen(t *testing.T) {
 		t.Fatalf("превью меню в режиме text: %+v %v", p, err)
 	}
 }
+
+// Текст кнопки простой: подстановки с <, > и & (название приложения, кассы, тарифа) приходят в кнопку как есть,
+// без HTML-экранирования. Свой пункт меню без ключа текста не трогается.
+func TestButtonTextNotEscaped(t *testing.T) {
+	e := newEnv(t)
+	r := &req{lang: "ru"}
+	s := e.b.dress(r, Screen{Rows: [][]Button{{
+		{Key: "btn.add", Text: e.b.t(r, "btn.add", map[string]string{"app": "A&B <x>"})},
+		{Key: "btn.gw_autopay", Text: e.b.t(r, "btn.gw_autopay", map[string]string{"title": "Карта \"Мир\" & СБП"})},
+		{Text: "свой &amp; пункт"},
+	}}})
+	row := s.Rows[0]
+	if !strings.Contains(row[0].Text, "A&B <x>") || !strings.Contains(row[1].Text, `Карта "Мир" & СБП`) {
+		t.Errorf("текст кнопки экранирован: %q %q", row[0].Text, row[1].Text)
+	}
+	if row[2].Text != "свой &amp; пункт" {
+		t.Errorf("свой пункт изменён: %q", row[2].Text)
+	}
+}

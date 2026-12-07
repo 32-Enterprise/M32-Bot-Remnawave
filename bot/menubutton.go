@@ -2,6 +2,7 @@ package bot
 
 import (
 	"context"
+	"html"
 	"time"
 
 	"github.com/32-Enterprise/worker/core"
@@ -21,7 +22,7 @@ func (b *Bot) wantMenuButton() menuButton {
 		return menuButton{}
 	}
 	r := &req{lang: b.lang("")}
-	return menuButton{text: b.t(r, "btn.app", nil), url: b.miniAppURL()}
+	return menuButton{text: html.UnescapeString(b.t(r, "btn.app", nil)), url: b.miniAppURL()}
 }
 
 // menuButtonState это последняя поставленная кнопка и была ли ошибка на прошлой попытке.

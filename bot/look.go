@@ -2,6 +2,7 @@ package bot
 
 import (
 	"encoding/json"
+	"html"
 	"strings"
 	"sync"
 	"unicode"
@@ -138,6 +139,9 @@ func dressButton(bt Button, l buttonLook, old string) Button {
 	if bt.Key == "" {
 		return bt
 	}
+	// Текст кнопки из текстов бота: тексты в HTML, а кнопка в Telegram простой текст. Подстановки (название
+	// приложения, кассы, тарифа) t экранирует для HTML, без обратного шага в кнопке было бы &lt; и &amp;.
+	bt.Text = html.UnescapeString(bt.Text)
 	if l.Hide && !noHide[bt.Key] {
 		return Button{}
 	}
