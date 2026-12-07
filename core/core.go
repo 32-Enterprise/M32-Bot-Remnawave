@@ -24,6 +24,7 @@ func (SystemClock) Now() time.Time { return time.Now() }
 // Store это хранилище ядра. Реализует его пакет store на SQLite, в тестах стоит фейк из coretest.
 type Store interface {
 	AdminStore
+	ConsoleStore
 	GrowthStore
 	RetentionStore
 	ScreenPhotoStore

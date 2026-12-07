@@ -14,6 +14,10 @@ export interface AdminAppIconSet {
   png_base64: string;
 }
 
+export interface AdminAttention {
+  items: AdminSignal[];
+}
+
 export interface AdminAudit {
   id: number;
   admin_tg: number;
@@ -238,6 +242,17 @@ export interface AdminExpires {
   expires_at: string;
 }
 
+export interface AdminFigures {
+  revenue: number;
+  active_subs: number;
+  new_users: number;
+  trials: number;
+  trials_paid: number;
+  trial_pct: number | null;
+  payments: number;
+  avg_check: number;
+}
+
 export interface AdminGateLink {
   url: string;
   on: boolean;
@@ -267,6 +282,11 @@ export interface AdminGatewayRevenue {
   gateway: string;
   title: string;
   revenue: number;
+}
+
+export interface AdminGatewaysOn {
+  on: number;
+  all: number;
 }
 
 export interface AdminGroup {
@@ -341,10 +361,37 @@ export interface AdminMember {
   disabled: boolean;
 }
 
+export interface AdminMenu {
+  pending_payments: number | null;
+  gateways: AdminGatewaysOn | null;
+  active_subs: number | null;
+  broadcast_running: boolean | null;
+  miniapp: boolean | null;
+  maintenance: boolean | null;
+}
+
 export interface AdminNotify {
   bound: boolean;
   group: AdminGroup | null;
   topics: AdminTopic[];
+}
+
+export interface AdminOverview {
+  period: string;
+  from: string;
+  to: string;
+  prev_from: string;
+  prev_to: string;
+  days: number[];
+  prev_days: number[];
+  gateways: AdminGatewayRevenue[];
+  now: AdminFigures;
+  prev: AdminFigures;
+  revenue_pct: number | null;
+  active_subs_pct: number | null;
+  new_users_pct: number | null;
+  avg_check_pct: number | null;
+  trial_delta: number | null;
 }
 
 export interface AdminOwnLimits {
@@ -452,6 +499,13 @@ export interface AdminScreenPhotoFile {
   data_base64: string;
 }
 
+export interface AdminSearch {
+  users?: AdminUserRow[];
+  payments?: AdminPayment[];
+  promos?: AdminPromo[];
+  campaigns?: AdminCampaign[];
+}
+
 export interface AdminSegmentCount {
   count: number;
 }
@@ -507,6 +561,17 @@ export interface AdminSettingValue {
 
 export interface AdminSettingsSetMany {
   items: AdminSettingValue[];
+}
+
+export interface AdminSignal {
+  kind: string;
+  screen: string;
+  target: string;
+  title: string;
+  count: number;
+  amount: number;
+  since: string | null;
+  users: number[];
 }
 
 export interface AdminSquad {

@@ -63,6 +63,9 @@ var permTable = map[string]permCase{
 	"SupportUser": {need(core.PermSupport), "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.SupportUser(ctx, a, supportChat, supportMsg))
 	}},
+	"AdminSearch": {anyAdmin, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.AdminSearch(ctx, a, "ivan"))
+	}},
 	"FindUsers": {need(core.PermUsers), "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.FindUsers(ctx, a, "ivan", "", 0))
 	}},
@@ -135,6 +138,9 @@ var permTable = map[string]permCase{
 	"Stats": {need(core.PermStats), "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.Stats(ctx, a, janDay(1), janDay(2)))
 	}},
+	"Overview": {need(core.PermStats), "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.Overview(ctx, a, core.PeriodMonth))
+	}},
 	"Payments": {need(core.PermStats), "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.Payments(ctx, a, core.PaymentFilter{}, 0))
 	}},
@@ -148,6 +154,12 @@ var permTable = map[string]permCase{
 	// Сессии админки: свои видит и закрывает любой админ, чужую закрывает только владелец.
 	"PendingConfirms": {anyAdmin, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.PendingConfirms(ctx, a))
+	}},
+	"MenuState": {anyAdmin, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.MenuState(ctx, a))
+	}},
+	"Attention": {anyAdmin, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.Attention(ctx, a))
 	}},
 	"Sessions": {anyAdmin, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.Sessions(ctx, a))

@@ -100,6 +100,7 @@ type AuditFilter struct {
 
 // PaymentFilter это фильтр списка платежей. Нулевые поля не фильтруют.
 type PaymentFilter struct {
+	ID      int64 // только платёж с этим номером
 	Status  PayStatus
 	Gateway string
 	From    time.Time // создан не раньше
@@ -203,7 +204,9 @@ type StatsData struct {
 	Refunded   map[int64]map[string]int64 // день, касса: сумма возвратов в день возврата
 	NewUsers   int
 	Trials     int // абонентов, взявших пробный период
+	TrialsPaid int // из взявших пробный период оплатили после его начала и раньше To
 	FirstPaid  int // оплативших впервые
+	PaidCount  int // оплаченных платежей (и позже возвращённых) по времени оплаты
 	ActiveSubs int // подписок, живых на момент At
 	StuckTasks int
 	StuckUsers []int64 // абоненты зависших задач, не больше 20

@@ -9,6 +9,13 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
+func (s faultStore) ActiveSubs(a0 context.Context, a1 time.Time) (_ int, err error) {
+	if err = s.f.hit("Store.ActiveSubs"); err == nil {
+		return s.Inspect.ActiveSubs(a0, a1)
+	}
+	return
+}
+
 func (s faultStore) AdminByTg(a0 context.Context, a1 int64) (_ core.Admin, err error) {
 	if err = s.f.hit("Store.AdminByTg"); err == nil {
 		return s.Inspect.AdminByTg(a0, a1)
@@ -51,6 +58,13 @@ func (s faultStore) BroadcastByID(a0 context.Context, a1 int64) (_ core.Broadcas
 	return
 }
 
+func (s faultStore) BroadcastRunning(a0 context.Context) (_ bool, err error) {
+	if err = s.f.hit("Store.BroadcastRunning"); err == nil {
+		return s.Inspect.BroadcastRunning(a0)
+	}
+	return
+}
+
 func (s faultStore) Broadcasts(a0 context.Context, a1 int64, a2 int) (_ []core.Broadcast, err error) {
 	if err = s.f.hit("Store.Broadcasts"); err == nil {
 		return s.Inspect.Broadcasts(a0, a1, a2)
@@ -75,6 +89,13 @@ func (s faultStore) CampaignCounts(a0 context.Context, a1 core.CampaignQuery) (_
 func (s faultStore) Campaigns(a0 context.Context) (_ []core.Campaign, err error) {
 	if err = s.f.hit("Store.Campaigns"); err == nil {
 		return s.Inspect.Campaigns(a0)
+	}
+	return
+}
+
+func (s faultStore) ChatBound(a0 context.Context) (_ bool, err error) {
+	if err = s.f.hit("Store.ChatBound"); err == nil {
+		return s.Inspect.ChatBound(a0)
 	}
 	return
 }
@@ -163,6 +184,13 @@ func (s faultStore) PendingPayments(a0 context.Context, a1 time.Time) (_ []core.
 	return
 }
 
+func (s faultStore) PendingPays(a0 context.Context, a1 time.Time) (_ core.PendingPays, err error) {
+	if err = s.f.hit("Store.PendingPays"); err == nil {
+		return s.Inspect.PendingPays(a0, a1)
+	}
+	return
+}
+
 func (s faultStore) PromoByID(a0 context.Context, a1 int64) (_ core.Promo, err error) {
 	if err = s.f.hit("Store.PromoByID"); err == nil {
 		return s.Inspect.PromoByID(a0, a1)
@@ -198,6 +226,20 @@ func (s faultStore) ScreenPhotos(a0 context.Context) (_ []core.ScreenPhoto, err 
 	return
 }
 
+func (s faultStore) SearchPromos(a0 context.Context, a1 string, a2 int) (_ []core.Promo, err error) {
+	if err = s.f.hit("Store.SearchPromos"); err == nil {
+		return s.Inspect.SearchPromos(a0, a1, a2)
+	}
+	return
+}
+
+func (s faultStore) SearchUsers(a0 context.Context, a1 core.UserSearch, a2 int) (_ []core.UserRow, err error) {
+	if err = s.f.hit("Store.SearchUsers"); err == nil {
+		return s.Inspect.SearchUsers(a0, a1, a2)
+	}
+	return
+}
+
 func (s faultStore) SegmentCount(a0 context.Context, a1 string, a2 time.Time) (_ int, err error) {
 	if err = s.f.hit("Store.SegmentCount"); err == nil {
 		return s.Inspect.SegmentCount(a0, a1, a2)
@@ -222,6 +264,13 @@ func (s faultStore) Sessions(a0 context.Context, a1 time.Time) (_ []core.Session
 func (s faultStore) StatsData(a0 context.Context, a1 core.StatsQuery) (_ core.StatsData, err error) {
 	if err = s.f.hit("Store.StatsData"); err == nil {
 		return s.Inspect.StatsData(a0, a1)
+	}
+	return
+}
+
+func (s faultStore) Stuck(a0 context.Context, a1 time.Time) (_ core.Stuck, err error) {
+	if err = s.f.hit("Store.Stuck"); err == nil {
+		return s.Inspect.Stuck(a0, a1)
 	}
 	return
 }
@@ -299,6 +348,13 @@ func (s faultStore) UserPayments(a0 context.Context, a1 int64, a2 int) (_ []core
 func (s faultStore) UserSession(a0 context.Context, a1 []byte) (_ core.UserSession, err error) {
 	if err = s.f.hit("Store.UserSession"); err == nil {
 		return s.Inspect.UserSession(a0, a1)
+	}
+	return
+}
+
+func (s faultStore) WaitingRequests(a0 context.Context, a1 time.Time) (_ []core.Confirm, err error) {
+	if err = s.f.hit("Store.WaitingRequests"); err == nil {
+		return s.Inspect.WaitingRequests(a0, a1)
 	}
 	return
 }

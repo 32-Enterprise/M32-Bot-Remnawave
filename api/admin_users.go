@@ -156,11 +156,15 @@ func (a *adminAPI) usersList(_ http.ResponseWriter, r *http.Request, ad adminCtx
 	}
 	out := AdminUserList{Items: make([]AdminUserRow, 0, len(page.Items)), Next: page.Next}
 	for _, row := range page.Items {
-		u := row.User
-		out.Items = append(out.Items, AdminUserRow{ID: u.ID, TgID: u.TgID, Username: u.Username, Email: u.Email, Status: row.Status,
-			Banned: !u.BannedAt.IsZero(), Balance: u.Balance, ExpiresAt: optTime(row.ExpiresAt), CreatedAt: u.CreatedAt})
+		out.Items = append(out.Items, userRowDTO(row))
 	}
 	return out, nil
+}
+
+func userRowDTO(row core.UserRow) AdminUserRow {
+	u := row.User
+	return AdminUserRow{ID: u.ID, TgID: u.TgID, Username: u.Username, Email: u.Email, Status: row.Status,
+		Banned: !u.BannedAt.IsZero(), Balance: u.Balance, ExpiresAt: optTime(row.ExpiresAt), CreatedAt: u.CreatedAt}
 }
 
 func (a *adminAPI) userCard(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {

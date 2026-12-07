@@ -34,6 +34,9 @@ func (s *CoreStore) Payments(ctx context.Context, f core.PaymentFilter, limit in
 	if f.After > 0 {
 		add("p.id < ?", f.After)
 	}
+	if f.ID > 0 {
+		add("p.id = ?", f.ID)
+	}
 	if f.Status != "" {
 		add("p.status = ?", string(f.Status))
 	}

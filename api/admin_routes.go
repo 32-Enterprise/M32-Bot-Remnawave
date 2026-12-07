@@ -27,6 +27,9 @@ func (a *adminAPI) routes() []adminRoute {
 		{"GET /api/admin/me", "", a.me},
 		{"POST /api/admin/logout", "", a.logout},
 		{"GET /api/admin/confirms", "", a.confirmsList},
+		{"GET /api/admin/menu", "", a.menuGet},
+		{"GET /api/admin/attention", "", a.attentionGet},
+		{"GET /api/admin/search", "", a.searchGet},
 
 		{"GET /api/admin/users", core.PermUsers, a.usersList},
 		{"GET /api/admin/users/{id}", core.PermUsers, a.userCard},
@@ -40,6 +43,7 @@ func (a *adminAPI) routes() []adminRoute {
 		{"POST /api/admin/users/{id}/link/revoke", core.PermGrant, a.userLinkRevoke},
 
 		{"GET /api/admin/stats", core.PermStats, a.statsGet},
+		{"GET /api/admin/overview", core.PermStats, a.overviewGet},
 
 		{"GET /api/admin/tariffs", core.PermTariffs, a.tariffsList},
 		{"POST /api/admin/tariffs", core.PermTariffs, a.tariffSave},

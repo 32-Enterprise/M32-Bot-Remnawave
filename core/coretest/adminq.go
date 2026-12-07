@@ -2,7 +2,6 @@ package coretest
 
 import (
 	"context"
-	"encoding/json"
 	"sort"
 	"strings"
 	"time"
@@ -104,7 +103,7 @@ func (s *Store) Payments(_ context.Context, f core.PaymentFilter, limit int) ([]
 	var out []core.PaymentRow
 	for _, p := range all {
 		switch {
-		case len(out) >= limit, f.After > 0 && p.ID >= f.After, f.Status != "" && p.Status != f.Status,
+		case len(out) >= limit, f.After > 0 && p.ID >= f.After, f.ID > 0 && p.ID != f.ID, f.Status != "" && p.Status != f.Status,
 			f.Gateway != "" && p.Gateway != f.Gateway, !f.From.IsZero() && p.CreatedAt.Before(f.From),
 			!f.To.IsZero() && !p.CreatedAt.Before(f.To):
 			continue
@@ -176,6 +175,7 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 		}
 		if in(p.PaidAt) {
 			add(d.Paid, p.PaidAt, p.Gateway, p.Amount)
+			d.PaidCount++
 		}
 		if first, ok := firstPaid[p.UserID]; !ok || p.PaidAt.Before(first) {
 			firstPaid[p.UserID] = p.PaidAt
@@ -194,31 +194,31 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 			d.NewUsers++
 		}
 	}
-	users := map[int64]bool{}
 	for _, sub := range s.st.subs {
 		if u := s.st.users[sub.UserID]; u.TrialUsed && in(sub.CreatedAt) {
 			d.Trials++
+			if s.paidBetween(u.ID, sub.CreatedAt, q.To) {
+				d.TrialsPaid++
+			}
 		}
 		if sub.Status == core.SubActive && !sub.CreatedAt.After(q.At) && sub.ExpiresAt.After(q.At) {
 			d.ActiveSubs++
 		}
 	}
-	for _, r := range s.st.tasks {
-		if r.done || r.Kind == core.KindNotifyAdmin || r.Kind == core.KindNotifyOwner || !r.CreatedAt.Before(q.StuckBefore) {
-			continue
-		}
-		d.StuckTasks++
-		if uid := s.taskUser(r.Task); uid != 0 && !users[uid] {
-			users[uid] = true
-			d.StuckUsers = append(d.StuckUsers, uid)
-		}
-	}
-	// Как в SQLite: двадцать абонентов с меньшими номерами.
-	sort.Slice(d.StuckUsers, func(i, j int) bool { return d.StuckUsers[i] < d.StuckUsers[j] })
-	if len(d.StuckUsers) > 20 {
-		d.StuckUsers = d.StuckUsers[:20]
-	}
+	st := s.stuck(q.StuckBefore)
+	d.StuckTasks, d.StuckUsers = st.Tasks, st.Users
 	return d, nil
+}
+
+// paidBetween говорит, есть ли у абонента оплата (и позже возвращённая) в [from, to). Время секундами, как в SQLite.
+func (s *Store) paidBetween(userID int64, from, to time.Time) bool {
+	for _, p := range s.st.pays {
+		if p.UserID == userID && (p.Status == core.PayPaid || p.Status == core.PayRefunded) &&
+			p.PaidAt.Unix() >= from.Unix() && p.PaidAt.Unix() < to.Unix() {
+			return true
+		}
+	}
+	return false
 }
 
 // cmpTime отдаёт время возврата, а если его нет (старая запись), время оплаты.
@@ -227,28 +227,6 @@ func cmpTime(refunded, paid time.Time) time.Time {
 		return paid
 	}
 	return refunded
-}
-
-// taskUser находит абонента задачи очереди, как SQLite: у синхронизации и действия с панелью по подписке,
-// у уведомления, письма, подтверждения и отмены автоплатежа звёздами по полю user_id (у подтверждения его нет).
-func (s *Store) taskUser(t core.Task) int64 {
-	switch t.Kind {
-	case core.KindPanelSync, core.KindPanelOp:
-		var p struct {
-			SubID int64 `json:"sub_id"`
-		}
-		if json.Unmarshal(t.Payload, &p) == nil {
-			return s.st.subs[p.SubID].UserID
-		}
-	case core.KindNotifyUser, core.KindNotifyConfirm, core.KindMail, core.KindStarsCancel:
-		var p struct {
-			UserID int64 `json:"user_id"`
-		}
-		if json.Unmarshal(t.Payload, &p) == nil {
-			return p.UserID
-		}
-	}
-	return 0
 }
 
 func (t *tx) PromoByID(id int64) (core.Promo, error) {
