@@ -41,16 +41,16 @@ export function shift(day: string, n: number): string {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
 }
 
-/** «8 ноя» для подписей графика. */
-export function shortDay(day: string): string {
-  const [, m, d] = parts(day)
-  return `${d} ${MONTHS[m - 1]}`
+/** «8 ноя» для подписей графика, с годом «8 ноя 2026». */
+export function shortDay(day: string, year = false): string {
+  const [y, m, d] = parts(day)
+  return `${d} ${MONTHS[m - 1]}${year ? ` ${y}` : ''}`
 }
 
-/** «9 октября» для текста. */
-export function longDay(day: string): string {
-  const [, m, d] = parts(day)
-  return `${d} ${MONTHS_LONG[m - 1]}`
+/** «9 октября» для текста, с годом «9 октября 2026». */
+export function longDay(day: string, year = false): string {
+  const [y, m, d] = parts(day)
+  return `${d} ${MONTHS_LONG[m - 1]}${year ? ` ${y}` : ''}`
 }
 
 /** «Сб, 28 ноября» для подсказки над графиком. */
@@ -125,7 +125,9 @@ function shares(o: AdminOverview): GatewayShare[] {
 
 export function overviewView(o: AdminOverview) {
   const p = PERIODS.find((x) => x.id === o.period) ?? PERIODS[2]!
-  const range = o.period === 'today' ? 'вчера' : `с ${longDay(o.prev_from)} по ${longDay(o.prev_to)}`
+  // Период через Новый год подписан с годами, иначе «9 декабря» прошлого и этого года не различить.
+  const years = parts(o.prev_from)[0] !== parts(o.to)[0]
+  const range = o.period === 'today' ? 'вчера' : `с ${longDay(o.prev_from, years)} по ${longDay(o.prev_to, years)}`
   return {
     period: p,
     revenue: rubles(o.now.revenue),
@@ -133,7 +135,7 @@ export function overviewView(o: AdminOverview) {
     was: rubles(o.prev.revenue),
     range,
     payments: `${num(o.now.payments)} ${plural(o.now.payments, ['оплата', 'оплаты', 'оплат'])} против ${num(o.prev.payments)}`,
-    legend: o.period === 'today' ? shortDay(o.to) : `${shortDay(o.from)} - ${shortDay(o.to)}`,
+    legend: o.period === 'today' ? shortDay(o.to) : `${shortDay(o.from, years)} - ${shortDay(o.to, years)}`,
     chart: { cur: o.days, prev: o.prev_days, x: xTicks(o.from, o.days.length), quiet: Math.max(0, ...o.days, ...o.prev_days) === 0 },
     tip: (i: number) => ({ day: weekDay(shift(o.from, i)), value: rubles(o.days[i] ?? 0), was: rubles(o.prev_days[i] ?? 0) }),
     kpis: kpis(o),

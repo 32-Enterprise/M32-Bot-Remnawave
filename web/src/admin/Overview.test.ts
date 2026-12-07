@@ -47,11 +47,11 @@ describe('экран «Сводка»', () => {
     const root = await showScreen(Overview)
     expect(text(root.querySelector('.big'))).toBe('250,50₽')
     expect(text(root.querySelector('.rev-n .delta.up'))).toBe('+151%')
-    expect(text(root.querySelector('.rev-p'))).toBe('было 100 ₽ с 19 декабря по 25 декабря, 2 оплаты против 1')
+    expect(text(root.querySelector('.rev-p'))).toBe('было 100 ₽ с 19 декабря 2025 по 25 декабря 2025, 2 оплаты против 1')
     expect(root.querySelector('.chart path.cur')).not.toBeNull()
     expect(root.querySelector('.chart path.prev')).not.toBeNull()
     expect([...root.querySelectorAll('.chart .x span')].at(-1)?.textContent).toBe('сегодня')
-    expect([...root.querySelectorAll('.legend span')].map((x) => x.textContent)).toEqual(['26 дек - 1 янв', 'прошлые 30 дней'])
+    expect([...root.querySelectorAll('.legend span')].map((x) => x.textContent)).toEqual(['26 дек 2025 - 1 янв 2026', 'прошлые 30 дней'])
   })
 
   it('без оплат в обоих периодах вместо графика пояснение', async () => {

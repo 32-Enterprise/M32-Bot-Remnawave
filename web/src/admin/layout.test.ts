@@ -26,6 +26,7 @@ const shellNames = [
   './ui/MobileTop.svelte',
   './ui/MeMenu.svelte',
   './Search.svelte',
+  './SearchList.svelte',
   './Overview.svelte',
   './Attention.svelte',
   './AreaChart.svelte',
@@ -40,6 +41,10 @@ const ownColors = screens.filter((s) => s.name !== './RichPreview.svelte')
 
 describe('цвета только из палитры', () => {
   const defined = new Set([...[theme, tokens].join('\n').matchAll(/--([a-z0-9-]+):/g)].map((m) => m[1]))
+
+  it('без атрибута style в разметке: CSP админки его не пускает, стиль классом или style:свойство', () => {
+    for (const { name, src } of screens) expect(src, name).not.toMatch(/\sstyle="/)
+  })
 
   it('свои переменные админки только в tokens.css', () => {
     expect(css).not.toMatch(/--[a-z0-9-]+\s*:/)

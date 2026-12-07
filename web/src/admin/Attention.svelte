@@ -79,9 +79,6 @@
     padding: 12px 18px 14px;
     border-top: 1px solid var(--rule-2);
   }
-  .attn-h + .att {
-    border-top: 0;
-  }
   .ic {
     display: grid;
     place-items: center;
@@ -138,6 +135,9 @@
       grid-template-columns: 32px minmax(0, 1fr) auto;
       align-items: center;
       padding: 12px 16px;
+    }
+    .att.first {
+      align-items: start;
     }
     .ic {
       width: 32px;

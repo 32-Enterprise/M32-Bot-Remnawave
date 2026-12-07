@@ -29,6 +29,8 @@ describe('формат сводки', () => {
     expect(shift('2026-01-01', -1)).toBe('2025-12-31')
     expect(shortDay('2026-11-08')).toBe('8 ноя')
     expect(longDay('2026-10-09')).toBe('9 октября')
+    expect(longDay('2026-10-09', true)).toBe('9 октября 2026')
+    expect(shortDay('2026-11-08', true)).toBe('8 ноя 2026')
     expect(weekDay('2026-11-28')).toBe('Сб, 28 ноября')
   })
 
@@ -52,9 +54,9 @@ describe('сводка на эталоне API', () => {
     expect(v.revenue).toBe('250,50')
     expect(v.delta).toEqual({ dir: 'up', text: '+151%' })
     expect(v.was).toBe('100')
-    expect(v.range).toBe('с 19 декабря по 25 декабря')
+    expect(v.range).toBe('с 19 декабря 2025 по 25 декабря 2025')
     expect(v.payments).toBe('2 оплаты против 1')
-    expect(v.legend).toBe('26 дек - 1 янв')
+    expect(v.legend).toBe('26 дек 2025 - 1 янв 2026')
     expect(v.chart.cur).toHaveLength(7)
     expect(v.chart.quiet).toBe(false)
     expect(v.tip(6)).toEqual({ day: 'Чт, 1 января', value: '250,50', was: '0' })
@@ -89,6 +91,13 @@ describe('сводка на эталоне API', () => {
     expect(v.delta).toBeNull()
     expect(v.chart.quiet).toBe(true)
     expect(v.chart.x).toEqual([])
+  })
+
+  it('прошлый период через Новый год подписан с годами', () => {
+    const v = overviewView({ ...o, period: 'year', from: '2025-12-09', to: '2026-12-08', prev_from: '2024-12-09', prev_to: '2025-12-08' })
+    expect(v.range).toBe('с 9 декабря 2024 по 8 декабря 2025')
+    expect(v.legend).toBe('9 дек 2025 - 8 дек 2026')
+    expect(v.period.prev).toBe('прошлый год')
   })
 
   it('кассы от большей к меньшей, доля целыми процентами', () => {

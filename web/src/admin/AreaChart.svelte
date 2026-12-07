@@ -49,8 +49,8 @@
     <svg viewBox={`0 0 ${full} ${height}`} width={full} {height} aria-hidden="true">
       <defs>
         <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" style="stop-color: var(--link); stop-opacity: var(--area-a)" />
-          <stop offset="0.72" style="stop-color: var(--link); stop-opacity: 0" />
+          <stop class="s0" offset="0" />
+          <stop class="s1" offset="0.72" />
         </linearGradient>
       </defs>
       <g class="grid">
@@ -93,6 +93,15 @@
   svg {
     display: block;
     overflow: visible;
+  }
+  /* Цвет заливки классами, не атрибутом style: CSP админки не пускает стили в разметке. */
+  .s0 {
+    stop-color: var(--link);
+    stop-opacity: var(--area-a);
+  }
+  .s1 {
+    stop-color: var(--link);
+    stop-opacity: 0;
   }
   .grid line {
     stroke: var(--rule-2);

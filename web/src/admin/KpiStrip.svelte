@@ -18,7 +18,7 @@
           {#if k.delta.dir !== 'flat'}<Icon name={k.delta.dir === 'up' ? 'up' : 'dn'} size={10} />{/if}{k.delta.text}
         </span>
       {/if}
-      <span class="was">{k.was}</span>
+      <span class="was" class:solo={!k.delta}>{k.was}</span>
     </div>
   {/each}
 </section>
@@ -63,6 +63,9 @@
     font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .was.solo {
+    grid-column: 1 / -1;
   }
   .phone-h {
     display: none;
@@ -112,6 +115,9 @@
     }
     .dl {
       justify-self: end;
+    }
+    .was.solo {
+      grid-column: 1;
     }
   }
 </style>
