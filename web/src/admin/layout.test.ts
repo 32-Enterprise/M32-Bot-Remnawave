@@ -18,7 +18,7 @@ const styleOf = (src: string) => [...src.matchAll(/<style>([\s\S]*?)<\/style>/g)
 const rules = (c: string) => [...c.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: (m[1] ?? '').trim(), body: m[2] ?? '' }))
 
 // Каркас и всё, что рисует «Пульт» с нуля: к ним правила вида строже, чем к старым экранам.
-const shellNames = ['./App.svelte', './ui/Sidebar.svelte', './ui/NavList.svelte', './ui/Dock.svelte', './ui/MobileTop.svelte', './ui/MeMenu.svelte']
+const shellNames = ['./App.svelte', './ui/Sidebar.svelte', './ui/NavList.svelte', './ui/Dock.svelte', './ui/MobileTop.svelte', './ui/MeMenu.svelte', './Search.svelte']
 const shell = [{ name: 'css', src: [tokens, css].join('\n') }, ...shellNames.map((name) => ({ name, src: styleOf(files[name] ?? '') }))]
 
 // Превью Telegram рисует чужой интерфейс цветами Telegram, а не админки: свои цвета там законны.

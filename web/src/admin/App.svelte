@@ -5,6 +5,7 @@
   import { menuLive, refreshMenu, resetMenu } from './menuState.svelte'
   import Login from './Login.svelte'
   import { screens } from './screens'
+  import Search from './Search.svelte'
   import ConfirmBar from './ui/ConfirmBar.svelte'
   import Dock from './ui/Dock.svelte'
   import MobileTop from './ui/MobileTop.svelte'
@@ -104,5 +105,6 @@
       </main>
     </div>
     <Dock {me} {sections} {current} live={menuLive.data} />
+    <Search />
   </div>
 {/if}
