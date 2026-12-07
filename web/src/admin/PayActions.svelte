@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, errText } from './api'
   import { refundQuestion, type PayRow } from './paymentsView'
+  import Icon from './ui/Icon.svelte'
 
   // Кнопки платежа: «Подтвердить» ручной оплаты и «Вернуть» с вопросом перед возвратом. Есть ли кнопка, решает
   // сервер флагами can_confirm и can_refund. Итог уходит наверх: экран показывает его и перечитывает список.
@@ -26,14 +27,14 @@
   <div class="ask" role="alertdialog" aria-label="Возврат платежа">
     <p>{refundQuestion(p)}</p>
     <div class="row">
-      <button class="danger" disabled={busy} onclick={() => act('refund')}>Да, вернуть</button>
-      <button disabled={busy} onclick={() => (asking = false)}>Отмена</button>
+      <button type="button" class="danger" disabled={busy} onclick={() => act('refund')}>Да, вернуть</button>
+      <button type="button" disabled={busy} onclick={() => (asking = false)}>Отмена</button>
     </div>
   </div>
 {:else}
   <div class="row acts">
-    {#if p.canConfirm}<button class="primary" disabled={busy} onclick={() => act('confirm')}>Подтвердить</button>{/if}
-    {#if p.canRefund}<button class="quiet" disabled={busy} onclick={() => (asking = true)}>Вернуть</button>{/if}
+    {#if p.canConfirm}<button type="button" class="sm" disabled={busy} onclick={() => act('confirm')}><Icon name="check" size={14} />Подтвердить</button>{/if}
+    {#if p.canRefund}<button type="button" class="quiet sm" disabled={busy} onclick={() => (asking = true)}>Вернуть</button>{/if}
   </div>
 {/if}
 
@@ -43,9 +44,10 @@
     gap: 8px;
     max-width: 360px;
     padding: 10px 12px;
-    border: 1px solid var(--danger);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
+    border: 1px solid color-mix(in oklab, var(--danger) 45%, var(--rule-2));
+    border-radius: var(--r-s);
+    background: var(--sheet);
+    white-space: normal;
   }
   .ask p {
     margin: 0;
@@ -54,5 +56,11 @@
   .acts {
     justify-content: flex-end;
     flex-wrap: nowrap;
+    gap: 4px;
+    margin: 0;
+  }
+  .sm {
+    min-height: 26px;
+    padding: 0 9px;
   }
 </style>

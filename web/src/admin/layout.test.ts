@@ -40,6 +40,11 @@ const shellNames = [
   './UserSections.svelte',
   './ui/Toolbar.svelte',
   './ui/MoreMenu.svelte',
+  './Payments.svelte',
+  './PayTable.svelte',
+  './PayCounts.svelte',
+  './PayActions.svelte',
+  './Gateways.svelte',
 ]
 const shell = [{ name: 'css', src: [tokens, css].join('\n') }, ...shellNames.map((name) => ({ name, src: styleOf(files[name] ?? '') }))]
 

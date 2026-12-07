@@ -97,26 +97,30 @@ describe('ожидание «Да» общей плашкой, без своих
 })
 
 describe('Кассы', () => {
-  it('сводная таблица с выключателем, срок применения по признаку restart', async () => {
+  it('касса строкой с метками и выключателем, срок применения по признаку restart', async () => {
     const list = golden<AdminGatewayList>('admin_gateways')
     const calls = fakeServer({ 'GET /gateways': list, 'POST /settings/set': { pending: false, confirm_id: 0, expires_at: null } })
     const root = await showScreen(Gateways)
-    expect(root.querySelector('td')?.textContent).toBe('Перевод по реквизитам')
-    for (const td of root.querySelectorAll('td')) expect(td.hasAttribute('data-label')).toBe(true)
+    expect(root.querySelector('.gw b')?.textContent).toBe('Перевод по реквизитам')
     // Состояние и ключи метками: включённая касса с ключами зелёная
-    const first = root.querySelectorAll('tbody tr')[0]!.querySelectorAll('.pill')
-    expect([...first].map((p) => p.className)).toEqual(['pill ok', 'pill ok'])
-    const sw = root.querySelector<HTMLInputElement>('td input[role=switch]')!
+    const first = root.querySelectorAll('.gw')[0]!.querySelectorAll('.pill')
+    expect([...first].map((p) => p.className.replace(/\s*svelte-\S+/g, ''))).toEqual(['pill ok'])
+    // Настройки кассы закрыты, пока их не раскрыли.
+    expect(root.querySelector('#set-manual\\.max')).toBeNull()
+    const sw = root.querySelector<HTMLInputElement>('.gw input[role=switch]')!
     sw.click()
     await settle()
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ key: 'manual.enabled', value: 'false' })
     expect(status(root)).toBe(appliesNote(false))
   })
 
-  it('предел кассы вводится в рублях и ждёт «Да» на общей плашке', async () => {
+  it('адрес кассы раскрывает её настройки, предел в рублях ждёт «Да» на общей плашке', async () => {
     const list = golden<AdminGatewayList>('admin_gateways')
     const calls = fakeServer({ 'GET /gateways': list, 'POST /settings/set': pending, 'GET /confirms': { items: [] } })
-    const root = await showScreen(Gateways)
+    const root = await showScreen(Gateways, { arg: 'manual' })
+    await settle()
+    expect(root.querySelector('#gw-manual button[aria-expanded]')?.getAttribute('aria-expanded')).toBe('true')
+    expect(root.querySelector('#set-stars\\.max')).toBeNull()
     const max = root.querySelector<HTMLInputElement>('#set-manual\\.max')!
     expect(max).not.toBeNull()
     type(max, '500')
@@ -124,8 +128,19 @@ describe('Кассы', () => {
     await settle()
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ key: 'manual.max', value: '50000' })
     expect(confirmState.wait).toEqual([{ id: 41, expiresAt: '2026-01-01T12:02:00Z' }])
-    expect(root.textContent).not.toContain('manual.enabled</strong>')
     expect([...root.querySelectorAll('.gw select')]).toHaveLength(0)
+  })
+
+  it('«Настроить» раскрывает и сворачивает настройки кассы', async () => {
+    fakeServer({ 'GET /gateways': golden<AdminGatewayList>('admin_gateways') })
+    const root = await showScreen(Gateways)
+    const open = root.querySelector<HTMLButtonElement>('#gw-stars button[aria-expanded]')!
+    open.click()
+    await settle()
+    expect(root.querySelector('#set-stars\\.rate')).not.toBeNull()
+    open.click()
+    await settle()
+    expect(root.querySelector('#set-stars\\.rate')).toBeNull()
   })
 })
 

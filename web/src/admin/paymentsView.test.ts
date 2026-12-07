@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushSync } from 'svelte'
-import type { AdminPaymentList } from '../lib/types.gen'
+import type { AdminOverview, AdminPaymentList } from '../lib/types.gen'
 import { golden } from '../lib/testing/golden'
 import { render } from '../lib/testing/mountTexts'
 import Payments from './Payments.svelte'
-import { gatewayOptions, payView } from './paymentsView'
+import { byDay, dayTitle, gatewayOptions, hhmm, payView, periodFrom } from './paymentsView'
 
 const list = golden<AdminPaymentList>('admin_payments_list')
 
@@ -49,7 +49,7 @@ describe('экран «Платежи»', () => {
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
         calls.push(`${init?.method} ${url.replace('/api/admin', '')}`)
-        const out = url.includes('/refund') ? {} : { ...list, items: [paid] }
+        const out = url.includes('/refund') ? {} : url.includes('/overview') ? golden<AdminOverview>('admin_overview') : { ...list, items: [paid] }
         return new Response(JSON.stringify(out), { status: 200 })
       }),
     )
@@ -75,5 +75,36 @@ describe('экран «Платежи»', () => {
     flushSync()
     expect(calls).toContain('POST /payments/77/refund')
     expect(r.root.textContent).toContain('Платёж возвращён')
+  })
+})
+
+describe('список по дням', () => {
+  const now = new Date(2026, 11, 7, 20, 0)
+  const at = (d: number, h: number) => new Date(2026, 11, d, h, 5).toISOString()
+  const p = (id: number, created: string, status = 'paid', amount = 24900) => ({ ...list.items[0]!, id, created_at: created, status, amount })
+
+  it('начало периода в поясе браузера: сегодня и дни назад', () => {
+    expect(periodFrom('today', now)).toBe(new Date(2026, 11, 7).toISOString())
+    expect(periodFrom('7d', now)).toBe(new Date(2026, 11, 1).toISOString())
+    expect(periodFrom('30d', now)).toBe(new Date(2026, 10, 8).toISOString())
+  })
+
+  it('подпись дня: сегодня, вчера, дальше числом, прошлый год с годом', () => {
+    expect(dayTitle('2026-12-07', now).title).toBe('Сегодня, 7 декабря')
+    expect(dayTitle('2026-12-06', now).title).toBe('Вчера, 6 декабря')
+    expect(dayTitle('2026-12-01', now)).toEqual({ title: '1 декабря', hint: 'вторник' })
+    expect(dayTitle('2025-12-31', now).title).toBe('31 декабря 2025')
+    expect(hhmm(at(7, 9))).toBe('09:05')
+  })
+
+  it('группы по дням, итог только оплаченных и только у целого дня', () => {
+    const items = [p(5, at(7, 19)), p(4, at(7, 18), 'expired'), p(3, at(6, 23), 'paid', 50000), p(2, at(6, 10))]
+    const full = byDay(items, now, false)
+    expect(full.map((g) => [g.title, g.rows.length, g.total])).toEqual([
+      ['Сегодня, 7 декабря', 2, { count: 1, sum: 24900 }],
+      ['Вчера, 6 декабря', 2, { count: 2, sum: 74900 }],
+    ])
+    // Есть ещё страница: последний день мог загрузиться не весь, его итог не показывается.
+    expect(byDay(items, now, true).map((g) => g.total)).toEqual([{ count: 1, sum: 24900 }, null])
   })
 })
