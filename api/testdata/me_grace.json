@@ -23,6 +23,7 @@
     "tariff": "Месяц",
     "expires_at": "2026-04-09T12:00:00Z",
     "days_left": 2,
+    "ending": true,
     "grace_until": "2026-04-12T12:00:00Z",
     "auto_renew": false,
     "traffic_bytes": 2147483648,
@@ -68,7 +69,7 @@
       "accent_text": "#ffffff",
       "link": "#1f6f5c",
       "danger": "#b3382c",
-      "ok": "#2b7a4b",
+      "ok": "#2a792d",
       "warn": "#8f5c12"
     },
     "dark": {
@@ -82,11 +83,12 @@
       "accent_text": "#0b1f17",
       "link": "#5fd1a7",
       "danger": "#ff8a7a",
-      "ok": "#6fd391",
+      "ok": "#7ad373",
       "warn": "#e0a85a"
     }
   },
   "fullscreen": true,
+  "style": "card",
   "app_name": "Worker",
   "recurring": {
     "enabled": false,

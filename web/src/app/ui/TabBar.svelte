@@ -4,16 +4,18 @@
   import { haptic } from '../../lib/telegram'
   import { useApp } from '../context'
   import Icon from './Icon.svelte'
-  import { goTab, tabOf, visibleTabs } from './tabs'
+  import { goTab, tabOf, visibleTabs, type Tab } from './tabs'
 
   interface Props {
     features: string[]
+    /** Вкладки вида по порядку. */
+    tabs: Tab[]
   }
-  let { features }: Props = $props()
+  let { features, tabs }: Props = $props()
   const t = useT()
   const { router, tg } = useApp()
   const path = router.path
-  const active = $derived(tabOf($path))
+  const active = $derived(tabOf($path, tabs))
 
   function open(to: string) {
     haptic(tg, 'light')
@@ -22,7 +24,7 @@
 </script>
 
 <nav class="tabbar" aria-label={$t('app.tabs')}>
-  {#each visibleTabs(features) as tab (tab.to)}
+  {#each visibleTabs(features, tabs) as tab (tab.to)}
     <button class="tab" class:on={active === tab.to} type="button" aria-current={active === tab.to ? 'page' : undefined} onclick={() => open(tab.to)}>
       <Icon name={tab.icon} size={24} stroke={active === tab.to ? 2.1 : 1.8} />
       <span>{$t(tab.key)}</span>

@@ -57,3 +57,21 @@ func TestAdminPalette(t *testing.T) {
 		t.Fatal("превью записало настройку")
 	}
 }
+
+// У своего цвета поле экрана «Палитра» показывает цвет, как его задал владелец, даже если кнопки ради белого текста
+// чуть темнее.
+func TestAdminPaletteOwnAccent(t *testing.T) {
+	e := newAdminEnv(t)
+	for k, v := range map[string]string{"brand.palette": "custom", "brand.accent": "#3B82F6"} {
+		if err := e.cfg.Set(k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got AdminPalette
+	if err := json.Unmarshal(e.get(e.owner, "/api/admin/palette").Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Name != "custom" || got.Accent != "#3b82f6" || got.Current.Light.Accent == "#3b82f6" {
+		t.Errorf("свой цвет %q, кнопки %q", got.Accent, got.Current.Light.Accent)
+	}
+}

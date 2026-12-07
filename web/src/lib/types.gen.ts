@@ -808,6 +808,7 @@ export interface MeResponse {
   mail_off: boolean;
   palette: PaletteView;
   fullscreen: boolean;
+  style: string;
   app_name: string;
   legal?: LegalView | null;
   recurring: RecurringView;
@@ -928,6 +929,7 @@ export interface SubView {
   tariff: string;
   expires_at: string;
   days_left: number;
+  ending: boolean;
   grace_until: string | null;
   auto_renew: boolean;
   traffic_bytes: number;

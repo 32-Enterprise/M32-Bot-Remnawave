@@ -6,6 +6,7 @@
   "tariff": "",
   "expires_at": "2026-03-13T12:00:00Z",
   "days_left": 3,
+  "ending": true,
   "grace_until": null,
   "auto_renew": false,
   "traffic_bytes": 5368709120,

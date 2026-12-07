@@ -1,15 +1,16 @@
 <script lang="ts">
-  // Подарок: тариф, срок, оплата с баланса, одноразовая ссылка с QR и список своих подарков.
+  // Подарок: тариф, срок, оплата с баланса, одноразовая ссылка с QR и список своих подарков (model/gift.svelte.ts).
   import Async from '../lib/Async.svelte'
   import Qr from '../lib/Qr.svelte'
-  import { actionKey, withKey } from '../lib/actionKey'
-  import { ApiError } from '../lib/api'
   import { useT } from '../lib/context'
   import { openChat } from '../lib/telegram'
   import { date, money, traffic, devices } from '../lib/texts'
   import { createLoader } from '../lib/view'
-  import type { GiftBuyResponse, TariffView } from '../lib/types.gen'
   import { useApp } from './context'
+  import { cheapest, missing, periodOf } from './model/buy.svelte'
+  import { Copier } from './model/copy.svelte'
+  import { langOf } from './model/fail'
+  import { GiftFlow, shareLink } from './model/gift.svelte'
   import Screen from './Screen.svelte'
 
   interface Props {
@@ -25,74 +26,15 @@
   const gifts = createLoader(() => ep.gifts())
   const tariffId = $derived(Number(params.tariff ?? 0))
   const days = $derived(Number(params.days ?? 0))
-  const lang = $derived($me.status === 'ready' ? $me.data.lang : 'ru')
+  const lang = $derived(langOf($me))
   const balance = $derived($me.status === 'ready' ? $me.data.balance : 0)
-
-  const key = actionKey()
-  let busy = $state(false)
-  let failure = $state('')
-  let bought = $state<GiftBuyResponse | null>(null)
-  let copied = $state(false)
-
-  const cheapest = (tr: TariffView) => Math.min(...tr.periods.map((p) => p.price))
-
-  async function pay() {
-    busy = true
-    failure = ''
-    try {
-      bought = await withKey(key, (k) => ep.giftBuy(tariffId, days, k))
-      await me.refresh()
-      gifts.reload()
-    } catch (e) {
-      if (e instanceof ApiError && e.money) {
-        router.go(`/topup/${e.money.missing}`)
-      } else {
-        failure = e instanceof ApiError ? `${e.message} (${e.code})` : $t('app.offline')
-      }
-    } finally {
-      busy = false
-    }
-  }
-
-  let returned = $state('')
-
-  // Ссылка незабранного подарка показывается заново: код восстанавливает сервер.
-  async function again(id: number) {
-    failure = ''
-    try {
-      bought = await ep.giftShow(id)
-    } catch (e) {
-      failure = e instanceof ApiError ? `${e.message} (${e.code})` : $t('app.offline')
-    }
-  }
-
-  // Возврат незабранного подарка: деньги на баланс, ссылка перестаёт работать.
-  async function giveBack(id: number) {
-    failure = ''
-    returned = ''
-    try {
-      const r = await ep.giftCancel(id)
-      returned = money($t, r.refunded, lang)
-      await me.refresh()
-      gifts.reload()
-    } catch (e) {
-      failure = e instanceof ApiError ? `${e.message} (${e.code})` : $t('app.offline')
-    }
-  }
-
-  async function copy(text: string) {
-    try {
-      await win.navigator.clipboard.writeText(text)
-      copied = true
-      setTimeout(() => (copied = false), 2000)
-    } catch {
-      copied = false
-    }
-  }
+  const flow = new GiftFlow({ ...app, t }, gifts)
+  const clip = new Copier(win, null)
 </script>
 
 <Screen title={$t('app.gift_title')}>
-  {#if bought}
+  {#if flow.bought}
+    {@const bought = flow.bought}
     <div class="card stack">
       <h2>{$t('app.gift_ready')}</h2>
       {#if bought.replayed}
@@ -104,9 +46,9 @@
         {#if bought.link}
           <div class="qr"><Qr value={bought.link} label={$t('app.gift_qr')} /></div>
         {/if}
-        <button class="btn wide" type="button" onclick={() => copy(shown)}>{copied ? $t('app.connect_copied') : $t('app.connect_copy')}</button>
+        <button class="btn wide" type="button" onclick={() => clip.copy(shown)}>{clip.copied ? $t('app.connect_copied') : $t('app.connect_copy')}</button>
         {#if bought.link}
-          <button class="btn wide soft" type="button" onclick={() => openChat(tg, win, 'https://t.me/share/url?url=' + encodeURIComponent(bought?.link ?? ''))}>{$t('app.ref_share')}</button>
+          <button class="btn wide soft" type="button" onclick={() => openChat(tg, win, shareLink(bought.link))}>{$t('app.ref_share')}</button>
         {/if}
       {/if}
     </div>
@@ -137,15 +79,15 @@
                     <span class="hint">{$t('app.gift_status_' + x.status)}{x.status === 'open' ? ', ' + $t('app.gift_until', { date: date(x.expires_at, lang) }) : ''}</span>
                     {#if x.status === 'open'}
                       <span class="acts">
-                        <button class="btn soft" type="button" onclick={() => again(x.id)}>{$t('app.gift_show')}</button>
-                        <button class="btn soft" type="button" onclick={() => giveBack(x.id)}>{$t('app.gift_return')}</button>
+                        <button class="btn soft" type="button" onclick={() => flow.again(x.id)}>{$t('app.gift_show')}</button>
+                        <button class="btn soft" type="button" onclick={() => flow.giveBack(x.id)}>{$t('app.gift_return')}</button>
                       </span>
                     {/if}
                   </li>
                 {/each}
               </ul>
-              {#if returned}<p class="ok" role="status">{$t('app.gift_returned', { amount: returned })}</p>{/if}
-              {#if failure}<p class="error" role="alert">{failure}</p>{/if}
+              {#if flow.returned}<p class="ok" role="status">{$t('app.gift_returned', { amount: flow.returned })}</p>{/if}
+              {#if flow.failure}<p class="error" role="alert">{flow.failure}</p>{/if}
             {/snippet}
           </Async>
         {:else if days === 0}
@@ -160,22 +102,22 @@
             {/each}
           </div>
         {:else}
-          {@const p = tr.periods.find((x) => x.days === days)}
+          {@const p = periodOf(tr, days)}
           <div class="card stack">
             <h2>{tr.name}, {$t('app.buy_days', { days })}</h2>
             {#if p}
               <dl class="sum">
                 <div><dt>{$t('app.buy_price')}</dt><dd class="num">{money($t, p.price, lang)}</dd></div>
                 <div><dt>{$t('app.buy_balance')}</dt><dd class="num">{money($t, balance, lang)}</dd></div>
-                {#if p.price > balance}
-                  <div class="miss"><dt>{$t('app.buy_missing')}</dt><dd class="num">{money($t, p.price - balance, lang)}</dd></div>
+                {#if missing(p.price, balance) > 0}
+                  <div class="miss"><dt>{$t('app.buy_missing')}</dt><dd class="num">{money($t, missing(p.price, balance), lang)}</dd></div>
                 {/if}
               </dl>
-              <button class="btn wide" type="button" disabled={busy} onclick={pay}>
-                {p.price > balance ? $t('app.buy_topup_diff', { amount: money($t, p.price - balance, lang) }) : $t('app.gift_pay')}
+              <button class="btn wide" type="button" disabled={flow.busy} onclick={() => flow.pay(tariffId, days)}>
+                {missing(p.price, balance) > 0 ? $t('app.buy_topup_diff', { amount: money($t, missing(p.price, balance), lang) }) : $t('app.gift_pay')}
               </button>
             {/if}
-            {#if failure}<p class="error" role="alert">{failure}</p>{/if}
+            {#if flow.failure}<p class="error" role="alert">{flow.failure}</p>{/if}
           </div>
         {/if}
       {/snippet}

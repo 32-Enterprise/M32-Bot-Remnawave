@@ -29,7 +29,7 @@ const notBuilt = `<!doctype html>
 var hashed = regexp.MustCompile(`^assets/[^/]+-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$`)
 
 // Handler отдаёт вшитый фронт. Подключается на "/app/", "/admin/" и "/assets/". theme отдаёт палитру, которую
-// сервер вшивает в index.html при каждой отдаче, и настройку полного экрана для кабинета; nil: страница без них.
+// сервер вшивает в index.html при каждой отдаче, и для кабинета полный экран и вид; nil: страница без них.
 func Handler(theme func() Theme) http.Handler {
 	sub, err := fs.Sub(embedded, "build")
 	if err != nil {
@@ -70,7 +70,7 @@ func newHandler(fsys fs.FS, theme func() Theme) http.Handler {
 		if name == section+"/index.html" && theme != nil {
 			t := theme()
 			if section == "app" {
-				data = withFullscreen(data, t.Fullscreen)
+				data = withAppMeta(data, t)
 			}
 			var csp string
 			data, csp = withTheme(data, t, w.Header().Get("Content-Security-Policy"))

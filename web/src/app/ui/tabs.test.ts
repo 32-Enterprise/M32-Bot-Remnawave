@@ -4,6 +4,7 @@ import { golden } from '../../lib/testing/golden'
 import type { MeResponse } from '../../lib/types.gen'
 import More from '../More.svelte'
 import Routes from '../Routes.svelte'
+import { STYLE_NAMES, styleOf } from '../styles'
 import { goTab, tabOf, visibleTabs } from './tabs'
 
 const dict = {
@@ -40,9 +41,18 @@ describe('вкладки', () => {
     for (const [path, tab] of cases) expect(tabOf(path), path).toBe(tab)
   })
 
+  it('без вкладки тарифов в виде покупка и оплата относятся к главной', () => {
+    const tabs = styleOf('card').tabs
+    for (const path of ['/buy', '/buy/2/30', '/trial', '/pay/7']) expect(tabOf(path, tabs), path).toBe('/')
+    expect(tabOf('/devices', tabs)).toBe('/devices')
+    expect(tabOf('/history', tabs)).toBe('/more')
+    expect(tabOf('/buy', styleOf('wallet').tabs)).toBe('/buy')
+  })
+
   it('раздел устройств выключен: вкладки нет', () => {
     expect(visibleTabs(['app']).map((t) => t.to)).toEqual(['/', '/buy', '/more'])
     expect(visibleTabs(['devices']).map((t) => t.to)).toEqual(['/', '/buy', '/devices', '/more'])
+    expect(visibleTabs(['app'], styleOf('aura').tabs).map((t) => t.to)).toEqual(['/', '/more'])
   })
 
   it('с главной шаг вперёд, между вкладками замена шага, на свою вкладку ничего', () => {
@@ -56,13 +66,33 @@ describe('вкладки', () => {
     expect(router.replace).toHaveBeenCalledTimes(1)
   })
 
-  it('панель под экраном: активная вкладка отмечена, переход по нажатию', async () => {
-    const f = fakeApp(golden<MeResponse>('me_with_sub'))
+  async function routes(style: (typeof STYLE_NAMES)[number]) {
+    const f = fakeApp(golden<MeResponse>('me_with_sub'), {}, { style })
     await f.loader.reload()
     const r = render(Routes, {}, dict, f.extra)
     stop = r.unmount
+    return r
+  }
+  const labels = (root: HTMLElement) => [...root.querySelectorAll('.tabbar button')].map((b) => b.textContent?.trim())
+
+  it('панель под экраном: вкладки своего вида', async () => {
+    const want = {
+      card: ['Главная', 'Устройства', 'Ещё'],
+      wallet: ['Главная', 'Тарифы', 'Устройства', 'Ещё'],
+      aura: ['Главная', 'Устройства', 'Ещё'],
+    }
+    for (const style of STYLE_NAMES) {
+      const r = await routes(style)
+      expect(labels(r.root), style).toEqual(want[style])
+      expect(r.root.querySelector('.home'), style).not.toBeNull()
+      r.unmount()
+      stop = undefined
+    }
+  })
+
+  it('панель под экраном: активная вкладка отмечена, переход по нажатию', async () => {
+    const r = await routes('wallet')
     const tabs = [...r.root.querySelectorAll('.tabbar button')]
-    expect(tabs.map((b) => b.textContent?.trim())).toEqual(['Главная', 'Тарифы', 'Устройства', 'Ещё'])
     expect(r.root.querySelector('[aria-current=page]')?.textContent?.trim()).toBe('Главная')
     ;(tabs[3] as HTMLButtonElement).click()
     flushSync()

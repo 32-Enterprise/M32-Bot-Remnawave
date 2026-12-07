@@ -34,3 +34,18 @@ func (c *Core) Tariff(ctx context.Context, id int64) (Tariff, error) {
 	})
 	return t, err
 }
+
+// EndingSoon говорит, что подписка скоро кончится: идёт мягкий доступ или срок идёт, следующий тариф не оплачен
+// и до конца не больше дней, чем наибольший порог напоминаний remind.days (с этого дня бот напоминает о продлении).
+// Напоминания выключены: скоро кончается только мягкий доступ.
+func (c *Core) EndingSoon(s Subscription) bool {
+	now := c.clock.Now()
+	if s.InGrace(now) {
+		return true
+	}
+	marks := remindDays(c.cfg.String("remind.days"))
+	if len(marks) == 0 || !s.running(now) || s.NextTariffID != 0 {
+		return false
+	}
+	return !s.ExpiresAt.After(now.Add(time.Duration(marks[len(marks)-1]) * day))
+}

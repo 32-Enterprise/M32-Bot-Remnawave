@@ -2,11 +2,11 @@
   // Доступ на главной: трафик и устройства шкалами, ссылка подписки с копированием. Устройства и ссылка
   // догружаются отдельно: пока их нет, на месте скелет; ошибка прячет только свою часть.
   import { useT } from '../lib/context'
-  import { haptic } from '../lib/telegram'
   import { devices, traffic } from '../lib/texts'
   import type { SubView } from '../lib/types.gen'
   import { createLoader } from '../lib/view'
   import { useApp } from './context'
+  import { Copier, shortUrl } from './model/copy.svelte'
   import Icon from './ui/Icon.svelte'
   import Meter from './ui/Meter.svelte'
 
@@ -22,20 +22,7 @@
   const list = createLoader(() => (showDevices ? ep.devices() : Promise.resolve({ devices: [] })))
   const used = $derived($list.status === 'ready' ? $list.data.devices.length : null)
   const max = $derived(sub.devices)
-  let copied = $state(false)
-
-  async function copy(url: string) {
-    try {
-      await win.navigator.clipboard.writeText(url)
-      haptic(tg, 'success')
-      copied = true
-      setTimeout(() => (copied = false), 2000)
-    } catch {
-      copied = false // буфер закрыт: ссылка видна на экране подключения
-      haptic(tg, 'error')
-    }
-  }
-  const short = (url: string) => url.replace(/^https?:\/\//, '')
+  const clip = new Copier(win, tg)
 </script>
 
 <div class="meters" class:single={!showDevices}>
@@ -57,11 +44,11 @@
   <div class="sublink">
     <span class="txt">
       <span class="label">{$t('app.home_link')}</span>
-      <code>{short(url)}</code>
+      <code>{shortUrl(url)}</code>
     </span>
-    <button class="copy" type="button" onclick={() => copy(url)}>
-      <Icon name={copied ? 'check' : 'copy'} size={18} stroke={2} />
-      <span>{copied ? $t('app.connect_copied') : $t('app.home_copy')}</span>
+    <button class="copy" type="button" onclick={() => clip.copy(url)}>
+      <Icon name={clip.copied ? 'check' : 'copy'} size={18} stroke={2} />
+      <span>{clip.copied ? $t('app.connect_copied') : $t('app.home_copy')}</span>
     </button>
   </div>
 {/if}

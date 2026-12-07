@@ -1,35 +1,18 @@
 <script lang="ts">
-  // Получение подарка: вставить ссылку или код из сообщения друга.
-  import { ApiError } from '../lib/api'
+  // Получение подарка: вставить ссылку или код из сообщения друга (model/claim.svelte.ts).
   import { useT } from '../lib/context'
-  import type { GiftClaimResponse } from '../lib/types.gen'
   import { useApp } from './context'
+  import { ClaimFlow } from './model/claim.svelte'
   import Screen from './Screen.svelte'
 
   const t = useT()
   const app = useApp()
-  const { ep, router } = app
-  const me = app.me
+  const { router } = app
+  const flow = new ClaimFlow({ ...app, t })
 
-  let code = $state('')
-  let busy = $state(false)
-  let failure = $state('')
-  let result = $state<GiftClaimResponse | null>(null)
-
-  async function claim(ev: Event) {
+  function claim(ev: Event) {
     ev.preventDefault()
-    if (busy || code.trim() === '') return
-    busy = true
-    failure = ''
-    try {
-      result = await ep.giftClaim(code.trim())
-      code = ''
-      await me.refresh()
-    } catch (e) {
-      failure = e instanceof ApiError ? `${e.message} (${e.code})` : $t('app.offline')
-    } finally {
-      busy = false
-    }
+    void flow.claim()
   }
 </script>
 
@@ -37,15 +20,16 @@
   <form class="card stack" onsubmit={claim}>
     <label class="stack">
       <span class="hint">{$t('app.gift_claim_label')}</span>
-      <input class="field code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" bind:value={code} />
+      <input class="field code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" bind:value={flow.code} />
     </label>
-    <button class="btn wide" type="submit" disabled={busy || code.trim() === ''}>{$t('app.gift_claim_apply')}</button>
-    {#if failure}<p class="error" role="alert">{failure}</p>{/if}
-    {#if result}
+    <button class="btn wide" type="submit" disabled={!flow.ready}>{$t('app.gift_claim_apply')}</button>
+    {#if flow.failure}<p class="error" role="alert">{flow.failure}</p>{/if}
+    {#if flow.result}
+      {@const result = flow.result}
       <p class="ok" role="status">
         {$t(result.queued ? 'app.gift_claimed_queued' : 'app.gift_claimed', { tariff: result.tariff, days: result.days })}
       </p>
-      <button class="btn wide soft" type="button" onclick={() => router.go(result?.queued ? '/sub' : '/connect')}>{$t(result.queued ? 'app.tile_sub' : 'app.home_connect')}</button>
+      <button class="btn wide soft" type="button" onclick={() => router.go(result.queued ? '/sub' : '/connect')}>{$t(result.queued ? 'app.tile_sub' : 'app.home_connect')}</button>
     {/if}
   </form>
 </Screen>

@@ -1,38 +1,21 @@
 <script lang="ts">
-  // Промокод: ввод, результат (деньги или дни) или ошибка с кодом.
-  import { ApiError } from '../lib/api'
+  // Промокод: ввод, результат (деньги или дни) или ошибка с кодом (model/promo.svelte.ts).
   import { useT } from '../lib/context'
   import { money } from '../lib/texts'
-  import type { PromoResponse } from '../lib/types.gen'
   import { useApp } from './context'
+  import { langOf } from './model/fail'
+  import { PromoFlow } from './model/promo.svelte'
   import Screen from './Screen.svelte'
 
   const t = useT()
   const app = useApp()
-  const { ep } = app
   const me = app.me
-  const lang = $derived($me.status === 'ready' ? $me.data.lang : 'ru')
+  const lang = $derived(langOf($me))
+  const flow = new PromoFlow({ ...app, t })
 
-  let code = $state('')
-  let busy = $state(false)
-  let failure = $state('')
-  let result = $state<PromoResponse | null>(null)
-
-  async function apply(ev: Event) {
+  function apply(ev: Event) {
     ev.preventDefault()
-    if (busy || code.trim() === '') return
-    busy = true
-    failure = ''
-    result = null
-    try {
-      result = await ep.promo(code.trim())
-      code = ''
-      await me.refresh()
-    } catch (e) {
-      failure = e instanceof ApiError ? `${e.message} (${e.code})` : $t('app.offline')
-    } finally {
-      busy = false
-    }
+    void flow.apply()
   }
 </script>
 
@@ -40,11 +23,12 @@
   <form class="card stack" onsubmit={apply}>
     <label class="stack">
       <span class="hint">{$t('app.promo_label')}</span>
-      <input class="field code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="64" bind:value={code} />
+      <input class="field code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="64" bind:value={flow.code} />
     </label>
-    <button class="btn wide" type="submit" disabled={busy || code.trim() === ''}>{$t('app.promo_apply')}</button>
-    {#if failure}<p class="error" role="alert">{failure}</p>{/if}
-    {#if result}
+    <button class="btn wide" type="submit" disabled={!flow.ready}>{$t('app.promo_apply')}</button>
+    {#if flow.failure}<p class="error" role="alert">{flow.failure}</p>{/if}
+    {#if flow.result}
+      {@const result = flow.result}
       <p class="ok" role="status">
         {result.kind === 'money' ? $t('app.promo_money', { amount: money($t, result.value, lang) }) : $t('app.promo_days', { days: result.value })}
       </p>

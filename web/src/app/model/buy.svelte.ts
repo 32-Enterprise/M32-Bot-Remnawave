@@ -1,0 +1,72 @@
+// Покупка тарифа: расчёт суммы с балансом и оплата. Не хватает денег: выбор запоминает сервер, дальше пополнение
+// на разницу. Цена изменилась между расчётом и нажатием: сервер ничего не списал, расчёт перечитывается.
+import { get } from 'svelte/store'
+import { actionKey, withKey } from '../../lib/actionKey'
+import { ApiError } from '../../lib/api'
+import type { PeriodView, QuoteResponse, TariffView } from '../../lib/types.gen'
+import type { ModelDeps } from './deps'
+import { failText } from './fail'
+
+export type QuoteState = { view: 'loading' } | { view: 'ready'; q: QuoteResponse } | { view: 'error'; text: string }
+
+/** Самая низкая цена тарифа, копейки: «от» в списке. */
+export function cheapest(tr: TariffView): number {
+  return Math.min(...tr.periods.map((p) => p.price))
+}
+
+/** Срок тарифа по числу дней. */
+export function periodOf(tr: TariffView, days: number): PeriodView | undefined {
+  return tr.periods.find((p) => p.days === days)
+}
+
+/** Сколько не хватает на балансе, копейки; 0: хватает. */
+export function missing(price: number, balance: number): number {
+  return Math.max(price - balance, 0)
+}
+
+export class BuyFlow {
+  quote = $state<QuoteState>({ view: 'loading' })
+  busy = $state(false)
+  failure = $state('')
+  #d: ModelDeps
+  #key = actionKey()
+
+  constructor(d: ModelDeps) {
+    this.#d = d
+  }
+
+  async loadQuote(tariffId: number, days: number): Promise<void> {
+    this.quote = { view: 'loading' }
+    try {
+      this.quote = { view: 'ready', q: await this.#d.ep.quote(tariffId, days) }
+    } catch (e) {
+      this.quote = { view: 'error', text: failText(e, get(this.#d.t)) }
+    }
+  }
+
+  async pay(tariffId: number, days: number): Promise<void> {
+    if (this.quote.view !== 'ready') return
+    const { ep, me, router } = this.#d
+    const price = this.quote.q.price
+    this.busy = true
+    this.failure = ''
+    try {
+      const r = await withKey(this.#key, (k) => ep.buy(tariffId, days, price, k))
+      await me.refresh()
+      router.go(r.queued ? '/sub' : '/connect')
+    } catch (e) {
+      if (e instanceof ApiError && e.money) {
+        router.go(`/topup/${e.money.missing}`)
+      } else {
+        const text = failText(e, get(this.#d.t))
+        this.failure = text
+        if (e instanceof ApiError && e.code === 'E3016') {
+          await this.loadQuote(tariffId, days)
+          this.failure = text
+        }
+      }
+    } finally {
+      this.busy = false
+    }
+  }
+}

@@ -27,3 +27,21 @@ func TestPaletteOpen(t *testing.T) {
 		t.Errorf("палитра главной %+v, ждали %+v", me.Palette, p)
 	}
 }
+
+// Насыщенный свой цвет, на котором белый текст читается после небольшого сдвига светлоты: кнопка того же тона
+// чуть темнее, текст на ней белый. Админка показывает в поле свой цвет как его задал владелец.
+func TestPaletteWhiteOnBlue(t *testing.T) {
+	e := newAppEnv(t)
+	for k, v := range map[string]string{"brand.palette": "custom", "brand.accent": "#3b82f6"} {
+		if err := e.cfg.Set(k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rec := e.req("GET", "/api/app/palette", "")
+	golden(t, "palette_custom_blue", rec.Body.Bytes())
+	var p PaletteView
+	decode(t, rec, &p)
+	if p.Light.AccentText != "#ffffff" || p.Light.Accent == "#3b82f6" {
+		t.Errorf("синий бренд: %+v", p.Light)
+	}
+}

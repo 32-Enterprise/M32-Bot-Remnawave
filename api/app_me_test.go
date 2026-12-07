@@ -200,3 +200,40 @@ func TestMeFullscreen(t *testing.T) {
 		t.Fatal("выключенный полный экран не дошёл до главной")
 	}
 }
+
+// Mini App получает вид кабинета из главной: владелец сменил вид, следующее открытие в новом виде.
+func TestMeStyle(t *testing.T) {
+	e := newAppEnv(t)
+	tok := e.login(11)
+	var me MeResponse
+	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
+	if me.Style != "card" {
+		t.Fatalf("вид по умолчанию %q", me.Style)
+	}
+	if err := e.cfg.Set("app.style", "wallet"); err != nil {
+		t.Fatal(err)
+	}
+	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
+	if me.Style != "wallet" {
+		t.Fatalf("новый вид не дошёл до главной: %q", me.Style)
+	}
+}
+
+// Главная знает, что подписка скоро кончится: с того дня, когда бот начинает напоминать о продлении.
+func TestMeEnding(t *testing.T) {
+	e := newAppEnv(t)
+	e.login(11)
+	e.bought(11, e.tariff("Месяц", 25000, 3, 100))
+	tok := e.login(11)
+	var me MeResponse
+	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
+	if me.Sub == nil || me.Sub.Ending {
+		t.Fatalf("месяц впереди, а скоро кончится: %+v", me.Sub)
+	}
+	e.clock.Add(27 * 24 * time.Hour)
+	tok = e.login(11)
+	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
+	if me.Sub == nil || !me.Sub.Ending || me.Sub.State != "active" {
+		t.Fatalf("осталось %+v", me.Sub)
+	}
+}

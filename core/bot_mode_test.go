@@ -9,7 +9,7 @@ import (
 )
 
 // Режим Mini App ставится, только если раздел Mini App включён и адрес сервиса на https. Пока режим app,
-// раздел Mini App не выключается. Отказ ничего не меняет.
+// раздел Mini App не выключается. Вид Mini App только из трёх. Отказ ничего не меняет.
 func TestBotModeChecks(t *testing.T) {
 	ctx := context.Background()
 	cases := []struct {
@@ -41,6 +41,8 @@ func TestBotModeChecks(t *testing.T) {
 		{name: "выключить раздел в режиме text", key: "feature.app", value: "false", after: "false"},
 		{name: "другой раздел в режиме app", url: "https://vpn.example", before: map[string]string{"bot.mode": "app"},
 			key: "feature.promo", value: "false", after: "false"},
+		{name: "чужой вид Mini App", key: "app.style", value: "neon", want: core.ErrBadSetting, after: "card"},
+		{name: "свой вид Mini App", key: "app.style", value: "aura", after: "aura"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

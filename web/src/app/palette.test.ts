@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import base from '../lib/base.css?inline'
 import theme from '../lib/theme.css?inline'
+import { colorProblems } from '../lib/testing/cssColors'
 
 // Кабинет, Mini App и страница входа красятся только токенами палитры: сервер вшивает её в страницу, Telegram
-// выбирает сторону. Исходники читаются как текст: тест держит правило при правках, вид проверяется глазами.
-const files = import.meta.glob(['./*.svelte', './ui/*.svelte', '../lib/*.svelte'], { query: '?raw', eager: true, import: 'default' }) as Record<string, string>
+// выбирает сторону. Виды (app/styles) выводят из токенов свои оттенки. Исходники читаются как текст: тест
+// держит правило при правках, вид проверяется глазами.
+const files = import.meta.glob(
+  ['./*.svelte', './ui/*.svelte', '../lib/*.svelte', './styles/**/*.svelte', './styles/**/*.css', './styles/**/*.ts', '!./styles/**/*.test.ts'],
+  { query: '?raw', eager: true, import: 'default' },
+) as Record<string, string>
+const kindOf = (name: string) => (name.endsWith('.css') ? 'css' : name.endsWith('.ts') ? 'ts' : 'svelte')
 const sources = [{ name: 'base.css', src: base }, ...Object.entries(files).map(([name, src]) => ({ name, src }))]
 
 function styleOf(src: string): string {
@@ -18,24 +24,24 @@ function rules(css: string): { sel: string; body: string }[] {
 }
 
 describe('цвета кабинета и Mini App только из палитры', () => {
-  const defined = new Set([...theme.matchAll(/--([a-z0-9-]+):/g)].map((m) => m[1]))
+  // Свои переменные видов и экранов объявлены в исходниках и сами проходят правило цвета.
+  const defined = new Set([theme, ...sources.map((x) => x.src)].flatMap((src) => [...src.matchAll(/--([a-z0-9-]+):/g)].map((m) => m[1])))
 
-  it('нет своих цветов: hex, rgb, hsl, white и black', () => {
-    for (const { name, src } of sources) {
-      expect(src, name).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/)
-      expect(src, name).not.toMatch(/(?:color|background|fill|stroke)\s*[:=]\s*"?(?:white|black)\b/)
-    }
+  it('правило смотрит и виды app/styles', () => {
+    expect(sources.some((x) => x.name.startsWith('./styles/'))).toBe(true)
   })
 
-  it('без color-mix: старые WebView его не знают, палитра приходит готовыми цветами', () => {
-    for (const { name, src } of sources) expect(src, name).not.toMatch(/color-mix\(/)
+  // Градиенты и тени можно: каждый цвет в них из токена, смеси токенов, белого, чёрного или прозрачного, и они
+  // перекрашиваются вместе с брендом. Свой hex только #fff и #000.
+  it('нет своих цветов: только токены, их смеси и выводы, белый, чёрный, прозрачный', () => {
+    for (const { name, src } of sources) expect(colorProblems(src, kindOf(name)), name).toEqual([])
   })
 
-  it('без градиентов и стекла', () => {
-    for (const { name, src } of sources) expect(src, name).not.toMatch(/gradient\(|backdrop-filter|background-clip:\s*text/)
+  it('без стекла и текста градиентом', () => {
+    for (const { name, src } of sources) expect(src, name).not.toMatch(/backdrop-filter|background-clip:\s*text/)
   })
 
-  it('каждая переменная есть в theme.css', () => {
+  it('каждая переменная есть в theme.css или объявлена в исходниках', () => {
     for (const { name, src } of sources) {
       for (const m of src.matchAll(/var\(--([a-z0-9-]+)/g)) expect(defined.has(m[1]), `${name}: --${m[1]}`).toBe(true)
     }

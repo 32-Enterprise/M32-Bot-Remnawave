@@ -1,0 +1,31 @@
+{
+  "name": "custom",
+  "light": {
+    "bg": "#f2f3f5",
+    "surface": "#fcfcfd",
+    "surface2": "#e5e7eb",
+    "text": "#181d25",
+    "hint": "#5b677b",
+    "line": "#d3d7de",
+    "accent": "#1e6ff5",
+    "accent_text": "#ffffff",
+    "link": "#0b63f4",
+    "danger": "#b3382c",
+    "ok": "#2b7a4b",
+    "warn": "#8f5c12"
+  },
+  "dark": {
+    "bg": "#101216",
+    "surface": "#181b20",
+    "surface2": "#22262d",
+    "text": "#e3e7ed",
+    "hint": "#909bad",
+    "line": "#292f38",
+    "accent": "#1a6df4",
+    "accent_text": "#ffffff",
+    "link": "#3780f5",
+    "danger": "#ff8a7a",
+    "ok": "#6fd391",
+    "warn": "#e0a85a"
+  }
+}

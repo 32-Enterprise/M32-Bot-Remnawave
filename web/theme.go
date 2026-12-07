@@ -11,10 +11,12 @@ import (
 
 // Theme это цвета страницы, которые сервер вшивает в index.html кабинета и админки, чтобы страница не мигала
 // чужими цветами до загрузки скрипта: CSS-переменные светлой и тёмной стороны палитры. Fullscreen (app.fullscreen)
-// кабинет получает метатегом: Mini App решает про полный экран Telegram до первого запроса к API.
+// и Style (app.style) кабинет получает метатегами: Mini App решает про полный экран Telegram и рисует первый кадр
+// в своём виде до первого запроса к API.
 type Theme struct {
 	Light, Dark []Var
 	Fullscreen  bool
+	Style       string
 }
 
 // Var это одна CSS-переменная: имя без «--» и цвет #rrggbb.
@@ -23,6 +25,7 @@ type Var struct{ Name, Hex string }
 var (
 	varName  = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 	varColor = regexp.MustCompile(`^#[0-9a-f]{6}$`)
+	styleRe  = regexp.MustCompile(`^[a-z]{1,16}$`)
 )
 
 // themeStyle собирает CSS палитры. Каждое имя и значение проверяется: в стиль попадают только имена из
@@ -67,9 +70,14 @@ func withTheme(page []byte, t Theme, csp string) ([]byte, string) {
 	return out, csp + "; style-src 'self' 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
 }
 
-// withFullscreen вшивает в кабинет метатег app.fullscreen. Значение только true или false, CSP метатег не касается.
-func withFullscreen(page []byte, on bool) []byte {
-	out, _ := beforeHead(page, `<meta name="worker-fullscreen" content="`+strconv.FormatBool(on)+`">`)
+// withAppMeta вшивает в кабинет метатеги app.fullscreen и app.style. Полный экран только true или false, вид
+// только из строчных латинских букв, иначе его метатега нет и кабинет берёт вид по умолчанию. CSP метатеги не касается.
+func withAppMeta(page []byte, t Theme) []byte {
+	meta := `<meta name="worker-fullscreen" content="` + strconv.FormatBool(t.Fullscreen) + `">`
+	if styleRe.MatchString(t.Style) {
+		meta += `<meta name="worker-style" content="` + t.Style + `">`
+	}
+	out, _ := beforeHead(page, meta)
 	return out
 }
 

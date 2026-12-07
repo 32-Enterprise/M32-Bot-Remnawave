@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"strings"
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
@@ -14,7 +13,7 @@ import (
 var hexColor = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 
 // sideProblems проверяет одну сторону палитры: все цвета #rrggbb, текст, подсказка, ссылка и цвета состояний
-// читаются на фоне и на поверхности, текст на акценте читается.
+// читаются на фоне и на поверхности, текст на акценте читается, состояния не сливаются с акцентом.
 func sideProblems(s core.PaletteSide) []string {
 	var bad []string
 	for _, tk := range s.Tokens() {
@@ -38,7 +37,7 @@ func sideProblems(s core.PaletteSide) []string {
 		need(tk.Name+"/surface", tk.Hex, s.Surface, 4.5)
 	}
 	need("accentText/accent", s.AccentText, s.Accent, 4.5)
-	return bad
+	return append(bad, stateProblems(s)...)
 }
 
 // Каждый набор в обеих сторонах читается, а кнопка видна на фоне.
@@ -73,7 +72,8 @@ func TestPaletteSetsContrast(t *testing.T) {
 	}
 }
 
-// Свой цвет: светлая сторона рисует кнопки ровно им, обе стороны читаются. Нечитаемый акцент отклоняется.
+// Свой цвет: светлая сторона рисует кнопки им (или им же чуть темнее ради белого текста), обе стороны читаются.
+// Нечитаемый акцент отклоняется.
 func TestPaletteCustom(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -106,7 +106,7 @@ func TestPaletteCustom(t *testing.T) {
 			if !ok {
 				return
 			}
-			if p.Name != core.PaletteCustom || p.Light.Accent != strings.ToLower(tc.accent) || p.Light.AccentText != tc.text {
+			if p.Name != core.PaletteCustom || accentProblem(tc.accent, p.Light) != "" || p.Light.AccentText != tc.text {
 				t.Errorf("светлая сторона %+v", p.Light)
 			}
 			for side, s := range map[string]core.PaletteSide{"светлая": p.Light, "тёмная": p.Dark} {
@@ -265,8 +265,8 @@ func FuzzPaletteAccent(f *testing.F) {
 		if !ok {
 			return
 		}
-		if p.Light.Accent != strings.ToLower(s) {
-			t.Fatalf("%q: акцент %q", s, p.Light.Accent)
+		if bad := accentProblem(s, p.Light); bad != "" {
+			t.Fatalf("%q: %s", s, bad)
 		}
 		for _, side := range []core.PaletteSide{p.Light, p.Dark} {
 			if bad := sideProblems(side); len(bad) > 0 {

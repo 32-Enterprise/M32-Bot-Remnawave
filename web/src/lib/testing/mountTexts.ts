@@ -45,6 +45,6 @@ import type { MeResponse } from '../types.gen'
 export function fakeApp(me: MeResponse, ep: Partial<Endpoints> = {}, over: Partial<AppCtx> = {}) {
   const router = createRouter(window)
   const loader = createLoader(async () => me)
-  const ctx = { ep: ep as Endpoints, router, me: loader, tg: null, win: window, session: {} as never, ...over } as AppCtx
+  const ctx = { ep: ep as Endpoints, router, me: loader, tg: null, win: window, session: {} as never, style: 'card', ...over } as AppCtx
   return { ctx, router, loader, extra: [[APP, ctx]] as [unknown, unknown][] }
 }

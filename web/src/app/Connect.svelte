@@ -7,6 +7,8 @@
   import { createLoader } from '../lib/view'
   import type { AppView } from '../lib/types.gen'
   import { useApp } from './context'
+  import { pickApp } from './model/connect'
+  import { Copier } from './model/copy.svelte'
   import { PLATFORMS, detectPlatform, type Platform } from './platform'
   import Screen from './Screen.svelte'
 
@@ -20,27 +22,13 @@
   let step = $state(1)
   let platform = $state<Platform>(detectPlatform(win.navigator?.userAgent ?? ''))
   let chosen = $state('')
-  let copied = $state(false)
+  const clip = new Copier(win, tg, 'light')
 
-  function pick(apps: AppView[]): AppView | undefined {
-    return apps.find((a) => a.id === chosen) ?? apps.find((a) => a.stores[platform]) ?? apps[0]
-  }
+  const pick = (apps: AppView[]) => pickApp(apps, chosen, platform)
 
   function add(url: string) {
     haptic(tg, 'light')
     openExternal(tg, win, url)
-  }
-
-  async function copy(link: string) {
-    try {
-      await win.navigator.clipboard.writeText(link)
-      haptic(tg, 'light')
-      copied = true
-      setTimeout(() => (copied = false), 2000)
-    } catch {
-      copied = false // буфер закрыт: ссылка остаётся на экране, её можно выделить
-      haptic(tg, 'error')
-    }
   }
 </script>
 
@@ -106,7 +94,7 @@
                 <div class="qrimg"><Qr value={c.sub_url} label={$t('app.connect_qr_label')} /></div>
                 <p class="hint">{$t('app.connect_qr_hint')}</p>
               </div>
-              <button class="btn wide soft" type="button" onclick={() => copy(c.sub_url)}>{copied ? $t('app.connect_copied') : $t('app.connect_copy')}</button>
+              <button class="btn wide soft" type="button" onclick={() => clip.copy(c.sub_url)}>{clip.copied ? $t('app.connect_copied') : $t('app.connect_copy')}</button>
               <button class="btn wide line" type="button" onclick={() => (step = 2)}>{$t('app.back')}</button>
             </div>
           {/if}

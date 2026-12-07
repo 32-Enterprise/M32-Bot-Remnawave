@@ -83,6 +83,8 @@ type MeResponse struct {
 	Palette PaletteView `json:"palette"`
 	// Fullscreen: Mini App на телефоне просит полный экран Telegram (app.fullscreen).
 	Fullscreen bool `json:"fullscreen"`
+	// Style это вид кабинета (app.style): card, wallet или aura.
+	Style string `json:"style"`
 	// AppName это название сервиса (app.name): Mini App пишет его рядом с иконкой на главной.
 	AppName string `json:"app_name"`
 	// Legal есть, только если заданы ссылки на оферту или политику.
@@ -121,6 +123,7 @@ type SubView struct {
 	Tariff            string        `json:"tariff"` // пусто у пробной и перенесённой подписки
 	ExpiresAt         time.Time     `json:"expires_at"`
 	DaysLeft          int           `json:"days_left"`   // в мягком доступе дни до его конца
+	Ending            bool          `json:"ending"`      // скоро кончится: идут напоминания о продлении или мягкий доступ
 	GraceUntil        *time.Time    `json:"grace_until"` // до какого числа идёт мягкий доступ, иначе null
 	AutoRenew         bool          `json:"auto_renew"`
 	TrafficBytes      int64         `json:"traffic_bytes"`

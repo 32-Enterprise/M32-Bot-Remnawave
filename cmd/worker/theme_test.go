@@ -36,3 +36,19 @@ func TestPaletteTheme(t *testing.T) {
 		}
 	}
 }
+
+// Страница кабинета получает из настроек полный экран и вид Mini App.
+func TestPageThemeSettings(t *testing.T) {
+	cfg := mapConfig{"app.fullscreen": "false", "app.style": "aura"}
+	th := pageTheme(core.Palette{}, cfg)
+	if th.Fullscreen || th.Style != "aura" {
+		t.Errorf("полный экран %v, вид %q", th.Fullscreen, th.Style)
+	}
+}
+
+// mapConfig это настройки строками для теста.
+type mapConfig map[string]string
+
+func (m mapConfig) Bool(key string) bool     { return m[key] == "true" }
+func (m mapConfig) Int(key string) int64     { return 0 }
+func (m mapConfig) String(key string) string { return m[key] }
