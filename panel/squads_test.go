@@ -5,10 +5,12 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/panel"
+	"github.com/32-Enterprise/worker/panel/paneltest"
 )
 
 func TestSquads(t *testing.T) {
@@ -29,6 +31,32 @@ func TestSquads(t *testing.T) {
 	}
 	if len(got) != 2 || got[0].UUID != "u-1" || got[0].Name != "Европа" || got[0].Members != 12 || got[1].Name != "Азия" {
 		t.Errorf("сквады: %+v", got)
+	}
+}
+
+// Фейковая панель отдаёт сквады, как настоящая: число участников считается по абонентам, без сквадов пустой список.
+func TestSquadsFakePanel(t *testing.T) {
+	for _, g := range generations {
+		t.Run(g.name, func(t *testing.T) {
+			p := paneltest.New(t, g.gen)
+			c := newClient(p)
+			if got, err := c.Squads(context.Background()); err != nil || len(got) != 0 {
+				t.Fatalf("без сквадов: %+v %v", got, err)
+			}
+			eu := p.AddSquad("", "Европа")
+			p.AddSquad("u-asia", "Азия")
+			p.Add(paneltest.User{Username: "a", Squads: []string{eu}})
+			p.Add(paneltest.User{Username: "b", Squads: []string{eu, "u-asia"}})
+			p.Add(paneltest.User{Username: "c"})
+			got, err := c.Squads(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := []panel.Squad{{UUID: eu, Name: "Европа", Members: 2}, {UUID: "u-asia", Name: "Азия", Members: 1}}
+			if len(eu) != 36 || !slices.Equal(got, want) {
+				t.Errorf("сквады: %+v", got)
+			}
+		})
 	}
 }
 

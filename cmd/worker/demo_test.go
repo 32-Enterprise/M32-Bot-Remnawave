@@ -48,16 +48,15 @@ func TestDemo(t *testing.T) {
 	tgSrv := newDemoServer(tgFake)
 	defer tgSrv.Close()
 	pn := paneltest.New(t, paneltest.V3)
-	pnSrv := newDemoPanel(pn.URL())
-	defer pnSrv.Close()
-	env := Env{BotToken: demoBotToken, OwnerID: demoOwner, PublicURL: base, PanelURL: pnSrv.URL, PanelToken: paneltest.Token,
+	addDemoSquads(pn)
+	env := Env{BotToken: demoBotToken, OwnerID: demoOwner, PublicURL: base, PanelURL: pn.URL(), PanelToken: paneltest.Token,
 		SecretKey: settings.NewKey(), DBPath: filepath.Join(t.TempDir(), "demo.db"), TelegramURL: tgSrv.URL}
 	a, err := build(env, slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	sd := newSeeder(ctx, a, pnSrv.URL)
+	sd := newSeeder(ctx, a, pn.URL())
 	sd.run()
 	sd.look(ctx, a)
 

@@ -17,7 +17,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/http/httputil"
 	"net/url"
 	"sort"
 	"strconv"
@@ -47,26 +46,6 @@ func (d *demoTelegram) handler(w http.ResponseWriter, req *http.Request) {
 
 func newDemoServer(d *demoTelegram) *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(d.handler))
-}
-
-// demoSquads это сквады для экрана тарифов. paneltest их не знает и отвечает 404, а с 404 экраны «Тарифы»
-// и «Промокоды» не открываются (это отдельная находка): витрина отдаёт их сама, остальное идёт в фейковую панель.
-const demoSquads = `{"response":{"total":3,"internalSquads":[` +
-	`{"uuid":"9b1f0c2e-0000-4000-8000-000000000001","name":"Европа","info":{"membersCount":14}},` +
-	`{"uuid":"9b1f0c2e-0000-4000-8000-000000000002","name":"Азия","info":{"membersCount":3}},` +
-	`{"uuid":"9b1f0c2e-0000-4000-8000-000000000003","name":"Обход белых списков","info":{"membersCount":8}}]}}`
-
-func newDemoPanel(target string) *httptest.Server {
-	u, _ := url.Parse(target)
-	proxy := httputil.NewSingleHostReverseProxy(u)
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/api/internal-squads" {
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(demoSquads))
-			return
-		}
-		proxy.ServeHTTP(w, r)
-	}))
 }
 
 // loginButton ищет в сообщениях владельцу кнопку входа с кодом code и отдаёт её данные.

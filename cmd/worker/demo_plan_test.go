@@ -7,6 +7,7 @@ import (
 	"image/color"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/panel/paneltest"
 )
 
 // demoPerson это абонент витрины и его история. kind: paid (купил и продлевает), trialpaid (пробный, потом покупка),
@@ -92,9 +93,18 @@ func (sd *seeder) plan() {
 	})
 }
 
+// Сквады витрины: фейковая панель заводит их, как настоящая, тарифы на них ссылаются.
+const sqEU, sqAsia, sqWhite = "9b1f0c2e-0000-4000-8000-000000000001", "9b1f0c2e-0000-4000-8000-000000000002", "9b1f0c2e-0000-4000-8000-000000000003"
+
+// addDemoSquads заводит сквады витрины в фейковой панели: их видит выбор сквадов в тарифе.
+func addDemoSquads(pn *paneltest.Panel) {
+	pn.AddSquad(sqEU, "Европа")
+	pn.AddSquad(sqAsia, "Азия")
+	pn.AddSquad(sqWhite, "Обход белых списков")
+}
+
 func (sd *seeder) makeTariffs() error {
 	gb := int64(1) << 30
-	const sqEU, sqAsia, sqWhite = "9b1f0c2e-0000-4000-8000-000000000001", "9b1f0c2e-0000-4000-8000-000000000002", "9b1f0c2e-0000-4000-8000-000000000003"
 	for _, t := range []core.Tariff{
 		{Name: "Базовый", Devices: 2, Squads: []string{sqEU}, Active: true, Sort: 1, Periods: []core.Period{{Days: 30, Price: 19900}, {Days: 90, Price: 54900}, {Days: 180, Price: 99900}}},
 		{Name: "Семейный", Devices: 5, Squads: []string{sqEU, sqAsia}, Active: true, Sort: 2, Periods: []core.Period{{Days: 30, Price: 34900}, {Days: 90, Price: 94900}, {Days: 365, Price: 329000}}},

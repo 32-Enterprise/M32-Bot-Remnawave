@@ -55,6 +55,7 @@ type Panel struct {
 
 	mu     sync.Mutex
 	users  []*User
+	squads []Squad
 	nextID int64
 	force  int
 	calls  map[string]int

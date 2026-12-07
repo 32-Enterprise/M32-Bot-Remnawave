@@ -57,6 +57,8 @@ func (p *Panel) route(w http.ResponseWriter, r *http.Request, route string, args
 		p.deleteDevice(w, r)
 	case "POST /api/hwid/devices/delete-all":
 		p.deleteDevice(w, r)
+	case "GET /api/internal-squads":
+		p.listSquads(w)
 	default:
 		fail(w, http.StatusNotFound, "no such route")
 	}
