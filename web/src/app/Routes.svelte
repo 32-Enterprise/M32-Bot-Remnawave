@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Экраны по маршруту. Во время техработ вместо них текст о работах.
+  // Каркас экранов: экран по маршруту со сдвигом при смене и панель вкладок внизу. Во время техработ вместо экранов
+  // текст о работах, без согласия с офертой только согласие (панели тогда нет).
   import type { Component } from 'svelte'
   import { useT } from '../lib/context'
   import { match } from '../lib/router'
@@ -13,6 +14,7 @@
   import Home from './Home.svelte'
   import Legal from './Legal.svelte'
   import Link from './Link.svelte'
+  import More from './More.svelte'
   import Notice from './Notice.svelte'
   import Pay from './Pay.svelte'
   import Promo from './Promo.svelte'
@@ -20,6 +22,7 @@
   import Sub from './Sub.svelte'
   import Topup from './Topup.svelte'
   import Trial from './Trial.svelte'
+  import TabBar from './ui/TabBar.svelte'
 
   type Screen = Component<{ params: Record<string, string> }>
   // Образец маршрута и экран. Экраны добавляются сюда по одной строке.
@@ -35,6 +38,7 @@
     ['/promo', Promo as unknown as Screen],
     ['/history', History as unknown as Screen],
     ['/link', Link as unknown as Screen],
+    ['/more', More as unknown as Screen],
     ['/buy', Buy as unknown as Screen],
     ['/buy/:tariff', Buy as unknown as Screen],
     ['/buy/:tariff/:days', Buy as unknown as Screen],
@@ -74,6 +78,33 @@
 {:else if needLegal}
   <Legal />
 {:else}
-  {@const Current = found.screen}
-  <Current params={found.params} />
+  <div class="shell">
+    {#key found.screen}
+      {@const Current = found.screen}
+      <div class="view">
+        <Current params={found.params} />
+      </div>
+    {/key}
+    <TabBar features={$me.status === 'ready' ? $me.data.features : []} />
+  </div>
 {/if}
+
+<style>
+  .shell {
+    --tabbar-h: 60px;
+  }
+  /* Новый экран въезжает справа: короткий сдвиг без смены фона. Без движения при prefers-reduced-motion (base.css). */
+  .view {
+    animation: enter 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateX(18px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+</style>

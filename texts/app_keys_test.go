@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -73,7 +74,7 @@ func TestWebKeysExist(t *testing.T) {
 
 // TestAppKeysAreRussianAndEnglish: у каждого app.* есть оба языка и ни одного длинного тире.
 func TestAppKeysAreRussianAndEnglish(t *testing.T) {
-	for _, d := range appDefs {
+	for _, d := range slices.Concat(appDefs, shellDefs) {
 		if d.Default == "" || d.En == "" {
 			t.Errorf("%s: нужны русский и английский тексты", d.Key)
 		}

@@ -123,7 +123,7 @@ var appDefs = []Def{
 	{Key: "app.home_status_trial", Default: "Пробная", En: "Trial"},
 	{Key: "app.home_status_expired", Default: "Истекла", En: "Expired"},
 	{Key: "app.home_status_none", Default: "Нет подписки", En: "No subscription"},
-	{Key: "app.home_none_hint", Default: "Подписки пока нет. Попробуйте бесплатно или выберите тариф.", En: "No subscription yet. Try it for free or pick a plan."},
+	{Key: "app.home_none_hint", Default: "Попробуйте бесплатно или выберите тариф.", En: "Try it for free or pick a plan."},
 	{Key: "app.home_until", Params: []string{"date"}, Default: "до {date}", En: "until {date}"},
 	{Key: "app.days_unit", Default: "дн.", En: "days"},
 	{Key: "app.home_connect", Default: "Подключить", En: "Connect"},

@@ -4,7 +4,7 @@ import theme from '../lib/theme.css?inline'
 
 // Кабинет, Mini App и страница входа красятся только токенами палитры: сервер вшивает её в страницу, Telegram
 // выбирает сторону. Исходники читаются как текст: тест держит правило при правках, вид проверяется глазами.
-const files = import.meta.glob(['./*.svelte', '../lib/*.svelte'], { query: '?raw', eager: true, import: 'default' }) as Record<string, string>
+const files = import.meta.glob(['./*.svelte', './ui/*.svelte', '../lib/*.svelte'], { query: '?raw', eager: true, import: 'default' }) as Record<string, string>
 const sources = [{ name: 'base.css', src: base }, ...Object.entries(files).map(([name, src]) => ({ name, src }))]
 
 function styleOf(src: string): string {

@@ -5,6 +5,7 @@
   import Login from './Login.svelte'
   import Notice from './Notice.svelte'
   import Routes from './Routes.svelte'
+  import Skeleton from '../lib/Skeleton.svelte'
 
   const t = useT()
   const { session, ep } = useApp()
@@ -14,7 +15,7 @@
 </script>
 
 {#if $state === 'booting'}
-  <Notice title={$t('app.loading')} />
+  <Skeleton kind="home" />
 {:else if $state === 'login'}
   <Login {ep} onDone={() => session.loggedIn()} />
 {:else if $state === 'banned'}

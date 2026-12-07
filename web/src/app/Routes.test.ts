@@ -23,14 +23,16 @@ describe('Routes и согласие', () => {
   it('без согласия вместо экранов только согласие', async () => {
     const { root } = await show(golden<MeResponse>('me_legal_needed'))
     expect(buttons(root)).toContain('Согласен')
-    expect(buttons(root)).not.toContain('Купить')
+    expect(root.querySelector('.home')).toBeNull()
+    expect(root.querySelector('.tabbar')).toBeNull()
   })
 
   it('согласие дано: обычные экраны', async () => {
     const me = golden<MeResponse>('me_legal_needed')
     const { root } = await show({ ...me, legal: { ...me.legal!, accepted: true } })
     expect(buttons(root)).not.toContain('Согласен')
-    expect(buttons(root)).toContain('Купить')
+    expect(root.querySelector('.home')).not.toBeNull()
+    expect(root.querySelector('.tabbar')).not.toBeNull()
   })
 
   it('ссылки не заданы: согласия нет', async () => {

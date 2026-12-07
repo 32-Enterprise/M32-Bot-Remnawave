@@ -1,9 +1,10 @@
 <script lang="ts" generics="T">
-  // Обёртка экрана: показывает загрузку, ошибку с кодом или «Нет связи», а когда данные готовы, содержимое.
+  // Обёртка экрана: показывает скелет загрузки, ошибку с кодом или «Нет связи», а когда данные готовы, содержимое.
   // «Повторить» под ошибкой только там, где повтор может помочь (view.retry).
   // Пустое состояние задаёт сам экран: isEmpty говорит, что данных нет, и тогда виден empty вместо содержимого.
   import type { Snippet } from 'svelte'
   import { useT } from './context'
+  import Skeleton from './Skeleton.svelte'
   import type { View } from './view'
 
   interface Props {
@@ -14,16 +15,15 @@
     /** Текст пустого экрана по ключу. */
     emptyKey?: string
     children: Snippet<[T]>
+    /** Свой скелет вместо общего: форма экрана, пока данные идут. */
+    loading?: Snippet
   }
-  let { view, retry, isEmpty, emptyKey = 'app.empty', children }: Props = $props()
+  let { view, retry, isEmpty, emptyKey = 'app.empty', children, loading }: Props = $props()
   const t = useT()
 </script>
 
 {#if view.status === 'loading'}
-  <div class="state" role="status" aria-live="polite">
-    <span class="spinner" aria-hidden="true"></span>
-    <p>{$t('app.loading')}</p>
-  </div>
+  {#if loading}{@render loading()}{:else}<Skeleton />{/if}
 {:else if view.status === 'offline'}
   <div class="state" role="alert">
     <p class="state-title">{$t('app.offline')}</p>
@@ -64,23 +64,5 @@
   .code {
     font-family: var(--mono);
     font-size: 13px;
-  }
-  .spinner {
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    border: 3px solid var(--line);
-    border-top-color: var(--accent);
-    animation: spin 0.8s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .spinner {
-      animation-duration: 3s;
-    }
   }
 </style>
