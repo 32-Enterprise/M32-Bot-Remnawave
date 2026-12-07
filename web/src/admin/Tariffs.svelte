@@ -4,6 +4,7 @@
   import { gib, rub } from './format'
   import { emptyTariff, formToTariff, resets, squadChoices, tariffToForm, type TariffForm } from './catalogView'
   import { trackPending } from './ui/confirms.svelte'
+  import { parseRub } from './ui/money'
   import Field from './ui/Field.svelte'
   import Note from './ui/Note.svelte'
   import ScreenHead from './ui/ScreenHead.svelte'
@@ -95,7 +96,11 @@
         {#each form.periods as p, i (i)}
           <div class="period">
             <label class="unit-in"><input aria-label="Дней" inputmode="numeric" bind:value={p.days} /><span>дн.</span></label>
-            <label class="unit-in"><input aria-label="Цена, ₽" inputmode="decimal" bind:value={p.price} /><span>₽</span></label>
+            <label class="unit-in"
+              ><input aria-label="Цена, ₽" inputmode="decimal" bind:value={p.price} aria-invalid={p.price.trim() !== '' && parseRub(p.price) === null} /><span
+                >₽</span
+              ></label
+            >
             <button type="button" class="quiet" onclick={() => form?.periods.splice(i, 1)}>Убрать</button>
           </div>
         {/each}

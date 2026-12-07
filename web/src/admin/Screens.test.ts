@@ -35,6 +35,19 @@ describe('ожидание «Да» общей плашкой, без своих
     expect(root.textContent).not.toMatch(/минут/)
   })
 
+  it('Тарифы: неверная цена срока подсвечена сразу, как в общем поле суммы', async () => {
+    const list = golden<AdminTariffList>('admin_tariffs')
+    fakeServer({ 'GET /tariffs': list })
+    const root = await showScreen(Tariffs)
+    button(root, 'Править').click()
+    await settle()
+    const price = root.querySelector<HTMLInputElement>('input[aria-label="Цена, ₽"]')!
+    type(price, '12,3,4')
+    expect(price.getAttribute('aria-invalid')).toBe('true')
+    type(price, '199,90')
+    expect(price.getAttribute('aria-invalid')).toBe('false')
+  })
+
   it('Рассылки: запуск ждёт «Да»', async () => {
     const draft = golden<AdminBroadcast>('admin_broadcast_draft')
     fakeServer({
