@@ -81,7 +81,8 @@
       // Админка всегда светлая: перекрашивается светлой стороной новой палитры сразу, без перезагрузки.
       applyPalette(document.documentElement, preview.light)
       if (session.me) session.me.palette = preview
-      data = { ...data!, name, accent: preview.light.accent, current: preview }
+      // В поле остаётся свой цвет: кнопки могут быть чуть темнее его ради белого текста.
+      data = { ...data!, name, accent: name === CUSTOM ? accent.trim().toLowerCase() : preview.light.accent, current: preview }
       note = 'Сохранено. Кабинет и Mini App возьмут новые цвета при следующем открытии'
     } catch (e) {
       error = errText(e)

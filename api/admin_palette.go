@@ -29,7 +29,11 @@ type AdminPalettePreview struct {
 
 func (a *adminAPI) paletteGet(_ http.ResponseWriter, _ *http.Request, _ adminCtx) (any, error) {
 	cur := a.d.Core.Palette()
-	out := AdminPalette{Name: cur.Name, Accent: cur.Light.Accent, Current: paletteView(cur), Sets: []PaletteView{}}
+	accent := cur.Light.Accent
+	if cur.Accent != "" {
+		accent = cur.Accent
+	}
+	out := AdminPalette{Name: cur.Name, Accent: accent, Current: paletteView(cur), Sets: []PaletteView{}}
 	for _, name := range core.PaletteNames() {
 		if p, ok := core.PaletteSet(name); ok {
 			out.Sets = append(out.Sets, paletteView(p))

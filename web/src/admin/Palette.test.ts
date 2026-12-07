@@ -84,6 +84,27 @@ describe('экран «Палитра»', () => {
     expect(root.textContent).toContain('Сохранено')
   })
 
+  it('кнопки темнее своего цвета ради белого текста: после сохранения в поле свой цвет, правок нет', async () => {
+    const good = golden<AdminPalettePreview>('admin_palette_preview')
+    const blue = { ...good, palette: { ...good.palette!, light: { ...good.palette!.light, accent: '#1e6ff5' } } }
+    fakeServer({
+      '/palette': () => ({ body: golden<AdminPalette>('admin_palette') }),
+      '/palette/preview': () => ({ body: blue }),
+      '/settings/set_many': () => ({ body: { pending: false, confirm_id: 0, expires_at: null } }),
+    })
+    const root = show(Palette)
+    await settle()
+    ;(root.querySelector('input[value="custom"]') as HTMLInputElement).click()
+    flushSync()
+    type(root.querySelector('#accent-hex') as HTMLInputElement, '#3b82f6')
+    await settle(300)
+    button(root, 'Сохранить').click()
+    await settle(300)
+    expect(root.textContent).toContain('Сохранено')
+    expect((root.querySelector('#accent-hex') as HTMLInputElement).value).toBe('#3b82f6')
+    expect(button(root, 'Сохранить').disabled).toBe(true)
+  })
+
   it('нечитаемый цвет: текст сервера, сохранить нельзя', async () => {
     palServer()
     const root = show(Palette)

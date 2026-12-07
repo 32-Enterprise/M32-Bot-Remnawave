@@ -19,9 +19,11 @@ type PaletteSide struct {
 	Bg, Surface, Surface2, Text, Hint, Line, Accent, AccentText, Link, Danger, OK, Warn string
 }
 
-// Palette это набор и обе его стороны.
+// Palette это набор и обе его стороны. Accent есть только у набора custom: свой цвет brand.accent маленькими
+// буквами, из которого собрана палитра. Кнопки рисуются акцентом стороны, он может быть чуть темнее своего цвета.
 type Palette struct {
 	Name        string
+	Accent      string
 	Light, Dark PaletteSide
 }
 
