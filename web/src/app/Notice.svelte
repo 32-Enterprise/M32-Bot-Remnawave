@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Экран из одного сообщения: блокировка, техработы, сбой запуска.
+  // Экран из одного сообщения: блокировка, техработы, сбой запуска. Сверху иконка сервиса.
   import type { Snippet } from 'svelte'
+  import Logo from './ui/Logo.svelte'
 
   interface Props {
     title: string
@@ -11,7 +12,7 @@
 </script>
 
 <main class="notice" role="alert">
-  <div class="mark" aria-hidden="true"></div>
+  <Logo size={64} />
   <h1>{title}</h1>
   {#if hint}<p class="hint">{hint}</p>{/if}
   {@render children?.()}
@@ -24,20 +25,17 @@
     align-items: center;
     gap: 14px;
     max-width: 380px;
-    min-height: 100vh;
+    min-height: 100dvh;
     margin: 0 auto;
-    padding: 24px 24px 40px;
+    padding: max(24px, var(--safe-top)) 24px max(40px, var(--safe-bottom));
     justify-content: center;
     text-align: center;
   }
-  .mark {
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-    background: var(--surface-2);
-    box-shadow: inset 0 0 0 2px var(--line);
-  }
   h1 {
     font-size: 22px;
+    line-height: 1.25;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
   }
 </style>

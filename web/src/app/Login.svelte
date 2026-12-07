@@ -6,6 +6,7 @@
   import type { LoginStartResponse } from '../lib/types.gen'
   import type { Endpoints } from './endpoints'
   import LoginEmail from './LoginEmail.svelte'
+  import Logo from './ui/Logo.svelte'
 
   interface Props {
     ep: Pick<Endpoints, 'loginStart' | 'loginPoll'> & Partial<Pick<Endpoints, 'loginMethods' | 'emailStart' | 'emailVerify'>>
@@ -89,7 +90,7 @@
 </script>
 
 <main class="login">
-  <div class="mark" aria-hidden="true"></div>
+  <Logo size={48} />
   <h1>{$t('app.login_title')}</h1>
 
   {#if mode === 'email' && ep.emailStart && ep.emailVerify}
@@ -130,15 +131,8 @@
     max-width: 420px;
     margin: 0 auto;
     padding: max(28px, var(--safe-top)) 20px 32px;
-    min-height: 100vh;
+    min-height: 100dvh;
     justify-content: center;
-  }
-  .mark {
-    width: 44px;
-    height: 44px;
-    border-radius: 14px;
-    background: var(--accent);
-    box-shadow: 10px 10px 0 -4px var(--surface-2);
   }
   .steps {
     margin: 0;
