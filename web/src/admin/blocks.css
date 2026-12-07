@@ -1,18 +1,50 @@
-/* Админка: блоки экранов. Порядок файлов стиля в style.css. */
+/* Админка: блоки экранов, крупные цифры, формы и заметки. Порядок файлов стиля в style.css. */
 
-/* Блоки. */
+/* Блок на листе: тонкая рамка, без тени. */
 section.box {
   margin-bottom: 16px;
   padding: 20px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-m);
+  background: var(--sheet);
 }
 
 /* Заголовок первым в блоке без верхнего отступа: отступ даёт сам блок. */
 .box > :first-child,
 .box > :first-child > :first-child {
   margin-top: 0;
+}
+
+/* Заголовок блока без коробки: название, подпись и ссылка справа. */
+.sec-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.sec-h h2 {
+  margin: 0;
+}
+
+.sec-h .c {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sec-h .more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.sec-h .more:hover {
+  color: var(--ink);
 }
 
 .row {
@@ -42,16 +74,21 @@ section.box {
 }
 
 .muted {
-  color: var(--hint);
+  color: var(--ink-3);
 }
 
 .num {
   font-variant-numeric: tabular-nums;
 }
 
+.mono {
+  font-family: var(--code);
+  letter-spacing: -0.01em;
+}
+
 .login-code {
   font-size: 44px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 4px;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -65,7 +102,7 @@ dl.kv {
 }
 
 dl.kv dt {
-  color: var(--hint);
+  color: var(--ink-3);
 }
 
 dl.kv dd {
@@ -73,14 +110,74 @@ dl.kv dd {
   overflow-wrap: anywhere;
 }
 
+/* Крупные цифры: мелкая часть (знак рубля, проценты) меньше и выше. */
+.big {
+  font-size: 46px;
+  font-weight: 520;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+.big .u {
+  margin-left: 4px;
+  color: var(--ink-3);
+  font-size: 0.5em;
+  font-weight: 450;
+  letter-spacing: 0;
+  vertical-align: 0.62em;
+}
+
+.mid {
+  font-size: 22px;
+  font-weight: 540;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+.mid .u {
+  margin-left: 2px;
+  color: var(--ink-3);
+  font-size: 0.6em;
+  font-weight: 450;
+  letter-spacing: 0;
+}
+
+/* Изменение к прошлому периоду: рост цветом «успех», падение цветом ошибки, без изменения подсказкой. */
+.delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+.delta svg.i {
+  stroke-width: 2;
+}
+
+.delta.up {
+  color: var(--ok);
+}
+
+.delta.down {
+  color: var(--danger);
+}
+
+.delta.flat {
+  color: var(--ink-3);
+}
+
 /* Полоса ключевых цифр. */
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   margin: 0 0 24px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-m);
+  background: var(--sheet);
   overflow: hidden;
 }
 
@@ -88,26 +185,27 @@ dl.kv dd {
    линии стоят только между ячейками. */
 .stat {
   padding: 16px 20px;
-  box-shadow: -1px -1px 0 var(--line);
+  box-shadow: -1px -1px 0 var(--rule-2);
 }
 
 .stat dt {
-  color: var(--hint);
+  color: var(--ink-3);
   font-size: 13px;
 }
 
 .stat dd {
-  margin: 4px 0 0;
+  margin: 8px 0 0;
   font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: 540;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
 }
 
 .stat dd.stat-delta {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-top: 4px;
+  margin-top: 6px;
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
@@ -122,7 +220,7 @@ dl.kv dd {
 }
 
 .stat-delta.muted {
-  color: var(--hint);
+  color: var(--ink-3);
 }
 
 svg.arrow {
@@ -136,9 +234,10 @@ svg.arrow {
 
 .stat dd.stat-note {
   margin-top: 2px;
-  color: var(--hint);
+  color: var(--ink-3);
   font-size: 12px;
   font-weight: 400;
+  letter-spacing: 0;
 }
 
 /* Форма в две колонки и поле с подписью. */
@@ -170,7 +269,7 @@ svg.arrow {
 }
 
 .field > small {
-  color: var(--hint);
+  color: var(--ink-3);
   font-size: 12px;
 }
 
@@ -190,21 +289,22 @@ svg.arrow {
 .note {
   margin: 0 0 16px;
   padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  border-radius: var(--r-s);
+  background: var(--fill-1);
+  box-shadow: inset 0 0 0 1px var(--rule-2);
   font-size: 13px;
 }
 
 .note.warn {
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--warn);
-  background: transparent;
+  background: var(--soft-warn);
+  box-shadow: none;
+  color: var(--ink);
 }
 
 .note.danger {
+  background: var(--soft-danger);
+  box-shadow: none;
   color: var(--danger);
-  box-shadow: inset 0 0 0 1px var(--danger);
-  background: transparent;
 }
 
 .danger-zone {
@@ -215,8 +315,8 @@ svg.arrow {
   gap: 12px 24px;
   margin-top: 40px;
   padding: 20px;
-  border: 1px solid var(--danger);
-  border-radius: var(--radius);
+  border: 1px solid color-mix(in oklab, var(--danger) 45%, var(--rule-2));
+  border-radius: var(--r-m);
 }
 
 .danger-zone h2 {

@@ -1,9 +1,11 @@
 # Общие блоки админки
 
-Экран админки лежит своим файлом в `web/src/admin/<Экран>.svelte` и подключается в `screens.ts`, пункт меню в `menu.ts`.
-Общие блоки ниже. Цвета только из токенов палитры (`var(--bg)`, `--surface`, `--surface-2`, `--text`, `--hint`, `--line`,
-`--accent`, `--accent-text`, `--link`, `--danger`, `--ok`, `--warn`), размеры `--radius`, `--radius-sm`. Своих hex,
-градиентов и эмодзи нет, это проверяет `layout.test.ts`.
+Экран админки лежит своим файлом в `web/src/admin/<Экран>.svelte` и подключается в `screens.ts`, пункт меню и адрес
+в `menu.ts` (там же таблица прежних адресов `LEGACY`). Общие блоки ниже. Цвета только из токенов палитры (`var(--bg)`,
+`--surface`, `--surface-2`, `--text`, `--hint`, `--line`, `--accent`, `--accent-text`, `--link`, `--danger`, `--ok`,
+`--warn`) и производных из `tokens.css` (`--ink-2`, `--ink-3`, `--fill-1..3`, `--rule-2`, `--sheet`, `--pop`, `--soft-*`,
+радиусы `--r-xs..xl`). Своих hex и эмодзи нет, тень только у всплывающего (`--pop-shadow`), цвет бренда только
+у главной кнопки, это проверяет `layout.test.ts`.
 
 | Блок | Что делает | API |
 |---|---|---|
@@ -21,8 +23,15 @@
 | `Arrow.svelte` | стрелка к прошлому периоду | `dir: 'up'\|'down'\|'flat'`, цвет от текста рядом |
 | `Note.svelte` | тонкая заметка | `tone?: 'info'\|'warn'\|'danger'`, текст детьми |
 | `DangerZone.svelte` | опасная зона внизу экрана | `title`, `note?`, кнопки `class="danger"` детьми |
-| `Sidebar.svelte` | тёмное боковое меню с группами | ставит каркас (`App.svelte`); значок группы цветом `tone` из `menu.ts` |
+| `Sidebar.svelte` | меню на подложке: знак, поиск, разделы, «Настройки», кто вошёл | ставит каркас (`App.svelte`), на телефоне прячется |
+| `NavList.svelte` | разделы меню с живым состоянием | `sections`, `current`, `live` (ответ `/menu`), `all?` (раскрыть все), `onnavigate?` |
+| `MobileTop.svelte`, `Dock.svelte` | шапка и нижняя панель телефона, лист «Ещё» | ставит каркас |
+| `MeMenu.svelte` | тема (тёмная, светлая, как в системе) и выход | `onlogout`, `onclose`, `place?: 'up'\|'down'` |
+| `BarActions.svelte` | действия экрана в шапке листа | действия детьми: экран рисует их у себя, каркас показывает в шапке |
+| `Icon.svelte` | линейный значок 16x16 | `name` из `icons.ts`, `size?` |
+| `shell.svelte.ts` | состояние каркаса | `shell.search`, `shell.more`, `openSearch()` |
 
-Классы стиля админки (`style.css`, `controls.css`, `blocks.css`, `tables.css`, `responsive.css`) для разметки: `.form2` (форма в две колонки), `.split` (превью рядом с настройкой), `section.box`
-(блок на поверхности), `.row`, `.who` и `.initial t0..t3` (кружок с буквой абонента), `.muted`, `.err`, `.ok`, `.warn`, `.num`, `dl.kv`; кнопки `primary`, `danger`, `quiet`.
-На ширине до 860 пикселей меню прячется в кнопку, `.form2` и `.split` в одну колонку, до 640 таблицы становятся карточками.
+Классы стиля админки (`tokens.css`, `style.css`, `controls.css`, `blocks.css`, `tables.css`, `responsive.css`) для разметки: `.form2` (форма в две колонки), `.split` (превью рядом с настройкой), `section.box`
+(блок на листе), `.sec-h` (заголовок блока без коробки), `.big`, `.mid` и `.u` (крупные цифры и мелкая часть), `.delta up|down|flat`, `.row`, `.who` и `.initial t0..t3` или `.av v1..v3` (кружок с буквой),
+`.muted`, `.err`, `.ok`, `.warn`, `.num`, `.mono`, `.kbd`, `dl.kv`, `.seg` (сегменты с `aria-pressed`); кнопки `primary`, `danger`, `quiet`, ссылки-кнопки `.btn` (`primary`, `ghost`, `sm`, `lg`).
+На ширине до 760 точек меню уходит в нижнюю панель, поиск в шапку, `.form2` в одну колонку; до 640 таблицы становятся строками-карточками.

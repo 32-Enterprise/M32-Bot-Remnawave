@@ -1,4 +1,4 @@
-/* Админка: шапка экрана, поля и кнопки. Порядок файлов стиля в style.css. */
+/* Админка: шапка экрана, поля, кнопки и сегменты. Порядок файлов стиля в style.css. */
 
 /* Шапка экрана: заголовок, пояснение, главное действие справа. */
 .screen-head {
@@ -12,7 +12,7 @@
 
 .screen-note {
   margin: 4px 0 0;
-  color: var(--hint);
+  color: var(--ink-3);
 }
 
 .screen-action {
@@ -21,38 +21,46 @@
   gap: 8px;
 }
 
-/* Старые экраны пишут заголовок прямо в main: отступ как у шапки. */
-main > h1 {
-  margin-bottom: 20px;
-}
-
-/* Поля и кнопки. */
+/* Поля и кнопки: высота 30, радиус управления, рамка линией. */
 input,
 select,
 textarea,
-button {
+button,
+.btn {
   max-width: 100%;
-  min-height: 34px;
-  padding: 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-s);
+  background: var(--btn-bg);
+  color: var(--ink);
   font: inherit;
+  font-size: 13px;
+}
+
+input,
+select,
+textarea {
+  background: var(--fill-1);
+}
+
+input,
+select {
+  height: 32px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-3);
 }
 
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--accent);
+  border-color: color-mix(in oklab, var(--link) 60%, var(--rule));
   outline: none;
-}
-
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 0;
+  background: var(--sheet);
+  box-shadow: var(--ring);
 }
 
 input[aria-invalid='true'] {
@@ -61,24 +69,25 @@ input[aria-invalid='true'] {
 
 input[type='checkbox'],
 input[type='radio'] {
+  height: auto;
   min-height: 0;
   accent-color: var(--accent);
 }
 
 /* Выбор файла: кнопка в стиле админки вместо серой кнопки браузера. */
 input[type='file'] {
+  height: auto;
   padding: 3px;
-  color: var(--hint);
-  font-size: 13px;
+  color: var(--ink-3);
 }
 
 input[type='file']::file-selector-button {
   margin-right: 10px;
   padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface-2);
-  color: var(--text);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-s);
+  background: var(--fill-2);
+  color: var(--ink);
   font: inherit;
   font-weight: 500;
   cursor: pointer;
@@ -87,42 +96,83 @@ input[type='file']::file-selector-button {
 textarea {
   width: 100%;
   min-height: 90px;
+  padding: 8px 10px;
   line-height: 1.5;
 }
 
-button {
-  cursor: pointer;
+button,
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-button:hover:not(:disabled) {
-  background: var(--surface-2);
+button:hover:not(:disabled),
+.btn:hover {
+  background: var(--fill-2);
 }
 
-button.primary {
-  border-color: var(--accent);
+.btn svg.i,
+button svg.i {
+  color: var(--ink-3);
+}
+
+/* Главная кнопка экрана: единственное место цвета бренда на листе. */
+button.primary,
+.btn.primary {
+  border-color: transparent;
   background: var(--accent);
   color: var(--accent-text);
+  box-shadow: var(--btn-hi);
 }
 
-button.primary:hover:not(:disabled) {
-  background: var(--accent);
-  opacity: 0.9;
+button.primary:hover:not(:disabled),
+.btn.primary:hover {
+  background: color-mix(in oklab, var(--accent) 90%, var(--text));
 }
 
-button.danger {
+button.primary svg.i,
+.btn.primary svg.i {
+  color: currentColor;
+}
+
+button.danger,
+.btn.danger {
   color: var(--danger);
 }
 
-button.quiet {
+button.quiet,
+.btn.ghost {
   border-color: transparent;
   background: transparent;
-  color: var(--hint);
+  color: var(--ink-2);
 }
 
-/* Наведение кладёт фон surface-2, а подсказка на нём не читается. */
-button.quiet:hover:not(:disabled) {
-  color: var(--text);
+button.quiet:hover:not(:disabled),
+.btn.ghost:hover {
+  background: var(--fill-1);
+  color: var(--ink);
+}
+
+.btn.sm {
+  min-height: 26px;
+  padding: 0 9px;
+}
+
+.btn.lg {
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.btn.icon {
+  width: 30px;
+  padding: 0;
 }
 
 /* Кнопка, которая выглядит ссылкой: название в таблице, по которому открывается подробность. */
@@ -131,13 +181,16 @@ button.link {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--link);
+  color: var(--ink);
   text-align: left;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ink-3) 45%, transparent);
+  text-underline-offset: 3px;
 }
 
 button.link:hover:not(:disabled) {
   background: none;
-  text-decoration: underline;
+  text-decoration-color: var(--ink-3);
 }
 
 button:disabled {
@@ -148,4 +201,37 @@ button:disabled {
 progress {
   max-width: 100%;
   accent-color: var(--accent);
+}
+
+/* Сегменты: выбор одного из нескольких, выбранный поднят листом. */
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: calc(var(--r-s) + 2px);
+  background: var(--fill-2);
+}
+
+.seg button {
+  min-height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.seg button:hover:not(:disabled) {
+  background: none;
+  color: var(--ink);
+}
+
+.seg button[aria-pressed='true'],
+.seg button[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--seg-on);
+  color: var(--ink);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, black 14%, transparent),
+    0 0 0 1px var(--rule-2);
 }

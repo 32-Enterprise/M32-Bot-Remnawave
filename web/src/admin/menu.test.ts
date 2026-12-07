@@ -1,74 +1,95 @@
 import { describe, expect, it } from 'vitest'
 import type { AdminMe } from '../lib/types.gen'
 import { golden } from '../lib/testing/golden'
-import { can, groupOf, menuGroups, sections, visible } from './menu'
+import { LEGACY, SETTINGS, can, items, menuFor, place, route, visible, type Route } from './menu'
 
-describe('меню по правам', () => {
-  it('помощник с правами users и support видит только Абонентов', () => {
-    const helper = golden<AdminMe>('admin_me_helper')
+const owner = golden<AdminMe>('admin_me_owner')
+const helper = golden<AdminMe>('admin_me_helper')
+const titles = (me: AdminMe) => menuFor(me).map((s) => [s.title, s.items.map((i) => i.title)])
+
+describe('меню по задачам', () => {
+  it('шесть разделов в порядке спеки, «Настройки» отдельно внизу', () => {
+    expect(titles(owner)).toEqual([
+      ['Сводка', ['Сводка']],
+      ['Деньги', ['Платежи', 'Кассы']],
+      ['Абоненты', ['Абоненты']],
+      ['Продажи и акции', ['Тарифы', 'Промокоды', 'Кампании', 'Рассылки']],
+      ['Бот и оформление', ['Mini App', 'Меню и кнопки', 'Цвет бренда', 'Тексты', 'Бот']],
+      ['Система', ['Уведомления', 'Команда', 'Журнал', 'Техработы', 'Перенос']],
+    ])
+    expect(visible(owner).at(-1)).toBe(SETTINGS)
+  })
+
+  it('помощник с правом абонентов видит только Абонентов', () => {
     expect(helper.perms).toEqual(['users', 'support'])
-    expect(visible(helper).map((s) => s.title)).toEqual(['Абоненты'])
-    expect(menuGroups(helper).map((g) => g.items.map((s) => s.id))).toEqual([['users']])
+    expect(titles(helper)).toEqual([['Абоненты', ['Абоненты']]])
+    expect(visible(helper).map((i) => i.id)).toEqual(['users'])
   })
 
-  it('владелец видит все разделы', () => {
-    const owner = golden<AdminMe>('admin_me_owner')
-    expect(visible(owner)).toHaveLength(19)
-    expect(visible(owner).map((s) => s.id)).toEqual(sections.map((s) => s.id))
-  })
-
-  it('раздел только владельца не открывается правом', () => {
-    const me: AdminMe = { ...golden<AdminMe>('admin_me_helper'), tg_id: 5, owner: false, perms: ['users', 'grant', 'ban', 'promo', 'tariffs', 'broadcast', 'stats', 'support', 'owner'] }
-    const ids = visible(me).map((s) => s.id)
-    for (const id of ['bot', 'miniapp', 'design', 'palette', 'texts', 'gateways', 'notifications', 'team', 'audit', 'maintenance', 'migrate', 'settings']) {
-      expect(ids).not.toContain(id)
-    }
-    expect(ids).toEqual(['overview', 'users', 'payments', 'tariffs', 'promos', 'campaigns', 'broadcasts'])
-  })
-
-  it('каждый раздел меню имеет экран', async () => {
-    const { screens } = await import('./screens')
-    for (const s of sections) expect(screens[s.id], s.id).toBeDefined()
-    expect(Object.keys(screens).sort()).toEqual(sections.map((s) => s.id).sort())
-  })
-})
-
-describe('группы меню', () => {
-  it('порядок и состав групп как в design.md', () => {
-    const owner = golden<AdminMe>('admin_me_owner')
-    expect(menuGroups(owner).map((g) => g.items.map((s) => s.title))).toEqual([
-      ['Сводка'],
-      ['Абоненты', 'Платежи'],
-      ['Тарифы', 'Промокоды', 'Кампании', 'Рассылки'],
-      ['Бот', 'Mini App', 'Оформление', 'Палитра', 'Тексты'],
-      ['Кассы'],
-      ['Уведомления', 'Команда', 'Журнал', 'Техработы', 'Перенос', 'Настройки'],
+  it('право owner не открывает разделы владельца, пустой раздел не показывается', () => {
+    const me: AdminMe = { ...helper, perms: ['users', 'grant', 'ban', 'promo', 'tariffs', 'broadcast', 'stats', 'support', 'owner'] }
+    expect(titles(me)).toEqual([
+      ['Сводка', ['Сводка']],
+      ['Деньги', ['Платежи']],
+      ['Абоненты', ['Абоненты']],
+      ['Продажи и акции', ['Тарифы', 'Промокоды', 'Кампании', 'Рассылки']],
     ])
   })
 
-  it('у каждой группы значок цветом из палитры, у групп разные цвета', () => {
-    const groups = menuGroups(golden<AdminMe>('admin_me_owner'))
-    for (const g of groups) expect(['accent', 'ok', 'warn', 'link', 'hint']).toContain(g.tone)
-    const titled = groups.filter((g) => g.title)
-    expect(new Set(titled.map((g) => g.tone)).size).toBe(titled.length)
-  })
-
-  it('пустая группа не показывается, у раздела есть группа для шапки', () => {
-    const me: AdminMe = { ...golden<AdminMe>('admin_me_helper'), perms: ['stats'] }
-    expect(menuGroups(me).map((g) => g.items.map((s) => s.id))).toEqual([['overview'], ['payments'], ['campaigns']])
-    expect(groupOf('tariffs')).toBe('Продажи')
-    expect(groupOf('nope')).toBe('')
-  })
-
-  it('у каждого раздела своё имя и подпись', () => {
-    expect(new Set(sections.map((s) => s.id)).size).toBe(sections.length)
-    expect(new Set(sections.map((s) => s.title)).size).toBe(sections.length)
+  it('каждый экран меню есть в таблице экранов и наоборот', async () => {
+    const { screens } = await import('./screens')
+    expect(Object.keys(screens).sort()).toEqual(items.map((i) => i.id).sort())
+    expect(new Set(items.map((i) => i.path)).size).toBe(items.length)
+    expect(new Set(items.map((i) => i.title)).size).toBe(items.length)
   })
 
   it('право на кнопку: владельцу всё, помощнику только свои, owner только владельцу', () => {
-    const helper = golden<AdminMe>('admin_me_helper')
-    const owner = golden<AdminMe>('admin_me_owner')
     expect([can(helper, 'support'), can(helper, 'grant'), can(helper, 'owner')]).toEqual([true, false, false])
     expect([can(owner, 'grant'), can(owner, 'owner')]).toEqual([true, true])
+  })
+})
+
+describe('адреса', () => {
+  const open = (r: Route) => ('item' in r ? `${r.item.id}|${r.arg}` : 'redirect' in r ? `-> ${r.redirect}` : 'none')
+
+  it('закладка на палитру открывает «Цвет бренда»', () => {
+    const r = route('#/palette', owner)
+    expect(r).toEqual({ redirect: '#/look/brand' })
+    const to = route((r as { redirect: string }).redirect, owner)
+    expect('item' in to && to.item.title).toBe('Цвет бренда')
+  })
+
+  it('каждый прежний адрес ведёт на тот же экран на новом месте', () => {
+    const old = ['overview', 'users', 'payments', 'tariffs', 'promos', 'campaigns', 'broadcasts', 'bot', 'miniapp', 'design', 'palette', 'texts']
+    for (const id of [...old, 'gateways', 'notifications', 'team', 'audit', 'maintenance', 'migrate', 'settings']) {
+      let r = route('#/' + id, owner)
+      if ('redirect' in r) r = route(r.redirect, owner)
+      expect('item' in r && r.item.id, id).toBe(id)
+    }
+    expect(Object.keys(LEGACY)).toHaveLength(items.length)
+  })
+
+  it('остаток прежнего адреса переносится, новый адрес открывается как есть', () => {
+    expect(open(route('#/payments/pending', owner))).toBe('-> #/money/payments/pending')
+    expect(open(route('#/money/payments/pending', owner))).toBe('payments|pending')
+    expect(open(route('#/users/7', owner))).toBe('users|7')
+    expect(open(route('#/look/brand', owner))).toBe('palette|')
+    expect(open(route('#/settings', owner))).toBe('settings|')
+  })
+
+  it('адрес раздела ведёт на его первый экран по правам, пустой и чужой на первый экран админа', () => {
+    expect(open(route('#/money', owner))).toBe('-> #/money/payments')
+    expect(open(route('#/system', owner))).toBe('-> #/system/notifications')
+    expect(open(route('', owner))).toBe('-> #/overview')
+    expect(open(route('#/nope/1', owner))).toBe('-> #/overview')
+    expect(open(route('#/money/gateways', helper))).toBe('-> #/users')
+    expect(open(route('#/', { ...helper, perms: [] }))).toBe('none')
+  })
+
+  it('экран сигнала ядра по старому имени', () => {
+    expect(place('payments', 'pending')).toBe('#/money/payments/pending')
+    expect(place('gateways', 'pally')).toBe('#/money/gateways/pally')
+    expect(place('notifications')).toBe('#/system/notifications')
+    expect(place('users', '7')).toBe('#/users/7')
   })
 })

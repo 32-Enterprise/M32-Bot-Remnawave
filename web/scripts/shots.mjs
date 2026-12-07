@@ -1,11 +1,12 @@
-// Снимки экранов витрины (make demo) для работы над дизайном: каждый экран админки на ширине 1440 и 390, каждый
-// экран кабинета как Mini App в светлой и тёмной теме. Chrome без окна, управление через CDP, без зависимостей.
+// Снимки экранов витрины (make demo) для работы над дизайном: каждый экран админки на ширине 1440 и 390 в тёмной
+// и светлой теме, каждый экран кабинета как Mini App в светлой и тёмной теме. Chrome без окна, управление через CDP, без зависимостей.
 //
 //   node scripts/shots.mjs [admin|app] [фильтр ...]
 //
 // admin или app снимает только эту часть. Фильтр это часть имени экрана: `node scripts/shots.mjs admin users pay`.
 // Состояние (куки админки, initData) пишет витрина в web/.demo/state.json, путь меняет DEMO_STATE.
-// Снимки в web/.demo/shots/<часть>-<экран>-<ширина|тема>.png, ошибки консоли и упавшие запросы в errors.txt.
+// Снимки в web/.demo/shots/<часть>-<экран>-<ширина>-<тема>.png (у кабинета без ширины), ошибки консоли и упавшие
+// запросы в errors.txt.
 import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -24,12 +25,29 @@ const wanted = (name) => filters.length === 0 || filters.some((f) => name.includ
 
 const state = JSON.parse(readFileSync(statePath, 'utf8'))
 
-// Экраны админки из таблицы экранов (screens.ts), карточка абонента и сводка за 30 дней (нажатием кнопки периода).
+// Поиск по всей админке: окно открывается клавишами ⌘K, запрос набирается в поле.
+const searchRun = (q) => `(async () => {
+  dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))
+  await new Promise((r) => setTimeout(r, 50))
+  const input = document.querySelector('.cmdk input')
+  if (!input) return 'нет'
+  input.value = ${JSON.stringify(q)}
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  return 'ok'
+})()`
+
+// Экраны админки из таблицы экранов (screens.ts), карточка абонента, сводка за 30 дней (нажатием кнопки периода)
+// и поиск. Старые имена экранов каркас сам переводит на новые адреса.
 function adminScreens() {
   const src = readFileSync(join(web, 'src/admin/screens.ts'), 'utf8')
   const body = src.slice(src.indexOf('export const screens'))
   const ids = [...body.matchAll(/^\s+(\w+): /gm)].map((m) => ({ id: m[1], name: m[1] }))
-  return [...ids, { id: 'overview', name: 'overview-30d', click: '30 дней' }, { id: `users/${state.card_user}`, name: 'users-card' }]
+  return [
+    ...ids,
+    { id: 'overview', name: 'overview-30d', click: '30 дней' },
+    { id: `users/${state.card_user}`, name: 'users-card' },
+    { id: 'overview', name: 'search', run: searchRun('a') },
+  ]
 }
 
 // Экраны кабинета из маршрутов (Routes.svelte), без маршрутов с параметрами.
@@ -130,7 +148,7 @@ async function launch() {
 const errors = []
 
 // tab открывает вкладку в своём контексте браузера (свои куки и sessionStorage) и следит за ошибками и сетью.
-async function tab(cdp, { width, mobile, scheme, initData }) {
+async function tab(cdp, { width, mobile, scheme, initData, adminTheme }) {
   const { browserContextId } = await cdp.send('Target.createBrowserContext', { disposeOnDetach: true })
   const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId })
   const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true })
@@ -185,6 +203,10 @@ async function tab(cdp, { width, mobile, scheme, initData }) {
     await s('Fetch.enable', { patterns: [{ urlPattern: 'https://telegram.org/*' }] })
     await s('Page.addScriptToEvaluateOnNewDocument', { source: telegramStub(initData, scheme) })
   }
+  if (adminTheme) {
+    const set = `if (location.pathname.startsWith('/admin')) try { localStorage.setItem('admin.theme', '${adminTheme}') } catch (e) {}`
+    await s('Page.addScriptToEvaluateOnNewDocument', { source: set })
+  }
   const base = new URL(state.base)
   await s('Network.setCookies', {
     cookies: state.cookies.map((c) => ({ ...c, domain: base.hostname, secure: false, httpOnly: true, sameSite: 'Strict' })),
@@ -201,8 +223,8 @@ async function tab(cdp, { width, mobile, scheme, initData }) {
 
   return {
     // shot открывает адрес с чистой загрузкой страницы, ждёт сеть и пишет PNG. click: перед снимком нажать кнопку
-    // с этим текстом.
-    async shot(url, file, click) {
+    // с этим текстом; run: выполнить выражение (обещание 'нет' значит, что нужного на странице не нашлось).
+    async shot(url, file, click, run) {
       label = file
       await s('Page.navigate', { url: 'about:blank' })
       loaded = false
@@ -215,6 +237,11 @@ async function tab(cdp, { width, mobile, scheme, initData }) {
         const expr = `((b) => (b ? (b.click(), 'ok') : 'нет'))(${find})`
         const { result } = await s('Runtime.evaluate', { expression: expr })
         if (result.value === 'нет') errors.push(`${file}: нет кнопки «${click}»`)
+        await idle()
+      }
+      if (run) {
+        const { result } = await s('Runtime.evaluate', { expression: run, awaitPromise: true })
+        if (result.value === 'нет') errors.push(`${file}: сценарий не нашёл, что нажать`)
         await idle()
       }
       // Окно растягивается на всю страницу: колонки высотой в окно (меню админки) тянутся до низа, как при прокрутке.
@@ -241,10 +268,12 @@ async function main() {
     if (only !== 'app') {
       const screens = adminScreens().filter((x) => wanted(`admin-${x.name}`))
       for (const [width, mobile] of [[1440, false], [390, true]]) {
-        if (screens.length === 0) break
-        const t = await tab(cdp, { width, mobile })
-        for (const x of screens) await t.shot(`${state.base}/admin/#/${x.id}`, `admin-${x.name}-${width}.png`, x.click)
-        await t.close()
+        for (const adminTheme of ['dark', 'light']) {
+          if (screens.length === 0) break
+          const t = await tab(cdp, { width, mobile, adminTheme })
+          for (const x of screens) await t.shot(`${state.base}/admin/#/${x.id}`, `admin-${x.name}-${width}-${adminTheme}.png`, x.click, x.run)
+          await t.close()
+        }
       }
     }
     if (only !== 'admin') {

@@ -1,17 +1,9 @@
-/* Админка: мягкий минимализм. Цвета только из токенов палитры (lib/theme.css и вставка сервера), своих цветов нет.
-   Радиус 12, тонкие линии вместо теней, один акцент на главном действии. Общие блоки: шапка экрана, полоса цифр,
-   таблица со строкой поиска, форма в две колонки, превью рядом с настройкой, заметка, опасная зона.
-   Стиль в пяти файлах, main.ts подключает их по порядку: style.css (основа и каркас: тёмное меню), controls.css
-   (шапка экрана, поля и кнопки), blocks.css (блоки, полоса цифр, формы, заметки), tables.css (таблицы, метки
-   состояния, кружки с буквой), responsive.css (телефон и планшет). */
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font: 400 14px/1.5 var(--font);
-  -webkit-font-smoothing: antialiased;
-}
+/* Админка «Пульт»: характер даёт типографика и один цвет бренда, а не украшения. Меню на тёмной подложке,
+   работа на листе светлее. Цвет бренда только у главной кнопки экрана, линии графика и метки выбранного,
+   цветной текст только у проблемы. Шрифт три ступени: 12, 13, 14, плюс заголовки и крупные цифры.
+   Стиль в файлах по порядку подключения (main.ts): tokens.css (шрифт и производные токены), style.css (основа
+   и каркас), controls.css (кнопки, поля, сегменты), blocks.css (блоки экранов, цифры, формы), tables.css
+   (таблицы, метки состояния, кружки с буквами), responsive.css (телефон). */
 
 *,
 *::before,
@@ -19,23 +11,41 @@ body {
   box-sizing: border-box;
 }
 
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 13px/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Ссылка в тексте цветом текста с тонким подчёркиванием: цвет бренда остаётся за главной кнопкой. */
 a {
-  color: var(--link);
-  text-underline-offset: 2px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ink-3) 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration-color: var(--ink-3);
 }
 
 h1 {
   margin: 0;
   font-size: 22px;
   line-height: 1.25;
-  font-weight: 650;
-  letter-spacing: -0.015em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 h2 {
   margin: 28px 0 10px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 h3 {
@@ -49,155 +59,101 @@ p {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid color-mix(in srgb, var(--link) 60%, transparent);
   outline-offset: 2px;
 }
 
-/* Каркас: боковое меню и страница. */
-.shell {
+svg.i {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-xs);
+  background: var(--fill-1);
+  color: var(--ink-3);
+  font: 500 12px/1 var(--code);
+  white-space: nowrap;
+}
+
+/* Каркас: меню на подложке, работа на листе. */
+.app {
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-columns: 248px minmax(0, 1fr);
   min-height: 100vh;
 }
 
-.side {
-  position: sticky;
-  top: 0;
+.sheet {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  height: 100vh;
-  overflow-y: auto;
-  padding: 18px 12px;
-  background: var(--text);
-  color: var(--bg);
-}
-
-/* Тёмное меню цвета текста: подписи и пункты смешаны с фоном страницы, чтобы читались при любой палитре. */
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 10px 16px;
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-.brand img {
-  flex: none;
-  border-radius: 8px;
-}
-
-.group {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  margin-bottom: 10px;
-}
-
-.group-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px 6px;
-  color: color-mix(in srgb, var(--bg) 58%, var(--text));
-  font-size: 12px;
-  font-weight: 500;
-}
-
-/* Значок группы: одна форма, цвет из палитры, осветлённый к фону страницы, чтобы был виден на тёмном. */
-.glyph {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-}
-
-.glyph.accent {
-  background: color-mix(in srgb, var(--accent) 65%, var(--bg));
-}
-
-.glyph.ok {
-  background: color-mix(in srgb, var(--ok) 65%, var(--bg));
-}
-
-.glyph.warn {
-  background: color-mix(in srgb, var(--warn) 65%, var(--bg));
-}
-
-.glyph.link {
-  background: color-mix(in srgb, var(--link) 65%, var(--bg));
-}
-
-.glyph.hint {
-  background: color-mix(in srgb, var(--hint) 65%, var(--bg));
-}
-
-.side a {
-  padding: 5px 10px 5px 26px;
-  border-radius: var(--radius-sm);
-  color: color-mix(in srgb, var(--bg) 84%, var(--text));
-  text-decoration: none;
-}
-
-.side a:hover {
-  background: color-mix(in srgb, var(--bg) 8%, var(--text));
-  color: var(--bg);
-}
-
-/* Открытый раздел: светлее фон и метка акцентом слева. */
-.side a.on {
-  background: color-mix(in srgb, var(--bg) 14%, var(--text));
-  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 70%, var(--bg));
-  color: var(--bg);
-  font-weight: 600;
-}
-
-.side .logout {
-  margin-top: auto;
-  align-self: flex-start;
-  color: color-mix(in srgb, var(--bg) 62%, var(--text));
-}
-
-.side button.quiet:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--bg) 8%, var(--text));
-  color: var(--bg);
-}
-
-.scrim,
-.menu-btn {
-  display: none;
-}
-
-.page {
   min-width: 0;
+  min-height: calc(100vh - 16px);
+  margin: 8px 8px 8px 0;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-l);
+  background: var(--sheet);
+  box-shadow: var(--sheet-shadow);
+  overflow: clip;
 }
 
-.top {
+/* Шапка листа: путь к экрану, ожидание «Да» и действия экрана справа. */
+.bar {
   position: sticky;
   top: 0;
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-height: 52px;
-  padding: 8px 40px;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg);
+  padding: 0 16px 0 24px;
+  border-bottom: 1px solid var(--rule-2);
+  background: var(--sheet);
 }
 
 .crumbs {
   display: flex;
+  align-items: center;
   gap: 8px;
-  flex: 1;
   min-width: 0;
-  font-size: 13px;
+  font-size: 14px;
+  white-space: nowrap;
 }
 
-main {
-  max-width: 1120px;
-  padding: 28px 40px 64px;
+.crumbs .g {
+  color: var(--ink-3);
+}
+
+.crumbs .sep {
+  color: var(--rule);
+}
+
+.crumbs .p {
+  font-weight: 560;
+}
+
+.bar .sp {
+  flex: 1;
+}
+
+.bar-acts {
+  display: flex;
+  gap: 2px;
+}
+
+.page {
+  min-width: 0;
+  padding: 28px 32px 48px;
 }
 
 main.center {
@@ -213,4 +169,134 @@ main.center {
 
 .login-page h1 {
   margin-bottom: 16px;
+}
+
+/* Меню: пункт с значком, справа живое состояние; раскрытый раздел показывает экраны с меткой выбранного. */
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--r-s);
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 450;
+  text-decoration: none;
+}
+
+.nav a:hover {
+  background: var(--fill-1);
+  color: var(--ink);
+}
+
+.nav a svg.i {
+  color: var(--ink-3);
+}
+
+.nav a .t {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav .meta {
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.nav .meta.warn {
+  padding: 1px 6px;
+  border-radius: var(--r-xs);
+  background: var(--soft-warn);
+  color: var(--warn);
+  font-weight: 550;
+}
+
+.nav a.on {
+  background: var(--fill-2);
+  color: var(--ink);
+  font-weight: 520;
+}
+
+.nav a.on svg.i {
+  color: var(--ink);
+}
+
+.nav .kids {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 2px 0 6px 17px;
+  padding-left: 9px;
+  border-left: 1px solid var(--rule);
+}
+
+.nav .kids a {
+  position: relative;
+  height: 28px;
+  font-size: 13px;
+}
+
+.nav .kids a.on {
+  background: none;
+  color: var(--ink);
+  font-weight: 520;
+}
+
+.nav .kids a.on::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: -10.5px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--link);
+}
+
+/* Знак админки: иконка бота на квадрате цвета бренда. */
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-s);
+  background: var(--accent);
+  box-shadow: var(--btn-hi);
+  overflow: hidden;
+}
+
+.mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Всплывающее: окно поиска, меню владельца, лист «Ещё». Единственные слои с тенью. */
+.pop {
+  border-radius: var(--r-m);
+  background: var(--pop);
+  box-shadow: var(--pop-shadow);
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  border: 0;
+  background: var(--scrim);
 }
