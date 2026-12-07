@@ -27,7 +27,8 @@ func TestAppHeaders(t *testing.T) {
 func TestAdminHeaders(t *testing.T) {
 	rec := get(newHandler(built(), nil), "GET", "/admin/")
 	got := rec.Header().Get("Content-Security-Policy")
-	if got != "default-src 'self'; script-src 'self'; frame-ancestors 'none'" {
+	// img-src data: нужен превью «Оформления»: фото экрана приходит в JSON и показывается картинкой data:.
+	if got != "default-src 'self'; script-src 'self'; img-src 'self' data:; frame-ancestors 'none'" {
 		t.Errorf("CSP админки: %q", got)
 	}
 	// Админка не встраивается и не грузит чужие скрипты, в том числе скрипт Telegram.
