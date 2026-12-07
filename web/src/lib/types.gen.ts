@@ -350,6 +350,23 @@ export interface AdminOwnLimits {
   reset: string;
 }
 
+export interface AdminPalette {
+  name: string;
+  accent: string;
+  current: PaletteView;
+  sets: PaletteView[];
+}
+
+export interface AdminPalettePreview {
+  palette: PaletteView | null;
+  problems: AdminSettingProblem[];
+}
+
+export interface AdminPaletteReq {
+  palette: string;
+  accent: string;
+}
+
 export interface AdminPayPeriod {
   created: number;
   paid: number;

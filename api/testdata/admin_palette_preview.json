@@ -1,0 +1,34 @@
+{
+  "palette": {
+    "name": "custom",
+    "light": {
+      "bg": "#f5f3f2",
+      "surface": "#fdfcfc",
+      "surface2": "#ebe7e5",
+      "text": "#251c18",
+      "hint": "#7b645b",
+      "line": "#ded6d3",
+      "accent": "#c2410c",
+      "accent_text": "#ffffff",
+      "link": "#c2410c",
+      "danger": "#b3382c",
+      "ok": "#2b7a4b",
+      "warn": "#8f5c12"
+    },
+    "dark": {
+      "bg": "#161210",
+      "surface": "#201a18",
+      "surface2": "#2d2522",
+      "text": "#ede6e3",
+      "hint": "#ad9890",
+      "line": "#382d29",
+      "accent": "#f47a48",
+      "accent_text": "#111111",
+      "link": "#f47a48",
+      "danger": "#ff8a7a",
+      "ok": "#6fd391",
+      "warn": "#e0a85a"
+    }
+  },
+  "problems": []
+}
