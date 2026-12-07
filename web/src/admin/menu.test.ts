@@ -14,7 +14,7 @@ describe('меню по задачам', () => {
       ['Деньги', ['Платежи', 'Кассы']],
       ['Абоненты', ['Абоненты']],
       ['Продажи и акции', ['Тарифы', 'Промокоды', 'Кампании', 'Рассылки']],
-      ['Бот и оформление', ['Mini App', 'Меню и кнопки', 'Цвет бренда', 'Тексты', 'Бот']],
+      ['Бот и оформление', ['Mini App', 'Меню и кнопки', 'Цвет бренда', 'Тексты']],
       ['Система', ['Уведомления', 'Команда', 'Журнал', 'Техработы', 'Перенос']],
     ])
     expect(visible(owner).at(-1)).toBe(SETTINGS)
@@ -60,13 +60,19 @@ describe('адреса', () => {
   })
 
   it('каждый прежний адрес ведёт на тот же экран на новом месте', () => {
-    const old = ['overview', 'users', 'payments', 'tariffs', 'promos', 'campaigns', 'broadcasts', 'bot', 'miniapp', 'design', 'palette', 'texts']
+    const old = ['overview', 'users', 'payments', 'tariffs', 'promos', 'campaigns', 'broadcasts', 'miniapp', 'design', 'palette', 'texts']
     for (const id of [...old, 'gateways', 'notifications', 'team', 'audit', 'maintenance', 'migrate', 'settings']) {
       let r = route('#/' + id, owner)
       if ('redirect' in r) r = route(r.redirect, owner)
       expect('item' in r && r.item.id, id).toBe(id)
     }
-    expect(Object.keys(LEGACY)).toHaveLength(items.length)
+    expect(Object.keys(LEGACY)).toHaveLength(items.length + 1)
+  })
+
+  it('экрана «Бот» нет: его адрес ведёт к опасным действиям «Настроек»', () => {
+    expect(items.some((i) => i.id === 'bot')).toBe(false)
+    expect(open(route('#/bot', owner))).toBe('-> #/settings/danger')
+    expect(open(route('#/settings/danger', owner))).toBe('settings|danger')
   })
 
   it('остаток прежнего адреса переносится, новый адрес открывается как есть', () => {

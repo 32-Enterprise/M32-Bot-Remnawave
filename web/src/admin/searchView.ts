@@ -2,7 +2,7 @@ import type { AdminMe, AdminSearch, AdminSetting } from '../lib/types.gen'
 import { dt, rub } from './format'
 import { payStatus, subStatusTitle } from './labels'
 import { can, items, place, sectionOf, type Item } from './menu'
-import { groupTitle } from './settingsView'
+import { fold, placeOf } from './settingsView'
 import type { IconName } from './ui/icons'
 import { initialOf } from './usersView'
 
@@ -163,7 +163,6 @@ export function plainQuery(q: string): string {
 
 // Экран, где настраивается ключ со своим экраном (settings.Screen*): имя экрана в screens.ts.
 const SETTING_SCREENS: Record<string, string> = {
-  bot: 'bot',
   miniapp: 'miniapp',
   design: 'design',
   brand: 'palette',
@@ -176,10 +175,11 @@ const SETTING_SCREENS: Record<string, string> = {
 export function settingHits(list: AdminSetting[], query: string): Hit[] {
   const q = plainQuery(query)
   if (!q || q.startsWith('@') || q.startsWith('#')) return []
+  const f = fold(q)
   const out: Hit[] = []
   for (const s of list) {
     if (s.group === 'internal') continue
-    if (!s.key.toLowerCase().includes(q) && !s.desc.toLowerCase().includes(q)) continue
+    if (!fold(s.key).includes(f) && !fold(s.desc).includes(f)) continue
     const screen = SETTING_SCREENS[s.screen]
     const it = itemOf(screen ?? 'settings')
     out.push({
@@ -187,7 +187,7 @@ export function settingHits(list: AdminSetting[], query: string): Hit[] {
       key: `s${s.key}`,
       title: s.desc || s.key,
       hint: s.key,
-      side: screen ? pathOf(it) : `${it.title} / ${groupTitle(s.group)}`,
+      side: screen ? pathOf(it) : `${it.title} / ${placeOf(s).task}`,
       href: screen ? place(screen) : place('settings', s.key),
       icon: 'sliders',
       details: [

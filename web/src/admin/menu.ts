@@ -57,7 +57,6 @@ const SECTIONS: Section[] = [
       item('design', 'look/design', 'Меню и кнопки', 'owner'),
       item('palette', 'look/brand', 'Цвет бренда', 'owner'),
       item('texts', 'look/texts', 'Тексты', 'owner'),
-      item('bot', 'look/bot', 'Бот', 'owner'),
     ],
   },
   {
@@ -80,8 +79,9 @@ export const SETTINGS: Item = item('settings', 'settings', 'Настройки',
 export const items: Item[] = [...SECTIONS.flatMap((s) => s.items), SETTINGS]
 
 /** Прежние адреса #/<id> и экраны сигналов ядра: старое имя экрана и его новый адрес. Закладки и ссылки
- * из уведомлений бота открывают те же экраны на новых местах. */
-export const LEGACY: Record<string, string> = Object.fromEntries(items.map((i) => [i.id, i.path]))
+ * из уведомлений бота открывают те же экраны на новых местах. Экрана «Бот» больше нет: поддержка и подключение
+ * в «Настройках», токен и ссылка входа в их опасных действиях, туда и ведёт его адрес. */
+export const LEGACY: Record<string, string> = { ...Object.fromEntries(items.map((i) => [i.id, i.path])), bot: 'settings/danger' }
 
 /** Есть ли у админа право: владельцу можно всё, 'owner' только владельцу. Сайт лишь прячет кнопки, проверяет сервер. */
 export function can(me: AdminMe, perm: string): boolean {

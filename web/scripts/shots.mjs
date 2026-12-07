@@ -36,8 +36,8 @@ const searchRun = (q) => `(async () => {
   return 'ok'
 })()`
 
-// Экраны админки из таблицы экранов (screens.ts), карточка абонента, сводка за год (нажатием кнопки периода)
-// и поиск. Старые имена экранов каркас сам переводит на новые адреса.
+// Экраны админки из таблицы экранов (screens.ts), карточка абонента, строка настройки в правке, сводка за год
+// (нажатием кнопки периода) и поиск. Старые имена экранов каркас сам переводит на новые адреса.
 function adminScreens() {
   const src = readFileSync(join(web, 'src/admin/screens.ts'), 'utf8')
   const body = src.slice(src.indexOf('export const screens'))
@@ -46,6 +46,7 @@ function adminScreens() {
     ...ids,
     { id: 'overview', name: 'overview-year', click: 'Год' },
     { id: `users/${state.card_user}`, name: 'users-card' },
+    { id: 'settings/pay.presets', name: 'settings-edit' },
     { id: 'overview', name: 'search', run: searchRun('a') },
   ]
 }

@@ -14,7 +14,7 @@
 | `confirms.svelte.ts` | ожидание «Да» | `trackPending(res)`: ответ с `pending`, `confirm_id`, `expires_at`; `true`, если ждёт «Да». После «Да» каркас монтирует экран заново (событие `RELOAD`), после «Нет» и конца срока плашка пишет короткое сообщение |
 | `Table.svelte` | таблица `tbl` | `rows`, `key(row)`, `cols: {label, num?, nowrap?, wrap?, text?(row), cell?: Snippet<[row]>}[]`, `empty?`, `emptyAction?` (сниппет: кнопка первого действия в пустой таблице); подпись колонки уходит в `data-label`. `nowrap` для дат и меток, `wrap` для колонки длинного текста |
 | `Toolbar.svelte` | строка поиска над таблицей | `bind:q`, `placeholder?`, `onsearch()` по Enter, фильтры детьми |
-| `Toggle.svelte` | флаг переключателем | `bind:checked`, `label`, `hint?`, `disabled?`, `onchange?(on)` |
+| `Toggle.svelte` | флаг переключателем | `bind:checked`, `label`, `hint?`, `disabled?`, `bare?` (подпись только для чтения с экрана), `onchange?(on)` |
 | `Money.svelte` | сумма в рублях | `bind:kop` (копейки или `null`, пока ввод не разобран), `label`, `id`, `hint?` |
 | `money.ts` | деньги на экране | `rub(kop)` «1 990,00 ₽», `parseRub(s)`, `rubField(kop)` для поля |
 | `Field.svelte` | поле формы с подписью | `label`, `id`, `hint?`, `wide?` (на обе колонки `.form2`), поле детьми |

@@ -88,20 +88,6 @@
     white-space: nowrap;
   }
   @media (max-width: 640px) {
-    table tr.grp {
-      display: flex;
-      padding: 0;
-    }
-    table tr.grp td {
-      display: block;
-      flex: 1 1 auto;
-      width: auto;
-      height: auto;
-      padding: 8px 16px;
-    }
-    table tr.grp td.gr {
-      flex: none;
-    }
     tr.pr {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -112,6 +98,13 @@
     tr.pr td {
       align-items: center;
       padding: 0;
+    }
+    /* Ждущий платёж подсвечен строкой целиком: у ячеек в сетке заливка шла бы пятнами. */
+    tr.pr.pend {
+      background: color-mix(in srgb, var(--warn) 4%, transparent);
+    }
+    tr.pend td {
+      background: none;
     }
     tr.pr td::before {
       content: none;

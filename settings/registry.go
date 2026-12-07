@@ -51,12 +51,13 @@ type Def struct {
 	Screen string
 }
 
-// Экраны админки, у которых есть свои настройки.
+// Экраны админки, у которых есть свои настройки. ScreenSettings это сами «Настройки»: так помечены ключи,
+// которые там правят особо (поддержка и подключение в «Бот и оформление», токен бота в опасных действиях «Системы»).
 const (
 	ScreenGateways    = "gateways"
 	ScreenNotify      = "notify"
 	ScreenDesign      = "design"
-	ScreenBot         = "bot"
+	ScreenSettings    = "settings"
 	ScreenMaintenance = "maintenance"
 )
 
@@ -201,7 +202,7 @@ var base = []Def{
 		Desc: "Готовые суммы пополнения в рублях через запятую"},
 	{Key: "stars.rate", Kind: KindMoney, Default: "150", Group: "pay", Money: true,
 		Desc: "Сколько копеек стоит одна звезда Telegram"},
-	{Key: "connect.apps", Kind: KindString, Default: "happ,v2raytun", Group: "bot", Screen: ScreenBot,
+	{Key: "connect.apps", Kind: KindString, Default: "happ,v2raytun", Group: "bot", Screen: ScreenSettings,
 		Desc: "Приложения на экране подключения через запятую, первое главное. Лучше одно-два"},
 	{Key: "app.miniapp", Kind: KindBool, Default: "false", Group: "bot", Screen: ScreenMiniApp,
 		Desc: "Кнопка меню бота открывает Mini App (кабинет). Выключено: обычный список команд"},
@@ -217,7 +218,7 @@ var base = []Def{
 		Desc: "Свои пункты меню, до 10: id, text, emoji, style и ровно одно из url (https:// или t.me/) и страницы (title до 64, body до 3000 символов). В меню попадают через c:id в bot.menu"},
 	{Key: "bot.polling", Kind: KindBool, Default: "false", Group: "bot", Restart: true,
 		Desc: "Опрос getUpdates вместо вебхука: для запуска на своём компьютере без https. Применяется после перезапуска"},
-	{Key: "support.contact", Kind: KindString, Default: "", Group: "bot", Screen: ScreenBot,
+	{Key: "support.contact", Kind: KindString, Default: "", Group: "bot", Screen: ScreenSettings,
 		Desc: "Контакт поддержки: @имя или ссылка. Его видят заблокированные абоненты, а если админ-группа не привязана, все. Пусто: текст без контакта"},
 	{Key: "maintenance.on", Kind: KindBool, Default: "false", Group: "bot", Screen: ScreenMaintenance,
 		Desc: "Техработы: абоненты видят текст о работах, админы пользуются ботом. Оплаты и панель работают"},
@@ -239,7 +240,7 @@ var base = []Def{
 		Desc: "Адреса обратных прокси, которым верим в заголовках X-Real-IP и X-Forwarded-For: IP и сети через запятую. Пусто: заголовки не читаются. Меняется только через «Да» владельца"},
 	{Key: "backup.keep", Kind: KindInt, Default: "14", Group: "backup",
 		Desc: "Сколько последних ежедневных бэкапов базы хранить, остальные удаляются"},
-	{Key: "bot.token", Kind: KindString, Default: "", Group: "bot", Secret: true, Screen: ScreenBot,
+	{Key: "bot.token", Kind: KindString, Default: "", Group: "bot", Secret: true, Screen: ScreenSettings,
 		Desc: "Новый токен бота после смены из админки. Пустой значит токен из .env"},
 	{Key: "panel.reconcile_minutes", Kind: KindInt, Default: "60", Group: "panel",
 		Desc: "Как часто сверять базу с панелью, минуты"},

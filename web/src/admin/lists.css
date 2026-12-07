@@ -263,4 +263,37 @@ button.lk:hover:not(:disabled) {
   .flush table.tbl td:last-child {
     padding-inline: 0;
   }
+
+  /* Заголовок группы одной полосой во всю ширину: заливка у строки, не у ячеек. */
+  table.tbl tr.grp {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding-block: 8px;
+    background: var(--fill-1);
+  }
+
+  table.tbl tr.grp.warn {
+    background: var(--soft-warn);
+  }
+
+  table.tbl tr.grp td,
+  table.tbl tr.grp.warn td,
+  table.tbl tbody tr.grp:hover td,
+  table.tbl tbody tr.grp.warn:hover td {
+    display: block;
+    width: auto;
+    height: auto;
+    padding: 0;
+    background: none;
+  }
+
+  table.tbl tr.grp td::before {
+    content: none;
+  }
+
+  table.tbl tr.grp td.gr {
+    flex: none;
+    margin-left: auto;
+  }
 }
