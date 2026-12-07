@@ -83,6 +83,47 @@ func TestAppModeNoticeButtons(t *testing.T) {
 	}
 }
 
+// Режим app: экран, открытый действием, ведёт дальше по разделам. В подписке из уведомления «Подключить» и «Продлить»
+// открывают свои разделы, после оплаты «Подключить» тоже; «Меню» по-прежнему ведёт на экран app.
+func TestAppModeActionButtons(t *testing.T) {
+	e := newEnv(t)
+	e.start(t)
+	e.set(t, "bot.mode", "app")
+	e.press(t, userTg, 5, "sub:n")
+	got := render(e.api.take())
+	if strings.Contains(got, appBtn) || !strings.Contains(got, "→ buy:n]") {
+		t.Fatalf("подписка из уведомления:\n%s", got)
+	}
+	e.press(t, userTg, 5, "buy:n")
+	if got := render(e.api.take()); strings.Contains(got, appBtn) {
+		t.Fatalf("«Продлить» с подписки открыл экран app:\n%s", got)
+	}
+	e.set(t, "bot.mode", "text")
+	e.press(t, userTg, 5, "sub")
+	if got := render(e.api.take()); strings.Contains(got, ":n]") {
+		t.Fatalf("метка в текстовом режиме:\n%s", got)
+	}
+}
+
+// Метка noticeArg ставится только на кнопки разделов меню и своих страниц, один раз и в пределах данных Telegram.
+func TestMarkAct(t *testing.T) {
+	for _, c := range []struct{ name, in, want string }{
+		{"подключить после оплаты", "con", "con:n"},
+		{"раздел с аргументом", "buy:5", "buy:5:n"},
+		{"своя страница", "pg:1", "pg:1:n"},
+		{"уже с меткой", "sub:n", "sub:n"},
+		{"меню", "m", "m"},
+		{"поддержка", "help", "help"},
+		{"действие", "bt:1", "bt:1"},
+		{"аргументов под предел", "buy:1:2:3:4", "buy:1:2:3:4"},
+		{"без данных", "", ""},
+	} {
+		if got := markAct(Button{Data: c.in}).Data; got != c.want {
+			t.Errorf("%s: %q, ждали %q", c.name, got, c.want)
+		}
+	}
+}
+
 // Раздел Mini App выключен: бот остаётся текстовым, даже если режим app записан.
 func TestAppModeNeedsFeature(t *testing.T) {
 	e := newEnv(t)

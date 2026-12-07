@@ -52,6 +52,39 @@ func (b *Bot) menuScreen(fn action) action {
 	}
 }
 
+// markActs метит в режиме Mini App кнопки разделов меню на экране noticeArg. Экран меню в этом режиме не рисуется,
+// значит, любой экран бота открыт действием: уведомлением, оплатой, кнопкой раздела из уведомления. Его кнопки
+// продолжают действие («Подключить» после оплаты, «Продлить» в подписке) и должны открывать раздел, а не экран
+// «Открыть приложение». Старые сообщения текстового меню остаются без метки и ведут на экран app.
+func (b *Bot) markActs(r *req, s Screen) Screen {
+	if !b.appMode(r) {
+		return s
+	}
+	rows := make([][]Button, len(s.Rows))
+	for i, row := range s.Rows {
+		rows[i] = make([]Button, len(row))
+		for j, bt := range row {
+			rows[i][j] = markAct(bt)
+		}
+	}
+	s.Rows = rows
+	return s
+}
+
+// markAct добавляет noticeArg к данным кнопки раздела меню, если метки ещё нет и данные не выйдут за пределы Telegram.
+func markAct(bt Button) Button {
+	if bt.Data == "" {
+		return bt
+	}
+	d, err := parseData(bt.Data)
+	if err != nil || !(menuAct(d.Act) || d.Act == "pg") || slices.Contains(d.Args, noticeArg) ||
+		len(d.Args) >= 4 || len(bt.Data)+len(noticeArg)+1 > maxData {
+		return bt
+	}
+	bt.Data += ":" + noticeArg
+	return bt
+}
+
 // appScreen это экран режима Mini App: фото экрана app или баннер, название, статус как в меню, кнопка Mini App
 // и поддержка, если раздел включён.
 func (b *Bot) appScreen(r *req, sub core.Subscription, hasSub bool) Screen {
