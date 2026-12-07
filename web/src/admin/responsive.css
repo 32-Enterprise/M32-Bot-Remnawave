@@ -12,8 +12,10 @@
     background: var(--sheet);
   }
 
+  /* Строки сетки по содержимому: на коротком экране лишняя высота не уходит в строку верхней шапки. */
   .app {
     grid-template-columns: minmax(0, 1fr);
+    align-content: start;
   }
 
   .sheet {
