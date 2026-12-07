@@ -1,6 +1,7 @@
 import type { AdminGatewayName, AdminPayment } from '../lib/types.gen'
 import { dt, rub } from './format'
 import { payStatus } from './labels'
+import type { Tone } from './ui/Pill.svelte'
 
 // payView это строка платежа для экрана. Можно ли подтвердить или вернуть платёж, решает сервер
 // (can_confirm, can_refund по статусу, кассе и правам админа), название кассы тоже с сервера.
@@ -12,7 +13,7 @@ export function payView(p: AdminPayment) {
     gateway: p.gateway_title || p.gateway,
     amount: rub(p.amount),
     status: payStatus[p.status] ?? p.status,
-    tone: p.status === 'paid' ? 'ok' : p.status === 'failed' ? 'err' : p.status === 'pending' ? 'warn' : 'muted',
+    tone: (p.status === 'paid' ? 'ok' : p.status === 'failed' ? 'danger' : p.status === 'pending' ? 'warn' : 'muted') as Tone,
     created: dt(p.created_at),
     paid: dt(p.paid_at),
     canConfirm: p.can_confirm,

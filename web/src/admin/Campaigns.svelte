@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pill from './ui/Pill.svelte'
   import type { AdminCampaign, AdminCampaignList, AdminCampaignReport } from '../lib/types.gen'
   import { api, errText, qs } from './api'
   import { campaignView, emptyCampaign, formToCampaign, reportView } from './campaignsView'
@@ -114,7 +115,7 @@
   </section>
 {/if}
 
-{#snippet code(r: Row)}{r.code}{#if !r.active} <span class="muted">выключена</span>{/if}{/snippet}
+{#snippet code(r: Row)}<span>{r.code}</span>{#if !r.active}<Pill>выключена</Pill>{/if}{/snippet}
 {#snippet link(r: Row)}
   {#if r.link}<button class="quiet" onclick={() => copy(r.link)}>Скопировать</button>{:else}<span class="muted">нет имени бота</span>{/if}
 {/snippet}
@@ -125,10 +126,12 @@
   </div>
 {/snippet}
 
+{#snippet firstCampaign()}<button class="primary" onclick={() => (form = emptyCampaign())}>Создать кампанию</button>{/snippet}
 <Table
   {rows}
   key={(r) => r.id}
-  empty="Кампаний пока нет"
+  empty="Кампаний пока нет: ссылка кампании считает запуски и оплаты от рекламы или партнёра"
+  emptyAction={edit && !form ? firstCampaign : undefined}
   cols={[
     { label: 'Код', cell: code },
     { label: 'Название', text: (r) => r.name },

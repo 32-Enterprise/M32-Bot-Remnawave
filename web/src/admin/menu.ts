@@ -8,16 +8,21 @@ export interface Section {
   perm: string
 }
 
+// Цвет значка группы в боковом меню: один из токенов палитры.
+export type GroupTone = 'accent' | 'ok' | 'warn' | 'link' | 'hint'
+
 export interface MenuGroup {
   title: string // подпись группы в меню, у первой группы пустая
+  tone: GroupTone
   items: Section[]
 }
 
 // Группы бокового меню, порядок из design.md («Вид админки»).
 const GROUPS: MenuGroup[] = [
-  { title: '', items: [{ id: 'overview', title: 'Сводка', perm: 'stats' }] },
+  { title: '', tone: 'accent', items: [{ id: 'overview', title: 'Сводка', perm: 'stats' }] },
   {
     title: 'Абоненты',
+    tone: 'accent',
     items: [
       { id: 'users', title: 'Абоненты', perm: 'users' },
       { id: 'payments', title: 'Платежи', perm: 'stats' },
@@ -25,6 +30,7 @@ const GROUPS: MenuGroup[] = [
   },
   {
     title: 'Продажи',
+    tone: 'ok',
     items: [
       { id: 'tariffs', title: 'Тарифы', perm: 'tariffs' },
       { id: 'promos', title: 'Промокоды', perm: 'promo' },
@@ -34,6 +40,7 @@ const GROUPS: MenuGroup[] = [
   },
   {
     title: 'Бот и вид',
+    tone: 'link',
     items: [
       { id: 'bot', title: 'Бот', perm: 'owner' },
       { id: 'design', title: 'Оформление', perm: 'owner' },
@@ -41,9 +48,10 @@ const GROUPS: MenuGroup[] = [
       { id: 'texts', title: 'Тексты', perm: 'owner' },
     ],
   },
-  { title: 'Оплата', items: [{ id: 'gateways', title: 'Кассы', perm: 'owner' }] },
+  { title: 'Оплата', tone: 'warn', items: [{ id: 'gateways', title: 'Кассы', perm: 'owner' }] },
   {
     title: 'Система',
+    tone: 'hint',
     items: [
       { id: 'notifications', title: 'Уведомления', perm: 'owner' },
       { id: 'team', title: 'Команда', perm: 'owner' },
@@ -72,7 +80,7 @@ export function visible(me: AdminMe): Section[] {
 
 /** Группы меню с разделами, которые видит админ. Группа без видимых разделов не показывается. */
 export function menuGroups(me: AdminMe): MenuGroup[] {
-  return GROUPS.map((g) => ({ title: g.title, items: g.items.filter((s) => allowed(me, s)) })).filter((g) => g.items.length > 0)
+  return GROUPS.map((g) => ({ ...g, items: g.items.filter((s) => allowed(me, s)) })).filter((g) => g.items.length > 0)
 }
 
 /** Подпись группы раздела для шапки страницы. */

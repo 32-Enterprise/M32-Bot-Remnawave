@@ -46,6 +46,13 @@ describe('группы меню', () => {
     ])
   })
 
+  it('у каждой группы значок цветом из палитры, у групп разные цвета', () => {
+    const groups = menuGroups(golden<AdminMe>('admin_me_owner'))
+    for (const g of groups) expect(['accent', 'ok', 'warn', 'link', 'hint']).toContain(g.tone)
+    const titled = groups.filter((g) => g.title)
+    expect(new Set(titled.map((g) => g.tone)).size).toBe(titled.length)
+  })
+
   it('пустая группа не показывается, у раздела есть группа для шапки', () => {
     const me: AdminMe = { ...golden<AdminMe>('admin_me_helper'), perms: ['stats'] }
     expect(menuGroups(me).map((g) => g.items.map((s) => s.id))).toEqual([['overview'], ['payments'], ['campaigns']])

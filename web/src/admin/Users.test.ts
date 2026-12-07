@@ -15,7 +15,11 @@ describe('экран «Абоненты»', () => {
     const calls = fakeServer({ 'GET /users': golden<AdminUserList>('admin_users_list') })
     const root = await showScreen(Users)
     expect(calls[0]?.path).toBe('/users')
-    expect([...root.querySelectorAll('a[href^="#/users/"]')].map((a) => a.textContent)).toContain('@ivan')
+    expect([...root.querySelectorAll('a[href^="#/users/"] .who-name')].map((a) => a.textContent)).toContain('@ivan')
+    // Состояние цветной меткой, бан опасным цветом.
+    const pills = [...root.querySelectorAll('.pill')].map((p) => `${p.className.replace(/svelte-\S+/g, '').trim()}:${p.textContent}`)
+    expect(pills.length).toBeGreaterThan(0)
+    for (const p of pills) expect(p).toMatch(/^pill (ok|info|warn|danger|muted):/)
     for (const td of root.querySelectorAll('td')) expect(td.hasAttribute('data-label')).toBe(true)
 
     type(root.querySelector('input[type=search]') as HTMLInputElement, 'ivan')

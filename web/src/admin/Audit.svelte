@@ -71,12 +71,12 @@
   key={(r) => r.id}
   empty={loaded ? 'Записей нет' : 'Загрузка'}
   cols={[
-    { label: 'Когда', text: (r) => r.when },
-    { label: 'Админ', text: (r) => String(r.admin || '—') },
+    { label: 'Когда', nowrap: true, text: (r) => r.when },
+    { label: 'Админ', nowrap: true, text: (r) => String(r.admin || '—') },
     { label: 'Действие', text: (r) => r.action },
-    { label: 'Над чем', cell: target },
-    { label: 'Подробности', text: (r) => r.details || '—' },
-    { label: 'IP', text: (r) => r.ip },
+    { label: 'Над чем', nowrap: true, cell: target },
+    { label: 'Подробности', wrap: true, text: (r) => r.details || '—' },
+    { label: 'IP', nowrap: true, text: (r) => r.ip },
   ]}
 />
 {#if next}<p><button onclick={() => load(next)}>Ещё</button></p>{/if}

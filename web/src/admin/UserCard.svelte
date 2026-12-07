@@ -12,6 +12,7 @@
   import Field from './ui/Field.svelte'
   import Money from './ui/Money.svelte'
   import Note from './ui/Note.svelte'
+  import Pill from './ui/Pill.svelte'
   import ScreenHead from './ui/ScreenHead.svelte'
   import Stats from './ui/Stats.svelte'
   import Table from './ui/Table.svelte'
@@ -85,6 +86,7 @@
 {#snippet payActions(p: PayRow)}
   {#if p.canConfirm || p.canRefund}<PayActions {p} ondone={(n, e) => ((note = n), (error = e), void load())} />{/if}
 {/snippet}
+{#snippet payState(p: PayRow)}<Pill tone={p.tone}>{p.status}</Pill>{/snippet}
 {#snippet minus(r: { amount: string; minus: boolean })}<span class:err={r.minus}>{r.amount}</span>{/snippet}
 
 {#if error}<Note tone="danger">{error}</Note>{/if}
@@ -200,7 +202,7 @@
     key={(e) => e.id}
     empty="Движений не было"
     cols={[
-      { label: 'Когда', text: (e) => e.when },
+      { label: 'Когда', nowrap: true, text: (e) => e.when },
       { label: 'Сумма', num: true, cell: minus },
       { label: 'Причина', text: (e) => e.reason },
       { label: 'Комментарий', text: (e) => e.comment },
@@ -213,10 +215,10 @@
     key={(p) => p.id}
     empty="Платежей не было"
     cols={[
-      { label: 'Когда', text: (p) => p.created },
+      { label: 'Когда', nowrap: true, text: (p) => p.created },
       { label: 'Касса', text: (p) => p.gateway },
       { label: 'Сумма', num: true, text: (p) => p.amount },
-      { label: 'Статус', text: (p) => p.status },
+      { label: 'Статус', nowrap: true, cell: payState },
       { label: '', cell: payActions },
     ]}
   />
@@ -227,10 +229,10 @@
     key={(a) => a.id}
     empty="Записей нет"
     cols={[
-      { label: 'Когда', text: (a) => a.when },
-      { label: 'Админ', text: (a) => a.admin },
+      { label: 'Когда', nowrap: true, text: (a) => a.when },
+      { label: 'Админ', nowrap: true, text: (a) => a.admin },
       { label: 'Действие', text: (a) => a.action },
-      { label: 'Подробности', text: (a) => a.details },
+      { label: 'Подробности', wrap: true, text: (a) => a.details },
     ]}
   />
 

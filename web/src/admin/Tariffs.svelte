@@ -124,10 +124,12 @@
     </div>
   </form>
 {:else}
+  {#snippet firstTariff()}<button class="primary" onclick={() => (form = emptyTariff())}>Создать первый тариф</button>{/snippet}
   <Table
     rows={tariffs}
     key={(t) => t.id}
-    empty="Тарифов пока нет"
+    empty="Тарифов пока нет: без тарифа бот не сможет продать подписку"
+    emptyAction={firstTariff}
     cols={[
       { label: 'Название', cell: name },
       { label: 'Сроки и цены', text: (t) => t.periods.map((p) => `${p.days} дн. ${rub(p.price)}`).join(', ') },

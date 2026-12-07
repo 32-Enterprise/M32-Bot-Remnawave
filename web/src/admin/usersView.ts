@@ -2,6 +2,7 @@ import type { AdminUserCard, AdminUserRow } from '../lib/types.gen'
 import { dt, gib, rub } from './format'
 import { actionTitle, consentStatusTitle, consentWhyTitle, detailsText, label, langTitle, ledgerReason, subStatusTitle } from './labels'
 import { payView } from './paymentsView'
+import type { Tone } from './ui/Pill.svelte'
 
 export const filters: { id: string; title: string }[] = [
   { id: '', title: 'все' },
@@ -12,13 +13,25 @@ export const filters: { id: string; title: string }[] = [
   { id: 'banned', title: 'забанен' },
 ]
 
+// Цвет метки состояния: подписка зелёным, пробный ссылкой, истекла предупреждением, бан опасностью.
+const statusTone: Record<string, Tone> = { active: 'ok', trial: 'info', expired: 'warn', none: 'muted' }
+
+/** Буква для кружка рядом с именем и номер его цвета: у одного абонента всегда один цвет. */
+export function initialOf(name: string, id: number): { letter: string; hue: number } {
+  const letter = name.replace(/^[@\s]+/, '').charAt(0) || '?'
+  return { letter, hue: Math.abs(id) % 4 }
+}
+
 // rowView это строка поиска в виде, готовом для экрана.
 export function rowView(r: AdminUserRow) {
+  const name = r.username ? '@' + r.username : r.tg_id ? 'id' + r.tg_id : r.email || 'абонент ' + r.id
   return {
     id: r.id,
-    name: r.username ? '@' + r.username : r.tg_id ? 'id' + r.tg_id : r.email || 'абонент ' + r.id,
+    name,
+    initial: initialOf(name, r.id),
     tg: r.tg_id ? String(r.tg_id) : r.email,
     status: r.banned ? 'забанен' : label(subStatusTitle, r.status),
+    tone: (r.banned ? 'danger' : (statusTone[r.status] ?? 'muted')) as Tone,
     banned: r.banned,
     until: dt(r.expires_at),
     balance: rub(r.balance),

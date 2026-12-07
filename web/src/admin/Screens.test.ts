@@ -103,6 +103,9 @@ describe('Кассы', () => {
     const root = await showScreen(Gateways)
     expect(root.querySelector('td')?.textContent).toBe('Перевод по реквизитам')
     for (const td of root.querySelectorAll('td')) expect(td.hasAttribute('data-label')).toBe(true)
+    // Состояние и ключи метками: включённая касса с ключами зелёная
+    const first = root.querySelectorAll('tbody tr')[0]!.querySelectorAll('.pill')
+    expect([...first].map((p) => p.className)).toEqual(['pill ok', 'pill ok'])
     const sw = root.querySelector<HTMLInputElement>('td input[role=switch]')!
     sw.click()
     await settle()

@@ -1,5 +1,8 @@
 import type { AdminAudit } from '../lib/types.gen'
-import { dt, rub } from './format'
+import { dt } from './format'
+import { detailsText } from './details'
+
+export { detailsText, plain } from './details'
 
 // Подписи вместо кодов: статусы платежей, причины движения денег, действия журнала, виды заявок «Да»
 // и подробности записей. Список действий приходит с сервера (поле actions в /api/admin/audit), тест сверяет,
@@ -109,81 +112,6 @@ export function hasTitle(action: string): boolean {
   if (actionTitles[action]) return true
   const p = prefixes.find(([prefix]) => action.startsWith(prefix))
   return !!p && !!confirmKinds[action.slice(p[0].length)]
-}
-
-// Подписи подробностей записи журнала. Суммы в копейках показываются рублями.
-const detailTitles: Record<string, string> = {
-  action: 'действие',
-  active: 'включён',
-  admin: 'админ',
-  amount: 'сумма',
-  by: 'кто',
-  bytes: 'размер, байт',
-  chat: 'группа',
-  code: 'код',
-  comment: 'комментарий',
-  count: 'количество',
-  days: 'дней',
-  email: 'почта',
-  error: 'ошибка',
-  file: 'файл',
-  from: 'откуда',
-  gateway: 'касса',
-  id: 'номер',
-  ip: 'адрес',
-  key: 'настройка',
-  kind: 'вид',
-  lang: 'язык',
-  len: 'длина',
-  max: 'предел',
-  max_uses: 'активаций',
-  mime: 'тип',
-  minutes: 'минут',
-  new: 'стало',
-  new_ip: 'новый адрес',
-  new_only: 'только новым',
-  old: 'было',
-  on: 'включено',
-  payment_id: 'платёж',
-  reset: 'сброс',
-  result: 'итог',
-  screen: 'экран',
-  segment: 'кому',
-  sent: 'отправлено',
-  skipped: 'пропущено',
-  source: 'источник',
-  stars: 'звёзд',
-  subs: 'подписок',
-  tariff: 'тариф',
-  text: 'текст',
-  text_len: 'длина текста',
-  tg_id: 'Telegram ID',
-  thread: 'тема',
-  total: 'всего',
-  trial: 'пробный',
-  until: 'до',
-  user_id: 'абонент',
-  username: 'имя',
-  users: 'абонентов',
-  value: 'значение',
-}
-
-const money = new Set(['amount'])
-const times = new Set(['until'])
-const flags: Record<string, string> = { true: 'да', false: 'нет' }
-
-function detailValue(key: string, v: string): string {
-  if (money.has(key) && /^-?\d+$/.test(v)) return rub(Number(v))
-  if (times.has(key) && /^\d{4}-\d{2}-\d{2}T/.test(v)) return dt(v)
-  return flags[v] ?? v
-}
-
-// detailsText собирает подробности записи по-человечески: «дней 30, сумма 100,00 ₽». Ключи по алфавиту.
-export function detailsText(details: Record<string, string>): string {
-  return Object.keys(details)
-    .sort()
-    .map((k) => `${detailTitles[k] ?? k} ${detailValue(k, details[k] ?? '')}`)
-    .join(', ')
 }
 
 const targets: Record<string, string> = {

@@ -9,6 +9,12 @@ section.box {
   background: var(--surface);
 }
 
+/* Заголовок первым в блоке без верхнего отступа: отступ даёт сам блок. */
+.box > :first-child,
+.box > :first-child > :first-child {
+  margin-top: 0;
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -97,6 +103,37 @@ dl.kv dd {
   letter-spacing: -0.01em;
 }
 
+.stat dd.stat-delta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.stat-delta.ok {
+  color: var(--ok);
+}
+
+.stat-delta.danger {
+  color: var(--danger);
+}
+
+.stat-delta.muted {
+  color: var(--hint);
+}
+
+svg.arrow {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .stat dd.stat-note {
   margin-top: 2px;
   color: var(--hint);
@@ -119,6 +156,13 @@ dl.kv dd {
 
 .field.wide {
   grid-column: 1 / -1;
+}
+
+/* Ряд кнопок в форме: кнопки рядом своей ширины, а не столбиком во всю ширину поля. */
+.field.row {
+  display: flex;
+  align-items: center;
+  margin: 0;
 }
 
 .field > label {
@@ -188,44 +232,4 @@ dl.kv dd {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-/* Таблицы: на узком экране строка становится карточкой, подпись берётся из data-label. */
-table.tbl {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  overflow: hidden;
-}
-
-table.tbl th,
-table.tbl td {
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  vertical-align: middle;
-  overflow-wrap: anywhere;
-}
-
-table.tbl th {
-  color: var(--hint);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-table.tbl tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-table.tbl .num {
-  text-align: right;
-}
-
-table.tbl td.empty {
-  padding: 28px 14px;
-  color: var(--hint);
-  text-align: center;
 }

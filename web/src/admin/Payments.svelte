@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pill from './ui/Pill.svelte'
   import type { AdminGatewayName, AdminPaymentList } from '../lib/types.gen'
   import { api, errText, qs } from './api'
   import { payStatus } from './labels'
@@ -68,19 +69,19 @@
 {#if note}<p class="ok" role="status">{note}</p>{/if}
 
 {#snippet who(r: PayRow)}<a href={'#/users/' + r.userId}>{r.user}</a>{/snippet}
-{#snippet state(r: PayRow)}<span class={r.tone}>{r.status}</span>{/snippet}
+{#snippet state(r: PayRow)}<Pill tone={r.tone}>{r.status}</Pill>{/snippet}
 {#snippet acts(r: PayRow)}<PayActions p={r} ondone={done} />{/snippet}
 <Table
   {rows}
   key={(r) => r.id}
-  empty={loaded ? 'Платежей нет' : 'Загрузка'}
+  empty={loaded ? 'Платежей нет. Оплаты абонентов через кассы появятся здесь' : 'Загрузка'}
   cols={[
     { label: 'Абонент', cell: who },
     { label: 'Касса', text: (r) => r.gateway },
     { label: 'Сумма', num: true, text: (r) => r.amount },
-    { label: 'Статус', cell: state },
-    { label: 'Создан', text: (r) => r.created },
-    { label: 'Оплачен', text: (r) => r.paid },
+    { label: 'Статус', nowrap: true, cell: state },
+    { label: 'Создан', nowrap: true, text: (r) => r.created },
+    { label: 'Оплачен', nowrap: true, text: (r) => r.paid },
     { label: 'Действия', cell: acts },
   ]}
 />

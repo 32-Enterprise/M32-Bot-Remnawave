@@ -1,7 +1,10 @@
 <script lang="ts">
   import type { AdminStats } from '../lib/types.gen'
   import { api, errText, qs } from './api'
-  import { overviewView, period } from './overviewView'
+  import { overviewView, period, prevPeriod } from './overviewView'
+  import RecentPayments from './RecentPayments.svelte'
+  import RevenueChart from './RevenueChart.svelte'
+  import Arrow from './ui/Arrow.svelte'
   import Note from './ui/Note.svelte'
   import ScreenHead from './ui/ScreenHead.svelte'
   import Stats from './ui/Stats.svelte'
@@ -21,10 +24,14 @@
     { days: 30, title: '30 дней' },
   ]
 
+  // Прошлый период той же длины грузится вторым запросом: стрелки к нему. Не ответил: цифры без стрелок.
   async function load(params: { from?: string; to?: string } = {}) {
     error = ''
     try {
-      const v = overviewView(await api<AdminStats>('GET', '/stats' + qs(params)))
+      const now = await api<AdminStats>('GET', '/stats' + qs(params))
+      const p = prevPeriod(now)
+      const prev = p ? await api<AdminStats>('GET', '/stats' + qs(p)).catch(() => undefined) : undefined
+      const v = overviewView(now, prev)
       if (!today) today = v.to
       from = v.from
       to = v.to
@@ -76,49 +83,53 @@
     </Note>
   {/if}
 
-  <Stats items={view.stats} />
-
-  <section class="box chart-box">
-    <h2>Выручка по дням</h2>
-    {#if view.days.length === 0}
-      <p class="muted">За период оплат не было.</p>
-    {:else}
-      <ol class="chart" aria-label="Выручка по дням">
-        {#each view.days as d (d.day)}
-          <li class="bar" class:neg={d.negative} title={`${d.label}: ${d.revenue}${d.refunded ? ', ' + d.refunded : ''}`}>
-            <span class="fill" style:height={`${Math.max(d.share, 2)}%`}></span>
-            <span class="sr">{d.label}: {d.revenue}</span>
-          </li>
-        {/each}
-      </ol>
-      <div class="axis muted" aria-hidden="true">
-        <span>{view.days[0]?.label}</span><span>{view.days[view.days.length - 1]?.label}</span>
+  {@const rev = view.stats[0]}
+  <section class="box hero">
+    <div class="hero-head">
+      <div>
+        <h2>{rev?.label}</h2>
+        <p class="hero-sum num" class:err={rev?.tone === 'danger'}>{rev?.value}</p>
+        {#if rev?.delta}<p class="hero-delta {rev.delta.tone}"><Arrow dir={rev.delta.dir} />{rev.delta.text}</p>{/if}
       </div>
+      {#if view.best}<p class="muted hero-best">{view.best}</p>{/if}
+    </div>
+    {#if view.days.length === 0}
+      <p class="muted">За период оплат не было. Столбики появятся с первой оплатой.</p>
+    {:else}
+      <RevenueChart days={view.days} />
     {/if}
   </section>
 
-  <div class="split">
-    <section class="box">
-      <h2>Оплаты</h2>
-      <dl class="kv">
-        {#each view.pay as p (p.title)}
-          <dt>{p.title}</dt>
-          <dd><span class="num">{p.value}</span>{#if p.note}<br /><small class="muted">{p.note}</small>{/if}</dd>
-        {/each}
-      </dl>
-    </section>
-    <section>
-      <h2>По кассам</h2>
-      <Table
-        rows={view.gateways}
-        key={(g) => g.name}
-        empty="Оплат через кассы не было"
-        cols={[
-          { label: 'Касса', text: (g) => g.title },
-          { label: 'Выручка', num: true, text: (g) => g.revenue },
-        ]}
-      />
-    </section>
+  <Stats items={view.stats.slice(1)} />
+
+  <div class="cols">
+    <RecentPayments />
+    <div class="side-col">
+      <section class="box">
+        <h2>Оплаты</h2>
+        <dl class="kv">
+          {#each view.pay as p (p.title)}
+            <dt>{p.title}</dt>
+            <dd><span class="num">{p.value}</span>{#if p.note}<small class="muted">{p.note}</small>{/if}</dd>
+          {/each}
+        </dl>
+      </section>
+      <section class="box">
+        <h2>По кассам</h2>
+        {#if view.gateways.length === 0}
+          <p class="muted">Оплат через кассы не было.</p>
+        {:else}
+          <ul class="gw">
+            {#each view.gateways as g (g.name)}
+              <li>
+                <span class="gw-name">{g.title}</span><span class="num">{g.revenue}</span>
+                <span class="gw-bar" style:width={`${Math.max(g.share, 1)}%`}></span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </section>
+    </div>
   </div>
 
   <details class="days">
@@ -150,9 +161,10 @@
   .seg button + button {
     border-left: 1px solid var(--line);
   }
-  .seg button[aria-pressed='true'] {
-    background: var(--surface-2);
-    color: var(--text);
+  .seg button[aria-pressed='true'],
+  .seg button[aria-pressed='true']:hover {
+    background: var(--text);
+    color: var(--bg);
     font-weight: 600;
   }
   .dates {
@@ -165,46 +177,87 @@
   .dates label {
     color: var(--hint);
   }
-  .chart-box h2 {
-    margin-top: 0;
-  }
-  .chart {
+  .hero-head {
     display: flex;
-    align-items: flex-end;
-    gap: 3px;
-    height: 160px;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px 24px;
+    margin-bottom: 20px;
+  }
+  .hero h2 {
+    margin: 0;
+    color: var(--hint);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .hero-sum {
+    margin: 2px 0 0;
+    font-size: 40px;
+    font-weight: 650;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+  }
+  .hero-delta {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 6px 0 0;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .hero-delta.ok {
+    color: var(--ok);
+  }
+  .hero-delta.danger {
+    color: var(--danger);
+  }
+  .hero-delta.muted {
+    color: var(--hint);
+  }
+  .hero-best {
+    margin: 0;
+    font-size: 13px;
+  }
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .side-col .box:last-child,
+  .cols :global(.recent) {
+    margin-bottom: 0;
+  }
+  .cols {
+    margin-bottom: 16px;
+  }
+  .kv dd small {
+    display: block;
+    font-size: 12px;
+  }
+  .gw {
+    display: grid;
+    gap: 14px;
     margin: 0;
     padding: 0;
     list-style: none;
-    border-bottom: 1px solid var(--line);
   }
-  .bar {
-    flex: 1 1 0;
-    min-width: 2px;
-    height: 100%;
-    display: flex;
-    align-items: flex-end;
+  .gw li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
   }
-  .fill {
-    width: 100%;
-    border-radius: 4px 4px 0 0;
-    background: var(--accent);
+  .gw-bar {
+    grid-column: 1 / -1;
+    height: 6px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--accent) 70%, var(--surface));
   }
-  .bar.neg .fill {
-    background: var(--danger);
-  }
-  .axis {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 6px;
-    font-size: 12px;
-  }
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  @media (max-width: 1100px) {
+    .cols {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   .days {
     margin-top: 16px;

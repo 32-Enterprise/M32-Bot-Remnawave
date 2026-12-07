@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 import base from './style.css?inline'
 import controls from './controls.css?inline'
 import blocks from './blocks.css?inline'
+import tables from './tables.css?inline'
 import responsive from './responsive.css?inline'
 import theme from '../lib/theme.css?inline'
 
-// Стиль админки в четырёх файлах в порядке подключения (main.ts): проверки смотрят их вместе.
-const css = [base, controls, blocks, responsive].join('\n')
+// Стиль админки в пяти файлах в порядке подключения (main.ts): проверки смотрят их вместе.
+const css = [base, controls, blocks, tables, responsive].join('\n')
 
 // Исходники экранов и общих блоков читаются как текст: тест проверяет вёрстку, а не запускает экраны.
 const files = import.meta.glob(['./*.svelte', './ui/*.svelte'], { query: '?raw', eager: true, import: 'default' }) as Record<string, string>
@@ -51,6 +52,35 @@ describe('подсказка не лежит на surface-2: ядро держи
 
   it('кнопка-ссылка описана в общем стиле', () => {
     expect(css).toMatch(/button\.link\s*{[^}]*color:\s*var\(--link\)/)
+  })
+})
+
+describe('каркас и таблицы', () => {
+  it('боковое меню тёмное цвета текста, открытый раздел с меткой акцентом', () => {
+    expect(css).toMatch(/\.side\s*{[^}]*background:\s*var\(--text\);[^}]*color:\s*var\(--bg\)/)
+    expect(css).toMatch(/\.side a\.on\s*{[^}]*box-shadow:\s*inset 3px 0 0 [^;]*var\(--accent\)/)
+    expect(responsive).toMatch(/\.side\s*{[^}]*background:\s*var\(--text\)/)
+    for (const t of ['accent', 'ok', 'warn', 'link', 'hint']) expect(css).toMatch(new RegExp(`\\.glyph\\.${t}\\s*{[^}]*var\\(--${t}\\)`))
+  })
+
+  it('слова и даты в таблице не рвутся посередине, рвётся только колонка текста', () => {
+    expect(css).toMatch(/table\.tbl th,\s*table\.tbl td\s*{[^}]*overflow-wrap:\s*break-word/)
+    expect(css).not.toMatch(/table\.tbl th,\s*table\.tbl td\s*{[^}]*overflow-wrap:\s*anywhere/)
+    expect(css).toMatch(/table\.tbl th,\s*table\.tbl td\.nowrap\s*{\s*white-space:\s*nowrap/)
+    expect(css).toMatch(/table\.tbl td\.wrap\s*{[^}]*overflow-wrap:\s*anywhere/)
+  })
+
+  it('заголовок первым в блоке без пустого отступа сверху', () => {
+    expect(css).toMatch(/\.box > :first-child,\s*\.box > :first-child > :first-child\s*{\s*margin-top:\s*0/)
+  })
+
+  it('ряд кнопок в форме не растягивает кнопки во всю ширину', () => {
+    expect(css).toMatch(/\.field\.row\s*{[^}]*display:\s*flex/)
+  })
+
+  it('метка состояния на каждый тон палитры', () => {
+    for (const t of ['ok', 'warn', 'danger']) expect(css).toMatch(new RegExp(`\\.pill\\.${t}\\s*{[^}]*color:\\s*var\\(--${t}\\)`))
+    expect(css).toMatch(/\.pill\.info\s*{[^}]*color:\s*var\(--link\)/)
   })
 })
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pill from './ui/Pill.svelte'
   import type { AdminChatCode, AdminNotify, AdminSettingList, AdminSettingResult, AdminTopicCheck } from '../lib/types.gen'
   import { api, errText } from './api'
   import { settingView } from './configView'
@@ -129,7 +130,7 @@
 {#if error}<Note tone="danger">{error}</Note>{/if}
 {#if note}<p class="ok" role="status">{note}</p>{/if}
 
-{#snippet topicTitle(t: Topic)}{t.title}{#if !t.created} <span class="muted">не создана</span>{/if}{/snippet}
+{#snippet topicTitle(t: Topic)}<span>{t.title}</span>{#if !t.created}<Pill tone="warn">не создана</Pill>{/if}{/snippet}
 {#snippet topicSwitch(t: Topic)}
   {#if t.canToggle}
     <Toggle checked={t.enabled} label={t.enabled ? 'Включена' : 'Выключена'} disabled={busy} onchange={(on) => toggle(t.id, on)} />

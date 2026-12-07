@@ -1,8 +1,9 @@
 /* Админка: мягкий минимализм. Цвета только из токенов палитры (lib/theme.css и вставка сервера), своих цветов нет.
    Радиус 12, тонкие линии вместо теней, один акцент на главном действии. Общие блоки: шапка экрана, полоса цифр,
    таблица со строкой поиска, форма в две колонки, превью рядом с настройкой, заметка, опасная зона.
-   Стиль в четырёх файлах, main.ts подключает их по порядку: style.css (основа и каркас), controls.css (шапка экрана,
-   поля и кнопки), blocks.css (блоки, полоса цифр, формы, заметки, таблицы), responsive.css (телефон и планшет). */
+   Стиль в пяти файлах, main.ts подключает их по порядку: style.css (основа и каркас: тёмное меню), controls.css
+   (шапка экрана, поля и кнопки), blocks.css (блоки, полоса цифр, формы, заметки), tables.css (таблицы, метки
+   состояния, кружки с буквой), responsive.css (телефон и планшет). */
 
 body {
   margin: 0;
@@ -67,51 +68,101 @@ p {
   gap: 2px;
   height: 100vh;
   overflow-y: auto;
-  padding: 20px 12px;
-  border-right: 1px solid var(--line);
-  background: var(--bg);
+  padding: 18px 12px;
+  background: var(--text);
+  color: var(--bg);
 }
 
+/* Тёмное меню цвета текста: подписи и пункты смешаны с фоном страницы, чтобы читались при любой палитре. */
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 0 10px 16px;
+  font-size: 15px;
   font-weight: 650;
   letter-spacing: -0.01em;
+}
+
+.brand img {
+  flex: none;
+  border-radius: 8px;
 }
 
 .group {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .group-title {
-  padding: 0 10px 4px;
-  color: var(--hint);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 6px;
+  color: color-mix(in srgb, var(--bg) 58%, var(--text));
   font-size: 12px;
   font-weight: 500;
 }
 
+/* Значок группы: одна форма, цвет из палитры, осветлённый к фону страницы, чтобы был виден на тёмном. */
+.glyph {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.glyph.accent {
+  background: color-mix(in srgb, var(--accent) 65%, var(--bg));
+}
+
+.glyph.ok {
+  background: color-mix(in srgb, var(--ok) 65%, var(--bg));
+}
+
+.glyph.warn {
+  background: color-mix(in srgb, var(--warn) 65%, var(--bg));
+}
+
+.glyph.link {
+  background: color-mix(in srgb, var(--link) 65%, var(--bg));
+}
+
+.glyph.hint {
+  background: color-mix(in srgb, var(--hint) 65%, var(--bg));
+}
+
 .side a {
-  padding: 5px 10px;
+  padding: 5px 10px 5px 26px;
   border-radius: var(--radius-sm);
-  color: var(--text);
+  color: color-mix(in srgb, var(--bg) 84%, var(--text));
   text-decoration: none;
 }
 
 .side a:hover {
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--bg) 8%, var(--text));
+  color: var(--bg);
 }
 
+/* Открытый раздел: светлее фон и метка акцентом слева. */
 .side a.on {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
+  background: color-mix(in srgb, var(--bg) 14%, var(--text));
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 70%, var(--bg));
+  color: var(--bg);
   font-weight: 600;
 }
 
 .side .logout {
   margin-top: auto;
   align-self: flex-start;
+  color: color-mix(in srgb, var(--bg) 62%, var(--text));
+}
+
+.side button.quiet:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--bg) 8%, var(--text));
+  color: var(--bg);
 }
 
 .scrim,

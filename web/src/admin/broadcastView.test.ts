@@ -24,5 +24,11 @@ describe('рассылки на эталонах API', () => {
     const v = bcView(b)
     expect([v.canTest, v.canStart, v.canCancel]).toEqual([false, false, false])
     expect(v.text.length).toBe(81)
+    expect(v.tone).toBe('ok')
+  })
+
+  it('в таблице текст без тегов Telegram', () => {
+    const b = { ...golden<AdminBroadcast>('admin_broadcast_draft'), text: '<b>Пробный скоро кончится</b>\nПродлите &amp; сэкономьте' }
+    expect(bcView(b).text).toBe('Пробный скоро кончится Продлите & сэкономьте')
   })
 })

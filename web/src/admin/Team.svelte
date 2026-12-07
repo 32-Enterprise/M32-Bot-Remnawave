@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pill from './ui/Pill.svelte'
   import type { AdminSessionList, AdminSettingResult, AdminTeam } from '../lib/types.gen'
   import { api, errText } from './api'
   import { memberView, permTitles, sessionView } from './teamView'
@@ -115,7 +116,7 @@
 {#snippet removeBtn(m: Member)}
   {#if m.canRemove}<button class="quiet" onclick={() => remove(m.tg)}>Убрать</button>{/if}
 {/snippet}
-{#snippet who(s: Sess)}{s.admin}{#if s.current} <span class="muted">вы</span>{/if}{/snippet}
+{#snippet who(s: Sess)}<span>{s.admin}</span>{#if s.current}<Pill tone="info">вы</Pill>{/if}{/snippet}
 {#snippet closeBtn(s: Sess)}<button class="quiet" onclick={() => closeSession(s.id)}>Закрыть</button>{/snippet}
 
 <Table
@@ -138,7 +139,7 @@
     { label: 'Админ', cell: who },
     { label: 'IP', text: (s) => s.ip },
     { label: 'Браузер', text: (s) => s.agent },
-    { label: 'Последний запрос', text: (s) => s.seen },
+    { label: 'Последний запрос', nowrap: true, text: (s) => s.seen },
     { label: 'Действия', cell: closeBtn },
   ]}
 />

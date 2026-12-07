@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pill from './ui/Pill.svelte'
   import type { AdminPromo, AdminPromoList, AdminTariffList } from '../lib/types.gen'
   import { api, errText } from './api'
   import { can } from './menu'
@@ -153,7 +154,7 @@
 {/if}
 
 <Toolbar bind:q placeholder="Найти код" onsearch={() => {}} />
-{#snippet code(r: PromoRow)}<span class="code">{r.code}</span>{#if !r.active}<span class="muted"> выключен</span>{/if}{/snippet}
+{#snippet code(r: PromoRow)}<span class="code">{r.code}</span>{#if !r.active}<Pill>выключен</Pill>{/if}{/snippet}
 {#snippet acts(r: PromoRow)}
   <div class="row acts">
     {#if r.link}<button class="quiet" onclick={() => copy(r.link)}>Ссылка</button>{/if}
@@ -161,10 +162,12 @@
     <button class="quiet" onclick={() => toggle(r.id, !r.active)}>{r.active ? 'Выключить' : 'Включить'}</button>
   </div>
 {/snippet}
+{#snippet firstPromo()}<button class="primary" onclick={() => edit(null)}>Создать промокод</button>{/snippet}
 <Table
   {rows}
   key={(r) => r.id}
-  empty={q ? 'Ничего не нашлось' : 'Промокодов пока нет'}
+  empty={q ? 'Ничего не нашлось' : 'Промокодов пока нет: код даёт дни подписки или деньги на баланс'}
+  emptyAction={q ? undefined : firstPromo}
   cols={[
     { label: 'Код', cell: code },
     { label: 'Даёт', num: true, text: (r) => r.gives },

@@ -5,6 +5,7 @@
   import { trackPending } from './ui/confirms.svelte'
   import Field from './ui/Field.svelte'
   import Note from './ui/Note.svelte'
+  import Pill from './ui/Pill.svelte'
   import ScreenHead from './ui/ScreenHead.svelte'
   import Table from './ui/Table.svelte'
 
@@ -110,6 +111,8 @@
   </div>
   <small class="muted">{r.counts}</small>
 {/snippet}
+{#snippet firstBroadcast()}<button onclick={() => document.getElementById('txt')?.focus()}>Написать рассылку</button>{/snippet}
+{#snippet status(r: Row)}<Pill tone={r.tone}>{r.status}</Pill>{/snippet}
 {#snippet acts(r: Row)}
   <div class="row">
     {#if r.canTest}<button onclick={() => act(r.id, 'test', 'Отправлено вам в Telegram')}>Отправить себе</button>{/if}
@@ -122,12 +125,13 @@
 <Table
   {rows}
   key={(r) => r.id}
-  empty="Рассылок пока нет"
+  empty="Рассылок пока нет: напишите текст выше и сохраните черновик"
+  emptyAction={firstBroadcast}
   cols={[
-    { label: 'Создана', text: (r) => r.created },
+    { label: 'Создана', nowrap: true, text: (r) => r.created },
     { label: 'Кому', text: (r) => r.segment },
-    { label: 'Текст', text: (r) => r.text },
-    { label: 'Статус', text: (r) => r.status },
+    { label: 'Текст', wrap: true, text: (r) => r.text },
+    { label: 'Статус', nowrap: true, cell: status },
     { label: 'Прогресс', cell: progress },
     { label: 'Действия', cell: acts },
   ]}

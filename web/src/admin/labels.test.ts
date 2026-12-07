@@ -29,6 +29,18 @@ describe('подписи журнала', () => {
     expect(detailsText({ amount: '-15000', comment: 'возврат', active: 'true' })).toBe('включён да, сумма −150,00 ₽, комментарий возврат')
     expect(detailsText({})).toBe('')
     expect(targetText('bot.menu')).toBe('bot.menu')
+  })
+
+  it('JSON в подробностях раскрыт, разметка Telegram убрана, длинное обрезано', () => {
+    // Запрос на «Да» хранит правку объектом в details: на экране пары без скобок и кавычек.
+    expect(detailsText({ details: '{"key":"stars.enabled","value":"true"}' })).toBe('настройка stars.enabled, значение да')
+    const run = detailsText({ details: JSON.stringify({ total: 16, preview: '<b>Новые серверы</b>\nСкорость выше', hash: 'a'.repeat(120) }) })
+    expect(run).not.toMatch(/[{}"<>]/)
+    expect(run).toContain('Новые серверы Скорость выше')
+    expect(run).toContain('всего 16')
+    expect(run).toContain('…')
+    expect(detailsText({ new: '{"btn.buy":{"style":"success"}}' })).toBe('стало btn.buy style success')
+    expect(detailsText({ text: 'a &lt; b &amp; c' })).toBe('текст a < b & c')
     expect(targetText('')).toBe('—')
   })
 })

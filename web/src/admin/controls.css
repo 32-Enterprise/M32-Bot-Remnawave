@@ -65,6 +65,25 @@ input[type='radio'] {
   accent-color: var(--accent);
 }
 
+/* Выбор файла: кнопка в стиле админки вместо серой кнопки браузера. */
+input[type='file'] {
+  padding: 3px;
+  color: var(--hint);
+  font-size: 13px;
+}
+
+input[type='file']::file-selector-button {
+  margin-right: 10px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
 textarea {
   width: 100%;
   min-height: 90px;

@@ -1,0 +1,173 @@
+/* Админка: таблицы, метки состояния и кружки с буквой. Порядок файлов стиля в style.css. */
+
+/* Таблицы: на узком экране строка становится карточкой, подпись берётся из data-label. */
+table.tbl {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+table.tbl th,
+table.tbl td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: break-word;
+}
+
+/* Подпись колонки и дата в одну строку, колонка текста забирает остаток ширины и рвёт длинные слова. */
+table.tbl th,
+table.tbl td.nowrap {
+  white-space: nowrap;
+}
+
+table.tbl td.wrap {
+  min-width: 14em;
+  overflow-wrap: anywhere;
+}
+
+table.tbl th {
+  color: var(--hint);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+table.tbl tbody tr:hover td {
+  background: color-mix(in srgb, var(--surface-2) 40%, var(--surface));
+}
+
+table.tbl tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+table.tbl .num {
+  text-align: right;
+}
+
+/* Имя в таблице ведёт в карточку: цвет текста без подчёркивания, подчёркивание при наведении. */
+table.tbl a {
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+table.tbl a:hover {
+  color: var(--link);
+  text-decoration: underline;
+}
+
+/* Пустая таблица: что здесь будет и кнопка первого действия. */
+table.tbl td.empty {
+  padding: 36px 14px;
+  color: var(--hint);
+  text-align: center;
+}
+
+table.tbl tbody tr:hover td.empty {
+  background: transparent;
+}
+
+.empty-text {
+  display: block;
+}
+
+.empty-action {
+  display: block;
+  margin-top: 12px;
+}
+
+/* Метка состояния: слово цветом смысла на бледной подложке того же цвета. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 20px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+* + .pill {
+  margin-left: 8px;
+}
+
+.pill.ok {
+  background: color-mix(in srgb, var(--ok) 13%, var(--surface));
+  color: var(--ok);
+}
+
+.pill.warn {
+  background: color-mix(in srgb, var(--warn) 13%, var(--surface));
+  color: var(--warn);
+}
+
+.pill.danger {
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  color: var(--danger);
+}
+
+.pill.info {
+  background: color-mix(in srgb, var(--link) 12%, var(--surface));
+  color: var(--link);
+}
+
+.pill.muted {
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--hint);
+}
+
+/* Кружок с первой буквой имени рядом с абонентом. */
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.initial {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 650;
+  text-transform: uppercase;
+}
+
+.initial.t0 {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  color: var(--accent);
+}
+
+.initial.t1 {
+  background: color-mix(in srgb, var(--ok) 16%, var(--surface));
+  color: var(--ok);
+}
+
+.initial.t2 {
+  background: color-mix(in srgb, var(--warn) 16%, var(--surface));
+  color: var(--warn);
+}
+
+.initial.t3 {
+  background: color-mix(in srgb, var(--link) 16%, var(--surface));
+  color: var(--link);
+}
+
+/* Кнопка в строке не делает строку выше соседних: она заходит в отступы ячейки. В карточках телефона отступ обычный. */
+table.tbl td button {
+  margin-block: -6px;
+}
+
+table.tbl td .row {
+  margin: 0;
+}

@@ -84,6 +84,51 @@ describe('таблица', () => {
     const td = root.querySelector('tbody td')!
     expect(td.textContent).toBe('Тарифов нет')
     expect(td.getAttribute('colspan')).toBe('2')
+    expect(td.querySelector('.empty-action')).toBeNull()
+  })
+
+  it('пустой экран с кнопкой первого действия', () => {
+    const root = show(Table, {
+      rows: [],
+      key: () => 0,
+      cols: [{ label: 'Тариф', text: () => '' }],
+      empty: 'Тарифов пока нет: бот не сможет продать подписку',
+      emptyAction: html('<button class="primary">Новый тариф</button>'),
+    })
+    const td = root.querySelector('tbody td.empty')!
+    expect(td.querySelector('.empty-text')?.textContent).toBe('Тарифов пока нет: бот не сможет продать подписку')
+    expect(td.querySelector('.empty-action button')?.textContent).toBe('Новый тариф')
+  })
+
+  it('дата в одну строку, текст забирает остаток ширины', () => {
+    const root = show(Table, {
+      rows: [{ id: 1 }],
+      key: (r: { id: number }) => r.id,
+      cols: [
+        { label: 'Когда', nowrap: true, text: () => '07.12.2026, 14:08' },
+        { label: 'Подробности', wrap: true, text: () => 'длинный текст' },
+      ],
+    })
+    const [when, more] = [...root.querySelectorAll('tbody td')]
+    expect(when?.classList.contains('nowrap')).toBe(true)
+    expect(more?.classList.contains('wrap')).toBe(true)
+  })
+})
+
+describe('полоса цифр со стрелкой к прошлому периоду', () => {
+  it('стрелка и подпись цветом по смыслу', () => {
+    const root = show(Stats, {
+      items: [
+        { label: 'Выручка', value: '100 ₽', delta: { dir: 'up', tone: 'ok', text: '20 %, было 80 ₽' } },
+        { label: 'Пробные', value: '3', delta: { dir: 'down', tone: 'danger', text: 'было 5' } },
+        { label: 'Активные', value: '9' },
+      ],
+    })
+    const d = [...root.querySelectorAll('.stat-delta')]
+    expect(d.map((x) => x.textContent)).toEqual(['20 %, было 80 ₽', 'было 5'])
+    expect(d[0]?.classList.contains('ok')).toBe(true)
+    expect(d[1]?.classList.contains('danger')).toBe(true)
+    expect(d[0]?.querySelector('svg.arrow path')).not.toBeNull()
   })
 })
 

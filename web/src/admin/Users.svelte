@@ -3,6 +3,7 @@
   import { api, errText, qs } from './api'
   import { filters, rowView } from './usersView'
   import Note from './ui/Note.svelte'
+  import Pill from './ui/Pill.svelte'
   import ScreenHead from './ui/ScreenHead.svelte'
   import Table from './ui/Table.svelte'
   import Toolbar from './ui/Toolbar.svelte'
@@ -37,8 +38,10 @@
   })
 </script>
 
-{#snippet name(r: Row)}<a href={'#/users/' + r.id}>{r.name}</a>{/snippet}
-{#snippet status(r: Row)}<span class:err={r.banned}>{r.status}</span>{/snippet}
+{#snippet name(r: Row)}<a class="who" href={'#/users/' + r.id}
+    ><span class="initial t{r.initial.hue}" aria-hidden="true">{r.initial.letter}</span><span class="who-name">{r.name}</span></a
+  >{/snippet}
+{#snippet status(r: Row)}<Pill tone={r.tone}>{r.status}</Pill>{/snippet}
 
 {#if id}
   <UserCard {id} />
@@ -65,8 +68,8 @@
     cols={[
       { label: 'Абонент', cell: name },
       { label: 'Telegram ID или почта', text: (r) => r.tg },
-      { label: 'Статус', cell: status },
-      { label: 'До', text: (r) => r.until },
+      { label: 'Статус', nowrap: true, cell: status },
+      { label: 'До', nowrap: true, text: (r) => r.until },
       { label: 'Баланс', num: true, text: (r) => r.balance },
     ]}
   />

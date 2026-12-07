@@ -5,6 +5,7 @@
   import SettingField from './SettingField.svelte'
   import { trackPending } from './ui/confirms.svelte'
   import Note from './ui/Note.svelte'
+  import Pill from './ui/Pill.svelte'
   import { appliesNote } from './ui/saved'
   import ScreenHead from './ui/ScreenHead.svelte'
   import Table from './ui/Table.svelte'
@@ -51,8 +52,8 @@
 {#if error}<Note tone="danger">{error}</Note>{/if}
 {#if note}<p class="ok" role="status">{note}</p>{/if}
 
-{#snippet state(g: Row)}<span class:ok={g.enabled && g.canEnable} class:warn={g.enabled && !g.canEnable}>{g.state}</span>{/snippet}
-{#snippet keys(g: Row)}<span class:err={!g.canEnable}>{g.keys}</span>{/snippet}
+{#snippet state(g: Row)}<Pill tone={!g.enabled ? 'muted' : g.canEnable ? 'ok' : 'warn'}>{g.state}</Pill>{/snippet}
+{#snippet keys(g: Row)}<Pill tone={g.canEnable ? 'ok' : 'danger'}>{g.keys}</Pill>{/snippet}
 {#snippet onoff(g: Row)}
   {#if g.enabled || g.canEnable}
     <Toggle checked={g.enabled} label={g.enabled ? 'Включена' : 'Выключена'} onchange={(on) => toggle(g.name, on)} />
@@ -67,9 +68,9 @@
   empty="Касс нет"
   cols={[
     { label: 'Касса', text: (g) => g.title },
-    { label: 'Состояние', cell: state },
-    { label: 'Ключи', cell: keys },
-    { label: 'Последний оплаченный', text: (g) => g.lastPaid },
+    { label: 'Состояние', nowrap: true, cell: state },
+    { label: 'Ключи', nowrap: true, cell: keys },
+    { label: 'Последний оплаченный', nowrap: true, text: (g) => g.lastPaid },
     { label: 'Ждут оплаты', num: true, text: (g) => String(g.pending) },
     { label: 'Включение', cell: onoff },
   ]}
