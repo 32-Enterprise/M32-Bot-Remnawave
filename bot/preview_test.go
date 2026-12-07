@@ -136,3 +136,16 @@ func TestDesignLimits(t *testing.T) {
 		t.Fatalf("пределы: %+v", got)
 	}
 }
+
+// Меню по умолчанию отдаёт бот: конструктор не держит свою копию, правка копии не трогает бота.
+func TestDesignDefaultMenu(t *testing.T) {
+	e := newEnv(t)
+	got := e.b.DesignDefaultMenu()
+	if len(got) == 0 || !slices.EqualFunc(got, parseMenu(""), slices.Equal) {
+		t.Fatalf("меню по умолчанию: %v", got)
+	}
+	got[0][0] = "x"
+	if e.b.DesignDefaultMenu()[0][0] == "x" {
+		t.Fatal("копия меню делит память с ботом")
+	}
+}

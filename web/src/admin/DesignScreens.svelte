@@ -3,6 +3,7 @@
   import { api, errText } from './api'
   import { toBase64 } from './appIconView'
   import { photoProblem, screenTitle, sizeText } from './designView'
+  import Note from './ui/Note.svelte'
 
   let { design, onsaved, onpick }: { design: AdminDesign; onsaved: (msg: string) => void; onpick: (key: string) => void } = $props()
   let busy = $state('')
@@ -13,7 +14,7 @@
     const file = input.files?.[0]
     input.value = ''
     if (!file) return
-    error = photoProblem(file)
+    error = photoProblem(file, design.limits.photo_bytes)
     if (error) return
     busy = key
     try {
@@ -42,9 +43,13 @@
   }
 </script>
 
-<p class="muted">JPEG или PNG до 5 МБ. Экран без своего фото показывает общий баннер, без баннера идёт без фото. Лучше картинка 2:1, например 1280 на 640.</p>
-{#if error}<p class="err">{error}</p>{/if}
+<Note>
+  JPEG или PNG до {sizeText(design.limits.photo_bytes)}. Экран без своего фото показывает общий баннер, без баннера идёт без фото. Лучше картинка 2:1,
+  например 1280 на 640.
+</Note>
+{#if error}<p class="err" role="alert">{error}</p>{/if}
 <table class="tbl">
+  <thead><tr><th>Экран</th><th>Фото</th><th>Загрузить</th></tr></thead>
   <tbody>
     {#each design.screens as s (s.key)}
       <tr>

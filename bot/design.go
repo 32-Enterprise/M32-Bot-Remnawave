@@ -77,6 +77,15 @@ type DesignLimits struct {
 	MenuRows, MenuInRow, Custom, CustomText, PageTitle, PageBody, CustomURL int
 }
 
+// DesignDefaultMenu отдаёт копию меню без раскладки владельца.
+func (b *Bot) DesignDefaultMenu() [][]string {
+	out := make([][]string, len(defaultMenu))
+	for i, row := range defaultMenu {
+		out[i] = slices.Clone(row)
+	}
+	return out
+}
+
 // DesignLimits отдаёт пределы конструктора меню.
 func (b *Bot) DesignLimits() DesignLimits {
 	return DesignLimits{MenuRows: maxMenuRows, MenuInRow: maxMenuInRow, Custom: maxCustom, CustomText: maxCustomText,

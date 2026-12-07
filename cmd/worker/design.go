@@ -13,6 +13,7 @@ type designer struct{ b *bot.Bot }
 func (d designer) DesignInfo() api.DesignInfo {
 	info := api.DesignInfo{Previews: bot.PreviewScreens(), Looks: d.b.DesignLooks()}
 	info.Menu, info.Custom, info.Legacy = d.b.DesignSaved()
+	info.DefaultMenu = d.b.DesignDefaultMenu()
 	l := d.b.DesignLimits()
 	info.Limits = api.AdminDesignLimits{MenuRows: l.MenuRows, MenuInRow: l.MenuInRow, Custom: l.Custom, CustomText: l.CustomText,
 		PageTitle: l.PageTitle, PageBody: l.PageBody, CustomURL: l.CustomURL}

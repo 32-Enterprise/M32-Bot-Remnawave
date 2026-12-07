@@ -37,6 +37,8 @@ type DesignInfo struct {
 	Menu     string // сохранённая bot.menu
 	Custom   string // сохранённая bot.custom
 	Legacy   bool   // задана устаревшая bot.button_emoji: при сохранении кнопок её очищают
+	// DefaultMenu это раскладка бота без bot.menu: с неё конструктор начинает, пока владелец меню не менял.
+	DefaultMenu [][]string
 }
 
 // AdminDesign это раздел «Оформление» целиком.
@@ -51,6 +53,8 @@ type AdminDesign struct {
 	Menu     string               `json:"menu"`
 	Custom   string               `json:"custom"`
 	Legacy   bool                 `json:"legacy"`
+	// DefaultMenu это меню бота по умолчанию: оно на экране, пока bot.menu пустая.
+	DefaultMenu [][]string `json:"default_menu"`
 }
 
 // AdminDesignScreen это экран и его фото. Нет фото: null.
@@ -96,6 +100,7 @@ type AdminDesignLimits struct {
 	PageTitle  int `json:"page_title"`
 	PageBody   int `json:"page_body"`
 	CustomURL  int `json:"custom_url"`
+	PhotoBytes int `json:"photo_bytes"` // самое большое фото экрана, байт, из ядра
 }
 
 // AdminDesignFeature это выключатель раздела и его настройка.
@@ -216,7 +221,11 @@ func (a *adminAPI) designGet(_ http.ResponseWriter, r *http.Request, ad adminCtx
 	}
 	info := d.DesignInfo()
 	out := AdminDesign{Previews: info.Previews, Buttons: info.Buttons, Items: info.Items, Limits: info.Limits, Looks: info.Looks,
-		Menu: info.Menu, Custom: info.Custom, Legacy: info.Legacy}
+		Menu: info.Menu, Custom: info.Custom, Legacy: info.Legacy, DefaultMenu: info.DefaultMenu}
+	out.Limits.PhotoBytes = core.ScreenPhotoMaxBytes
+	if out.DefaultMenu == nil {
+		out.DefaultMenu = [][]string{}
+	}
 	for _, key := range core.ScreenKeys() {
 		s := AdminDesignScreen{Key: key}
 		if i := slices.IndexFunc(photos, func(p core.ScreenPhoto) bool { return p.Screen == key }); i >= 0 {

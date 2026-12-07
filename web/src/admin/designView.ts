@@ -1,13 +1,7 @@
-import type { AdminDesignButton } from '../lib/types.gen'
+import type { AdminSettingProblem } from '../lib/types.gen'
 
-// Правила раскладки те же, что проверяет сервер (bot/layout.go): здесь ошибка видна до сохранения.
-export const maxRows = 12
-export const maxInRow = 3
-export const maxCustom = 10
-export const maxPhotoBytes = 5 * 1024 * 1024
-
-// Меню без раскладки владельца, как в боте.
-export const defaultMenu: string[][] = [['trial'], ['sub', 'con'], ['buy', 'bal'], ['ref', 'promo'], ['help', 'gf'], ['lang']]
+// Здесь только разбор и сборка настроек оформления и перенос пунктов. Правила проверяет сервер: превью отвечает
+// списком проблем черновика, пределы, пункты меню и меню по умолчанию приходят в GET /api/admin/design.
 
 // Draft это несохранённые правки вкладок «Оформления». Пустое поле значит «как сохранено».
 export interface Draft {
@@ -102,16 +96,6 @@ export function looksJSON(m: Looks): string {
   return Object.keys(out).length ? JSON.stringify(out) : ''
 }
 
-// lookProblem говорит, чем оформление кнопки не подходит, теми же правилами, что сервер.
-export function lookProblem(b: AdminDesignButton, l: Look): string {
-  if (l.icon && !/^\d{1,32}$/.test(l.icon)) return 'id Premium-эмодзи состоит из цифр'
-  if (l.icon && b.no_icon) return 'Подтверждения и опасные действия идут без значков'
-  if (l.hide && b.no_hide) return 'Эту кнопку скрыть нельзя'
-  if (l.emoji && l.emoji !== '-' && (new TextEncoder().encode(l.emoji).length > 16 || /[\p{L}\p{N}<>&"'\s]/u.test(l.emoji)))
-    return 'Эмодзи: один-два значка без букв и цифр, «-» убирает эмодзи'
-  return ''
-}
-
 // Наборы оформления: цвета и эмодзи кнопок. Значки Premium и скрытие владельца набор не трогает.
 export const presets: { id: string; title: string; looks: Looks }[] = [
   {
@@ -166,50 +150,27 @@ export function applyPreset(current: Looks, preset: Looks, known: string[]): Loo
   return out
 }
 
-export const builtinItems = ['trial', 'sub', 'con', 'buy', 'bal', 'ref', 'promo', 'help', 'gf', 'lang', 'app']
-
-export function parseMenu(raw: string): string[][] {
-  if (!raw.trim()) return defaultMenu.map((r) => [...r])
-  try {
-    const v = JSON.parse(raw)
-    if (Array.isArray(v) && v.every((r) => Array.isArray(r) && r.every((x) => typeof x === 'string'))) return v
-  } catch {
-    // разбор не вышел: меню как было
+// parseMenu разбирает bot.menu. Пусто или не разобралось: меню бота по умолчанию из ответа сервера.
+export function parseMenu(raw: string, defaults: string[][]): string[][] {
+  if (raw.trim()) {
+    try {
+      const v = JSON.parse(raw)
+      if (Array.isArray(v) && v.every((r) => Array.isArray(r) && r.every((x) => typeof x === 'string'))) return v
+    } catch {
+      // разбор не вышел: меню как было
+    }
   }
-  return defaultMenu.map((r) => [...r])
+  return defaults.map((r) => [...r])
 }
 
 export function menuJSON(rows: string[][]): string {
   return JSON.stringify(rows)
 }
 
-function knownItem(it: string): boolean {
-  if (builtinItems.includes(it)) return true
-  const m = /^c:(\d{1,2})$/.exec(it)
-  return !!m && Number(m[1]) >= 1 && Number(m[1]) <= maxCustom
-}
-
-// menuProblem говорит, чем раскладка не подходит, или пусто.
-export function menuProblem(rows: string[][]): string {
-  if (rows.length > maxRows) return `Рядов не больше ${maxRows}`
-  const seen = new Set<string>()
-  for (const row of rows) {
-    if (row.length === 0) return 'Пустой ряд: уберите его или добавьте кнопку'
-    if (row.length > maxInRow) return 'В ряду до 3 кнопок'
-    for (const it of row) {
-      if (!knownItem(it)) return `Пункт не найден: ${it}`
-      if (seen.has(it)) return `Пункт повторяется: ${it}`
-      seen.add(it)
-    }
-  }
-  if (!seen.has('buy') || !seen.has('sub')) return 'В меню нужны «Купить» и «Моя подписка»'
-  return ''
-}
-
-// moveItem переносит пункт в ряд to на место at. Ряд полон: раскладка та же и подсказка.
-export function moveItem(rows: string[][], item: string, to: number, at: number): { rows: string[][]; hint: string } {
+// moveItem переносит пункт в ряд to на место at. Ряд полон (inRow из пределов сервера): раскладка та же и подсказка.
+export function moveItem(rows: string[][], item: string, to: number, at: number, inRow: number): { rows: string[][]; hint: string } {
   const from = rows.findIndex((r) => r.includes(item))
-  if (from !== to && rows[to] && rows[to].length >= maxInRow) return { rows, hint: 'В ряду до 3 кнопок' }
+  if (from !== to && rows[to] && rows[to].length >= inRow) return { rows, hint: `В ряду до ${inRow} кнопок` }
   const out = rows.map((r) => r.filter((x) => x !== item))
   if (!out[to]) out[to] = []
   const pos = Math.min(Math.max(at, 0), out[to].length)
@@ -255,30 +216,9 @@ export function customJSON(items: Custom[]): string {
   )
 }
 
-const len = (s?: string) => [...(s ?? '')].length
-
-// customProblem говорит, чем свои пункты не подходят, теми же правилами, что сервер.
-export function customProblem(items: Custom[]): string {
-  if (items.length > maxCustom) return `Своих пунктов не больше ${maxCustom}`
-  const ids = new Set<number>()
-  for (const c of items) {
-    const name = c.text || `№${c.id}`
-    if (ids.has(c.id)) return `Номер ${c.id} повторяется`
-    ids.add(c.id)
-    if (!c.text.trim() || len(c.text) > 40) return `${name}: текст кнопки от 1 до 40 символов`
-    if (c.url) {
-      if (!/^(https:\/\/|t\.me\/)[^\s<>"]+$/.test(c.url) || c.url.length > 512) return `${name}: ссылка только https:// или t.me/`
-    } else {
-      if (!c.title?.trim() || len(c.title) > 64) return `${name}: заголовок страницы от 1 до 64 символов`
-      if (!c.body?.trim() || len(c.body) > 3000) return `${name}: текст страницы от 1 до 3000 символов`
-    }
-  }
-  return ''
-}
-
-// nextCustomID это свободный номер для нового пункта или 0, если мест нет.
-export function nextCustomID(items: Custom[]): number {
-  for (let i = 1; i <= maxCustom; i++) if (!items.some((c) => c.id === i)) return i
+// nextCustomID это свободный номер для нового пункта или 0, если мест нет. max из пределов сервера.
+export function nextCustomID(items: Custom[], max: number): number {
+  for (let i = 1; i <= max; i++) if (!items.some((c) => c.id === i)) return i
   return 0
 }
 
@@ -292,13 +232,36 @@ export function itemTitle(it: string, builtins: Record<string, string>, custom: 
   return builtins[it] ?? it
 }
 
-// photoProblem говорит, чем файл не подходит для фото экрана. Тип по содержимому проверит сервер.
-export function photoProblem(file: { type: string; size: number }): string {
+// photoProblem говорит, чем файл не подходит для фото экрана, до загрузки: тяжёлый файл не уходит на сервер зря.
+// Предел приходит с сервера, тип по содержимому проверит сервер.
+export function photoProblem(file: { type: string; size: number }, maxBytes: number): string {
   if (file.type !== 'image/jpeg' && file.type !== 'image/png') return 'Нужен JPEG или PNG'
-  if (file.size > maxPhotoBytes) return 'Файл тяжелее 5 МБ'
+  if (file.size > maxBytes) return `Файл тяжелее ${sizeText(maxBytes)}`
   return ''
 }
 
 export function sizeText(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} МБ` : `${Math.max(1, Math.round(bytes / 1024))} КБ`
+}
+
+// Настройки, которые пишут вкладки «Кнопки» и «Меню». Ключи разделов приходят с сервера (features[].key).
+export const buttonKeys = ['bot.buttons', 'bot.button_emoji']
+export const menuKeys = ['bot.menu', 'bot.custom']
+
+// problemsOf отбирает проблемы черновика по ключам настроек вкладки.
+export function problemsOf(problems: AdminSettingProblem[], keys: string[]): AdminSettingProblem[] {
+  return problems.filter((p) => keys.includes(p.key))
+}
+
+// saveItems это правка вкладки одной записью POST /settings/set_many: «Меню» пишет bot.menu и bot.custom вместе,
+// «Разделы» все переключатели сразу. undefined значит «как сохранено» и не пишется.
+export function saveItems(values: Record<string, string | undefined>): { key: string; value: string }[] {
+  return Object.entries(values)
+    .filter((e): e is [string, string] => e[1] !== undefined)
+    .map(([key, value]) => ({ key, value }))
+}
+
+// resetMenuItems это «Меню по умолчанию»: пустые bot.menu и bot.custom, свои пункты тоже уходят.
+export function resetMenuItems(): { key: string; value: string }[] {
+  return menuKeys.map((key) => ({ key, value: '' }))
 }

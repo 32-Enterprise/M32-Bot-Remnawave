@@ -162,6 +162,7 @@ export interface AdminDesign {
   menu: string;
   custom: string;
   legacy: boolean;
+  default_menu: string[][];
 }
 
 export interface AdminDesignButton {
@@ -197,6 +198,7 @@ export interface AdminDesignLimits {
   page_title: number;
   page_body: number;
   custom_url: number;
+  photo_bytes: number;
 }
 
 export interface AdminDesignPhotoSet {

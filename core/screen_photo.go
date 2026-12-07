@@ -18,6 +18,9 @@ const (
 	maxPhotoRatio = 20
 )
 
+// ScreenPhotoMaxBytes это самое большое фото экрана: админка проверяет файл до загрузки.
+const ScreenPhotoMaxBytes = maxPhotoBytes
+
 // ScreenDefault это общий баннер: его показывает экран без своего фото.
 const ScreenDefault = "default"
 

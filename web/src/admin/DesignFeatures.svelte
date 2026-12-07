@@ -1,9 +1,17 @@
 <script lang="ts">
-  import type { AdminDesign } from '../lib/types.gen'
+  import type { AdminDesign, AdminSettingProblem, AdminSettingResult } from '../lib/types.gen'
   import { api, errText } from './api'
-  import { featureTitle, type Draft } from './designView'
+  import { featureTitle, saveItems, type Draft } from './designView'
+  import Note from './ui/Note.svelte'
+  import Toggle from './ui/Toggle.svelte'
+  import { trackPending } from './ui/confirms.svelte'
 
-  let { design, draft = $bindable(), onsaved }: { design: AdminDesign; draft: Draft; onsaved: (msg: string) => void } = $props()
+  let {
+    design,
+    draft = $bindable(),
+    problems,
+    onsaved,
+  }: { design: AdminDesign; draft: Draft; problems: AdminSettingProblem[]; onsaved: (msg: string) => void } = $props()
   let busy = $state(false)
   let error = $state('')
 
@@ -17,13 +25,16 @@
     draft.features = next
   }
 
+  // Все переключатели уходят одной правкой: связанные проверки (режим Mini App и его раздел) сервер делает
+  // по тому, какими настройки станут вместе.
   async function save() {
     busy = true
     error = ''
     try {
-      for (const f of changed) await api('POST', '/settings/set', { key: f.key, value: String(!f.on) })
+      const items = saveItems(Object.fromEntries(changed.map((f) => [f.key, String(!f.on)])))
+      const res = await api<AdminSettingResult>('POST', '/settings/set_many', { items })
       draft.features = {}
-      onsaved('Разделы сохранены, бот применит их в течение 5 секунд')
+      onsaved(trackPending(res) ? 'Разделы ждут «Да» в боте' : 'Разделы сохранены, бот применит их в течение 5 секунд')
     } catch (e) {
       error = errText(e)
     } finally {
@@ -32,14 +43,29 @@
   }
 </script>
 
-<p class="muted">Выключенный раздел пропадает из бота, Mini App и кабинета. Его кнопки под старыми сообщениями ведут в меню.</p>
-<ul class="plain">
+<Note>Выключенный раздел пропадает из бота, Mini App и кабинета. Его кнопки под старыми сообщениями ведут в меню.</Note>
+<section class="box list">
   {#each design.features as f (f.name)}
-    <li>
-      <label><input type="checkbox" checked={on(f.name, f.on)} onchange={(e) => toggle(f.name, f.on, e.currentTarget.checked)} /> {featureTitle(f.name)}</label>
-    </li>
+    <Toggle label={featureTitle(f.name)} checked={on(f.name, f.on)} onchange={(v) => toggle(f.name, f.on, v)} />
   {/each}
-</ul>
-<button disabled={busy || changed.length === 0} onclick={save}>Сохранить</button>
-{#if changed.length}<button disabled={busy} onclick={() => (draft.features = {})}>Отменить правки</button>{/if}
-{#if error}<p class="err">{error}</p>{/if}
+</section>
+{#each problems as p (p.key + p.code + p.text)}<Note tone="danger">{featureTitle(design.features.find((f) => f.key === p.key)?.name ?? '')}: {p.text}</Note>{/each}
+<div class="row actions">
+  <button class="primary" disabled={busy || changed.length === 0 || problems.length > 0} onclick={save}>Сохранить разделы</button>
+  {#if changed.length}<button disabled={busy} onclick={() => (draft.features = {})}>Отменить правки</button>{/if}
+</div>
+{#if error}<p class="err" role="alert">{error}</p>{/if}
+
+<style>
+  .list {
+    display: grid;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .list :global(.toggle + .toggle) {
+    border-top: 1px solid var(--line);
+  }
+  .actions {
+    margin-top: 16px;
+  }
+</style>

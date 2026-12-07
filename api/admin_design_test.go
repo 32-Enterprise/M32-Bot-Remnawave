@@ -20,9 +20,10 @@ type fakeDesigner struct {
 
 func (f *fakeDesigner) DesignInfo() DesignInfo {
 	return DesignInfo{Previews: []string{"menu", "sub"}, Looks: `{"btn.buy":{"icon":"5"}}`, Menu: `[["sub","buy"]]`, Legacy: true,
-		Buttons: []AdminDesignButton{{Key: "btn.buy", Text: "🛒 Купить"}, {Key: "btn.back", Text: "← Назад", NoHide: true}},
-		Items:   []AdminDesignItem{{ID: "buy", Text: "🛒 Купить"}, {ID: "sub", Text: "📱 Моя подписка"}},
-		Limits:  AdminDesignLimits{MenuRows: 12, MenuInRow: 3, Custom: 10, CustomText: 40, PageTitle: 64, PageBody: 3000, CustomURL: 512}}
+		Buttons:     []AdminDesignButton{{Key: "btn.buy", Text: "🛒 Купить"}, {Key: "btn.back", Text: "← Назад", NoHide: true}},
+		Items:       []AdminDesignItem{{ID: "buy", Text: "🛒 Купить"}, {ID: "sub", Text: "📱 Моя подписка"}},
+		Limits:      AdminDesignLimits{MenuRows: 12, MenuInRow: 3, Custom: 10, CustomText: 40, PageTitle: 64, PageBody: 3000, CustomURL: 512},
+		DefaultMenu: [][]string{{"sub"}, {"buy"}}}
 }
 
 func (f *fakeDesigner) Preview(_ context.Context, adminTg int64, screen string, draft map[string]string) (AdminDesignPreview, error) {

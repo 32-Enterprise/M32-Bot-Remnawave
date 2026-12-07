@@ -108,7 +108,8 @@
     "custom_text": 40,
     "page_title": 64,
     "page_body": 3000,
-    "custom_url": 512
+    "custom_url": 512,
+    "photo_bytes": 5242880
   },
   "features": [
     {
@@ -160,5 +161,13 @@
   "looks": "{\"btn.buy\":{\"icon\":\"5\"}}",
   "menu": "[[\"sub\",\"buy\"]]",
   "custom": "",
-  "legacy": true
+  "legacy": true,
+  "default_menu": [
+    [
+      "sub"
+    ],
+    [
+      "buy"
+    ]
+  ]
 }

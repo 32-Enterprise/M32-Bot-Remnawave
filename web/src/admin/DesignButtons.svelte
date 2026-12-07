@@ -1,9 +1,17 @@
 <script lang="ts">
-  import type { AdminDesign } from '../lib/types.gen'
+  import type { AdminDesign, AdminSettingProblem, AdminSettingResult } from '../lib/types.gen'
   import { api, errText } from './api'
-  import { applyPreset, lookProblem, looksJSON, parseLooks, presets, styles, type Draft, type Look, type Looks } from './designView'
+  import { applyPreset, looksJSON, parseLooks, presets, saveItems, styles, type Draft, type Look, type Looks } from './designView'
+  import Note from './ui/Note.svelte'
+  import Toolbar from './ui/Toolbar.svelte'
+  import { trackPending } from './ui/confirms.svelte'
 
-  let { design, draft = $bindable(), onsaved }: { design: AdminDesign; draft: Draft; onsaved: (msg: string) => void } = $props()
+  let {
+    design,
+    draft = $bindable(),
+    problems,
+    onsaved,
+  }: { design: AdminDesign; draft: Draft; problems: AdminSettingProblem[]; onsaved: (msg: string) => void } = $props()
   let busy = $state(false)
   let error = $state('')
   let filter = $state('')
@@ -12,7 +20,6 @@
   const saved = $derived(looksJSON(parseLooks(design.looks)))
   const looks = $derived(parseLooks(draft.buttons ?? design.looks))
   const dirty = $derived(draft.buttons !== undefined && draft.buttons !== saved)
-  const problems = $derived(design.buttons.map((b) => [b.key, lookProblem(b, looks[b.key] ?? {})]).filter(([, p]) => p))
   const shown = $derived(
     design.buttons.filter((b) => !filter || b.key.includes(filter.toLowerCase()) || b.text.toLowerCase().includes(filter.toLowerCase())),
   )
@@ -40,12 +47,13 @@
     busy = true
     error = ''
     try {
-      await api('POST', '/settings/set', { key: 'bot.buttons', value: draft.buttons ?? saved })
-      // Значки переехали из устаревшей настройки в bot.buttons: старую очищаем, иначе она снова подставит значок.
-      if (design.legacy) await api('POST', '/settings/reset', { key: 'bot.button_emoji' })
+      // Значки переехали из устаревшей настройки в bot.buttons: старую очищаем той же правкой, иначе она снова
+      // подставит значок.
+      const items = saveItems({ 'bot.buttons': draft.buttons ?? saved, 'bot.button_emoji': design.legacy ? '' : undefined })
+      const res = await api<AdminSettingResult>('POST', '/settings/set_many', { items })
       draft.buttons = undefined
       undo = null
-      onsaved('Кнопки сохранены, бот применит их в течение 5 секунд')
+      onsaved(trackPending(res) ? 'Кнопки ждут «Да» в боте' : 'Кнопки сохранены, бот применит их в течение 5 секунд')
     } catch (e) {
       error = errText(e)
     } finally {
@@ -54,15 +62,14 @@
   }
 </script>
 
-<p class="muted">
+<Note>
   Эмодзи заменяет эмодзи в начале текста кнопки, «-» убирает его. Premium-эмодзи ставится по id; если Telegram не даст боту этот значок, кнопка
   покажется без него. Текст кнопок меняется в разделе «Тексты».
-</p>
-<div class="row">
-  {#each presets as p (p.id)}<button disabled={busy} onclick={() => preset(p.looks)}>Набор «{p.title}»</button>{/each}
-  {#if undo !== null}<button disabled={busy} onclick={back}>Вернуть как было</button>{/if}
-</div>
-<input type="search" placeholder="Найти кнопку" bind:value={filter} aria-label="Найти кнопку" />
+</Note>
+<Toolbar bind:q={filter} placeholder="Найти кнопку" onsearch={() => {}}>
+  {#each presets as p (p.id)}<button type="button" disabled={busy} onclick={() => preset(p.looks)}>Набор «{p.title}»</button>{/each}
+  {#if undo !== null}<button type="button" class="quiet" disabled={busy} onclick={back}>Вернуть как было</button>{/if}
+</Toolbar>
 <table class="tbl">
   <thead><tr><th>Кнопка</th><th>Эмодзи</th><th>Premium id</th><th>Цвет</th><th>Скрыть</th></tr></thead>
   <tbody>
@@ -84,10 +91,12 @@
     {/each}
   </tbody>
 </table>
-{#each problems as [key, p] (key)}<p class="err">{key}: {p}</p>{/each}
-<button disabled={busy || (!dirty && !design.legacy) || problems.length > 0} onclick={save}>Сохранить</button>
-{#if dirty}<button disabled={busy} onclick={() => ((draft.buttons = undefined), (undo = null))}>Отменить правки</button>{/if}
-{#if error}<p class="err">{error}</p>{/if}
+{#each problems as p (p.key + p.code + p.text)}<Note tone="danger">{p.text}</Note>{/each}
+<div class="row actions">
+  <button class="primary" disabled={busy || (!dirty && !design.legacy) || problems.length > 0} onclick={save}>Сохранить кнопки</button>
+  {#if dirty}<button disabled={busy} onclick={() => ((draft.buttons = undefined), (undo = null))}>Отменить правки</button>{/if}
+</div>
+{#if error}<p class="err" role="alert">{error}</p>{/if}
 
 <style>
   .short {
@@ -95,5 +104,8 @@
   }
   .mid {
     width: 12em;
+  }
+  .actions {
+    margin-top: 16px;
   }
 </style>
