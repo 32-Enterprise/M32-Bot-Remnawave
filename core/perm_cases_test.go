@@ -135,6 +135,9 @@ var permTable = map[string]permCase{
 	"Stats": {need(core.PermStats), "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.Stats(ctx, a, janDay(1), janDay(2)))
 	}},
+	"Overview": {need(core.PermStats), "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.Overview(ctx, a, core.PeriodMonth))
+	}},
 	"Payments": {need(core.PermStats), "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.Payments(ctx, a, core.PaymentFilter{}, 0))
 	}},

@@ -59,13 +59,7 @@ func (c *Core) stats(ctx context.Context, from, to time.Time) (Stats, error) {
 	if to.Sub(from) > maxStatsDays*24*time.Hour {
 		return st, ErrPeriodTooLong
 	}
-	now := c.clock.Now()
-	_, offset := from.Zone()
-	at := now
-	if to.Before(now) {
-		at = to
-	}
-	data, err := c.store.StatsData(ctx, StatsQuery{From: from, To: to, At: at, StuckBefore: now.Add(-stuckAfter), OffsetSec: offset})
+	data, err := c.store.StatsData(ctx, statsQuery(from, to, c.clock.Now()))
 	if err != nil {
 		return st, err
 	}
@@ -74,6 +68,31 @@ func (c *Core) stats(ctx context.Context, from, to time.Time) (Stats, error) {
 	if st.Pay, err = c.payPeriods(ctx, from, to); err != nil {
 		return st, err
 	}
+	var byGateway map[string]int64
+	st.Days, byGateway = foldDays(data, from, to)
+	for _, d := range st.Days {
+		st.Revenue += d.Revenue
+	}
+	st.Gateways = c.gatewayRevenue(byGateway)
+	return st, nil
+}
+
+// statsQuery это запрос сводки за [from, to) на момент now: активные подписки на конец периода или на сейчас,
+// если период ещё идёт; дни по часовому поясу from.
+func statsQuery(from, to, now time.Time) StatsQuery {
+	_, offset := from.Zone()
+	at := now
+	if to.Before(now) {
+		at = to
+	}
+	return StatsQuery{From: from, To: to, At: at, StuckBefore: now.Add(-stuckAfter), OffsetSec: offset}
+}
+
+// foldDays раскладывает суммы хранилища по дням периода [from, to) и считает выручку касс за период.
+// Дни считаются в часовом поясе from.
+func foldDays(data StatsData, from, to time.Time) ([]DayStat, map[string]int64) {
+	_, offset := from.Zone()
+	var days []DayStat
 	byGateway := map[string]int64{}
 	for i := 0; from.AddDate(0, 0, i).Before(to); i++ {
 		day := from.AddDate(0, 0, i)
@@ -88,12 +107,17 @@ func (c *Core) stats(ctx context.Context, from, to time.Time) (Stats, error) {
 			byGateway[gw] -= v
 		}
 		d.Revenue = d.Gross - d.Refunded
-		st.Revenue += d.Revenue
-		st.Days = append(st.Days, d)
+		days = append(days, d)
 	}
+	return days, byGateway
+}
+
+// gatewayRevenue это выручка касс по порядку имён с названиями касс.
+func (c *Core) gatewayRevenue(byGateway map[string]int64) []GatewayRevenue {
+	var out []GatewayRevenue
 	for gw, v := range byGateway {
-		st.Gateways = append(st.Gateways, GatewayRevenue{Gateway: gw, Title: c.gatewayTitle(gw), Revenue: v})
+		out = append(out, GatewayRevenue{Gateway: gw, Title: c.gatewayTitle(gw), Revenue: v})
 	}
-	sort.Slice(st.Gateways, func(i, j int) bool { return st.Gateways[i].Gateway < st.Gateways[j].Gateway })
-	return st, nil
+	sort.Slice(out, func(i, j int) bool { return out[i].Gateway < out[j].Gateway })
+	return out
 }

@@ -2,6 +2,7 @@ package coretest
 
 import (
 	"context"
+	"encoding/json"
 	"sort"
 	"time"
 
@@ -69,4 +70,48 @@ func (s *Store) Stuck(_ context.Context, before time.Time) (core.Stuck, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.stuck(before), nil
+}
+
+// stuck считает зависшие задачи и их абонентов. Блокировку держит вызывающий.
+func (s *Store) stuck(before time.Time) core.Stuck {
+	var st core.Stuck
+	users := map[int64]bool{}
+	for _, r := range s.st.tasks {
+		if r.done || r.Kind == core.KindNotifyAdmin || r.Kind == core.KindNotifyOwner || !r.CreatedAt.Before(before) {
+			continue
+		}
+		st.Tasks++
+		if uid := s.taskUser(r.Task); uid != 0 && !users[uid] {
+			users[uid] = true
+			st.Users = append(st.Users, uid)
+		}
+	}
+	// Как в SQLite: двадцать абонентов с меньшими номерами.
+	sort.Slice(st.Users, func(i, j int) bool { return st.Users[i] < st.Users[j] })
+	if len(st.Users) > 20 {
+		st.Users = st.Users[:20]
+	}
+	return st
+}
+
+// taskUser находит абонента задачи очереди, как SQLite: у синхронизации и действия с панелью по подписке,
+// у уведомления, письма, подтверждения и отмены автоплатежа звёздами по полю user_id (у подтверждения его нет).
+func (s *Store) taskUser(t core.Task) int64 {
+	switch t.Kind {
+	case core.KindPanelSync, core.KindPanelOp:
+		var p struct {
+			SubID int64 `json:"sub_id"`
+		}
+		if json.Unmarshal(t.Payload, &p) == nil {
+			return s.st.subs[p.SubID].UserID
+		}
+	case core.KindNotifyUser, core.KindNotifyConfirm, core.KindMail, core.KindStarsCancel:
+		var p struct {
+			UserID int64 `json:"user_id"`
+		}
+		if json.Unmarshal(t.Payload, &p) == nil {
+			return p.UserID
+		}
+	}
+	return 0
 }

@@ -242,6 +242,17 @@ export interface AdminExpires {
   expires_at: string;
 }
 
+export interface AdminFigures {
+  revenue: number;
+  active_subs: number;
+  new_users: number;
+  trials: number;
+  trials_paid: number;
+  trial_pct: number | null;
+  payments: number;
+  avg_check: number;
+}
+
 export interface AdminGateLink {
   url: string;
   on: boolean;
@@ -363,6 +374,24 @@ export interface AdminNotify {
   bound: boolean;
   group: AdminGroup | null;
   topics: AdminTopic[];
+}
+
+export interface AdminOverview {
+  period: string;
+  from: string;
+  to: string;
+  prev_from: string;
+  prev_to: string;
+  days: number[];
+  prev_days: number[];
+  gateways: AdminGatewayRevenue[];
+  now: AdminFigures;
+  prev: AdminFigures;
+  revenue_pct: number | null;
+  active_subs_pct: number | null;
+  new_users_pct: number | null;
+  avg_check_pct: number | null;
+  trial_delta: number | null;
 }
 
 export interface AdminOwnLimits {

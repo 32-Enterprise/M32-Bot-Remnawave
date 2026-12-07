@@ -42,6 +42,7 @@ func (a *adminAPI) routes() []adminRoute {
 		{"POST /api/admin/users/{id}/link/revoke", core.PermGrant, a.userLinkRevoke},
 
 		{"GET /api/admin/stats", core.PermStats, a.statsGet},
+		{"GET /api/admin/overview", core.PermStats, a.overviewGet},
 
 		{"GET /api/admin/tariffs", core.PermTariffs, a.tariffsList},
 		{"POST /api/admin/tariffs", core.PermTariffs, a.tariffSave},

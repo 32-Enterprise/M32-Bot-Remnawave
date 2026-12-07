@@ -51,8 +51,12 @@ func (s *CoreStore) StatsData(ctx context.Context, q core.StatsQuery) (core.Stat
 		{&d.NewUsers, "SELECT COUNT(*) FROM users WHERE created_at >= ? AND created_at < ?", []any{from, to}},
 		{&d.Trials, `SELECT COUNT(*) FROM subscriptions s JOIN users u ON u.id = s.user_id
 			WHERE u.trial_used = 1 AND s.created_at >= ? AND s.created_at < ?`, []any{from, to}},
+		{&d.TrialsPaid, `SELECT COUNT(*) FROM subscriptions s JOIN users u ON u.id = s.user_id
+			WHERE u.trial_used = 1 AND s.created_at >= ? AND s.created_at < ? AND EXISTS (SELECT 1 FROM payments p
+			WHERE p.user_id = u.id AND p.status IN ('paid', 'refunded') AND p.paid_at >= s.created_at AND p.paid_at < ?)`, []any{from, to, to}},
 		{&d.FirstPaid, `SELECT COUNT(*) FROM (SELECT MIN(paid_at) AS m FROM payments WHERE status IN ('paid', 'refunded') GROUP BY user_id)
 			WHERE m >= ? AND m < ?`, []any{from, to}},
+		{&d.PaidCount, "SELECT COUNT(*) FROM payments WHERE status IN ('paid', 'refunded') AND paid_at >= ? AND paid_at < ?", []any{from, to}},
 		{&d.ActiveSubs, "SELECT COUNT(*) FROM subscriptions WHERE status = 'active' AND created_at <= ? AND expires_at > ?", []any{q.At.Unix(), q.At.Unix()}},
 	} {
 		if err := one(c.dst, c.query, c.args...); err != nil {

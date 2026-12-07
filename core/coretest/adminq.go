@@ -2,7 +2,6 @@ package coretest
 
 import (
 	"context"
-	"encoding/json"
 	"sort"
 	"strings"
 	"time"
@@ -176,6 +175,7 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 		}
 		if in(p.PaidAt) {
 			add(d.Paid, p.PaidAt, p.Gateway, p.Amount)
+			d.PaidCount++
 		}
 		if first, ok := firstPaid[p.UserID]; !ok || p.PaidAt.Before(first) {
 			firstPaid[p.UserID] = p.PaidAt
@@ -197,6 +197,9 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 	for _, sub := range s.st.subs {
 		if u := s.st.users[sub.UserID]; u.TrialUsed && in(sub.CreatedAt) {
 			d.Trials++
+			if s.paidBetween(u.ID, sub.CreatedAt, q.To) {
+				d.TrialsPaid++
+			}
 		}
 		if sub.Status == core.SubActive && !sub.CreatedAt.After(q.At) && sub.ExpiresAt.After(q.At) {
 			d.ActiveSubs++
@@ -207,26 +210,15 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 	return d, nil
 }
 
-// stuck считает зависшие задачи и их абонентов. Блокировку держит вызывающий.
-func (s *Store) stuck(before time.Time) core.Stuck {
-	var st core.Stuck
-	users := map[int64]bool{}
-	for _, r := range s.st.tasks {
-		if r.done || r.Kind == core.KindNotifyAdmin || r.Kind == core.KindNotifyOwner || !r.CreatedAt.Before(before) {
-			continue
-		}
-		st.Tasks++
-		if uid := s.taskUser(r.Task); uid != 0 && !users[uid] {
-			users[uid] = true
-			st.Users = append(st.Users, uid)
+// paidBetween говорит, есть ли у абонента оплата (и позже возвращённая) в [from, to). Время секундами, как в SQLite.
+func (s *Store) paidBetween(userID int64, from, to time.Time) bool {
+	for _, p := range s.st.pays {
+		if p.UserID == userID && (p.Status == core.PayPaid || p.Status == core.PayRefunded) &&
+			p.PaidAt.Unix() >= from.Unix() && p.PaidAt.Unix() < to.Unix() {
+			return true
 		}
 	}
-	// Как в SQLite: двадцать абонентов с меньшими номерами.
-	sort.Slice(st.Users, func(i, j int) bool { return st.Users[i] < st.Users[j] })
-	if len(st.Users) > 20 {
-		st.Users = st.Users[:20]
-	}
-	return st
+	return false
 }
 
 // cmpTime отдаёт время возврата, а если его нет (старая запись), время оплаты.
@@ -235,28 +227,6 @@ func cmpTime(refunded, paid time.Time) time.Time {
 		return paid
 	}
 	return refunded
-}
-
-// taskUser находит абонента задачи очереди, как SQLite: у синхронизации и действия с панелью по подписке,
-// у уведомления, письма, подтверждения и отмены автоплатежа звёздами по полю user_id (у подтверждения его нет).
-func (s *Store) taskUser(t core.Task) int64 {
-	switch t.Kind {
-	case core.KindPanelSync, core.KindPanelOp:
-		var p struct {
-			SubID int64 `json:"sub_id"`
-		}
-		if json.Unmarshal(t.Payload, &p) == nil {
-			return s.st.subs[p.SubID].UserID
-		}
-	case core.KindNotifyUser, core.KindNotifyConfirm, core.KindMail, core.KindStarsCancel:
-		var p struct {
-			UserID int64 `json:"user_id"`
-		}
-		if json.Unmarshal(t.Payload, &p) == nil {
-			return p.UserID
-		}
-	}
-	return 0
 }
 
 func (t *tx) PromoByID(id int64) (core.Promo, error) {
