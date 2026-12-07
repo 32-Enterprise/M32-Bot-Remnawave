@@ -206,7 +206,7 @@ var base = []Def{
 	{Key: "app.miniapp", Kind: KindBool, Default: "false", Group: "bot", Screen: ScreenBot,
 		Desc: "Кнопка меню бота открывает Mini App (кабинет). Выключено: обычный список команд"},
 	{Key: "app.name", Kind: KindString, Default: "Worker", Group: "bot", Screen: ScreenBot,
-		Desc: "Название кабинета под иконкой на экране телефона и в манифесте, до 45 знаков. Иконку загружают в разделе «Настройки» над списком"},
+		Desc: "Название кабинета под иконкой на экране телефона и в манифесте, до 45 знаков. Иконку загружают в разделе «Бот»"},
 	{Key: "bot.button_emoji", Kind: KindString, Default: "", Group: "bot", Screen: ScreenDesign,
 		Desc: "Устарела, значки теперь в bot.buttons (поле icon). Пока у кнопки нет своего значка там, берётся отсюда: ключ кнопки и id custom emoji через равно, пары через запятую"},
 	{Key: "bot.buttons", Kind: KindString, Default: "", Group: "bot", Screen: ScreenDesign,
