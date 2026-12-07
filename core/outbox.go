@@ -86,6 +86,10 @@ func (c *Core) runTask(ctx context.Context, t Task) error {
 			return err
 		}
 		if t.Kind == KindNotifyOwner {
+			n, err := c.gateHello(n)
+			if err != nil {
+				return err
+			}
 			return c.notifier.Owner(ctx, n)
 		}
 		return c.notifier.Admin(ctx, n)

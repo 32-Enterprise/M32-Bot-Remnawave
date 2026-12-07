@@ -129,6 +129,10 @@ func TestUpdateReplacesBinary(t *testing.T) {
 	if strings.Join(*e.events, ",") != "backup,restart" {
 		t.Errorf("порядок шагов %v", *e.events)
 	}
+	// После обновления на версию с воротами админка без ссылки отвечает 404: вывод говорит, где взять ссылку.
+	if !strings.Contains(e.out.String(), "Ссылка на админку: sudo -u worker worker admin link") {
+		t.Errorf("нет подсказки про ссылку на админку: %s", e.out.String())
+	}
 	for _, leftover := range []string{e.bin + ".new", e.bin + ".old"} {
 		if _, err := os.Stat(leftover); err == nil {
 			t.Errorf("остался %s", leftover)

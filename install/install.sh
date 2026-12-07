@@ -657,6 +657,14 @@ set_owner_password() {
     say "Пароль не задан. Позже: sudo -u worker env WORKER_ENV_FILE=$ENV_FILE $BIN admin password"
 }
 
+# print_admin_link печатает ссылку на админку: без неё адрес админки отвечает 404, ворота прячут её от сканеров.
+# Команда работает без сети и без бота. Не вышло: подсказка, как получить ссылку позже, установка не падает.
+print_admin_link() {
+  say ""
+  runuser -u worker -- env WORKER_ENV_FILE="$ENV_FILE" "$BIN" admin link ||
+    say "Ссылку на админку покажет команда: sudo -u worker $BIN admin link или /admin в боте"
+}
+
 usage() {
   sed -n '2,12p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//' || true
 }
@@ -719,6 +727,7 @@ main() {
     install_binary "$tmp/worker-linux-$arch"
     systemctl restart worker
     say "Бинарник заменён, служба перезапущена."
+    say "Ссылка на админку: sudo -u worker $BIN admin link"
     return 0
   fi
 
@@ -761,6 +770,7 @@ run_install() {
     set_owner_password
   fi
   : >"$DONE_FILE"
+  print_admin_link
   say ""
   if [ -n "${BOT_USERNAME:-}" ]; then
     say "Готово. Бот: https://t.me/$BOT_USERNAME"

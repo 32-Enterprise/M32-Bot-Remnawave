@@ -159,6 +159,7 @@ func (u *updater) swap(ctx context.Context, newPath, backupPath string) error {
 		return u.rollback(ctx, oldPath, backupPath, before, err)
 	}
 	fmt.Fprintln(u.Out, "Обновлено, служба отвечает.")
+	fmt.Fprintln(u.Out, "Ссылка на админку: sudo -u worker worker admin link (или /admin в боте)")
 	return nil
 }
 

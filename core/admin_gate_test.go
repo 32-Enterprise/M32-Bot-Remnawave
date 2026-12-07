@@ -31,7 +31,7 @@ func secretOf(t *testing.T, g core.AdminGate) string {
 	t.Helper()
 	s, ok := strings.CutPrefix(g.URL, "https://bot.example.com/admin/g/")
 	if !ok || len(s) < 40 || !g.On {
-		t.Fatalf("ссылка ворот: %+v", g)
+		t.Fatalf("ссылка ворот: в начале адрес админки %v, длина секрета %d, включены %v", ok, len(s), g.On)
 	}
 	return s
 }
@@ -112,12 +112,48 @@ func TestAdminGateCreate(t *testing.T) {
 	}
 	for _, wrong := range []string{"", "off", secret + "x", secret[1:], strings.ToUpper(secret)} {
 		if _, ok := e.c.AdminGateEnter(wrong); ok && wrong != secret {
-			t.Errorf("неверный секрет %q пустил", wrong)
+			t.Errorf("неверный секрет длиной %d пустил", len(wrong))
 		}
 	}
 }
 
-// Ссылку отдаёт только владелец; если секрета ещё нет, ссылка его создаёт.
+// Секрет создан впервые (установка или обновление на версию с воротами): владелец один раз получает в личку
+// письмо со ссылкой. В очереди ссылки нет, её подставляет отправка; второй запуск письма не ставит.
+func TestAdminGateHello(t *testing.T) {
+	ctx := context.Background()
+	e := newGateEnv(t)
+	for range 2 {
+		if err := e.c.EnsureAdminGate(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g, err := e.c.AdminGateLink(ctx, e.c.ConsoleActor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret := secretOf(t, g)
+	hello := 0
+	for _, task := range e.st.Tasks() {
+		if strings.Contains(string(task.Payload), secret) {
+			t.Fatal("секрет ворот в очереди")
+		}
+		if task.Kind == core.KindNotifyOwner && strings.Contains(string(task.Payload), core.GateHelloKey) {
+			hello++
+		}
+	}
+	if hello != 1 {
+		t.Fatalf("писем о воротах в очереди: %d, ждали 1", hello)
+	}
+	if _, err := e.c.ProcessDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(e.notes.ToOwner) != 1 || e.notes.ToOwner[0].Key != core.GateHelloKey || e.notes.ToOwner[0].Vars["url"] != g.URL {
+		t.Fatalf("письмо владельцу: писем %d, ссылка совпала %v", len(e.notes.ToOwner),
+			len(e.notes.ToOwner) == 1 && e.notes.ToOwner[0].Vars["url"] == g.URL)
+	}
+}
+
+// Ссылку отдаёт владельцу и помощнику команды, абоненту нет; если секрета ещё нет, ссылка его создаёт.
 func TestAdminGateLinkCreates(t *testing.T) {
 	ctx := context.Background()
 	e := newGateEnv(t)
@@ -129,8 +165,17 @@ func TestAdminGateLinkCreates(t *testing.T) {
 	if got := e.actions(); len(got) != 1 || got[0] != "admin.gate.create" {
 		t.Fatalf("журнал: %v", got)
 	}
-	if _, err := e.c.AdminGateLink(ctx, core.AsActor(e.user.TgID)); !errors.Is(err, core.ErrOwnerOnly) {
+	if _, err := e.c.AdminGateLink(ctx, core.AsActor(e.user.TgID)); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("абонент получил ссылку: %v", err)
+	}
+	if err := e.st.Tx(ctx, func(tx core.Tx) error {
+		return tx.SaveAdmin(core.Admin{TgID: 50, PassHash: "x", Perms: []core.Perm{core.PermUsers}, CreatedAt: e.clock.Now()})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h, err := e.c.AdminGateLink(ctx, core.AsActor(50))
+	if err != nil || h.URL != g.URL {
+		t.Fatalf("помощник не получил ту же ссылку: %v, совпала %v", err, h.URL == g.URL)
 	}
 }
 
@@ -175,7 +220,7 @@ func TestAdminGateRotateAndOff(t *testing.T) {
 		t.Error("выключенные ворота не пускают без куки")
 	}
 	if c, ok := e.c.AdminGateEnter("что угодно"); !ok || c != "" {
-		t.Errorf("выключенные ворота по ссылке: %q %v", c, ok)
+		t.Errorf("выключенные ворота по ссылке: кука пустая %v, пустили %v", c == "", ok)
 	}
 	off, err := e.c.AdminGateLink(ctx, e.c.ConsoleActor())
 	if err != nil || off.On || off.URL != "https://bot.example.com/admin/" || off.Cookie != "" {

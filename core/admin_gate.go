@@ -64,8 +64,13 @@ func (c *Core) gateView(secret string) AdminGate {
 	return AdminGate{On: true, URL: c.pubURL + "/admin/g/" + secret, Cookie: gateCookie(secret)}
 }
 
-// EnsureAdminGate создаёт секрет ворот при первом запуске и пишет это в журнал от имени владельца. Есть секрет
-// (или ворота выключены): ничего не меняет, только кладёт секрет в фильтр журнала. Зовёт cmd/worker при старте.
+// GateHelloKey это текст письма владельцу о новых воротах: секрет создан впервые, при установке или при обновлении
+// на версию с воротами. Без письма владелец после обновления нашёл бы админку только по 404.
+const GateHelloKey = "admin.gate_new"
+
+// EnsureAdminGate создаёт секрет ворот при первом запуске и пишет это в журнал от имени владельца, в той же
+// транзакции ставит владельцу письмо в личку со ссылкой (GateHelloKey). Есть секрет (или ворота выключены): ничего
+// не меняет, только кладёт секрет в фильтр журнала. Зовёт cmd/worker при старте.
 func (c *Core) EnsureAdminGate(ctx context.Context) error {
 	cfg, err := c.gateConfig()
 	if err != nil {
@@ -75,12 +80,13 @@ func (c *Core) EnsureAdminGate(ctx context.Context) error {
 		c.rememberSecret(s)
 		return nil
 	}
-	_, err = c.writeGate(ctx, c.ownerActor(), "admin.gate.create", randomToken())
+	_, err = c.writeGate(ctx, c.ownerActor(), "admin.gate.create", randomToken(), true)
 	return err
 }
 
-// writeGate записывает секрет ворот вместе с журналом одной транзакцией. Секрета в журнале нет.
-func (c *Core) writeGate(ctx context.Context, actor Actor, action, secret string) (AdminGate, error) {
+// writeGate записывает секрет ворот вместе с журналом одной транзакцией. Секрета в журнале нет. hello ставит
+// в той же транзакции письмо владельцу о новых воротах: ссылки в очереди нет, её подставит gateHello при отправке.
+func (c *Core) writeGate(ctx context.Context, actor Actor, action, secret string, hello bool) (AdminGate, error) {
 	cfg, err := c.gateConfig()
 	if err != nil {
 		return AdminGate{}, err
@@ -94,6 +100,11 @@ func (c *Core) writeGate(ctx context.Context, actor Actor, action, secret string
 			return err
 		}
 		res.Target = "admin.gate"
+		if hello {
+			if err := enqueueOwner(tx, AdminTask{Topic: TopicSecurity, Key: GateHelloKey}, now); err != nil {
+				return err
+			}
+		}
 		return c.writeChange(tx, cfg, ch, now, res)
 	})
 	if err != nil {
@@ -102,10 +113,11 @@ func (c *Core) writeGate(ctx context.Context, actor Actor, action, secret string
 	return c.gateView(secret), nil
 }
 
-// AdminGateLink отдаёт ссылку ворот. Только владелец: бот по команде /admin в личке, `worker admin link` на сервере.
-// Секрета ещё нет: создаёт его.
+// AdminGateLink отдаёт ссылку ворот любому включённому админу: владельцу и помощникам команды, бот по команде /admin
+// в личке, `worker admin link` на сервере. Ворота прячут админку от сканеров, а не делят права: права проверяет
+// вход и каждая функция админки. Секрета ещё нет: создаёт его.
 func (c *Core) AdminGateLink(ctx context.Context, actor Actor) (AdminGate, error) {
-	if _, err := c.readAs(ctx, actor, PermOwner, "admin.gate.link"); err != nil {
+	if _, err := c.readAs(ctx, actor, "", "admin.gate.link"); err != nil {
 		return AdminGate{}, err
 	}
 	if err := c.EnsureAdminGate(ctx); err != nil {
@@ -117,14 +129,32 @@ func (c *Core) AdminGateLink(ctx context.Context, actor Actor) (AdminGate, error
 // RotateAdminGate меняет секрет ворот: старая ссылка и все выданные куки перестают действовать. Только владелец,
 // из админки или командой `worker admin gate rotate`. Выключенные ворота смена включает.
 func (c *Core) RotateAdminGate(ctx context.Context, actor Actor) (AdminGate, error) {
-	return c.writeGate(ctx, actor, "admin.gate.rotate", randomToken())
+	return c.writeGate(ctx, actor, "admin.gate.rotate", randomToken(), false)
 }
 
 // AdminGateOff выключает ворота: админка снова открыта без ссылки. Только команда на сервере `worker admin gate off`,
 // запасной ход владельцу, у которого нет ни ссылки, ни бота. Запись в журнал от имени владельца.
 func (c *Core) AdminGateOff(ctx context.Context) error {
-	_, err := c.writeGate(ctx, c.ownerActor(), "admin.gate.off", gateOff)
+	_, err := c.writeGate(ctx, c.ownerActor(), "admin.gate.off", gateOff, false)
 	return err
+}
+
+// gateHello подставляет в письмо о новых воротах ссылку на момент отправки: секрет хранится только зашифрованным,
+// в очередь он не попадает. Ворота успели выключить: письмо об открытой админке. Остальные письма не трогает.
+func (c *Core) gateHello(n AdminTask) (AdminTask, error) {
+	if n.Key != GateHelloKey {
+		return n, nil
+	}
+	secret := c.gateSecret()
+	if secret == "" {
+		return n, ErrInternal
+	}
+	g := c.gateView(secret)
+	if !g.On {
+		n.Key = "admin.gate_open"
+	}
+	n.Vars = map[string]string{"url": g.URL}
+	return n, nil
 }
 
 // AdminGateEnter проверяет секрет из ссылки за постоянное время и отдаёт значение куки ворот. Ворота выключены:

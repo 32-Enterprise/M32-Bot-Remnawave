@@ -25,6 +25,7 @@ systemctl() { step "systemctl $1"; }
 wait_health() { step wait_health; }
 setup_https() { step setup_https; HTTPS_DONE=1; }
 set_owner_password() { step set_owner_password; }
+runuser() { step "runuser $*"; }
 tg_get_me() { echo botname; }
 read_answer() { ANSWER=n; }
 `, etc
@@ -43,7 +44,8 @@ func TestRunInstallFresh(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	out = steps(etc, out)
-	order := []string{"ask_all", "show_key", "install_binary", "setup_user_dirs", "install_unit", "write_env", "systemctl enable", "wait_health", "setup_https", "set_owner_password"}
+	order := []string{"ask_all", "show_key", "install_binary", "setup_user_dirs", "install_unit", "write_env", "systemctl enable", "wait_health", "setup_https", "set_owner_password",
+		"runuser -u worker -- env WORKER_ENV_FILE=" + etc + "/env /usr/local/bin/worker admin link"}
 	pos := -1
 	for _, step := range order {
 		i := strings.Index(out, "STEP "+step)
@@ -71,7 +73,8 @@ func TestRunInstallResume(t *testing.T) {
 			t.Errorf("при продолжении выполнено %q\n%s", bad, out)
 		}
 	}
-	for _, want := range []string{"STEP install_binary", "STEP install_unit", "STEP systemctl enable", "STEP wait_health", "STEP setup_https", "DOMAIN=bot.example.com"} {
+	for _, want := range []string{"STEP install_binary", "STEP install_unit", "STEP systemctl enable", "STEP wait_health", "STEP setup_https",
+		"DOMAIN=bot.example.com", "admin link"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("при продолжении нет %q\n%s", want, out)
 		}
@@ -106,5 +109,17 @@ func TestMainDecidesResume(t *testing.T) {
 		if !strings.Contains(s, want) {
 			t.Errorf("в main нет %q", want)
 		}
+	}
+}
+
+// Ссылка на админку не напечаталась: установка не падает, установщик подсказывает, как получить ссылку позже.
+func TestRunInstallAdminLinkFails(t *testing.T) {
+	stubs, etc := resumeStubs(t)
+	out, err := bash(t, nil, stubs+`runuser() { return 1; }; run_install 0 /бинарник`)
+	if err != nil || !strings.Contains(out, "admin link или /admin в боте") {
+		t.Fatalf("без подсказки про ссылку: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(etc, ".install-done")); err != nil {
+		t.Error("метка завершения не создана")
 	}
 }
