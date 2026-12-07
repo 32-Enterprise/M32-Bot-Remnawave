@@ -1,14 +1,21 @@
 <script lang="ts">
-  import type { AdminBroadcast, AdminBroadcastList, AdminSegmentCount } from '../lib/types.gen'
+  import type { AdminBroadcast, AdminBroadcastList, AdminSegmentCount, AdminSettingResult } from '../lib/types.gen'
   import { api, errText, qs } from './api'
   import { bcView, segments } from './broadcastView'
+  import { trackPending } from './ui/confirms.svelte'
+  import Field from './ui/Field.svelte'
+  import Note from './ui/Note.svelte'
+  import ScreenHead from './ui/ScreenHead.svelte'
+  import Table from './ui/Table.svelte'
+
+  type Row = ReturnType<typeof bcView>
 
   let segment = $state('all')
   let count = $state<number | null>(null)
   let text = $state('')
   let buttonText = $state('')
   let buttonUrl = $state('')
-  let rows = $state<ReturnType<typeof bcView>[]>([])
+  let rows = $state<Row[]>([])
   let error = $state('')
   let note = $state('')
 
@@ -48,8 +55,9 @@
     error = ''
     note = ''
     try {
-      await api('POST', `/broadcasts/${id}/${what}`)
-      note = done
+      const res = await api<AdminSettingResult>('POST', `/broadcasts/${id}/${what}`)
+      // Запуск ждёт «Да» в боте: срок на плашке в шапке.
+      note = trackPending(res) ? 'Рассылка пойдёт после «Да» в боте' : done
     } catch (e) {
       error = errText(e)
     }
@@ -70,46 +78,65 @@
   })
 </script>
 
-<h1>Рассылки</h1>
-{#if error}<p class="err">{error}</p>{/if}
-{#if note}<p class="ok">{note}</p>{/if}
+<ScreenHead title="Рассылки" note="Сообщение абонентам: черновик, проверка на себе, запуск после «Да» в боте." />
 
-<section class="box">
-  <form onsubmit={create}>
-    <div class="row">
-      <label for="seg">Кому</label>
-      <select id="seg" bind:value={segment}>{#each segments as s (s.id)}<option value={s.id}>{s.title}</option>{/each}</select>
-      <span class="muted">получателей: {count ?? '…'}</span>
-    </div>
-    <label for="txt">Текст (разметка Telegram: b, i, u, s, a, code, pre, blockquote)</label>
-    <textarea id="txt" maxlength="4096" bind:value={text}></textarea>
-    <div class="row">
-      <input placeholder="Подпись кнопки" aria-label="Подпись кнопки" maxlength="64" bind:value={buttonText} />
-      <input placeholder="https://…" aria-label="Ссылка кнопки" bind:value={buttonUrl} />
-    </div>
-    <div class="row"><button class="primary">Сохранить черновик</button></div>
-  </form>
-</section>
+{#if error}<Note tone="danger">{error}</Note>{/if}
+{#if note}<p class="ok" role="status">{note}</p>{/if}
 
-<table class="tbl">
-  <thead><tr><th>Создана</th><th>Кому</th><th>Текст</th><th>Статус</th><th>Прогресс</th><th></th></tr></thead>
-  <tbody>
-    {#each rows as r (r.id)}
-      <tr>
-        <td data-label="Создана">{r.created}</td>
-        <td data-label="Кому">{r.segment}</td>
-        <td data-label="Текст">{r.text}</td>
-        <td data-label="Статус">{r.status}</td>
-        <td data-label="Прогресс">
-          <progress max="100" value={r.progress}></progress> {r.progress}%
-          <div class="muted">{r.counts}</div>
-        </td>
-        <td>
-          {#if r.canTest}<button onclick={() => act(r.id, 'test', 'Отправлено вам в Telegram')}>Отправить себе</button>{/if}
-          {#if r.canStart}<button class="primary" onclick={() => act(r.id, 'start', 'Подтвердите запуск в Telegram: рассылка пойдёт после «Да»')}>Запустить</button>{/if}
-          {#if r.canCancel}<button class="danger" onclick={() => act(r.id, 'cancel', 'Рассылка отменена')}>Отменить</button>{/if}
-        </td>
-      </tr>
-    {/each}
-  </tbody>
-</table>
+<div class="split">
+  <section class="box">
+    <h2>Новая рассылка</h2>
+    <form class="form2" onsubmit={create}>
+      <Field label="Кому" id="seg" hint={count === null ? 'Считаем получателей…' : `Получателей: ${count}`} wide>
+        <select id="seg" bind:value={segment}>{#each segments as s (s.id)}<option value={s.id}>{s.title}</option>{/each}</select>
+      </Field>
+      <Field label="Текст" id="txt" hint="До 4096 знаков" wide><textarea id="txt" rows="8" maxlength="4096" bind:value={text}></textarea></Field>
+      <Field label="Подпись кнопки" id="bt" hint="Необязательно"><input id="bt" maxlength="64" bind:value={buttonText} /></Field>
+      <Field label="Ссылка кнопки" id="bu"><input id="bu" placeholder="https://…" bind:value={buttonUrl} /></Field>
+      <div class="field wide row"><button class="primary" disabled={!text.trim()}>Сохранить черновик</button></div>
+    </form>
+  </section>
+  <aside>
+    <Note>
+      Разметка Telegram: b, i, u, s, a, code, pre, blockquote. Черновик сначала отправьте себе, потом запустите: рассылка
+      пойдёт после «Да» в боте.
+    </Note>
+  </aside>
+</div>
+
+{#snippet progress(r: Row)}
+  <div class="prog">
+    <progress max="100" value={r.progress}></progress><span class="num">{r.progress}%</span>
+  </div>
+  <small class="muted">{r.counts}</small>
+{/snippet}
+{#snippet acts(r: Row)}
+  <div class="row">
+    {#if r.canTest}<button onclick={() => act(r.id, 'test', 'Отправлено вам в Telegram')}>Отправить себе</button>{/if}
+    {#if r.canStart}<button class="primary" onclick={() => act(r.id, 'start', 'Рассылка запущена')}>Запустить</button>{/if}
+    {#if r.canCancel}<button class="danger" onclick={() => act(r.id, 'cancel', 'Рассылка отменена')}>Отменить</button>{/if}
+  </div>
+{/snippet}
+
+<h2>Все рассылки</h2>
+<Table
+  {rows}
+  key={(r) => r.id}
+  empty="Рассылок пока нет"
+  cols={[
+    { label: 'Создана', text: (r) => r.created },
+    { label: 'Кому', text: (r) => r.segment },
+    { label: 'Текст', text: (r) => r.text },
+    { label: 'Статус', text: (r) => r.status },
+    { label: 'Прогресс', cell: progress },
+    { label: 'Действия', cell: acts },
+  ]}
+/>
+
+<style>
+  .prog {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+</style>

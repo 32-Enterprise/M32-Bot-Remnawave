@@ -1,0 +1,112 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { golden } from '../lib/testing/golden'
+import type { AdminBroadcast, AdminGatewayList, AdminTariffList, AdminTeam, AdminTextList } from '../lib/types.gen'
+import Broadcasts from './Broadcasts.svelte'
+import Gateways from './Gateways.svelte'
+import { textSection } from './labels'
+import Tariffs from './Tariffs.svelte'
+import Team from './Team.svelte'
+import Texts from './Texts.svelte'
+import { button, fakeServer, settle, showScreen, type, unmountScreen } from './testServer'
+import { confirms, confirmState } from './ui/confirms.svelte'
+import { appliesNote } from './ui/saved'
+
+afterEach(() => {
+  confirms.stop()
+  unmountScreen()
+})
+
+// Ответ действия, которое ждёт «Да»: номер заявки и срок от сервера.
+const pending = { pending: true, confirm_id: 41, expires_at: '2026-01-01T12:02:00Z' }
+const status = (root: HTMLElement) => root.querySelector('[role=status]')?.textContent ?? ''
+
+describe('ожидание «Да» общей плашкой, без своих сроков', () => {
+  it('Тарифы: цены ждут «Да», заявка на плашке', async () => {
+    const list = golden<AdminTariffList>('admin_tariffs')
+    const t = list.tariffs[0]!
+    fakeServer({ 'GET /tariffs': list, [`POST /tariffs/${t.id}`]: { ...t, ...pending }, 'GET /confirms': { items: [] } })
+    const root = await showScreen(Tariffs)
+    button(root, 'Править').click()
+    await settle()
+    button(root, 'Сохранить').click()
+    await settle()
+    expect(status(root)).toBe('Цены изменятся после «Да» в боте')
+    expect(confirmState.wait).toEqual([{ id: 41, expiresAt: '2026-01-01T12:02:00Z' }])
+    expect(root.textContent).not.toMatch(/минут/)
+  })
+
+  it('Рассылки: запуск ждёт «Да»', async () => {
+    const draft = golden<AdminBroadcast>('admin_broadcast_draft')
+    fakeServer({
+      'GET /broadcasts': { items: [draft], next: 0 },
+      'GET /broadcasts/segment': { count: 3 },
+      [`POST /broadcasts/${draft.id}/start`]: pending,
+    })
+    const root = await showScreen(Broadcasts)
+    button(root, 'Запустить').click()
+    await settle()
+    expect(status(root)).toBe('Рассылка пойдёт после «Да» в боте')
+    expect(confirmState.wait).toHaveLength(1)
+  })
+
+  it('Команда: добавление помощника ждёт «Да», права переключателями', async () => {
+    const calls = fakeServer({
+      'GET /team': golden<AdminTeam>('admin_team'),
+      'GET /sessions': { items: [] },
+      'POST /team/add': pending,
+    })
+    const root = await showScreen(Team)
+    button(root, 'Добавить помощника').click()
+    await settle()
+    type(root.querySelector('#htg') as HTMLInputElement, '555')
+    type(root.querySelector('#hpw') as HTMLInputElement, 'длинный-пароль')
+    const sw = [...root.querySelectorAll<HTMLInputElement>('.perms input[role=switch]')]
+    expect(sw.length).toBeGreaterThan(0)
+    sw[0]!.click()
+    await settle()
+    button(root, 'Добавить').click()
+    await settle()
+    expect(calls.find((c) => c.path === '/team/add')?.body).toMatchObject({ tg_id: 555, perms: ['users'] })
+    expect(status(root)).toBe('Помощник появится после «Да» в боте')
+  })
+
+  it('Тексты: подпись раздела вместо голого ключа, «Да» на плашке', async () => {
+    const list = golden<AdminTextList>('admin_texts')
+    fakeServer({ 'GET /texts': list, 'POST /texts/set': pending })
+    const root = await showScreen(Texts)
+    expect(root.querySelector('.text h2')?.textContent).toBe('Пробный период')
+    expect(root.querySelector('.text code')?.textContent).toBe('trial.done')
+    button(root, 'Сохранить').click()
+    await settle()
+    expect(status(root)).toBe('До «Да» в боте действует прежний текст')
+    expect(confirmState.wait).toHaveLength(1)
+  })
+})
+
+describe('Кассы', () => {
+  it('сводная таблица с выключателем, срок применения по признаку restart', async () => {
+    const list = golden<AdminGatewayList>('admin_gateways')
+    const calls = fakeServer({ 'GET /gateways': list, 'POST /settings/set': { pending: false, confirm_id: 0, expires_at: null } })
+    const root = await showScreen(Gateways)
+    expect(root.querySelector('td')?.textContent).toBe('Перевод по реквизитам')
+    for (const td of root.querySelectorAll('td')) expect(td.hasAttribute('data-label')).toBe(true)
+    const sw = root.querySelector<HTMLInputElement>('td input[role=switch]')!
+    sw.click()
+    await settle()
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ key: 'manual.enabled', value: 'false' })
+    expect(status(root)).toBe(appliesNote(false))
+  })
+})
+
+describe('подписи', () => {
+  it('раздел текста по ключу, незнакомое начало: Бот', () => {
+    expect(textSection('btn.buy')).toBe('Кнопка бота')
+    expect(textSection('app.title')).toBe('Кабинет и Mini App')
+    expect(textSection('что-то')).toBe('Бот')
+  })
+
+  it('срок применения настройки', () => {
+    expect(appliesNote(true)).toBe('Сохранено, применится после перезапуска службы')
+    expect(appliesNote(false)).toBe('Сохранено, применится в течение 5 секунд')
+  })
+})

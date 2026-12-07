@@ -1,5 +1,6 @@
 import type { AdminGateway, AdminSetting, AdminSettingResult, AdminText } from '../lib/types.gen'
 import { dt, parseRub } from './format'
+import { appliesNote } from './ui/saved'
 
 // settingView это настройка для экрана. У секрета поле ввода пустое, а маска идёт подсказкой.
 export function settingView(s: AdminSetting) {
@@ -51,7 +52,7 @@ export function settingInput(s: { isMoney: boolean; isBool: boolean }, value: st
 // Срок «Да» здесь не пишется: его показывает плашка в шапке по ответу сервера.
 export function settingNote(res: AdminSettingResult, restart = false): string {
   if (res.pending) return 'Подтвердите в Telegram: до «Да» действует старое значение'
-  return restart ? 'Сохранено, применится после перезапуска службы' : 'Сохранено, применится в течение 5 секунд'
+  return appliesNote(restart)
 }
 
 export function textView(t: AdminText) {

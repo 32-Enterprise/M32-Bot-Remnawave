@@ -1,16 +1,26 @@
 <script lang="ts">
   import type { AdminGatewayList, AdminSettingResult } from '../lib/types.gen'
   import { api, errText } from './api'
-  import { gatewayView, settingNote } from './configView'
+  import { gatewayView } from './configView'
   import SettingRow from './SettingRow.svelte'
+  import { trackPending } from './ui/confirms.svelte'
+  import Note from './ui/Note.svelte'
+  import { appliesNote } from './ui/saved'
+  import ScreenHead from './ui/ScreenHead.svelte'
+  import Table from './ui/Table.svelte'
+  import Toggle from './ui/Toggle.svelte'
 
-  let rows = $state<ReturnType<typeof gatewayView>[]>([])
+  type Row = ReturnType<typeof gatewayView>
+
+  let rows = $state<Row[]>([])
+  let raw = $state<AdminGatewayList['items']>([])
   let error = $state('')
   let note = $state('')
 
   async function load() {
     try {
-      rows = (await api<AdminGatewayList>('GET', '/gateways')).items.map(gatewayView)
+      raw = (await api<AdminGatewayList>('GET', '/gateways')).items
+      rows = raw.map(gatewayView)
     } catch (e) {
       error = errText(e)
     }
@@ -19,12 +29,15 @@
   async function toggle(name: string, on: boolean) {
     error = ''
     note = ''
+    const key = `${name}.enabled`
+    const restart = raw.find((g) => g.name === name)?.settings.find((s) => s.key === key)?.restart ?? false
     try {
-      const res = await api<AdminSettingResult>('POST', '/settings/set', { key: `${name}.enabled`, value: String(on) })
-      note = settingNote(res)
+      const res = await api<AdminSettingResult>('POST', '/settings/set', { key, value: String(on) })
+      note = trackPending(res) ? '' : appliesNote(restart)
       await load()
     } catch (e) {
       error = errText(e)
+      await load()
     }
   }
 
@@ -33,29 +46,58 @@
   })
 </script>
 
-<h1>Кассы</h1>
-{#if error}<p class="err">{error}</p>{/if}
-{#if note}<p class="ok">{note}</p>{/if}
+<ScreenHead title="Кассы" note="Способы оплаты: включение, ключи, порядок и пределы сумм. Ключи хранятся зашифрованными." />
+
+{#if error}<Note tone="danger">{error}</Note>{/if}
+{#if note}<p class="ok" role="status">{note}</p>{/if}
+
+{#snippet state(g: Row)}<span class:ok={g.enabled && g.canEnable} class:warn={g.enabled && !g.canEnable}>{g.state}</span>{/snippet}
+{#snippet keys(g: Row)}<span class:err={!g.canEnable}>{g.keys}</span>{/snippet}
+{#snippet onoff(g: Row)}
+  {#if g.enabled || g.canEnable}
+    <Toggle checked={g.enabled} label={g.enabled ? 'Включена' : 'Выключена'} onchange={(on) => toggle(g.name, on)} />
+  {:else}
+    <span class="muted">Сначала заполните ключи</span>
+  {/if}
+{/snippet}
+
+<Table
+  {rows}
+  key={(g) => g.name}
+  empty="Касс нет"
+  cols={[
+    { label: 'Касса', text: (g) => g.title },
+    { label: 'Состояние', cell: state },
+    { label: 'Ключи', cell: keys },
+    { label: 'Последний оплаченный', text: (g) => g.lastPaid },
+    { label: 'Ждут оплаты', num: true, text: (g) => String(g.pending) },
+    { label: 'Включение', cell: onoff },
+  ]}
+/>
+
+<h2>Настройки касс</h2>
 {#each rows as g (g.name)}
-  <section class="box">
-    <h2>{g.title}</h2>
-    <dl class="kv">
-      <dt>Состояние</dt><dd>{g.state}</dd>
-      <dt>Ключи</dt><dd class={g.canEnable ? '' : 'err'}>{g.keys}</dd>
-      <dt>Последний оплаченный</dt><dd>{g.lastPaid}</dd>
-      <dt>Ждут оплаты</dt><dd>{g.pending}</dd>
-    </dl>
-    <div class="row">
-      {#if g.enabled}
-        <button onclick={() => toggle(g.name, false)}>Выключить</button>
-      {:else}
-        <button class="primary" disabled={!g.canEnable} onclick={() => toggle(g.name, true)}>Включить</button>
-        {#if !g.canEnable}<span class="muted">Сначала заполните ключи</span>{/if}
-      {/if}
-    </div>
-    <details>
-      <summary>Настройки кассы и ключи</summary>
+  <details class="gw">
+    <summary>{g.title}</summary>
+    <div class="gw-body">
       {#each g.settings as s (s.key)}<SettingRow {s} onchange={load} />{/each}
-    </details>
-  </section>
+    </div>
+  </details>
 {/each}
+
+<style>
+  .gw {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    margin-bottom: 8px;
+  }
+  .gw summary {
+    padding: 14px 20px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .gw-body {
+    padding: 0 20px 4px;
+  }
+</style>
