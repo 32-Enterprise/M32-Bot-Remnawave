@@ -1,5 +1,5 @@
-// Реестр видов: у вида своя главная, свои вкладки и свой выбор тарифа, остальные экраны общие.
-// Сейчас главная и выбор тарифа у всех видов общие, вкладки у каждого свои.
+// Реестр видов: у вида своя главная, свои вкладки и свой выбор тарифа. Любой другой экран вид может заменить
+// своим в screens (ключ: образец маршрута из Routes.svelte), остальные экраны общие.
 import type { Component } from 'svelte'
 import Buy from '../Buy.svelte'
 import Home from '../Home.svelte'
@@ -22,6 +22,8 @@ export interface Style {
   tabs: Tab[]
   /** Выбор тарифа и срока: /buy, /buy/:tariff, /buy/:tariff/:days. */
   buy: Screen
+  /** Свои экраны вида вместо общих по образцу маршрута, например '/devices'. */
+  screens?: Partial<Record<string, Screen>>
 }
 
 const home = Home as unknown as Screen

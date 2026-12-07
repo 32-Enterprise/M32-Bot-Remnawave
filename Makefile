@@ -82,12 +82,13 @@ web-check:
 
 # Витрина для работы над дизайном (docs/development.md, «Витрина»): весь Worker в процессе с фейковыми панелью
 # и Telegram, правдоподобные данные, вход владельца выполнен. Слушает DEMO_ADDR (127.0.0.1:8099), пока не прервут.
+# DEMO_STYLE=card|wallet|aura ставит вид кабинета.
 # Перед запуском собирает фронт: сервер отдаёт вшитую сборку.
 DEMO_ADDR ?= 127.0.0.1:8099
 DEMO_STATE ?= $(CURDIR)/web/.demo/state.json
 demo:
 	cd web && npm run build
-	DEMO_ADDR=$(DEMO_ADDR) DEMO_STATE=$(DEMO_STATE) go test -tags demo -run TestDemo ./cmd/worker -timeout 0 -v -count=1
+	DEMO_ADDR=$(DEMO_ADDR) DEMO_STATE=$(DEMO_STATE) DEMO_STYLE=$(DEMO_STYLE) go test -tags demo -run TestDemo ./cmd/worker -timeout 0 -v -count=1
 
 # Снимки всех экранов витрины в web/.demo/shots (витрина должна работать). Свои аргументы: SHOTS="admin users".
 SHOTS ?=

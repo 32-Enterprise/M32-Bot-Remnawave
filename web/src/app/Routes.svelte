@@ -29,8 +29,8 @@
   // Главная, выбор тарифа и вкладки берутся у вида, остальные экраны общие.
   const view = styleOf(style)
 
-  // Образец маршрута и экран. Экраны добавляются сюда по одной строке.
-  const routes: [string, Screen][] = [
+  // Образец маршрута и экран. Экраны добавляются сюда по одной строке. Вид может заменить экран своим.
+  const common: [string, Screen][] = [
     ['/', view.home],
     ['/connect', Connect as unknown as Screen],
     ['/topup', Topup as unknown as Screen],
@@ -54,6 +54,7 @@
     ['/gift/:tariff', Gift as unknown as Screen],
     ['/gift/:tariff/:days', Gift as unknown as Screen],
   ]
+  const routes = common.map(([pattern, screen]): [string, Screen] => [pattern, view.screens?.[pattern] ?? screen])
 
   const found = $derived.by(() => {
     for (const [pattern, screen] of routes) {

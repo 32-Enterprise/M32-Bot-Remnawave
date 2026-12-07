@@ -37,8 +37,17 @@ describe('цвета кабинета и Mini App только из палитр
     for (const { name, src } of sources) expect(colorProblems(src, kindOf(name)), name).toEqual([])
   })
 
+  // Размытие под собой можно только плавающим панелям вида (вкладки, нижняя кнопка, шапка при прокрутке):
+  // содержимое уходит под них. Стеклянных карточек и текста градиентом нет нигде.
   it('без стекла и текста градиентом', () => {
-    for (const { name, src } of sources) expect(src, name).not.toMatch(/backdrop-filter|background-clip:\s*text/)
+    const floating = /tab|bar|dock|top|head/
+    for (const { name, src } of sources) {
+      expect(src, name).not.toMatch(/background-clip:\s*text/)
+      for (const r of rules(styleOf(src))) {
+        if (!/backdrop-filter/.test(r.body)) continue
+        expect(name.startsWith('./styles/') && floating.test(r.sel), `${name} ${r.sel}`).toBe(true)
+      }
+    }
   })
 
   it('каждая переменная есть в theme.css или объявлена в исходниках', () => {

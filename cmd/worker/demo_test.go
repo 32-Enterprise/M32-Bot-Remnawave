@@ -56,6 +56,13 @@ func TestDemo(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// DEMO_STYLE ставит вид кабинета (app.style), чтобы снять каждый вид: card, wallet, aura.
+	if v := os.Getenv("DEMO_STYLE"); v != "" {
+		if err := a.cfg.Set("app.style", v); err != nil {
+			a.db.Close()
+			t.Fatal(err)
+		}
+	}
 	sd := newSeeder(ctx, a, pn.URL())
 	sd.run()
 	sd.look(ctx, a)
