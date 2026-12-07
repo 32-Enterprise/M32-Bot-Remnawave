@@ -1,0 +1,266 @@
+/* Админка: экраны-списки во всю ширину листа (Абоненты, Платежи): виды вкладками, строка поиска и фильтров,
+   таблица от края до края, группы строк и нижняя строка. Порядок файлов стиля в style.css. */
+
+/* Экран-список кладёт первым элементом .flush: лист без отступов, отступы дают блоки списка. */
+.page:has(> .flush) {
+  padding: 0;
+}
+
+/* Сохранённые виды вкладками: число справа, выбранный подчёркнут линией. */
+.views {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--rule-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.views button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.views button:hover:not(:disabled) {
+  background: none;
+  color: var(--ink);
+}
+
+.views button b {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.views button[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+.views button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  left: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--link);
+}
+
+.views button[aria-pressed='true'] b {
+  color: var(--ink-2);
+}
+
+.views button b.warn {
+  color: var(--warn);
+}
+
+/* Фильтр метками: выбранный сплошной рамкой с подписью и значением, пустой пунктиром. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px dashed var(--rule);
+  border-radius: var(--r-s);
+  background: none;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.chip.set {
+  border-style: solid;
+  background: var(--fill-1);
+  color: var(--ink);
+}
+
+.chip .k {
+  color: var(--ink-3);
+}
+
+.chip select {
+  height: 24px;
+  min-height: 0;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.chip select:focus {
+  box-shadow: none;
+}
+
+/* Нижняя строка списка: сколько показано и кнопка «Ещё». */
+.foot-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 24px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.foot-row .sp {
+  flex: 1;
+}
+
+/* Таблица во всю ширину листа: крайние ячейки с отступом листа. */
+.flush table.tbl th:first-child,
+.flush table.tbl td:first-child {
+  padding-left: 24px;
+}
+
+.flush table.tbl th:last-child,
+.flush table.tbl td:last-child {
+  padding-right: 20px;
+}
+
+/* Строка, открытая в карточке справа: подложка и линия слева. */
+table.tbl tr.sel td {
+  background: var(--tint);
+}
+
+table.tbl tr.sel td:first-child {
+  box-shadow: inset 2px 0 0 var(--link);
+}
+
+table.tbl tr.pick {
+  cursor: pointer;
+}
+
+/* Заголовок группы строк: день или «ждут», справа итог группы. */
+table.tbl tr.grp td {
+  height: 36px;
+  background: var(--fill-1);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+table.tbl tr.grp td .muted {
+  margin-left: 6px;
+  font-weight: 400;
+}
+
+table.tbl tr.grp td.gr {
+  color: var(--ink-3);
+  font-weight: 500;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+table.tbl tr.grp td.gr b {
+  color: var(--ink-2);
+  font-weight: 560;
+}
+
+table.tbl tr.grp.warn td {
+  background: var(--soft-warn);
+  color: var(--warn);
+}
+
+table.tbl tbody tr.grp:hover td {
+  background: var(--fill-1);
+}
+
+table.tbl tbody tr.grp.warn:hover td {
+  background: var(--soft-warn);
+}
+
+.who b {
+  font-weight: 500;
+}
+
+.who .muted {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cur {
+  margin-left: 2px;
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.ink2 {
+  color: var(--ink-2);
+}
+
+/* Ссылка-действие в строке: цвет текста, тонкое подчёркивание. */
+.lk {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ink-3) 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+button.lk:hover:not(:disabled) {
+  background: none;
+  color: var(--ink);
+}
+
+@media (max-width: 760px) {
+  /* Снизу место под нижнюю панель телефона. */
+  .page:has(> .flush) {
+    padding-bottom: 112px;
+  }
+
+  .views {
+    padding: 0 8px;
+  }
+
+  .foot-row {
+    padding: 12px 16px;
+  }
+
+  .flush table.tbl th:first-child,
+  .flush table.tbl td:first-child {
+    padding-left: 16px;
+  }
+
+  .flush table.tbl th:last-child,
+  .flush table.tbl td:last-child {
+    padding-right: 16px;
+  }
+}
+
+/* Строки-карточки телефона с отступом листа. */
+@media (max-width: 640px) {
+  .flush table.tbl tr {
+    padding-inline: 16px;
+  }
+
+  .flush table.tbl td:first-child,
+  .flush table.tbl td:last-child {
+    padding-inline: 0;
+  }
+}

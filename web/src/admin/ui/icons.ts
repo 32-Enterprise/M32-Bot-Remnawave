@@ -41,6 +41,13 @@ export const ICONS = {
   layout: '<rect x="2.25" y="2.25" width="11.5" height="11.5" rx="1.5"/><path d="M2.25 6h11.5M6.25 6v7.75"/>',
   phone: '<rect x="4.5" y="1.75" width="7" height="12.5" rx="1.75"/><path d="M7 12h2"/>',
   move: '<path d="M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8l-2.5 2.5L7 13"/>',
+  chevd: '<path d="m3.75 6 4.25 4.25L12.25 6"/>',
+  chevu: '<path d="m3.75 10.25 4.25-4.25 4.25 4.25"/>',
+  plus: '<path d="M8 3v10M3 8h10"/>',
+  copy: '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.75c0-.7-.55-1.25-1.25-1.25h-5.5c-.7 0-1.25.55-1.25 1.25v5.5c0 .7.55 1.25 1.25 1.25H5.5"/>',
+  lock: '<rect x="3.25" y="7" width="9.5" height="6.75" rx="1.5"/><path d="M5.25 7V5a2.75 2.75 0 0 1 5.5 0v2"/>',
+  layers: '<path d="m8 2.25 5.75 3L8 8.25 2.25 5.25zM2.25 8 8 11l5.75-3M2.25 10.75 8 13.75l5.75-3"/>',
+  eye: '<path d="M1.75 8S4 3.75 8 3.75 14.25 8 14.25 8 12 12.25 8 12.25 1.75 8 1.75 8z"/><circle cx="8" cy="8" r="1.9"/>',
 } as const
 
 export type IconName = keyof typeof ICONS

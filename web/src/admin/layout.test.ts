@@ -5,11 +5,12 @@ import base from './style.css?inline'
 import controls from './controls.css?inline'
 import blocks from './blocks.css?inline'
 import tables from './tables.css?inline'
+import lists from './lists.css?inline'
 import responsive from './responsive.css?inline'
 import theme from '../lib/theme.css?inline'
 
 // Стиль админки в файлах в порядке подключения (main.ts): проверки смотрят их вместе.
-const css = [base, controls, blocks, tables, responsive].join('\n')
+const css = [base, controls, blocks, tables, lists, responsive].join('\n')
 
 // Исходники экранов и общих блоков читаются как текст: тест проверяет вёрстку, а не запускает экраны.
 const files = import.meta.glob(['./*.svelte', './ui/*.svelte'], { query: '?raw', eager: true, import: 'default' }) as Record<string, string>
@@ -33,6 +34,12 @@ const shellNames = [
   './KpiStrip.svelte',
   './LastPayments.svelte',
   './GatewayShares.svelte',
+  './Users.svelte',
+  './UserCard.svelte',
+  './UserActs.svelte',
+  './UserSections.svelte',
+  './ui/Toolbar.svelte',
+  './ui/MoreMenu.svelte',
 ]
 const shell = [{ name: 'css', src: [tokens, css].join('\n') }, ...shellNames.map((name) => ({ name, src: styleOf(files[name] ?? '') }))]
 

@@ -6,6 +6,7 @@ import './style.css'
 import './controls.css'
 import './blocks.css'
 import './tables.css'
+import './lists.css'
 import './responsive.css'
 import { startTheme } from './theme.svelte'
 
