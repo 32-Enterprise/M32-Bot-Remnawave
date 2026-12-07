@@ -1,13 +1,12 @@
 <script lang="ts">
   // Устройства: список с именем, платформой, приложением и последним подключением; переименовать, удалить одно, сбросить все.
-  // Удаление просит второе нажатие, список обновляется после ответа сервера.
+  // Удаление просит второе нажатие, список обновляется после ответа сервера (model/devices.svelte.ts).
   import Async from '../lib/Async.svelte'
-  import { ApiError } from '../lib/api'
   import { useT } from '../lib/context'
   import { devices as limitText } from '../lib/texts'
-  import type { DeviceView } from '../lib/types.gen'
   import { createLoader } from '../lib/view'
   import { useApp } from './context'
+  import { deviceDetails, deviceLimit, DevicesFlow, deviceTitle } from './model/devices.svelte'
   import Screen from './Screen.svelte'
 
   const t = useT()
@@ -15,46 +14,8 @@
   const { ep } = app
   const me = app.me
   const loader = createLoader(() => ep.devices())
-
-  /** Что ждёт второго нажатия: hwid устройства, 'all' для сброса или ничего. */
-  let asking = $state('')
-  /** Устройство, которому сейчас задают имя, и набранный текст. */
-  let editing = $state('')
-  let draft = $state('')
-  let busy = $state(false)
-  let failure = $state('')
-  const limit = $derived($me.status === 'ready' && $me.data.sub ? $me.data.sub.devices : 0)
-
-  /** Когда подключалось: сегодня, вчера или N дней назад; пусто, если панель не сказала. */
-  function seen(d: DeviceView): string {
-    if (d.seen_days === null) return ''
-    if (d.seen_days === 0) return $t('app.devices_seen_today')
-    if (d.seen_days === 1) return $t('app.devices_seen_yesterday')
-    return $t('app.devices_seen_days', { n: d.seen_days })
-  }
-  const title = (d: DeviceView) => d.name || d.model || d.platform || '?'
-  /** Платформа не повторяется, если она уже стоит в заголовке. */
-  const details = (d: DeviceView) => [d.platform !== title(d) ? d.platform : '', d.app, seen(d)].filter(Boolean).join(' · ')
-
-  function rename(d: DeviceView) {
-    editing = d.hwid
-    draft = d.name
-    asking = ''
-  }
-
-  async function run(action: () => Promise<unknown>) {
-    busy = true
-    failure = ''
-    try {
-      await action()
-      asking = ''
-      await loader.refresh()
-    } catch (e) {
-      failure = e instanceof ApiError ? `${e.message} (${e.code})` : $t('app.offline')
-    } finally {
-      busy = false
-    }
-  }
+  const flow = new DevicesFlow({ ...app, t }, loader)
+  const limit = $derived(deviceLimit($me))
 </script>
 
 <Screen title={$t('app.devices_title')}>
@@ -65,39 +26,39 @@
         {#each d.devices as dev (dev.hwid)}
           <li class="card row">
             <div class="info">
-              <b>{title(dev)}</b>
-              <span class="hint">{details(dev)}</span>
+              <b>{deviceTitle(dev)}</b>
+              <span class="hint">{deviceDetails(dev, $t)}</span>
             </div>
             <div class="acts">
-              {#if asking === dev.hwid}
-                <button class="btn danger small" type="button" disabled={busy} onclick={() => run(() => ep.deleteDevice(dev.hwid))}>{$t('app.devices_confirm')}</button>
+              {#if flow.asking === dev.hwid}
+                <button class="btn danger small" type="button" disabled={flow.busy} onclick={() => flow.remove(dev.hwid)}>{$t('app.devices_confirm')}</button>
               {:else}
-                <button class="btn line small" type="button" onclick={() => rename(dev)}>{$t('app.devices_rename')}</button>
-                <button class="btn line small" type="button" onclick={() => ((asking = dev.hwid), (editing = ''))}>{$t('app.devices_delete')}</button>
+                <button class="btn line small" type="button" onclick={() => flow.rename(dev)}>{$t('app.devices_rename')}</button>
+                <button class="btn line small" type="button" onclick={() => flow.ask(dev.hwid)}>{$t('app.devices_delete')}</button>
               {/if}
             </div>
           </li>
-          {#if editing === dev.hwid}
+          {#if flow.editing === dev.hwid}
             <li class="card stack">
               <label>
                 <span class="hint">{$t('app.devices_name_label')}</span>
-                <input type="text" maxlength="32" bind:value={draft} />
+                <input type="text" maxlength="32" bind:value={flow.draft} />
               </label>
               <p class="hint">{$t('app.devices_name_hint')}</p>
               <div class="two">
-                <button class="btn soft" type="button" onclick={() => (editing = '')}>{$t('app.devices_cancel')}</button>
-                <button class="btn" type="button" disabled={busy} onclick={() => run(async () => { await ep.renameDevice(dev.hwid, draft); editing = '' })}>{$t('app.devices_save')}</button>
+                <button class="btn soft" type="button" onclick={() => flow.cancelRename()}>{$t('app.devices_cancel')}</button>
+                <button class="btn" type="button" disabled={flow.busy} onclick={() => flow.saveName(dev.hwid)}>{$t('app.devices_save')}</button>
               </div>
             </li>
           {/if}
         {/each}
       </ul>
-      {#if asking === 'all'}
-        <button class="btn danger wide" type="button" disabled={busy} onclick={() => run(() => ep.resetDevices())}>{$t('app.devices_reset_confirm')}</button>
+      {#if flow.asking === 'all'}
+        <button class="btn danger wide" type="button" disabled={flow.busy} onclick={() => flow.resetAll()}>{$t('app.devices_reset_confirm')}</button>
       {:else}
-        <button class="btn line wide" type="button" onclick={() => (asking = 'all')}>{$t('app.devices_reset')}</button>
+        <button class="btn line wide" type="button" onclick={() => (flow.asking = 'all')}>{$t('app.devices_reset')}</button>
       {/if}
-      {#if failure}<p class="error" role="alert">{failure}</p>{/if}
+      {#if flow.failure}<p class="error" role="alert">{flow.failure}</p>{/if}
     {/snippet}
   </Async>
 </Screen>

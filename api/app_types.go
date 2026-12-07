@@ -123,6 +123,7 @@ type SubView struct {
 	Tariff            string        `json:"tariff"` // пусто у пробной и перенесённой подписки
 	ExpiresAt         time.Time     `json:"expires_at"`
 	DaysLeft          int           `json:"days_left"`   // в мягком доступе дни до его конца
+	Ending            bool          `json:"ending"`      // скоро кончится: идут напоминания о продлении или мягкий доступ
 	GraceUntil        *time.Time    `json:"grace_until"` // до какого числа идёт мягкий доступ, иначе null
 	AutoRenew         bool          `json:"auto_renew"`
 	TrafficBytes      int64         `json:"traffic_bytes"`

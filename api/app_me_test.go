@@ -218,3 +218,22 @@ func TestMeStyle(t *testing.T) {
 		t.Fatalf("новый вид не дошёл до главной: %q", me.Style)
 	}
 }
+
+// Главная знает, что подписка скоро кончится: с того дня, когда бот начинает напоминать о продлении.
+func TestMeEnding(t *testing.T) {
+	e := newAppEnv(t)
+	e.login(11)
+	e.bought(11, e.tariff("Месяц", 25000, 3, 100))
+	tok := e.login(11)
+	var me MeResponse
+	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
+	if me.Sub == nil || me.Sub.Ending {
+		t.Fatalf("месяц впереди, а скоро кончится: %+v", me.Sub)
+	}
+	e.clock.Add(27 * 24 * time.Hour)
+	tok = e.login(11)
+	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
+	if me.Sub == nil || !me.Sub.Ending || me.Sub.State != "active" {
+		t.Fatalf("осталось %+v", me.Sub)
+	}
+}

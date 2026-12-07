@@ -1,13 +1,13 @@
 <script lang="ts">
   // Покупка: тариф, срок, итог с ценой и балансом. Не хватает денег: недостача и «Пополнить на разницу».
+  // Расчёт и оплата в model/buy.svelte.ts.
   import Async from '../lib/Async.svelte'
-  import { actionKey, withKey } from '../lib/actionKey'
-  import { ApiError } from '../lib/api'
   import { useT } from '../lib/context'
   import { date, devices, money, traffic } from '../lib/texts'
   import { createLoader } from '../lib/view'
-  import type { QuoteResponse, TariffView } from '../lib/types.gen'
   import { useApp } from './context'
+  import { BuyFlow, cheapest } from './model/buy.svelte'
+  import { langOf } from './model/fail'
   import Screen from './Screen.svelte'
 
   interface Props {
@@ -22,54 +22,12 @@
   const tariffs = createLoader(() => ep.tariffs())
   const tariffId = $derived(Number(params.tariff ?? 0))
   const days = $derived(Number(params.days ?? 0))
-  const lang = $derived($me.status === 'ready' ? $me.data.lang : 'ru')
-
-  let quote = $state<{ view: 'loading' } | { view: 'ready'; q: QuoteResponse } | { view: 'error'; text: string }>({ view: 'loading' })
-  const key = actionKey()
-  let busy = $state(false)
-  let failure = $state('')
+  const lang = $derived(langOf($me))
+  const flow = new BuyFlow({ ...app, t })
 
   $effect(() => {
-    if (tariffId > 0 && days > 0) void loadQuote(tariffId, days)
+    if (tariffId > 0 && days > 0) void flow.loadQuote(tariffId, days)
   })
-
-  async function loadQuote(id: number, d: number) {
-    quote = { view: 'loading' }
-    try {
-      quote = { view: 'ready', q: await ep.quote(id, d) }
-    } catch (e) {
-      quote = { view: 'error', text: e instanceof ApiError ? `${e.message} (${e.code})` : $t('app.offline') }
-    }
-  }
-
-  const cheapest = (tr: TariffView) => Math.min(...tr.periods.map((p) => p.price))
-
-  async function pay() {
-    if (quote.view !== 'ready') return
-    const price = quote.q.price
-    busy = true
-    failure = ''
-    try {
-      const r = await withKey(key, (k) => ep.buy(tariffId, days, price, k))
-      await me.refresh()
-      router.go(r.queued ? '/sub' : '/connect')
-    } catch (e) {
-      if (e instanceof ApiError && e.money) {
-        // Выбор запомнен сервером: после пополнения подписка выдастся сама.
-        router.go(`/topup/${e.money.missing}`)
-      } else {
-        failure = e instanceof ApiError ? `${e.message} (${e.code})` : $t('app.offline')
-        // Цена изменилась между расчётом и нажатием: сервер ничего не списал, показываем новую цену.
-        if (e instanceof ApiError && e.code === 'E3016') {
-          const text = failure
-          await loadQuote(tariffId, days)
-          failure = text
-        }
-      }
-    } finally {
-      busy = false
-    }
-  }
 </script>
 
 <Screen title={$t('app.buy_title')}>
@@ -101,13 +59,13 @@
       {:else}
         <div class="card stack">
           <h2>{tr.name}, {$t('app.buy_days', { days })}</h2>
-          {#if quote.view === 'loading'}
+          {#if flow.quote.view === 'loading'}
             <p class="hint" role="status">{$t('app.loading')}</p>
-          {:else if quote.view === 'error'}
-            <p class="error" role="alert">{quote.text}</p>
-            <button class="btn wide soft" type="button" onclick={() => loadQuote(tariffId, days)}>{$t('app.retry')}</button>
+          {:else if flow.quote.view === 'error'}
+            <p class="error" role="alert">{flow.quote.text}</p>
+            <button class="btn wide soft" type="button" onclick={() => flow.loadQuote(tariffId, days)}>{$t('app.retry')}</button>
           {:else}
-            {@const q = quote.q}
+            {@const q = flow.quote.q}
             <dl class="sum">
               <div><dt>{$t('app.buy_price')}</dt><dd class="num">{money($t, q.price, lang)}</dd></div>
               <div><dt>{$t('app.buy_balance')}</dt><dd class="num">{money($t, q.balance, lang)}</dd></div>
@@ -119,11 +77,11 @@
               <p class="hint">{$t('app.buy_queued', { date: date(q.starts_at, lang) })}</p>
             {/if}
             {#if q.missing > 0}
-              <button class="btn wide" type="button" disabled={busy} onclick={pay}>{$t('app.buy_topup_diff', { amount: money($t, q.missing, lang) })}</button>
+              <button class="btn wide" type="button" disabled={flow.busy} onclick={() => flow.pay(tariffId, days)}>{$t('app.buy_topup_diff', { amount: money($t, q.missing, lang) })}</button>
             {:else}
-              <button class="btn wide" type="button" disabled={busy} onclick={pay}>{$t('app.buy_pay')}</button>
+              <button class="btn wide" type="button" disabled={flow.busy} onclick={() => flow.pay(tariffId, days)}>{$t('app.buy_pay')}</button>
             {/if}
-            {#if failure}<p class="error" role="alert">{failure}</p>{/if}
+            {#if flow.failure}<p class="error" role="alert">{flow.failure}</p>{/if}
           {/if}
         </div>
       {/if}

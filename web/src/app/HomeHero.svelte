@@ -4,6 +4,7 @@
   import { useT } from '../lib/context'
   import { date, plural } from '../lib/texts'
   import type { MeResponse } from '../lib/types.gen'
+  import { isLive, TERM_DAYS, untilOf } from './model/home'
   import Logo from './ui/Logo.svelte'
 
   interface Props {
@@ -12,12 +13,11 @@
   let { me }: Props = $props()
   const t = useT()
 
-  // Полоса срока: деление на день, ближайшие 30 дней. Больше 30 дней: полоса полная.
-  const TERM = 30
+  // Полоса срока: деление на день, ближайшие TERM_DAYS дней. Больше: полоса полная.
   const sub = $derived(me.sub)
-  const live = $derived(!!sub && sub.state !== 'expired')
+  const live = $derived(isLive(sub))
   const days = $derived(sub?.days_left ?? 0)
-  const until = $derived(sub ? $t('app.home_until', { date: date(sub.grace_until ?? sub.expires_at, me.lang) }) + (sub.tariff ? ` · ${sub.tariff}` : '') : '')
+  const until = $derived(sub ? $t('app.home_until', { date: date(untilOf(sub), me.lang) }) + (sub.tariff ? ` · ${sub.tariff}` : '') : '')
 </script>
 
 <header class="hero" class:quiet={!live}>
@@ -30,7 +30,7 @@
   {#if sub && live}
     <p class="days num"><b>{days}</b> <span>{plural(days, $t('app.days_forms').split('|'))}</span></p>
     <div class="term" aria-hidden="true">
-      {#each { length: TERM }, i (i)}<i class:on={i < days}></i>{/each}
+      {#each { length: TERM_DAYS }, i (i)}<i class:on={i < days}></i>{/each}
     </div>
     <p class="until num">{until}</p>
   {:else if sub}

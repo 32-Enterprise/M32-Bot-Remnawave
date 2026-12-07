@@ -3,9 +3,10 @@
   // «от» самого дешёвого срока. Цены идут из /tariffs; пока их нет или запрос не прошёл, полоса без цены.
   import { useT } from '../lib/context'
   import { money } from '../lib/texts'
-  import type { PeriodView, SubView, TariffView } from '../lib/types.gen'
+  import type { SubView, TariffView } from '../lib/types.gen'
   import { createLoader } from '../lib/view'
   import { useApp } from './context'
+  import { renewNote, renewOffer } from './model/renew'
   import Icon from './ui/Icon.svelte'
 
   interface Props {
@@ -17,20 +18,15 @@
   const { ep, router } = useApp()
   const tariffs = createLoader(() => ep.tariffs())
 
-  const cheapest = (ps: PeriodView[]) => ps.reduce<PeriodView | null>((a, p) => (a && a.price <= p.price ? a : p), null)
-  const shortest = (ps: PeriodView[]) => ps.reduce<PeriodView | null>((a, p) => (a && a.days <= p.days ? a : p), null)
-
   const list = $derived<TariffView[]>($tariffs.status === 'ready' ? $tariffs.data.tariffs : [])
-  const buying = $derived(!sub || sub.trial)
-  const own = $derived(buying ? undefined : list.find((x) => x.id === sub?.tariff_id))
-  const period = $derived(own ? shortest(own.periods) : cheapest(list.flatMap((x) => x.periods)))
-  const price = $derived(period ? (own ? money($t, period.price, lang) : $t('app.home_price_from', { price: money($t, period.price, lang) })) : '')
-  const note = $derived(own && period ? `${own.name} · ${$t('app.buy_days', { days: period.days })}` : !sub ? $t('app.home_plans') : sub.trial ? $t('app.home_buy_hint') : sub.tariff)
+  const offer = $derived(renewOffer(sub, list))
+  const price = $derived(offer.period ? (offer.from ? $t('app.home_price_from', { price: money($t, offer.period.price, lang) }) : money($t, offer.period.price, lang)) : '')
+  const note = $derived(renewNote(offer, sub, $t))
 </script>
 
-<button class="strip" type="button" onclick={() => router.go(own ? `/buy/${own.id}` : '/buy')}>
+<button class="strip" type="button" onclick={() => router.go(offer.to)}>
   <span class="what">
-    <b>{buying ? $t('app.home_buy') : $t('app.home_renew')}</b>
+    <b>{offer.buying ? $t('app.home_buy') : $t('app.home_renew')}</b>
     {#if note}<span class="note">{note}</span>{/if}
   </span>
   {#if price}<span class="price num">{price}</span>{/if}

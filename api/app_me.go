@@ -96,6 +96,7 @@ func (a *App) subView(r *http.Request, s core.Subscription) (*SubView, error) {
 	}
 	if v.State != "expired" {
 		v.DaysLeft = int((s.EndsAt().Sub(now) + 24*time.Hour - 1) / (24 * time.Hour))
+		v.Ending = a.Core.EndingSoon(s)
 	}
 	switch {
 	case s.Imported:

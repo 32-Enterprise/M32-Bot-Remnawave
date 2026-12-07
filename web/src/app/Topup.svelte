@@ -1,12 +1,10 @@
 <script lang="ts">
-  // Пополнение: готовые суммы или своя, потом кассы. Stars видны только внутри Telegram.
+  // Пополнение: готовые суммы или своя, потом кассы. Stars видны только внутри Telegram (model/topup.svelte.ts).
   import Async from '../lib/Async.svelte'
-  import { ApiError } from '../lib/api'
   import { useT } from '../lib/context'
-  import { closePopup, finishPopup, openInvoice, openPopup } from '../lib/telegram'
   import { money } from '../lib/texts'
-  import type { MeResponse, TopupResponse } from '../lib/types.gen'
   import { useApp } from './context'
+  import { autopayChoice, MAX_RUB, ownAmount, TopupFlow, visibleGateways } from './model/topup.svelte'
   import Screen from './Screen.svelte'
 
   interface Props {
@@ -15,93 +13,24 @@
   let { params }: Props = $props()
   const t = useT()
   const app = useApp()
-  const { ep, router, tg, win } = app
+  const { router, tg } = app
   const me = app.me
 
-  /** Предел своей суммы в рублях, как на сервере. */
-  const MAX_RUB = 1_000_000
-
   const amount = $derived(Number(params.amount ?? 0))
-  const lang = $derived($me.status === 'ready' ? $me.data.lang : 'ru')
   let own = $state('')
-  let busy = $state(false)
-  let failure = $state('')
-  let manual = $state<TopupResponse | null>(null)
+  const flow = new TopupFlow({ ...app, t })
   // Автоплатёж: галка и условия, которые человек видит до оплаты. Предлагается, когда есть запомненный выбор тарифа.
-  let agree = $state(false)
-  let terms = $state('')
-  let termsAmount = $state(0) // сумма списания из условий: уходит с согласием, сервер сверяет её с текущей
-  const rec = $derived($me.status === 'ready' ? $me.data.recurring : null)
-  const pending = $derived(rec?.enabled && rec.gateways.length > 0 ? rec.pending : null)
-  $effect(() => {
-    const p = pending
-    terms = ''
-    termsAmount = 0
-    if (!p) return
-    ep.recurringTerms(p.tariff_id, p.days).then(
-      (r) => {
-        terms = r.text
-        termsAmount = r.amount
-      },
-      () => {},
-    )
-  })
-
-  function ownAmount(): number {
-    const n = Number(own)
-    return Number.isInteger(n) && n >= 1 && n <= MAX_RUB && own.trim() === String(n) ? n * 100 : 0
-  }
-
-  function show(e: unknown) {
-    if (e instanceof ApiError && e.limit) {
-      failure = $t('app.topup_limits', { min: money($t, e.limit.min, lang), max: e.limit.max > 0 ? money($t, e.limit.max, lang) : $t('app.unlimited') })
-    } else {
-      failure = e instanceof ApiError ? `${e.message} (${e.code})` : $t('app.offline')
-    }
-  }
-
-  async function create(gateway: string) {
-    busy = true
-    failure = ''
-    // В браузере окно оплаты открывается тут же, до ответа сервера, иначе его блокирует Safari.
-    const popup = openPopup(tg, win)
-    let used = false
-    try {
-      const auto = agree && pending && termsAmount > 0 ? { agree: true, amount: termsAmount, tariff_id: pending.tariff_id, days: pending.days, trial: pending.trial } : undefined
-      const r = auto ? await ep.topup(gateway, amount, auto) : await ep.topup(gateway, amount)
-      if (r.invoice_link && tg) {
-        const status = await openInvoice(tg, r.invoice_link)
-        if (status === 'paid' || status === 'pending') router.go(`/pay/${r.payment_id}`)
-        else if (status === 'failed') failure = $t('app.pay_failed')
-      } else if (r.url) {
-        used = true
-        finishPopup(popup, tg, win, r.url)
-        router.go(`/pay/${r.payment_id}`)
-      } else if (r.details) {
-        manual = r
-      } else {
-        router.go(`/pay/${r.payment_id}`)
-      }
-    } catch (e) {
-      show(e)
-    } finally {
-      if (!used) closePopup(popup)
-      busy = false
-    }
-  }
-
-  function gateways(m: MeResponse) {
-    return m.gateways.filter((g) => g.name !== 'stars' || tg !== null)
-  }
+  const pending = $derived(autopayChoice($me.status === 'ready' ? $me.data : null))
+  $effect(() => flow.loadTerms(pending))
 </script>
 
 <Screen title={$t('app.topup_title')}>
   <Async view={$me} retry={() => me.reload()}>
     {#snippet children(m)}
-      {#if manual}
+      {#if flow.manual}
         <div class="card stack">
-          <p class="details">{manual.details}</p>
-          <button class="btn wide" type="button" onclick={() => router.go(`/pay/${manual?.payment_id}`)}>{$t('app.topup_check')}</button>
+          <p class="details">{flow.manual.details}</p>
+          <button class="btn wide" type="button" onclick={() => router.go(`/pay/${flow.manual?.payment_id}`)}>{$t('app.topup_check')}</button>
         </div>
       {:else if amount === 0}
         <div class="card stack">
@@ -113,28 +42,28 @@
           </div>
           <label class="stack">
             <span class="hint">{$t('app.topup_own')}</span>
-            <input class="field num" inputmode="numeric" autocomplete="off" bind:value={own} placeholder="500" aria-invalid={own !== '' && ownAmount() === 0} />
+            <input class="field num" inputmode="numeric" autocomplete="off" bind:value={own} placeholder="500" aria-invalid={own !== '' && ownAmount(own) === 0} />
           </label>
-          {#if own !== '' && ownAmount() === 0}<p class="error" role="alert">{$t('app.topup_bad_amount', { max: MAX_RUB })}</p>{/if}
-          <button class="btn wide" type="button" disabled={ownAmount() === 0} onclick={() => router.go(`/topup/${ownAmount()}`)}>{$t('app.connect_next')}</button>
+          {#if own !== '' && ownAmount(own) === 0}<p class="error" role="alert">{$t('app.topup_bad_amount', { max: MAX_RUB })}</p>{/if}
+          <button class="btn wide" type="button" disabled={ownAmount(own) === 0} onclick={() => router.go(`/topup/${ownAmount(own)}`)}>{$t('app.connect_next')}</button>
         </div>
       {:else}
-        {@const list = gateways(m)}
+        {@const list = visibleGateways(m, tg !== null)}
         <div class="card stack">
           <h2>{$t('app.topup_gateways', { amount: money($t, amount, m.lang) })}</h2>
           {#if pending}
             <label class="agree">
-              <input type="checkbox" bind:checked={agree} disabled={termsAmount === 0} />
+              <input type="checkbox" bind:checked={flow.agree} disabled={flow.termsAmount === 0} />
               <span>{$t('app.autopay_label')}</span>
             </label>
-            {#if agree}<p class="hint terms">{terms}</p>{/if}
+            {#if flow.agree}<p class="hint terms">{flow.terms}</p>{/if}
           {/if}
           {#each list as g (g.name)}
-            <button class="gw" type="button" disabled={busy || (agree && !m.recurring.gateways.includes(g.name))} onclick={() => create(g.name)}>{g.title}</button>
+            <button class="gw" type="button" disabled={flow.gatewayOff(m, g.name)} onclick={() => flow.create(g.name, amount, pending)}>{g.title}</button>
           {:else}
             <p class="hint">{$t('app.topup_no_gateways')}</p>
           {/each}
-          {#if failure}<p class="error" role="alert">{failure}</p>{/if}
+          {#if flow.failure}<p class="error" role="alert">{flow.failure}</p>{/if}
         </div>
       {/if}
     {/snippet}

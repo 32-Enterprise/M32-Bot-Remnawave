@@ -1,43 +1,19 @@
 <script lang="ts">
   // Подписка: тариф, срок, лимиты, автопродление, ждущая смена тарифа с отменой, докупка трафика и устройства.
+  // Действия в model/sub.svelte.ts.
   import Async from '../lib/Async.svelte'
-  import { actionKey, withKey } from '../lib/actionKey'
-  import { ApiError } from '../lib/api'
   import { useT } from '../lib/context'
   import { date, devices, money, traffic } from '../lib/texts'
   import { useApp } from './context'
+  import { untilOf } from './model/home'
+  import { SubActions } from './model/sub.svelte'
   import Screen from './Screen.svelte'
 
   const t = useT()
   const app = useApp()
-  const { ep, router, tg } = app
+  const { router, tg } = app
   const me = app.me
-
-  /** Что ждёт второго нажатия: 'cancel' (отмена смены), 'revoke' (новая ссылка), 'all' (выйти везде). */
-  // Ключ повтора на каждое действие: при обрыве связи нажатие повторяется с тем же ключом.
-  const keys: Record<string, ReturnType<typeof actionKey>> = {}
-  const keyFor = (name: string) => (keys[name] ??= actionKey())
-  let asking = $state('')
-  let busy = $state(false)
-  let failure = $state('')
-  let missing = $state(0)
-
-  async function run(action: () => Promise<unknown>) {
-    if (busy) return
-    busy = true
-    failure = ''
-    missing = 0
-    try {
-      await action()
-      asking = ''
-      await me.refresh()
-    } catch (e) {
-      if (e instanceof ApiError && e.money) missing = e.money.missing
-      failure = e instanceof ApiError ? `${e.message} (${e.code})` : $t('app.offline')
-    } finally {
-      busy = false
-    }
-  }
+  const act = new SubActions({ ...app, t })
 </script>
 
 <Screen title={$t('app.sub_title')}>
@@ -56,7 +32,7 @@
             <span class="pill {s.state}">{$t('app.home_status_' + s.state)}</span>
           </div>
           <dl class="facts">
-            <div><dt>{$t('app.sub_until')}</dt><dd class="num">{date(s.grace_until ?? s.expires_at, m.lang)}</dd></div>
+            <div><dt>{$t('app.sub_until')}</dt><dd class="num">{date(untilOf(s), m.lang)}</dd></div>
             <div><dt>{$t('app.sub_traffic')}</dt><dd>{traffic($t, s.traffic_bytes)}</dd></div>
             <div><dt>{$t('app.sub_devices')}</dt><dd>{devices($t, s.devices)}</dd></div>
           </dl>
@@ -65,7 +41,7 @@
             <button class="btn" type="button" onclick={() => router.go('/buy')}>{$t('app.home_renew')}</button>
           </div>
           {#if !s.trial && !s.imported}
-            <button class="btn line wide" type="button" disabled={busy} onclick={() => run(() => ep.autorenew(!s.auto_renew))}>
+            <button class="btn line wide" type="button" disabled={act.busy} onclick={() => act.autorenew(!s.auto_renew)}>
               {$t(s.auto_renew ? 'app.sub_autorenew_off' : 'app.sub_autorenew_on')}
             </button>
           {/if}
@@ -78,9 +54,9 @@
             <h2>{$t('app.autopay_title')}</h2>
             <p>{$t('app.autopay_' + (c.status === 'active' ? 'on' : 'paused_' + c.why), { tariff: pr?.tariff ?? c.tariff, amount: money($t, pr?.amount ?? c.amount, m.lang), days: pr?.days ?? c.days })}</p>
             {#if pr}
-              <button class="btn wide" type="button" disabled={busy} onclick={() => run(() => ep.recurringConfirm(pr.tariff_id, pr.amount))}>{$t('app.autopay_confirm')}</button>
+              <button class="btn wide" type="button" disabled={act.busy} onclick={() => act.confirmAutopay(pr.tariff_id, pr.amount)}>{$t('app.autopay_confirm')}</button>
             {/if}
-            <button class="btn line wide" type="button" disabled={busy} onclick={() => run(() => ep.recurringOff())}>{$t('app.autopay_off')}</button>
+            <button class="btn line wide" type="button" disabled={act.busy} onclick={() => act.autopayOff()}>{$t('app.autopay_off')}</button>
           </div>
         {/if}
 
@@ -89,10 +65,10 @@
             <p>{$t(s.next.gift ? 'app.sub_next_gift' : 'app.sub_next', { date: date(s.next.starts_at, m.lang), tariff: s.next.tariff })}</p>
             {#if s.next.gift}
               <!-- подарок отменить нельзя -->
-            {:else if asking === 'cancel'}
-              <button class="btn danger wide" type="button" disabled={busy} onclick={() => run(() => withKey(keyFor('cancel'), (k) => ep.cancelPlan(k)))}>{$t('app.sub_cancel_confirm')}</button>
+            {:else if act.asking === 'cancel'}
+              <button class="btn danger wide" type="button" disabled={act.busy} onclick={() => act.cancelPlan()}>{$t('app.sub_cancel_confirm')}</button>
             {:else}
-              <button class="btn line wide" type="button" onclick={() => (asking = 'cancel')}>{$t('app.sub_cancel')}</button>
+              <button class="btn line wide" type="button" onclick={() => (act.asking = 'cancel')}>{$t('app.sub_cancel')}</button>
             {/if}
           </div>
         {/if}
@@ -101,12 +77,12 @@
           <div class="card stack">
             <h2>{$t('app.sub_addons')}</h2>
             {#each m.addons.traffic as p (p.gb)}
-              <button class="addon" type="button" disabled={busy} onclick={() => run(() => withKey(keyFor('traffic' + p.gb), (k) => ep.buyTraffic(p.gb, k)))}>
+              <button class="addon" type="button" disabled={act.busy} onclick={() => act.buyTraffic(p.gb)}>
                 <span>{$t('app.sub_add_traffic', { gb: p.gb })}</span><b class="num">{money($t, p.price, m.lang)}</b>
               </button>
             {/each}
             {#if m.addons.device_price > 0}
-              <button class="addon" type="button" disabled={busy} onclick={() => run(() => withKey(keyFor('device'), (k) => ep.buyDevice(k)))}>
+              <button class="addon" type="button" disabled={act.busy} onclick={() => act.buyDevice()}>
                 <span>{$t('app.sub_add_device')}</span><b class="num">{money($t, m.addons.device_price, m.lang)}</b>
               </button>
             {/if}
@@ -114,20 +90,20 @@
           </div>
         {/if}
 
-        {#if failure}
+        {#if act.failure}
           <div class="stack">
-            <p class="error" role="alert">{failure}</p>
-            {#if missing > 0}
-              <button class="btn wide" type="button" onclick={() => router.go(`/topup/${missing}`)}>{$t('app.buy_topup_diff', { amount: money($t, missing, m.lang) })}</button>
+            <p class="error" role="alert">{act.failure}</p>
+            {#if act.missing > 0}
+              <button class="btn wide" type="button" onclick={() => router.go(`/topup/${act.missing}`)}>{$t('app.buy_topup_diff', { amount: money($t, act.missing, m.lang) })}</button>
             {/if}
           </div>
         {/if}
 
         <div class="card stack">
-          {#if asking === 'revoke'}
-            <button class="btn danger wide" type="button" disabled={busy} onclick={() => run(() => ep.revokeLink())}>{$t('app.sub_revoke_confirm')}</button>
+          {#if act.asking === 'revoke'}
+            <button class="btn danger wide" type="button" disabled={act.busy} onclick={() => act.revokeLink()}>{$t('app.sub_revoke_confirm')}</button>
           {:else}
-            <button class="btn line wide" type="button" onclick={() => (asking = 'revoke')}>{$t('app.sub_revoke')}</button>
+            <button class="btn line wide" type="button" onclick={() => (act.asking = 'revoke')}>{$t('app.sub_revoke')}</button>
           {/if}
           <p class="hint">{$t('app.sub_revoke_hint')}</p>
         </div>
@@ -135,10 +111,10 @@
         {#if !tg}
           <div class="stack">
             <button class="btn quiet wide" type="button" onclick={() => app.session.logout(false)}>{$t('app.logout')}</button>
-            {#if asking === 'all'}
+            {#if act.asking === 'all'}
               <button class="btn danger wide" type="button" onclick={() => app.session.logout(true)}>{$t('app.logout_all_confirm')}</button>
             {:else}
-              <button class="btn quiet wide" type="button" onclick={() => (asking = 'all')}>{$t('app.logout_all')}</button>
+              <button class="btn quiet wide" type="button" onclick={() => (act.asking = 'all')}>{$t('app.logout_all')}</button>
             {/if}
           </div>
         {/if}

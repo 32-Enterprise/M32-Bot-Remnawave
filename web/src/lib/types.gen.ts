@@ -929,6 +929,7 @@ export interface SubView {
   tariff: string;
   expires_at: string;
   days_left: number;
+  ending: boolean;
   grace_until: string | null;
   auto_renew: boolean;
   traffic_bytes: number;
