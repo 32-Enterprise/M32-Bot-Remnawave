@@ -153,7 +153,7 @@
   .from {
     margin-top: 6px;
     font-weight: 650;
-    color: var(--accent);
+    color: var(--link);
   }
   .sub {
     margin-top: 8px;

@@ -154,17 +154,16 @@
     border-radius: 999px;
     font-size: 13px;
     font-weight: 650;
-    background: color-mix(in srgb, var(--ok) 16%, transparent);
+    box-shadow: inset 0 0 0 1px currentColor;
     color: var(--ok);
   }
   .status.trial,
   .status.grace {
-    background: color-mix(in srgb, var(--warn) 18%, transparent);
     color: var(--warn);
   }
   .status.expired,
   .status.none {
-    background: var(--surface-2);
+    box-shadow: inset 0 0 0 1px var(--line);
     color: var(--hint);
   }
   .days {
@@ -211,7 +210,7 @@
     cursor: pointer;
   }
   .tile svg {
-    color: var(--accent);
+    color: var(--link);
   }
   .tile:active {
     background: var(--surface-2);

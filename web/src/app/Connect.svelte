@@ -161,7 +161,7 @@
   .choice.sel,
   .app.sel {
     border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    box-shadow: inset 0 0 0 1px var(--accent);
   }
   .app {
     display: flex;
@@ -198,6 +198,6 @@
     width: min(100%, 260px);
     padding: 8px;
     border-radius: var(--radius-sm);
-    background: #fff;
+    background: var(--qr-paper);
   }
 </style>

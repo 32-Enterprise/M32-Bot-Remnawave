@@ -11,8 +11,8 @@
 </script>
 
 <svg class="qr" viewBox="0 0 {qr.size} {qr.size}" role="img" aria-label={label} shape-rendering="crispEdges">
-  <rect width={qr.size} height={qr.size} fill="#fff" />
-  <path d={qr.path} fill="#000" />
+  <rect class="paper" width={qr.size} height={qr.size} />
+  <path class="ink" d={qr.path} />
 </svg>
 
 <style>
@@ -21,5 +21,11 @@
     width: 100%;
     height: auto;
     border-radius: 12px;
+  }
+  .paper {
+    fill: var(--qr-paper);
+  }
+  .ink {
+    fill: var(--qr-ink);
   }
 </style>
