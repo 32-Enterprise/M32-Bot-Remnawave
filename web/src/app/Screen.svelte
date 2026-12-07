@@ -31,7 +31,7 @@
   .screen {
     max-width: 520px;
     margin: 0 auto;
-    padding: max(16px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
+    padding: max(16px, var(--safe-top)) 16px max(32px, var(--safe-bottom));
   }
   header {
     display: flex;

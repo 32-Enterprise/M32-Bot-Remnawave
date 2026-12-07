@@ -129,7 +129,7 @@
     gap: 18px;
     max-width: 420px;
     margin: 0 auto;
-    padding: max(28px, env(safe-area-inset-top)) 20px 32px;
+    padding: max(28px, var(--safe-top)) 20px 32px;
     min-height: 100vh;
     justify-content: center;
   }

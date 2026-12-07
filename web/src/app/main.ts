@@ -4,7 +4,7 @@ import '../lib/base.css'
 import { createApi } from '../lib/api'
 import { TEXTS } from '../lib/context'
 import { createRouter } from '../lib/router'
-import { bindBackButton, loadTelegram, watchTheme } from '../lib/telegram'
+import { bindBackButton, bindSwipes, loadTelegram, watchSafeArea, watchTheme } from '../lib/telegram'
 import { createTexts } from '../lib/texts'
 import { followSystemTheme } from '../lib/theme'
 import App from './App.svelte'
@@ -15,13 +15,18 @@ import { createSession } from './session'
 async function start() {
   const root = document.documentElement
   const tg = await loadTelegram(window)
-  if (tg) watchTheme(tg, root)
-  else followSystemTheme(window, root)
+  if (tg) {
+    watchTheme(tg, root)
+    watchSafeArea(tg, root)
+  } else followSystemTheme(window, root)
 
   const texts = createTexts()
   texts.lang.subscribe((l) => (root.lang = l))
   const router = createRouter(window)
-  if (tg) bindBackButton(tg, router)
+  if (tg) {
+    bindBackButton(tg, router)
+    bindSwipes(tg, router)
+  }
 
   let storage: Storage | null = null
   try {

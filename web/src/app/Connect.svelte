@@ -3,7 +3,7 @@
   import Async from '../lib/Async.svelte'
   import { useT } from '../lib/context'
   import Qr from '../lib/Qr.svelte'
-  import { openExternal } from '../lib/telegram'
+  import { haptic, openExternal } from '../lib/telegram'
   import { createLoader } from '../lib/view'
   import type { AppView } from '../lib/types.gen'
   import { useApp } from './context'
@@ -26,13 +26,20 @@
     return apps.find((a) => a.id === chosen) ?? apps.find((a) => a.stores[platform]) ?? apps[0]
   }
 
+  function add(url: string) {
+    haptic(tg, 'light')
+    openExternal(tg, win, url)
+  }
+
   async function copy(link: string) {
     try {
       await win.navigator.clipboard.writeText(link)
+      haptic(tg, 'light')
       copied = true
       setTimeout(() => (copied = false), 2000)
     } catch {
       copied = false // буфер закрыт: ссылка остаётся на экране, её можно выделить
+      haptic(tg, 'error')
     }
   }
 </script>
@@ -93,7 +100,7 @@
             {@const a = pick(c.apps)}
             <div class="card stack">
               {#if a}
-                <button class="btn wide" type="button" onclick={() => openExternal(tg, win, a.open_url)}>{$t('app.connect_add', { app: a.name })}</button>
+                <button class="btn wide" type="button" onclick={() => add(a.open_url)}>{$t('app.connect_add', { app: a.name })}</button>
               {/if}
               <div class="qrbox">
                 <div class="qrimg"><Qr value={c.sub_url} label={$t('app.connect_qr_label')} /></div>

@@ -14,9 +14,32 @@ export interface TgWebApp {
   openInvoice(url: string, cb: (status: InvoiceStatus) => void): void
   openLink(url: string): void
   openTelegramLink(url: string): void
-  onEvent(name: string, fn: () => void): void
-  offEvent(name: string, fn: () => void): void
+  onEvent(name: string, fn: (e?: unknown) => void): void
+  offEvent(name: string, fn: (e?: unknown) => void): void
   BackButton: { show(): void; hide(): void; onClick(fn: () => void): void; offClick(fn: () => void): void }
+  // Дальше то, чего у старых клиентов нет: перед вызовом проверяется версия и сам метод.
+  platform?: string
+  isVersionAtLeast?(version: string): boolean
+  requestFullscreen?(): void
+  safeAreaInset?: Inset
+  contentSafeAreaInset?: Inset
+  setHeaderColor?(color: string): void
+  setBackgroundColor?(color: string): void
+  setBottomBarColor?(color: string): void
+  enableVerticalSwipes?(): void
+  disableVerticalSwipes?(): void
+  HapticFeedback?: {
+    impactOccurred(style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft'): void
+    notificationOccurred(type: 'error' | 'success' | 'warning'): void
+  }
+}
+
+/** Отступ Telegram с каждой стороны в пикселях. */
+export interface Inset {
+  top: number
+  right: number
+  bottom: number
+  left: number
 }
 
 type TgWindow = Window & { Telegram?: { WebApp?: TgWebApp } }
@@ -46,7 +69,7 @@ export async function loadTelegram(
   const app = (win as TgWindow).Telegram?.WebApp
   if (!app) return null
   app.ready()
-  app.expand()
+  openWide(app, fullscreenOn(win.document))
   return app
 }
 
@@ -69,9 +92,15 @@ export function applyTheme(app: TgWebApp, root: HTMLElement): void {
   root.dataset.theme = app.colorScheme === 'dark' ? 'dark' : 'light'
 }
 
-/** Тема Telegram меняется на лету: подписка на смену, отписка возвращается. */
-export function watchTheme(app: TgWebApp, root: HTMLElement): () => void {
-  const on = () => applyTheme(app, root)
+/**
+ * Тема Telegram меняется на лету: подписка на смену, отписка возвращается. После выбора стороны палитры шапка,
+ * фон и нижняя полоса Telegram красятся её цветами (read отдаёт цвет токена палитры, по умолчанию из CSS страницы).
+ */
+export function watchTheme(app: TgWebApp, root: HTMLElement, read: (token: string) => string = cssToken(root)): () => void {
+  const on = () => {
+    applyTheme(app, root)
+    paintBars(app, read)
+  }
   app.onEvent('themeChanged', on)
   on()
   return () => app.offEvent('themeChanged', on)
@@ -87,6 +116,97 @@ export function bindBackButton(app: TgWebApp, router: Router): () => void {
     app.BackButton.offClick(click)
     app.BackButton.hide()
   }
+}
+
+function atLeast(app: TgWebApp, version: string): boolean {
+  return app.isVersionAtLeast?.(version) ?? false
+}
+
+const PHONES = ['ios', 'android', 'android_x']
+
+/** Настройка app.fullscreen, которую сервер вшил в страницу метатегом. Метатега нет: полный экран включён. */
+export function fullscreenOn(doc: Document | undefined): boolean {
+  return doc?.querySelector('meta[name="worker-fullscreen"]')?.getAttribute('content') !== 'false'
+}
+
+/**
+ * Открывает Mini App во всю высоту. На телефоне с Telegram 8.0 и новее при включённой настройке просит полный экран,
+ * на компьютере, в вебе и в старых клиентах только разворачивает. Отказ полного экрана пишется в консоль,
+ * Mini App тогда просто разворачивается.
+ */
+export function openWide(app: TgWebApp, fullscreen: boolean): void {
+  if (!fullscreen || !PHONES.includes(app.platform ?? '') || !atLeast(app, '8.0') || !app.requestFullscreen) {
+    app.expand()
+    return
+  }
+  const failed = (e?: unknown) => {
+    console.warn('Telegram не дал полный экран', e)
+    app.expand()
+  }
+  app.onEvent('fullscreenFailed', failed)
+  try {
+    app.requestFullscreen()
+  } catch (e) {
+    failed(e)
+  }
+}
+
+const SIDES = ['top', 'right', 'bottom', 'left'] as const
+
+function insetOf(i: Inset | undefined, side: (typeof SIDES)[number]): number {
+  const v = i?.[side]
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0
+}
+
+/**
+ * Безопасные отступы в CSS-переменных --safe-top, --safe-right, --safe-bottom, --safe-left: вырез экрана
+ * и кнопки Telegram вместе. Обновляются по событиям Telegram. Клиент без отступов переменные не трогает:
+ * тогда действуют env(safe-area-inset-*) из base.css. Отписка возвращается.
+ */
+export function watchSafeArea(app: TgWebApp, root: HTMLElement): () => void {
+  const set = () => {
+    const a = app.safeAreaInset
+    const c = app.contentSafeAreaInset
+    if (!a && !c) return
+    for (const side of SIDES) root.style.setProperty('--safe-' + side, insetOf(a, side) + insetOf(c, side) + 'px')
+  }
+  const events = ['safeAreaChanged', 'contentSafeAreaChanged', 'fullscreenChanged']
+  for (const ev of events) app.onEvent(ev, set)
+  set()
+  return () => events.forEach((ev) => app.offEvent(ev, set))
+}
+
+/** Цвет токена палитры из CSS-переменных страницы: --bg, --surface. */
+export function cssToken(root: HTMLElement): (token: string) => string {
+  return (token) => root.ownerDocument.defaultView?.getComputedStyle(root).getPropertyValue('--' + token).trim() ?? ''
+}
+
+const HEX = /^#[0-9a-f]{6}$/i
+
+/** Шапка и фон Telegram цвета bg палитры, нижняя полоса цвета surface (Telegram 7.10 и новее). Цвета темы Telegram не берутся. */
+export function paintBars(app: TgWebApp, read: (token: string) => string): void {
+  if (!atLeast(app, '7.10')) return
+  const bg = read('bg')
+  const surface = read('surface')
+  if (HEX.test(bg)) {
+    app.setHeaderColor?.(bg)
+    app.setBackgroundColor?.(bg)
+  }
+  if (HEX.test(surface)) app.setBottomBarColor?.(surface)
+}
+
+/** Свайп вниз закрывает Mini App только с главного экрана: на остальных (оплата тоже) он выключен. */
+export function bindSwipes(app: TgWebApp, router: Router): () => void {
+  if (!atLeast(app, '7.7')) return () => {}
+  return router.path.subscribe((path) => (path === '/' ? app.enableVerticalSwipes?.() : app.disableVerticalSwipes?.()))
+}
+
+/** Отклик вибрацией: light на нажатие, success и error по итогу действия. Без Telegram и без поддержки ничего. */
+export function haptic(app: TgWebApp | null, kind: 'light' | 'success' | 'error'): void {
+  const h = app?.HapticFeedback
+  if (!app || !h || !atLeast(app, '6.1')) return
+  if (kind === 'light') h.impactOccurred('light')
+  else h.notificationOccurred(kind)
 }
 
 /** Счёт Stars: Telegram сам показывает окно оплаты и отвечает статусом. */
