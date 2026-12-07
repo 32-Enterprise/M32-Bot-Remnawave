@@ -121,6 +121,7 @@ func TestServeAndStop(t *testing.T) {
 	check("GET", "/api/app/нет-такого", 404)
 	check("GET", "/app/manifest.webmanifest", 200) // манифест кабинета собирает сервер, а не сборка фронта
 	check("GET", "/app/icon.png", 200)
+	check("GET", "/favicon.ico", 200) // браузер на кабинете и админке сам просит иконку в корне
 	// Чужой адрес через наш прокси: уведомление ЮKassa отклоняется ещё до запроса к её API.
 	req, _ := http.NewRequest("POST", base+"/pay/yookassa", strings.NewReader(`{"event":"payment.succeeded","object":{"id":"x"}}`))
 	req.Header.Set("X-Real-IP", "203.0.113.9")

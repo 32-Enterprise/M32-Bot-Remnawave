@@ -174,6 +174,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 	manifest := api.Manifest(api.ManifestDeps{Name: func() string { return cfg.String("app.name") }, Icon: c.AppIcon})
 	mux.Handle("GET /app/manifest.webmanifest", manifest)
 	mux.Handle("GET /app/icon.png", manifest)
+	mux.Handle("GET /favicon.ico", manifest)
 	mountAdmin(mux, c, tx, t, cfg, static, log)
 	mux.Handle("GET /app/unsub", hooks.Wrap(unsub))
 	mux.Handle("POST /app/unsub", hooks.Wrap(unsub))

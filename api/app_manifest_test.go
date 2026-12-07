@@ -106,6 +106,10 @@ func TestManifestIcon(t *testing.T) {
 	if got := m.get("/app/icon.png").Body.Bytes(); !bytes.Equal(got, m.icon) {
 		t.Fatal("своя иконка не отдана")
 	}
+	// Браузер просит /favicon.ico сам, на кабинете и на админке: ему та же иконка.
+	if rec := m.get("/favicon.ico"); rec.Code != 200 || rec.Header().Get("Content-Type") != "image/png" || !bytes.Equal(rec.Body.Bytes(), m.icon) {
+		t.Fatalf("favicon: %d %v", rec.Code, rec.Header())
+	}
 	var mf manifestBody
 	decode(t, m.get("/app/manifest.webmanifest"), &mf)
 	if mf.Icons[0].Sizes != "256x256" {

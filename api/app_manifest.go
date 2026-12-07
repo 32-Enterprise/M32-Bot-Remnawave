@@ -32,8 +32,9 @@ type ManifestDeps struct {
 }
 
 // Manifest отдаёт манифест кабинета и его иконку, чтобы кабинет ставился на главный экран телефона.
-// Подключается на GET /app/manifest.webmanifest и GET /app/icon.png. Название и иконка читаются при каждом запросе,
-// поэтому правка в админке видна сразу.
+// Подключается на GET /app/manifest.webmanifest, GET /app/icon.png и GET /favicon.ico: браузер сам просит иконку
+// в корне и на кабинете, и на админке. Название и иконка читаются при каждом запросе, поэтому правка в админке
+// видна сразу.
 func Manifest(d ManifestDeps) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
@@ -48,7 +49,7 @@ func Manifest(d ManifestDeps) http.Handler {
 		switch r.URL.Path {
 		case "/app/manifest.webmanifest":
 			serveManifest(w, r, d)
-		case "/app/icon.png":
+		case "/app/icon.png", "/favicon.ico": // PNG под именем .ico браузеры принимают
 			serveIcon(w, r, d)
 		default:
 			http.NotFound(w, r)
