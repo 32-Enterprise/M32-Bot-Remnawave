@@ -6,6 +6,7 @@ import type { Loader } from '../lib/view'
 import type { MeResponse } from '../lib/types.gen'
 import type { Endpoints } from './endpoints'
 import type { Session } from './session'
+import type { StyleName } from './styles/names'
 
 export interface AppCtx {
   ep: Endpoints
@@ -15,6 +16,8 @@ export interface AppCtx {
   tg: TgWebApp | null
   win: Window
   session: Session
+  /** Вид кабинета из метатега страницы: главная, вкладки и выбор тарифа по реестру app/styles. */
+  style: StyleName
 }
 
 const APP = Symbol('app')

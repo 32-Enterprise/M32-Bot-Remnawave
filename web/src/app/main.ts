@@ -11,9 +11,13 @@ import App from './App.svelte'
 import { APP, type AppCtx } from './context'
 import { endpoints } from './endpoints'
 import { createSession } from './session'
+import { applyStyle, pageStyle } from './styles/names'
 
 async function start() {
   const root = document.documentElement
+  // Вид ставится на корень раньше всего остального: первая отрисовка уже в своём виде.
+  const style = pageStyle(document)
+  applyStyle(root, style)
   const tg = await loadTelegram(window)
   if (tg) {
     watchTheme(tg, root)
@@ -45,6 +49,7 @@ async function start() {
     tg,
     win: window,
     session,
+    style,
     get me() {
       return session.me!
     },
