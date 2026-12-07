@@ -1,7 +1,9 @@
 <script lang="ts">
   import type { AdminPromo, AdminPromoList, AdminTariffList } from '../lib/types.gen'
   import { api, errText } from './api'
+  import { can } from './menu'
   import { emptyPromo, formToPromo, promoRow, promoToForm, type PromoForm, type PromoRow } from './promosView'
+  import { session } from './session.svelte'
   import Field from './ui/Field.svelte'
   import Money from './ui/Money.svelte'
   import ScreenHead from './ui/ScreenHead.svelte'
@@ -33,7 +35,12 @@
   }
 
   // Тарифы нужны для кода на дни. Без права на тарифы список пуст: у кода остаётся его тариф по номеру.
+  // Запрос без права сервер отклонит и запишет как попытку, поэтому его не шлём.
   async function loadTariffs() {
+    if (!session.me || !can(session.me, 'tariffs')) {
+      tariffs = []
+      return
+    }
     try {
       tariffs = (await api<AdminTariffList>('GET', '/tariffs')).tariffs.map((t) => ({ id: t.id, name: t.name }))
     } catch {

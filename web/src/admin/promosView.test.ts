@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushSync } from 'svelte'
-import type { AdminPromo, AdminPromoList } from '../lib/types.gen'
+import type { AdminMe, AdminPromo, AdminPromoList } from '../lib/types.gen'
 import { golden } from '../lib/testing/golden'
 import { render } from '../lib/testing/mountTexts'
 import Promos from './Promos.svelte'
 import { emptyPromo, formToPromo, promoRow, promoToForm } from './promosView'
+import { session } from './session.svelte'
 
 const base = golden<AdminPromoList>('admin_promos').items[0]!
 
@@ -67,6 +68,7 @@ describe('экран «Промокоды»', () => {
         return new Response(JSON.stringify(out), { status: 200 })
       }),
     )
+    session.me = golden<AdminMe>('admin_me_owner')
     const r = render(Promos as never, {})
     stop = r.unmount
     const tick = async () => {
