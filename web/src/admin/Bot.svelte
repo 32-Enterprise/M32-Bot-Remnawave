@@ -1,23 +1,17 @@
 <script lang="ts">
   import type { AdminGateLink, AdminSettingList, AdminSettingResult } from '../lib/types.gen'
   import { api, errText } from './api'
-  import { botState, formChanges, gateNote, MODES, modeProblem, type BotForm, type BotState, type Problem } from './botView'
+  import { botState, formChanges, gateNote, type BotForm, type BotState } from './botView'
   import { settingNote } from './configView'
-  import AppIcon from './AppIcon.svelte'
   import DangerZone from './ui/DangerZone.svelte'
   import Field from './ui/Field.svelte'
   import Note from './ui/Note.svelte'
   import ScreenHead from './ui/ScreenHead.svelte'
-  import Toggle from './ui/Toggle.svelte'
   import { trackPending } from './ui/confirms.svelte'
 
   let st = $state<BotState | null>(null)
-  let form = $state<BotForm>({ name: '', contact: '', apps: '' })
-  let mode = $state('text')
-  let miniapp = $state(false)
+  let form = $state<BotForm>({ contact: '', apps: '' })
   let error = $state('')
-  let modeErr = $state<Problem | null>(null)
-  let modeNote = $state('')
   let formNote = $state('')
   let formErr = $state('')
   let token = $state('')
@@ -34,42 +28,8 @@
       const s = botState((await api<AdminSettingList>('GET', '/settings')).items)
       st = s
       form = { ...s.form }
-      mode = s.mode
-      miniapp = s.miniapp
     } catch (e) {
       error = errText(e)
-    }
-  }
-
-  async function set(key: string, value: string): Promise<AdminSettingResult> {
-    const res = await api<AdminSettingResult>('POST', '/settings/set', { key, value })
-    trackPending(res)
-    return res
-  }
-
-  async function pickMode(next: string) {
-    if (!st || next === st.mode) return
-    modeErr = null
-    modeNote = ''
-    try {
-      modeNote = settingNote(await set('bot.mode', next))
-      st.mode = next
-    } catch (e) {
-      modeErr = modeProblem(e)
-      mode = st.mode
-    }
-  }
-
-  async function setMiniapp(on: boolean) {
-    if (!st) return
-    modeErr = null
-    modeNote = ''
-    try {
-      modeNote = settingNote(await set('app.miniapp', String(on)))
-      st.miniapp = on
-    } catch (e) {
-      modeErr = modeProblem(e)
-      miniapp = st.miniapp
     }
   }
 
@@ -124,43 +84,19 @@
   })
 </script>
 
-<ScreenHead title="Бот" note="Как абонент пользуется ботом, как бот называется и куда писать в поддержку." />
+<ScreenHead title="Бот" note="Поддержка, приложения подключения, токен бота и вход в админку." />
 
 {#if error}<p class="err">{error}</p>{/if}
 
 {#if st}
-  <section class="box">
-    <h2 class="first">Режим</h2>
-    <div class="modes" role="radiogroup" aria-label="Режим бота">
-      {#each MODES as m (m.id)}
-        <label class="mode" class:on={mode === m.id}>
-          <input type="radio" name="bot-mode" value={m.id} bind:group={mode} onchange={() => pickMode(m.id)} />
-          <span class="mode-title">{m.title}</span>
-          <small>{m.note}</small>
-        </label>
-      {/each}
-    </div>
-    <Toggle
-      bind:checked={miniapp}
-      label="Кнопка меню бота открывает Mini App"
-      hint="Выключено: кнопка меню показывает список команд. Меняется в боте в течение 15 секунд"
-      onchange={setMiniapp}
-    />
-    {#if modeErr}
-      <Note tone="danger">
-        {modeErr.text}. {modeErr.hint}
-        {#if modeErr.href}<a href={modeErr.href}>{modeErr.link}</a>{/if}
-      </Note>
-    {/if}
-    {#if modeNote}<p class="ok">{modeNote}</p>{/if}
-  </section>
+  <a class="miniapp-link" href="#/miniapp">
+    <span><b>Mini App и режим бота</b><small>Режим бота, кнопка меню, название, иконка и вид Mini App</small></span>
+    <span aria-hidden="true">→</span>
+  </a>
 
   <section class="box">
-    <h2 class="first">Название и поддержка</h2>
+    <h2>Поддержка и подключение</h2>
     <form class="form2" onsubmit={saveForm}>
-      <Field label="Название" id="bot-name" hint="Под иконкой кабинета на телефоне и в заголовке Mini App, до 45 знаков">
-        <input id="bot-name" maxlength="45" autocomplete="off" bind:value={form.name} />
-      </Field>
       <Field label="Контакт поддержки" id="bot-contact" hint="@имя или ссылка. Пусто: текст без контакта">
         <input id="bot-contact" placeholder="@support" autocomplete="off" bind:value={form.contact} />
       </Field>
@@ -177,10 +113,8 @@
     </form>
   </section>
 
-  <AppIcon name={st.form.name} />
-
   <section class="box">
-    <h2 class="first">Токен бота</h2>
+    <h2>Токен бота</h2>
     <p class="muted">
       {st.token ? `Сейчас токен из админки ${st.token}.` : 'Сейчас токен из .env на сервере.'}
       Новый токен Telegram проверит сразу, смена пойдёт после «Да» в боте. Неверный токен не сохранится.
@@ -194,7 +128,7 @@
   </section>
 
   <section class="box">
-    <h2 class="first">Вход в админку</h2>
+    <h2>Вход в админку</h2>
     <p class="muted">Админка открывается только по секретной ссылке. Потеряли её: пришлите боту /admin в личке, он пришлёт ссылку владельцу.</p>
     {#if gate}
       <Note tone={gate.on ? 'warn' : 'info'}>{gateNote(gate)}</Note>
@@ -209,42 +143,28 @@
 {/if}
 
 <style>
-  h2.first {
-    margin-top: 0;
+  .miniapp-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+    padding: 16px 20px;
+    border-radius: var(--radius);
+    background: var(--text);
+    color: var(--bg);
+    text-decoration: none;
   }
-  .modes {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-  .mode {
-    position: relative;
+  .miniapp-link span:first-child {
     display: grid;
     gap: 2px;
-    padding: 12px 14px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    cursor: pointer;
   }
-  .mode.on {
-    border-color: var(--accent);
-    box-shadow: inset 0 0 0 1px var(--accent);
-  }
-  .mode:focus-within {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  .mode input {
-    position: absolute;
-    opacity: 0;
-  }
-  .mode-title {
-    font-weight: 600;
-  }
-  .mode small {
-    color: var(--hint);
+  .miniapp-link small {
+    color: color-mix(in srgb, var(--bg) 70%, var(--text));
     font-size: 13px;
+  }
+  .miniapp-link:hover {
+    background: color-mix(in srgb, var(--bg) 10%, var(--text));
   }
   .link {
     width: 100%;

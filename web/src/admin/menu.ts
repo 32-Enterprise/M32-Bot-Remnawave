@@ -43,6 +43,7 @@ const GROUPS: MenuGroup[] = [
     tone: 'link',
     items: [
       { id: 'bot', title: 'Бот', perm: 'owner' },
+      { id: 'miniapp', title: 'Mini App', perm: 'owner' },
       { id: 'design', title: 'Оформление', perm: 'owner' },
       { id: 'palette', title: 'Палитра', perm: 'owner' },
       { id: 'texts', title: 'Тексты', perm: 'owner' },

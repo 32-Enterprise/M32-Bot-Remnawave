@@ -13,14 +13,14 @@ describe('меню по правам', () => {
 
   it('владелец видит все разделы', () => {
     const owner = golden<AdminMe>('admin_me_owner')
-    expect(visible(owner)).toHaveLength(18)
+    expect(visible(owner)).toHaveLength(19)
     expect(visible(owner).map((s) => s.id)).toEqual(sections.map((s) => s.id))
   })
 
   it('раздел только владельца не открывается правом', () => {
     const me: AdminMe = { ...golden<AdminMe>('admin_me_helper'), tg_id: 5, owner: false, perms: ['users', 'grant', 'ban', 'promo', 'tariffs', 'broadcast', 'stats', 'support', 'owner'] }
     const ids = visible(me).map((s) => s.id)
-    for (const id of ['bot', 'design', 'palette', 'texts', 'gateways', 'notifications', 'team', 'audit', 'maintenance', 'migrate', 'settings']) {
+    for (const id of ['bot', 'miniapp', 'design', 'palette', 'texts', 'gateways', 'notifications', 'team', 'audit', 'maintenance', 'migrate', 'settings']) {
       expect(ids).not.toContain(id)
     }
     expect(ids).toEqual(['overview', 'users', 'payments', 'tariffs', 'promos', 'campaigns', 'broadcasts'])
@@ -40,7 +40,7 @@ describe('группы меню', () => {
       ['Сводка'],
       ['Абоненты', 'Платежи'],
       ['Тарифы', 'Промокоды', 'Кампании', 'Рассылки'],
-      ['Бот', 'Оформление', 'Палитра', 'Тексты'],
+      ['Бот', 'Mini App', 'Оформление', 'Палитра', 'Тексты'],
       ['Кассы'],
       ['Уведомления', 'Команда', 'Журнал', 'Техработы', 'Перенос', 'Настройки'],
     ])

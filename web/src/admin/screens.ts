@@ -7,6 +7,7 @@ import Design from './Design.svelte'
 import Gateways from './Gateways.svelte'
 import MaintenanceScreen from './MaintenanceScreen.svelte'
 import MigrateScreen from './MigrateScreen.svelte'
+import MiniApp from './MiniApp.svelte'
 import Notify from './Notify.svelte'
 import Overview from './Overview.svelte'
 import Palette from './Palette.svelte'
@@ -33,6 +34,7 @@ export const screens: Record<string, Screen> = {
   campaigns: plain(Campaigns),
   broadcasts: plain(Broadcasts),
   bot: plain(Bot),
+  miniapp: plain(MiniApp),
   design: plain(Design),
   palette: plain(Palette),
   texts: plain(Texts),

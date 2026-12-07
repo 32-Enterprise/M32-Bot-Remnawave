@@ -3,13 +3,13 @@
   import { api, errText } from './api'
   import { iconProblem, iconStatus, toBase64 } from './appIconView'
 
-  // Иконка кабинета на экране «Бот»: превью рядом с загрузкой. name это название под иконкой (app.name).
-  let { name = '' }: { name?: string } = $props()
+  // Иконка кабинета в разделе «Mini App»: превью рядом с загрузкой. name это название под иконкой (app.name),
+  // version меняется после загрузки и сброса: картинки иконки на экране перечитываются.
+  let { name = '', version = $bindable(0) }: { name?: string; version?: number } = $props()
 
   let st = $state<AdminAppIcon | null>(null)
   let error = $state('')
   let busy = $state(false)
-  let version = $state(0) // меняется после загрузки, чтобы картинка в превью перечиталась
 
   async function load() {
     try {
@@ -56,7 +56,7 @@
   })
 </script>
 
-<section class="box split icon-block">
+<section class="box icon-block">
   <div>
     <h2>Иконка кабинета</h2>
     <p class="muted">Её видит абонент на экране «Домой» телефона, когда добавляет кабинет. {st ? iconStatus(st) + '.' : ''}</p>
@@ -77,8 +77,11 @@
 </section>
 
 <style>
-  .icon-block h2 {
-    margin-top: 0;
+  .icon-block {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 20px;
+    align-items: start;
   }
   .file {
     position: relative;
@@ -106,8 +109,9 @@
     display: grid;
     justify-items: center;
     gap: 8px;
+    width: 150px;
     margin: 0;
-    padding: 24px;
+    padding: 22px 12px;
     border-radius: var(--radius);
     background: var(--surface-2);
   }
@@ -115,11 +119,19 @@
     border-radius: 14px;
   }
   .home figcaption {
-    max-width: 96px;
+    max-width: 100%;
     overflow: hidden;
     font-size: 12px;
     text-align: center;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  @media (max-width: 640px) {
+    .icon-block {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .home {
+      width: auto;
+    }
   }
 </style>
