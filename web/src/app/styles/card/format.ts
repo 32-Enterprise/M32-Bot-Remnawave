@@ -1,4 +1,5 @@
 // Подписи вида «Карта»: дата днём и месяцем, срок в месяцах, буква бренда, значок устройства, выделенная часть текста.
+import type { Translate } from '../../../lib/texts'
 import type { CardIcon } from './icons'
 
 /** «30 декабря» по языку абонента. */
@@ -10,6 +11,12 @@ export function dayMonth(iso: string, lang: string): string {
 export function months(days: number): number | null {
   if (days === 365 || days === 366) return 12
   return days % 30 === 0 ? days / 30 : null
+}
+
+/** Срок словами: целые месяцы «3 месяца», иначе дни. */
+export function termText(t: Translate, days: number): string {
+  const m = months(days)
+  return m ? t('app.card_months', { n: m }) : t('app.buy_days', { days })
 }
 
 /** Знак бренда на карте: первая буква названия. */
@@ -33,4 +40,13 @@ export const MARK = '\u0001'
 export function around(text: string): [string, string] {
   const i = text.indexOf(MARK)
   return i < 0 ? [text, ''] : [text.slice(0, i), text.slice(i + MARK.length)]
+}
+
+/** Значок способа оплаты по имени кассы. */
+export function gatewayIcon(name: string): CardIcon {
+  const n = name.toLowerCase()
+  if (n.includes('star')) return 'star'
+  if (/crypt|ton|usdt|heleket/.test(n)) return 'coin'
+  if (n === 'manual') return 'wallet'
+  return 'card'
 }

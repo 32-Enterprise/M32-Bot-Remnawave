@@ -2,6 +2,7 @@
   // Главная по состоянию подписки (model/home.ts). Идёт или скоро кончится: колода, действия, строка внимания,
   // устройства и движения баланса. Кончилась: та же колода заготовкой и «Продлить». Нет: пробный и тарифы.
   // Выключенный владельцем раздел (баланс, устройства, подарки) пропадает целиком.
+  import { onMount } from 'svelte'
   import { useT } from '../../../lib/context'
   import type { MeResponse } from '../../../lib/types.gen'
   import { createLoader } from '../../../lib/view'
@@ -15,6 +16,7 @@
   import HomeDevices from './HomeDevices.svelte'
   import HomePays from './HomePays.svelte'
   import HomeStart from './HomeStart.svelte'
+  import { loadScreens } from './load'
   import Page from './Page.svelte'
 
   interface Props {
@@ -37,6 +39,10 @@
     if (noSub) void tariffs.reload()
   })
 
+  // Остальные экраны вида подгружаются, пока абонент смотрит главную.
+  onMount(() => {
+    loadScreens().catch(() => {})
+  })
   const kind = $derived(homeKind(me))
   const scene = $derived(kind === 'ending' ? 'warn' : kind === 'expired' ? 'danger' : kind === 'none' ? 'calm' : 'brand')
   const used = $derived($devices.status === 'ready' ? $devices.data.devices.length : null)

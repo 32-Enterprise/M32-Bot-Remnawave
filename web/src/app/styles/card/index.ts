@@ -1,12 +1,34 @@
-// Вид «Карта» для реестра видов: главная, выбор тарифа и свои экраны вместо общих.
+// Вид «Карта»: главная в общем куске сборки, остальные экраны вида в своём (load.ts) и подменяют общие по маршруту.
 import './style.css'
 import type { Screen } from '..'
-import Buy from '../../Buy.svelte'
 import Home from './Home.svelte'
+import Lazy from './Lazy.svelte'
+import type { ScreenName } from './load'
 
-const screen = (c: unknown) => c as Screen
+/** Экран из куска вида: один и тот же для всех маршрутов экрана, чтобы смена параметров не пересоздавала его. */
+function lazy(name: ScreenName): Screen {
+  return (internals, props) =>
+    Lazy(internals, {
+      name,
+      get params() {
+        return props.params
+      },
+    })
+}
+
+const topup = lazy('Topup')
+const trial = lazy('Trial')
 
 export const CARD = {
-  home: screen(Home),
-  buy: screen(Buy),
+  home: Home as unknown as Screen,
+  buy: lazy('Buy'),
+  screens: {
+    '/topup': topup,
+    '/topup/:amount': topup,
+    '/pay/:id': lazy('Pay'),
+    '/promo': lazy('Promo'),
+    '/trial': trial,
+    '/trial/:tariff': trial,
+    '/trial/:tariff/:days': trial,
+  },
 }

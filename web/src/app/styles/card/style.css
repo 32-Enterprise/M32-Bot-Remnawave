@@ -88,6 +88,16 @@
 [data-style='card'] button.tab.on span {
   color: var(--text);
 }
+/* Смена экрана только проявлением: сдвиг держал бы на обёртке экрана transform, и нижняя кнопка и шторка
+   (position: fixed) встали бы по низу страницы, а не окна. Содержимое въезжает само (.rise, .deal). */
+[data-style='card'] div.view {
+  animation-name: card-view;
+}
+@keyframes card-view {
+  from {
+    opacity: 0;
+  }
+}
 /* Экран с нижней кнопкой потока: панели вкладок нет, как у шага оплаты. */
 [data-style='card'] div.shell:has(.c-bar) nav.tabbar,
 [data-style='card'] div.shell:has(.c-bar)::after {
