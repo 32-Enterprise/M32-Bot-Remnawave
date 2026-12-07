@@ -245,3 +245,10 @@ func (a *adminAPI) maintenanceSet(w http.ResponseWriter, r *http.Request, ad adm
 	m, err := a.d.Core.MaintenanceState(r.Context(), ad.Actor)
 	return AdminMaintenance{On: m.On, Text: m.Text, Pending: res.Pending, ConfirmID: res.ConfirmID, ExpiresAt: optTime(res.ExpiresAt)}, err
 }
+
+// AdminSettingProblem это что не так с настройкой черновика: ключ, код ошибки и пояснение владельцу.
+type AdminSettingProblem struct {
+	Key  string `json:"key"`
+	Code string `json:"code"`
+	Text string `json:"text"`
+}
