@@ -2,6 +2,7 @@
   import type { AdminImportReport, AdminSettingResult } from '../lib/types.gen'
   import { api, errText } from './api'
   import { importView } from './importView'
+  import { trackPending } from './ui/confirms.svelte'
 
   let view = $state<ReturnType<typeof importView> | null>(null)
   let error = $state('')
@@ -24,8 +25,8 @@
   async function apply() {
     error = ''
     try {
-      await api<AdminSettingResult>('POST', '/import/apply')
-      note = 'Подтвердите в Telegram: абоненты будут заведены после «Да», итог попадёт в журнал'
+      trackPending(await api<AdminSettingResult>('POST', '/import/apply'))
+      note = 'Подтвердите в боте: абоненты будут заведены после «Да», итог попадёт в журнал'
     } catch (e) {
       error = errText(e)
     }
@@ -33,7 +34,7 @@
 </script>
 
 <section class="box">
-  <h2>Импорт из панели</h2>
+  <h2 class="first">Импорт из панели</h2>
   <p class="muted">Сначала пробный прогон с отчётом, запись после «Да» в Telegram. Панель только читается.</p>
   <div class="row"><button disabled={busy} onclick={preview}>Пробный прогон</button></div>
   {#if error}<p class="err">{error}</p>{/if}
@@ -45,3 +46,9 @@
   {/if}
   {#if note}<p class="ok">{note}</p>{/if}
 </section>
+
+<style>
+  h2.first {
+    margin-top: 0;
+  }
+</style>

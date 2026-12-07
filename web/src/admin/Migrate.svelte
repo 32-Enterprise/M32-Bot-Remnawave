@@ -2,6 +2,7 @@
   import type { AdminBotImportReport, AdminSettingResult } from '../lib/types.gen'
   import { errText, upload } from './api'
   import { backupProblem, bots, migrateView } from './migrateView'
+  import { trackPending } from './ui/confirms.svelte'
 
   let bot = $state('bedolaga')
   let file = $state<File | null>(null)
@@ -47,14 +48,16 @@
 
   async function apply() {
     note = ''
-    if (await send<AdminSettingResult>('apply')) {
-      note = 'Подтвердите в Telegram: перенос пойдёт после «Да», итог придёт туда же и попадёт в журнал'
+    const res = await send<AdminSettingResult>('apply')
+    if (res) {
+      trackPending(res)
+      note = 'Подтвердите в боте: перенос пойдёт после «Да», итог придёт туда же и попадёт в журнал'
     }
   }
 </script>
 
 <section class="box">
-  <h2>Переезд из другого бота</h2>
+  <h2 class="first">Переезд из другого бота</h2>
   <p class="muted">
     Абоненты, балансы, подписки, рефералы, промокоды и баны из бэкапа бота. Сначала пробный прогон с отчётом,
     перенос после «Да» в Telegram. Ссылки подписок остаются прежними.
@@ -81,3 +84,9 @@
   {/if}
   {#if note}<p class="ok">{note}</p>{/if}
 </section>
+
+<style>
+  h2.first {
+    margin-top: 0;
+  }
+</style>

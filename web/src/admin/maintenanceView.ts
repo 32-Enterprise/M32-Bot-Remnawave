@@ -8,6 +8,6 @@ export function maintenanceView(m: AdminMaintenance) {
     button: m.on ? 'Выключить техработы' : 'Включить техработы',
     next: !m.on,
     text: m.text,
-    note: m.pending ? 'Текст подтвердите в Telegram: до «Да» абоненты видят прежний. Запрос живёт 2 минуты.' : '',
+    note: m.pending ? 'Текст подтвердите в Telegram: до «Да» абоненты видят прежний' : '',
   }
 }
