@@ -44,4 +44,9 @@ var walletDefs = []Def{
 	{Key: "app.wallet_terms", Default: "Нажимая, вы соглашаетесь с", En: "By tapping, you accept the"},
 	{Key: "app.wallet_terms_link", Default: "офертой", En: "terms of service"},
 	{Key: "app.wallet_promo_row", Default: "Ввести промокод", En: "Enter a promo code"},
+	{Key: "app.wallet_on_balance", Params: []string{"amount"}, Default: "На балансе {amount}", En: "Balance: {amount}"},
+	{Key: "app.wallet_q_amount", Default: "Сколько пополнить?", En: "How much to add?"},
+	{Key: "app.wallet_q_method", Default: "Как оплатить?", En: "How to pay?"},
+	{Key: "app.wallet_pay_late", Default: "Платёж ещё не дошёл", En: "The payment hasn't arrived yet"},
+	{Key: "app.wallet_promo_hint", Default: "Код даёт дни подписки или деньги на баланс", En: "A code gives subscription days or money on your balance"},
 }

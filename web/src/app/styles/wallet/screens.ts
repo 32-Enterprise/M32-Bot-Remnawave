@@ -2,14 +2,19 @@
 import type { Component } from 'svelte'
 import Buy from './Buy.svelte'
 import type { OwnPattern } from './routes'
+import Topup from './Topup.svelte'
+import './forms.css'
 import './sheet.css'
 
 type Screen = Component<{ params: Record<string, string> }>
 
 const buy = Buy as unknown as Screen
+const topup = Topup as unknown as Screen
 
 export const SCREENS: Record<OwnPattern, Screen> = {
   '/buy': buy,
   '/buy/:tariff': buy,
   '/buy/:tariff/:days': buy,
+  '/topup': topup,
+  '/topup/:amount': topup,
 }

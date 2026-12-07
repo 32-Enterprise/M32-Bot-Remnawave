@@ -7,6 +7,7 @@ import { SCREEN } from '.'
 import Buy from './Buy.svelte'
 import { loadedScreens, loadScreens, pick } from './load'
 import { OWN } from './routes'
+import Topup from './Topup.svelte'
 import WalletScreen from './WalletScreen.svelte'
 
 let stop: (() => void) | undefined
@@ -27,6 +28,7 @@ describe('свои экраны «Кошелька»', () => {
     const screens = await a
     expect(loadedScreens()).toBe(screens)
     expect(pick(screens, '/buy/2/90')).toEqual({ screen: Buy, params: { tariff: '2', days: '90' } })
+    expect(pick(screens, '/topup/50000')).toEqual({ screen: Topup, params: { amount: '50000' } })
     expect(pick(screens, '/nope')).toBeNull()
   })
 
