@@ -167,3 +167,12 @@ func TestPanelReadsDownGiveCode(t *testing.T) {
 		t.Fatalf("имя записано без проверки в панели: %+v", list)
 	}
 }
+
+// Панель без адреса сквадов (404) списка не даст, как и лежащая: ErrPanelDown, а не «не найдено».
+func TestPanelSquadsNoAddressIsDown(t *testing.T) {
+	e := newEnv(t)
+	e.panel.NoSquads = true
+	if _, err := e.c.PanelSquads(context.Background(), core.AsActor(owner)); !errors.Is(err, core.ErrPanelDown) {
+		t.Fatalf("сквады: %v", err)
+	}
+}

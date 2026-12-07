@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -59,8 +60,9 @@ type SquadLister interface {
 	Squads(ctx context.Context) ([]PanelSquad, error)
 }
 
-// PanelSquads отдаёт сквады панели для выбора в тарифе. Нужно право tariffs. Панель не ответила: ErrPanelDown,
-// страница тарифов при этом работает и без списка. Панель без этой возможности отдаёт пустой список.
+// PanelSquads отдаёт сквады панели для выбора в тарифе. Нужно право tariffs. Панель не ответила или не знает
+// адреса сквадов (404): ErrPanelDown, страница тарифов при этом работает и без списка. Панель без этой
+// возможности отдаёт пустой список.
 func (c *Core) PanelSquads(ctx context.Context, actor Actor) ([]PanelSquad, error) {
 	if _, err := c.readAs(ctx, actor, PermTariffs, "tariff.squads"); err != nil {
 		return nil, err
@@ -70,5 +72,9 @@ func (c *Core) PanelSquads(ctx context.Context, actor Actor) ([]PanelSquad, erro
 		return nil, nil
 	}
 	list, err := l.Squads(ctx)
+	if errors.Is(err, ErrNotFound) { // «не найдено» тут про сам список, а не про абонента: список панель не даст
+		c.log.Warn("панель не отдала сквады", "err", err)
+		return nil, ErrPanelDown
+	}
 	return list, c.panelErr("squads", err)
 }

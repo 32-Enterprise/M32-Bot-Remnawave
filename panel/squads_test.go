@@ -2,10 +2,12 @@ package panel_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/panel"
 )
 
@@ -35,5 +37,15 @@ func TestSquadsPanelDown(t *testing.T) {
 	defer srv.Close()
 	if _, err := panel.New(srv.URL, "tok", nil).Squads(context.Background()); err == nil {
 		t.Error("ответ 502 принят за успех")
+	}
+}
+
+// Панель без адреса сквадов отвечает 404: адаптер отдаёт ядру core.ErrNotFound, ядро считает список недоступным.
+func TestSquadsNoAddress(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	_, err := panel.CoreAdapter{Client: panel.New(srv.URL, "tok", nil)}.Squads(context.Background())
+	if !errors.Is(err, core.ErrNotFound) {
+		t.Errorf("404 сквадов: %v", err)
 	}
 }

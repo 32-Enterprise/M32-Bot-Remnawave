@@ -27,7 +27,9 @@ type Panel struct {
 	resets  map[string]int // сколько раз сбрасывали счётчик трафика
 	// FailReset заставляет сброс счётчика трафика падать.
 	FailReset bool
-	Calls     int
+	// NoSquads это панель без адреса сквадов: Squads отвечает core.ErrNotFound, как адаптер на 404.
+	NoSquads bool
+	Calls    int
 }
 
 // NewPanel возвращает пустую живую панель.
@@ -211,23 +213,6 @@ func (p *Panel) RevokeLink(_ context.Context, ref string) (core.PanelResult, err
 	}
 	p.links[ref]++
 	return p.result(ref), nil
-}
-
-// AddSquad кладёт в панель сквад: его отдаст Squads.
-func (p *Panel) AddSquad(uuid, name string, members int) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.squads = append(p.squads, core.PanelSquad{UUID: uuid, Name: name, Members: members})
-}
-
-// Squads отдаёт сквады из AddSquad. Упавшая панель (SetDown) не отвечает.
-func (p *Panel) Squads(context.Context) ([]core.PanelSquad, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if err := p.enter(); err != nil {
-		return nil, err
-	}
-	return slices.Clone(p.squads), nil
 }
 
 // Notifier запоминает уведомления вместо отправки.

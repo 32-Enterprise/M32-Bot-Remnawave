@@ -39,7 +39,7 @@ type AdminSquad struct {
 	Members int    `json:"members"`
 }
 
-// AdminTariffList это все тарифы (и скрытые) и сквады панели. SquadsOK ложно, если панель не ответила.
+// AdminTariffList это все тарифы (и скрытые) и сквады панели. SquadsOK ложно, если панель не отдала список.
 type AdminTariffList struct {
 	Tariffs  []AdminTariff `json:"tariffs"`
 	Squads   []AdminSquad  `json:"squads"`

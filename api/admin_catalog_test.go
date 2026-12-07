@@ -31,6 +31,12 @@ func TestAdminTariffsGolden(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"squads_ok":false`) || !strings.Contains(rec.Body.String(), `"Месяц"`) {
 		t.Errorf("панель лежит, страница должна работать: %d %s", rec.Code, rec.Body)
 	}
+	e.panel.SetDown(false)
+	e.panel.NoSquads = true
+	rec = e.get(e.owner, "/api/admin/tariffs")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"squads_ok":false`) || !strings.Contains(rec.Body.String(), `"Месяц"`) {
+		t.Errorf("у панели нет адреса сквадов, страница должна работать: %d %s", rec.Code, rec.Body)
+	}
 }
 
 func TestAdminTariffNewPriceAndHide(t *testing.T) {
