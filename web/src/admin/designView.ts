@@ -232,10 +232,9 @@ export function itemTitle(it: string, builtins: Record<string, string>, custom: 
   return builtins[it] ?? it
 }
 
-// photoProblem говорит, чем файл не подходит для фото экрана, до загрузки: тяжёлый файл не уходит на сервер зря.
-// Предел приходит с сервера, тип по содержимому проверит сервер.
-export function photoProblem(file: { type: string; size: number }, maxBytes: number): string {
-  if (file.type !== 'image/jpeg' && file.type !== 'image/png') return 'Нужен JPEG или PNG'
+// photoProblem говорит, что файл тяжелее предела, до загрузки: тяжёлый файл не уходит на сервер зря.
+// Предел приходит с сервера. Тип файла проверяет только сервер, по содержимому: отказ приходит его текстом.
+export function photoProblem(file: { size: number }, maxBytes: number): string {
   if (file.size > maxBytes) return `Файл тяжелее ${sizeText(maxBytes)}`
   return ''
 }

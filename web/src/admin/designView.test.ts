@@ -134,10 +134,10 @@ describe('кнопки', () => {
 })
 
 describe('фото экрана', () => {
-  it('JPEG или PNG не тяжелее предела с сервера', () => {
+  it('не тяжелее предела с сервера, тип файла решает сервер', () => {
     const max = design.limits.photo_bytes
-    expect(photoProblem({ type: 'image/png', size: 1000 }, max)).toBe('')
-    expect(photoProblem({ type: 'application/zip', size: 10 }, max)).toContain('JPEG')
-    expect(photoProblem({ type: 'image/jpeg', size: max + 1 }, max)).toContain('5.0 МБ')
+    expect(photoProblem({ size: 1000 }, max)).toBe('')
+    expect(photoProblem({ size: 10 }, max)).toBe('')
+    expect(photoProblem({ size: max + 1 }, max)).toContain('5.0 МБ')
   })
 })
