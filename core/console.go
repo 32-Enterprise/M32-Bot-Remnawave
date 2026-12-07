@@ -13,6 +13,19 @@ type ConsoleStore interface {
 	ActiveSubs(ctx context.Context, at time.Time) (int, error)
 	// BroadcastRunning говорит, идёт ли сейчас рассылка.
 	BroadcastRunning(ctx context.Context) (bool, error)
+	// WaitingRequests отдаёт заявки на опасные действия (у заявки есть автор), которые на момент now ещё ждут
+	// ответа владельца, старые первыми. Подтверждения входа сюда не попадают.
+	WaitingRequests(ctx context.Context, now time.Time) ([]Confirm, error)
+	// ChatBound говорит, привязана ли группа уведомлений.
+	ChatBound(ctx context.Context) (bool, error)
+	// Stuck считает невыполненные задачи очереди старше before (кроме уведомлений админам) и их абонентов.
+	Stuck(ctx context.Context, before time.Time) (Stuck, error)
+}
+
+// Stuck это зависшие задачи очереди: сколько и у каких абонентов, не больше 20 абонентов с меньшими номерами.
+type Stuck struct {
+	Tasks int
+	Users []int64
 }
 
 // PendingPays это платежи в ожидании ответа кассы: сколько, на какую сумму и когда создан самый старый.

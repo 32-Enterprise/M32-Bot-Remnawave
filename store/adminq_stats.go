@@ -54,15 +54,25 @@ func (s *CoreStore) StatsData(ctx context.Context, q core.StatsQuery) (core.Stat
 		{&d.FirstPaid, `SELECT COUNT(*) FROM (SELECT MIN(paid_at) AS m FROM payments WHERE status IN ('paid', 'refunded') GROUP BY user_id)
 			WHERE m >= ? AND m < ?`, []any{from, to}},
 		{&d.ActiveSubs, "SELECT COUNT(*) FROM subscriptions WHERE status = 'active' AND created_at <= ? AND expires_at > ?", []any{q.At.Unix(), q.At.Unix()}},
-		{&d.StuckTasks, `SELECT COUNT(*) FROM outbox WHERE done_at IS NULL AND created_at < ? AND kind NOT IN ('notify.admin', 'notify.owner')`, []any{q.StuckBefore.Unix()}},
 	} {
 		if err := one(c.dst, c.query, c.args...); err != nil {
 			return d, err
 		}
 	}
-	var err error
-	d.StuckUsers, err = s.stuckUsers(ctx, q.StuckBefore)
+	st, err := s.Stuck(ctx, q.StuckBefore)
+	d.StuckTasks, d.StuckUsers = st.Tasks, st.Users
 	return d, err
+}
+
+func (s *CoreStore) Stuck(ctx context.Context, before time.Time) (core.Stuck, error) {
+	var st core.Stuck
+	err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM outbox WHERE done_at IS NULL AND created_at < ? AND kind NOT IN ('notify.admin', 'notify.owner')`,
+		before.Unix()).Scan(&st.Tasks)
+	if err != nil {
+		return st, err
+	}
+	st.Users, err = s.stuckUsers(ctx, before)
+	return st, err
 }
 
 // stuckUsers находит абонентов, у которых зависла задача: синхронизация или действие с панелью по подписке

@@ -14,6 +14,10 @@ export interface AdminAppIconSet {
   png_base64: string;
 }
 
+export interface AdminAttention {
+  items: AdminSignal[];
+}
+
 export interface AdminAudit {
   id: number;
   admin_tg: number;
@@ -521,6 +525,17 @@ export interface AdminSettingValue {
 
 export interface AdminSettingsSetMany {
   items: AdminSettingValue[];
+}
+
+export interface AdminSignal {
+  kind: string;
+  screen: string;
+  target: string;
+  title: string;
+  count: number;
+  amount: number;
+  since: string | null;
+  users: number[];
 }
 
 export interface AdminSquad {

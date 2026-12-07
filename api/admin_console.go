@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"time"
 )
 
 // AdminMenu это живое состояние пунктов меню. null значит, что у админа нет права на экран пункта.
@@ -29,6 +30,37 @@ func (a *adminAPI) menuGet(_ http.ResponseWriter, r *http.Request, ad adminCtx) 
 		Maintenance: m.Maintenance}
 	if g := m.Gateways; g != nil {
 		out.Gateways = &AdminGatewaysOn{On: g.On, All: g.All}
+	}
+	return out, nil
+}
+
+// AdminSignal это пункт «Нужно внимание». Kind: pending_payments, gateway_no_keys, requests, stuck_tasks, no_chat,
+// maintenance. Screen это раздел админки, где сигнал решается, Target что открыть на нём (касса или вид заявки).
+type AdminSignal struct {
+	Kind   string     `json:"kind"`
+	Screen string     `json:"screen"`
+	Target string     `json:"target"`
+	Title  string     `json:"title"` // название кассы
+	Count  int        `json:"count"`
+	Amount int64      `json:"amount"` // сумма ждущих платежей, копейки
+	Since  *time.Time `json:"since"`  // самый старый ждущий платёж или заявка
+	Users  []int64    `json:"users"`  // абоненты зависших задач, не больше 20
+}
+
+// AdminAttention это блок «Нужно внимание». Пустой список значит, что всё в порядке.
+type AdminAttention struct {
+	Items []AdminSignal `json:"items"`
+}
+
+func (a *adminAPI) attentionGet(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
+	list, err := a.d.Core.Attention(r.Context(), ad.Actor)
+	if err != nil {
+		return nil, err
+	}
+	out := AdminAttention{Items: make([]AdminSignal, 0, len(list))}
+	for _, s := range list {
+		out.Items = append(out.Items, AdminSignal{Kind: s.Kind, Screen: s.Screen, Target: s.Target, Title: s.Title, Count: s.Count,
+			Amount: s.Amount, Since: optTime(s.Since), Users: append([]int64{}, s.Users...)})
 	}
 	return out, nil
 }

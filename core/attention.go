@@ -1,0 +1,108 @@
+package core
+
+import (
+	"context"
+	"time"
+)
+
+// Сигналы блока «Нужно внимание» в порядке показа.
+const (
+	SignalPendingPays = "pending_payments" // платежи ждут ответа кассы дольше часа
+	SignalNoKeys      = "gateway_no_keys"  // касса включена, а ключей нет
+	SignalRequests    = "requests"         // заявки ждут «Да» владельца
+	SignalStuck       = "stuck_tasks"      // зависшие задачи очереди
+	SignalNoChat      = "no_chat"          // группа уведомлений не привязана
+	SignalMaintenance = "maintenance"      // включены техработы
+)
+
+// pendingAlertAfter это сколько платёж ждёт ответа кассы, прежде чем попасть в «Нужно внимание».
+const pendingAlertAfter = time.Hour
+
+// Signal это пункт «Нужно внимание»: что случилось, сколько и на каком экране админки это решается.
+type Signal struct {
+	Kind   string // Signal*
+	Screen string // экран решения: раздел админки (payments, gateways, users, notifications, maintenance и другие)
+	Target string // что открыть на экране: касса или вид заявки, пусто у остальных
+	Title  string // название кассы, как его видят абоненты
+	Count  int
+	Amount int64     // сумма ждущих платежей, копейки
+	Since  time.Time // самый старый ждущий платёж или заявка; нулевое время у остальных сигналов
+	Users  []int64   // абоненты зависших задач, не больше 20
+}
+
+// requestScreens это экран, где делается действие заявки «Да». Вид заявки без экрана ведёт в журнал.
+var requestScreens = map[string]string{
+	"secret": "settings", "setting": "settings", "bot_token": "bot", "add_admin": "team", "remove_admin": "team",
+	"import": "migrate", "import_bot": "migrate", "tariff_save": "tariffs", "text_set": "texts",
+	"broadcast_start": "broadcasts", "maintenance_text": "maintenance",
+}
+
+// Attention собирает сигналы «Нужно внимание» из того, что ядро уже знает. Любой вошедший админ: сигнал
+// считается, только если у админа есть право на экран решения (платежи stats, зависшие задачи users, остальное
+// только владелец). Пустой список значит, что всё в порядке. Журнал не пишется: это чтение.
+func (c *Core) Attention(ctx context.Context, actor Actor) ([]Signal, error) {
+	a, err := c.readAs(ctx, actor, "", "attention.get")
+	if err != nil {
+		return nil, err
+	}
+	now := c.clock.Now()
+	out := []Signal{}
+	if allowed(a, PermStats) {
+		p, err := c.store.PendingPays(ctx, now.Add(-pendingAlertAfter))
+		if err != nil {
+			return nil, err
+		}
+		if p.Count > 0 {
+			out = append(out, Signal{Kind: SignalPendingPays, Screen: "payments", Count: p.Count, Amount: p.Amount, Since: p.Oldest})
+		}
+	}
+	if a.Owner {
+		out = append(out, c.noKeys()...)
+		reqs, err := c.store.WaitingRequests(ctx, now)
+		if err != nil {
+			return nil, err
+		}
+		if len(reqs) > 0 {
+			screen, ok := requestScreens[reqs[0].Kind]
+			if !ok {
+				screen = "audit"
+			}
+			out = append(out, Signal{Kind: SignalRequests, Screen: screen, Target: reqs[0].Kind, Count: len(reqs), Since: reqs[0].CreatedAt})
+		}
+	}
+	if allowed(a, PermUsers) {
+		st, err := c.store.Stuck(ctx, now.Add(-stuckAfter))
+		if err != nil {
+			return nil, err
+		}
+		if st.Tasks > 0 {
+			out = append(out, Signal{Kind: SignalStuck, Screen: "users", Count: st.Tasks, Users: st.Users})
+		}
+	}
+	if !a.Owner {
+		return out, nil
+	}
+	bound, err := c.store.ChatBound(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !bound {
+		out = append(out, Signal{Kind: SignalNoChat, Screen: "notifications", Count: 1})
+	}
+	if c.cfg.Bool("maintenance.on") {
+		out = append(out, Signal{Kind: SignalMaintenance, Screen: "maintenance", Count: 1})
+	}
+	return out, nil
+}
+
+// noKeys это сигналы касс, которые включены без ключей: абоненты их не видят, пока ключей нет.
+func (c *Core) noKeys() []Signal {
+	var out []Signal
+	for _, g := range c.gateways {
+		n := g.Name()
+		if c.cfg.Bool(n+".enabled") && !g.Configured() {
+			out = append(out, Signal{Kind: SignalNoKeys, Screen: "gateways", Target: n, Title: c.gatewayTitle(n), Count: 1})
+		}
+	}
+	return out
+}

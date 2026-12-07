@@ -1,0 +1,34 @@
+{
+  "items": [
+    {
+      "kind": "pending_payments",
+      "screen": "payments",
+      "target": "",
+      "title": "",
+      "count": 2,
+      "amount": 40000,
+      "since": "2026-01-01T12:00:00Z",
+      "users": []
+    },
+    {
+      "kind": "no_chat",
+      "screen": "notifications",
+      "target": "",
+      "title": "",
+      "count": 1,
+      "amount": 0,
+      "since": null,
+      "users": []
+    },
+    {
+      "kind": "maintenance",
+      "screen": "maintenance",
+      "target": "",
+      "title": "",
+      "count": 1,
+      "amount": 0,
+      "since": null,
+      "users": []
+    }
+  ]
+}

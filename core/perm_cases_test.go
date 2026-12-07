@@ -152,6 +152,9 @@ var permTable = map[string]permCase{
 	"MenuState": {anyAdmin, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.MenuState(ctx, a))
 	}},
+	"Attention": {anyAdmin, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.Attention(ctx, a))
+	}},
 	"Sessions": {anyAdmin, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.Sessions(ctx, a))
 	}},

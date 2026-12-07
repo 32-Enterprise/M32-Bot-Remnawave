@@ -93,6 +93,13 @@ func (s faultStore) Campaigns(a0 context.Context) (_ []core.Campaign, err error)
 	return
 }
 
+func (s faultStore) ChatBound(a0 context.Context) (_ bool, err error) {
+	if err = s.f.hit("Store.ChatBound"); err == nil {
+		return s.Inspect.ChatBound(a0)
+	}
+	return
+}
+
 func (s faultStore) ConfirmsBy(a0 context.Context, a1 int64, a2 time.Time) (_ []core.Confirm, err error) {
 	if err = s.f.hit("Store.ConfirmsBy"); err == nil {
 		return s.Inspect.ConfirmsBy(a0, a1, a2)
@@ -247,6 +254,13 @@ func (s faultStore) StatsData(a0 context.Context, a1 core.StatsQuery) (_ core.St
 	return
 }
 
+func (s faultStore) Stuck(a0 context.Context, a1 time.Time) (_ core.Stuck, err error) {
+	if err = s.f.hit("Store.Stuck"); err == nil {
+		return s.Inspect.Stuck(a0, a1)
+	}
+	return
+}
+
 func (s faultStore) StuckTasks(a0 context.Context, a1 time.Time) (_ []core.Task, err error) {
 	if err = s.f.hit("Store.StuckTasks"); err == nil {
 		return s.Inspect.StuckTasks(a0, a1)
@@ -320,6 +334,13 @@ func (s faultStore) UserPayments(a0 context.Context, a1 int64, a2 int) (_ []core
 func (s faultStore) UserSession(a0 context.Context, a1 []byte) (_ core.UserSession, err error) {
 	if err = s.f.hit("Store.UserSession"); err == nil {
 		return s.Inspect.UserSession(a0, a1)
+	}
+	return
+}
+
+func (s faultStore) WaitingRequests(a0 context.Context, a1 time.Time) (_ []core.Confirm, err error) {
+	if err = s.f.hit("Store.WaitingRequests"); err == nil {
+		return s.Inspect.WaitingRequests(a0, a1)
 	}
 	return
 }

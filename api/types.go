@@ -11,6 +11,7 @@ func Types() []reflect.Type {
 		reflect.TypeFor[AdminLoginState](),
 		reflect.TypeFor[AdminMe](),
 		reflect.TypeFor[AdminMenu](),
+		reflect.TypeFor[AdminAttention](),
 		reflect.TypeFor[AdminUserList](),
 		reflect.TypeFor[AdminUserCard](),
 		reflect.TypeFor[AdminPaymentList](),

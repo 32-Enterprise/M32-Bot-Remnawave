@@ -194,7 +194,6 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 			d.NewUsers++
 		}
 	}
-	users := map[int64]bool{}
 	for _, sub := range s.st.subs {
 		if u := s.st.users[sub.UserID]; u.TrialUsed && in(sub.CreatedAt) {
 			d.Trials++
@@ -203,22 +202,31 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 			d.ActiveSubs++
 		}
 	}
+	st := s.stuck(q.StuckBefore)
+	d.StuckTasks, d.StuckUsers = st.Tasks, st.Users
+	return d, nil
+}
+
+// stuck считает зависшие задачи и их абонентов. Блокировку держит вызывающий.
+func (s *Store) stuck(before time.Time) core.Stuck {
+	var st core.Stuck
+	users := map[int64]bool{}
 	for _, r := range s.st.tasks {
-		if r.done || r.Kind == core.KindNotifyAdmin || r.Kind == core.KindNotifyOwner || !r.CreatedAt.Before(q.StuckBefore) {
+		if r.done || r.Kind == core.KindNotifyAdmin || r.Kind == core.KindNotifyOwner || !r.CreatedAt.Before(before) {
 			continue
 		}
-		d.StuckTasks++
+		st.Tasks++
 		if uid := s.taskUser(r.Task); uid != 0 && !users[uid] {
 			users[uid] = true
-			d.StuckUsers = append(d.StuckUsers, uid)
+			st.Users = append(st.Users, uid)
 		}
 	}
 	// Как в SQLite: двадцать абонентов с меньшими номерами.
-	sort.Slice(d.StuckUsers, func(i, j int) bool { return d.StuckUsers[i] < d.StuckUsers[j] })
-	if len(d.StuckUsers) > 20 {
-		d.StuckUsers = d.StuckUsers[:20]
+	sort.Slice(st.Users, func(i, j int) bool { return st.Users[i] < st.Users[j] })
+	if len(st.Users) > 20 {
+		st.Users = st.Users[:20]
 	}
-	return d, nil
+	return st
 }
 
 // cmpTime отдаёт время возврата, а если его нет (старая запись), время оплаты.
