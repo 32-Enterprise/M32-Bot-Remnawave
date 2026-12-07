@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import Buy from '../Buy.svelte'
 import Home from '../Home.svelte'
 import { applyStyle, pageStyle, STYLE_NAMES, styleName, styleOf } from '.'
+import { HOME as auraHome } from './aura'
 
 const main = import.meta.glob<string>('../main.ts', { query: '?raw', import: 'default', eager: true })['../main.ts'] ?? ''
 const readme = import.meta.glob<string>('./*/README.md', { query: '?raw', import: 'default', eager: true })
@@ -37,11 +38,11 @@ describe('виды кабинета', () => {
     expect(root.getAttribute('data-style')).toBe('wallet')
   })
 
-  it('главная и выбор тарифа у всех видов общие', () => {
+  it('главная своя у вида «Свет», у остальных общая; выбор тарифа общий', () => {
     for (const n of STYLE_NAMES) {
       const s = styleOf(n)
       expect(s.name).toBe(n)
-      expect(s.home).toBe(Home)
+      expect(s.home).toBe(n === 'aura' ? auraHome : Home)
       expect(s.buy).toBe(Buy)
     }
     expect(styleOf('neon').name).toBe('card')

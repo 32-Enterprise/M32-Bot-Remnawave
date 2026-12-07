@@ -1,0 +1,227 @@
+/* «Свет»: основа вида, грузится вместе с кабинетом, чтобы первый кадр был уже в этом виде. Выведенные цвета
+   вида, плавающая панель вкладок, общие части (кнопка, карточка, поле, шапка экрана, скелет запуска) и экраны
+   вне маршрутов (вход, согласие, сообщение). Экраны вида и их части приходят отдельным куском (screens.ts).
+   Цвета только из 12 токенов палитры, их смесей и выводов, белого и чёрного. */
+
+@property --au-sweep {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+[data-style='aura'] {
+  /* Цвет состояния подписки: свет сцены, дуга циферблата. Главная меняет его по тону. */
+  --au-state: var(--accent);
+  --au-fill: var(--accent);
+  --au-on-fill: var(--accent-text);
+  --au-danger-fill: var(--danger);
+  --au-on-danger: var(--surface);
+  --au-tint: color-mix(in oklab, var(--accent) 12%, var(--surface));
+  --au-tint-2: color-mix(in oklab, var(--accent) 20%, var(--surface));
+  --au-veil-1: color-mix(in srgb, var(--text) 6%, transparent);
+  --au-veil-2: color-mix(in srgb, var(--text) 10%, transparent);
+  --au-hair: color-mix(in srgb, var(--line) 70%, transparent);
+  --au-ok-tint: color-mix(in oklab, var(--ok) 14%, var(--surface));
+  --au-warn-tint: color-mix(in oklab, var(--warn) 14%, var(--surface));
+  --au-danger-tint: color-mix(in oklab, var(--danger) 12%, var(--surface));
+  --au-raise: 0 0 0 1px var(--au-hair);
+  --au-float: 0 18px 40px -16px color-mix(in srgb, var(--text) 28%, transparent), 0 2px 6px color-mix(in srgb, var(--text) 6%, transparent);
+  --au-top: max(12px, var(--safe-top));
+  --au-bottom: max(8px, calc(var(--safe-bottom) - 8px));
+  --au-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --au-r-card: 20px;
+  --au-r-ctl: 14px;
+}
+/* Красная кнопка и в тёмной теме насыщенная с белым текстом, а не пастельная с тёмным. */
+@supports (color: oklch(from white l c h)) {
+  [data-style='aura'] {
+    --au-danger-fill: oklch(from var(--danger) min(l, 0.6) c h);
+    --au-on-danger: white;
+  }
+}
+/* Тёмная сторона: слои тоном и обводкой 1 px, верхний край светлее (свет сверху). */
+[data-theme='dark'][data-style='aura'],
+[data-theme='dark'] [data-style='aura'] {
+  --au-tint: color-mix(in oklab, var(--accent) 14%, var(--surface));
+  --au-tint-2: color-mix(in oklab, var(--accent) 22%, var(--surface));
+  --au-hair: color-mix(in srgb, var(--text) 8%, transparent);
+  --au-raise: inset 0 1px 0 color-mix(in srgb, white 6%, transparent), 0 0 0 1px var(--au-hair);
+  --au-float: 0 20px 48px -12px color-mix(in srgb, black 70%, transparent), 0 0 0 1px var(--au-hair);
+}
+
+:root[data-style='aura'] body {
+  overflow-x: clip;
+  letter-spacing: -0.005em;
+  font-synthesis: none;
+}
+
+/* ---------- плавающая панель вкладок ---------- */
+
+:root[data-style='aura'] .shell {
+  --tabbar-h: 64px;
+}
+:root[data-style='aura'] .tabbar {
+  bottom: var(--au-bottom);
+  width: auto;
+  max-width: calc(100% - 24px);
+  gap: 2px;
+  padding: 5px;
+  border-radius: 34px;
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: var(--au-float);
+}
+:root[data-style='aura'] .tabbar .tab {
+  flex: none;
+  justify-content: center;
+  width: 92px;
+  height: 54px;
+  padding: 0;
+  border-radius: 27px;
+  font-weight: 550;
+  letter-spacing: 0;
+  transition: background-color 0.2s, color 0.2s;
+}
+:root[data-style='aura'] .tabbar .tab::before {
+  content: none;
+}
+:root[data-style='aura'] .tabbar .tab.on {
+  color: var(--link);
+  background: var(--au-tint);
+}
+:root[data-theme='dark'][data-style='aura'] .tabbar .tab.on {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+/* Содержимое гаснет под панелью, а не торчит из-под неё по бокам. */
+:root[data-style='aura'] .shell::after {
+  content: '';
+  position: fixed;
+  z-index: 9;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--safe-bottom) + 92px);
+  pointer-events: none;
+  background: linear-gradient(to top, var(--bg) 40%, color-mix(in srgb, var(--bg) 70%, transparent) 70%, transparent);
+}
+/* Экран с нижней кнопкой (покупка, пополнение): панели вкладок нет, внизу только кнопка. */
+:root[data-style='aura'] .shell:has(.au-dock) .tabbar,
+:root[data-style='aura'] .shell:has(.au-dock)::after {
+  display: none;
+}
+
+/* ---------- общие части ---------- */
+
+:root[data-style='aura'] .btn {
+  position: relative;
+  overflow: hidden;
+  min-height: 54px;
+  border-radius: var(--au-r-ctl);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 24%, transparent), inset 0 -1px 0 color-mix(in srgb, black 14%, transparent);
+}
+/* Блик сверху: кнопка как источник света, не плоская заливка. */
+:root[data-style='aura'] .btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in srgb, white 14%, transparent), transparent 55%);
+}
+:root[data-style='aura'] .btn.soft {
+  background: var(--au-tint);
+  color: var(--link);
+  box-shadow: none;
+}
+:root[data-style='aura'] .btn.line {
+  background: var(--au-veil-1);
+  box-shadow: inset 0 0 0 1px var(--au-hair);
+}
+:root[data-style='aura'] .btn.quiet,
+:root[data-style='aura'] .btn.ghost {
+  min-height: 44px;
+  background: transparent;
+  color: var(--link);
+  box-shadow: none;
+  font-size: 16px;
+  font-weight: 500;
+}
+:root[data-style='aura'] .btn.danger {
+  background: var(--au-danger-tint);
+  color: var(--danger);
+  box-shadow: none;
+}
+:root[data-style='aura'] .btn.soft::before,
+:root[data-style='aura'] .btn.line::before,
+:root[data-style='aura'] .btn.quiet::before,
+:root[data-style='aura'] .btn.ghost::before,
+:root[data-style='aura'] .btn.danger::before {
+  content: none;
+}
+:root[data-style='aura'] .card {
+  border: 0;
+  border-radius: var(--au-r-card);
+  box-shadow: var(--au-raise);
+}
+:root[data-style='aura'] .field {
+  min-height: 52px;
+  border: 0;
+  border-radius: var(--au-r-ctl);
+  background: var(--au-veil-1);
+  box-shadow: inset 0 0 0 1px var(--au-hair);
+}
+:root[data-style='aura'] .field:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  outline: none;
+}
+:root[data-style='aura'] .screen h1,
+:root[data-style='aura'] .login h1,
+:root[data-style='aura'] .legal h1 {
+  font-size: 30px;
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+:root[data-style='aura'] .screen h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+/* Мягкий свет бренда сверху на общих экранах и экранах вне маршрутов. */
+:root[data-style='aura'] .screen,
+:root[data-style='aura'] .login,
+:root[data-style='aura'] .legal,
+:root[data-style='aura'] .notice {
+  position: relative;
+  isolation: isolate;
+}
+:root[data-style='aura'] .screen::before,
+:root[data-style='aura'] .login::before,
+:root[data-style='aura'] .legal::before,
+:root[data-style='aura'] .notice::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: calc(50% - 50vw);
+  width: 100vw;
+  height: 300px;
+  pointer-events: none;
+  background: radial-gradient(80% 100% at 50% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 100%);
+}
+:root[data-theme='dark'][data-style='aura'] .screen::before,
+:root[data-theme='dark'][data-style='aura'] .login::before,
+:root[data-theme='dark'][data-style='aura'] .legal::before,
+:root[data-theme='dark'][data-style='aura'] .notice::before {
+  background: radial-gradient(80% 100% at 50% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 100%);
+}
+
+/* ---------- состояния загрузки и ошибки общих экранов ---------- */
+
+:root[data-style='aura'] .state .btn {
+  min-height: 44px;
+}
