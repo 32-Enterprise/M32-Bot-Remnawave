@@ -203,3 +203,48 @@ func TestAdminGateSlidingCookie(t *testing.T) {
 	noGateCookie(t, "запрос без куки", g.send("GET", "/admin/", adminIP))
 	noGateCookie(t, "запрос с чужой кукой", g.send("GET", "/admin/", adminIP, GateCookie+"=forged"))
 }
+
+// Секрет сменили, пока шёл другой запрос со старой кукой (опрос плашки «Да» во время «Сменить ссылку»): его ответ
+// не продлевает старую куку и не перетирает новую, которую поставил ответ смены. Свою куку обработчика обёртка
+// тоже не трогает.
+func TestAdminGateRenewAfterRotate(t *testing.T) {
+	g := newGateEnv(t, &guard.Limiter{Max: 5, Window: time.Minute})
+	old := gateCookieFrom(t, g.send("GET", "/admin/g/"+g.secret(), adminIP))
+	gate := AdminGate(g.c, &guard.Limiter{Max: 5, Window: time.Minute})
+	slow := gate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := g.c.RotateAdminGate(r.Context(), g.c.ConsoleActor()); err != nil {
+			t.Error(err)
+		}
+		_, _ = w.Write([]byte("{}"))
+	}))
+	req := httptest.NewRequest("GET", "/api/admin/confirms", nil)
+	req.Header.Set("Cookie", old)
+	rec := httptest.NewRecorder()
+	slow.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("запрос до смены: %d", rec.Code)
+	}
+	noGateCookie(t, "ответ, начатый до смены секрета", rec)
+
+	fresh := gateCookieFrom(t, g.send("GET", "/admin/g/"+g.secret(), adminIP))
+	own := gate(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		setGateCookie(w, "own")
+		_, _ = w.Write([]byte("{}"))
+	}))
+	req = httptest.NewRequest("GET", "/api/admin/gate/rotate", nil)
+	req.Header.Set("Cookie", fresh)
+	rec = httptest.NewRecorder()
+	own.ServeHTTP(rec, req)
+	n := 0
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == GateCookie {
+			n++
+			if c.Value != "own" {
+				t.Error("обёртка перетёрла куку обработчика")
+			}
+		}
+	}
+	if n != 1 {
+		t.Errorf("кук ворот в ответе %d, ждали одну", n)
+	}
+}

@@ -30,7 +30,9 @@ type GateKeeper interface {
 // несуществующий (http.NotFound): сканер не узнаёт, что админка есть, и не доходит до формы входа.
 // Ссылка /admin/g/<секрет> ставит куку и ведёт на /admin/. Неверные попытки считает wrong по адресу клиента:
 // после предела не проходит и верная ссылка, пока окно не кончится. Годная кука продлевается на каждом запросе:
-// срок 30 дней считается от последней работы в админке, и она не закрывается посреди работы.
+// срок 30 дней считается от последней работы в админке, и она не закрывается посреди работы. Продление ставится
+// в момент ответа и только если кука всё ещё годна и обработчик не поставил свою: ответ, начатый до смены секрета,
+// не возвращает браузеру старую куку поверх новой.
 func AdminGate(k GateKeeper, wrong *guard.Limiter) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -46,13 +48,52 @@ func AdminGate(k GateKeeper, wrong *guard.Limiter) func(http.Handler) http.Handl
 				http.NotFound(w, r)
 				return
 			}
-			if cookie != "" {
-				setGateCookie(w, cookie)
+			if cookie == "" {
+				next.ServeHTTP(w, r) // ворота выключены
+				return
 			}
-			next.ServeHTTP(w, r)
+			rw := &renewWriter{ResponseWriter: w, k: k, cookie: cookie}
+			next.ServeHTTP(rw, r)
+			rw.renew()
 		})
 	}
 }
+
+// renewWriter продлевает куку ворот перед первым байтом ответа.
+type renewWriter struct {
+	http.ResponseWriter
+	k      GateKeeper
+	cookie string
+	done   bool
+}
+
+func (w *renewWriter) renew() {
+	if w.done {
+		return
+	}
+	w.done = true
+	for _, v := range w.Header().Values("Set-Cookie") {
+		if strings.HasPrefix(v, GateCookie+"=") {
+			return // обработчик поставил свою куку ворот (смена секрета)
+		}
+	}
+	if w.k.AdminGatePass(w.cookie) {
+		setGateCookie(w.ResponseWriter, w.cookie)
+	}
+}
+
+func (w *renewWriter) WriteHeader(code int) {
+	w.renew()
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *renewWriter) Write(b []byte) (int, error) {
+	w.renew()
+	return w.ResponseWriter.Write(b)
+}
+
+// Unwrap даёт http.ResponseController дойти до настоящего ответа (Flush, сроки записи).
+func (w *renewWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // enterGate это переход по секретной ссылке. Ворота выключены: ведёт на /admin/ без куки.
 // Вместо редиректа 302 отдаётся страница, которая сама переходит на /admin/: ссылку открывают из Telegram,
