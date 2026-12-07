@@ -1,0 +1,17 @@
+{
+  "payments": [
+    {
+      "id": 23,
+      "user_id": 21,
+      "username": "user3001",
+      "gateway": "manual",
+      "amount": 25000,
+      "status": "pending",
+      "created_at": "2026-01-01T12:00:00Z",
+      "paid_at": null,
+      "gateway_title": "Перевод по реквизитам",
+      "can_confirm": true,
+      "can_refund": false
+    }
+  ]
+}

@@ -20,6 +20,18 @@ type ConsoleStore interface {
 	ChatBound(ctx context.Context) (bool, error)
 	// Stuck считает невыполненные задачи очереди старше before (кроме уведомлений админам) и их абонентов.
 	Stuck(ctx context.Context, before time.Time) (Stuck, error)
+	// SearchUsers ищет абонентов по ID или Telegram ID, иначе по началу ника без учёта регистра: точное совпадение
+	// ника первым, дальше новые первыми. Отдаёт не больше limit строк.
+	SearchUsers(ctx context.Context, q UserSearch, limit int) ([]UserRow, error)
+	// SearchPromos ищет промокоды по началу кода без учёта регистра: точное совпадение первым, дальше новые первыми.
+	SearchPromos(ctx context.Context, prefix string, limit int) ([]Promo, error)
+}
+
+// UserSearch это поиск абонентов в общем поиске админки. ID ненулевой: ищется абонент с таким ID или Telegram ID,
+// ник не смотрится.
+type UserSearch struct {
+	ID         int64
+	NickPrefix string // начало ника без @
 }
 
 // Stuck это зависшие задачи очереди: сколько и у каких абонентов, не больше 20 абонентов с меньшими номерами.

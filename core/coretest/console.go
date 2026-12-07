@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/32-Enterprise/worker/core"
@@ -70,6 +71,53 @@ func (s *Store) Stuck(_ context.Context, before time.Time) (core.Stuck, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.stuck(before), nil
+}
+
+func (s *Store) SearchUsers(_ context.Context, q core.UserSearch, limit int) ([]core.UserRow, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []core.UserRow
+	for _, r := range s.st.userRows() {
+		u := r.User
+		if q.ID > 0 && u.ID != q.ID && u.TgID != q.ID || q.ID == 0 && !strings.HasPrefix(asciiLower(u.Username), asciiLower(q.NickPrefix)) {
+			continue
+		}
+		out = append(out, r)
+	}
+	// Как в SQLite: точное совпадение ника первым, дальше новые первыми (userRows уже по убыванию номера).
+	sort.SliceStable(out, func(i, j int) bool {
+		return asciiLower(out[i].User.Username) == asciiLower(q.NickPrefix) && asciiLower(out[j].User.Username) != asciiLower(q.NickPrefix)
+	})
+	return out[:min(len(out), limit)], nil
+}
+
+func (s *Store) SearchPromos(_ context.Context, prefix string, limit int) ([]core.Promo, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []core.Promo
+	for _, p := range s.st.promos {
+		if strings.HasPrefix(asciiLower(p.Code), asciiLower(prefix)) {
+			out = append(out, p)
+		}
+	}
+	exact := func(p core.Promo) bool { return asciiLower(p.Code) == asciiLower(prefix) }
+	sort.Slice(out, func(i, j int) bool {
+		if exact(out[i]) != exact(out[j]) {
+			return exact(out[i])
+		}
+		return out[i].ID > out[j].ID
+	})
+	return out[:min(len(out), limit)], nil
+}
+
+// asciiLower переводит в нижний регистр только латиницу: так без учёта регистра сравнивают LIKE и NOCASE в SQLite.
+func asciiLower(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			return r + 'a' - 'A'
+		}
+		return r
+	}, s)
 }
 
 // stuck считает зависшие задачи и их абонентов. Блокировку держит вызывающий.

@@ -1,0 +1,26 @@
+{
+  "users": [
+    {
+      "id": 14,
+      "tg_id": 2002,
+      "username": "ivan",
+      "email": "",
+      "status": "active",
+      "banned": false,
+      "balance": 30000,
+      "expires_at": "2026-01-31T12:00:00Z",
+      "created_at": "2026-01-01T12:00:00Z"
+    },
+    {
+      "id": 7,
+      "tg_id": 2001,
+      "username": "ivan_petrov",
+      "email": "",
+      "status": "active",
+      "banned": false,
+      "balance": 30000,
+      "expires_at": "2026-01-31T12:00:00Z",
+      "created_at": "2026-01-01T12:00:00Z"
+    }
+  ]
+}

@@ -499,6 +499,13 @@ export interface AdminScreenPhotoFile {
   data_base64: string;
 }
 
+export interface AdminSearch {
+  users?: AdminUserRow[];
+  payments?: AdminPayment[];
+  promos?: AdminPromo[];
+  campaigns?: AdminCampaign[];
+}
+
 export interface AdminSegmentCount {
   count: number;
 }

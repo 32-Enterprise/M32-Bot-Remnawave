@@ -100,6 +100,7 @@ type AuditFilter struct {
 
 // PaymentFilter это фильтр списка платежей. Нулевые поля не фильтруют.
 type PaymentFilter struct {
+	ID      int64 // только платёж с этим номером
 	Status  PayStatus
 	Gateway string
 	From    time.Time // создан не раньше

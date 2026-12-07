@@ -29,6 +29,7 @@ func (a *adminAPI) routes() []adminRoute {
 		{"GET /api/admin/confirms", "", a.confirmsList},
 		{"GET /api/admin/menu", "", a.menuGet},
 		{"GET /api/admin/attention", "", a.attentionGet},
+		{"GET /api/admin/search", "", a.searchGet},
 
 		{"GET /api/admin/users", core.PermUsers, a.usersList},
 		{"GET /api/admin/users/{id}", core.PermUsers, a.userCard},

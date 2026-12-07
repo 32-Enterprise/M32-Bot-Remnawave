@@ -103,7 +103,7 @@ func (s *Store) Payments(_ context.Context, f core.PaymentFilter, limit int) ([]
 	var out []core.PaymentRow
 	for _, p := range all {
 		switch {
-		case len(out) >= limit, f.After > 0 && p.ID >= f.After, f.Status != "" && p.Status != f.Status,
+		case len(out) >= limit, f.After > 0 && p.ID >= f.After, f.ID > 0 && p.ID != f.ID, f.Status != "" && p.Status != f.Status,
 			f.Gateway != "" && p.Gateway != f.Gateway, !f.From.IsZero() && p.CreatedAt.Before(f.From),
 			!f.To.IsZero() && !p.CreatedAt.Before(f.To):
 			continue

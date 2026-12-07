@@ -226,6 +226,20 @@ func (s faultStore) ScreenPhotos(a0 context.Context) (_ []core.ScreenPhoto, err 
 	return
 }
 
+func (s faultStore) SearchPromos(a0 context.Context, a1 string, a2 int) (_ []core.Promo, err error) {
+	if err = s.f.hit("Store.SearchPromos"); err == nil {
+		return s.Inspect.SearchPromos(a0, a1, a2)
+	}
+	return
+}
+
+func (s faultStore) SearchUsers(a0 context.Context, a1 core.UserSearch, a2 int) (_ []core.UserRow, err error) {
+	if err = s.f.hit("Store.SearchUsers"); err == nil {
+		return s.Inspect.SearchUsers(a0, a1, a2)
+	}
+	return
+}
+
 func (s faultStore) SegmentCount(a0 context.Context, a1 string, a2 time.Time) (_ int, err error) {
 	if err = s.f.hit("Store.SegmentCount"); err == nil {
 		return s.Inspect.SegmentCount(a0, a1, a2)
