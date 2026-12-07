@@ -53,6 +53,7 @@ var statuses = map[*core.Error]int{
 	core.ErrMaintenance:    http.StatusServiceUnavailable,
 	core.ErrPanelDown:      http.StatusServiceUnavailable,
 	core.ErrGatewayDown:    http.StatusBadGateway,
+	core.ErrTelegramDown:   http.StatusBadGateway,
 	core.ErrNotEnoughMoney: http.StatusPaymentRequired,
 	core.ErrSessionGone:    http.StatusUnauthorized,
 	core.ErrBadToken:       http.StatusBadRequest, // токен бота, который не принял Telegram: сессия админа жива

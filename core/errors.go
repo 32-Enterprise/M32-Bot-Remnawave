@@ -32,6 +32,8 @@ var (
 	ErrMaintenance = newErr("E1005", "err.maintenance", "идут технические работы, загляните позже")
 	ErrInternal    = newErr("E1006", "err.internal", "внутренняя ошибка")
 	ErrFeatureOff  = newErr("E1007", "err.feature_off", "раздел выключен")
+	// ErrTelegramDown это сбой Telegram в действии админа (пробное сообщение, темы группы): попробовать позже.
+	ErrTelegramDown = newErr("E1008", "err.telegram_down", "Telegram не ответил")
 )
 
 // Деньги

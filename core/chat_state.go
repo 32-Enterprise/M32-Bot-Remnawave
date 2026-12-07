@@ -133,7 +133,7 @@ func (c *Core) CheckChatTopic(ctx context.Context, actor Actor, topic string) (b
 	if thread := ch.Topics[topic]; thread != 0 {
 		err := c.group.ProbeTopic(ctx, ch.ChatID, thread, topic)
 		if err != nil && !errors.Is(err, ErrTopicGone) {
-			return false, err
+			return false, c.telegramErr("пробное сообщение в тему не отправлено", err)
 		}
 		delivered = err == nil
 	}
@@ -165,7 +165,7 @@ func (c *Core) RecreateChatTopics(ctx context.Context, actor Actor) error {
 	for _, t := range Topics {
 		id, err := c.group.CreateTopic(ctx, ch.ChatID, t)
 		if err != nil {
-			failed = err
+			failed = c.telegramErr("тема группы не создана", err)
 			break
 		}
 		created[t] = id
@@ -185,8 +185,10 @@ func (c *Core) RecreateChatTopics(ctx context.Context, actor Actor) error {
 }
 
 // UnbindChat отвязывает группу уведомлений. События в неё больше не идут, бот выйдет из неё на следующем сообщении.
+// Владельцу в личку уходит тревога безопасности: без группы он не видит и тревог в теме «Безопасность», а отвязать
+// её мог и тот, кто украл сессию админки.
 func (c *Core) UnbindChat(ctx context.Context, actor Actor) error {
-	return c.asAdmin(ctx, actor, PermOwner, "chat.unbind", func(tx Tx, _ Admin, _ time.Time) (string, map[string]string, error) {
+	return c.asAdmin(ctx, actor, PermOwner, "chat.unbind", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
 		ch, err := tx.AdminChat()
 		if err == nil && ch.ChatID == 0 {
 			err = ErrNotFound
@@ -194,6 +196,21 @@ func (c *Core) UnbindChat(ctx context.Context, actor Actor) error {
 		if err != nil {
 			return "", nil, err
 		}
-		return itoa(ch.ChatID), nil, tx.SaveAdminChat(AdminChat{})
+		if err := tx.SaveAdminChat(AdminChat{}); err != nil {
+			return "", nil, err
+		}
+		alert := AdminTask{Topic: TopicSecurity, Key: "admin.chat_unbound", Vars: map[string]string{"chat": itoa(ch.ChatID)}}
+		return itoa(ch.ChatID), nil, enqueueOwner(tx, alert, now)
 	})
+}
+
+// telegramErr заменяет сбой Telegram понятной ошибкой E1008 «Telegram не ответил»: админ видит код и текст,
+// а не «внутреннюю ошибку». Подробности уходят в журнал через фильтр секретов. Ошибка ядра проходит как есть.
+func (c *Core) telegramErr(what string, err error) error {
+	var ce *Error
+	if err == nil || errors.As(err, &ce) {
+		return err
+	}
+	c.log.Warn(what, "err", err)
+	return ErrTelegramDown
 }

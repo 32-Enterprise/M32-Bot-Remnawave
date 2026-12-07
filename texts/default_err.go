@@ -60,6 +60,8 @@ var errDefs = []Def{
 		En: "Extra traffic and devices aren't available right now"},
 	{Key: "err.amount_limits", Default: "Эта сумма не подходит для выбранного способа оплаты. Выберите другую сумму или способ",
 		En: "This amount doesn't fit the chosen payment method. Choose another amount or method"},
+	{Key: "err.telegram_down", Default: "Telegram не ответил или отказал. Проверьте права бота в группе и попробуйте ещё раз",
+		En: "Telegram did not answer or refused. Check the bot's rights in the group and try again"},
 	{Key: "err.gateway_down", Default: "Платёжная система не ответила. Попробуйте ещё раз или выберите другой способ оплаты",
 		En: "The payment system didn't respond. Try again or choose another payment method"},
 	{Key: "err.amount_mismatch", Default: "Пришла другая сумма. Поддержка проверит платёж и напишет вам",

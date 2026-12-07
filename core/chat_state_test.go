@@ -152,11 +152,11 @@ func TestCheckChatTopic(t *testing.T) {
 		t.Errorf("журнал: %+v", last)
 	}
 
-	// Сбой Telegram уходит наверх, а не выдаётся за «тема не найдена».
+	// Сбой Telegram уходит наверх понятной ошибкой E1008, а не выдаётся за «тема не найдена» или внутреннюю ошибку.
 	e.clock.Add(5 * time.Second)
 	g.probeErr = errors.New("Too Many Requests")
-	if _, err := e.c.CheckChatTopic(ctx, a, core.TopicPayments); err == nil {
-		t.Error("сбой Telegram проглочен")
+	if _, err := e.c.CheckChatTopic(ctx, a, core.TopicPayments); !errors.Is(err, core.ErrTelegramDown) {
+		t.Errorf("сбой Telegram: %v", err)
 	}
 
 	// Группу не привязали или бота нет.
@@ -196,8 +196,8 @@ func TestRecreateChatTopics(t *testing.T) {
 	// Telegram отказал на третьей теме: две созданные запомнены, остальные прежние, ошибка наверх.
 	g = &fakeGroup{createErr: errors.New("not enough rights to manage topics"), failAfter: 2}
 	e = chatEnv(t, g, true)
-	if err := e.c.RecreateChatTopics(ctx, a); err == nil {
-		t.Fatal("отказ Telegram проглочен")
+	if err := e.c.RecreateChatTopics(ctx, a); !errors.Is(err, core.ErrTelegramDown) {
+		t.Fatalf("отказ Telegram: %v", err)
 	}
 	ch, _ = e.c.AdminChat(ctx)
 	if ch.Topics[core.TopicPayments] != 501 || ch.Topics[core.TopicTrials] != 502 || len(ch.Topics) != 2 {
@@ -220,6 +220,10 @@ func TestUnbindChat(t *testing.T) {
 	}
 	if last := lastAction(e); last.Action != "chat.unbind" || last.Target != "-100" {
 		t.Errorf("журнал: %+v", last)
+	}
+	e.process(t)
+	if n := len(e.notes.ToOwner); n == 0 || e.notes.ToOwner[n-1].Key != "admin.chat_unbound" || e.notes.ToOwner[n-1].Vars["chat"] != "-100" {
+		t.Errorf("тревога владельцу: %+v", e.notes.ToOwner)
 	}
 	st, err := e.c.ChatState(ctx, a)
 	if err != nil || st.Bound {
