@@ -25,7 +25,7 @@ func gatePass(t *testing.T, a *app) string {
 	}
 	_, secret, ok := strings.Cut(link.URL, "/admin/g/")
 	if !ok {
-		t.Fatalf("ссылка ворот: %+v", link)
+		t.Fatalf("в ссылке ворот нет /admin/g/, ворота включены: %v", link.On)
 	}
 	rec := httptest.NewRecorder()
 	a.handler.ServeHTTP(rec, httptest.NewRequest("GET", "/admin/g/"+secret, nil))
@@ -34,7 +34,7 @@ func gatePass(t *testing.T, a *app) string {
 			return c.Name + "=" + c.Value
 		}
 	}
-	t.Fatalf("ссылка ворот не поставила куку: %d %v", rec.Code, rec.Header())
+	t.Fatalf("ссылка ворот не поставила куку: %d", rec.Code)
 	return ""
 }
 
@@ -71,6 +71,8 @@ func TestAdminGateOnServer(t *testing.T) {
 		{"GET", "/assets/admin-YKdZkKuA.js", "/qwerty/admin-YKdZkKuA.js"},
 		{"GET", "/api/admin/me", "/api/qwerty/me"},
 		{"POST", "/api/admin/login", "/api/qwerty/login"},
+		{"GET", "/api/admin", "/api/qwerty"},
+		{"POST", "/api/admin", "/api/qwerty"},
 	} {
 		rec, want := send(c.method, c.path, ""), send(c.method, c.random, "")
 		if want.Code != 404 || !same(rec, want) {
@@ -88,5 +90,8 @@ func TestAdminGateOnServer(t *testing.T) {
 	}
 	if rec := send("GET", "/admin/", gate); rec.Code == 404 {
 		t.Errorf("страница с кукой ворот: %d", rec.Code)
+	}
+	if rec, want := send("GET", "/api/admin", gate), send("GET", "/api/qwerty", gate); rec.Code != 404 || rec.Body.String() != want.Body.String() {
+		t.Errorf("/api/admin без косой черты с кукой ворот: %d %q", rec.Code, rec.Body)
 	}
 }

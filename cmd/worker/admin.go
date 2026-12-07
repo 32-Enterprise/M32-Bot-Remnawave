@@ -27,11 +27,13 @@ func mountAdmin(mux *http.ServeMux, c *core.Core, tx *texts.Texts, t *telegram, 
 	// Список адресов админки (admin.allow_ips) и ворота закрывают и страницу, и API до входа и сессии: чужой адрес
 	// и запрос без куки ворот получают 404, как несуществующий адрес. Ссылку ворот /admin/g/<секрет> ловит обёртка
 	// ворот под /admin/. Адрес /admin без косой черты тоже за воротами: иначе его редирект выдал бы админку.
+	// /api/admin без косой черты всегда 404: иначе ServeMux ответил бы редиректом на /api/admin/ и выдал адрес.
 	allow := func() string { return cfg.String("admin.allow_ips") }
 	gate := api.AdminGate(c, &guard.Limiter{Max: gateTries, Window: gateWindow})
 	mux.Handle("/api/admin/", guard.OnlyFrom(allow, gate(srv)))
 	mux.Handle("/admin/", guard.OnlyFrom(allow, gate(static)))
 	mux.Handle("/admin", guard.OnlyFrom(allow, gate(http.RedirectHandler("/admin/", http.StatusMovedPermanently))))
+	mux.Handle("/api/admin", http.NotFoundHandler())
 	mux.Handle("/assets/", adminAssets(allow, gate, static))
 }
 
