@@ -2,7 +2,8 @@ import type { AdminConfirm, AdminConfirmList } from '../../lib/types.gen'
 
 // Ожидание «Да» в боте. Действие, которое ждёт «Да», отвечает pending, confirm_id и expires_at. Помощник ставит
 // заявку на плашку и раз в 2 секунды спрашивает GET /api/admin/confirms, пока хоть одна заявка ждёт.
-// После «Да» зовёт onYes (экран перечитывается), после «Нет» или конца срока показывает короткое сообщение.
+// Пока после «Да» действие идёт (running), плашка пишет, что выполняется. После выполнения (yes) зовёт onYes,
+// экран перечитывается. Действие не выполнилось (failed), «Нет» или конец срока: короткое сообщение, экран прежний.
 // Сроки приходят с сервера, своих сроков здесь нет.
 
 /** Ответ действия, которое может ждать «Да». Так выглядят ответы настроек, тарифов, техработ, команды и рассылок. */
@@ -15,6 +16,7 @@ export interface PendingLike {
 export interface Wait {
   id: number
   expiresAt: string
+  running?: boolean // «Да» нажато, действие ещё идёт
 }
 
 export interface ConfirmState {
@@ -42,10 +44,16 @@ function hhmm(iso: string): string {
 
 /** Текст плашки: «Ждёт «Да» в боте до 21:42». Пустая строка, если ничего не ждёт. */
 export function waitText(wait: Wait[]): string {
-  const first = wait[0]
-  if (!first) return ''
-  if (wait.length === 1) return `Ждёт «Да» в боте до ${hhmm(first.expiresAt)}`
-  return `Ждут «Да» в боте: ${wait.length}, ближайшая до ${hhmm(first.expiresAt)}`
+  const left = wait.filter((w) => !w.running)
+  const first = left[0]
+  if (!first) return wait.length ? 'Выполняется после «Да» в боте' : ''
+  if (left.length === 1) return `Ждёт «Да» в боте до ${hhmm(first.expiresAt)}`
+  return `Ждут «Да» в боте: ${left.length}, ближайшая до ${hhmm(first.expiresAt)}`
+}
+
+function failText(c: AdminConfirm): string {
+  const why = c.error ? `: ${c.error.text} (${c.error.code})` : ', подробности в журнале'
+  return `«Да» нажато, но действие не выполнилось${why}`
 }
 
 export interface WatchDeps {
@@ -56,7 +64,7 @@ export interface WatchDeps {
 }
 
 export function createConfirmWatch({ state, load, onYes, now = Date.now }: WatchDeps) {
-  const waiting = new Map<number, string>() // номер заявки и её срок
+  const waiting = new Map<number, { expiresAt: string; running: boolean }>() // номер заявки, срок, идёт ли действие
   let timer: ReturnType<typeof setTimeout> | null = null
   let noteTimer: ReturnType<typeof setTimeout> | null = null
   let busy = false
@@ -64,7 +72,7 @@ export function createConfirmWatch({ state, load, onYes, now = Date.now }: Watch
 
   function publish() {
     state.wait = [...waiting]
-      .map(([id, expiresAt]) => ({ id, expiresAt }))
+      .map(([id, w]) => (w.running ? { id, expiresAt: w.expiresAt, running: true } : { id, expiresAt: w.expiresAt }))
       .sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt))
   }
 
@@ -79,18 +87,21 @@ export function createConfirmWatch({ state, load, onYes, now = Date.now }: Watch
   function apply(items: AdminConfirm[]) {
     const byId = new Map(items.map((c) => [c.id, c]))
     let yes = false
-    for (const [id, expiresAt] of waiting) {
+    for (const [id, w] of waiting) {
       const c = byId.get(id)
       if (!c) {
-        if (Date.parse(expiresAt) <= now()) waiting.delete(id)
+        if (Date.parse(w.expiresAt) <= now()) waiting.delete(id)
         continue
       }
-      if (c.status === 'wait') continue
+      if (c.status === 'wait' || c.status === 'running') continue
       waiting.delete(id)
       if (c.status === 'yes') yes = true
+      else if (c.status === 'failed') say(failText(c))
       else say(NOTES[c.status] ?? NOTES.expired!)
     }
-    for (const c of items) if (c.status === 'wait') waiting.set(c.id, c.expires_at)
+    for (const c of items) {
+      if (c.status === 'wait' || c.status === 'running') waiting.set(c.id, { expiresAt: c.expires_at, running: c.status === 'running' })
+    }
     publish()
     if (yes) onYes()
   }
@@ -124,7 +135,7 @@ export function createConfirmWatch({ state, load, onYes, now = Date.now }: Watch
     track(res: PendingLike): boolean {
       const w = pendingOf(res)
       if (!w) return false
-      waiting.set(w.id, w.expiresAt)
+      waiting.set(w.id, { expiresAt: w.expiresAt, running: false })
       publish()
       schedule()
       return true

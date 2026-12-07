@@ -21,14 +21,15 @@ const confirmRecent = 10 * time.Minute
 type ConfirmState struct {
 	ID         int64
 	Kind       string
-	Status     string // ConfirmWait, ConfirmYes, ConfirmNo или ConfirmExpired
+	Status     string // ConfirmWait, ConfirmRunning, ConfirmYes, ConfirmFailed, ConfirmNo или ConfirmExpired
+	Err        error  // почему действие после «Да» не выполнилось, только у ConfirmFailed
 	CreatedAt  time.Time
 	ExpiresAt  time.Time
 	AnsweredAt time.Time // нулевое время, пока не ответили
 }
 
 // PendingConfirms отдаёт заявки «Да», которые этот админ создал за последние 10 минут, новые первыми: ждущие,
-// отвеченные и истёкшие. Чужих заявок админ не видит. Любой вошедший админ.
+// выполняемые после «Да», выполненные, не выполнившиеся, отвеченные «Нет» и истёкшие. Чужих заявок админ не видит. Любой вошедший админ.
 func (c *Core) PendingConfirms(ctx context.Context, actor Actor) ([]ConfirmState, error) {
 	if _, err := c.readAs(ctx, actor, "", "confirm.list"); err != nil {
 		return nil, err
@@ -40,8 +41,12 @@ func (c *Core) PendingConfirms(ctx context.Context, actor Actor) ([]ConfirmState
 	}
 	out := make([]ConfirmState, 0, len(list))
 	for _, cf := range list {
-		out = append(out, ConfirmState{ID: cf.ID, Kind: cf.Kind, Status: confirmStatus(cf, now), CreatedAt: cf.CreatedAt,
-			ExpiresAt: cf.ExpiresAt, AnsweredAt: cf.AnsweredAt})
+		st := ConfirmState{ID: cf.ID, Kind: cf.Kind, Status: confirmStatus(cf, now), CreatedAt: cf.CreatedAt,
+			ExpiresAt: cf.ExpiresAt, AnsweredAt: cf.AnsweredAt}
+		if st.Status == ConfirmYes {
+			st.Status, st.Err = c.runs.status(cf.ID)
+		}
+		out = append(out, st)
 	}
 	return out, nil
 }

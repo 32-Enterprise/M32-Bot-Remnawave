@@ -81,6 +81,29 @@ describe('ожидание «Да»', () => {
     expect(state.note).toBe('')
   })
 
+  it('«Да» нажато, действие ещё идёт: экран не перечитывается, плашка пишет, что выполняется', async () => {
+    const load = server([item(7, 'running')], [item(7, 'yes')])
+    const { state, onYes, watch } = setup(load)
+    watch.track({ pending: true, confirm_id: 7, expires_at: '2026-01-01T12:02:00Z' })
+    await vi.advanceTimersByTimeAsync(POLL_MS)
+    expect(onYes).not.toHaveBeenCalled()
+    expect(waitText(state.wait)).toBe('Выполняется после «Да» в боте')
+    await vi.advanceTimersByTimeAsync(POLL_MS)
+    expect(onYes).toHaveBeenCalledTimes(1)
+    expect(state.wait).toEqual([])
+  })
+
+  it('после «Да» действие не выполнилось: сообщение с причиной, экран не перечитывается', async () => {
+    const failed = { ...item(7, 'failed'), error: { code: 'E4010', text: 'Токен не подошёл' } }
+    const { state, onYes, watch } = setup(server([failed]))
+    watch.track({ pending: true, confirm_id: 7, expires_at: '2026-01-01T12:02:00Z' })
+    await vi.advanceTimersByTimeAsync(POLL_MS)
+    expect(onYes).not.toHaveBeenCalled()
+    expect(state.wait).toEqual([])
+    expect(state.note).toBe('«Да» нажато, но действие не выполнилось: Токен не подошёл (E4010)')
+    watch.stop()
+  })
+
   it('ответ без pending: ничего не ждём', async () => {
     const load = server([])
     const { state, watch } = setup(load)

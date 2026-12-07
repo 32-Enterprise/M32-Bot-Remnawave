@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -90,4 +91,52 @@ func sameStatus(a, b map[int64]string) bool {
 		}
 	}
 	return true
+}
+
+// После «Да» заявка видна как running, пока действие выполняется, и как failed с ошибкой, если оно не выполнилось:
+// экран не перечитывается раньше времени и не молчит о сбое. Удачное действие видно как yes.
+func TestConfirmRunningAndFailed(t *testing.T) {
+	ctx := context.Background()
+	e := newSecEnv(t)
+	statusOf := func(id int64) core.ConfirmState {
+		t.Helper()
+		list, err := e.c.PendingConfirms(ctx, core.AsActor(owner))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range list {
+			if s.ID == id {
+				return s
+			}
+		}
+		t.Fatalf("заявки %d нет в списке", id)
+		return core.ConfirmState{}
+	}
+
+	ok, err := e.c.RequestBotToken(ctx, core.AsActor(owner), "123:good")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var during core.ConfirmState
+	e.tg.onHook = func() { during = statusOf(ok.ID) }
+	e.approve(t, ok.ID)
+	if during.Status != core.ConfirmRunning {
+		t.Fatalf("пока ставится вебхук: %q, ждали running", during.Status)
+	}
+	if s := statusOf(ok.ID); s.Status != core.ConfirmYes || s.Err != nil {
+		t.Fatalf("после удачной смены: %+v", s)
+	}
+
+	e.tg.onHook = nil
+	e.tg.hookErr = errors.New("Telegram упал")
+	bad, err := e.c.RequestBotToken(ctx, core.AsActor(owner), "123:good")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.c.AnswerConfirm(ctx, bad.ID, owner, true); !errors.Is(err, core.ErrBadToken) {
+		t.Fatalf("ждали ErrBadToken, получили %v", err)
+	}
+	if s := statusOf(bad.ID); s.Status != core.ConfirmFailed || !errors.Is(s.Err, core.ErrBadToken) {
+		t.Fatalf("сбой после «Да» не виден: %+v", s)
+	}
 }

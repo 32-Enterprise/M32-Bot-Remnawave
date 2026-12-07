@@ -154,14 +154,21 @@ func (c *Core) answer(ctx context.Context, confirmID, pressedBy int64, decide fu
 		} else if !ok {
 			return ErrConfirmGone
 		}
+		// До конца транзакции: как только «Да» видно в базе, админка видит, что действие ещё идёт.
+		c.runs.start(confirmID, now)
 		return c.audit(ctx, tx, pressedBy, "approve:"+cf.Kind, itoa(cf.ID), nil, now)
 	})
 	if err != nil || !yes || cf.Kind == "login" {
+		if err != nil {
+			c.runs.finish(confirmID, nil)
+		}
 		// Секрет выбрасывается только после записанного «Нет»: сбой базы его не теряет, «Да» можно нажать снова.
 		c.secrets.drop(confirmID, err == nil && !yes)
 		return yes && err == nil, err
 	}
-	return true, c.runApproved(ctx, cf)
+	err = c.runApproved(ctx, cf)
+	c.runs.finish(confirmID, err)
+	return true, err
 }
 
 // pending держит в памяти новые секреты, которые ждут «Да» владельца. В базу открытый секрет не пишется,

@@ -282,6 +282,7 @@ type Core struct {
 	log      *slog.Logger
 	kick     chan struct{}
 	secrets  pending
+	runs     runs
 	filter   SecretFilter
 	methods  MethodSealer
 	starSubs StarSubCanceler

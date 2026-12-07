@@ -124,6 +124,7 @@ export interface AdminConfirm {
   created_at: string;
   expires_at: string;
   answered_at: string | null;
+  error?: ErrorBody | null;
 }
 
 export interface AdminConfirmList {

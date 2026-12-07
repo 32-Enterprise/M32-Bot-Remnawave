@@ -26,7 +26,8 @@ const (
 // fakeTG это Telegram для смены токена: принимает только токен good.
 type fakeTG struct {
 	webhook, changed string
-	hookErr          error // что ответит Telegram на установку вебхука
+	hookErr          error  // что ответит Telegram на установку вебхука
+	onHook           func() // зовётся в начале установки вебхука: тест смотрит, что видно, пока действие идёт
 }
 
 func (f *fakeTG) TokenChanged(_ context.Context, token string) { f.changed = token }
@@ -39,6 +40,9 @@ func (f *fakeTG) CheckToken(_ context.Context, token string) error {
 }
 
 func (f *fakeTG) SetWebhook(_ context.Context, token string) error {
+	if f.onHook != nil {
+		f.onHook()
+	}
 	if f.hookErr != nil {
 		return f.hookErr
 	}

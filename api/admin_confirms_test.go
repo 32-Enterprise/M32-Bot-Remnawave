@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
@@ -30,5 +31,18 @@ func TestAdminConfirms(t *testing.T) {
 	helper := e.helper(72, core.PermStats)
 	if body := e.get(helper, "/api/admin/confirms").Body.String(); body != `{"items":[]}`+"\n" {
 		t.Fatalf("помощник видит чужие заявки: %s", body)
+	}
+}
+
+// Действие после «Да» не выполнилось: заявка отдаётся со статусом failed, кодом и текстом ошибки, без подробностей.
+func TestAdminConfirmFailed(t *testing.T) {
+	e := newAdminEnv(t)
+	got := confirmOf(core.ConfirmState{ID: 5, Kind: "bot_token", Status: core.ConfirmFailed,
+		Err: fmt.Errorf("вебхук: %w", core.ErrBadToken)}, e.s.deps.Text)
+	if got.Status != core.ConfirmFailed || got.Error == nil || got.Error.Code != core.ErrBadToken.Code || got.Error.Text == "" {
+		t.Fatalf("сбой не виден: %+v", got)
+	}
+	if ok := confirmOf(core.ConfirmState{ID: 6, Status: core.ConfirmYes}, e.s.deps.Text); ok.Error != nil {
+		t.Fatalf("у удачной заявки ошибка: %+v", ok.Error)
 	}
 }
