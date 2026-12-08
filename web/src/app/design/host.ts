@@ -124,7 +124,7 @@ export function createHost(o: HostOptions): Host {
       if (port !== mine) return
       mine.postMessage({ ev: 'init', d: { v: VERSION, caps: o.caps(), ...d } })
       live = true
-      // Отсчёт ready от первого init: до него дизайн звать ready не может, а init ждёт входа абонента.
+      // Отсчёт ready от первого init: SDK отдаёт wd дизайну только после init, а init ждёт входа абонента.
       if (!ready && readyDeadline === null) readyDeadline = timer.set(() => fallback('ready'), wait)
       o.onInit?.()
     })
