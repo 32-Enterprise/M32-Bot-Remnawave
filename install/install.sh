@@ -1073,12 +1073,12 @@ write_env() {
   )
 }
 
-# service_tail: последние строки журнала службы для карточки остановки. Секреты служба в журнал не пишет.
-# Служба пишет JSON: из него берутся сообщение и ошибка, иначе причина тонула бы в метке времени. Длина режется
-# по символам (UTF-8 включён в начале), а не по байтам: кириллица не рвётся посреди буквы.
-service_tail() {
+# readable_lines: строки вывода worker для карточки остановки. worker пишет журнал в JSON: из него берутся сообщение
+# и ошибка, иначе причина тонула бы в метке времени. Длина режется по символам (UTF-8 включён в начале), а не
+# по байтам: кириллица не рвётся посреди буквы. Секреты worker в журнал не пишет.
+readable_lines() {
   local l m e
-  journalctl -u worker -n 6 --no-pager -o cat 2>/dev/null | while IFS= read -r l; do
+  while IFS= read -r l; do
     case "$l" in
       "{"*)
         m=$(printf '%s' "$l" | sed -n 's/.*"msg":"\([^"]*\)".*/\1/p')
@@ -1087,7 +1087,12 @@ service_tail() {
         ;;
     esac
     printf '%s\n' "${l:0:160}"
-  done || true
+  done
+}
+
+# service_tail: последние строки журнала службы для карточки остановки.
+service_tail() {
+  journalctl -u worker -n 6 --no-pager -o cat 2>/dev/null | readable_lines || true
 }
 
 health_ok() {
@@ -1559,12 +1564,37 @@ main() {
   run_install "$resume" "$tmp/worker-linux-$arch"
 }
 
-# replace_binary ВЕРСИЯ БИНАРНИК РАЗРЕШЁН_ОТКАТ: --update-binary. Итог только после ответа службы: при Restart=on-failure
-# systemctl restart успешен, даже если новый бинарник сразу падает.
+# backup_db: бэкап базы перед заменой бинарника, так же как перед worker update: установленный бинарник командой
+# backup от пользователя worker. Путь к бэкапу в BACKUP_PATH. В бинарнике нет такой команды: замена без бэкапа
+# с предупреждением. Бэкап не удался: остановка, бинарник не тронут.
+BACKUP_PATH=""
+backup_db() {
+  local out
+  spin_start "делаю бэкап базы"
+  if out=$(runuser -u worker -- env WORKER_ENV_FILE="$ENV_FILE" "$BIN" backup 2>&1); then
+    spin_stop
+    case "$out" in *"Бэкап готов: "*) BACKUP_PATH="${out##*Бэкап готов: }" ;; esac
+    ok "бэкап базы готов${BACKUP_PATH:+: $BACKUP_PATH}"
+    return 0
+  fi
+  spin_stop
+  case "$out" in
+    *"неизвестная команда"*)
+      warn "в установленной версии нет команды backup: заменяю без бэкапа"
+      return 0
+      ;;
+  esac
+  die "бэкап базы не сделан, бинарник не заменён" "Причина ниже. Бэкап вручную: $(run_as worker)worker backup" \
+    "$(printf '%s\n' "$out" | tail -n 6 | readable_lines)"
+}
+
+# replace_binary ВЕРСИЯ БИНАРНИК РАЗРЕШЁН_ОТКАТ: --update-binary. Сначала бэкап базы, как перед worker update.
+# Итог только после ответа службы: при Restart=on-failure systemctl restart успешен, даже если новый бинарник сразу падает.
 replace_binary() {
   step "Замена бинарника"
   [ -x "$BIN" ] || die_fix "M32 не установлен: $BIN не найден" "Для новой установки запустите установщик без --update-binary"
   check_not_downgrade "$1" "$3"
+  backup_db
   STAGE=update
   install_binary "$2"
   systemctl restart worker || die "служба не перезапустилась" "Причина в journalctl -u worker -n 50" "$(service_tail)"
@@ -1572,6 +1602,7 @@ replace_binary() {
     die "служба не ответила за 60 секунд после замены бинарника" "Причина в journalctl -u worker -n 50" "$(service_tail)"
   banner "✓  БИНАРНИК ЗАМЕНЁН   ·   $1"
   card "Дальше"
+  if [ -n "$BACKUP_PATH" ]; then crow "бэкап базы" "$BACKUP_PATH" 15; fi
   crow "ссылка админки" "$(run_as worker)worker admin link" 15
   crow "журнал" "journalctl -u worker -f" 15
   cend
