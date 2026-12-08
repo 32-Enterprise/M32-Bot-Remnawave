@@ -352,6 +352,8 @@ export interface AdminMe {
   owner: boolean;
   perms: string[];
   palette: PaletteView;
+  name: string;
+  bot: string;
 }
 
 export interface AdminMember {

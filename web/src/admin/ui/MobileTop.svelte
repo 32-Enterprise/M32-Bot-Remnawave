@@ -13,7 +13,7 @@
 
 <header class="mtop">
   <span class="mark"><img src="/app/icon.png" alt="" width="26" height="26" /></span>
-  <b>Админка</b>
+  <b>{me.name || 'Админка'}</b>
   <span class="sp"></span>
   <button type="button" class="ib" aria-label="Найти или сделать" onclick={openSearch}><Icon name="search" size={18} /></button>
   <span class="me">

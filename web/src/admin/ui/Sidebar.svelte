@@ -24,7 +24,7 @@
 <aside class="side">
   <div class="ws">
     <span class="mark"><img src="/app/icon.png" alt="" width="26" height="26" /></span>
-    <span class="ws-t"><b>Админка</b><small>{location.host}</small></span>
+    <span class="ws-t"><b>{me.name || 'Админка'}</b><small>{me.bot ? '@' + me.bot : location.host}</small></span>
   </div>
   <button type="button" class="find" onclick={openSearch}
     ><Icon name="search" size={14} /><span class="t">Найти или сделать</span><span class="kbd">{mod}K</span></button
