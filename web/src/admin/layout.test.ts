@@ -18,7 +18,7 @@ const screens = Object.entries(files).map(([name, src]) => ({ name, src }))
 const styleOf = (src: string) => [...src.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n')
 const rules = (c: string) => [...c.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: (m[1] ?? '').trim(), body: m[2] ?? '' }))
 
-// Каркас и всё, что рисует «Пульт» с нуля: к ним правила вида строже, чем к старым экранам.
+// Каркас, общие части ui/ и переведённые экраны: к ним правила вида строже, чем к старым экранам.
 const shellNames = [
   './App.svelte',
   './ui/Sidebar.svelte',
@@ -52,7 +52,8 @@ const shellNames = [
   './SettingsDanger.svelte',
   './ui/Toggle.svelte',
 ]
-const shell = [{ name: 'css', src: [tokens, css].join('\n') }, ...shellNames.map((name) => ({ name, src: styleOf(files[name] ?? '') }))]
+const parts = Object.keys(files).filter((n) => n.startsWith('./ui/') && !shellNames.includes(n))
+const shell = [{ name: 'css', src: [tokens, css].join('\n') }, ...[...shellNames, ...parts].map((name) => ({ name, src: styleOf(files[name] ?? '') }))]
 
 // Превью Telegram рисует чужой интерфейс цветами Telegram, а не админки: свои цвета там законны.
 const ownColors = screens.filter((s) => s.name !== './RichPreview.svelte')

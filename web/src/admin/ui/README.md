@@ -8,6 +8,29 @@
 `--muted` (точка) с `-fg` (слово) и `-bg` (фон метки). Своих hex и эмодзи нет, тень только у всплывающего (`--pop-shadow`).
 Где законен цвет бренда, проверяет `look.test.ts`.
 
+## Набор частей
+
+Экраны собираются из частей ниже. Части без логики экранов, цвет только из токенов.
+
+| Часть | Что делает | API |
+|---|---|---|
+| `PageHeader.svelte` | заголовок страницы | `title`, `crumbs?: {title, href?}[]`, `description?`, сниппет `actions` (справа) |
+| `Button.svelte` | кнопка или ссылка-кнопка | `variant?: 'primary'\|'secondary'\|'quiet'\|'danger'`, `size?: 32\|36`, `href?`, `icon?`, `label?` (для кнопки-значка), `type?`, `disabled?`, `expanded?`, `onclick?`, подпись детьми |
+| `Input.svelte` | поле с подписью | `bind:value`, `id`, `label?`, `hint?`, `error?`, `type?`, `placeholder?`, `inputmode?`, `oninput?(value)` |
+| `Select.svelte` | выбор из списка | `bind:value`, `id`, `label?`, `options: {value, label}[]`, `onchange?(value)` |
+| `Switch.svelte` | переключатель без подписи на экране | `bind:checked`, `label` (для чтения с экрана), `disabled?`, `onchange?(on)` |
+| `Checkbox.svelte` | флажок с подписью | `bind:checked`, `label`, `disabled?`, `onchange?(on)` |
+| `Badge.svelte` | метка статуса: точка и слово | `tone?: 'ok'\|'warn'\|'danger'\|'info'\|'muted'`, слово детьми; `Pill.svelte` прежнее имя, держит тип `Tone` для моделей |
+| `Card.svelte` | карточка | `title?`, `description?`, `id?`, `flush?` (тело без отступов), сниппеты `actions`, тело детьми |
+| `Stat.svelte` | цифра на карточке | `label`, `value`, `unit?`, `delta?: {dir, text}` (изменение словами), `note?` |
+| `Tabs.svelte` | вкладки, выбранная линией бренда | `items: {id, title, count?}[]`, `bind:value`, `label`, `panel?`, `onchange?(id)`; стрелки влево и вправо |
+| `Sheet.svelte` | панель справа поверх экрана | `label`, `wide?`, `onclose`, содержимое детьми; Esc и затемнение закрывают, на телефоне во весь экран |
+| `Dialog.svelte` | окно подтверждения | `title`, `description?`, `onclose`, тело детьми, сниппет `actions` |
+| `Empty.svelte` | пустое состояние одной строкой | `text`, сниппет `action?` |
+| `Skeleton.svelte` | полосы на время загрузки | `rows?`, `height?` |
+
+## Прежние блоки
+
 | Блок | Что делает | API |
 |---|---|---|
 | `ScreenHead.svelte` | шапка экрана | `title`, `note?` (одна строка), сниппет `action` (главное действие справа) |
@@ -15,13 +38,12 @@
 | `confirms.svelte.ts` | ожидание «Да» | `trackPending(res)`: ответ с `pending`, `confirm_id`, `expires_at`; `true`, если ждёт «Да». После «Да» каркас монтирует экран заново (событие `RELOAD`), после «Нет» и конца срока плашка пишет короткое сообщение |
 | `Table.svelte` | таблица `tbl` | `rows`, `key(row)`, `cols: {label, num?, nowrap?, wrap?, text?(row), cell?: Snippet<[row]>}[]`, `empty?`, `emptyAction?` (сниппет: кнопка первого действия в пустой таблице); подпись колонки уходит в `data-label`. `nowrap` для дат и меток, `wrap` для колонки длинного текста |
 | `Toolbar.svelte` | строка поиска над таблицей | `bind:q`, `placeholder?`, `onsearch()` по Enter, фильтры детьми |
-| `Toggle.svelte` | флаг переключателем | `bind:checked`, `label`, `hint?`, `disabled?`, `bare?` (подпись только для чтения с экрана), `onchange?(on)` |
+| `Toggle.svelte` | строка-флаг: подпись и `Switch` справа | `bind:checked`, `label`, `hint?`, `disabled?`, `bare?` (подпись только для чтения с экрана), `onchange?(on)` |
 | `Money.svelte` | сумма в рублях | `bind:kop` (копейки или `null`, пока ввод не разобран), `label`, `id`, `hint?` |
 | `money.ts` | деньги на экране | `rub(kop)` «1 990,00 ₽», `parseRub(s)`, `rubField(kop)` для поля |
 | `Line.svelte` | строка настройки на листе: слева название и пояснение, справа поле, значение или кнопки | `label`, `hint?`, `id?` (название подписывает поле), `href?` (строка целиком ссылка со стрелкой), правая часть детьми |
 | `Field.svelte` | поле формы с подписью | `label`, `id`, `hint?`, `wide?` (на обе колонки `.form2`), поле детьми |
 | `Stats.svelte` | полоса ключевых цифр | `items: {label, value, note?, tone?: 'ok'\|'warn'\|'danger', delta?: {text, dir: 'up'\|'down'\|'flat', tone: 'ok'\|'danger'\|'muted'}}[]`; `delta` рисует стрелку к прошлому периоду |
-| `Pill.svelte` | метка состояния в таблице | `tone?: 'ok'\|'warn'\|'danger'\|'info'\|'muted'`, слово детьми; рядом с текстом ставится после элемента (`<span>` или `<a>`) |
 | `Arrow.svelte` | стрелка к прошлому периоду | `dir: 'up'\|'down'\|'flat'`, цвет от текста рядом |
 | `Note.svelte` | тонкая заметка | `tone?: 'info'\|'warn'\|'danger'`, текст детьми |
 | `DangerZone.svelte` | опасная зона внизу экрана | `title`, `note?`, кнопки `class="danger"` детьми |

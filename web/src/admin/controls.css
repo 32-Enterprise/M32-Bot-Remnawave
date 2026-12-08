@@ -147,6 +147,7 @@ button.danger,
 }
 
 button.quiet,
+.btn.quiet,
 .btn.ghost {
   border-color: transparent;
   background: transparent;
@@ -154,6 +155,7 @@ button.quiet,
 }
 
 button.quiet:hover:not(:disabled),
+.btn.quiet:hover,
 .btn.ghost:hover {
   background: var(--fill-1);
   color: var(--ink);
