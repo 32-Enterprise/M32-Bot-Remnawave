@@ -229,9 +229,10 @@ func TestStyleNoTemplatePhrases(t *testing.T) {
 	}
 }
 
-// Уведомление абоненту это короткое письмо: суть первой строкой жирным, ниже строка подробностей, без пустых
-// строк. Ответ поддержки (notify.support_reply) пишет человек, его вид не задаётся.
-func TestNoticeIsShortLetter(t *testing.T) {
+// Уведомление абоненту это письмо: суть первой строкой жирным (бот делает её заголовком), ниже абзац подробностей
+// (что случилось и что сделать) без пустых строк и, если нужно, после пустой строки мелкая подпись целиком курсивом.
+// Ответ поддержки (notify.support_reply) пишет человек, его вид не задаётся.
+func TestNoticeIsLetter(t *testing.T) {
 	for _, d := range defs {
 		if !strings.HasPrefix(d.Key, "notify.") || d.Key == "notify.support_reply" {
 			continue
@@ -240,11 +241,14 @@ func TestNoticeIsShortLetter(t *testing.T) {
 			first, rest, ok := strings.Cut(s, "\n")
 			inner, bold := strings.CutPrefix(first, "<b>")
 			inner, closed := strings.CutSuffix(inner, "</b>")
+			body, foot, hasFoot := strings.Cut(rest, "\n\n")
 			switch {
 			case !ok || !bold || !closed || strings.Contains(inner, "<b>"):
 				t.Errorf("%s: первая строка не жирная целиком: %q", d.Key, s)
-			case strings.TrimSpace(rest) == "" || strings.Contains(s, "\n\n"):
-				t.Errorf("%s: нужна одна строка подробностей под сутью, без пустых строк: %q", d.Key, s)
+			case strings.TrimSpace(body) == "":
+				t.Errorf("%s: под сутью нужен абзац подробностей: %q", d.Key, s)
+			case hasFoot && !(strings.HasPrefix(foot, "<i>") && strings.HasSuffix(foot, "</i>") && !strings.Contains(foot, "\n")):
+				t.Errorf("%s: после пустой строки только подпись целиком курсивом: %q", d.Key, s)
 			}
 		}
 	}

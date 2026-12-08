@@ -80,8 +80,8 @@ func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 	if key == "notify.expired" && n.Vars["after_grace"] == "1" {
 		key = "notify.expired_grace"
 	}
-	// Уведомление это короткое письмо: жирная первая строка с сутью остаётся строкой абзаца, а не заголовком экрана.
-	s := Screen{Blocks: tg.HTMLParagraphs(b.t(r, key, b.datesFmt(r, moneyFmt(n.Vars))))}
+	// Уведомление это письмо: суть заголовком, что сделать абзацами, дата мелкой подписью внизу (noticeBlocks).
+	s := Screen{Blocks: noticeBlocks(b.t(r, key, b.datesFmt(r, moneyFmt(n.Vars))))}
 	if btn, ok := userButton[key]; ok {
 		row := []Button{b.noticeButton(r, btn[0], btn[1])}
 		if noticeHelp[key] {
