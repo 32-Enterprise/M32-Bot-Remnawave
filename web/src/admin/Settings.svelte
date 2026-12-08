@@ -110,7 +110,6 @@
   </nav>
 
   <div class="list">
-    <h1 class="phone-only">Настройки</h1>
     <label class="search">
       <Icon name="search" />
       <input
@@ -257,9 +256,6 @@
     padding: 36px 0;
     text-align: center;
   }
-  .phone-only {
-    display: none;
-  }
   @media (max-width: 1100px) {
     .set {
       grid-template-columns: 172px minmax(0, 1fr);
@@ -273,11 +269,6 @@
     }
     .rail {
       display: none;
-    }
-    .phone-only {
-      display: block;
-      margin: 0 0 12px;
-      font-size: 24px;
     }
     .search .kbd {
       display: none;

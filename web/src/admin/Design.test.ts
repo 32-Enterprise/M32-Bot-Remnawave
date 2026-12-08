@@ -4,6 +4,7 @@ import { golden } from '../lib/testing/golden'
 import { render } from '../lib/testing/mountTexts'
 import type { AdminDesign, AdminSettingProblem } from '../lib/types.gen'
 import Design from './Design.svelte'
+import TestFrame from './TestFrame.svelte'
 
 // Сервер на фейке: раздел из эталона, превью отвечает кнопкой с цветом из черновика и проблемами, которые задал
 // тест (правила считает сервер, фронт их не знает), запросы записываются.
@@ -50,7 +51,7 @@ const byText = (root: Element, text: string) => buttons(root).find((b) => b.text
 
 async function open(tab: string, opts: Parameters<typeof fakeServer>[0] = {}) {
   const calls = fakeServer(opts)
-  const r = render(Design as never, {})
+  const r = render(TestFrame as never, { comp: Design } as never)
   stop = r.unmount
   await settle()
   ;(buttons(r.root).find((b) => b.getAttribute('role') === 'tab' && b.textContent?.startsWith(tab)) as HTMLButtonElement).click()

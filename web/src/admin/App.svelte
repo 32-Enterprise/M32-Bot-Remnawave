@@ -1,17 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { session, loadMe, logout } from './session.svelte'
-  import { SETTINGS, can, isSingle, menuFor, route, sectionOf } from './menu'
+  import { SETTINGS, can, menuFor, route, sectionOf } from './menu'
   import { menuLive, refreshMenu, resetMenu } from './menuState.svelte'
   import Login from './Login.svelte'
   import { screens } from './screens'
   import Search from './Search.svelte'
-  import ConfirmBar from './ui/ConfirmBar.svelte'
-  import Dock from './ui/Dock.svelte'
-  import MobileTop from './ui/MobileTop.svelte'
-  import Sidebar from './ui/Sidebar.svelte'
-  import { openSearch, shell } from './ui/shell.svelte'
-  import { confirms, confirmState, RELOAD } from './ui/confirms.svelte'
+  import AppShell from './ui/AppShell.svelte'
+  import { openSearch } from './ui/shell.svelte'
+  import { confirms, RELOAD } from './ui/confirms.svelte'
 
   let hash = $state(location.hash)
   let fail = $state('')
@@ -81,30 +78,14 @@
 {:else if !me}
   <div class="login-page"><Login /></div>
 {:else}
-  <div class="app">
-    <Sidebar {me} {sections} {current} live={menuLive.data} onlogout={out} />
-    <MobileTop {me} onlogout={out} />
-    <div class="sheet">
-      <header class="bar">
-        <div class="crumbs">
-          {#if section && !isSingle(section)}<span class="g">{section.title}</span><span class="sep" aria-hidden="true">/</span>{/if}
-          <span class="p">{current?.title ?? ''}</span>
-        </div>
-        <span class="sp"></span>
-        <ConfirmBar state={confirmState} />
-        {#if shell.actions}<div class="bar-acts">{@render shell.actions()}</div>{/if}
-      </header>
-      <main class="page">
-        {#key reload}
-          {#if Screen && current}
-            <Screen {arg} />
-          {:else if where && 'none' in where}
-            <p class="muted">Нет разделов, открытых вашими правами. Попросите владельца выдать права в «Команде».</p>
-          {/if}
-        {/key}
-      </main>
-    </div>
-    <Dock {me} {sections} {current} live={menuLive.data} />
-    <Search />
-  </div>
+  <AppShell {me} {sections} {current} {section} live={menuLive.data} onlogout={out}>
+    {#key reload}
+      {#if Screen && current}
+        <Screen {arg} />
+      {:else if where && 'none' in where}
+        <p class="muted">Нет разделов, открытых вашими правами. Попросите владельца выдать права в «Команде».</p>
+      {/if}
+    {/key}
+  </AppShell>
+  <Search />
 {/if}

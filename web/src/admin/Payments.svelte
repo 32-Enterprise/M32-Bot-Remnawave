@@ -146,8 +146,6 @@
 <BarActions>{@render periods()}</BarActions>
 
 <div class="flush">
-  <h1 class="phone-only">Платежи</h1>
-  <div class="phone-only bar-copy">{@render periods()}</div>
 
   {#if one}
     <div class="pad"><Note>Платёж №{one}. <a href={place('payments')}>Все платежи</a></Note></div>
@@ -215,20 +213,7 @@
     padding: 36px 24px;
     text-align: center;
   }
-  .phone-only {
-    display: none;
-  }
   @media (max-width: 760px) {
-    .phone-only {
-      display: block;
-      padding: 18px 16px 0;
-    }
-    .bar-copy {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding-top: 12px;
-    }
     .pad,
     .tools {
       padding-inline: 16px;

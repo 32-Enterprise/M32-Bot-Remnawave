@@ -21,11 +21,6 @@ const rules = (c: string) => [...c.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) =>
 // Каркас, общие части ui/ и переведённые экраны: к ним правила вида строже, чем к старым экранам.
 const shellNames = [
   './App.svelte',
-  './ui/Sidebar.svelte',
-  './ui/NavList.svelte',
-  './ui/Dock.svelte',
-  './ui/MobileTop.svelte',
-  './ui/MeMenu.svelte',
   './Search.svelte',
   './SearchList.svelte',
   './Overview.svelte',
@@ -100,7 +95,6 @@ describe('цвета только из палитры', () => {
     }
     expect(tokens).toMatch(/--ink-3-fill:\s*color-mix\(in srgb, var\(--hint\) 80%, var\(--text\)\)/)
     expect(css).toMatch(/\.seg button\s*{[^}]*color:\s*var\(--ink-3-fill\)/)
-    expect(css).toMatch(/\.nav a\.on \.meta:not\(\.warn\)\s*{\s*color:\s*var\(--ink-3-fill\)/)
   })
 
   // Надпись на главной кнопке читается, потому что ядро держит accent-text к accent; своя заливка клавиши поверх
@@ -199,11 +193,11 @@ describe('таблицы', () => {
 })
 
 describe('телефон', () => {
-  it('до 760 точек меню уходит в нижнюю панель, поиск в шапку сверху', () => {
-    expect(files['./ui/Sidebar.svelte']).toMatch(/@media \(max-width: 760px\)\s*{\s*\.side\s*{\s*display:\s*none/)
-    expect(files['./ui/Dock.svelte']).toMatch(/@media \(max-width: 760px\)\s*{\s*\.dock\s*{[^}]*position:\s*fixed[^}]*display:\s*grid/)
-    expect(files['./ui/MobileTop.svelte']).toMatch(/@media \(max-width: 760px\)\s*{\s*\.mtop\s*{[^}]*display:\s*flex/)
-    expect(files['./ui/MobileTop.svelte']).toContain('aria-label="Найти или сделать"')
+  it('до 900 точек меню прячется за кнопкой в шапке и выезжает слева, лист во всю ширину', () => {
+    expect(files['./ui/Sidebar.svelte']).toMatch(/@media \(max-width: 900px\)\s*{\s*\.side:not\(\.drawer\)\s*{\s*display:\s*none/)
+    expect(files['./ui/AppShell.svelte']).toMatch(/@media \(max-width: 900px\)\s*{\s*\.mtop\s*{[^}]*display:\s*flex/)
+    expect(files['./ui/AppShell.svelte']).toContain('aria-label="Меню"')
+    expect(css).toMatch(/@media \(max-width: 900px\)\s*{[^@]*\.app\s*{\s*grid-template-columns:\s*minmax\(0, 1fr\)/)
   })
 
   it('таблица превращается в строки по подписям data-label, без прокрутки вбок', () => {

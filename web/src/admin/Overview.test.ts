@@ -126,7 +126,7 @@ describe('быстрые действия в шапке', () => {
     server({ 'GET /me': me, 'GET /menu': golden<AdminMenu>(menu), 'GET /confirms': { items: [] } })
     const root = await showScreen(App)
     await settle()
-    return [...root.querySelectorAll('.bar-acts a')].map((a) => [a.textContent, a.getAttribute('href')])
+    return [...root.querySelectorAll('.page-head .quick a')].map((a) => [a.textContent, a.getAttribute('href')])
   }
 
   it('владелец видит все четыре, каждое ведёт на свой экран', async () => {

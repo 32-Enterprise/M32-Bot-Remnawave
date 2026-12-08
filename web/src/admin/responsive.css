@@ -1,5 +1,5 @@
-/* Админка на узком экране: до 760 точек меню уходит в нижнюю панель, поиск в шапку сверху, лист во всю ширину;
-   до 640 таблицы становятся карточками. Порядок файлов стиля в style.css. */
+/* Админка на узком экране: до 900 точек меню выезжает по кнопке в шапке, лист во всю ширину; до 760 формы
+   в одну колонку; до 640 прежние таблицы становятся карточками (DataTable сам с 900). */
 
 @media (max-width: 1100px) {
   .split {
@@ -7,12 +7,12 @@
   }
 }
 
-@media (max-width: 760px) {
+/* До 900 точек меню прячется за кнопкой в шапке, лист во всю ширину. */
+@media (max-width: 900px) {
   body {
     background: var(--sheet);
   }
 
-  /* Строки сетки по содержимому: на коротком экране лишняя высота не уходит в строку верхней шапки. */
   .app {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
@@ -23,32 +23,14 @@
     margin: 0;
     border: 0;
     border-radius: 0;
-    box-shadow: none;
-    overflow: visible;
-  }
-
-  /* На телефоне путь к экрану не нужен: заголовок пишет экран, шапка видна, только пока ждёт «Да». */
-  .bar {
-    display: none;
-  }
-
-  .bar:has(.confirm-wait, .confirm-note) {
-    display: flex;
-    top: 56px;
-    min-height: 0;
-    padding: 8px 16px;
-  }
-
-  .bar .crumbs,
-  .bar .bar-acts,
-  .bar .sp {
-    display: none;
   }
 
   .page {
-    padding: 18px 16px 112px;
+    padding: 20px 16px 48px;
   }
+}
 
+@media (max-width: 760px) {
   .form2 {
     grid-template-columns: minmax(0, 1fr);
   }

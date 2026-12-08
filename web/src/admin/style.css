@@ -86,7 +86,7 @@ svg.i {
   white-space: nowrap;
 }
 
-/* Каркас: меню на подложке, работа на листе. */
+/* Каркас: меню на серой подложке, страница на листе с тонкой рамкой. */
 .app {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
@@ -94,64 +94,17 @@ svg.i {
 }
 
 .sheet {
-  display: flex;
-  flex-direction: column;
   min-width: 0;
   min-height: calc(100vh - 16px);
   margin: 8px 8px 8px 0;
   border: 1px solid var(--rule-2);
   border-radius: var(--r-l);
   background: var(--sheet);
-  box-shadow: var(--sheet-shadow);
-  overflow: clip;
-}
-
-/* Шапка листа: путь к экрану, ожидание «Да» и действия экрана справа. */
-.bar {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 0 16px 0 24px;
-  border-bottom: 1px solid var(--rule-2);
-  background: var(--sheet);
-}
-
-.crumbs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: 14px;
-  white-space: nowrap;
-}
-
-.crumbs .g {
-  color: var(--ink-3);
-}
-
-.crumbs .sep {
-  color: var(--rule);
-}
-
-.crumbs .p {
-  font-weight: 500;
-}
-
-.bar .sp {
-  flex: 1;
-}
-
-.bar-acts {
-  display: flex;
-  gap: 2px;
 }
 
 .page {
   min-width: 0;
+  max-width: 1400px;
   padding: 28px 32px 48px;
 }
 
@@ -170,18 +123,19 @@ main.center {
   margin-bottom: 16px;
 }
 
-/* Меню: пункт с значком, справа живое состояние; раскрытый раздел показывает экраны с меткой выбранного. */
+/* Меню: пункт со значком и названием, справа счётчик; группы с подписью раздела. Выбранный пункт на ступень
+   темнее подложки, значок цветом бренда. */
 .nav {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
 .nav a {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 30px;
+  height: 32px;
   padding: 0 8px;
   border-radius: var(--r-s);
   color: var(--ink-2);
@@ -191,7 +145,7 @@ main.center {
 }
 
 .nav a:hover {
-  background: var(--fill-1);
+  background: var(--n3);
   color: var(--ink);
   text-decoration: none;
 }
@@ -208,27 +162,6 @@ main.center {
   white-space: nowrap;
 }
 
-.nav .meta {
-  margin-left: auto;
-  color: var(--ink-3);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* Счётчик ждущих: метка «внимания» словом статуса на своём фоне. */
-.nav .meta.warn {
-  padding: 1px 6px;
-  border-radius: var(--r-xs);
-  background: var(--warn-bg);
-  color: var(--warn-fg);
-  font-weight: 500;
-}
-
-.nav a.on .meta:not(.warn) {
-  color: var(--ink-3-fill);
-}
-
 .nav a.on {
   background: var(--nav-on);
   color: var(--ink);
@@ -239,19 +172,36 @@ main.center {
   color: var(--link);
 }
 
-.nav .kids {
+.nav .grp {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  margin: 2px 0 6px 17px;
-  padding-left: 9px;
-  border-left: 1px solid var(--rule);
+  gap: 2px;
+  margin-top: 16px;
 }
 
-.nav .kids a {
-  position: relative;
-  height: 28px;
-  font-size: 13px;
+.nav .grp-t {
+  padding: 0 8px 4px;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Счётчик справа от пункта: серая метка с числом. */
+.nav .count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-xs);
+  background: var(--n4);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.nav a.on .count {
+  background: var(--sheet);
 }
 
 /* Знак админки: иконка бота на сером квадрате. */

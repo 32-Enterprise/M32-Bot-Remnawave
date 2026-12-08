@@ -35,32 +35,52 @@ beforeEach(() => {
 afterEach(() => {
   unmountScreen()
   shell.search = false
-  shell.more = false
+  shell.menu = false
   localStorage.clear()
   location.hash = ''
 })
 
-describe('каркас «Пульт»', () => {
-  it('меню по задачам с живым состоянием, раскрыт раздел открытого экрана, «Настройки» внизу', async () => {
+describe('каркас', () => {
+  it('меню плоское: одиночные разделы сверху, остальные группами с подписью, «Настройки» внизу, крошка и название страницы', async () => {
     const { root } = await open('#/money/payments')
-    expect(navText(root)).toEqual(['Сводка', 'Деньги', 'Платежи3 ждут', 'Кассы3 вкл', 'Абоненты1', 'Продажи и акции', 'Бот и оформление', 'Система'])
-    const on = root.querySelector('.side a[aria-current="page"]')
-    expect(on?.textContent).toContain('Платежи')
-    expect([...root.querySelectorAll('.crumbs span')].map((x) => x.textContent)).toEqual(['Деньги', '/', 'Платежи'])
+    expect(navText(root)).toEqual([
+      'Сводка',
+      'Абоненты',
+      'Платежи3',
+      'Кассы',
+      'Тарифы',
+      'Промокоды',
+      'Кампании',
+      'Рассылки',
+      'Mini App',
+      'Меню и кнопки',
+      'Цвет бренда',
+      'Тексты',
+      'Уведомления',
+      'Команда',
+      'Журнал',
+      'Техработы',
+      'Перенос',
+    ])
+    expect([...root.querySelectorAll('.side .grp-t')].map((g) => g.textContent)).toEqual(['Деньги', 'Продажи и акции', 'Бот и оформление', 'Система'])
+    expect(root.querySelector('.side a[aria-current="page"]')?.textContent).toBe('Платежи3')
+    expect(root.querySelector('.page-head .crumbs')?.textContent).toBe('Деньги/')
+    expect(root.querySelector('.page-head h1')?.textContent).toBe('Платежи')
     expect(root.querySelector('.side .foot a[href="#/settings"]')?.textContent).toContain('Настройки')
   })
 
-  it('свёрнутый раздел «Деньги» показывает число ждущих платежей цветом проблемы', async () => {
+  it('в меню только счётчик ждущих платежей, без фраз и других чисел', async () => {
     const { root } = await open('#/users')
-    const money = [...root.querySelectorAll('.side a')].find((a) => a.textContent?.startsWith('Деньги'))
-    expect(money?.querySelector('.meta.warn')?.textContent).toBe('3')
+    const counts = [...root.querySelectorAll('.side .count')]
+    expect(counts.map((c) => [c.closest('a')?.querySelector('.t')?.textContent, c.textContent])).toEqual([['Платежи', '3']])
+    expect(root.querySelector('.side')?.textContent).not.toMatch(/ждут|вкл|выкл|идёт/)
   })
 
   it('помощник с правом абонентов видит только Абонентов, без «Настроек»', async () => {
     const { root } = await open('#/users', helper)
-    expect(navText(root)).toEqual(['Абоненты1'])
+    expect(navText(root)).toEqual(['Абоненты'])
+    expect(root.querySelector('.side .grp')).toBeNull()
     expect(root.querySelector('.side .foot a[href="#/settings"]')).toBeNull()
-    expect([...root.querySelectorAll('.dock a')].map((a) => a.textContent?.trim())).toEqual(['Абоненты'])
   })
 
   it('старая закладка #/palette открывает «Цвет бренда» на новом месте', async () => {
@@ -113,15 +133,19 @@ describe('каркас «Пульт»', () => {
     expect(light.getAttribute('aria-checked')).toBe('true')
   })
 
-  it('телефон: нижняя панель Сводка, Абоненты, Деньги с числом, Продажи и «Ещё» со всем меню', async () => {
+  it('телефон: меню за кнопкой в шапке выезжает слева со всеми пунктами, переход его закрывает', async () => {
     const { root } = await open('#/overview')
-    const tabs = [...root.querySelectorAll('.dock a, .dock button')].map((a) => a.textContent?.trim())
-    expect(tabs).toEqual(['Сводка', 'Абоненты', 'Деньги3', 'Продажи', 'Ещё'])
-    ;(root.querySelector('.dock button') as HTMLButtonElement).click()
+    expect(root.querySelector('.drawer')).toBeNull()
+    const btn = root.querySelector<HTMLButtonElement>('.mtop button[aria-label="Меню"]')!
+    btn.click()
     await settle()
-    const more = root.querySelector('.sheet-more')
-    expect(more?.textContent).toContain('Цвет бренда')
-    expect(more?.textContent).toContain('Техработы')
-    expect(more?.querySelector('a[href="#/settings"]')).not.toBeNull()
+    const drawer = root.querySelector('.drawer[role=dialog]')
+    expect(drawer?.textContent).toContain('Цвет бренда')
+    expect(drawer?.querySelector('a[href="#/settings"]')).not.toBeNull()
+    expect(btn.getAttribute('aria-expanded')).toBe('true')
+    drawer!.querySelector<HTMLAnchorElement>('a[href="#/users"]')!.click()
+    await settle()
+    expect(shell.menu).toBe(false)
+    expect(root.querySelector('.drawer')).toBeNull()
   })
 })

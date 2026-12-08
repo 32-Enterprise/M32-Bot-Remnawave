@@ -61,7 +61,6 @@
   })
 </script>
 
-<h1 class="phone-only">Кассы</h1>
 <p class="lead muted">Способы оплаты: включение, ключи, порядок и пределы сумм. Ключи хранятся зашифрованными.</p>
 
 {#if error}<Note tone="danger">{error}</Note>{/if}
@@ -102,9 +101,6 @@
 </div>
 
 <style>
-  .phone-only {
-    display: none;
-  }
   .lead {
     max-width: 640px;
     margin: 0 0 20px;
@@ -178,11 +174,6 @@
     border-top: 1px solid var(--rule-2);
   }
   @media (max-width: 760px) {
-    .phone-only {
-      display: block;
-      margin: 0 0 8px;
-      font-size: 24px;
-    }
     .head {
       flex-wrap: wrap;
       gap: 10px 14px;

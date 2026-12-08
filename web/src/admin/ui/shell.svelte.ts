@@ -1,12 +1,18 @@
 import type { Snippet } from 'svelte'
 import type { AdminMe } from '../../lib/types.gen'
 
-// Общее состояние каркаса: действия экрана в шапке листа, окно поиска и лист «Ещё» на телефоне.
-export const shell = $state<{ actions: Snippet | null; search: boolean; more: boolean }>({ actions: null, search: false, more: false })
+// Общее состояние каркаса: заголовок и действия экрана для шапки страницы, окно поиска и выезжающее меню телефона.
+// head ставит ScreenHead экрана (название и пояснение), actions ставит BarActions.
+export const shell = $state<{ actions: Snippet | null; head: { title: string; note: string } | null; search: boolean; menu: boolean }>({
+  actions: null,
+  head: null,
+  search: false,
+  menu: false,
+})
 
-/** Открывает поиск по всей админке и закрывает лист «Ещё». */
+/** Открывает поиск по всей админке и закрывает меню телефона. */
 export function openSearch(): void {
-  shell.more = false
+  shell.menu = false
   shell.search = true
 }
 
