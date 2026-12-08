@@ -219,8 +219,9 @@ func (sd *seeder) extraPayments() {
 	})
 }
 
-// look задаёт вид: название, палитру, цвета кнопок, фото экрана и иконку. Через ядро процесса, сейчас: фото
-// загружает бот через фейковый Telegram.
+// look задаёт вид: название, палитру, цвета кнопок и фото экрана. Через ядро процесса, сейчас: фото
+// загружает бот через фейковый Telegram. Своей иконки у витрины нет: иконка по умолчанию рисуется палитрой
+// бренда, и снимки на любой палитре показывают её, а не картинку одного цвета.
 func (sd *seeder) look(ctx context.Context, a *app) {
 	owner := a.core.ConsoleActor()
 	for _, kv := range [][2]string{{"app.name", "Север VPN"}, {"brand.palette", "ocean"},
@@ -240,8 +241,5 @@ func (sd *seeder) look(ctx context.Context, a *app) {
 		if err := a.core.SetScreenPhoto(ctx, owner, screen, photo); err != nil {
 			sd.skip("фото экрана " + screen + ": " + err.Error())
 		}
-	}
-	if err := a.core.SetAppIcon(ctx, owner, demoPNG(512, 512, color.RGBA{0x0b, 0x3d, 0x5c, 255}, color.RGBA{0x7f, 0xd1, 0xe8, 255})); err != nil {
-		sd.skip("иконка кабинета: " + err.Error())
 	}
 }
