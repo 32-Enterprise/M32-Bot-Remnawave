@@ -2,14 +2,15 @@
 // (или сумму пополнения), цену лист берёт у сервера и показывает сам; списание и окно оплаты идут из нажатия
 // в листе. Ответ на запрос приходит, когда лист закрылся; событие pay, когда платёж дошёл или не прошёл.
 import { get } from 'svelte/store'
-import type { GatewayView } from '../../lib/types.gen'
+import type { GatewayView, MeResponse } from '../../lib/types.gen'
+import type { Loader } from '../../lib/view'
 import { bridgeFail, BridgeFail, watched } from '../model/bridge'
 import { BuyFlow, periodOf } from '../model/buy.svelte'
 import { giftsLoader, tariffsLoader } from '../model/data'
 import type { ModelDeps } from '../model/deps'
 import { GiftFlow } from '../model/gift.svelte'
 import { paymentLost, PaymentWatch } from '../model/pay.svelte'
-import { TopupFlow, visibleGateways } from '../model/topup.svelte'
+import { autopayChoice, TopupFlow, visibleGateways } from '../model/topup.svelte'
 import { PaidTrial } from '../model/trial.svelte'
 import type { MethodParams, PayResult } from './protocol'
 
@@ -42,6 +43,8 @@ export class MoneySheet {
   watch = $state<PaymentWatch | null>(null)
   /** Итог, который уже ушёл событием pay: платёж не прошёл, лист открыт с текстом. */
   result = $state<PayResult | null>(null)
+  /** Поток пополнения, как на встроенном экране: галка автоплатежа, условия и счёт с согласием. */
+  topupFlow = $state<TopupFlow | null>(null)
   #d: ModelDeps
   #onPay: (r: PayResult) => void
   #w: Watched | null = null
@@ -53,6 +56,20 @@ export class MoneySheet {
   constructor(d: ModelDeps, onPay: (r: PayResult) => void) {
     this.#d = d
     this.#onPay = onPay
+  }
+
+  /** Главная абонента: из неё выбор тарифа для автоплатежа, как на встроенном экране пополнения. */
+  get me(): Loader<MeResponse> {
+    return this.#d.me
+  }
+
+  /** Касса для счёта: выбранная, а если при галке автоплатежа она его не умеет, первая, что умеет. */
+  get gate(): string {
+    const f = this.topupFlow
+    const me = get(this.#d.me)
+    if (!f || me.status !== 'ready') return this.gateway
+    const on = (name: string) => !f.gatewayOff(me.data, name)
+    return on(this.gateway) ? this.gateway : (this.gateways.find((g) => on(g.name))?.name ?? '')
   }
 
   #fail(code: string) {
@@ -69,6 +86,7 @@ export class MoneySheet {
     if (ask.action === 'topup' && (gateways.length === 0 || (ask.gateway && !gateways.some((g) => g.name === ask.gateway)))) return Promise.reject(this.#fail('E7004'))
     const w = (this.#w = watched(d))
     this.#flows = { buy: new BuyFlow(w.d), trial: new PaidTrial(w.d), gift: new GiftFlow(w.d, giftsLoader(w.d, true, { auto: false })), topup: new TopupFlow(w.d) }
+    this.topupFlow = this.#flows.topup
     Object.assign(this, { ask, price: null, queuedAt: null, title: '', failure: '', busy: false, watch: null, result: null })
     this.#shown = null
     this.gateways = gateways
@@ -152,11 +170,13 @@ export class MoneySheet {
   async topup(): Promise<void> {
     const w = this.#w
     const f = this.#flows
-    if (!w || !f || this.step.kind !== 'topup' || this.busy || !this.gateway) return
+    const gate = this.gate
+    if (!w || !f || this.step.kind !== 'topup' || this.busy || !gate) return
     this.busy = true
     this.failure = ''
     w.d.router.replace('')
-    await f.topup.create(this.gateway, this.step.amount, null)
+    const me = get(this.#d.me)
+    await f.topup.create(gate, this.step.amount, autopayChoice(me.status === 'ready' ? me.data : null))
     if (this.#w !== w) return
     this.busy = false
     const paying = /^\/pay\/(\d+)$/.exec(w.d.router.last())
@@ -240,7 +260,7 @@ export class MoneySheet {
 
   #close(r: PayResult | BridgeFail) {
     const done = this.#done
-    Object.assign(this, { ask: null, watch: null, result: null, busy: false })
+    Object.assign(this, { ask: null, watch: null, result: null, busy: false, topupFlow: null })
     this.#done = null
     this.#w = null
     this.#flows = null

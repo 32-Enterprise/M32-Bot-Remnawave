@@ -1,9 +1,12 @@
 <script lang="ts">
   // Лист денег поверх своего дизайна: что покупается, цена от сервера, баланс и кнопка оплаты; не хватает денег,
-  // выбор кассы на разницу; дальше ожидание платежа. Логика в money.svelte.ts.
+  // выбор кассы на разницу и галка автоплатежа, как на встроенном экране пополнения; дальше ожидание платежа.
+  // Логика в money.svelte.ts.
   import { useT } from '../../lib/context'
   import { date, money } from '../../lib/texts'
+  import type { MeResponse } from '../../lib/types.gen'
   import { missing } from '../model/buy.svelte'
+  import { autopayChoice } from '../model/topup.svelte'
   import type { MoneySheet } from './money.svelte'
   import Panel from './Panel.svelte'
 
@@ -22,6 +25,13 @@
   const watch = $derived(sheet.watch)
   const lost = $derived(sheet.result?.status === 'failed' && watch?.payment ? watch.payment.status : '')
   const sum = (kop: number) => money($t, kop, lang)
+  let m = $state<MeResponse | null>(null)
+  $effect(() => sheet.me.subscribe((v) => (m = v.status === 'ready' ? v.data : null)))
+  const flow = $derived(sheet.topupFlow)
+  // Выбор тарифа для автоплатежа: галка предлагается на шаге кассы, условия грузятся заранее.
+  const pending = $derived(step.kind === 'topup' ? autopayChoice(m) : null)
+  $effect(() => flow?.loadTerms(pending))
+  const gate = $derived(sheet.gate)
 
   function payText(): string {
     if (short > 0) return $t('app.buy_topup_diff', { amount: sum(short) })
@@ -52,11 +62,18 @@
       {#if sheet.gateways.length > 0}
         <div class="wd-gates" role="radiogroup" aria-label={$t('app.card_pay_method')}>
           {#each sheet.gateways as g (g.name)}
-            <button class="wd-gate" class:on={sheet.gateway === g.name} type="button" role="radio" aria-checked={sheet.gateway === g.name} onclick={() => (sheet.gateway = g.name)}>{g.title}</button>
+            <button class="wd-gate" class:on={gate === g.name} type="button" role="radio" aria-checked={gate === g.name} disabled={!!m && !!flow?.gatewayOff(m, g.name)} onclick={() => (sheet.gateway = g.name)}>{g.title}</button>
           {/each}
         </div>
       {:else}
         <p class="wd-note">{$t('app.topup_no_gateways')}</p>
+      {/if}
+      {#if pending && flow}
+        <label class="wd-agree">
+          <input type="checkbox" bind:checked={flow.agree} disabled={flow.termsAmount === 0} />
+          <span>{$t('app.autopay_label')}</span>
+        </label>
+        {#if flow.agree}<p class="wd-note">{flow.terms}</p>{/if}
       {/if}
     {:else if step.kind === 'manual'}
       <p class="wd-details">{step.details}</p>
@@ -82,7 +99,7 @@
       {#if step.kind === 'confirm'}
         <button class="btn" type="button" disabled={sheet.price === null || sheet.busy} onclick={() => sheet.pay()}>{payText()}</button>
       {:else if step.kind === 'topup'}
-        <button class="btn" type="button" disabled={!sheet.gateway || sheet.busy} onclick={() => sheet.topup()}>{$t('app.buy_topup_diff', { amount: sum(step.amount) })}</button>
+        <button class="btn" type="button" disabled={!gate || sheet.busy} onclick={() => sheet.topup()}>{$t('app.buy_topup_diff', { amount: sum(step.amount) })}</button>
       {:else if step.kind === 'manual'}
         <button class="btn" type="button" onclick={() => sheet.check()}>{$t('app.topup_check')}</button>
       {:else if lost}
@@ -142,6 +159,26 @@
   }
   .wd-gate.on {
     box-shadow: inset 0 0 0 2px var(--text);
+  }
+  .wd-gate:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .wd-agree {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    font-size: 15px;
+    line-height: 1.35;
+    cursor: pointer;
+  }
+  .wd-agree input {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    accent-color: var(--accent);
   }
   .wd-details {
     margin: 0;

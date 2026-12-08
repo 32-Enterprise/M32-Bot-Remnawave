@@ -20,7 +20,7 @@ const me: MeResponse = {
   ],
 }
 const tariffs = golden<TariffsResponse>('tariffs')
-const DICT = { 'app.money': '{amount} ₽', 'app.buy_pay': 'Оплатить с баланса', 'app.buy_topup_diff': 'Пополнить на {amount}', 'app.wd_cancel': 'Отмена' }
+const DICT = { 'app.money': '{amount} ₽', 'app.buy_pay': 'Оплатить с баланса', 'app.buy_topup_diff': 'Пополнить на {amount}', 'app.wd_cancel': 'Отмена', 'app.autopay_label': 'Списывать автоматически' }
 
 let cleanup: (() => void) | undefined
 afterEach(() => {
@@ -92,6 +92,41 @@ describe('лист денег Worker', () => {
     expect(topup).toHaveBeenCalledWith('yookassa', 29_900)
     expect(s.popup.location.href).toBe('https://pay.example.org/7')
     expect(s.pays).toEqual([{ action: 'buy', status: 'paid', payment_id: 7 }])
+  })
+
+  it('пополнение: та же галка автоплатежа, что на встроенном экране, и тот же счёт с согласием', async () => {
+    const choice = { tariff_id: 1, days: 30, trial: false }
+    const topup = vi.fn(async (..._a: unknown[]) => ({ payment_id: 7, url: 'https://pay.example.org/7', invoice_link: '', details: '' }))
+    const recurringTerms = vi.fn(async () => ({ text: 'Списание 349 ₽ раз в 30 дней', amount: 34_900 }))
+    const s = setup({ topup: topup as never, recurringTerms: recurringTerms as never, payment: vi.fn(() => new Promise(() => {})) as never }, { gateways: [...me.gateways, { name: 'tbank', title: 'Т-Банк' }], recurring: { ...me.recurring, enabled: true, gateways: ['tbank'], pending: choice } })
+    s.sheet.open({ action: 'topup', amount: 34_900 }).catch(() => {})
+    await settle()
+    expect(recurringTerms).toHaveBeenCalledWith(1, 30)
+    const box = s.root.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    expect(box).not.toBeNull()
+    expect(box.disabled).toBe(false)
+    expect(s.root.textContent).toContain('Списывать автоматически')
+    expect(s.root.textContent).not.toContain('Списание 349 ₽')
+    box.click()
+    flushSync()
+    // Касса без автоплатежа при галке недоступна, выбор уходит на ту, что умеет.
+    expect(s.root.textContent).toContain('Списание 349 ₽ раз в 30 дней')
+    expect(s.button('Карта').disabled).toBe(true)
+    expect(s.sheet.gate).toBe('tbank')
+    s.button('Пополнить на 349 ₽').click()
+    await settle()
+    expect(topup).toHaveBeenCalledWith('tbank', 34_900, { agree: true, amount: 34_900, tariff_id: 1, days: 30, trial: false })
+  })
+
+  it('пополнение без выбора тарифа для автоплатежа: галки нет, счёт без согласия', async () => {
+    const topup = vi.fn(async (..._a: unknown[]) => ({ payment_id: 7, url: 'https://pay.example.org/7', invoice_link: '', details: '' }))
+    const s = setup({ topup: topup as never, payment: vi.fn(() => new Promise(() => {})) as never }, { recurring: { ...me.recurring, enabled: true, gateways: ['yookassa'], pending: null } })
+    s.sheet.open({ action: 'topup', amount: 10_000 }).catch(() => {})
+    await settle()
+    expect(s.root.querySelector('input[type="checkbox"]')).toBeNull()
+    s.button('Пополнить на 100 ₽').click()
+    await settle()
+    expect(topup).toHaveBeenCalledWith('yookassa', 10_000)
   })
 
   it('закрыл до оплаты: E7005, списаний нет', async () => {
