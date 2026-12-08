@@ -1,0 +1,161 @@
+/* Вид «Кошелёк» на общих экранах без своей версии: вход, согласие с документами, вход и аккаунт, техработы.
+   Общие классы base.css (карточка, кнопки, поле) и шапка экрана в духе вида; вход шагами группой и кодом
+   крупно. Лежит в основной сборке: вход рисуется раньше, чем приходят свои экраны вида. */
+
+:where([data-style='wallet']) .card {
+  border: 0;
+  border-radius: 20px;
+  background: var(--w-card);
+  box-shadow: inset 0 0 0 1px var(--w-edge);
+}
+:where([data-style='wallet']) .btn {
+  min-height: 50px;
+  border-radius: 14px;
+  background: var(--w-primary);
+  color: var(--w-on-primary);
+  font: 600 17px/1 var(--font);
+  letter-spacing: -0.01em;
+}
+:where([data-style='wallet']) .btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+:where([data-style='wallet']) .btn.soft {
+  background: var(--w-tint);
+  color: var(--link);
+}
+:where([data-style='wallet']) .btn.line {
+  background: var(--w-fill);
+  color: var(--text);
+  box-shadow: none;
+}
+:where([data-style='wallet']) .btn.quiet,
+:where([data-style='wallet']) .btn.ghost {
+  min-height: 44px;
+  background: transparent;
+  color: var(--link);
+  font-weight: 500;
+}
+:where([data-style='wallet']) .btn.danger {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+  box-shadow: none;
+}
+:where([data-style='wallet']) .field {
+  min-height: 50px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--w-fill);
+  font: 500 17px/1 var(--font);
+}
+:where([data-style='wallet']) .field:focus-visible {
+  outline: 0;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* Шапка общего экрана как у своих экранов вида: крупное название, «Назад» в браузере кругом. */
+[data-style='wallet'] main.screen {
+  padding-top: calc(max(16px, var(--safe-top)) + 12px);
+}
+[data-style='wallet'] main.screen header.head {
+  padding: 0 4px 20px;
+}
+[data-style='wallet'] main.screen header.head h1 {
+  font: 700 32px/38px var(--font);
+  letter-spacing: -0.03em;
+}
+[data-style='wallet'] main.screen header.head .back {
+  margin-bottom: 14px;
+  border-radius: 18px;
+  background: var(--w-fill);
+}
+[data-style='wallet'] main.screen .card h2 {
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Вход: знак сервиса, название, шаги группой с номерами в кругах, код крупно в группе, ожидание точкой. */
+[data-style='wallet'] main.login {
+  gap: 16px;
+  padding-left: max(16px, var(--safe-left));
+  padding-right: max(16px, var(--safe-right));
+}
+[data-style='wallet'] main.login h1,
+[data-style='wallet'] main.legal h1 {
+  font: 700 28px/34px var(--font);
+  letter-spacing: -0.03em;
+}
+[data-style='wallet'] main.login ol.steps {
+  gap: 0;
+  padding: 4px 0;
+  border-radius: 20px;
+  background: var(--w-card);
+  box-shadow: inset 0 0 0 1px var(--w-edge);
+  color: var(--text);
+  font: 400 17px/22px var(--font);
+  list-style: none;
+  counter-reset: step;
+}
+[data-style='wallet'] main.login ol.steps li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+  padding: 8px 16px 8px 58px;
+  counter-increment: step;
+}
+[data-style='wallet'] main.login ol.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-top: -15px;
+  border-radius: 50%;
+  background: var(--w-fill);
+  font-size: 15px;
+  font-weight: 700;
+}
+[data-style='wallet'] main.login ol.steps li + li::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 58px;
+  right: 0;
+  border-top: 0.5px solid var(--line);
+}
+[data-style='wallet'] main.login .plate {
+  padding: 20px 16px 24px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--w-card);
+  box-shadow: inset 0 0 0 1px var(--w-edge);
+}
+[data-style='wallet'] main.login .plate .code {
+  color: var(--link);
+}
+[data-style='wallet'] main.login .wait .dot {
+  background: var(--link);
+}
+
+/* Согласие с документами: ссылки строками в группе. */
+[data-style='wallet'] main.legal .card {
+  gap: 0;
+  padding: 0;
+}
+[data-style='wallet'] main.legal .card a {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 16px;
+  color: var(--link);
+  font-weight: 500;
+}
+[data-style='wallet'] main.legal .card a + a {
+  box-shadow: inset 0 0.5px 0 var(--line);
+}

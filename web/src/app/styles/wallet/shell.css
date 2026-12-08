@@ -1,0 +1,52 @@
+/* Каркас кабинета в виде «Кошелёк»: плавающая панель вкладок над нижним отступом, выбранная вкладка в подложке,
+   цвет только у неё. Под панелью содержимое тает в фон. Общие экраны держат низ над ней через --tabbar-h. */
+:root[data-style='wallet'] .shell {
+  --tabbar-h: var(--w-tabs);
+}
+[data-style='wallet'] nav.tabbar {
+  left: max(16px, var(--safe-left));
+  right: max(16px, var(--safe-right));
+  bottom: max(12px, calc(var(--safe-bottom) - 10px));
+  width: auto;
+  max-width: calc(var(--app-width) - 32px);
+  height: 64px;
+  margin: 0 auto;
+  padding: 6px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  border-radius: 32px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: var(--w-float);
+  transform: none;
+}
+/* Полоса под панелью: размытие панели держит своё, поэтому полоса живёт на каркасе. */
+:root[data-style='wallet'] .shell::after {
+  content: '';
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 9;
+  height: calc(var(--safe-bottom) + 72px);
+  background: linear-gradient(color-mix(in srgb, var(--bg) 0%, transparent), var(--bg) 62%);
+  pointer-events: none;
+}
+[data-style='wallet'] nav.tabbar .tab {
+  height: auto;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  border-radius: 26px;
+  color: color-mix(in srgb, var(--text) 72%, transparent);
+  font: 600 11px/14px var(--font);
+  letter-spacing: 0;
+}
+[data-style='wallet'] nav.tabbar .tab::before {
+  content: none;
+}
+[data-style='wallet'] nav.tabbar .tab.on {
+  background: var(--w-fill);
+  color: var(--link);
+}

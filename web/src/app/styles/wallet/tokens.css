@@ -1,0 +1,81 @@
+/* Вид «Кошелёк»: производные цвета из 12 токенов палитры. Светлая сторона: сцена и главная кнопка на глубоком
+   тоне бренда, текст на них светлый. Тёмная: сцена ночным тоном того же цвета, кнопка сам бренд.
+   Где нет вывода цвета от токена, остаётся запас через смесь. Всё под [data-style='wallet']: вид стоит на корне страницы
+   или на рамке макета в админке. */
+[data-style='wallet'] {
+  --w-fill: color-mix(in srgb, var(--text) 6%, transparent);
+  --w-fill-2: color-mix(in srgb, var(--text) 10%, transparent);
+  --w-card: var(--surface);
+  --w-edge: transparent;
+  --w-tint: color-mix(in oklch, var(--accent) 9%, var(--surface));
+  --w-raised: var(--surface);
+
+  --w-hero: color-mix(in oklch, var(--accent) 88%, black);
+  --w-hero-lo: color-mix(in oklch, var(--accent) 70%, black);
+  --w-hero-hi: color-mix(in oklch, var(--accent) 80%, white);
+  --w-on-hero: var(--surface);
+  --w-primary: color-mix(in oklch, var(--accent) 90%, black);
+  --w-on-primary: var(--surface);
+  --w-on-sq: var(--surface);
+
+  --w-sq-brand: var(--accent);
+  --w-sq-green: var(--ok);
+  --w-sq-orange: var(--warn);
+  --w-sq-red: var(--danger);
+  --w-sq-pink: var(--danger);
+  --w-sq-cyan: var(--ok);
+  --w-sq-gray: var(--hint);
+
+  --w-float: 0 1px 1px rgb(0 0 0 / 0.04), 0 10px 32px -6px rgb(0 0 0 / 0.16);
+  --w-lift: 0 1px 2px rgb(0 0 0 / 0.05), 0 18px 40px -16px rgb(0 0 0 / 0.28);
+  --w-scrim: rgb(0 0 0 / 0.42);
+  --w-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Высота плавающей панели вкладок с отступом над ней: по ней экраны держат низ. */
+  --w-tabs: 88px;
+}
+@supports (color: oklch(from white l c h)) {
+  [data-style='wallet'] {
+    --w-hero: oklch(from var(--accent) clamp(0.38, calc(l - 0.06), 0.47) c h);
+    --w-hero-lo: oklch(from var(--accent) clamp(0.3, calc(l - 0.16), 0.38) c h);
+    --w-hero-hi: oklch(from var(--accent) clamp(0.5, calc(l + 0.04), 0.6) calc(c * 0.9) h);
+    --w-primary: oklch(from var(--accent) min(l, 0.54) c h);
+    /* Значки в квадратах: общий тон и насыщенность, оттенок от смыслового токена. Сочно и не зависит от того,
+       куда попал оттенок бренда. */
+    --w-sq-brand: oklch(from var(--accent) 0.6 clamp(0.04, c, 0.16) h);
+    --w-sq-green: oklch(from var(--ok) 0.64 0.15 h);
+    --w-sq-orange: oklch(from var(--warn) 0.7 0.16 h);
+    --w-sq-red: oklch(from var(--danger) 0.62 0.19 h);
+    --w-sq-pink: oklch(from var(--danger) 0.63 0.18 calc(h - 22));
+    --w-sq-cyan: oklch(from var(--ok) 0.66 0.11 calc(h + 55));
+    --w-sq-gray: oklch(from var(--hint) 0.62 0.015 h);
+  }
+}
+[data-style='wallet'][data-theme='dark'] {
+  --w-edge: color-mix(in srgb, var(--text) 7%, transparent);
+  --w-tint: color-mix(in oklch, var(--accent) 12%, var(--surface));
+  --w-raised: color-mix(in srgb, var(--text) 13%, var(--surface));
+  --w-hero: color-mix(in oklch, var(--accent) 34%, var(--bg));
+  --w-hero-lo: color-mix(in oklch, var(--accent) 16%, var(--bg));
+  --w-hero-hi: color-mix(in oklch, var(--accent) 52%, var(--bg));
+  --w-on-hero: var(--text);
+  --w-primary: var(--accent);
+  --w-on-primary: var(--accent-text);
+  --w-on-sq: var(--text);
+  --w-float: 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent), 0 12px 32px -6px rgb(0 0 0 / 0.6);
+  --w-lift: 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent), 0 18px 40px -12px rgb(0 0 0 / 0.7);
+}
+@supports (color: oklch(from white l c h)) {
+  [data-style='wallet'][data-theme='dark'] {
+    --w-hero: oklch(from var(--accent) 0.29 calc(c * 0.6) h);
+    --w-hero-lo: oklch(from var(--accent) 0.2 calc(c * 0.4) h);
+    --w-hero-hi: oklch(from var(--accent) 0.46 calc(c * 0.85) h);
+    --w-primary: var(--accent);
+    --w-sq-brand: oklch(from var(--accent) 0.58 clamp(0.03, c, 0.14) h);
+    --w-sq-green: oklch(from var(--ok) 0.6 0.14 h);
+    --w-sq-orange: oklch(from var(--warn) 0.66 0.15 h);
+    --w-sq-red: oklch(from var(--danger) 0.6 0.18 h);
+    --w-sq-pink: oklch(from var(--danger) 0.6 0.17 calc(h - 22));
+    --w-sq-cyan: oklch(from var(--ok) 0.62 0.1 calc(h + 55));
+    --w-sq-gray: oklch(from var(--hint) 0.5 0.015 h);
+  }
+}

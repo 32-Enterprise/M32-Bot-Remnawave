@@ -1,14 +1,12 @@
 // Реестр видов: у вида своя главная, свои вкладки и свой выбор тарифа. Любой другой экран вид может заменить
 // своим в screens (ключ: образец маршрута из Routes.svelte), остальные экраны общие.
 import type { Component } from 'svelte'
-import Buy from '../Buy.svelte'
-import Home from '../Home.svelte'
 import type { Tab } from '../ui/tabs'
 import { HOME as auraHome, SCREEN as auraScreen, SCREENS as auraScreens, TABS as auraTabs } from './aura'
 import { CARD } from './card'
 import { TABS as cardTabs } from './card/tabs'
 import { styleName, type StyleName } from './names'
-import { TABS as walletTabs } from './wallet/tabs'
+import { HOME as walletHome, SCREEN as walletScreen, SCREENS as walletScreens, TABS as walletTabs } from './wallet'
 
 export { applyStyle, DEFAULT_STYLE, pageStyle, STYLE_NAMES, styleName, type StyleName } from './names'
 
@@ -27,12 +25,9 @@ export interface Style {
   screens?: Partial<Record<string, Screen>>
 }
 
-const home = Home as unknown as Screen
-const buy = Buy as unknown as Screen
-
 const STYLES: Record<StyleName, Style> = {
   card: { name: 'card', tabs: cardTabs, ...CARD },
-  wallet: { name: 'wallet', home, tabs: walletTabs, buy },
+  wallet: { name: 'wallet', home: walletHome, tabs: walletTabs, buy: walletScreen, screens: walletScreens },
   aura: { name: 'aura', home: auraHome, tabs: auraTabs, buy: auraScreen, screens: auraScreens },
 }
 

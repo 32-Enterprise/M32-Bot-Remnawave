@@ -27,7 +27,7 @@ var coreDefs = []Def{
 }
 
 // defs это все тексты: по файлу на часть, чтобы ни один файл не разрастался.
-var defs = slices.Concat(coreDefs, errDefs, botDefs, subDefs, notifyDefs, admDefs, appDefs, shellDefs, cardDefs, retentionDefs, growthDefs, recurringDefs, mailDefs, designDefs, auraDefs)
+var defs = slices.Concat(coreDefs, errDefs, botDefs, subDefs, notifyDefs, admDefs, appDefs, shellDefs, cardDefs, walletDefs, retentionDefs, growthDefs, recurringDefs, mailDefs, designDefs, auraDefs)
 
 // Defs возвращает копию списка текстов.
 func Defs() []Def {

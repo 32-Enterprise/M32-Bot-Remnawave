@@ -1,0 +1,305 @@
+/* Части вида «Кошелёк»: группы строк, квадраты значков, плитки, кнопки, сегмент и выбор. Сетка 4/8, поля 16.
+   Радиусы: листы 28, группы и плитки 20, кнопки 14, значки 8 и 12, пилюли круглые. Глубина из разницы тонов,
+   тени только у плавающего. Цели касания от 44: мелкие кнопки добирают поле невидимым ::after. */
+
+.w-screen {
+  min-height: 100dvh;
+  max-width: var(--app-width);
+  margin: 0 auto;
+  font: 400 17px/22px var(--font);
+  letter-spacing: -0.005em;
+}
+/* Сброс кнопок и ссылок без веса: любой класс вида сильнее. */
+:where(.w-screen) :where(button, a) {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+:where(.w-screen) :where(button:disabled) {
+  cursor: default;
+}
+.w-screen :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.w-page {
+  padding: calc(max(16px, var(--safe-top)) + 12px) max(16px, var(--safe-right)) calc(var(--w-tabs) + var(--safe-bottom) + 24px)
+    max(16px, var(--safe-left));
+}
+.w-i {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.w-i.s16 {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.2;
+}
+.w-i.s18 {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2;
+}
+.w-i.s20 {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+.w-num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.w-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Нажатие: предмет чуть утапливается, строка темнеет. */
+.w-tap {
+  transition: transform 160ms cubic-bezier(0.3, 0.7, 0.4, 1), background-color 160ms;
+}
+.w-tap:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.w-row.w-tap:active:not(:disabled) {
+  transform: none;
+  background-color: var(--w-fill);
+}
+
+/* Заголовок экрана без сцены. */
+.w-head {
+  margin: 0 4px 20px;
+}
+.w-head h1 {
+  font-size: 32px;
+  line-height: 38px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.w-head p {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--hint);
+  text-wrap: pretty;
+}
+.w-q,
+.w-sec h2 {
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.w-q {
+  margin: 28px 4px 10px;
+}
+.w-sec {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 28px 4px 10px;
+}
+.w-sec button {
+  position: relative;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--link);
+}
+.w-sec button::after {
+  content: '';
+  position: absolute;
+  inset: -12px -10px;
+}
+.w-foot {
+  margin: 8px 16px 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--hint);
+  text-wrap: pretty;
+}
+.w-gap {
+  margin-top: 16px;
+}
+
+/* Группа строк: обводка тёмной темы поверх содержимого, подсвеченная строка её не перекрывает. */
+.w-group {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--w-card);
+}
+.w-group::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--w-edge);
+  pointer-events: none;
+}
+.w-row {
+  --inset: 58px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 16px;
+  text-align: left;
+}
+.w-row.big {
+  --inset: 68px;
+  min-height: 68px;
+}
+.w-row.plain {
+  --inset: 16px;
+}
+/* Разделитель от текста, а не от края группы. */
+.w-row + .w-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--inset);
+  right: 0;
+  border-top: 0.5px solid var(--line);
+}
+.w-row.sel {
+  background: var(--w-tint);
+}
+.w-row.sel + .w-row::before,
+.w-row.sel::before {
+  border-color: transparent;
+}
+.w-row.off {
+  opacity: 0.5;
+}
+.w-row.link {
+  color: var(--link);
+  font-weight: 500;
+}
+.w-row.link .w-i {
+  margin: 0 4px 0 3px;
+}
+.w-row.danger {
+  justify-content: center;
+  color: var(--danger);
+  font-weight: 500;
+}
+.w-sq {
+  --c: var(--w-sq-brand);
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--c);
+  color: var(--w-on-sq);
+}
+.w-sq .w-i {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.1;
+}
+.w-sq.lg {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+.w-sq.lg .w-i {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2;
+}
+.w-sq.add {
+  background: var(--w-tint);
+  color: var(--link);
+}
+/* Значок операции: нейтральный круг, чтобы список отличался от квадратов разделов. */
+.w-op {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--w-fill);
+  color: var(--text);
+}
+.w-op .w-i {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+.w-t {
+  flex: 1;
+  min-width: 0;
+}
+.w-t b,
+.w-v b {
+  display: block;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.w-t b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.w-t small,
+.w-v small {
+  display: block;
+  margin-top: 1px;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--hint);
+}
+.w-t small.wrap {
+  text-wrap: pretty;
+}
+.w-v {
+  flex: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.w-v.quiet b {
+  font-weight: 400;
+  color: var(--hint);
+}
+.w-plus {
+  color: var(--ok);
+}
+.w-chev {
+  width: 16px;
+  height: 16px;
+  margin-right: -4px;
+  flex: none;
+  fill: none;
+  stroke: var(--hint);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.55;
+}
