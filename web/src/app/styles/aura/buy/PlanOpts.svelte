@@ -88,7 +88,7 @@
   }
   .on .plan {
     background: var(--au-tint-2);
-    color: var(--link);
+    color: var(--link-on-tone);
   }
   .tag {
     display: inline-block;
@@ -97,7 +97,7 @@
     padding: 2px 7px;
     border-radius: 6px;
     background: var(--au-tint);
-    color: var(--link);
+    color: var(--link-on-tone);
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.01em;

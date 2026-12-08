@@ -168,7 +168,7 @@
     padding: 0 6px;
     border-radius: var(--r-xs);
     background: var(--fill-2);
-    color: var(--ink-3);
+    color: var(--ink-3-fill);
     font-size: 12px;
   }
   .flag {

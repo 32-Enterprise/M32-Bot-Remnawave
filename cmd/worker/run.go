@@ -171,7 +171,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 	mux.Handle("/api/app/", appAPI(c, cfg, tx, t, env, botToken, log))
 	static := web.Handler(func() web.Theme { return pageTheme(c.Palette(), cfg) })
 	unsub := api.Unsub(api.UnsubDeps{Core: c, Text: func(key, lang string) string { return tx.Render(key, lang, nil) }})
-	manifest := api.Manifest(api.ManifestDeps{Name: func() string { return cfg.String("app.name") }, Icon: c.AppIcon})
+	manifest := api.Manifest(api.ManifestDeps{Name: func() string { return cfg.String("app.name") }, Icon: c.AppIcon, Palette: c.Palette})
 	mux.Handle("GET /app/manifest.webmanifest", manifest)
 	mux.Handle("GET /app/icon.png", manifest)
 	mux.Handle("GET /favicon.ico", manifest)

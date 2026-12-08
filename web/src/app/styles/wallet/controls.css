@@ -62,7 +62,7 @@
 }
 .w-btn.soft {
   background: var(--w-tint);
-  color: var(--link);
+  color: var(--link-on-tone);
 }
 .w-btn.danger {
   background: var(--w-card);
@@ -215,7 +215,7 @@
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 .w-opt.on .top {
-  color: var(--link);
+  color: var(--link-on-tone);
   font-weight: 500;
 }
 .w-save {
@@ -224,7 +224,7 @@
   font-size: 13px;
   line-height: 20px;
   font-weight: 600;
-  color: var(--ok);
+  color: var(--ok-on-tone);
   background: color-mix(in srgb, var(--ok) 13%, transparent);
 }
 .w-field {

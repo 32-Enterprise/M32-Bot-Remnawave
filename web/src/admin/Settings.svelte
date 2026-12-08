@@ -207,7 +207,7 @@
     border: 1px solid var(--rule);
     border-radius: var(--r-s);
     background: var(--fill-1);
-    color: var(--ink-3);
+    color: var(--ink-3-fill);
   }
   .search:focus-within {
     border-color: color-mix(in oklab, var(--link) 60%, var(--rule));

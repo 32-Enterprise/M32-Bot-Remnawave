@@ -70,6 +70,9 @@
   --ink: var(--text);
   --ink-2: color-mix(in oklab, var(--text) 74%, var(--hint));
   --ink-3: var(--hint);
+  /* Подсказка на заливке (поле поиска, клавиша, метка, полоса сохранения, сегменты). Ядро держит контраст --hint
+     к фону и листу, а заливка поверх подложки опускала его до 4 к 1. Чуть ближе к тексту: выше 4.5 на любой палитре. */
+  --ink-3-fill: color-mix(in oklab, var(--hint) 70%, var(--text));
   --fill-1: color-mix(in srgb, var(--text) 4%, transparent);
   --fill-2: color-mix(in srgb, var(--text) 7%, transparent);
   --fill-3: color-mix(in srgb, var(--text) 11%, transparent);
@@ -80,7 +83,8 @@
   --tint: color-mix(in srgb, var(--link) 8%, transparent);
   --ring: 0 0 0 3px color-mix(in srgb, var(--link) 28%, transparent);
   --soft-ok: color-mix(in srgb, var(--ok) 13%, transparent);
-  --soft-warn: color-mix(in srgb, var(--warn) 14%, transparent);
+  /* 10%, а не 14%: на таком тоне и цвет «внимания», и подсказка держат 4.5 на листе у всех наборов. */
+  --soft-warn: color-mix(in srgb, var(--warn) 10%, transparent);
   --soft-danger: color-mix(in srgb, var(--danger) 13%, transparent);
   --sheet-shadow: none;
   --pop-shadow:

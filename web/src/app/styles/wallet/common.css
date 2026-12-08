@@ -21,7 +21,7 @@
 }
 :where([data-style='wallet']) .btn.soft {
   background: var(--w-tint);
-  color: var(--link);
+  color: var(--link-on-tone);
 }
 :where([data-style='wallet']) .btn.line {
   background: var(--w-fill);

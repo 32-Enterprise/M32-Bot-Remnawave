@@ -94,6 +94,10 @@ describe('экран «Сводка»', () => {
     expect([...root.querySelectorAll('.kpi .l')].map((l) => l.textContent)).toEqual(['Активные подписки', 'Новые абоненты', 'Пробные в оплату', 'Средний чек'])
     expect(text(root.querySelectorAll('.kpi')[1])).toBe('Новые абоненты 3 +200% было 1')
     expect(text(root.querySelector('.barr'))).toBe('Перевод по реквизитам 250,50 ₽ 100%')
+    // Полоса доли только под названием: край полосы не режет сумму и долю, у самой большой кассы она во всё название.
+    const fill = root.querySelector<HTMLElement>('.barr .t > .fill')
+    expect(fill?.style.width).toBe('100%')
+    expect(root.querySelector('.barr .amt .fill, .barr .sh .fill, .barr > .fill')).toBeNull()
   })
 
   it('последние платежи: только оплаченные, шесть строк, ссылка на все платежи', async () => {

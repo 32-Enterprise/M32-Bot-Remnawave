@@ -73,6 +73,41 @@ describe('цвета кабинета и Mini App только из палитр
     }
   })
 
+  // На тоне (выбранная вкладка, мягкая кнопка, плашка скидки, сегменты) link, ok и hint падали до 3.7 к 1:
+  // на синем #3b82f6 в тёмной, на amber и forest у скидок и сегментов. Текст там берёт смесь с текстом из base.css.
+  // Значкам хватает 3 к 1, у них цвет как есть.
+  it('текст цвета бренда, «нормы» и подсказки на тоне берёт --*-on-tone', () => {
+    const icons: Record<string, string[]> = {
+      './styles/aura/kit.css': ['.au-ico.acc', '.au-ico.ok'],
+      './styles/aura/screens/Devices.svelte': ['.del'],
+      './styles/aura/screens/Ref.svelte': ['.copy'],
+      './styles/card/Claim.svelte': ['.ok'],
+      './styles/card/Promo.svelte': ['.ok'],
+      './styles/card/HomeActs.svelte': ['.disc'],
+      './styles/card/Pay.svelte': ['.disc', '.paid .disc'],
+      './styles/card/Row.svelte': ['.ico.accent', '.ico.ok'],
+      './styles/card/style.css': ["[data-style='card'] button.tab.on"],
+      './styles/wallet/Drawer.svelte': ['.close'],
+      './styles/wallet/Pay.svelte': ['.disc'],
+      './styles/wallet/controls.css': ['.w-round.soft', '.w-round.quiet'],
+      './styles/wallet/parts.css': ['.w-sq.add'],
+    }
+    for (const { name, src } of sources) {
+      for (const r of rules(styleOf(src).replace(/\/\*[\s\S]*?\*\//g, ''))) {
+        const bg = r.body.match(/background(?:-color)?:\s*([^;]+)/)?.[1]?.trim()
+        const tone = bg !== undefined && !/^(var\(--(surface|bg)\)|none|transparent)$/.test(bg)
+        if (!tone || !/(^|[\s;])color:\s*var\(--(link|ok|hint)\)/.test(r.body)) continue
+        expect(icons[name]?.includes(r.sel), `${name} ${r.sel}`).toBe(true)
+      }
+    }
+    for (const t of ['link', 'ok', 'hint']) expect(base).toMatch(new RegExp(`--${t}-on-tone:\\s*color-mix\\(in oklab, var\\(--${t}\\) 75%, var\\(--text\\)\\)`))
+    // Тон у родителя: сегменты лежат на своей подложке, подпись выбранного срока на его заливке.
+    const body = (file: string, sel: string) => rules(styleOf(files[file] ?? '')).find((r) => r.sel === sel)?.body
+    expect(body('./styles/card/Seg.svelte', 'button'), 'card Seg').toMatch(/color:\s*var\(--hint-on-tone\)/)
+    expect(body('./styles/aura/buy/Whom.svelte', 'button'), 'aura Whom').toMatch(/color:\s*var\(--hint-on-tone\)/)
+    expect(body('./styles/wallet/controls.css', '.w-opt.on .top'), 'wallet .w-opt').toMatch(/color:\s*var\(--link-on-tone\)/)
+  })
+
   it('на кнопке акцентом текст accent-text', () => {
     const btn = rules(base).find((r) => r.sel === '.btn')
     expect(btn?.body).toMatch(/background:\s*var\(--accent\)/)

@@ -87,7 +87,7 @@
   content: none;
 }
 :root[data-style='aura'] .tabbar .tab.on {
-  color: var(--link);
+  color: var(--link-on-tone);
   background: var(--au-tint);
 }
 :root[data-theme='dark'][data-style='aura'] .tabbar .tab.on {
@@ -133,7 +133,7 @@
 }
 :root[data-style='aura'] .btn.soft {
   background: var(--au-tint);
-  color: var(--link);
+  color: var(--link-on-tone);
   box-shadow: none;
 }
 :root[data-style='aura'] .btn.line {

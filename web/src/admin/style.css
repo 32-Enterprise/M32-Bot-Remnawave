@@ -83,7 +83,7 @@ svg.i {
   border: 1px solid var(--rule);
   border-radius: var(--r-xs);
   background: var(--fill-1);
-  color: var(--ink-3);
+  color: var(--ink-3-fill);
   font: 500 12px/1 var(--code);
   white-space: nowrap;
 }
@@ -217,12 +217,17 @@ main.center {
   white-space: nowrap;
 }
 
+/* Метка «ждут» лежит на подложке меню, а не на листе: цвет «внимания» ближе к тексту, иначе ниже 4.5. */
 .nav .meta.warn {
   padding: 1px 6px;
   border-radius: var(--r-xs);
   background: var(--soft-warn);
-  color: var(--warn);
+  color: color-mix(in oklab, var(--warn) 75%, var(--text));
   font-weight: 550;
+}
+
+.nav a.on .meta:not(.warn) {
+  color: var(--ink-3-fill);
 }
 
 .nav a.on {

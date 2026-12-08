@@ -111,7 +111,7 @@
     place-items: center;
     border-radius: 50%;
     background: var(--au-tint-2);
-    color: var(--link);
+    color: var(--link-on-tone);
     font-size: 22px;
     font-weight: 600;
   }

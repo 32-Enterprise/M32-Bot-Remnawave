@@ -43,7 +43,7 @@
   {#each preview.rows as row, i (i)}
     <div class="kb">
       {#each row as btn, j (j)}
-        <span class="btn {btn.style}" title={btn.url || btn.action}>
+        <span class="key {btn.style}" title={btn.url || btn.action}>
           {#if btn.icon}<span class="premium" title="Premium-эмодзи {btn.icon}">★</span>{/if}{btn.text}{#if btn.url}&nbsp;↗{/if}
         </span>
       {/each}
@@ -146,7 +146,9 @@
     gap: 4px;
     margin-top: 4px;
   }
-  .btn {
+  /* Кнопка клавиатуры своим классом, не .btn: общий .btn админки давал ей рамку и тень, а в тёмной теме тёмный
+     текст accent-text на синем Telegram. Превью рисует Telegram, палитра бренда его не красит. */
+  .key {
     flex: 1;
     text-align: center;
     padding: 7px 4px;
@@ -155,13 +157,13 @@
     color: #fff;
     font-size: 13px;
   }
-  .btn.primary {
+  .key.primary {
     background: #2f7bd9;
   }
-  .btn.success {
+  .key.success {
     background: #2e9d4f;
   }
-  .btn.danger {
+  .key.danger {
     background: #d64541;
   }
   .premium {

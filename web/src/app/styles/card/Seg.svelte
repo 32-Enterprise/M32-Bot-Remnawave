@@ -36,7 +36,7 @@
     border: 0;
     border-radius: 9px;
     background: transparent;
-    color: var(--hint);
+    color: var(--hint-on-tone);
     font: 500 15px/1 var(--font);
     cursor: pointer;
     touch-action: manipulation;

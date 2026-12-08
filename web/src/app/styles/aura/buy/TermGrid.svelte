@@ -84,7 +84,7 @@
     padding: 2px 8px;
     border-radius: 8px;
     background: var(--au-ok-tint);
-    color: var(--ok);
+    color: var(--ok-on-tone);
     font-size: 12px;
     font-weight: 600;
   }

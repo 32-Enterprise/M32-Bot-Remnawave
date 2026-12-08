@@ -153,7 +153,7 @@
     padding: 0 6px;
     border-radius: var(--r-xs);
     background: var(--fill-2);
-    color: var(--ink-3);
+    color: var(--ink-3-fill);
     font-size: 12px;
   }
   .opt small {
@@ -170,7 +170,7 @@
     padding: 10px 12px;
     border-radius: var(--r-m);
     background: var(--fill-1);
-    color: var(--ink-3);
+    color: var(--ink-3-fill);
     font-size: 12px;
   }
   .grow {
@@ -187,8 +187,8 @@
   .kbd {
     height: 17px;
     margin-right: -4px;
-    border-color: color-mix(in srgb, var(--accent-text) 30%, transparent);
-    background: color-mix(in srgb, var(--accent-text) 12%, transparent);
+    border-color: color-mix(in srgb, var(--accent-text) 40%, transparent);
+    background: none;
     color: inherit;
   }
   .msg {

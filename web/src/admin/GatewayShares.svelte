@@ -2,6 +2,7 @@
   import type { GatewayShare } from './overviewView'
 
   // Выручка по кассам за период: полоса длиной по доле от самой большой кассы, сумма и доля в процентах.
+  // Полоса лежит только под названием: под суммой и долей её нет, и край полосы не режет цифры.
   let { items, period }: { items: GatewayShare[]; period: string } = $props()
 
   const most = $derived(Math.max(1, ...items.map((g) => g.share)))
@@ -14,8 +15,7 @@
   {:else}
     {#each items as g (g.name)}
       <div class="barr">
-        <i class="fill" style:width={`${(g.share / most) * 96}%`}></i>
-        <span class="t">{g.title}</span>
+        <span class="t"><i class="fill" style:width={`${(g.share / most) * 100}%`}></i><span class="tt">{g.title}</span></span>
         <span class="amt">{g.amount} <span class="cur">₽</span></span>
         <span class="sh">{g.share}%</span>
       </div>
@@ -25,14 +25,22 @@
 
 <style>
   .barr {
-    position: relative;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     height: 32px;
     margin-bottom: 4px;
-    padding: 0 10px;
+    padding-right: 10px;
     font-size: 13px;
+  }
+  .t {
+    position: relative;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    align-self: stretch;
+    min-width: 0;
+    padding: 0 10px;
   }
   .fill {
     position: absolute;
@@ -40,10 +48,8 @@
     border-radius: var(--r-s);
     background: color-mix(in srgb, var(--link) 10%, transparent);
   }
-  .barr > span {
+  .tt {
     position: relative;
-  }
-  .t {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

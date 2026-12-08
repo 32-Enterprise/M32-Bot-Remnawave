@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
@@ -16,14 +17,16 @@ import (
 )
 
 type manifestEnv struct {
-	name string
-	icon []byte
-	at   time.Time
-	h    http.Handler
+	name    string
+	icon    []byte
+	at      time.Time
+	palette core.Palette
+	h       http.Handler
 }
 
 func newManifestEnv() *manifestEnv {
-	m := &manifestEnv{name: "Мой VPN"}
+	forest, _ := core.PaletteSet("forest")
+	m := &manifestEnv{name: "Мой VPN", palette: forest}
 	m.h = Manifest(ManifestDeps{
 		Name: func() string { return m.name },
 		Icon: func(context.Context) ([]byte, time.Time, error) {
@@ -32,6 +35,7 @@ func newManifestEnv() *manifestEnv {
 			}
 			return m.icon, m.at, nil
 		},
+		Palette: func() core.Palette { return m.palette },
 	})
 	return m
 }
@@ -99,7 +103,7 @@ func TestManifestIcon(t *testing.T) {
 
 	// Своя иконка отдаётся как есть, её размер попадает в манифест.
 	var buf bytes.Buffer
-	if err := png.Encode(&buf, defaultIcon(256)); err != nil {
+	if err := png.Encode(&buf, defaultIcon(256, manifestAccent, manifestBg)); err != nil {
 		t.Fatal(err)
 	}
 	m.icon, m.at = buf.Bytes(), time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
@@ -123,6 +127,44 @@ func TestManifestIcon(t *testing.T) {
 	m.h.ServeHTTP(again, req)
 	if rec.Header().Get("ETag") == "" || again.Code != 304 {
 		t.Fatalf("ETag: %q, повтор %d", rec.Header().Get("ETag"), again.Code)
+	}
+}
+
+// Иконка по умолчанию в цветах палитры бренда: квадрат акцента и кольцо фона светлой стороны. Смена палитры
+// меняет и картинку, и ETag, чтобы браузер не держал старую. Без палитры цвета набора forest.
+func TestManifestIconFollowsPalette(t *testing.T) {
+	pixels := func(h http.Handler) (corner, ring, etag string) {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", "/app/icon.png", nil))
+		img, err := png.Decode(bytes.NewReader(rec.Body.Bytes()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		hex := func(x, y int) string {
+			r, g, b, _ := img.At(x, y).RGBA()
+			return fmt.Sprintf("#%02x%02x%02x", r>>8, g>>8, b>>8)
+		}
+		// Кольцо лежит между 0,34 и 0,62 половины стороны от центра: точка на 0,48.
+		return hex(2, 2), hex(256+123, 256), rec.Header().Get("ETag")
+	}
+	bare := Manifest(ManifestDeps{Name: func() string { return "" },
+		Icon: func(context.Context) ([]byte, time.Time, error) { return nil, time.Time{}, core.ErrNotFound }})
+	corner, ring, forest := pixels(bare)
+	if corner != manifestAccent || ring != manifestBg {
+		t.Fatalf("без палитры: угол %s, кольцо %s", corner, ring)
+	}
+	amber, _ := core.PaletteSet("amber")
+	custom, _ := core.CustomPalette("#3b82f6")
+	m := newManifestEnv()
+	for _, p := range []core.Palette{amber, custom} {
+		m.palette = p
+		corner, ring, etag := pixels(m.h)
+		if corner != p.Light.Accent || ring != p.Light.Bg {
+			t.Errorf("%s: угол %s (ждали %s), кольцо %s (ждали %s)", p.Name, corner, p.Light.Accent, ring, p.Light.Bg)
+		}
+		if etag == forest || etag == "" {
+			t.Errorf("%s: ETag %q не сменился", p.Name, etag)
+		}
 	}
 }
 

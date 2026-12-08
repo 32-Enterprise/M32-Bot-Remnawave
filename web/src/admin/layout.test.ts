@@ -87,12 +87,30 @@ describe('цвета только из палитры', () => {
     }
   })
 
-  it('подсказка не лежит на surface-2: ядро держит её контраст только к фону и поверхности', () => {
+  // На заливке (--fill-*, мягкие тона, --tint) подсказка падала до 4 к 1: там --ink-3-fill, она ближе к тексту.
+  it('подсказка не лежит на surface-2 и заливках: ядро держит её контраст только к фону и поверхности', () => {
     for (const { name, src } of [{ name: 'css', src: css }, ...screens]) {
       for (const r of rules(styleOf(src) || src)) {
-        const both = /background:\s*var\(--surface-2\)/.test(r.body) && /(^|[\s;])color:\s*var\(--(hint|ink-3)\)/.test(r.body)
-        expect(both, `${name} ${r.sel}`).toBe(false)
+        const under = /background:\s*var\(--(surface-2|fill-[123]|soft-\w+|tint)\)/.test(r.body)
+        expect(under && /(^|[\s;])color:\s*var\(--(hint|ink-3)\)/.test(r.body), `${name} ${r.sel}`).toBe(false)
       }
+    }
+    expect(tokens).toMatch(/--ink-3-fill:\s*color-mix\(in oklab, var\(--hint\) 70%, var\(--text\)\)/)
+    expect(css).toMatch(/\.seg button\s*{[^}]*color:\s*var\(--ink-3-fill\)/)
+    expect(css).toMatch(/\.nav a\.on \.meta:not\(\.warn\)\s*{\s*color:\s*var\(--ink-3-fill\)/)
+  })
+
+  it('мягкий тон «внимания» не гуще 10%: цвет «внимания» и подсказка на нём держат 4.5', () => {
+    const pct = Number(tokens.match(/--soft-warn:\s*color-mix\(in srgb, var\(--warn\) (\d+)%/)?.[1])
+    expect(pct).toBeLessThanOrEqual(10)
+  })
+
+  // Надпись на главной кнопке читается, потому что ядро держит accent-text к accent; своя заливка клавиши поверх
+  // акцента светлила фон, и на синем #3b82f6 контраст падал до 3.7.
+  it('клавиша на главной кнопке без своей заливки', () => {
+    for (const name of ['./SettingEdit.svelte', './StylePick.svelte']) {
+      const kbd = rules(styleOf(files[name] ?? '')).find((r) => r.sel === '.kbd')
+      expect(kbd?.body, name).toMatch(/background:\s*none/)
     }
   })
 })
@@ -171,6 +189,11 @@ describe('таблицы', () => {
     expect(css).toMatch(/table\.tbl th,\s*table\.tbl td\s*{[^}]*overflow-wrap:\s*break-word/)
     expect(css).toMatch(/table\.tbl th,\s*table\.tbl td\.nowrap\s*{\s*white-space:\s*nowrap/)
     expect(css).toMatch(/table\.tbl td\.wrap\s*{[^}]*overflow-wrap:\s*anywhere/)
+  })
+
+  // Справа от таблицы превью Telegram: таблица с полем файла по содержимому шла под него и прятала «Убрать».
+  it('таблица фото экранов не шире своей колонки: раскладка fixed, ширины по шапке', () => {
+    expect(styleOf(files['./DesignScreens.svelte'] ?? '')).toMatch(/\.tbl\s*{\s*table-layout:\s*fixed/)
   })
 
   it('метка состояния: у нормы цветная только точка, у проблемы и текст', () => {

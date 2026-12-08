@@ -82,7 +82,7 @@
     padding: 3px 7px;
     border-radius: 8px;
     background: color-mix(in srgb, var(--ok) 14%, transparent);
-    color: var(--ok);
+    color: var(--ok-on-tone);
     font: 600 12px/14px var(--font);
   }
   .on {

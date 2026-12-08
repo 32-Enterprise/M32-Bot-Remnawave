@@ -104,7 +104,7 @@
     padding: 10px 16px;
     border-top: 1px solid var(--rule-2);
     background: var(--fill-1);
-    color: var(--ink-3);
+    color: var(--ink-3-fill);
     font-size: 12px;
   }
   .grow {
@@ -121,8 +121,8 @@
   .kbd {
     height: 17px;
     margin-right: -4px;
-    border-color: color-mix(in srgb, var(--accent-text) 30%, transparent);
-    background: color-mix(in srgb, var(--accent-text) 12%, transparent);
+    border-color: color-mix(in srgb, var(--accent-text) 40%, transparent);
+    background: none;
     color: inherit;
   }
   @media (max-width: 640px) {
