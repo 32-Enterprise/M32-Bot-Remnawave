@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Подключение вида «Карта»: устройство кнопками-чипами, карта подписки уходит в приложение, три шага, другое
-  // приложение шторкой, ссылка и QR, если приложение не открылось, и нижняя кнопка «Добавить подписку».
-  // Какое приложение предложить, решает model/connect.ts.
+  // Подключение вида «Карта»: устройство словами в строку, карта подписки уходит в приложение, три шага номерами
+  // на полях, другое приложение шторкой, своя ссылка владельца (connect.other), ссылка и QR двумя колонками, если
+  // приложение не открылось, и нижняя кнопка «Добавить подписку». Какое приложение предложить, решает model/connect.ts.
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
   import Qr from '../../../lib/Qr.svelte'
@@ -15,10 +15,10 @@
   import Block from './Block.svelte'
   import ConnectArt from './ConnectArt.svelte'
   import Icon from './Icon.svelte'
-  import type { CardIcon } from './icons'
   import List from './List.svelte'
   import Page from './Page.svelte'
   import Row from './Row.svelte'
+  import Seg from './Seg.svelte'
   import Sheet from './Sheet.svelte'
 
   const t = useT()
@@ -29,7 +29,6 @@
   const loader = connectLoader(app, true, { auto: false })
   let asked = false
   const clip = new Copier(win, tg, 'light')
-  const ICON: Record<Platform, CardIcon> = { ios: 'phone', android: 'android', desktop: 'monitor' }
 
   // Сначала открыто устройство, с которого смотрят, как в других видах: кнопка «Добавить подписку» открывает
   // приложение здесь же. Телефон с компьютера подключают QR-кодом или выбором устройства.
@@ -52,8 +51,7 @@
   }
 </script>
 
-<Page title={$t('app.card_connect_title')} back flow scene="calm">
-  {#snippet lead()}{$t('app.card_connect_lead')}{/snippet}
+<Page title={$t('app.card_connect_title')} back flow>
   {#if m && !m.sub}
     <p class="note rise d2">{$t('app.connect_nosub')}</p>
   {:else}
@@ -62,54 +60,43 @@
         {#if !data.sub_url}
           <p class="note rise d2" role="status">{$t('app.connect_pending')}</p>
         {:else}
-          <div class="chips rise d2" role="radiogroup" aria-label={$t('app.connect_step_1')}>
-            {#each PLATFORMS as p (p)}
-              <button class="chip" class:on={platform === p} type="button" role="radio" aria-checked={platform === p} onclick={() => (platform = p)}>
-                <Icon name={ICON[p]} size={18} />{$t('app.platform_' + p)}
-              </button>
-            {/each}
-          </div>
+          <Seg kind="radio" class="rise d1" items={PLATFORMS.map((p) => ({ key: p, text: $t('app.platform_' + p) }))} value={platform} label={$t('app.connect_step_1')} onpick={(k) => (platform = k as Platform)} />
           {#if a && m}<ConnectArt brand={m.app_name} app={a.name} />{/if}
           {#if a}
-            <Block class="d4">
-              <List>
-                <Row step={1} title={$t('app.card_install', { app: a.name })} sub={a.stores[platform] ? $t('app.card_install_hint') : $t('app.connect_no_store')}>
-                  {#snippet right()}
-                    {#if a.stores[platform]}
-                      <button class="btn soft sm" type="button" onclick={() => openExternal(tg, win, a.stores[platform] ?? '')}><Icon name="download" size={20} />{$t('app.connect_store')}</button>
-                    {:else}
-                      <span></span>
-                    {/if}
-                  {/snippet}
-                </Row>
-                <Row step={2} title={$t('app.card_step_add')} sub={$t('app.card_add_hint', { app: a.name })} />
-                <Row step={3} title={$t('app.card_turn_on', { app: a.name })} sub={$t('app.card_turn_on_hint', { app: a.name })} />
-              </List>
-              {#if data.apps.length > 1 || data.other}
-                <div class="other">
-                  <List>
-                    {#if data.apps.length > 1}
-                      <Row icon="grid" title={$t('app.card_other_app')} sub={data.apps.filter((x) => x.id !== a.id).map((x) => x.name).join(', ')} chev onclick={() => (sheet = 'apps')} />
-                    {/if}
-                    {#if data.other}
-                      {@const other = data.other}
-                      <Row icon="link" title={other.text} chev onclick={() => openChat(tg, win, other.url)} />
-                    {/if}
-                  </List>
-                </div>
-              {/if}
-            </Block>
+            {@const store = a.stores[platform]}
+            <ol class="list steps rise d4">
+              <li>
+                <span class="no num">1</span>
+                <span class="st"><b>{$t('app.card_install', { app: a.name })}</b>{#if !store}<small>{$t('app.connect_no_store')}</small>{/if}</span>
+                {#if store}<button class="get" type="button" onclick={() => openExternal(tg, win, store)}><Icon name="download" size={18} />{$t('app.connect_store')}</button>{/if}
+              </li>
+              <li>
+                <span class="no num">2</span>
+                <span class="st"><b>{$t('app.card_step_add')}</b><small>{$t('app.card_add_hint', { app: a.name })}</small></span>
+              </li>
+              <li>
+                <span class="no num">3</span>
+                <span class="st"><b>{$t('app.card_turn_on', { app: a.name })}</b></span>
+              </li>
+            </ol>
+            {#if data.apps.length > 1}
+              <button class="alt rise d4" type="button" onclick={() => (sheet = 'apps')}>
+                {$t('app.card_other_app')}<small>{data.apps.filter((x) => x.id !== a.id).map((x) => x.name).join(', ')}</small>
+              </button>
+            {/if}
+            {#if data.other}
+              {@const other = data.other}
+              <button class="alt rise d4" type="button" onclick={() => openChat(tg, win, other.url)}>{other.text}</button>
+            {/if}
             <Block title={$t('app.card_not_opened', { app: a.name })} class="d5">
               <div class="pair">
-                <button class="tile" type="button" onclick={() => clip.copy(data.sub_url)}>
-                  <span class="ico"><Icon name={clip.copied ? 'check' : 'copy'} /></span>
-                  <span class="t">{clip.copied ? $t('app.connect_copied') : $t('app.card_link_tile')}</span>
-                  <span class="s">{$t('app.card_link_tile_hint')}</span>
+                <button type="button" onclick={() => clip.copy(data.sub_url)}>
+                  <b>{clip.copied ? $t('app.connect_copied') : $t('app.card_link_tile')}</b>
+                  <small>{$t('app.card_link_tile_hint')}</small>
                 </button>
-                <button class="tile" type="button" onclick={() => (sheet = 'qr')}>
-                  <span class="ico"><Icon name="qr" /></span>
-                  <span class="t">{$t('app.card_qr_tile')}</span>
-                  <span class="s">{$t('app.card_qr_tile_hint')}</span>
+                <button type="button" onclick={() => (sheet = 'qr')}>
+                  <b>{$t('app.card_qr_tile')}</b>
+                  <small>{$t('app.card_qr_tile_hint')}</small>
                 </button>
               </div>
             </Block>
@@ -135,7 +122,7 @@
     <h2 class="sh">{$t('app.connect_pick_app')}</h2>
     <List role="radiogroup" label={$t('app.connect_step_2')}>
       {#each c.apps as x (x.id)}
-        <Row icon="grid" title={x.name} sub={x.stores[platform] ? '' : $t('app.connect_no_store')} radio checked={a?.id === x.id} onclick={() => ((chosen = x.id), (sheet = ''))} />
+        <Row title={x.name} sub={x.stores[platform] ? '' : $t('app.connect_no_store')} radio checked={a?.id === x.id} onclick={() => ((chosen = x.id), (sheet = ''))} />
       {/each}
     </List>
   </Sheet>
@@ -152,93 +139,110 @@
     color: var(--hint);
     font: 400 15px/20px var(--font);
   }
-  /* Чипы поровну делят ширину ряда и не уезжают за край; длинная подпись переносит ряд на вторую строку. */
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 24px;
+  /* Шаги: номер на полях, текст ровной колонкой, между шагами волосяная линия. */
+  .steps {
+    margin: 28px 0 0;
+    padding: 0;
+    list-style: none;
   }
-  .chip {
-    flex: 1 0 0;
-    min-width: max-content;
+  .steps li {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 12px;
+    padding: 16px 0;
+  }
+  .steps li + li {
+    box-shadow: inset 0 1px 0 var(--hair);
+  }
+  .no {
+    color: var(--hint);
+    font: 600 20px/22px var(--font);
+  }
+  .st b {
+    display: block;
+    font: 500 16px/22px var(--font);
+    letter-spacing: -0.01em;
+  }
+  .st small,
+  .alt small {
+    display: block;
+    margin-top: 2px;
+    color: var(--hint);
+    font: 400 14px/19px var(--font);
+  }
+  .get {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
     gap: 6px;
-    height: 44px;
-    padding: 0 10px 0 8px;
-    white-space: nowrap;
+    align-self: center;
+    min-height: 40px;
+    margin: -9px 0;
+    padding: 0 14px 0 12px;
     border: 0;
-    border-radius: 22px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--hair);
+    border-radius: 12px;
+    background: var(--surface-2);
     color: var(--text);
     font: 500 15px/1 var(--font);
     cursor: pointer;
     touch-action: manipulation;
-    transition:
-      transform 0.14s var(--ease),
-      background-color 0.2s;
+    transition: transform 0.14s var(--ease);
   }
-  .chip:active {
+  .get:active {
     transform: scale(0.96);
   }
-  .chip.on {
-    background: var(--text);
-    color: var(--bg);
-    box-shadow: none;
+  .alt {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    padding: 12px 0 12px 40px;
+    border: 0;
+    box-shadow: inset 0 1px 0 var(--hair);
+    background: none;
+    color: var(--link);
+    font: 500 16px/22px var(--font);
+    text-align: left;
+    cursor: pointer;
   }
-  :global(.c-row) .sm {
-    gap: 6px;
-    min-height: 44px;
-    padding: 0 16px;
-    border-radius: 22px;
-    font-size: 15px;
+  .alt + .alt {
+    margin-top: 0;
   }
-  .other {
-    margin-top: 8px;
-  }
+  /* Ссылка и QR двумя колонками через волосяную линию. */
   .pair {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    margin-top: 8px;
+    box-shadow: inset 0 1px 0 var(--hair);
   }
-  .tile {
-    display: grid;
-    align-content: start;
-    gap: 2px;
-    min-height: 132px;
-    padding: 16px;
+  .pair button {
+    display: block;
+    min-height: 72px;
+    padding: 14px 12px 4px 0;
     border: 0;
-    border-radius: 20px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--hair);
-    color: var(--text);
+    background: none;
+    color: var(--link);
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition: transform 0.14s var(--ease);
   }
-  .tile:active {
-    transform: scale(0.97);
+  .pair button + button {
+    padding-left: 16px;
+    box-shadow: inset 1px 0 0 var(--hair);
   }
-  .tile .ico {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    margin-bottom: 12px;
-    border-radius: 50%;
-    background: var(--surface-2);
+  .pair button:active,
+  .alt:active {
+    opacity: 0.6;
   }
-  .tile .t {
-    font: 500 16px/20px var(--font);
+  .pair b {
+    display: block;
+    font: 500 16px/22px var(--font);
   }
-  .tile .s {
+  .pair small {
+    display: block;
+    margin-top: 2px;
     color: var(--hint);
-    font: 400 13px/18px var(--font);
-    text-wrap: balance;
+    font: 400 14px/19px var(--font);
+    text-wrap: pretty;
   }
   .sh {
     margin: 0 0 12px;

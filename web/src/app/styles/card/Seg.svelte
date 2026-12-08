@@ -1,5 +1,8 @@
 <script lang="ts">
-  // Переключатель из двух-трёх вариантов на всю ширину: выбранный приподнят светлой плашкой.
+  // Переключатель словами: варианты в строку над волосяной линией, выбранный подчёркнут цветом бренда. Вкладки
+  // (tab) или выбор (radio). Не влез по ширине: строка прокручивается, выбранный всегда виден.
+  import type { Snippet } from 'svelte'
+
   interface Item {
     key: string
     text: string
@@ -8,54 +11,80 @@
     items: Item[]
     value: string
     label: string
+    kind?: 'tab' | 'radio'
+    class?: string
     onpick: (key: string) => void
+    /** Своё содержимое варианта перед текстом. */
+    lead?: Snippet<[string]>
   }
-  let { items, value, label, onpick }: Props = $props()
+  let { items, value, label, kind = 'tab', class: cls = '', onpick, lead }: Props = $props()
+
+  function seen(row: HTMLElement) {
+    $effect(() => {
+      void value
+      const on = row.querySelector<HTMLElement>('.on')
+      if (!on) return
+      const right = on.offsetLeft + on.offsetWidth - row.clientWidth
+      row.scrollLeft = Math.min(Math.max(row.scrollLeft, right), on.offsetLeft)
+    })
+  }
 </script>
 
-<div class="seg rise d1" role="tablist" aria-label={label}>
+<div class="seg {cls}" role={kind === 'tab' ? 'tablist' : 'radiogroup'} aria-label={label} {@attach seen}>
   {#each items as it (it.key)}
-    <button type="button" role="tab" aria-selected={it.key === value} class:on={it.key === value} onclick={() => it.key !== value && onpick(it.key)}>{it.text}</button>
+    {@const on = it.key === value}
+    <button type="button" role={kind} aria-selected={kind === 'tab' ? on : undefined} aria-checked={kind === 'radio' ? on : undefined} class:on onclick={() => !on && onpick(it.key)}>
+      {@render lead?.(it.key)}{it.text}
+    </button>
   {/each}
 </div>
 
 <style>
   .seg {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
+    display: flex;
+    gap: 24px;
     margin-top: 16px;
-    padding: 3px;
-    border-radius: 12px;
-    background: var(--surface-2);
+    overflow-x: auto;
+    scrollbar-width: none;
+    box-shadow: inset 0 -1px 0 var(--hair);
+  }
+  .seg::-webkit-scrollbar {
+    display: none;
   }
   button {
     position: relative;
-    height: 38px;
-    padding: 0 14px;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 44px;
+    padding: 0;
     border: 0;
-    border-radius: 9px;
     background: transparent;
     color: var(--hint-on-tone);
-    font: 500 15px/1 var(--font);
+    font: 500 16px/1 var(--font);
+    letter-spacing: -0.01em;
     cursor: pointer;
     touch-action: manipulation;
-    transition:
-      background-color 0.2s,
-      color 0.2s;
+    transition: color 0.2s;
   }
-  /* Высота касания 44: плашка 38 и поля серого фона. */
   button::after {
     content: '';
     position: absolute;
-    inset: -3px 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transition: transform 0.22s var(--ease);
   }
   .on {
-    background: var(--seg-on);
     color: var(--text);
-    box-shadow:
-      0 1px 2px rgb(0 0 0 / 0.12),
-      0 0 0 0.5px var(--hair);
+  }
+  .on::after {
+    transform: none;
   }
   button:focus-visible {
     outline: 2px solid var(--accent);

@@ -36,7 +36,7 @@
   <Block title={$t('app.gift_mine')} class="d5">
     <List>
       {#each list as g (g.id)}
-        <Row icon="gift" title={$t('app.gift_line', { tariff: g.tariff, days: g.days })} sub={status(g)} value={money($t, g.price, lang)} onclick={g.status === 'open' ? () => (open = g) : undefined} />
+        <Row title={$t('app.gift_line', { tariff: g.tariff, days: g.days })} sub={status(g)} value={money($t, g.price, lang)} onclick={g.status === 'open' ? () => (open = g) : undefined} />
       {/each}
     </List>
     {#if flow.returned}<p class="ok" role="status">{$t('app.gift_returned', { amount: flow.returned })}</p>{/if}
@@ -57,7 +57,7 @@
 
 <style>
   .ok {
-    margin: 12px 4px 0;
+    margin: 12px 0 0;
     color: var(--ok);
     font: 500 14px/19px var(--font);
   }

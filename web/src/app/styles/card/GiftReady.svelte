@@ -27,7 +27,7 @@
   const shown = $derived(bought.link || bought.code)
 </script>
 
-<Page title={$t('app.gift_ready')} back flow scene="brand">
+<Page title={$t('app.gift_ready')} back flow>
   <div class="solo">
     <Card material="black" seed={9} class="deal d1" shine>
       <span class="top"><span class="mark">{monogram(brand)}</span><span class="brand">{brand}</span><span class="tier">{$t('app.card_gift_card')}</span></span>

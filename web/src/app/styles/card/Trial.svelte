@@ -86,13 +86,13 @@
     aspect-ratio: 2;
   }
   .note {
-    margin: 12px 4px 0;
+    margin: 12px 0 0;
     color: var(--hint);
-    font: 400 13px/18px var(--font);
+    font: 400 14px/19px var(--font);
     text-wrap: pretty;
   }
   .sum {
-    margin: 0 4px 4px;
+    margin: 0 0 4px;
     color: var(--hint);
     font: 400 13px/18px var(--font);
   }

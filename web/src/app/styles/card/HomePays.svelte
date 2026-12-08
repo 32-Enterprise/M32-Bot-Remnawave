@@ -1,13 +1,12 @@
 <script lang="ts">
-  // Последние движения баланса на главной: три строки и «Все» на историю. Пока не пришли или их нет, блока нет.
+  // Последние движения баланса на главной выпиской: три строки и под ними «Вся история». Пока не пришли или их
+  // нет, блока нет.
   import { useT } from '../../../lib/context'
-  import { money } from '../../../lib/texts'
   import { useApp } from '../../context'
   import { historyLoader } from '../../model/data'
   import Block from './Block.svelte'
-  import { dayMonth } from './format'
-  import List from './List.svelte'
-  import Row from './Row.svelte'
+  import { shortDay } from './format'
+  import Ledger from './Ledger.svelte'
 
   interface Props {
     lang: string
@@ -21,18 +20,21 @@
 </script>
 
 {#if items.length > 0}
-  <Block title={$t('app.tile_history')} link={{ text: $t('app.card_all'), go: () => router.go('/history') }} class="d5">
-    <List>
-      {#each items as it, i (i)}
-        <Row
-          icon={it.amount > 0 ? 'wallet' : 'card'}
-          round
-          title={$t('app.reason_' + it.reason)}
-          sub={dayMonth(it.created_at, lang)}
-          value="{it.amount > 0 ? '+' : '−'}{money($t, Math.abs(it.amount), lang)}"
-          plus={it.amount > 0}
-        />
-      {/each}
-    </List>
+  <Block title={$t('app.tile_history')} class="d5">
+    <Ledger {items} {lang} when={(iso) => shortDay(iso, lang)} />
+    <button class="all" type="button" onclick={() => router.go('/history')}>{$t('app.card_all_history')}</button>
   </Block>
 {/if}
+
+<style>
+  .all {
+    min-height: 44px;
+    margin-top: 2px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--link);
+    font: 500 15px/20px var(--font);
+    cursor: pointer;
+  }
+</style>

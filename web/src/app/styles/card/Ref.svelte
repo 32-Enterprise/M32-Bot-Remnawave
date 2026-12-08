@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Друзья вида «Карта»: приглашение картой бренда со ссылкой, три цифры (пришло, купили, заработано), условия
-  // словами и снизу «Пригласить друга» и копирование ссылки.
+  // Друзья вида «Карта»: приглашение картой бренда со ссылкой, три цифры колонками через линию (пришло, купили,
+  // заработано), условия словами и снизу «Пригласить друга» и копирование ссылки.
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
   import { openChat } from '../../../lib/telegram'
@@ -65,16 +65,16 @@
   .stats {
     display: grid;
     grid-template-columns: 1fr 1fr 1.6fr;
-    gap: 8px;
-    margin-top: 28px;
+    margin-top: 32px;
   }
   .stats p {
     display: grid;
     gap: 2px;
-    padding: 14px 16px;
-    border-radius: 16px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--hair);
+    min-width: 0;
+  }
+  .stats p + p {
+    padding-left: 16px;
+    box-shadow: inset 1px 0 0 var(--hair);
   }
   .stats b {
     overflow: hidden;
@@ -85,7 +85,7 @@
   }
   .stats span {
     color: var(--hint);
-    font: 400 13px/18px var(--font);
+    font: 400 14px/19px var(--font);
   }
   .two {
     display: flex;

@@ -1,6 +1,6 @@
 <script lang="ts">
   // Страница вида: отступ сверху под кнопками Telegram, снизу над панелью вкладок или над нижней кнопкой потока.
-  // Сцена: свет сверху цветом состояния, уходит в фон. В браузере у вложенного экрана своя кнопка «Назад».
+  // Фон ровный: цвет на экране несёт карта бренда. В браузере у вложенного экрана своя кнопка «Назад».
   import type { Snippet } from 'svelte'
   import { useT } from '../../../lib/context'
   import { useApp } from '../../context'
@@ -14,19 +14,17 @@
     lead?: Snippet
     /** Вложенный экран: в браузере кнопка «Назад». */
     back?: boolean
-    scene?: '' | 'brand' | 'calm' | 'warn' | 'danger'
     /** Внизу кнопка потока, панели вкладок нет. */
     flow?: boolean
     class?: string
     children: Snippet
   }
-  let { title = '', aside, lead, back = false, scene = '', flow = false, class: cls = '', children }: Props = $props()
+  let { title = '', aside, lead, back = false, flow = false, class: cls = '', children }: Props = $props()
   const t = useT()
   const { router, tg } = useApp()
 </script>
 
 <main class="page {cls}" class:flow>
-  {#if scene}<div class="scene {scene}" aria-hidden="true"></div>{/if}
   {#if back && !tg}
     <button class="back" type="button" aria-label={$t('app.back')} onclick={() => router.back()}><Icon name="back" /></button>
   {/if}
@@ -51,29 +49,6 @@
   }
   .flow {
     padding-bottom: calc(var(--safe-bottom) + 150px);
-  }
-  /* Свет сверху цветом состояния подписки: бренд, у кончающейся warn, у кончившейся danger. Во всю ширину окна. */
-  .scene {
-    --s: var(--stage);
-    position: absolute;
-    top: 0;
-    left: calc(50% - 50vw);
-    right: calc(50% - 50vw);
-    z-index: -1;
-    height: 560px;
-    pointer-events: none;
-    background:
-      radial-gradient(70% 46% at 50% 30%, var(--s), transparent 100%),
-      linear-gradient(to bottom, color-mix(in oklab, var(--s) 60%, var(--bg)), var(--bg));
-  }
-  .calm {
-    height: 420px;
-  }
-  .warn {
-    --s: var(--stage-warn);
-  }
-  .danger {
-    --s: var(--stage-danger);
   }
   .back {
     display: grid;
@@ -103,9 +78,9 @@
     letter-spacing: -0.022em;
   }
   .lead {
-    margin-top: 8px;
+    margin-top: 6px;
     color: var(--hint);
-    font: 400 15px/20px var(--font);
+    font: 400 15px/21px var(--font);
     text-wrap: pretty;
   }
   .lead :global(b) {

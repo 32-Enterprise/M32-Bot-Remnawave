@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Пополнение вида «Карта» одним экраном: сумма (готовые или своя), способ оплаты списком с отметкой, согласие
+  // Пополнение вида «Карта» одним экраном: сумма (готовые полосой ячеек или своя), способ оплаты списком с отметкой, согласие
   // на автоплатёж, нижняя кнопка. Сумма из адреса (недостача при покупке) уже выбрана. Счёт и окна оплаты
   // в model/topup.svelte.ts, ручная касса показывает реквизиты здесь же.
   import { useT } from '../../../lib/context'
@@ -99,30 +99,33 @@
     color: var(--hint);
     font: 400 15px/20px var(--font);
   }
+  /* Готовые суммы полосой ячеек через линию, как клавиши: выбранная залита. */
   .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    margin-top: 8px;
+    overflow: hidden;
+    border-radius: 14px;
+    box-shadow: inset 0 0 0 1px var(--line);
   }
   .chip {
-    display: inline-flex;
-    align-items: center;
-    height: 44px;
-    padding: 0 16px;
+    height: 52px;
+    padding: 0 8px;
     border: 0;
-    border-radius: 22px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--hair);
+    background: transparent;
     color: var(--text);
-    font: 500 15px/1 var(--font);
+    font: 500 16px/1 var(--font);
+    letter-spacing: -0.01em;
     cursor: pointer;
     touch-action: manipulation;
-    transition:
-      transform 0.14s var(--ease),
-      background-color 0.2s;
+    transition: background-color 0.2s, color 0.2s;
+  }
+  .chip + .chip {
+    box-shadow: inset 1px 0 0 var(--line);
   }
   .chip:active {
-    transform: scale(0.96);
+    background: var(--press);
   }
   .chip.on {
     background: var(--text);
@@ -149,7 +152,7 @@
     gap: 12px;
     min-height: 48px;
     margin-top: 8px;
-    padding: 0 4px;
+    padding: 0;
     font: 500 15px/20px var(--font);
   }
   .agree input {
@@ -158,7 +161,7 @@
     accent-color: var(--accent);
   }
   .note {
-    margin: 8px 4px 0;
+    margin: 8px 0 0;
     color: var(--hint);
     font: 400 13px/18px var(--font);
   }

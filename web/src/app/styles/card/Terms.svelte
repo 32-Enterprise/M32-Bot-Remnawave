@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Срок сеткой два на два: срок, цена, цена за месяц или «без скидки», выгода плашкой. Выбранный обведён брендом.
+  // Срок прейскурантом: строка на срок, слева отметка, срок и цена за месяц, справа цена и выгода словом цвета
+  // прихода. Выбранная строка с отметкой цвета бренда.
   import { useT } from '../../../lib/context'
   import { money } from '../../../lib/texts'
   import type { PeriodView } from '../../../lib/types.gen'
@@ -19,77 +20,79 @@
 <div class="terms" role="radiogroup" aria-label={label}>
   {#each periods as p (p.days)}
     <button class="opt" class:on={p.days === value} type="button" role="radio" aria-checked={p.days === value} onclick={() => onpick(p.days)}>
-      <span class="n">{termText($t, p.days)}</span>
-      <span class="p num">{money($t, p.price, lang)}</span>
-      <span class="pm num">{p.saving > 0 ? $t('app.card_per_month', { price: money($t, p.per_month, lang) }) : $t('app.card_no_discount')}</span>
-      {#if p.saving > 0}<span class="off num">{$t('app.card_off', { n: p.saving })}</span>{/if}
+      <span class="mark" aria-hidden="true"></span>
+      <span class="what">
+        <span class="n">{termText($t, p.days)}</span>
+        <span class="pm num">{p.saving > 0 ? $t('app.card_per_month', { price: money($t, p.per_month, lang) }) : $t('app.card_no_discount')}</span>
+      </span>
+      <span class="price">
+        <span class="p num">{money($t, p.price, lang)}</span>
+        {#if p.saving > 0}<span class="off num">{$t('app.card_off', { n: p.saving })}</span>{/if}
+      </span>
     </button>
   {/each}
 </div>
 
 <style>
-  .terms {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
   .opt {
-    position: relative;
     display: grid;
-    align-content: start;
-    gap: 2px;
-    min-height: 88px;
-    padding: 14px 16px;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-height: 64px;
+    padding: 12px 0;
     border: 0;
-    border-radius: 16px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--hair);
+    background: transparent;
     color: var(--text);
     font: inherit;
     text-align: left;
     cursor: pointer;
     touch-action: manipulation;
-    transition:
-      transform 0.14s var(--ease),
-      box-shadow 0.2s,
-      background-color 0.2s;
+  }
+  .opt + .opt {
+    box-shadow: inset 0 1px 0 var(--hair);
   }
   .opt:active {
-    transform: scale(0.98);
+    opacity: 0.6;
   }
   .opt:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .mark {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--hint) 60%, transparent);
+    transition: box-shadow 0.18s var(--ease);
+  }
+  .on .mark {
+    box-shadow: inset 0 0 0 7px var(--accent);
   }
   .n {
-    font: 500 15px/20px var(--font);
-    color: var(--hint);
-  }
-  .p {
-    margin-top: 4px;
-    font: 620 22px/26px var(--font);
-    letter-spacing: -0.02em;
+    display: block;
+    font: 500 17px/22px var(--font);
+    letter-spacing: -0.01em;
   }
   .pm {
+    display: block;
     margin-top: 2px;
-    font: 400 13px/18px var(--font);
     color: var(--hint);
+    font: 400 14px/19px var(--font);
+  }
+  .price {
+    display: grid;
+    justify-items: end;
+  }
+  .p {
+    font: 620 19px/24px var(--font);
+    letter-spacing: -0.02em;
   }
   .off {
-    position: absolute;
-    top: 14px;
-    right: 12px;
-    padding: 3px 7px;
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--ok) 14%, transparent);
+    margin-top: 1px;
     color: var(--ok-on-tone);
-    font: 600 12px/14px var(--font);
-  }
-  .on {
-    background: color-mix(in srgb, var(--accent) 6%, var(--surface));
-    box-shadow: inset 0 0 0 2px var(--accent);
-  }
-  .on .n {
-    color: var(--text);
+    font: 500 13px/18px var(--font);
   }
 </style>

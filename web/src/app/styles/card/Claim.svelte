@@ -21,7 +21,6 @@
 </script>
 
 <Page title={$t('app.gift_claim_title')} back flow>
-  {#snippet lead()}{$t('app.card_claim_row_hint')}{/snippet}
   <form id={formId} class="form rise d2" onsubmit={claim}>
     <textarea class="field code" rows="3" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" aria-label={$t('app.gift_claim_label')} placeholder={$t('app.gift_claim_label')} bind:value={flow.code}></textarea>
   </form>
@@ -29,7 +28,7 @@
   {#if flow.result}
     {@const r = flow.result}
     <p class="done rise" role="status">
-      <span class="ok"><Icon name="gift" size={20} /></span>
+      <span class="ok"><Icon name="check" size={20} /></span>
       {$t(r.queued ? 'app.gift_claimed_queued' : 'app.gift_claimed', { tariff: r.tariff, days: r.days })}
     </p>
   {/if}
@@ -58,29 +57,23 @@
     resize: none;
   }
   .error {
-    margin: 12px 4px 0;
+    margin: 12px 0 0;
     color: var(--danger);
     font: 400 14px/19px var(--font);
   }
+  /* Итог строкой под полем: галка и слова, без коробки. */
   .done {
     display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-top: 16px;
-    padding: 14px 16px;
-    border-radius: 20px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--hair);
-    font: 500 16px/21px var(--font);
+    align-items: flex-start;
+    gap: 10px;
+    margin: 16px 2px 0;
+    font: 500 16px/22px var(--font);
   }
   .ok {
-    display: grid;
     flex: none;
+    display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--ok) 16%, transparent);
+    height: 22px;
     color: var(--ok);
   }
 </style>

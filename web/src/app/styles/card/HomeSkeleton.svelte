@@ -88,7 +88,7 @@
   .h {
     width: 132px;
     height: 20px;
-    margin: 0 4px 12px;
+    margin: 0 0 12px;
     border-radius: 8px;
   }
   @keyframes shimmer {

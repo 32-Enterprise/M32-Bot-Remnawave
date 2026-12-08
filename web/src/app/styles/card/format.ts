@@ -1,10 +1,23 @@
-// Подписи вида «Карта»: дата днём и месяцем, срок в месяцах, буква бренда, значок устройства, выделенная часть текста.
+// Подписи вида «Карта»: дата днём и месяцем, время, срок в месяцах, буква бренда, чем подключено устройство,
+// выделенная часть текста, значок способа оплаты.
 import type { Translate } from '../../../lib/texts'
+import type { DeviceView } from '../../../lib/types.gen'
+import { deviceTitle } from '../../model/devices.svelte'
 import type { CardIcon } from './icons'
 
 /** «30 декабря» по языку абонента. */
 export function dayMonth(iso: string, lang: string): string {
   return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long' }).format(new Date(iso))
+}
+
+/** «8 дек.» для узкой колонки дат. */
+export function shortDay(iso: string, lang: string): string {
+  return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(new Date(iso))
+}
+
+/** «12:22» по языку абонента. */
+export function timeOf(iso: string, lang: string): string {
+  return new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 }
 
 /** Срок целыми месяцами (30 дней, а год 12 месяцев); null, если в месяцы не делится. */
@@ -24,15 +37,12 @@ export function monogram(name: string): string {
   return [...name.trim()][0]?.toUpperCase() ?? ''
 }
 
-/** Значок устройства по платформе из панели. */
-export function deviceIcon(platform: string): CardIcon {
-  const p = platform.toLowerCase()
-  if (/tv/.test(p)) return 'tv'
-  if (/ios|iphone|ipad/.test(p)) return 'phone'
-  if (/android/.test(p)) return 'android'
-  if (/mac/.test(p)) return 'laptop'
-  if (/win|linux|desktop/.test(p)) return 'monitor'
-  return 'phone'
+/** Чем и на чём подключено устройство фразой: «Happ на iOS». Платформу из названия не повторяем, нет одного,
+ * остаётся другое. */
+export function deviceVia(d: DeviceView, t: Translate): string {
+  const platform = d.platform !== deviceTitle(d) ? d.platform : ''
+  if (d.app && platform) return t('app.card_device_via', { app: d.app, platform })
+  return d.app || platform
 }
 
 /** Текст вокруг подстановки: перевод с меткой вместо значения режется на до и после, чтобы значение выделить. */

@@ -111,7 +111,7 @@ describe('подключение вида «Карта»', () => {
     stop?.()
     const one = golden<ConnectResponse>('connect')
     const single = await connect(undefined, ios, { ...one, apps: one.apps.slice(0, 1), other })
-    const titles = [...single.root.querySelectorAll('.other .c-row .t')].map((x) => x.textContent?.trim())
+    const titles = [...single.root.querySelectorAll('.alt')].map((x) => x.textContent?.trim())
     expect(titles).toEqual(['Другие протоколы'])
   })
 

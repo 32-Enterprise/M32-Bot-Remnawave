@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Группа строк Row на поверхности со скруглением; между строками волосяная линия от начала подписи.
+  // Группа строк Row без коробки: строки разделены волосяной линией, группа держится на пробеле вокруг.
   import type { Snippet } from 'svelte'
 
   interface Props {
@@ -17,19 +17,7 @@
 </div>
 
 <style>
-  .list {
-    overflow: hidden;
-    border-radius: 20px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--hair);
-  }
-  .list > :global(.c-row + .c-row)::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 68px;
-    right: 0;
-    height: 1px;
-    background: var(--hair);
+  .list > :global(.c-row + .c-row) {
+    box-shadow: inset 0 1px 0 var(--hair);
   }
 </style>

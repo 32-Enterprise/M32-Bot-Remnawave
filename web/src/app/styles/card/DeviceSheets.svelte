@@ -1,11 +1,11 @@
 <script lang="ts">
-  // Шторки устройств: удалить одно (значок, имя, что будет), сбросить все и задать имя. Какая открыта, говорит
+  // Шторки устройств: удалить одно (имя, что будет), сбросить все и задать имя. Какая открыта, говорит
   // модель: asking (hwid или 'all') и editing.
   import { useT } from '../../../lib/context'
   import type { DeviceView } from '../../../lib/types.gen'
   import { deviceTitle, type DevicesFlow } from '../../model/devices.svelte'
   import Ask from './Ask.svelte'
-  import { around, deviceIcon, MARK } from './format'
+  import { around, MARK } from './format'
   import Sheet from './Sheet.svelte'
 
   interface Props {
@@ -25,11 +25,11 @@
 </script>
 
 {#if target}
-  <Ask icon={deviceIcon(target.platform)} hint={$t('app.card_remove_hint')} ok={$t('app.card_remove')} busy={flow.busy} failure={flow.failure} onok={() => flow.remove(target.hwid)} onclose={() => flow.ask('')}>
+  <Ask hint={$t('app.card_remove_hint')} ok={$t('app.card_remove')} busy={flow.busy} failure={flow.failure} onok={() => flow.remove(target.hwid)} onclose={() => flow.ask('')}>
     {#snippet head()}{q[0]}<b>{deviceTitle(target)}</b>{q[1]}{/snippet}
   </Ask>
 {:else if flow.asking === 'all'}
-  <Ask icon="devices" title={$t('app.card_reset_q')} hint={$t('app.card_reset_hint')} ok={$t('app.devices_reset')} busy={flow.busy} failure={flow.failure} onok={() => flow.resetAll()} onclose={() => flow.ask('')} />
+  <Ask title={$t('app.card_reset_q')} hint={$t('app.card_reset_hint')} ok={$t('app.devices_reset')} busy={flow.busy} failure={flow.failure} onok={() => flow.resetAll()} onclose={() => flow.ask('')} />
 {:else if named}
   <Sheet label={$t('app.devices_rename')} onclose={() => flow.cancelRename()}>
     <form class="name" onsubmit={save}>
@@ -47,7 +47,7 @@
 
 <style>
   .h {
-    font: 500 22px/28px var(--font);
+    font: 600 22px/28px var(--font);
     letter-spacing: -0.02em;
   }
   .field {
@@ -56,7 +56,7 @@
     padding: 0 16px;
   }
   .p {
-    margin: 8px 4px 0;
+    margin: 8px 0 0;
     color: var(--hint);
     font: 400 15px/20px var(--font);
   }

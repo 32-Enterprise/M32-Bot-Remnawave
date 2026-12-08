@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Друзья в «Ещё»: сколько пришло и сколько заработано, условия словами, «Пригласить друга» и копирование ссылки.
-  // Ничего не пришло с сервера: блока нет.
+  // Друзья в «Ещё»: две цифры колонками (пришло, заработано), условия словами, «Пригласить друга» и копирование
+  // ссылки. Ничего не пришло с сервера: блока нет.
   import { useT } from '../../../lib/context'
   import { openChat } from '../../../lib/telegram'
   import { money } from '../../../lib/texts'
@@ -40,32 +40,29 @@
 {/if}
 
 <style>
-  .friends {
-    padding: 20px;
-    border-radius: 20px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--hair);
-  }
   .stats {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 16px;
+    margin-top: 8px;
+  }
+  .stats p + p {
+    padding-left: 16px;
+    box-shadow: inset 1px 0 0 var(--hair);
   }
   .stats b {
     display: block;
-    font: 600 32px/36px var(--font);
+    font: 620 30px/36px var(--font);
     letter-spacing: -0.03em;
   }
   .stats span {
     display: block;
-    margin-top: 2px;
     color: var(--hint);
-    font: 400 13px/18px var(--font);
+    font: 400 14px/19px var(--font);
   }
   .p {
-    margin-top: 16px;
+    margin-top: 14px;
     color: var(--hint);
-    font: 400 15px/20px var(--font);
+    font: 400 15px/21px var(--font);
     text-wrap: pretty;
   }
   .btns {
@@ -76,7 +73,7 @@
   .btn {
     gap: 8px;
     min-height: 48px;
-    border-radius: 24px;
+    border-radius: 14px;
     font-size: 16px;
   }
   .grow {

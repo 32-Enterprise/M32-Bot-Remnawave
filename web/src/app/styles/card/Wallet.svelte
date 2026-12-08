@@ -62,9 +62,9 @@
     align-items: center;
     gap: 8px;
     min-height: 44px;
-    padding: 0 20px 0 16px;
+    padding: 0 18px 0 14px;
     border: 0;
-    border-radius: 22px;
+    border-radius: 12px;
     background: var(--c-ink);
     color: var(--c-hi);
     font: 600 15px/1 var(--font);

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Нижняя кнопка потока: висит над нижним отступом, под ней тает содержимое. Панели вкладок на таком экране нет.
+  // Нижняя кнопка потока: прибита к низу на сплошном фоне с линией сверху. Панели вкладок на таком экране нет.
   import type { Snippet } from 'svelte'
 
   interface Props {
@@ -20,9 +20,7 @@
     bottom: 0;
     z-index: 40;
     padding: 12px max(var(--m), var(--safe-right)) calc(max(16px, var(--safe-bottom)) + 2px) max(var(--m), var(--safe-left));
-    background: color-mix(in srgb, var(--bg) 86%, transparent);
-    -webkit-backdrop-filter: blur(20px) saturate(1.4);
-    backdrop-filter: blur(20px) saturate(1.4);
+    background: var(--bg);
     box-shadow: 0 -1px 0 var(--hair);
   }
   .bar-in {

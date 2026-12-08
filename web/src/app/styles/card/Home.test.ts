@@ -23,7 +23,11 @@ const dict = {
   'app.card_ending_devices': 'Потом VPN остановится на {n|устройстве|устройствах|устройствах}',
   'app.card_ended': 'Подписка закончилась',
   'app.card_free': 'Бесплатно',
-  'app.card_plans_from': 'Тарифы от {price}',
+  'app.card_plans_title': 'Тарифы',
+  'app.card_per_month': '{price} за месяц',
+  'app.card_promo_row': 'Есть промокод',
+  'app.card_all_history': 'Вся история',
+  'app.card_device_via': '{app} на {platform}',
   'app.card_pick_plan': 'Выбрать тариф',
   'app.tile_devices': 'Устройства',
   'app.tile_history': 'История',
@@ -68,7 +72,7 @@ const press = (root: HTMLElement, text: string) => {
 }
 
 describe('главная вида «Карта»', () => {
-  it('подписка идёт: карта с названием, тарифом, днями и датой, четыре действия, без строки внимания', async () => {
+  it('подписка идёт: карта с названием, тарифом, днями и датой, четыре действия, без строки внимания и выделения', async () => {
     const { root } = await show(withSub())
     const front = root.querySelector('.front')!
     expect(front.textContent).toContain('Север VPN')
@@ -80,22 +84,29 @@ describe('главная вида «Карта»', () => {
     expect(root.querySelector('.back')?.textContent).toContain('750 ₽')
     expect(acts(root)).toEqual(['Подключить', 'Продлить', 'Пополнить', 'Подарить'])
     expect(root.querySelector('[role=status]')).toBeNull()
+    expect(root.querySelector('.disc.hot')).toBeNull()
   })
 
-  it('устройства лентой «N из M» и последние движения баланса', async () => {
+  it('устройства строками без значков с «N из M» и местами, движения баланса выпиской и «Вся история»', async () => {
     const { root } = await show(withSub())
     await vi.waitFor(() => expect(root.textContent).toContain('2 из 3'))
+    expect(root.querySelectorAll('.count .seats i')).toHaveLength(3)
+    expect(root.querySelectorAll('.count .seats i.on')).toHaveLength(2)
+    expect(root.querySelector('.c-row .ico')).toBeNull()
     expect(root.querySelectorAll('.c-row').length).toBeGreaterThanOrEqual(5)
     await vi.waitFor(() => expect(root.textContent).toContain('История'))
     expect(root.textContent).toMatch(/\+1\s000\s₽/)
     expect(root.textContent).toContain('−250 ₽')
+    press(root, 'Вся история')
+    expect(window.location.hash).toBe('#/history')
   })
 
-  it('скоро закончится: строка внимания со сроком устройств и «Продлить»', async () => {
+  it('скоро закончится: подпись под картой со сроком устройств, круг «Продлить» выделен', async () => {
     const { root } = await show(withSub({ ending: true, days_left: 3 }))
     await vi.waitFor(() => expect(root.querySelector('[role=status]')?.textContent).toContain('остановится на 2 устройствах'))
     expect(root.querySelector('[role=status]')?.textContent).toContain('Скоро закончится')
     expect(root.querySelector('.front')?.className).toContain('warn')
+    expect(root.querySelector('.disc.hot')?.closest('button')?.textContent?.trim()).toBe('Продлить')
   })
 
   it('закончилась: карта без срока, «Продлить» первым, устройств нет', async () => {
@@ -147,12 +158,16 @@ describe('главная вида «Карта»', () => {
     expect(window.location.hash).toBe('#/devices')
   })
 
-  it('нет подписки, есть пробный: карта «Бесплатно», запуск пробного, тарифы от самой низкой цены', async () => {
+  it('нет подписки, есть пробный: карта «Бесплатно», запуск пробного, тарифы прейскурантом без шагов', async () => {
     const { root, ep } = await show({ ...golden<MeResponse>('me_no_sub'), app_name: 'Север VPN' })
     expect(root.querySelector('.word')?.textContent).toBe('Бесплатно')
     expect(acts(root)[0]).toBe('Попробовать бесплатно')
-    await vi.waitFor(() => expect(root.textContent).toContain('Тарифы от 250 ₽'))
+    await vi.waitFor(() => expect(root.textContent).toContain('250 ₽ за месяц'))
+    expect(root.textContent).toContain('Тарифы')
+    expect(root.textContent).not.toContain('app.card_how')
     expect(root.textContent).toContain('Поддержка')
+    ;[...root.querySelectorAll<HTMLElement>('button.c-row')].find((b) => b.textContent?.includes('250 ₽ за месяц'))?.click()
+    expect(window.location.hash).toBe('#/buy/1')
     press(root, 'Попробовать бесплатно')
     await vi.waitFor(() => expect(ep.trial).toHaveBeenCalled())
     press(root, 'Выбрать тариф')
