@@ -153,10 +153,20 @@ func cookieFrom(h http.Header, name string) string {
 }
 
 // demoInitData подписывает данные запуска Mini App токеном бота, как это делает Telegram: абонент с живой подпиской
-// (active) и абонент без подписки (none).
+// (active), без подписки (none), с пробным, который кончится завтра (ending), и с кончившейся подпиской (expired).
+// По ним снимки видят главную во всех состояниях срока.
 func demoInitData(sd *seeder) map[string]string {
 	out := map[string]string{}
-	for name, u := range map[string]demoPerson{"active": sd.people[0], "none": sd.people[len(sd.people)-1]} {
+	who := map[string]demoPerson{"active": sd.people[0], "none": sd.people[len(sd.people)-1]}
+	for _, p := range sd.people {
+		switch p.name {
+		case "denis":
+			who["ending"] = p
+		case "katya_m":
+			who["expired"] = p
+		}
+	}
+	for name, u := range who {
 		user, _ := json.Marshal(map[string]any{"id": u.tg, "first_name": u.first, "username": u.name, "language_code": u.lang})
 		v := url.Values{"auth_date": {strconv.FormatInt(time.Now().Unix(), 10)}, "query_id": {"demo"}, "user": {string(user)}}
 		keys := make([]string, 0, len(v))

@@ -280,10 +280,13 @@ async function main() {
       }
     }
     if (only !== 'admin') {
-      // Абонент с подпиской проходит все экраны, абонент без подписки те, где это видно.
+      // Абонент с подпиской проходит все экраны, абонент без подписки те, где это видно, абоненты со сроком на исходе
+      // и с кончившимся сроком главную (их состояние отличается от обычного не только цветом).
       const all = appScreens()
-      const sets = [['app', state.init_data.active, all], ['app-none', state.init_data.none, ['/', '/buy', '/trial', '/sub']]]
+      const sets = [['app', state.init_data.active, all], ['app-none', state.init_data.none, ['/', '/buy', '/trial', '/sub']],
+        ['app-ending', state.init_data.ending, ['/']], ['app-expired', state.init_data.expired, ['/']]]
       for (const [part, initData, list] of sets) {
+        if (!initData) continue
         const screens = list.filter((p) => wanted(`${part}-${screenName(p)}`))
         for (const scheme of ['light', 'dark']) {
           if (screens.length === 0) break
