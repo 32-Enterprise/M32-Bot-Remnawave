@@ -139,3 +139,24 @@ check_not_downgrade() { :; }; BIN=$(type -P true); steps 3; `
 		t.Fatalf("%v\n%s", err, out)
 	}
 }
+
+// Хвост журнала службы в карточке остановки: из строк JSON берутся сообщение и ошибка целиком, по символам, а не
+// первые 90 байт (раньше причина «OWNER_TG_ID: нужен числовой...» отрезалась, а кириллица рвалась посреди буквы).
+func TestServiceTailReadable(t *testing.T) {
+	out, err := bash(t, nil, `journalctl() { printf '%s\n' 'worker.service: Scheduled restart job, restart counter is at 18.' \
+'{"time":"2026-12-08T15:29:02.895898464Z","level":"ERROR","msg":"не удалось прочитать настройки","err":"OWNER_TG_ID: нужен числовой Telegram ID владельца"}' \
+'{"time":"2026-12-08T15:29:03Z","level":"INFO","msg":"worker запущен","addr":"127.0.0.1:8080"}'; }
+service_tail`)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, want := range []string{"worker.service: Scheduled restart job",
+		"не удалось прочитать настройки: OWNER_TG_ID: нужен числовой Telegram ID владельца", "worker запущен"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("в хвосте нет %q\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, `"time"`) {
+		t.Errorf("в хвосте сырой JSON:\n%s", out)
+	}
+}

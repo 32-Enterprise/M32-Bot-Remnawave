@@ -1014,8 +1014,20 @@ write_env() {
 }
 
 # service_tail: последние строки журнала службы для карточки остановки. Секреты служба в журнал не пишет.
+# Служба пишет JSON: из него берутся сообщение и ошибка, иначе причина тонула бы в метке времени. Длина режется
+# по символам (UTF-8 включён в начале), а не по байтам: кириллица не рвётся посреди буквы.
 service_tail() {
-  journalctl -u worker -n 6 --no-pager -o cat 2>/dev/null | cut -c1-90 || true
+  local l m e
+  journalctl -u worker -n 6 --no-pager -o cat 2>/dev/null | while IFS= read -r l; do
+    case "$l" in
+      "{"*)
+        m=$(printf '%s' "$l" | sed -n 's/.*"msg":"\([^"]*\)".*/\1/p')
+        e=$(printf '%s' "$l" | sed -n 's/.*"err":"\([^"]*\)".*/\1/p')
+        if [ -n "$m" ]; then l="$m${e:+: $e}"; fi
+        ;;
+    esac
+    printf '%s\n' "${l:0:160}"
+  done || true
 }
 
 health_ok() {
