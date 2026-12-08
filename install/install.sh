@@ -1452,7 +1452,8 @@ main() {
   check_os
   check_tools
   arch=$(detect_arch)
-  ok "${SRV_OS:-Linux} · $arch · $(openssl_version | awk '{print $1, $2}'): подпись релиза проверю"
+  # Коротко, без пояснений: на Debian с длинным PRETTY_NAME строка должна помещаться в 80 колонок.
+  ok "${SRV_OS:-Linux} · $arch · $(openssl_version | awk '{print $1, $2}')"
 
   if [ -e "$ENV_FILE" ] && [ "$update_only" -eq 0 ]; then
     if [ -e "$DONE_FILE" ]; then

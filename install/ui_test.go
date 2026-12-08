@@ -331,3 +331,44 @@ func TestWrapWithEmptyIFS(t *testing.T) {
 		}
 	}
 }
+
+// rerun запускает main в терминале шириной 80 на сервере, где M32 уже установлен: паспорт, шаг 1 и карточка
+// «M32 уже установлен». Система как в проверке на свежем Debian 12.
+func rerun(t *testing.T, extra string) string {
+	t.Helper()
+	etc := t.TempDir()
+	osr := filepath.Join(etc, "os-release")
+	_ = os.WriteFile(osr, []byte("PRETTY_NAME=\"Debian GNU/Linux 12 (bookworm)\"\nID=debian\nVERSION_ID=\"12\"\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(etc, "env"), []byte("PUBLIC_URL=https://bot.example.com\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(etc, ".install-done"), nil, 0o600)
+	out, err := bash(t, []string{"COLUMNS=80"}, inTerminal+`OS_RELEASE=`+osr+`; ENV_FILE=`+etc+`/env; DONE_FILE=`+etc+`/.install-done
+CADDYFILE=`+etc+`/Caddyfile; sleep() { :; }
+openssl_version() { echo "OpenSSL 3.0.20 1 Sep 2026 (Library: OpenSSL 3.0.20 1 Sep 2026)"; }
+id() { if [ "${1:-}" = -u ] && [ $# -eq 1 ]; then echo 0; else command id "$@"; fi; }
+check_tools() { :; }; machine() { echo x86_64; }; hostname() { echo vps-d12; }; nproc() { echo 1; }
+server_ips() { echo 203.0.113.5; }; port_owner() { :; }; caddy_present() { return 1; }
+installed_version() { echo v0.1.7; }; have_sudo() { return 1; }
+`+extra+`
+main`)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	return stripANSI(out)
+}
+
+// Строка итога проверки сервера на Debian 12 помещается в одну строку при ширине 80: раньше хвост «подпись релиза
+// проверю» переносил на следующую строку одно слово.
+func TestServerCheckLineFits(t *testing.T) {
+	out := rerun(t, "")
+	lines := strings.Split(out, "\n")
+	for i, l := range lines {
+		if !strings.Contains(l, "✓ Debian GNU/Linux 12 (bookworm) · amd64 · OpenSSL 3.0.20") {
+			continue
+		}
+		if i+1 < len(lines) && strings.TrimSpace(lines[i+1]) != "" {
+			t.Fatalf("строка проверки сервера перенеслась: %q", lines[i+1])
+		}
+		return
+	}
+	t.Fatalf("нет строки проверки сервера:\n%s", out)
+}
