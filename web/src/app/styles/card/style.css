@@ -1,0 +1,147 @@
+/* Вид «Карта»: производные токены и оформление общих частей кабинета под [data-style='card'].
+   Подписка это предмет (Card.svelte), остальное спокойное: фон темнее, поверхности светлее, тень только у предметов
+   и у плавающего (карта, панель вкладок, шторка, нижняя кнопка). Главная кнопка нейтральная, инверсия фона: цвет
+   бренда живёт в карте и в выбранном. Части со своими стилями (панель вкладок) перекрашиваются селектором с тегом,
+   он сильнее их стилей; общие классы base.css (.btn, .card, .field) через :where, их уточнения у экранов сильнее.
+   Тёмная сторона: data-theme на том же узле, что и data-style (корень страницы или рамка макета в админке). */
+
+[data-style='card'] {
+  --m: 16px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring: cubic-bezier(0.32, 1.28, 0.5, 1);
+  --i-w: 1.75;
+  --hair: color-mix(in srgb, var(--text) 7%, transparent);
+  --press: color-mix(in srgb, var(--text) 6%, transparent);
+  --disc: var(--surface);
+  --disc-ring: 0 1px 2px rgb(0 0 0 / 0.06), inset 0 0 0 1px var(--hair);
+  --stage: color-mix(in oklab, var(--accent) 12%, var(--bg));
+  --stage-warn: color-mix(in oklab, var(--warn) 22%, var(--bg));
+  --stage-danger: color-mix(in oklab, var(--danger) 14%, var(--bg));
+  --float: 0 10px 30px -8px rgb(0 0 0 / 0.18), 0 2px 6px rgb(0 0 0 / 0.06);
+  --seg-on: var(--surface);
+  /* Отступы страницы: сверху под кнопками Telegram, снизу над плавающей панелью вкладок. */
+  --top: max(16px, calc(var(--safe-top) + 12px));
+  --tb-gap: max(12px, calc(var(--safe-bottom) - 8px));
+  --tb-h: 64px;
+  --low: calc(var(--tb-gap) + var(--tb-h) + 40px);
+}
+
+[data-style='card'][data-theme='dark'] {
+  --hair: color-mix(in srgb, var(--text) 8%, transparent);
+  --disc: color-mix(in srgb, var(--text) 9%, transparent);
+  --disc-ring: inset 0 0 0 1px var(--hair), inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --stage: color-mix(in oklab, var(--accent) 30%, var(--bg));
+  --stage-warn: color-mix(in oklab, var(--warn) 30%, var(--bg));
+  --stage-danger: color-mix(in oklab, var(--danger) 22%, var(--bg));
+  --float: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 2px 8px rgb(0 0 0 / 0.3);
+  --seg-on: color-mix(in srgb, var(--text) 16%, var(--surface-2));
+}
+
+/* ---------- Каркас: плавающая капсула вкладок, контент тает под ней ---------- */
+/* Въезд экрана сдвигом и сцена во всю ширину не дают прокрутки вбок: иначе мобильное окно шире экрана
+   и плавающая панель уходит за нижний край. */
+[data-style='card'] div.shell {
+  --tabbar-h: calc(var(--tb-h) + var(--tb-gap) + 12px - var(--safe-bottom));
+  overflow-x: clip;
+}
+[data-style='card'] div.shell::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9;
+  height: calc(var(--tb-gap) + var(--tb-h) + 48px);
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg) 92%, transparent) 42%, var(--bg) 62%);
+}
+[data-style='card'] nav.tabbar {
+  bottom: var(--tb-gap);
+  gap: 4px;
+  width: min(calc(100% - 32px), 420px);
+  max-width: none;
+  height: var(--tb-h);
+  padding: 6px;
+  border-radius: 32px;
+  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: var(--float), inset 0 0 0 1px var(--hair), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+[data-style='card'] button.tab {
+  justify-content: center;
+  gap: 2px;
+  height: auto;
+  padding: 0;
+  border-radius: 26px;
+  font: 500 11px/14px var(--font);
+  letter-spacing: 0;
+  transition: background-color 0.2s, color 0.2s;
+}
+[data-style='card'] button.tab::before {
+  display: none;
+}
+[data-style='card'] button.tab.on {
+  background: var(--press);
+  color: var(--link);
+}
+[data-style='card'] button.tab.on span {
+  color: var(--text);
+}
+/* Смена экрана только проявлением: сдвиг держал бы на обёртке экрана transform, и нижняя кнопка и шторка
+   (position: fixed) встали бы по низу страницы, а не окна. Содержимое въезжает само (.rise, .deal). После въезда
+   анимация снимается совсем: иначе обёртка остаётся отдельным слоем и шторка уходит под панель вкладок. */
+[data-style='card'] div.view {
+  animation-name: card-view;
+  animation-fill-mode: backwards;
+}
+@keyframes card-view {
+  from {
+    opacity: 0;
+  }
+}
+/* Экран держит свой слой (сцена под содержимым), и шторка внутри него оказалась бы под панелью вкладок и нижней
+   кнопкой. Пока шторка открыта, слой экрана поднимается над ними, затемнение закрывает всё. */
+[data-style='card'] main.page:has(.c-sheet) {
+  z-index: 50;
+}
+/* Экран с нижней кнопкой потока: панели вкладок нет, как у шага оплаты. */
+[data-style='card'] div.shell:has(.c-bar) nav.tabbar,
+[data-style='card'] div.shell:has(.c-bar)::after {
+  display: none;
+}
+
+/* ---------- Движение: появление до 0,7 с, без него при prefers-reduced-motion (base.css) ---------- */
+[data-style='card'] .rise {
+  animation: card-rise 0.5s var(--ease) both;
+}
+[data-style='card'] .deal {
+  animation: card-deal 0.62s var(--spring) both;
+}
+[data-style='card'] .d1 {
+  animation-delay: 0.04s;
+}
+[data-style='card'] .d2 {
+  animation-delay: 0.08s;
+}
+[data-style='card'] .d3 {
+  animation-delay: 0.12s;
+}
+[data-style='card'] .d4 {
+  animation-delay: 0.16s;
+}
+[data-style='card'] .d5 {
+  animation-delay: 0.2s;
+}
+@keyframes card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes card-deal {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.94);
+  }
+}
