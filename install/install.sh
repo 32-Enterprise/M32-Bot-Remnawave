@@ -456,8 +456,14 @@ sha256_of() {
   fi
 }
 
+# fetch АДРЕС ФАЙЛ [ЧТО СКАЗАТЬ ПРИ 404]: скачать. GitHub ответил 404: файла нет, связь тут ни при чём.
 fetch() {
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 2 --max-time 300 -o "$2" "$1" || die "не скачался $1" "Проверьте, что сервер видит github.com, и запустите снова"
+  local code
+  code=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 2 --max-time 300 -o "$2" -w '%{http_code}' "$1") && return 0
+  case "$code" in
+    *404) die "${3:-нет файла $1}" "Список релизов: $REPO_URL/releases" ;;
+  esac
+  die "не скачался $1" "Проверьте, что сервер видит github.com, и запустите снова"
 }
 
 # latest_tag печатает тег последнего релиза по перенаправлению /latest. Скачивание идёт по этому тегу,
@@ -482,7 +488,7 @@ latest_tag() {
 download_release() {
   local dir="$1" arch="$2" version="$3" base
   base="$RELEASES_URL/download/$version"
-  fetch "$base/SHA256SUMS" "$dir/SHA256SUMS"
+  fetch "$base/SHA256SUMS" "$dir/SHA256SUMS" "релиза $version нет на GitHub"
   fetch "$base/SHA256SUMS.sig" "$dir/SHA256SUMS.sig"
   fetch "$base/worker-linux-$arch" "$dir/worker-linux-$arch"
 }

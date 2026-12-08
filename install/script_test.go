@@ -305,3 +305,17 @@ check_tools`)
 	}
 }
 
+// Версии нет среди релизов (GitHub ответил 404): установщик так и говорит и ведёт к списку релизов, а не к проверке
+// связи с github.com. Сбой сети по-прежнему про связь.
+func TestFetchMissingVersion(t *testing.T) {
+	dir := t.TempDir()
+	out, err := bash(t, nil, `curl() { printf 404; return 22; }; download_release `+dir+` amd64 v9.9.9`)
+	if err == nil || !strings.Contains(out, "релиза v9.9.9 нет") || !strings.Contains(out, "M32-Bot-Remnawave/releases") ||
+		strings.Contains(out, "видит github.com") {
+		t.Errorf("несуществующая версия: %v\n%s", err, out)
+	}
+	out, err = bash(t, nil, `curl() { printf 000; return 6; }; download_release `+dir+` amd64 v1.2.3`)
+	if err == nil || !strings.Contains(out, "видит github.com") {
+		t.Errorf("сбой сети: %v\n%s", err, out)
+	}
+}
