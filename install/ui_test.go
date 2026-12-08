@@ -1,0 +1,271 @@
+package install
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// inTerminal делает вид, что вывод идёт в терминал с цветом: так установщик включает цвет и анимацию.
+const inTerminal = `is_tty() { return 0; }; unset NO_COLOR; TERM=xterm-256color; COLORTERM=; ANIM=1; ui_init
+`
+
+const esc = "\x1b["
+
+// Без терминала вывод чистый: ни кодов цвета, ни крутилок.
+func TestUIPlainWithoutTerminal(t *testing.T) {
+	out, err := bash(t, nil, `card "Сервер"; crow имя m32; cend; ok готово; warn осторожно; bad плохо; hint подсказка
+steps 2; step "Релиз"; banner "M32 РАБОТАЕТ"; f() { :; }; task "делаю|сделано" f`)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if strings.Contains(out, esc) || strings.Contains(out, "\r") {
+		t.Fatalf("в чистом выводе коды терминала:\n%q", out)
+	}
+	for _, want := range []string{"╭─ Сервер", "│ имя", "✓ готово", "! осторожно", "✗ плохо", "1/2  Релиз", "[ M32 РАБОТАЕТ ]", "✓ сделано"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("нет %q\n%s", want, out)
+		}
+	}
+}
+
+// В терминале цвет есть; NO_COLOR, TERM=dumb и --no-anim его убирают.
+func TestUIColorSwitches(t *testing.T) {
+	out, err := bash(t, nil, inTerminal+`ok цвет`)
+	if err != nil || !strings.Contains(out, esc) {
+		t.Fatalf("в терминале нет цвета: %v\n%q", err, out)
+	}
+	for name, script := range map[string]string{
+		"NO_COLOR":  `NO_COLOR=1; ui_init; ok без`,
+		"TERM=dumb": `TERM=dumb; ui_init; ok без`,
+		"--no-anim": `main --no-anim --help`,
+	} {
+		out, err := bash(t, nil, inTerminal+script)
+		if err != nil {
+			t.Errorf("%s: %v\n%s", name, err, out)
+		}
+		if strings.Contains(out, esc) {
+			t.Errorf("%s: остался цвет:\n%q", name, out)
+		}
+	}
+}
+
+// Справка называет все ключи и в терминале идёт с заставкой M32.
+func TestHelp(t *testing.T) {
+	out, err := bash(t, nil, inTerminal+`main --help`)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, want := range []string{"--version v1.2.3", "--update-binary", "--allow-downgrade", "--no-anim", "M32-Bot-Remnawave", "███╗"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("в справке нет %q", want)
+		}
+	}
+}
+
+// В терминале длинная строка переносится по словам под ширину, в чистом выводе остаётся одной строкой.
+func TestUIWrap(t *testing.T) {
+	long := strings.Repeat("слово ", 20)
+	out, err := bash(t, []string{"COLUMNS=40"}, inTerminal+`ok "`+long+`"; card К; cnote "`+long+`"; cend`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(out, "\n") {
+		if n := len([]rune(stripANSI(line))); n > 40 {
+			t.Errorf("строка шире 40: %d %q", n, stripANSI(line))
+		}
+	}
+	plain, _ := bash(t, []string{"COLUMNS=40"}, `ok "`+long+`"`)
+	if strings.Count(strings.TrimSpace(plain), "\n") != 0 {
+		t.Errorf("в чистом выводе строка разрезана:\n%s", plain)
+	}
+}
+
+func stripANSI(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == 0x1b {
+			for i < len(s) && s[i] != 'm' {
+				i++
+			}
+			continue
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+// Секрет в терминале виден точками, Backspace стирает символ, на экране нет самого ответа.
+func TestSecretMaskedInTerminal(t *testing.T) {
+	out, err := ask(t, []string{"ab\x7fcd"}, inTerminal+`read_answer "Токен: " secret; echo "GOT=$ANSWER"`)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "GOT=acd") {
+		t.Errorf("Backspace не стёр символ:\n%q", out)
+	}
+	if strings.Count(out, "•") != 4 || strings.Contains(out, "ab") {
+		t.Errorf("ввод не спрятан за точками:\n%q", out)
+	}
+}
+
+// Ввод в терминале оборвался посреди секрета: остановка, а не пустой ответ.
+func TestSecretEOFInTerminal(t *testing.T) {
+	tty := filepath.Join(t.TempDir(), "tty")
+	_ = os.WriteFile(tty, []byte("abc"), 0o600)
+	out, err := bash(t, []string{"WORKER_INSTALL_TTY=" + tty}, inTerminal+`open_input; read_answer "Токен: " secret; echo "GOT=$ANSWER"`)
+	if err == nil || !strings.Contains(out, "ввод оборвался") || strings.Contains(out, "GOT=") {
+		t.Fatalf("обрыв ввода принят: %v\n%s", err, out)
+	}
+}
+
+// Вопросы нумерованы, а после ответа видно, что проверено: имя бота, адрес домена, версия панели.
+func TestAskAllShowsWhatWasChecked(t *testing.T) {
+	out, err := ask(t, []string{goodToken, "42", "bot.example.com", "https://panel.example.com", "goodpanel"},
+		`panel_status() { printf '200\n2.3.1\n'; }; ask_all`)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, want := range []string{"[1/4] Токен бота", "[4/4] Панель Remnawave", "@workerbot",
+		"bot.example.com смотрит на этот сервер (203.0.113.5)", "Remnawave 2.3.1 отвечает, токен принят"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("нет %q\n%s", want, out)
+		}
+	}
+}
+
+// Панель ответила, а токен не принят: адрес верный, спрашивается только токен.
+func TestAskPanelReasksOnlyToken(t *testing.T) {
+	out, err := ask(t, []string{goodToken, "42", "bot.example.com", "https://panel.example.com", "wrong", "goodpanel"},
+		`ask_all; echo "RESULT $PANEL_URL"`)
+	if err != nil || !strings.Contains(out, "RESULT https://panel.example.com") {
+		t.Fatalf("после неверного токена спрошен не токен: %v\n%s", err, out)
+	}
+}
+
+// Панель не ответила, а ссылки входа нет (Enter): адрес и токен спрашиваются заново.
+func TestAskPanelEmptyGateAsksAddressAgain(t *testing.T) {
+	out, err := ask(t, []string{goodToken, "42", "bot.example.com",
+		"https://gated.example.com", "goodpanel", "", // ворот нет: адрес заново
+		"https://panel.example.com", "goodpanel"}, `ask_all; echo "RESULT $PANEL_URL|$PANEL_COOKIE"`)
+	if err != nil || !strings.Contains(out, "RESULT https://panel.example.com|") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
+// Версия панели берётся из ответа, а что-то кроме версии на экран не попадает.
+func TestPanelStatusVersion(t *testing.T) {
+	cases := map[string]string{
+		`{"response":{"version":"2.3.1","build":{"version":"x"}}}`: "200\n2.3.1\n",
+		`{"response":{"version": "3.0.0-rc.1"}}`:                   "200\n3.0.0-rc.1\n",
+		`{"response":{"version":"<b>1"}}`:                          "200\n\n",
+		`не json`:                                                  "200\n\n",
+	}
+	for body, want := range cases {
+		out, err := bash(t, nil, `curl() { cat >/dev/null; printf '%s\n200' '`+body+`'; }; panel_status https://p tok`)
+		if err != nil || out != want {
+			t.Errorf("%s: %q (%v), ждали %q", body, out, err, want)
+		}
+	}
+}
+
+// Имя бота из ответа Telegram печатается, только если похоже на имя бота.
+func TestTgGetMeName(t *testing.T) {
+	out, err := bash(t, nil, `curl() { cat >/dev/null; printf '{"ok":true,"result":{"username":"m32_bot"}}'; }; tg_get_me tok`)
+	if err != nil || out != "m32_bot" {
+		t.Errorf("имя %q (%v)", out, err)
+	}
+	if out, err := bash(t, nil, `curl() { cat >/dev/null; printf '{"ok":true,"result":{"username":"bad name"}}'; }; tg_get_me tok`); err == nil {
+		t.Errorf("странное имя принято: %q", out)
+	}
+}
+
+func TestPortOwner(t *testing.T) {
+	listing := `ss() { printf '%s\n' 'LISTEN 0 511 0.0.0.0:443 0.0.0.0:* users:(("nginx",pid=10,fd=6))' 'LISTEN 0 511 [::]:8080 [::]:*'; }; `
+	for port, want := range map[string]string{"443": "nginx", "80": "", "8080": "занят"} {
+		out, err := bash(t, nil, listing+"port_owner "+port)
+		if err != nil || out != want {
+			t.Errorf("порт %s: %q (%v), ждали %q", port, out, err, want)
+		}
+	}
+}
+
+// task ставит переменные в этой же оболочке и возвращает код команды.
+func TestTask(t *testing.T) {
+	out, err := bash(t, nil, `f() { X=1; }; task "делаю|сделано" f; echo "X=$X"; g() { return 3; }; task "ещё" g || echo "RC=$?"`)
+	if err != nil || !strings.Contains(out, "X=1") || !strings.Contains(out, "✓ сделано") || !strings.Contains(out, "RC=3") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
+// Остановка: карточка с тем, что случилось и что сделать; до установки сервер не тронут, после неё повтор продолжит.
+func TestDieCard(t *testing.T) {
+	out, err := bash(t, nil, `die "что случилось" "что сделать" "строка журнала"`)
+	if err == nil {
+		t.Fatal("die не остановил")
+	}
+	for _, want := range []string{"✗  Остановился", "что случилось", "› что сделать", "строка журнала", "На сервере ничего не изменено"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("нет %q\n%s", want, out)
+		}
+	}
+	out, _ = bash(t, nil, `STAGE=install; die "служба не ответила"`)
+	if !strings.Contains(out, "продолжит с этого места") {
+		t.Errorf("после начала установки нет подсказки про повтор:\n%s", out)
+	}
+}
+
+// Команда упала без своей проверки: установка не обрывается молча, карточка называет шаг и код.
+func TestUnexpectedFailureCard(t *testing.T) {
+	out, err := bash(t, nil, `trap on_exit EXIT; STEP_NAME="Установка"; false`)
+	if err == nil || !strings.Contains(out, "Шаг «Установка» прервался с кодом 1") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, _ := bash(t, nil, `trap on_exit EXIT; die "своя причина"`); strings.Count(out, "Остановился") != 1 {
+		t.Errorf("после die вторая карточка:\n%s", out)
+	}
+}
+
+// Итог: адрес бота, ссылка на админку, что дальше и как обновлять; без https полоса предупреждает.
+func TestFinale(t *testing.T) {
+	vars := `BOT_USERNAME=m32_bot; DOMAIN=bot.example.com; ADMIN_URL=https://bot.example.com/admin/g/abc; `
+	out, err := bash(t, nil, vars+`HTTPS_DONE=1; finale`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"M32 РАБОТАЕТ", "https://t.me/m32_bot", "https://bot.example.com/admin/g/abc",
+		"https://bot.example.com/app", "Что дальше", "sudo worker update", "M32-Bot-Remnawave"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("в итоге нет %q\n%s", want, out)
+		}
+	}
+	out, _ = bash(t, nil, vars+`HTTPS_DONE=0; finale`)
+	if !strings.Contains(out, "ОСТАЛСЯ HTTPS") {
+		t.Errorf("без https нет предупреждения:\n%s", out)
+	}
+}
+
+// Ссылка на админку из worker admin link попадает в итоговую карточку.
+func TestRunInstallShowsAdminLink(t *testing.T) {
+	stubs, _ := resumeStubs(t)
+	out, err := bash(t, nil, stubs+`runuser() { case "$*" in *"admin link"*) printf 'Ссылка на админку:\nhttps://bot.example.com/admin/g/s3cr3t\n' ;; esac; }
+run_install 0 /бинарник`)
+	if err != nil || !strings.Contains(out, "админка       https://bot.example.com/admin/g/s3cr3t") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
+// Паспорт сервера: что занято на 80 и 443 и стоит ли уже M32.
+func TestPassport(t *testing.T) {
+	out, err := bash(t, nil, `SRV_HOST=m32; SRV_OS="Ubuntu 24.04"; SRV_ARCH=x86_64; SRV_CPU=2; SRV_RAM=1.9; SRV_DISK=30
+SRV_IP=203.0.113.5; SRV_P80=""; SRV_P443=nginx; DONE_FILE=/нет; ENV_FILE=/нет; passport`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"m32 · Ubuntu 24.04", "ядер 2", "203.0.113.5", "80: свободен, 443: nginx", "не установлен"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("в паспорте нет %q\n%s", want, out)
+		}
+	}
+}
