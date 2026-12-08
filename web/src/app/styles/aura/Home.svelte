@@ -4,8 +4,8 @@
   // показать, решает model/home.ts, вид только рисует.
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
-  import { createLoader } from '../../../lib/view'
   import { useApp } from '../../context'
+  import { tariffsLoader } from '../../model/data'
   import { isLive } from '../../model/home'
   import { FreeTrial } from '../../model/trial.svelte'
   import HomeActs from './home/HomeActs.svelte'
@@ -23,7 +23,7 @@
   const app = useApp()
   const me = app.me
   const trial = new FreeTrial({ ...app, t })
-  const list = createLoader(() => app.ep.tariffs())
+  const list = tariffsLoader(app)
   const tariffs = $derived($list.status === 'ready' ? $list.data.tariffs : null)
 </script>
 

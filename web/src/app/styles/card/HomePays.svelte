@@ -2,8 +2,8 @@
   // Последние движения баланса на главной: три строки и «Все» на историю. Пока не пришли или их нет, блока нет.
   import { useT } from '../../../lib/context'
   import { money } from '../../../lib/texts'
-  import { createLoader } from '../../../lib/view'
   import { useApp } from '../../context'
+  import { historyLoader } from '../../model/data'
   import Block from './Block.svelte'
   import { dayMonth } from './format'
   import List from './List.svelte'
@@ -14,8 +14,9 @@
   }
   let { lang }: Props = $props()
   const t = useT()
-  const { ep, router } = useApp()
-  const history = createLoader(() => ep.history())
+  const app = useApp()
+  const { router } = app
+  const history = historyLoader(app)
   const items = $derived($history.status === 'ready' ? $history.data.items.slice(0, 3) : [])
 </script>
 

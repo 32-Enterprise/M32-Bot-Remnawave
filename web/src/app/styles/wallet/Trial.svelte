@@ -1,15 +1,15 @@
 <script lang="ts">
   // Платный пробный «Кошелька» одним экраном: цена и срок пробного в шапке, тариф после него группой строк,
   // срок плитками, внизу итог и «Оплатить», оплата подтверждается шторкой (TrialConfirm). Тариф и срок из
-  // адреса выбраны сразу, иначе свой тариф абонента и его короткий срок. Оплата в model/trial.svelte.ts.
+  // адреса выбраны сразу, иначе по общему правилу model/choice.ts. Оплата в model/trial.svelte.ts.
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
   import { haptic } from '../../../lib/telegram'
   import { money } from '../../../lib/texts'
-  import type { MeResponse, TariffView } from '../../../lib/types.gen'
+  import type { TariffView } from '../../../lib/types.gen'
   import { useApp } from '../../context'
+  import { buyChoice } from '../../model/choice'
   import { tariffsLoader } from '../../model/data'
-  import { shortestPeriod } from '../../model/period'
   import { PaidTrial } from '../../model/trial.svelte'
   import PeriodTiles from './PeriodTiles.svelte'
   import TariffRows from './TariffRows.svelte'
@@ -32,15 +32,13 @@
   const days = $derived(pickedDays ?? Number(params.days ?? 0))
   let confirm = $state(false)
 
-  function current(list: TariffView[], m: MeResponse) {
-    const tr = list.find((x) => x.id === tariffId) ?? list.find((x) => x.id === m.sub?.tariff_id) ?? list[0]
-    const p = tr?.periods.find((x) => x.days === days) ?? (tr ? shortestPeriod(tr.periods) : null)
-    return { tr, p }
-  }
+  const list = $derived($tariffs.status === 'ready' ? $tariffs.data.tariffs : [])
+  // Своего тарифа у пробного нет: выбор как у подарка, без подписки.
+  const choice = $derived(buyChoice(list, null, tariffId, days))
   function pickTariff(x: TariffView) {
     haptic(tg, 'light')
+    pickedDays = choice?.period.days ?? 0
     pickedTariff = x.id
-    pickedDays = shortestPeriod(x.periods)?.days ?? 0
   }
 </script>
 
@@ -55,7 +53,8 @@
     {#if offer}
       <Async view={$tariffs} retry={() => tariffs.reload()} isEmpty={(d) => d.tariffs.length === 0} emptyKey="app.buy_empty">
         {#snippet children(d)}
-          {@const { tr, p } = current(d.tariffs, m)}
+          {@const tr = choice?.tariff}
+          {@const p = choice?.period}
           <h2 class="w-q">{$t('app.wallet_q_tariff')}</h2>
           <TariffRows tariffs={d.tariffs} lang={m.lang} selected={tr?.id} own={m.sub?.tariff_id} onpick={pickTariff} />
           {#if tr && p}

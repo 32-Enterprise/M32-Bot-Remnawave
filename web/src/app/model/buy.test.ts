@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiError, NetworkError } from '../../lib/api'
 import { golden } from '../../lib/testing/golden'
 import type { BuyResponse, ErrorBody, MeResponse, QuoteResponse, TariffsResponse } from '../../lib/types.gen'
-import { BuyFlow, cheapest, missing, periodOf } from './buy.svelte'
+import { BuyFlow, cheapest, lowestPrice, missing, periodOf } from './buy.svelte'
 import { testDeps } from './testDeps'
 
 const quote = golden<QuoteResponse>('quote_enough')
@@ -21,6 +21,14 @@ describe('покупка: суммы', () => {
     expect(periodOf(tr, 999)).toBeUndefined()
     expect(missing(25000, 10000)).toBe(15000)
     expect(missing(25000, 40000)).toBe(0)
+  })
+
+  it('«Тарифы от»: самая низкая цена среди всех тарифов, без тарифов ничего', () => {
+    const tr = golden<TariffsResponse>('tariffs').tariffs[0]!
+    const cheap = { ...tr, id: 2, periods: [{ ...tr.periods[0]!, days: 7, price: 9900 }] }
+    expect(lowestPrice([tr, cheap])).toBe(9900)
+    expect(lowestPrice([tr])).toBe(25000)
+    expect(lowestPrice([])).toBeNull()
   })
 })
 

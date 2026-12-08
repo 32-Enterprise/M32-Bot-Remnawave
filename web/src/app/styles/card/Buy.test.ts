@@ -101,6 +101,24 @@ describe('покупка вида «Карта»', () => {
     expect(off.root.textContent).not.toContain('Есть промокод')
   })
 
+  it('лента карт встаёт на выбранный тариф: свой, если адрес ничего не говорит', async () => {
+    const one = golden<TariffsResponse>('tariffs').tariffs[0]!
+    const tariffs = vi.fn(async () => ({ tariffs: [one, { ...one, id: 2, name: 'Семья' }, { ...one, id: 3, name: 'Год' }] }))
+    const left = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+      return Number(this.dataset.id ?? 0) * 100
+    })
+    const scroll = vi.spyOn(Element.prototype, 'scrollTo').mockImplementation(() => {})
+    try {
+      const me = sub()
+      const { root } = await show(Buy, { ...me, sub: { ...me.sub!, tariff_id: 2 } }, { tariffs })
+      expect(root.querySelector('[role=radio][aria-checked=true].plate')?.textContent).toContain('Семья')
+      expect(scroll).toHaveBeenCalledWith({ left: 200, behavior: 'instant' })
+    } finally {
+      left.mockRestore()
+      scroll.mockRestore()
+    }
+  })
+
   it('без подписки нет строки «Сейчас у вас» и отметки «Ваш тариф»', async () => {
     const { root } = await show(Buy, golden<MeResponse>('me_no_sub'))
     expect(root.querySelector('.lead')).toBeNull()

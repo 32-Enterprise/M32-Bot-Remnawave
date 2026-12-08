@@ -1,13 +1,14 @@
 <script lang="ts">
   // Подключение тремя шагами на одной карточке: поставить приложение, добавить подписку одной кнопкой, включить VPN
   // в приложении. Устройство выбирается плиткой, ниже запасные пути: ссылка и QR-код (шторкой), другое приложение.
+  import { untrack } from 'svelte'
   import Async from '../../../../lib/Async.svelte'
   import { useT } from '../../../../lib/context'
   import { haptic, openExternal } from '../../../../lib/telegram'
-  import { createLoader } from '../../../../lib/view'
   import { useApp } from '../../../context'
   import { pickApp } from '../../../model/connect'
   import { Copier } from '../../../model/copy.svelte'
+  import { connectLoader } from '../../../model/data'
   import { detectPlatform, PLATFORMS, type Platform } from '../../../platform'
   import Handoff from '../connect/Handoff.svelte'
   import QrSheet from '../connect/QrSheet.svelte'
@@ -18,9 +19,11 @@
 
   const t = useT()
   const app = useApp()
-  const { ep, router, tg, win } = app
+  const { router, tg, win } = app
   const me = app.me
-  const loader = createLoader(() => ep.connect())
+  // Ссылка есть только у подписки: без неё не спрашиваем.
+  const hasSub = $derived($me.status === 'ready' && !!$me.data.sub)
+  const loader = connectLoader(app, untrack(() => hasSub))
   const clip = new Copier(win, tg, 'light')
 
   let platform = $state<Platform>(detectPlatform(win.navigator?.userAgent ?? ''))

@@ -6,7 +6,7 @@
   import { money } from '../../../../lib/texts'
   import type { MeResponse, TariffView } from '../../../../lib/types.gen'
   import { useApp } from '../../../context'
-  import { cheapest } from '../../../model/buy.svelte'
+  import { lowestPrice } from '../../../model/buy.svelte'
   import { homeActions, type HomeAction } from '../../../model/home'
   import type { FreeTrial } from '../../../model/trial.svelte'
   import Icon from '../ui/Icon.svelte'
@@ -26,7 +26,7 @@
   const acts = $derived(homeActions(me))
   const main = $derived(acts.find((a) => a.main))
   const orbs = $derived(orbsOf(me, main))
-  const from = $derived(tariffs && tariffs.length > 0 ? Math.min(...tariffs.map(cheapest)) : null)
+  const from = $derived(tariffs ? lowestPrice(tariffs) : null)
 
   function act(a: HomeAction) {
     if (a.kind === 'trial') return void trial.start()

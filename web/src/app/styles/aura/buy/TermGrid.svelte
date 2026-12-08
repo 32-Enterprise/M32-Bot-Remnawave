@@ -1,9 +1,8 @@
 <script lang="ts">
-  // Сроки тарифа плитками на выбор: срок, скидка к самому короткому, цена и цена за месяц (model/choice.ts).
+  // Сроки тарифа плитками на выбор: срок, скидка к самому короткому, цена и цена за месяц (считает ядро).
   import { useT } from '../../../../lib/context'
   import { money } from '../../../../lib/texts'
   import type { TariffView } from '../../../../lib/types.gen'
-  import { periodDeal } from '../../../model/choice'
   import { termText } from '../view'
 
   interface Props {
@@ -19,14 +18,13 @@
 
 <div class="terms" role="radiogroup" aria-label={$t('app.buy_period_title')}>
   {#each tariff.periods as p (p.days)}
-    {@const deal = periodDeal(tariff, p)}
     <button class="term au-press" class:on={p.days === selected} role="radio" aria-checked={p.days === selected} type="button" onclick={() => onpick(p.days)}>
       <span class="m">{termText($t, p.days)}</span>
-      {#if deal.off > 0}<span class="off">{$t('app.aura_off', { n: deal.off })}</span>{/if}
+      {#if p.saving > 0}<span class="off">{$t('app.aura_off', { n: p.saving })}</span>{/if}
       <span class="p">{money($t, p.price, lang)}</span>
-      {#if deal.off > 0 && p.days >= 60}
-        <span class="pm">{$t('app.aura_per_month', { price: money($t, deal.perMonth, lang) })}</span>
-      {:else if many && deal.off === 0}
+      {#if p.saving > 0 && p.days >= 60}
+        <span class="pm">{$t('app.aura_per_month', { price: money($t, p.per_month, lang) })}</span>
+      {:else if many && p.saving === 0}
         <span class="pm">{$t('app.aura_no_discount')}</span>
       {/if}
     </button>

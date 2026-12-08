@@ -101,8 +101,8 @@ export function previewData(o: PreviewOptions): { me: MeResponse; tariffs: Tarif
     me,
     tariffs: {
       tariffs: [
-        { id: 1, name: 'Стандарт', traffic_bytes: 100 * GB, devices: 3, periods: [{ days: 30, price: 25_000 }, { days: 90, price: 67_500 }, { days: 365, price: 240_000 }] },
-        { id: 2, name: 'Семья', traffic_bytes: 0, devices: 6, periods: [{ days: 30, price: 39_000 }, { days: 365, price: 374_400 }] },
+        { id: 1, name: 'Стандарт', traffic_bytes: 100 * GB, devices: 3, periods: [{ days: 30, price: 25_000, per_month: 25_000, saving: 0 }, { days: 90, price: 67_500, per_month: 22_500, saving: 10 }, { days: 365, price: 240_000, per_month: 19_700, saving: 21 }] },
+        { id: 2, name: 'Семья', traffic_bytes: 0, devices: 6, periods: [{ days: 30, price: 39_000, per_month: 39_000, saving: 0 }, { days: 365, price: 374_400, per_month: 30_800, saving: 21 }] },
       ],
     },
     devices: { devices: [seen('sample-1', 'android', 'Телефон', 0), seen('sample-2', 'windows', 'Ноутбук', 2)] },

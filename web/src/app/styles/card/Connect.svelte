@@ -6,10 +6,10 @@
   import { useT } from '../../../lib/context'
   import Qr from '../../../lib/Qr.svelte'
   import { haptic, openExternal } from '../../../lib/telegram'
-  import { createLoader } from '../../../lib/view'
   import { useApp } from '../../context'
   import { pickApp } from '../../model/connect'
   import { Copier } from '../../model/copy.svelte'
+  import { connectLoader } from '../../model/data'
   import { detectPlatform, PLATFORMS, type Platform } from '../../platform'
   import Bar from './Bar.svelte'
   import Block from './Block.svelte'
@@ -23,10 +23,10 @@
 
   const t = useT()
   const app = useApp()
-  const { ep, router, tg, win } = app
+  const { router, tg, win } = app
   const me = app.me
   // Ссылка есть только у подписки: без неё не спрашиваем.
-  const loader = createLoader(() => ep.connect(), { auto: false })
+  const loader = connectLoader(app, true, { auto: false })
   let asked = false
   const clip = new Copier(win, tg, 'light')
   const ICON: Record<Platform, CardIcon> = { ios: 'phone', android: 'android', desktop: 'monitor' }

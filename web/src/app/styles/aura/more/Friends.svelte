@@ -2,9 +2,9 @@
   // Друзья: сколько пришло и сколько заработано, «Пригласить» и копирование ссылки. Цифры догружаются отдельно.
   import { useT } from '../../../../lib/context'
   import { money } from '../../../../lib/texts'
-  import { createLoader } from '../../../../lib/view'
   import { useApp } from '../../../context'
   import { Copier } from '../../../model/copy.svelte'
+  import { refLoader } from '../../../model/data'
   import Icon from '../ui/Icon.svelte'
 
   interface Props {
@@ -12,8 +12,9 @@
   }
   let { lang }: Props = $props()
   const t = useT()
-  const { ep, router, tg, win } = useApp()
-  const ref = createLoader(() => ep.ref())
+  const app = useApp()
+  const { router, tg, win } = app
+  const ref = refLoader(app)
   const clip = new Copier(win, tg, 'light')
   const r = $derived($ref.status === 'ready' ? $ref.data : null)
 </script>

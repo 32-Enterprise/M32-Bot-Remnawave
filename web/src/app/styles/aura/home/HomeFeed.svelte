@@ -1,10 +1,11 @@
 <script lang="ts">
   // Низ главной: одна строка-предложение «Пригласить друзей» и последние операции по балансу со ссылкой «Все».
   // Операции догружаются отдельно и появляются, только если они есть. Выключенного раздела нет.
+  import { untrack } from 'svelte'
   import { useT } from '../../../../lib/context'
   import type { MeResponse } from '../../../../lib/types.gen'
-  import { createLoader } from '../../../../lib/view'
   import { useApp } from '../../../context'
+  import { historyLoader } from '../../../model/data'
   import { featureOn } from '../../../model/sections'
   import Icon from '../ui/Icon.svelte'
   import OpRow from '../ui/OpRow.svelte'
@@ -14,10 +15,11 @@
   }
   let { me }: Props = $props()
   const t = useT()
-  const { ep, router } = useApp()
+  const app = useApp()
+  const { router } = app
 
   const ref = $derived(featureOn(me.features, 'referrals'))
-  const history = createLoader(() => (featureOn(me.features, 'balance') ? ep.history() : Promise.resolve({ items: [] })))
+  const history = historyLoader(app, untrack(() => featureOn(me.features, 'balance')))
   const items = $derived($history.status === 'ready' ? $history.data.items.slice(0, 3) : [])
 </script>
 

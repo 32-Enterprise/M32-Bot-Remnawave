@@ -5,8 +5,8 @@
   import { onMount } from 'svelte'
   import { useT } from '../../../lib/context'
   import type { MeResponse } from '../../../lib/types.gen'
-  import { createLoader } from '../../../lib/view'
   import { useApp } from '../../context'
+  import { devicesLoader, tariffsLoader } from '../../model/data'
   import { homeKind } from '../../model/home'
   import { featureOn } from '../../model/sections'
   import { FreeTrial } from '../../model/trial.svelte'
@@ -30,8 +30,8 @@
   // Устройства нужны ленте и строке внимания, тарифы только главной без подписки: список грузится, когда он нужен.
   const showDevices = $derived(featureOn(me.features, 'devices') && !!me.sub)
   const noSub = $derived(!me.sub)
-  const devices = createLoader(() => app.ep.devices(), { auto: false })
-  const tariffs = createLoader(() => app.ep.tariffs(), { auto: false })
+  const devices = devicesLoader(app, true, { auto: false })
+  const tariffs = tariffsLoader(app, { auto: false })
   $effect(() => {
     if (showDevices) void devices.reload()
   })

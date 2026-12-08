@@ -3,7 +3,6 @@
   import { useT } from '../../../lib/context'
   import { money } from '../../../lib/texts'
   import type { PeriodView } from '../../../lib/types.gen'
-  import { perMonth, saving } from '../../model/terms'
   import { termText } from './format'
 
   interface Props {
@@ -19,12 +18,11 @@
 
 <div class="terms" role="radiogroup" aria-label={label}>
   {#each periods as p (p.days)}
-    {@const off = saving(p, periods)}
     <button class="opt" class:on={p.days === value} type="button" role="radio" aria-checked={p.days === value} onclick={() => onpick(p.days)}>
       <span class="n">{termText($t, p.days)}</span>
       <span class="p num">{money($t, p.price, lang)}</span>
-      <span class="pm num">{off > 0 ? $t('app.card_per_month', { price: money($t, perMonth(p), lang) }) : $t('app.card_no_discount')}</span>
-      {#if off > 0}<span class="off num">{$t('app.card_off', { n: off })}</span>{/if}
+      <span class="pm num">{p.saving > 0 ? $t('app.card_per_month', { price: money($t, p.per_month, lang) }) : $t('app.card_no_discount')}</span>
+      {#if p.saving > 0}<span class="off num">{$t('app.card_off', { n: p.saving })}</span>{/if}
     </button>
   {/each}
 </div>

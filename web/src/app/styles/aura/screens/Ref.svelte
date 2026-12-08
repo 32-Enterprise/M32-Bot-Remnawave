@@ -4,18 +4,18 @@
   import { useT } from '../../../../lib/context'
   import { openChat } from '../../../../lib/telegram'
   import { money } from '../../../../lib/texts'
-  import { createLoader } from '../../../../lib/view'
   import { useApp } from '../../../context'
   import { Copier } from '../../../model/copy.svelte'
+  import { refLoader } from '../../../model/data'
   import { langOf } from '../../../model/fail'
   import Icon from '../ui/Icon.svelte'
   import Page from '../ui/Page.svelte'
 
   const t = useT()
   const app = useApp()
-  const { ep, tg, win } = app
+  const { tg, win } = app
   const me = app.me
-  const loader = createLoader(() => ep.ref())
+  const loader = refLoader(app)
   const clip = new Copier(win, tg, 'light')
   const lang = $derived(langOf($me))
 </script>

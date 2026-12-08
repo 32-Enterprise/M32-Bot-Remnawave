@@ -7,7 +7,7 @@
   import { money } from '../../../lib/texts'
   import type { TariffView } from '../../../lib/types.gen'
   import { useApp } from '../../context'
-  import { basePeriod, perMonth } from '../../model/terms'
+  import { shortestPeriod } from '../../model/choice'
   import Card, { type Material } from './Card.svelte'
   import { monogram } from './format'
 
@@ -76,7 +76,7 @@
 
 <div class="rail rise d2" bind:this={rail} role="radiogroup" aria-label={label} onscroll={settle}>
   {#each tariffs as x, i (x.id)}
-    {@const base = basePeriod(x.periods)}
+    {@const base = shortestPeriod(x.periods)}
     <div class="slot" class:on={x.id === value} data-id={x.id}>
       <Card material={material(i, tariffs.length)} seed={i * 2 + 1} radio checked={x.id === value} shine={x.id === value} class="pick" onclick={() => pick(x.id)}>
         <span class="top">
@@ -90,7 +90,7 @@
             <span class="tmeta">{x.devices > 0 ? $t('app.card_devices', { n: x.devices }) : $t('app.card_devices_any')}</span>
           </span>
           {#if base}
-            <span class="tprice num">{money($t, perMonth(base), lang)}<small>{$t('app.card_a_month')}</small></span>
+            <span class="tprice num">{money($t, base.per_month, lang)}<small>{$t('app.card_a_month')}</small></span>
           {/if}
         </span>
       </Card>

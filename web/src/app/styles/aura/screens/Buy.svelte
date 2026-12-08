@@ -5,10 +5,10 @@
   import Async from '../../../../lib/Async.svelte'
   import { useT } from '../../../../lib/context'
   import { date, money } from '../../../../lib/texts'
-  import { createLoader } from '../../../../lib/view'
   import { useApp } from '../../../context'
   import { BuyFlow } from '../../../model/buy.svelte'
   import { buyChoice } from '../../../model/choice'
+  import { tariffsLoader } from '../../../model/data'
   import { langOf } from '../../../model/fail'
   import { isLive } from '../../../model/home'
   import { featureOn } from '../../../model/sections'
@@ -25,10 +25,10 @@
   let { params }: Props = $props()
   const t = useT()
   const app = useApp()
-  const { ep, router } = app
+  const { router } = app
   const me = app.me
   const flow = new BuyFlow({ ...app, t })
-  const tariffs = createLoader(() => ep.tariffs())
+  const tariffs = tariffsLoader(app)
 
   let picked = $state<{ tariff: number; days: number } | null>(null)
   const want = $derived(picked ?? { tariff: Number(params.tariff ?? 0), days: Number(params.days ?? 0) })

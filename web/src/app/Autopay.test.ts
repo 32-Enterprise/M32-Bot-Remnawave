@@ -141,7 +141,7 @@ describe('Sub: автоплатёж', () => {
 })
 
 describe('Платный пробный', () => {
-  const tariffs: TariffsResponse = { tariffs: [{ id: 7, name: 'Месяц', traffic_bytes: 0, devices: 0, periods: [{ days: 30, price: 25000 }] }] }
+  const tariffs: TariffsResponse = { tariffs: [{ id: 7, name: 'Месяц', traffic_bytes: 0, devices: 0, periods: [{ days: 30, price: 25000, per_month: 25000, saving: 0 }] }] }
   const paid = { price: 1000, days: 3, free_too: false }
 
   it('главная: только платный пробный ведёт на выбор тарифа', async () => {

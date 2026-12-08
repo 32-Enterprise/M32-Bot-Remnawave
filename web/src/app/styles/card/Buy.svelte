@@ -5,12 +5,12 @@
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
   import { date, money, traffic } from '../../../lib/texts'
-  import { createLoader } from '../../../lib/view'
   import { useApp } from '../../context'
   import { BuyFlow } from '../../model/buy.svelte'
+  import { bestSaving, buyChoice } from '../../model/choice'
+  import { tariffsLoader } from '../../model/data'
   import { isLive, untilOf } from '../../model/home'
   import { featureOn } from '../../model/sections'
-  import { bestSaving, pickOf } from '../../model/terms'
   import Bar from './Bar.svelte'
   import Block from './Block.svelte'
   import { around, dayMonth, MARK, termText } from './format'
@@ -29,9 +29,9 @@
   let { params }: Props = $props()
   const t = useT()
   const app = useApp()
-  const { ep, router } = app
+  const { router } = app
   const me = app.me
-  const tariffs = createLoader(() => ep.tariffs())
+  const tariffs = tariffsLoader(app)
   const flow = new BuyFlow({ ...app, t })
 
   let tariff = $state(0)
@@ -39,16 +39,16 @@
   const m = $derived($me.status === 'ready' ? $me.data : null)
   const lang = $derived(m?.lang ?? 'ru')
   const list = $derived($tariffs.status === 'ready' ? $tariffs.data.tariffs : [])
-  const pick = $derived(pickOf(list, tariff || Number(params.tariff ?? 0), days || Number(params.days ?? 0), m?.sub?.tariff_id ?? 0))
+  const pick = $derived(buyChoice(list, m?.sub ?? null, tariff || Number(params.tariff ?? 0), days || Number(params.days ?? 0)))
   const pickId = $derived(pick?.tariff.id ?? 0)
-  const pickDays = $derived(pick?.days ?? 0)
+  const pickDays = $derived(pick?.period.days ?? 0)
   $effect(() => {
     if (pickId > 0 && pickDays > 0) void flow.loadQuote(pickId, pickDays)
   })
   const q = $derived(flow.quote.view === 'ready' ? flow.quote.q : null)
   const live = $derived(m?.sub && isLive(m.sub) ? m.sub : null)
   const now = $derived(live ? around($t('app.card_now', { tariff: MARK, date: dayMonth(untilOf(live), lang) })) : null)
-  const sum = $derived(pick ? around($t('app.card_pick_sum', { tariff: MARK, term: termText($t, pick.days) })) : null)
+  const sum = $derived(pick ? around($t('app.card_pick_sum', { tariff: MARK, term: termText($t, pick.period.days) })) : null)
 </script>
 
 <Page title={$t('app.card_plans_title')} back flow>
@@ -65,12 +65,12 @@
   <Async view={$tariffs} retry={() => tariffs.reload()} isEmpty={(d) => d.tariffs.length === 0} emptyKey="app.buy_empty">
     {#snippet children(data)}
       {#if pick && m}
-        {@const best = bestSaving(pick.tariff.periods)}
+        {@const best = bestSaving(pick.tariff)}
         <Rail tariffs={data.tariffs} value={pick.tariff.id} current={live?.tariff_id} brand={m.app_name} {lang} label={$t('app.buy_title')} onpick={(id) => (tariff = id)} />
         <p class="perks rise d2"><Icon name="infinity" size={16} />{$t('app.card_traffic', { traffic: traffic($t, pick.tariff.traffic_bytes) })}</p>
 
         <Block title={$t('app.buy_period_title')} note={best > 0 ? $t('app.card_save_upto', { n: best }) : ''} class="d3">
-          <Terms periods={pick.tariff.periods} value={pick.days} {lang} label={$t('app.buy_period_title')} onpick={(d) => (days = d)} />
+          <Terms periods={pick.tariff.periods} value={pick.period.days} {lang} label={$t('app.buy_period_title')} onpick={(d) => (days = d)} />
         </Block>
 
         <Block title={$t('app.pay_title')} class="d4">
@@ -81,7 +81,7 @@
             {#if q.missing > 0}<p class="note">{$t('app.card_topup_next')}</p>{/if}
           {:else if flow.quote.view === 'error'}
             <p class="error" role="alert">{flow.quote.text}</p>
-            <button class="btn wide soft" type="button" onclick={() => flow.loadQuote(pick.tariff.id, pick.days)}>{$t('app.retry')}</button>
+            <button class="btn wide soft" type="button" onclick={() => flow.loadQuote(pick.tariff.id, pick.period.days)}>{$t('app.retry')}</button>
           {:else}
             <SkRows n={1} />
           {/if}
@@ -102,7 +102,7 @@
     </p>
   {/if}
   {#if flow.failure}<p class="error" role="alert">{flow.failure}</p>{/if}
-  <button class="btn wide" type="button" disabled={!q || !pick || flow.busy} onclick={() => pick && flow.pay(pick.tariff.id, pick.days)}>
+  <button class="btn wide" type="button" disabled={!q || !pick || flow.busy} onclick={() => pick && flow.pay(pick.tariff.id, pick.period.days)}>
     {#if q && q.missing > 0}{$t('app.buy_topup_diff', { amount: money($t, q.missing, lang) })}{:else}{$t('app.card_pay', { price: q ? money($t, q.price, lang) : '' })}{/if}
   </button>
 </Bar>

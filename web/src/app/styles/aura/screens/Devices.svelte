@@ -2,10 +2,11 @@
   // Устройства: места тарифа счётчиком, список с платформой и последним подключением. Нажатие на строку даёт имя,
   // корзина удаляет через шторку; есть место: строка подключения, внизу сброс всех. Пустой список: что делать
   // и кнопка подключения (model/devices.svelte.ts).
+  import { untrack } from 'svelte'
   import Async from '../../../../lib/Async.svelte'
   import { useT } from '../../../../lib/context'
-  import { createLoader } from '../../../../lib/view'
   import { useApp } from '../../../context'
+  import { devicesLoader } from '../../../model/data'
   import { deviceDetails, deviceLimit, DevicesFlow, deviceTitle } from '../../../model/devices.svelte'
   import AskSheet from '../devices/AskSheet.svelte'
   import Empty from '../devices/Empty.svelte'
@@ -18,7 +19,9 @@
   const t = useT()
   const app = useApp()
   const me = app.me
-  const loader = createLoader(() => app.ep.devices())
+  // Без подписки устройств нет: не спрашиваем.
+  const hasSub = $derived($me.status === 'ready' && !!$me.data.sub)
+  const loader = devicesLoader(app, untrack(() => hasSub))
   const flow = new DevicesFlow({ ...app, t }, loader)
   const limit = $derived(deviceLimit($me))
   const tariff = $derived($me.status === 'ready' ? ($me.data.sub?.tariff ?? '') : '')

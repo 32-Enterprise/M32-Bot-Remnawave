@@ -14,6 +14,11 @@ export function cheapest(tr: TariffView): number {
   return Math.min(...tr.periods.map((p) => p.price))
 }
 
+/** Самая низкая цена среди всех тарифов, копейки: «Тарифы от …» на главной. Тарифов нет: null. */
+export function lowestPrice(tariffs: TariffView[]): number | null {
+  return tariffs.length > 0 ? Math.min(...tariffs.map(cheapest)) : null
+}
+
 /** Срок тарифа по числу дней. */
 export function periodOf(tr: TariffView, days: number): PeriodView | undefined {
   return tr.periods.find((p) => p.days === days)
