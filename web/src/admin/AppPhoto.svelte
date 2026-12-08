@@ -1,13 +1,13 @@
 <script lang="ts">
   import type { AdminDesign } from '../lib/types.gen'
   import { api, errText } from './api'
-  import { place } from './menu'
   import { toBase64 } from './appIconView'
   import { photoProblem, sizeText } from './designView'
+  import Line from './ui/Line.svelte'
 
-  // Фото экрана app: картинка над сообщением бота с кнопкой «Открыть» в режиме Mini App. Тот же склад фото, что
-  // у «Оформления» (/design/photo), фото остальных экранов там. version растёт после загрузки и сброса: макет
-  // перечитывает картинку, 0 значит фото нет.
+  // Строка «Фото над кнопкой «Открыть»»: картинка над сообщением бота с кнопкой «Открыть» в режиме Mini App. Тот же
+  // склад фото, что у «Меню и кнопки» (/design/photo), фото остальных экранов там. version растёт после загрузки
+  // и сброса: макет перечитывает картинку, 0 значит фото нет.
   let { version = $bindable(0) }: { version?: number } = $props()
 
   const KEY = 'app'
@@ -63,15 +63,46 @@
   })
 </script>
 
-<section class="box">
-  <h2>Фото над кнопкой «Открыть»</h2>
-  <p class="muted">
-    {photo ? `Загружено фото, ${photo.mime === 'image/png' ? 'PNG' : 'JPEG'}, ${sizeText(photo.size)}.` : 'Своего фото нет: бот покажет общий баннер или пришлёт сообщение без фото.'}
-    Фото остальных экранов бота в разделе <a href={place('design')}>«Меню и кнопки»</a>.
-  </p>
-  <div class="row">
+<Line
+  label="Фото над кнопкой «Открыть»"
+  hint={photo
+    ? `Своё фото, ${photo.mime === 'image/png' ? 'PNG' : 'JPEG'}, ${sizeText(photo.size)}`
+    : 'Своего нет: бот покажет общий баннер или сообщение без фото'}
+>
+  <label class="file">
     <input type="file" accept="image/jpeg,image/png" aria-label="Фото экрана «Открыть приложение»" disabled={busy || !design} onchange={pick} />
-    {#if photo}<button class="quiet" disabled={busy} onclick={reset}>Убрать фото</button>{/if}
-  </div>
-  {#if error}<p class="err" role="alert">{error}</p>{/if}
-</section>
+    <span>{photo ? 'Заменить' : 'Загрузить'}</span>
+  </label>
+  {#if photo}<button class="quiet" disabled={busy} onclick={reset}>Убрать</button>{/if}
+</Line>
+{#if error}<p class="err" role="alert">{error}</p>{/if}
+
+<style>
+  .file {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-s);
+    background: var(--btn-bg);
+    color: var(--ink);
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .file:focus-within {
+    outline: 2px solid var(--link);
+    outline-offset: 2px;
+  }
+  .file input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .err {
+    margin: 8px 0 0;
+    font-size: 12px;
+  }
+</style>

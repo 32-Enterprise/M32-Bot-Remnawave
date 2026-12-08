@@ -17,6 +17,7 @@
 | `Toggle.svelte` | флаг переключателем | `bind:checked`, `label`, `hint?`, `disabled?`, `bare?` (подпись только для чтения с экрана), `onchange?(on)` |
 | `Money.svelte` | сумма в рублях | `bind:kop` (копейки или `null`, пока ввод не разобран), `label`, `id`, `hint?` |
 | `money.ts` | деньги на экране | `rub(kop)` «1 990,00 ₽», `parseRub(s)`, `rubField(kop)` для поля |
+| `Line.svelte` | строка настройки на листе: слева название и пояснение, справа поле, значение или кнопки | `label`, `hint?`, `id?` (название подписывает поле), `href?` (строка целиком ссылка со стрелкой), правая часть детьми |
 | `Field.svelte` | поле формы с подписью | `label`, `id`, `hint?`, `wide?` (на обе колонки `.form2`), поле детьми |
 | `Stats.svelte` | полоса ключевых цифр | `items: {label, value, note?, tone?: 'ok'\|'warn'\|'danger', delta?: {text, dir: 'up'\|'down'\|'flat', tone: 'ok'\|'danger'\|'muted'}}[]`; `delta` рисует стрелку к прошлому периоду |
 | `Pill.svelte` | метка состояния в таблице | `tone?: 'ok'\|'warn'\|'danger'\|'info'\|'muted'`, слово детьми; рядом с текстом ставится после элемента (`<span>` или `<a>`) |

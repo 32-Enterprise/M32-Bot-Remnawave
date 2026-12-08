@@ -1,14 +1,19 @@
+import { styleName, type StyleName } from '../app/styles/names'
+import { plural } from '../lib/texts'
 import type { AdminSetting } from '../lib/types.gen'
 import { ApiError, errText } from './api'
+import { place } from './menu'
 
-// Раздел «Mini App»: режим бота, кнопка меню, название, полный экран. Что включается вместе с режимом, решает ядро
-// (core.SetAppMode), здесь только состояние из настроек и подписи.
+// Раздел «Mini App»: режим бота, кнопка меню, название, вид, полный экран. Что включается вместе с режимом, решает
+// ядро (core.SetAppMode), здесь только состояние из настроек и подписи.
 
 export interface AppState {
   on: boolean // bot.mode=app: бот открывает Mini App
   menu: boolean // app.miniapp: кнопка меню бота открывает Mini App
   name: string // app.name
+  style: StyleName // app.style: вид кабинета
   fullscreen: boolean // app.fullscreen
+  features: { on: number; all: number } // разделы кабинета (feature.*): сколько включено
   hints: Record<string, string> // описание настройки по ключу
 }
 
@@ -20,22 +25,68 @@ export function appState(items: AdminSetting[]): AppState {
     on: val('bot.mode') === 'app',
     menu: val('app.miniapp') === 'true',
     name: val('app.name'),
+    style: styleName(val('app.style')),
     fullscreen: val('app.fullscreen') !== 'false',
+    features: { on: items.filter((s) => s.group === 'features' && s.value === 'true').length, all: items.filter((s) => s.group === 'features').length },
     hints: Object.fromEntries(items.filter((s) => s.screen === 'miniapp').map((s) => [s.key, s.desc])),
   }
 }
 
-/** Состояние режима словами: что сейчас видит абонент. */
-export function modeWords(on: boolean): { title: string; note: string } {
+/** Состояние режима словами: что сейчас видит абонент, что изменит переключение и кнопка переключения. */
+export function modeWords(on: boolean): { state: string; title: string; button: string; will: string[] } {
   return on
     ? {
+        state: 'Сейчас включён',
         title: 'Бот открывает Mini App',
-        note: 'На /start и любой экран меню бот присылает одно сообщение с кнопкой «Открыть», остальное абонент делает в Mini App.',
+        button: 'Выключить Mini App',
+        will: [
+          'Бот снова ответит меню кнопками в чате',
+          'Кнопка меню и кабинет на сайте останутся, их можно выключить отдельно',
+        ],
       }
     : {
+        state: 'Сейчас выключен',
         title: 'Бот отвечает кнопками в чате',
-        note: 'Абонент пользуется меню бота в чате. Включение заодно включит раздел Mini App и кнопку меню бота.',
+        button: 'Включить Mini App',
+        will: [
+          'На /start и любой пункт меню бот пришлёт одно сообщение с кнопкой «Открыть»',
+          'Кнопка меню рядом с полем ввода откроет кабинет',
+          'Раздел «Mini App и веб-кабинет» включится сам, если был выключен',
+        ],
       }
+}
+
+/** Виды кабинета в разделе: название и чем вид отличается. Порядок как в реестре видов (app/styles). */
+export const STYLES: { name: StyleName; title: string; note: string }[] = [
+  { name: 'card', title: 'Карта', note: 'Подписка картой бренда, под ней круглые действия и устройства' },
+  { name: 'wallet', title: 'Кошелёк', note: 'Сцена цвета бренда со сроком, ниже группы строк' },
+  { name: 'aura', title: 'Свет', note: 'Циферблат срока на сцене со светом, ниже плитки' },
+]
+
+/** Название вида. */
+export function styleTitle(name: StyleName): string {
+  return STYLES.find((s) => s.name === name)?.title ?? name
+}
+
+/** Проверка готовности к включению: что в порядке и что ещё сделать. */
+export interface Check {
+  ok: boolean
+  text: string
+  href?: string // где поправить
+}
+
+/** Готовность Mini App: название, своя иконка, тарифы на витрине. null: ещё не знаем. */
+export function readiness(name: string, customIcon: boolean | null, tariffs: number | null): Check[] {
+  const out: Check[] = [name.trim() ? { ok: true, text: 'Название задано' } : { ok: false, text: 'Нет названия: в шапке будет «Кабинет»' }]
+  if (customIcon !== null) out.push(customIcon ? { ok: true, text: 'Своя иконка' } : { ok: false, text: 'Иконка по умолчанию' })
+  if (tariffs !== null) {
+    out.push(
+      tariffs > 0
+        ? { ok: true, text: `${tariffs} ${plural(tariffs, ['тариф', 'тарифа', 'тарифов'])} на витрине` }
+        : { ok: false, text: 'Нет тарифов на витрине', href: place('tariffs') },
+    )
+  }
+  return out
 }
 
 export interface Problem {

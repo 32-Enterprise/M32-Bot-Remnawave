@@ -39,6 +39,7 @@ async function show(style: StyleName, state: HomeKind) {
   await settle()
   return {
     target,
+    rename: p.rename,
     stop() {
       void unmount(app)
       target.remove()
@@ -88,7 +89,7 @@ describe('кабинет на примере', () => {
     expect((await ctx.ep.devices()).devices).toHaveLength(2)
     expect((await ctx.ep.me()).style).toBe('wallet')
     let done = 0
-    for (const call of [ctx.ep.buy(1, 30, 25_000, 'k'), ctx.ep.trial(), ctx.ep.deleteDevice('sample-1'), ctx.ep.history()]) {
+    for (const call of [ctx.ep.buy(1, 30, 25_000, 'k'), ctx.ep.trial(), ctx.ep.deleteDevice('sample-1'), ctx.ep.promo('CODE')]) {
       void call.then(() => done++, () => done++)
     }
     ctx.router.go('/buy')
@@ -99,6 +100,34 @@ describe('кабинет на примере', () => {
     ctx.router.path.subscribe((p) => (path = p))()
     expect(path).toBe('/')
     untouched()
+  })
+
+  it('история и друзья на примере: главная каждого вида показывает последние движения без запросов', async () => {
+    const { ctx } = previewApp({ style: 'card', t, palette, now })
+    expect((await ctx.ep.history()).items.map((i) => i.reason)).toEqual(['buy', 'topup', 'referral'])
+    expect((await ctx.ep.ref()).invited).toBe(3)
+    expect((await ctx.ep.gifts()).gifts).toEqual([])
+    expect(previewData({ style: 'card', t, palette, state: 'none', now }).history.items).toEqual([])
+    for (const style of STYLE_NAMES) {
+      const r = await show(style, 'active')
+      expect(r.target.textContent, style).toContain('app.reason_buy')
+      untouched()
+      r.stop()
+    }
+  })
+
+  it('название сервиса меняется на главной каждого вида без перезапуска экрана', async () => {
+    for (const style of STYLE_NAMES) {
+      const r = await show(style, 'active')
+      const home = r.target.querySelector('.home')
+      r.rename('Тундра')
+      await settle()
+      expect(r.target.textContent, style).toContain('Тундра')
+      expect(r.target.textContent, style).not.toContain('Сеть')
+      expect(r.target.querySelector('.home'), style).toBe(home)
+      untouched()
+      r.stop()
+    }
   })
 
   it('ответ примера нельзя испортить: каждое чтение отдаёт свою копию', async () => {
