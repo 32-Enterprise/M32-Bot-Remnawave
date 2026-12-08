@@ -19,4 +19,8 @@ var shellDefs = []Def{
 	{Key: "app.more_title", Default: "Ещё", En: "More"},
 	{Key: "app.more_money", Default: "Подписка и оплата", En: "Subscription and payments"},
 	{Key: "app.more_account", Default: "Аккаунт и помощь", En: "Account and help"},
+	// Лист Worker поверх своего дизайна: alert и confirm дизайна в браузере, лист оплаты.
+	{Key: "app.wd_ok", Default: "Хорошо", En: "OK"},
+	{Key: "app.wd_cancel", Default: "Отмена", En: "Cancel"},
+	{Key: "app.wd_close", Default: "Закрыть", En: "Close"},
 }

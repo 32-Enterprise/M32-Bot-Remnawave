@@ -23,6 +23,11 @@ func TestSecureHeaders(t *testing.T) {
 		{"админка", "/admin/", "DENY", ""},
 		{"вебхук", "/pay/stars", "DENY", ""},
 		{"неизвестный адрес", "/nope", "DENY", ""},
+		{"архив своего дизайна", "/design/abc/index.html", "", ""},
+		{"адрес архивов", "/design", "", ""},
+		{"SDK своего дизайна", "/design-sdk/worker-design.js", "", ""},
+		{"похожий адрес", "/designer", "DENY", ""},
+		{"похожий адрес SDK", "/design-sdkx", "DENY", ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

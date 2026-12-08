@@ -114,6 +114,20 @@ func (s faultStore) DeleteSupportBefore(a0 context.Context, a1 time.Time) (_ int
 	return
 }
 
+func (s faultStore) DesignData(a0 context.Context, a1 string) (_ []byte, err error) {
+	if err = s.f.hit("Store.DesignData"); err == nil {
+		return s.Inspect.DesignData(a0, a1)
+	}
+	return
+}
+
+func (s faultStore) Designs(a0 context.Context) (_ []core.Design, err error) {
+	if err = s.f.hit("Store.Designs"); err == nil {
+		return s.Inspect.Designs(a0)
+	}
+	return
+}
+
 func (s faultStore) DeviceNames(a0 context.Context, a1 int64) (_ map[string]string, err error) {
 	if err = s.f.hit("Store.DeviceNames"); err == nil {
 		return s.Inspect.DeviceNames(a0, a1)
@@ -751,6 +765,13 @@ func (s faultTx) HasAutopayConsent(a0 int64) (_ bool, err error) {
 	return
 }
 
+func (s faultTx) HasDesign(a0 string) (_ bool, err error) {
+	if err = s.f.hit("Tx.HasDesign"); err == nil {
+		return s.Tx.HasDesign(a0)
+	}
+	return
+}
+
 func (s faultTx) HasNotice(a0 int64, a1 string, a2 string) (_ bool, err error) {
 	if err = s.f.hit("Tx.HasNotice"); err == nil {
 		return s.Tx.HasNotice(a0, a1, a2)
@@ -985,6 +1006,13 @@ func (s faultTx) SaveCampaign(a0 core.Campaign) (_ int64, err error) {
 func (s faultTx) SaveConsent(a0 core.Consent) (err error) {
 	if err = s.f.hit("Tx.SaveConsent"); err == nil {
 		return s.Tx.SaveConsent(a0)
+	}
+	return
+}
+
+func (s faultTx) SaveDesign(a0 core.Design) (err error) {
+	if err = s.f.hit("Tx.SaveDesign"); err == nil {
+		return s.Tx.SaveDesign(a0)
 	}
 	return
 }

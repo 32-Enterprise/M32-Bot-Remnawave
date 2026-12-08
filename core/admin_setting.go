@@ -97,7 +97,7 @@ func (c *Core) changeSetting(ctx context.Context, actor Actor, p settingPayload)
 	if !ok {
 		return res, ErrNotFound
 	}
-	if err := botTokenElsewhere(p.Key); err != nil {
+	if err := settingElsewhere(p.Key); err != nil {
 		return res, err
 	}
 	if !p.Reset {
@@ -128,8 +128,8 @@ func (c *Core) changeSetting(ctx context.Context, actor Actor, p settingPayload)
 }
 
 // checkLinked проверяет настройку вместе с теми, от которых она зависит: касса без ключей, мягкий доступ без сквада,
-// режим Mini App без раздела. Связанные настройки читаются из cfg: сохранённые или, при правке нескольких сразу,
-// какими они станут.
+// режим Mini App без раздела, вид «Свой» без источника. Связанные настройки читаются из cfg: сохранённые или,
+// при правке нескольких сразу, какими они станут.
 func (c *Core) checkLinked(p settingPayload, cfg Config) error {
 	if err := c.checkGatewayKeys(p); err != nil {
 		return err
@@ -140,6 +140,9 @@ func (c *Core) checkLinked(p settingPayload, cfg Config) error {
 	if err := c.checkBotMode(p, cfg); err != nil {
 		return err
 	}
+	if err := c.checkDesign(p, cfg); err != nil {
+		return err
+	}
 	// Тему «Безопасность» выключить нельзя ни здесь, ни в чужой проверке: о входах и смене ключей владелец знает всегда.
 	if p.Key == "notify.security" && !p.Reset && p.Value != "true" {
 		return WithDetail(ErrBadSetting, "тему безопасности выключить нельзя")
@@ -147,11 +150,15 @@ func (c *Core) checkLinked(p settingPayload, cfg Config) error {
 	return nil
 }
 
-// botTokenElsewhere не пускает bot.token общим путём настроек: токен меняет только RequestBotToken, который
-// проверяет его в Telegram и после «Да» ставит вебхук. Сохранённый без вебхука токен выключил бы бота.
-func botTokenElsewhere(key string) error {
-	if key == "bot.token" {
+// settingElsewhere не пускает общим путём настроек то, что меняет своё действие. bot.token меняет только
+// RequestBotToken, который проверяет его в Telegram и после «Да» ставит вебхук: сохранённый без вебхука токен
+// выключил бы бота. app.design_sha ставит только «Сделать активным»: архив с таким sha должен быть в базе.
+func settingElsewhere(key string) error {
+	switch key {
+	case "bot.token":
 		return ErrTokenOnBotScreen
+	case "app.design_sha":
+		return ErrDesignShaElsewhere
 	}
 	return nil
 }

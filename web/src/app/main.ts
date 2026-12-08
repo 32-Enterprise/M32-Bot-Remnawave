@@ -11,7 +11,7 @@ import App from './App.svelte'
 import { APP, type AppCtx } from './context'
 import { endpoints } from './endpoints'
 import { createSession } from './session'
-import { applyStyle, loadStyle, pageStyle } from './styles'
+import { applyStyle, loadDesign, loadStyle, pageDesign, pageStyle } from './styles'
 
 async function start() {
   const root = document.documentElement
@@ -20,6 +20,10 @@ async function start() {
   const style = pageStyle(document)
   applyStyle(root, style)
   const viewLoad = loadStyle(style).catch(() => null)
+  // Свой дизайн: оболочка моста своим куском. Встроенный вид грузится и при нём: экраны оплаты и подарка поверх
+  // дизайна и откат, если дизайн не ответил. Оболочка не загрузилась: сразу встроенный вид.
+  const design = pageDesign(document)
+  const shellLoad = design ? loadDesign().catch(() => null) : Promise.resolve(null)
   const tg = await loadTelegram(window)
   if (tg) {
     watchTheme(tg, root)
@@ -29,7 +33,9 @@ async function start() {
   const texts = createTexts()
   texts.lang.subscribe((l) => (root.lang = l))
   const router = createRouter(window)
-  if (tg) {
+  // Кнопку «Назад» и свайп при своём дизайне ведёт оболочка моста, после отката снова роутер.
+  const nav = () => {
+    if (!tg) return
     bindBackButton(tg, router)
     bindSwipes(tg, router)
   }
@@ -59,9 +65,11 @@ async function start() {
   // Вход и данные главной идут, пока догружается вид.
   const booted = session.boot()
   const view = await viewLoad
+  const shell = await shellLoad
+  if (!design || !shell) nav()
   mount(App, {
     target: document.getElementById('root')!,
-    props: { view },
+    props: { view, design: design && shell ? { Shell: shell, page: design, texts, onFallback: nav } : null },
     context: new Map<unknown, unknown>([
       [TEXTS, texts.t],
       [APP, ctx],

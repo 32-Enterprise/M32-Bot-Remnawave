@@ -1,10 +1,11 @@
 // Реестр видов: у вида своя главная, свои вкладки, свой выбор тарифа и свои экраны по маршрутам; общий у всех
 // видов только /link. Каждый вид лежит отдельным куском сборки: страница грузит только вид, выбранный владельцем.
 import type { Component } from 'svelte'
+import type { Readable } from 'svelte/store'
 import type { Tab } from '../ui/tabs'
-import { styleName, type StyleName } from './names'
+import { styleName, type DesignPage, type StyleName } from './names'
 
-export { applyStyle, DEFAULT_STYLE, pageStyle, STYLE_NAMES, styleName, type StyleName } from './names'
+export { applyStyle, CUSTOM_STYLE, DEFAULT_STYLE, pageDesign, pageStyle, STYLE_NAMES, styleName, type DesignPage, type StyleName } from './names'
 
 /** Экран по маршруту: параметры из адреса. */
 export type Screen = Component<{ params: Record<string, string> }>
@@ -56,4 +57,33 @@ const STYLES: Record<StyleName, () => Promise<{ STYLE: Style }>> = {
 /** Вид по имени своим куском сборки; неизвестное имя: вид по умолчанию. Кусок не загрузился: ошибка. */
 export async function loadStyle(name: string | null | undefined): Promise<Style> {
   return (await STYLES[styleName(name)]()).STYLE
+}
+
+/** Тексты страницы для своего дизайна: все разом и язык. */
+export interface DesignTexts {
+  dict: Readable<Record<string, string>>
+  lang: Readable<string>
+}
+
+export interface DesignShellProps {
+  /** Встроенный вид: его экраны оплаты и получения подарка Worker рисует поверх дизайна. */
+  view: Style
+  page: DesignPage
+  texts: DesignTexts
+  /** Дизайн не ответил: кабинет рисует встроенный вид. */
+  onFallback(): void
+}
+
+/** Свой дизайн на странице: оболочка моста (app/design) и что ей нужно. */
+export interface DesignMount {
+  Shell: Component<DesignShellProps>
+  page: DesignPage
+  texts: DesignTexts
+  /** Откат на встроенный вид: кнопки Telegram снова ведёт роутер кабинета. */
+  onFallback(): void
+}
+
+/** Вид «Свой»: оболочка моста своим куском сборки, грузится только при своём дизайне. */
+export async function loadDesign(): Promise<Component<DesignShellProps>> {
+  return (await import('../design')).Shell
 }

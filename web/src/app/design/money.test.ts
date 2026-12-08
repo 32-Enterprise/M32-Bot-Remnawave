@@ -1,0 +1,189 @@
+import { flushSync, tick } from 'svelte'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../lib/api'
+import { golden } from '../../lib/testing/golden'
+import { render } from '../../lib/testing/mountTexts'
+import type { MeResponse, QuoteResponse, TariffsResponse } from '../../lib/types.gen'
+import type { Endpoints } from '../endpoints'
+import { BridgeFail } from '../model/bridge'
+import { testDeps } from '../model/testDeps'
+import PaySheet from './PaySheet.svelte'
+import { MoneySheet } from './money.svelte'
+import { parseMessage, type PayResult } from './protocol'
+
+const me: MeResponse = {
+  ...golden<MeResponse>('me_en'),
+  balance: 5_000,
+  gateways: [
+    { name: 'yookassa', title: 'Карта' },
+    { name: 'stars', title: 'Stars' },
+  ],
+}
+const tariffs = golden<TariffsResponse>('tariffs')
+const DICT = { 'app.money': '{amount} ₽', 'app.buy_pay': 'Оплатить с баланса', 'app.buy_topup_diff': 'Пополнить на {amount}', 'app.wd_cancel': 'Отмена', 'app.autopay_label': 'Списывать автоматически' }
+
+let cleanup: (() => void) | undefined
+afterEach(() => {
+  cleanup?.()
+  cleanup = undefined
+})
+
+function setup(ep: Partial<Endpoints>, over: Partial<MeResponse> = {}) {
+  const { d } = testDeps({ tariffs: vi.fn(async () => tariffs), ...ep }, { ...me, ...over }, DICT)
+  const popup = { opener: {}, location: { href: '' }, close: vi.fn() }
+  d.win = { open: vi.fn(() => popup), navigator: window.navigator } as unknown as Window
+  const pays: PayResult[] = []
+  const sheet = new MoneySheet(d, (r) => pays.push(r))
+  const view = render(PaySheet, { sheet, lang: 'ru' }, DICT)
+  cleanup = () => (sheet.stop(), view.unmount())
+  const button = (text: string) => [...view.root.querySelectorAll('button')].find((b) => b.textContent?.includes(text)) as HTMLButtonElement
+  return { d, sheet, pays, root: view.root, button, popup }
+}
+
+const settle = async () => {
+  for (let i = 0; i < 5; i++) await tick()
+  flushSync()
+}
+
+async function failOf(p: Promise<unknown>) {
+  try {
+    await p
+  } catch (e) {
+    expect(e).toBeInstanceOf(BridgeFail)
+    return (e as BridgeFail).e
+  }
+  throw new Error('ждали отказ')
+}
+
+describe('лист денег Worker', () => {
+  it('дизайн просит 100, лист показывает цену сервера и списывает её', async () => {
+    // Цену дизайн передать не может: лишнее поле в buy не проходит разбор.
+    expect(parseMessage({ id: 1, m: 'buy', p: { tariff_id: 1, days: 30, price: 10_000 } })).toEqual({ ok: false, id: 1, code: 'E7002' })
+    const q: QuoteResponse = { price: 34_900, balance: 50_000, missing: 0, queued: false, starts_at: null }
+    const buy = vi.fn(async () => ({ queued: false }))
+    const s = setup({ quote: vi.fn(async () => q), buy: buy as never }, { balance: 50_000 })
+    const done = s.sheet.open({ action: 'buy', tariff_id: 1, days: 30 })
+    await settle()
+    expect(s.root.textContent).toContain('349 ₽')
+    expect(s.root.textContent).not.toContain('100 ₽')
+    s.button('Оплатить с баланса').click()
+    expect(await done).toEqual({ action: 'buy', status: 'paid' })
+    expect(buy).toHaveBeenCalledWith(1, 30, 34_900, expect.any(String))
+    expect(s.pays).toEqual([{ action: 'buy', status: 'paid' }])
+    flushSync()
+    expect(s.root.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('не хватает денег: касса на разницу из нажатия, ожидание, итог pay', async () => {
+    const q: QuoteResponse = { price: 34_900, balance: 5_000, missing: 29_900, queued: false, starts_at: null }
+    const short = new ApiError(402, { code: 'E3001', text: 'Не хватает', money: { price: 34_900, balance: 5_000, missing: 29_900 } })
+    const topup = vi.fn(async () => ({ payment_id: 7, url: 'https://pay.example.org/7', invoice_link: '', details: '' }))
+    const payment = vi.fn(async () => ({ id: 7, status: 'paid', amount: 29_900 }))
+    const s = setup({ quote: vi.fn(async () => q), buy: vi.fn(async () => Promise.reject(short)), topup: topup as never, payment: payment as never })
+    const done = s.sheet.open({ action: 'buy', tariff_id: 1, days: 30 })
+    await settle()
+    s.button('Пополнить на 299 ₽').click()
+    await settle()
+    expect(s.sheet.step).toEqual({ kind: 'topup', amount: 29_900 })
+    s.button('Пополнить на 299 ₽').click()
+    // Окно оплаты открыто в том же нажатии, до ответа сервера.
+    expect(s.d.win.open).toHaveBeenCalledTimes(1)
+    expect(await done).toEqual({ action: 'buy', status: 'paid', payment_id: 7 })
+    expect(topup).toHaveBeenCalledWith('yookassa', 29_900)
+    expect(s.popup.location.href).toBe('https://pay.example.org/7')
+    expect(s.pays).toEqual([{ action: 'buy', status: 'paid', payment_id: 7 }])
+  })
+
+  it('пополнение: та же галка автоплатежа, что на встроенном экране, и тот же счёт с согласием', async () => {
+    const choice = { tariff_id: 1, days: 30, trial: false }
+    const topup = vi.fn(async (..._a: unknown[]) => ({ payment_id: 7, url: 'https://pay.example.org/7', invoice_link: '', details: '' }))
+    const recurringTerms = vi.fn(async () => ({ text: 'Списание 349 ₽ раз в 30 дней', amount: 34_900 }))
+    const s = setup({ topup: topup as never, recurringTerms: recurringTerms as never, payment: vi.fn(() => new Promise(() => {})) as never }, { gateways: [...me.gateways, { name: 'tbank', title: 'Т-Банк' }], recurring: { ...me.recurring, enabled: true, gateways: ['tbank'], pending: choice } })
+    s.sheet.open({ action: 'topup', amount: 34_900 }).catch(() => {})
+    await settle()
+    expect(recurringTerms).toHaveBeenCalledWith(1, 30)
+    const box = s.root.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    expect(box).not.toBeNull()
+    expect(box.disabled).toBe(false)
+    expect(s.root.textContent).toContain('Списывать автоматически')
+    expect(s.root.textContent).not.toContain('Списание 349 ₽')
+    box.click()
+    flushSync()
+    // Касса без автоплатежа при галке недоступна, выбор уходит на ту, что умеет.
+    expect(s.root.textContent).toContain('Списание 349 ₽ раз в 30 дней')
+    expect(s.button('Карта').disabled).toBe(true)
+    expect(s.sheet.gate).toBe('tbank')
+    s.button('Пополнить на 349 ₽').click()
+    await settle()
+    expect(topup).toHaveBeenCalledWith('tbank', 34_900, { agree: true, amount: 34_900, tariff_id: 1, days: 30, trial: false })
+  })
+
+  it('пополнение без выбора тарифа для автоплатежа: галки нет, счёт без согласия', async () => {
+    const topup = vi.fn(async (..._a: unknown[]) => ({ payment_id: 7, url: 'https://pay.example.org/7', invoice_link: '', details: '' }))
+    const s = setup({ topup: topup as never, payment: vi.fn(() => new Promise(() => {})) as never }, { recurring: { ...me.recurring, enabled: true, gateways: ['yookassa'], pending: null } })
+    s.sheet.open({ action: 'topup', amount: 10_000 }).catch(() => {})
+    await settle()
+    expect(s.root.querySelector('input[type="checkbox"]')).toBeNull()
+    s.button('Пополнить на 100 ₽').click()
+    await settle()
+    expect(topup).toHaveBeenCalledWith('yookassa', 10_000)
+  })
+
+  it('закрыл до оплаты: E7005, списаний нет', async () => {
+    const buy = vi.fn()
+    const s = setup({ quote: vi.fn(async () => ({ price: 25_000, balance: 50_000, missing: 0, queued: false, starts_at: null })), buy })
+    const done = s.sheet.open({ action: 'buy', tariff_id: 1, days: 30 })
+    await settle()
+    s.button('Отмена').click()
+    expect((await failOf(done)).code).toBe('E7005')
+    expect(buy).not.toHaveBeenCalled()
+    expect(s.pays).toEqual([])
+  })
+
+  it('закрыл во время ожидания: pending, итог позже событием pay', async () => {
+    let paid = false
+    const payment = vi.fn(async () => ({ id: 9, status: paid ? 'paid' : 'pending', amount: 10_000 }))
+    const s = setup({ topup: vi.fn(async () => ({ payment_id: 9, url: 'https://pay.example.org/9', invoice_link: '', details: '' })) as never, payment: payment as never })
+    vi.useFakeTimers()
+    try {
+      const done = s.sheet.open({ action: 'topup', amount: 10_000 })
+      await s.sheet.topup()
+      s.sheet.close()
+      expect(await done).toEqual({ action: 'topup', status: 'pending', payment_id: 9 })
+      paid = true
+      await vi.advanceTimersByTimeAsync(3_000)
+      flushSync()
+      expect(s.pays).toEqual([{ action: 'topup', status: 'paid', payment_id: 9 }])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('Stars вне Telegram и пополнение без касс: E7004', async () => {
+    const s = setup({})
+    expect((await failOf(s.sheet.open({ action: 'topup', amount: 10_000, gateway: 'stars' }))).code).toBe('E7004')
+    cleanup?.()
+    const n = setup({}, { gateways: [] })
+    expect((await failOf(n.sheet.open({ action: 'topup', amount: 10_000 }))).code).toBe('E7004')
+  })
+
+  it('подарок: цена срока из списка сервера, ссылка в итоге', async () => {
+    const gift = { id: 3, link: 'https://t.me/bot?start=g_x', code: 'x' }
+    const giftBuy = vi.fn(async () => gift)
+    const s = setup({ giftBuy: giftBuy as never, gifts: vi.fn(async () => ({ gifts: [] })) }, { balance: 100_000 })
+    const done = s.sheet.open({ action: 'giftBuy', tariff_id: 1, days: 90 })
+    await settle()
+    expect(s.root.textContent).toContain('750 ₽')
+    await s.sheet.pay()
+    expect(await done).toEqual({ action: 'giftBuy', status: 'paid', gift })
+    expect(giftBuy).toHaveBeenCalledWith(1, 90, expect.any(String))
+  })
+
+  it('тарифа нет: отказ с кодом «не найдено» после закрытия', async () => {
+    const s = setup({}, { balance: 100_000 })
+    const done = s.sheet.open({ action: 'giftBuy', tariff_id: 99, days: 30 })
+    await settle()
+    s.sheet.close()
+    expect((await failOf(done)).code).toBe('E1001')
+  })
+})

@@ -19,6 +19,7 @@ export interface TgWebApp {
   BackButton: { show(): void; hide(): void; onClick(fn: () => void): void; offClick(fn: () => void): void }
   // Дальше то, чего у старых клиентов нет: перед вызовом проверяется версия и сам метод.
   platform?: string
+  version?: string
   isVersionAtLeast?(version: string): boolean
   requestFullscreen?(): void
   safeAreaInset?: Inset
@@ -28,6 +29,20 @@ export interface TgWebApp {
   setBottomBarColor?(color: string): void
   enableVerticalSwipes?(): void
   disableVerticalSwipes?(): void
+  close?(): void
+  showAlert?(message: string, cb?: () => void): void
+  showConfirm?(message: string, cb?: (ok: boolean) => void): void
+  MainButton?: {
+    setText(text: string): void
+    show(): void
+    hide(): void
+    enable(): void
+    disable(): void
+    showProgress(leaveActive?: boolean): void
+    hideProgress(): void
+    onClick(fn: () => void): void
+    offClick(fn: () => void): void
+  }
   HapticFeedback?: {
     impactOccurred(style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft'): void
     notificationOccurred(type: 'error' | 'success' | 'warning'): void
@@ -158,6 +173,15 @@ function insetOf(i: Inset | undefined, side: (typeof SIDES)[number]): number {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0
 }
 
+/** Безопасные отступы Telegram: вырез экрана и кнопки Telegram вместе. Клиент без отступов: нули. */
+export function safeInsets(app: TgWebApp): Inset {
+  const a = app.safeAreaInset
+  const c = app.contentSafeAreaInset
+  const out = { top: 0, right: 0, bottom: 0, left: 0 }
+  for (const side of SIDES) out[side] = insetOf(a, side) + insetOf(c, side)
+  return out
+}
+
 /**
  * Безопасные отступы в CSS-переменных --safe-top, --safe-right, --safe-bottom, --safe-left: вырез экрана
  * и кнопки Telegram вместе. Обновляются по событиям Telegram. Клиент без отступов переменные не трогает:
@@ -168,7 +192,8 @@ export function watchSafeArea(app: TgWebApp, root: HTMLElement): () => void {
     const a = app.safeAreaInset
     const c = app.contentSafeAreaInset
     if (!a && !c) return
-    for (const side of SIDES) root.style.setProperty('--safe-' + side, insetOf(a, side) + insetOf(c, side) + 'px')
+    const i = safeInsets(app)
+    for (const side of SIDES) root.style.setProperty('--safe-' + side, i[side] + 'px')
   }
   const events = ['safeAreaChanged', 'contentSafeAreaChanged', 'fullscreenChanged']
   for (const ev of events) app.onEvent(ev, set)
@@ -201,8 +226,8 @@ export function bindSwipes(app: TgWebApp, router: Router): () => void {
   return router.path.subscribe((path) => (path === '/' ? app.enableVerticalSwipes?.() : app.disableVerticalSwipes?.()))
 }
 
-/** Отклик вибрацией: light на нажатие, success и error по итогу действия. Без Telegram и без поддержки ничего. */
-export function haptic(app: TgWebApp | null, kind: 'light' | 'success' | 'error'): void {
+/** Отклик вибрацией: light на нажатие, success, error и warning по итогу действия. Без Telegram и без поддержки ничего. */
+export function haptic(app: TgWebApp | null, kind: 'light' | 'success' | 'error' | 'warning'): void {
   const h = app?.HapticFeedback
   if (!app || !h || !atLeast(app, '6.1')) return
   if (kind === 'light') h.impactOccurred('light')

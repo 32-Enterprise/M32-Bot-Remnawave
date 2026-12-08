@@ -24,7 +24,7 @@ const (
 
 // permExempt это методы ядра, которые не функции админа, с причиной.
 var permExempt = map[string]string{
-	"AcceptLegal": whyUser, "Addons": whyUser, "ApplyPromo": whyUser,
+	"AcceptLegal": whyUser, "Addons": whyUser, "ApplyPromo": whyUser, "DesignError": whyUser, "DesignFailed": whyUser,
 	"BuyDeviceOnce": whyUser, "BuyGift": whyUser, "BuyOrRemember": whyUser,
 	"BuyTrafficOnce": whyUser, "BuyTrial": whyUser, "CancelGift": whyUser,
 	"CancelPlanOnce": whyUser, "CheckPayment": whyUser, "ClaimGift": whyUser, "ConfirmConsent": whyUser,
@@ -71,9 +71,11 @@ var permExempt = map[string]string{
 	"AdminChat": whyRead, "AppIcon": whyRead, "EmailOn": whyRead, "FreeTrialOn": whyRead, "Gateways": whyRead,
 	"GiftTTLDays": whyRead, "Lang": whyRead, "LegalTerms": whyRead, "Location": whyRead, "DayEnd": whyRead, "DayOf": whyRead, "Maintenance": whyRead,
 	"PaidTrial": whyRead, "RecurringGateways": whyRead, "RecurringOn": whyRead, "StarsFor30": whyRead,
-	"Tariff": whyRead, "Tariffs": whyRead, "TopupPresets": whyRead,
+	"Tariff": whyRead, "Tariffs": whyRead, "TopupPresets": whyRead, "ActiveDesign": whyRead,
 
 	"StaffActor": whyActor, "GroupActor": whyActor, "ConsoleActor": whyActor,
 
 	"SupportCard": whySupport, "LinkSupport": whySupport,
+
+	"DesignFiles": "служебная раздачи /design/: файлы архива дизайна получает любой, кто знает sha архива, тайн в архиве нет",
 }

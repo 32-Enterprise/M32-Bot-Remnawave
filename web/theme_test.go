@@ -153,3 +153,80 @@ func TestStyleMeta(t *testing.T) {
 		}
 	}
 }
+
+// Свой дизайн приходит кабинету двумя метатегами: источник и адрес страницы для фрейма. Адрес архива только путь
+// /design/<sha>/index.html, адрес хостинга только https без кавычек и угловых скобок; неподходящий не вшивается
+// совсем, и кабинет рисует встроенный вид. Админке метатеги не нужны.
+func TestDesignMeta(t *testing.T) {
+	sha := strings.Repeat("ab", 32)
+	archive := `<meta name="worker-design-source" content="archive"><meta name="worker-design-url" content="/design/` + sha + `/index.html">`
+	cases := []struct {
+		name string
+		d    DesignSource
+		want string
+	}{
+		{"архив", DesignSource{"archive", "/design/" + sha + "/index.html"}, archive},
+		{"хостинг", DesignSource{"url", "https://design.example.org/a/?v=1&x=2"},
+			`<meta name="worker-design-source" content="url"><meta name="worker-design-url" content="https://design.example.org/a/?v=1&amp;x=2">`},
+		{"нет дизайна", DesignSource{}, ""},
+		{"архив чужим путём", DesignSource{"archive", "https://evil.example/x"}, ""},
+		{"архив без страницы", DesignSource{"archive", "/design/" + sha + "/"}, ""},
+		{"хостинг http", DesignSource{"url", "http://design.example.org/"}, ""},
+		{"хостинг без хоста", DesignSource{"url", "https:///x"}, ""},
+		{"хостинг с кавычкой", DesignSource{"url", `https://design.example.org/"><script>`}, ""},
+		{"хостинг с логином", DesignSource{"url", "https://a:b@design.example.org/"}, ""},
+		{"чужой источник", DesignSource{"zip", "/design/" + sha + "/index.html"}, ""},
+	}
+	for _, tc := range cases {
+		th := goodTheme()
+		th.Design = tc.d
+		body := get(newHandler(page(), func() Theme { return th }), "GET", "/app/").Body.String()
+		if tc.want != "" && !strings.Contains(body, tc.want) {
+			t.Errorf("%s: метатегов нет: %s", tc.name, body)
+		}
+		if tc.want == "" && strings.Contains(body, "worker-design") {
+			t.Errorf("%s: вшито непроверенное: %s", tc.name, body)
+		}
+		if admin := get(newHandler(page(), func() Theme { return th }), "GET", "/admin/").Body.String(); strings.Contains(admin, "worker-design") {
+			t.Errorf("метатег дизайна в админке: %s", admin)
+		}
+	}
+}
+
+// CSP кабинета пускает во фрейм только свой дизайн: архив только с /design/ своего адреса, свой хостинг ровно его
+// источник. Без своего дизайна frame-src нет, как раньше; админке он не ставится.
+func TestDesignFrame(t *testing.T) {
+	sha := strings.Repeat("ab", 32)
+	archive := DesignSource{"archive", "/design/" + sha + "/index.html"}
+	cases := []struct {
+		name   string
+		d      DesignSource
+		origin string
+		want   string
+	}{
+		{"архив", archive, "https://bot.example.com", "frame-src https://bot.example.com/design/"},
+		{"архив без адреса сервиса", archive, "", "frame-src 'self'"},
+		{"архив с адресом не той формы", archive, "https://bot.example.com;x", "frame-src 'self'"},
+		{"хостинг", DesignSource{"url", "https://design.example.org/a/b?x=1"}, "https://bot.example.com", "frame-src https://design.example.org"},
+		{"хостинг с портом", DesignSource{"url", "https://Design.Example.org:8443/"}, "", "frame-src https://Design.Example.org:8443"},
+		{"хостинг с точкой с запятой", DesignSource{"url", "https://design.example.org;script-src/"}, "https://bot.example.com", ""},
+		{"нет дизайна", DesignSource{}, "https://bot.example.com", ""},
+	}
+	for _, tc := range cases {
+		th := goodTheme()
+		th.Design, th.Origin = tc.d, tc.origin
+		csp := get(newHandler(page(), func() Theme { return th }), "GET", "/app/").Header().Get("Content-Security-Policy")
+		if !strings.HasPrefix(csp, appCSP+"; ") {
+			t.Errorf("%s: CSP кабинета потеряна: %q", tc.name, csp)
+		}
+		if tc.want != "" && !strings.Contains(csp, "; "+tc.want+";") {
+			t.Errorf("%s: ждали %q в %q", tc.name, tc.want, csp)
+		}
+		if tc.want == "" && strings.Contains(csp, "frame-src") {
+			t.Errorf("%s: лишний frame-src: %q", tc.name, csp)
+		}
+		if admin := get(newHandler(page(), func() Theme { return th }), "GET", "/admin/").Header().Get("Content-Security-Policy"); strings.Contains(admin, "frame-src") {
+			t.Errorf("%s: frame-src в админке: %q", tc.name, admin)
+		}
+	}
+}

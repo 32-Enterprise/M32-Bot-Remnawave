@@ -69,11 +69,12 @@ func newHandler(fsys fs.FS, theme func() Theme) http.Handler {
 		}
 		if name == section+"/index.html" && theme != nil {
 			t := theme()
+			csp := w.Header().Get("Content-Security-Policy")
 			if section == "app" {
 				data = withAppMeta(data, t)
+				csp = withFrame(csp, t)
 			}
-			var csp string
-			data, csp = withTheme(data, t, w.Header().Get("Content-Security-Policy"))
+			data, csp = withTheme(data, t, csp)
 			w.Header().Set("Content-Security-Policy", csp)
 		}
 		cache := "no-cache"

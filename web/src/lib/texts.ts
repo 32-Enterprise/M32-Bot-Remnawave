@@ -2,38 +2,10 @@
 // есть ключи, подстановки вида {days} и форматы чисел, дат и денег под язык абонента.
 import { derived, writable, type Readable } from 'svelte/store'
 import type { Api } from './api'
+import { format, type Translate, type Vars } from './format'
 import type { TextsResponse } from './types.gen'
 
-export type Vars = Record<string, string | number>
-export type Translate = (key: string, vars?: Vars) => string
-
-/** Форма слова после числа, то же правило, что texts.Plural на сервере: три формы для русского
- * («1 день, 2 дня, 5 дней»), две для английского («1 day, 2 days»), одна не меняется. */
-export function plural(n: number, forms: string[]): string {
-  const a = Math.abs(n)
-  let i = 0
-  if (forms.length === 2) i = a === 1 ? 0 : 1
-  else if (forms.length >= 3) {
-    const d = a % 10
-    const dd = a % 100
-    i = d === 1 && dd !== 11 ? 0 : d >= 2 && d <= 4 && (dd < 12 || dd > 14) ? 1 : 2
-  }
-  return forms[i] ?? ''
-}
-
-/** Подставляет {имя} и {имя|форма|форма|форма} (число со словом в нужной форме) в шаблон. Подстановка,
- * которой нет в vars, остаётся как есть. */
-export function format(template: string, vars?: Vars): string {
-  if (!vars) return template
-  return template.replace(/\{([A-Za-z0-9_]+)((?:\|[^{}|]*)*)\}/g, (whole, name: string, rest: string) => {
-    if (!(name in vars)) return whole
-    const v = String(vars[name])
-    if (!rest) return v
-    const forms = rest.slice(1).split('|')
-    const n = Number(v)
-    return `${v} ${Number.isInteger(n) ? plural(n, forms) : (forms[forms.length - 1] ?? '')}`
-  })
-}
+export { format, plural, type Translate, type Vars } from './format'
 
 /** Хранилище текстов. Неизвестный ключ показывается самим ключом: так пропуск виден на экране, а не пустое место. */
 export function createTexts() {
@@ -43,6 +15,8 @@ export function createTexts() {
   return {
     t,
     lang,
+    /** Все тексты разом: их получает свой дизайн Mini App в init. */
+    dict: { subscribe: dict.subscribe } as Readable<Record<string, string>>,
     set(r: TextsResponse) {
       dict.set(r.texts)
       lang.set(r.lang)

@@ -28,6 +28,7 @@ type Store interface {
 	GrowthStore
 	RetentionStore
 	ScreenPhotoStore
+	DesignStore
 	// EmailCode читает код из письма с читающего соединения: письмо собирается вне транзакции.
 	EmailCode(ctx context.Context, id int64) (EmailCode, error)
 	RecurringStore
@@ -72,6 +73,7 @@ type Tx interface {
 	GrowthTx
 	RetentionTx
 	ScreenPhotoTx
+	DesignTx
 	EmailTx
 	LinkTx
 	RecurringTx
@@ -294,6 +296,8 @@ type Core struct {
 	actions  map[string]action
 	backups  BotBackups
 	botFiles pendingFiles
+	// designFiles это распакованные архивы своего дизайна для раздачи с /design/.
+	designFiles designCache
 }
 
 // New собирает ядро. Часы, уведомления и журнал можно не задавать: будут настоящие часы,

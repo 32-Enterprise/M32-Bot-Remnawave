@@ -170,6 +170,26 @@ export interface AdminDesign {
   default_menu: string[][];
 }
 
+export interface AdminDesignActivate {
+  sha: string;
+}
+
+export interface AdminDesignArchive {
+  sha: string;
+  size: number;
+  files: number;
+  unpacked: number;
+  by_tg: number;
+  created_at: string;
+  active: boolean;
+  url: string;
+}
+
+export interface AdminDesignArchives {
+  items: AdminDesignArchive[];
+  limits: AdminDesignZipLimits;
+}
+
 export interface AdminDesignButton {
   key: string;
   text: string;
@@ -230,6 +250,12 @@ export interface AdminDesignScreen {
 
 export interface AdminDesignScreenReq {
   screen: string;
+}
+
+export interface AdminDesignZipLimits {
+  zip: number;
+  unpacked: number;
+  files: number;
 }
 
 export interface AdminDevice {
@@ -749,6 +775,16 @@ export interface ConsentView {
   proposal: ProposalView | null;
 }
 
+export interface DesignLogRequest {
+  reason: string;
+  message?: string;
+}
+
+export interface DesignView {
+  source: string;
+  url: string;
+}
+
 export interface DeviceNameRequest {
   name: string;
 }
@@ -876,6 +912,7 @@ export interface MeResponse {
   palette: PaletteView;
   fullscreen: boolean;
   style: string;
+  design?: DesignView | null;
   app_name: string;
   legal?: LegalView | null;
   recurring: RecurringView;

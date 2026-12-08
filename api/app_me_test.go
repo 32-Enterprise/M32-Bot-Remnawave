@@ -1,6 +1,7 @@
 package api
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -216,6 +217,41 @@ func TestMeStyle(t *testing.T) {
 	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
 	if me.Style != "wallet" {
 		t.Fatalf("новый вид не дошёл до главной: %q", me.Style)
+	}
+}
+
+// Свой дизайн главная отдаёт только при виде «Свой» с источником: архив адресом страницы на домене бота,
+// свой хостинг его адресом. Без него поля design нет и кабинет рисует встроенный вид.
+func TestMeDesign(t *testing.T) {
+	e := newAppEnv(t)
+	tok := e.login(11)
+	sha := strings.Repeat("ab", 32)
+	set := func(kv ...string) {
+		t.Helper()
+		for i := 0; i+1 < len(kv); i += 2 {
+			if err := e.cfg.Set(kv[i], kv[i+1]); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	var me MeResponse
+	set("app.design_sha", sha)
+	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
+	if me.Design != nil {
+		t.Fatalf("архив есть, а вид «Карта»: %+v", me.Design)
+	}
+	set("app.style", "custom")
+	rec := e.as(tok, "GET", "/api/app/me", "")
+	golden(t, "me_design", rec.Body.Bytes())
+	decode(t, rec, &me)
+	if me.Style != "custom" || me.Design == nil || *me.Design != (DesignView{Source: "archive", URL: "/design/" + sha + "/index.html"}) {
+		t.Fatalf("вид %q, дизайн %+v", me.Style, me.Design)
+	}
+	set("app.design_url", "https://design.example.org/", "app.design_source", "url")
+	me = MeResponse{}
+	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
+	if me.Design == nil || *me.Design != (DesignView{Source: "url", URL: "https://design.example.org/"}) {
+		t.Fatalf("дизайн с хостинга %+v", me.Design)
 	}
 }
 

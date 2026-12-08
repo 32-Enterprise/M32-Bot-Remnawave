@@ -75,6 +75,14 @@ var statuses = map[*core.Error]int{
 	core.ErrBadBackup:      http.StatusBadRequest,
 	core.ErrBackupTooBig:   http.StatusRequestEntityTooLarge,
 	core.ErrImportBusy:     http.StatusConflict,
+
+	// Свой дизайн Mini App.
+	core.ErrDesignOwnDomain: http.StatusBadRequest,
+	core.ErrDesignTooBig:    http.StatusRequestEntityTooLarge,
+	core.ErrDesignBadZip:    http.StatusBadRequest,
+	core.ErrDesignBadFile:   http.StatusBadRequest,
+	core.ErrDesignNoIndex:   http.StatusBadRequest,
+	core.ErrDesignRootLinks: http.StatusBadRequest,
 }
 
 // classify превращает любую ошибку в ошибку ядра и статус. Всё, чего ядро не знает, это внутренняя ошибка.

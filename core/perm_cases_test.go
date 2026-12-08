@@ -254,6 +254,15 @@ var permTable = map[string]permCase{
 	"ScreenPhotos": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.ScreenPhotos(ctx, a))
 	}},
+	"UploadDesign": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.UploadDesign(ctx, a, designZip("index.html", designPage, "a.css", "body{}")))
+	}},
+	"Designs": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.Designs(ctx, a))
+	}},
+	"ActivateDesign": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return f.c.ActivateDesign(ctx, a, shaOf(f.design))
+	}},
 	"PreviewImport": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.PreviewImport(ctx, a))
 	}},

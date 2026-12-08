@@ -29,6 +29,9 @@ func (a *App) me(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
 		Features: a.Core.Features(), Palette: paletteView(a.Core.Palette()),
 		Fullscreen: a.Config.Bool("app.fullscreen"), AppName: a.Config.String("app.name"),
 		Style: a.Config.String("app.style")}
+	if d, ok := a.Core.ActiveDesign(); ok {
+		out.Design = &DesignView{Source: d.Source, URL: d.URL}
+	}
 	if until := a.Core.TgUnlinkUntil(ctx, au.User); !until.IsZero() {
 		out.UnlinkUntil = &until
 	}
