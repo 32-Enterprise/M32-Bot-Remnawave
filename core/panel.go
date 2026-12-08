@@ -66,18 +66,18 @@ const gib = 1 << 30
 
 // panelUser собирает состояние абонента в панели из подписки. Пробный период берёт лимиты из настроек,
 // перенесённая из панели подписка свой снимок, платная лимиты тарифа. Имя из панели остаётся навсегда,
-// чтобы сверка не переименовывала перенесённых пользователей.
+// чтобы сверка не переименовывала перенесённых пользователей. Описание не пишется: панель может показать его
+// абоненту в приложении строкой объявления, а служебная подпись там не нужна.
 func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelUser {
 	p := PanelUser{
-		Ref:         s.PanelUUID,
-		Username:    panelName(u),
-		TgID:        u.TgID,
-		ExpireAt:    s.EndsAt(),
-		Enabled:     s.Live(now) && u.BannedAt.IsZero(),
-		Description: fmt.Sprintf("worker user %d", u.ID),
+		Ref:      s.PanelUUID,
+		Username: panelName(u),
+		TgID:     u.TgID,
+		ExpireAt: s.EndsAt(),
+		Enabled:  s.Live(now) && u.BannedAt.IsZero(),
 	}
-	if s.Own.Username != "" { // перенесён из панели: имя и описание там остаются свои
-		p.Username, p.Description = s.Own.Username, ""
+	if s.Own.Username != "" { // перенесён из панели: имя там остаётся своё
+		p.Username = s.Own.Username
 	}
 	if s.InGrace(now) {
 		return c.graceUser(p, s, t)
