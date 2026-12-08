@@ -95,7 +95,7 @@ function kpis(o: AdminOverview): Kpi[] {
       value: now.trial_pct === null ? '-' : String(now.trial_pct),
       unit: now.trial_pct === null ? '' : '%',
       delta: points(o.trial_delta),
-      was: prev.trial_pct === null ? 'пробных не было' : `было ${prev.trial_pct}%`,
+      was: prev.trial_pct === null ? 'раньше не было' : `было ${prev.trial_pct}%`,
     },
     { label: 'Средний чек', value: rubles(now.avg_check), unit: '₽', delta: pct(o.avg_check_pct), was: `было ${rubles(prev.avg_check)} ₽` },
   ]
