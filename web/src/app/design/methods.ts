@@ -17,7 +17,7 @@ import { FreeTrial } from '../model/trial.svelte'
 import { BuyFlow } from '../model/buy.svelte'
 import type { Methods } from './host'
 import { bucket } from './limits'
-import { MONEY, type MethodName, type MethodParams, type PayResult } from './protocol'
+import { httpsUrl, MONEY, type MethodName, type MethodParams, type PayResult } from './protocol'
 import type { KeyStore } from './storage'
 
 /** Данные кабинета старше этого перечитываются при запросе дизайна, мс. Свежее отдаются из кэша. */
@@ -55,16 +55,6 @@ export function capsFor(all: MethodName[], me: MeResponse, inTg: boolean, withMo
     if (!inTg && TG_ONLY.includes(m)) return false
     return withMoney || !(MONEY as readonly string[]).includes(m)
   })
-}
-
-/** Адрес для openLink: только https с хостом и без логина в адресе. */
-export function httpsUrl(s: string): boolean {
-  try {
-    const u = new URL(s)
-    return u.protocol === 'https:' && u.hostname !== '' && !u.username && !u.password
-  } catch {
-    return false
-  }
 }
 
 export function bridgeMethods(b: BridgeDeps): Methods {

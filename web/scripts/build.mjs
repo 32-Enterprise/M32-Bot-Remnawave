@@ -1,26 +1,35 @@
-// Собирает фронт и падает, если Vite что-то предупредил («известных» предупреждений не бывает) или в бандл
-// попал серверный Svelte. Вывод сборки печатается как есть, проверка смотрит на него целиком.
+// Собирает фронт и SDK своего дизайна и падает, если Vite что-то предупредил («известных» предупреждений не бывает)
+// или в бандл попал серверный Svelte. Вывод сборки печатается как есть, проверка смотрит на него целиком.
 import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const vite = fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url))
-const run = spawnSync(process.execPath, [vite, 'build'], {
-  cwd: fileURLToPath(new URL('..', import.meta.url)),
-  encoding: 'utf8',
-  env: { ...process.env, NO_COLOR: '1' }, // без цветовых кодов строки читаются как есть
-})
-process.stdout.write(run.stdout ?? '')
-process.stderr.write(run.stderr ?? '')
-if (run.error) throw run.error
-if (run.status !== 0) process.exit(run.status ?? 1)
+const web = fileURLToPath(new URL('..', import.meta.url))
 
-// warn и warning отдельным словом, externalized от Vite и «(!)» от Rolldown о тяжёлых кусках.
-const bad = `${run.stdout}\n${run.stderr}`.split('\n').filter((line) => /\bwarn(ing)?\b|externalized|\(!\)/i.test(line))
-if (bad.length > 0) {
-  console.error(`\nсборка с предупреждениями (${bad.length}):\n${bad.join('\n')}`)
-  process.exit(1)
+/** Запуск node-скрипта в web: вывод как есть, ненулевой выход или предупреждение роняют сборку. */
+function run(args) {
+  const r = spawnSync(process.execPath, args, {
+    cwd: web,
+    encoding: 'utf8',
+    env: { ...process.env, NO_COLOR: '1' }, // без цветовых кодов строки читаются как есть
+  })
+  process.stdout.write(r.stdout ?? '')
+  process.stderr.write(r.stderr ?? '')
+  if (r.error) throw r.error
+  if (r.status !== 0) process.exit(r.status ?? 1)
+  // warn и warning отдельным словом, externalized от Vite и «(!)» от Rolldown о тяжёлых кусках.
+  const bad = `${r.stdout}\n${r.stderr}`.split('\n').filter((line) => /\bwarn(ing)?\b|externalized|\(!\)/i.test(line))
+  if (bad.length > 0) {
+    console.error(`\nсборка с предупреждениями (${bad.length}):\n${bad.join('\n')}`)
+    process.exit(1)
+  }
 }
+
+run([vite, 'build'])
+// SDK своего дизайна: модуль, обычный скрипт и типы в build/design-sdk (их отдаёт /design-sdk/).
+run([vite, 'build', '--config', 'sdk/vite.config.ts'])
+run([fileURLToPath(new URL('sdk-types.mjs', import.meta.url))])
 
 // Серверная сборка Svelte в бандле значит, что mount бросает ошибку и страница пустая.
 const assets = new URL('../build/assets/', import.meta.url)

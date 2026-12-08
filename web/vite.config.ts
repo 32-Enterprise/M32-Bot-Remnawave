@@ -19,7 +19,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'sdk/**/*.test.ts'],
     css: { include: /.+/ }, // тест вёрстки читает style.css как текст
     environment: 'happy-dom', // компоненты и адрес страницы тестируются без браузера
   },

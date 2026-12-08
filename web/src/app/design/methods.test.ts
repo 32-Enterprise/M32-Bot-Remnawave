@@ -6,8 +6,8 @@ import type { Endpoints } from '../endpoints'
 import { BridgeFail } from '../model/bridge'
 import { testDeps } from '../model/testDeps'
 import type { Method } from './host'
-import { bridgeMethods, capsFor, httpsUrl, READ_TTL, type BridgeDeps } from './methods'
-import { METHODS, MONEY, type MethodName } from './protocol'
+import { bridgeMethods, capsFor, READ_TTL, type BridgeDeps } from './methods'
+import { httpsUrl, METHODS, MONEY, type MethodName } from './protocol'
 import { designStorage, STORE_KEYS } from './storage'
 
 const me = golden<MeResponse>('me_en')
