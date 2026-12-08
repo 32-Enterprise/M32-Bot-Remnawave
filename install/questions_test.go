@@ -155,3 +155,32 @@ func TestShowKey(t *testing.T) {
 		t.Fatalf("ключ должен быть показан один раз с пояснением: %v\n%s", err, out)
 	}
 }
+
+// Пароль владельца спрашивает сам установщик в своём оформлении: короткий и несовпавший просит заново, годный
+// передаёт команде worker admin password двумя строками на вход. Подсказки самой команды на экран не попадают.
+func TestOwnerPasswordAsked(t *testing.T) {
+	dir := t.TempDir()
+	got := filepath.Join(dir, "got")
+	bin := filepath.Join(dir, "worker")
+	stub := "#!/usr/bin/env bash\necho 'Новый пароль владельца (не короче 10 символов): '\ncat >" + got + "\necho 'Пароль владельца задан.'\n"
+	if err := os.WriteFile(bin, []byte(stub), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	out, err := ask(t, []string{"короткий", "короткий", "длинный-пароль-1", "другой-пароль-2", "длинный-пароль-1", "длинный-пароль-1"},
+		`BIN=`+bin+`; runuser() { shift 3; "$@"; }; set_owner_password`)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, want := range []string{"Короче 10 символов", "Пароли не совпали", "✓ Пароль владельца задан"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("нет %q\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "Новый пароль владельца (не короче") || strings.Contains(out, "длинный-пароль-1") {
+		t.Errorf("на экране подсказка команды или сам пароль:\n%s", out)
+	}
+	b, _ := os.ReadFile(got)
+	if string(b) != "длинный-пароль-1\nдлинный-пароль-1\n" {
+		t.Errorf("команда получила %q", b)
+	}
+}

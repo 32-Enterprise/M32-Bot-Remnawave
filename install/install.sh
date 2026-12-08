@@ -1129,16 +1129,27 @@ setup_https() {
 }
 
 # ── вход в админку ────────────────────────────────────────────────────────────────────────────────────────────
-# set_owner_password задаёт пароль владельца командой worker от пользователя службы, ввод из терминала.
-# Пароли не совпали или короткий: ещё попытка, всего три.
+# set_owner_password спрашивает пароль владельца сам и передаёт его команде worker от пользователя службы двумя
+# строками на вход (printf встроенный: пароля нет в списке процессов). Подсказки команды скрыты, ошибки видны.
+# Короткий или не совпал: ещё попытка, всего три.
 set_owner_password() {
-  local i
+  local i pw
   card "Пароль владельца"
   cline "С ним и кодом из Telegram вы входите в админку."
   cline "Не короче 10 символов, ввод скрыт."
   cend
   for i in 1 2 3; do
-    if runuser -u worker -- env WORKER_ENV_FILE="$ENV_FILE" "$BIN" admin password <&3; then
+    printf '  %s›%s Пароль: ' "$A" "$Z" >&2
+    read_secret
+    pw="${ANSWER//$'\r'/}"
+    printf '  %s›%s Ещё раз: ' "$A" "$Z" >&2
+    read_secret
+    if [ "${#pw}" -lt 10 ]; then
+      bad "Короче 10 символов."
+    elif [ "$pw" != "${ANSWER//$'\r'/}" ]; then
+      bad "Пароли не совпали."
+    elif printf '%s\n%s\n' "$pw" "$pw" | runuser -u worker -- env WORKER_ENV_FILE="$ENV_FILE" "$BIN" admin password >/dev/null; then
+      ok "Пароль владельца задан"
       return 0
     fi
     [ "$i" -eq 3 ] || warn "Пароль не задан, попробуйте ещё раз."
