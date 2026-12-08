@@ -23,7 +23,7 @@ import (
 var version = "dev"
 
 // releasesURL это адрес релизов проекта на GitHub.
-const releasesURL = "https://github.com/32-Enterprise/Worker/releases"
+const releasesURL = "https://github.com/32-Enterprise/M32-Bot-Remnawave/releases"
 
 const (
 	maxSums   = 1 << 20
