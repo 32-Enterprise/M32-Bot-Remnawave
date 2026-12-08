@@ -100,13 +100,9 @@ func (b *Bot) appScreen(ctx context.Context, r *req, sub core.Subscription, hasS
 	if !b.feature(r, core.FeatureSupport) {
 		return s, nil
 	}
-	link, err := b.core.SupportLink(ctx)
+	help, err := b.helpButton(ctx, r)
 	if err != nil {
 		return Screen{}, err
-	}
-	help := b.btn(r, "btn.support", "help")
-	if link != "" {
-		help = Button{Key: "btn.support", Text: b.t(r, "btn.support", nil), URL: link}
 	}
 	s.Rows = append(s.Rows, []Button{help})
 	return s, nil
