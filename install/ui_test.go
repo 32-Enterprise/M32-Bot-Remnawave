@@ -415,3 +415,38 @@ SRV_P80=`+p80+`; SRV_P443=`+p443+`; passport`)
 		}
 	}
 }
+
+// Совет «Исправьте причину и запустите ту же команду снова» только там, где он подходит. После Ctrl-C причины нет:
+// карточка зовёт запустить ту же команду. Ошибка в ключах показывает ключи, а подсказка, которая сама называет
+// другую команду (sudo, --allow-downgrade), не спорит с советом повторить ту же.
+func TestStopAdviceFits(t *testing.T) {
+	const fixCause = "Исправьте причину"
+	cases := []struct {
+		name, script string
+		want        []string
+		same        bool // совет «Исправьте причину и запустите ту же команду снова» к месту
+	}{
+		{"Ctrl-C до установки", `on_int`, []string{"Прервано", "На сервере ничего не изменено", "Запустите ту же команду"}, false},
+		{"Ctrl-C в установке", `STAGE=install; on_int`, []string{"Запустите ту же команду, чтобы продолжить", "вопросы не повторятся"}, false},
+		{"неизвестный ключ", `main --foo`, []string{"неизвестный ключ --foo", "--update-binary", "--allow-downgrade", "--no-anim", "На сервере ничего не изменено"}, false},
+		{"--version без версии", `main --version`, []string{"после --version нужна версия", "--version v1.2.3"}, false},
+		{"версия не так", `main --version 1.2`, []string{"версия задаётся как v1.2.3"}, false},
+		{"не root", `id() { echo 1000; }; require_root`, []string{"Нужны права root", "sudo bash"}, false},
+		{"откат версии", `installed_version() { echo v1.2.0; }; check_not_downgrade v1.1.0 0`, []string{"--allow-downgrade"}, false},
+		{"сеть", `die "не скачался файл" "Проверьте, что сервер видит github.com, и запустите снова"`, []string{"На сервере ничего не изменено"}, true},
+	}
+	for _, c := range cases {
+		out, err := bash(t, []string{"WORKER_OS_RELEASE=/нет"}, c.script)
+		if err == nil {
+			t.Errorf("%s: не остановился:\n%s", c.name, out)
+		}
+		for _, want := range c.want {
+			if !strings.Contains(out, want) {
+				t.Errorf("%s: нет %q\n%s", c.name, want, out)
+			}
+		}
+		if got := strings.Contains(out, fixCause); got != c.same {
+			t.Errorf("%s: совет «%s» есть=%v, ждали %v\n%s", c.name, fixCause, got, c.same, out)
+		}
+	}
+}

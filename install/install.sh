@@ -295,15 +295,28 @@ task() {
 
 # ── остановка ─────────────────────────────────────────────────────────────────────────────────────────────────
 # STAGE: check, на сервере ещё ничего не изменено; install, изменено и повторный запуск продолжит; update, замена.
+# FIX: как исправить остановку. Пусто: исправить причину и повторить ту же команду; cmd: подсказка сама называет
+# другую команду; args: ошибка в ключах, карточка показывает ключи.
 STAGE=check
+FIX=""
 DIED=0
 DIE_MARK=""
 
+# stage_note [int]: что с сервером и как продолжить. int: после Ctrl-C причины нет, совет только запустить снова.
 stage_note() {
-  case "$STAGE" in
-    install) printf 'Исправьте причину и запустите ту же команду снова: установщик продолжит с этого места, вопросы не повторятся.' ;;
-    update) printf 'Исправьте причину и запустите ту же команду снова.' ;;
-    *) printf 'На сервере ничего не изменено. Исправьте причину и запустите ту же команду снова.' ;;
+  if [ "${1:-}" = int ]; then
+    case "$STAGE" in
+      install) printf 'Запустите ту же команду, чтобы продолжить: вопросы не повторятся.' ;;
+      update) printf 'Запустите ту же команду, чтобы продолжить.' ;;
+      *) printf 'На сервере ничего не изменено. Запустите ту же команду, чтобы начать заново.' ;;
+    esac
+    return 0
+  fi
+  case "$STAGE:$FIX" in
+    install:*) printf 'Исправьте причину и запустите ту же команду снова: установщик продолжит с этого места, вопросы не повторятся.' ;;
+    update:*) printf 'Исправьте причину и запустите ту же команду снова.' ;;
+    *:) printf 'На сервере ничего не изменено. Исправьте причину и запустите ту же команду снова.' ;;
+    *) printf 'На сервере ничего не изменено.' ;;
   esac
 }
 
@@ -330,6 +343,7 @@ die() {
       cgap
       cwrap "${A}›$Z $2"
     fi
+    if [ "$FIX" = args ]; then key_rows; fi
     log_tail
     if [ -n "${3:-}" ]; then
       cgap
@@ -343,13 +357,25 @@ die() {
   exit 1
 }
 
+# die_fix ЧТО ЧТО СДЕЛАТЬ: остановка, которую не исправить повтором той же команды: подсказка называет другую.
+die_fix() {
+  FIX=cmd
+  die "$@"
+}
+
+# die_args ЧТО: ошибка в ключах. Та же команда снова не пройдёт, поэтому в карточке список ключей.
+die_args() {
+  FIX=args
+  die "$1" "Есть такие ключи:"
+}
+
 on_int() {
   spin_stop
   DIED=1
   {
     printf '\n'
     card "Прервано" "$W"
-    cnote "$(stage_note)"
+    cnote "$(stage_note int)"
     cend
     printf '\n'
   } >&"${DIE_FD:-2}"
@@ -398,20 +424,20 @@ run_as() {
 }
 
 require_root() {
-  [ "$(id -u)" -eq 0 ] || die "Нужны права root." "Запустите так: curl -fsSL $SCRIPT_URL | sudo bash"
+  [ "$(id -u)" -eq 0 ] || die_fix "Нужны права root." "Запустите так: curl -fsSL $SCRIPT_URL | sudo bash"
 }
 
 check_os() {
   local id version_id
-  [ -r "$OS_RELEASE" ] || die "не найден $OS_RELEASE: поддерживаются только Debian 12+ и Ubuntu 22.04+"
+  [ -r "$OS_RELEASE" ] || die_fix "не найден $OS_RELEASE: поддерживаются только Debian 12+ и Ubuntu 22.04+"
   # shellcheck source=/dev/null
   id=$(. "$OS_RELEASE" && echo "${ID:-}")
   # shellcheck source=/dev/null
   version_id=$(. "$OS_RELEASE" && echo "${VERSION_ID:-}")
   case "$id" in
-    debian) version_at_least "$version_id" 12 || die "нужен Debian 12 или новее, у вас ${version_id:-неизвестная версия}" ;;
-    ubuntu) version_at_least "$version_id" 22.04 || die "нужен Ubuntu 22.04 или новее, у вас ${version_id:-неизвестная версия}" ;;
-    *) die "поддерживаются только Debian 12+ и Ubuntu 22.04+, у вас: ${id:-неизвестная система}" ;;
+    debian) version_at_least "$version_id" 12 || die_fix "нужен Debian 12 или новее, у вас ${version_id:-неизвестная версия}" ;;
+    ubuntu) version_at_least "$version_id" 22.04 || die_fix "нужен Ubuntu 22.04 или новее, у вас ${version_id:-неизвестная версия}" ;;
+    *) die_fix "поддерживаются только Debian 12+ и Ubuntu 22.04+, у вас: ${id:-неизвестная система}" ;;
   esac
 }
 
@@ -420,7 +446,7 @@ detect_arch() {
   case "$(machine)" in
     x86_64 | amd64) echo amd64 ;;
     aarch64 | arm64) echo arm64 ;;
-    *) die "архитектура $(machine) не поддерживается, есть amd64 и arm64" ;;
+    *) die_fix "архитектура $(machine) не поддерживается, есть amd64 и arm64" ;;
   esac
 }
 
@@ -462,7 +488,7 @@ fetch() {
   local code
   code=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 2 --max-time 300 -o "$2" -w '%{http_code}' "$1") && return 0
   case "$code" in
-    *404) die "${3:-нет файла $1}" "Список релизов: $REPO_URL/releases" ;;
+    *404) die_fix "${3:-нет файла $1}" "Список релизов: $REPO_URL/releases" ;;
   esac
   die "не скачался $1" "Проверьте, что сервер видит github.com, и запустите снова"
 }
@@ -482,7 +508,7 @@ latest_tag() {
       return 0
     fi
   done
-  die "не удалось узнать версию последнего релиза (шагов: $hop)" "Укажите версию сами: ... | $(run_as root)bash -s -- --version v1.2.3"
+  die_fix "не удалось узнать версию последнего релиза (шагов: $hop)" "Укажите версию сами: ... | $(run_as root)bash -s -- --version v1.2.3"
 }
 
 # download_release DIR ARCH VERSION кладёт в DIR бинарник, SHA256SUMS и подпись.
@@ -510,7 +536,7 @@ check_openssl() {
   case "$v" in
     "OpenSSL "[3-9].* | "OpenSSL "[1-9][0-9].*) ;;
     "") die "не найден openssl. Нужен OpenSSL 3: Debian 12+ или Ubuntu 22.04+ (apt install openssl)" ;;
-    *) die "нужен OpenSSL 3 для проверки подписи релиза (Debian 12+, Ubuntu 22.04+), у вас: $v. Установка без проверки подписи не делается" ;;
+    *) die_fix "нужен OpenSSL 3 для проверки подписи релиза (Debian 12+, Ubuntu 22.04+), у вас: $v. Установка без проверки подписи не делается" ;;
   esac
 }
 
@@ -543,7 +569,7 @@ check_not_downgrade() {
   current=$(installed_version)
   printf '%s' "$current" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || return 0
   if [ "$2" -ne 1 ] && ! version_at_least "$1" "$current"; then
-    die "версия $1 ниже установленной $current" "Если это нужно, добавьте --allow-downgrade"
+    die_fix "версия $1 ниже установленной $current" "Если это нужно, добавьте --allow-downgrade"
   fi
 }
 
@@ -1342,6 +1368,15 @@ passport() {
   cend
 }
 
+# key_rows: ключи установщика строками карточки, для справки и для ошибки в ключах.
+key_rows() {
+  crow "--version v1.2.3" "поставить эту версию вместо последней" 19
+  crow "--update-binary" "только заменить бинарник установленного M32" 19
+  crow "--allow-downgrade" "разрешить версию ниже установленной (с --update-binary)" 19
+  crow "--no-anim" "без анимации и цвета: чистый текст для журнала" 19
+  crow "-h, --help" "эта справка" 19
+}
+
 usage() {
   splash
   card "Как запускать"
@@ -1349,11 +1384,7 @@ usage() {
   cnote "с ключами: ... | $(run_as root)bash -s -- --version v1.2.3"
   cend
   card "Ключи"
-  crow "--version v1.2.3" "поставить эту версию вместо последней" 19
-  crow "--update-binary" "только заменить бинарник установленного M32" 19
-  crow "--allow-downgrade" "разрешить версию ниже установленной (с --update-binary)" 19
-  crow "--no-anim" "без анимации и цвета: чистый текст для журнала" 19
-  crow "-h, --help" "эта справка" 19
+  key_rows
   cend
   printf '\n'
 }
@@ -1414,7 +1445,7 @@ main() {
   while [ $# -gt 0 ]; do
     case "$1" in
       --version)
-        [ $# -ge 2 ] || die "после --version нужна версия, например v1.2.3"
+        [ $# -ge 2 ] || die_args "после --version нужна версия, например v1.2.3"
         version="$2"
         shift 2
         ;;
@@ -1434,11 +1465,11 @@ main() {
         show_help=1
         shift
         ;;
-      *) die "неизвестный ключ $1" "Список ключей: ... | $(run_as root)bash -s -- --help" ;;
+      *) die_args "неизвестный ключ $1" ;;
     esac
   done
   if [ -n "$version" ]; then
-    printf '%s' "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || die "версия задаётся как v1.2.3"
+    printf '%s' "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || die_args "версия задаётся как v1.2.3"
   fi
   ui_init
   if [ "$show_help" -eq 1 ]; then
@@ -1499,7 +1530,7 @@ main() {
 # systemctl restart успешен, даже если новый бинарник сразу падает.
 replace_binary() {
   step "Замена бинарника"
-  [ -x "$BIN" ] || die "M32 не установлен: $BIN не найден" "Для новой установки запустите установщик без --update-binary"
+  [ -x "$BIN" ] || die_fix "M32 не установлен: $BIN не найден" "Для новой установки запустите установщик без --update-binary"
   check_not_downgrade "$1" "$3"
   STAGE=update
   install_binary "$2"
