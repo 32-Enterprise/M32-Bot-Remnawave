@@ -223,12 +223,15 @@ func TestScriptVerifyStubKeyRefuses(t *testing.T) {
 	}
 }
 
-// Установка до проверки ничего не ставит: проверка стоит в main раньше install_binary.
+// Установка до проверки ничего не ставит: проверка стоит в main раньше замены бинарника и установки.
 func TestScriptVerifyBeforeInstall(t *testing.T) {
 	s := scriptText(t)
 	main := s[strings.Index(s, "main() {"):]
-	if strings.Index(main, "verify_release \"$tmp\"") > strings.Index(main, "install_binary \"$tmp") {
-		t.Fatal("бинарник ставится раньше проверки подписи")
+	verify := strings.Index(main, "verify_release \"$tmp\"")
+	for _, use := range []string{"replace_binary \"$version\" \"$tmp", "run_install \"$resume\" \"$tmp"} {
+		if i := strings.Index(main, use); i < 0 || verify < 0 || verify > i {
+			t.Fatalf("бинарник ставится раньше проверки подписи (%s)", use)
+		}
 	}
 	if strings.Index(main, "download_release") > strings.Index(main, "verify_release") {
 		t.Fatal("проверка раньше скачивания")
@@ -290,5 +293,32 @@ func TestScriptOpenSSLCheckedFirst(t *testing.T) {
 	main := s[strings.Index(s, "main() {"):]
 	if strings.Index(main, "check_openssl") > strings.Index(main, "require_root") {
 		t.Fatal("check_openssl должен идти раньше require_root")
+	}
+}
+
+// Не хватает программы: подсказка называет пакет, в котором она лежит (ss в iproute2), а не всегда curl и openssl.
+func TestCheckToolsNamesPackages(t *testing.T) {
+	out, err := bash(t, nil, `command() { if [ "$1" = -v ]; then case "$2" in ss | useradd) return 1 ;; *) return 0 ;; esac; fi; builtin command "$@"; }
+check_tools`)
+	if err == nil {
+		t.Fatal("check_tools не остановил без ss")
+	}
+	if !strings.Contains(out, "не хватает программ: useradd ss") || !strings.Contains(out, "apt install passwd iproute2") {
+		t.Errorf("подсказка не про нужные пакеты:\n%s", out)
+	}
+}
+
+// Версии нет среди релизов (GitHub ответил 404): установщик так и говорит и ведёт к списку релизов, а не к проверке
+// связи с github.com. Сбой сети по-прежнему про связь.
+func TestFetchMissingVersion(t *testing.T) {
+	dir := t.TempDir()
+	out, err := bash(t, nil, `curl() { printf 404; return 22; }; download_release `+dir+` amd64 v9.9.9`)
+	if err == nil || !strings.Contains(out, "релиза v9.9.9 нет") || !strings.Contains(out, "M32-Bot-Remnawave/releases") ||
+		strings.Contains(out, "видит github.com") {
+		t.Errorf("несуществующая версия: %v\n%s", err, out)
+	}
+	out, err = bash(t, nil, `curl() { printf 000; return 6; }; download_release `+dir+` amd64 v1.2.3`)
+	if err == nil || !strings.Contains(out, "видит github.com") {
+		t.Errorf("сбой сети: %v\n%s", err, out)
 	}
 }

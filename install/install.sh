@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
-# Установщик Worker для Debian 12+ и Ubuntu 22.04+ (нужен OpenSSL 3). Запуск от root:
+# M32: бот продажи VPN-подписок для панели Remnawave. Установщик для Debian 12+ и Ubuntu 22.04+ (нужен OpenSSL 3).
+# Запуск от root:
 #
-#   curl -fsSL https://raw.githubusercontent.com/32-Enterprise/Worker/main/install/install.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/32-Enterprise/M32-Bot-Remnawave/main/install/install.sh | sudo bash
 #
 # Что делает: скачивает релиз, проверяет подпись и сумму ДО установки, ставит бинарник и службу systemd от
 # пользователя worker. Ничего лишнего не ставит и чужие службы не трогает.
 #
-# Ключи:
+# Ключи (через | sudo bash -s -- КЛЮЧИ):
 #   --version v1.2.3   поставить эту версию вместо последней
-#   --update-binary    только заменить бинарник уже установленного Worker (после смены ключа подписи)
+#   --update-binary    только заменить бинарник уже установленного M32 (после смены ключа подписи)
 #   --allow-downgrade  разрешить версию ниже установленной (вместе с --update-binary)
+#   --no-anim          без анимации и цвета, чистый текст для журнала (так же при NO_COLOR и выводе не в терминал)
 set -euo pipefail
 
-RELEASES_URL="${WORKER_RELEASES_URL:-https://github.com/32-Enterprise/Worker/releases}"
+REPO_URL=https://github.com/32-Enterprise/M32-Bot-Remnawave
+SCRIPT_URL=https://raw.githubusercontent.com/32-Enterprise/M32-Bot-Remnawave/main/install/install.sh
+RELEASES_URL="${WORKER_RELEASES_URL:-$REPO_URL/releases}"
 OS_RELEASE="${WORKER_OS_RELEASE:-/etc/os-release}"
 BIN=/usr/local/bin/worker
 ETC_DIR=/etc/worker
@@ -34,13 +38,398 @@ MCowBQYDK2VwAyEAiq60Z7R4LqyDf8LfyqPi41sAu3kByiwiJ1mYDyLdCts=
 -----END PUBLIC KEY-----'
 # END RELEASE KEY
 
+# Длина строк с кириллицей считается по символам только в UTF-8. C.UTF-8 есть в любом Debian и Ubuntu, заодно apt
+# пишет по-английски и установщик узнаёт занятый замок apt по тексту при любом языке системы.
+_locales=$(locale -a 2>/dev/null || true)
+for _l in C.UTF-8 C.utf8 en_US.UTF-8; do
+  if grep -qix -- "$_l" <<<"$_locales"; then
+    export LC_ALL="$_l"
+    break
+  fi
+done
+unset _l _locales
+
+# ── вид M32: цвета, ширина, анимация ────────────────────────────────────────────────────────────────────────────
+# Палитра проекта: зелёный #5fb89a, мята #bfeedb, золото #e7c877, янтарь #e6a233, коралл #e8776b, серо-зелёный #8c9a94.
+# Без терминала, с NO_COLOR, TERM=dumb или --no-anim вывод чистый: ни цвета, ни крутилок, ни переносов.
+ANIM=1
+UI_LVL=off
+UI_W=80
+CARD_W=78
+CARD_C=""
+
+# is_tty: вывод идёт в терминал. Отдельной функцией, чтобы подменять в тестах.
+is_tty() { [ -t 1 ]; }
+
+ui_init() {
+  local n
+  if [ "$ANIM" != 1 ] || [ -n "${NO_COLOR:-}" ] || [ "${TERM:-dumb}" = dumb ] || ! is_tty; then
+    ANIM=0 UI_LVL=off
+  else
+    n=$(tput colors 2>/dev/null || echo 8)
+    case "${COLORTERM:-}" in
+      truecolor | 24bit) UI_LVL=rgb ;;
+      *) if [ "${n:-0}" -ge 256 ] 2>/dev/null; then UI_LVL=256; else UI_LVL=8; fi ;;
+    esac
+  fi
+  case "$UI_LVL" in
+    rgb)
+      A=$'\e[38;2;95;184;154m' A2=$'\e[38;2;191;238;219m' G=$'\e[38;2;231;200;119m' W=$'\e[38;2;230;162;51m'
+      E=$'\e[38;2;232;119;107m' M=$'\e[38;2;140;154;148m' K=$'\e[38;2;27;34;32m'
+      BGA=$'\e[48;2;95;184;154m' BGW=$'\e[48;2;230;162;51m' BGE=$'\e[48;2;232;119;107m'
+      ;;
+    256)
+      A=$'\e[38;5;72m' A2=$'\e[38;5;158m' G=$'\e[38;5;186m' W=$'\e[38;5;179m' E=$'\e[38;5;167m' M=$'\e[38;5;246m'
+      K=$'\e[38;5;234m' BGA=$'\e[48;5;72m' BGW=$'\e[48;5;179m' BGE=$'\e[48;5;167m'
+      ;;
+    8)
+      A=$'\e[32m' A2=$'\e[92m' G=$'\e[33m' W=$'\e[33m' E=$'\e[31m' M=$'\e[37m' K=$'\e[30m'
+      BGA=$'\e[42m' BGW=$'\e[43m' BGE=$'\e[41m'
+      ;;
+    *) A='' A2='' G='' W='' E='' M='' K='' BGA='' BGW='' BGE='' ;;
+  esac
+  if [ "$UI_LVL" = off ]; then B='' Z=''; else B=$'\e[1m' Z=$'\e[0m'; fi
+  n="${COLUMNS:-}"
+  if [ -z "$n" ] && is_tty; then n=$(tput cols 2>/dev/null || true); fi
+  case "$n" in '' | *[!0-9]*) n=80 ;; esac
+  [ "$n" -ge 40 ] || n=40
+  [ "$n" -le 80 ] || n=80
+  UI_W=$n CARD_W=$((n - 2))
+}
+ui_init
+
+# vlen СТРОКА: видимая длина в символах, без кодов цвета.
+vlen() {
+  local s="$1" re=$'\e\\[[0-9;]*m'
+  while [[ $s =~ $re ]]; do s="${s/"${BASH_REMATCH[0]}"/}"; done
+  printf '%s' "${#s}"
+}
+
+# rep СИМВОЛ N: символ N раз подряд.
+rep() {
+  local s=""
+  [ "$2" -gt 0 ] || return 0
+  printf -v s '%*s' "$2" ''
+  printf '%s' "${s// /$1}"
+}
+
+# pad СТРОКА ШИРИНА: строка, добитая пробелами до ширины. printf %-Ns считает байты, кириллица съезжала бы.
+pad() {
+  local n
+  n=$(vlen "$1")
+  printf '%s%*s' "$1" $(($2 > n ? $2 - n : 1)) ''
+}
+
+pause() { if [ "$ANIM" = 1 ]; then sleep "$1"; fi; }
+
+# wrap_words ПЕРВАЯ ДАЛЬШЕ ТЕКСТ: текст по словам в строки не шире ПЕРВАЯ (первая) и ДАЛЬШЕ (остальные), по строке
+# на выход. Слово длиннее строки идёт своей строкой целиком. Цвет, начатый и не сброшенный в строке, сбрасывается
+# в её конце и продолжается на следующей.
+wrap_words() {
+  local max="$1" line="" word words carry="" s re=$'\e\\[[0-9;]*m'
+  # IFS явно: ловушка Ctrl-C срабатывает внутри IFS= read, и с пустым IFS строка не делилась бы на слова.
+  IFS=$' \t\n' read -ra words <<<"$3"
+  for word in "${words[@]}"; do
+    if [ -n "$line" ] && [ $(($(vlen "$line") + 1 + $(vlen "$word"))) -gt "$max" ]; then
+      printf '%s%s\n' "$line" "${carry:+$Z}"
+      line="$carry$word" max="$2"
+    else
+      line="${line:+$line }$word"
+    fi
+    s="$word"
+    while [[ $s =~ $re ]]; do
+      carry="${BASH_REMATCH[0]}" s="${s#*"${BASH_REMATCH[0]}"}"
+    done
+    [ "$carry" != "$Z" ] || carry=""
+  done
+  [ -z "$line" ] || printf '%s\n' "$line"
+}
+
+# out_line ЗНАК ЦВЕТ ТЕКСТ: строка сообщения. В терминале длинная переносится по словам с отступом под текст,
+# в чистом выводе не режется, чтобы её можно было найти поиском по журналу.
+out_line() {
+  local mark="$1" color="$2" max=$((UI_W - 6)) l
+  if [ "$ANIM" != 1 ] || [ "$(vlen "$3")" -le "$max" ]; then
+    printf '  %s%s%s%s\n' "$mark" "$color" "$3" "$Z"
+    return 0
+  fi
+  while IFS= read -r l; do
+    printf '  %s%s%s%s\n' "$mark" "$color" "$l" "$Z"
+    mark="  "
+  done < <(wrap_words "$max" "$max" "$3")
+}
+ok() { out_line "${A}✓$Z " "" "$*"; }
+warn() { out_line "${W}!$Z " "" "$*"; }
+bad() { out_line "${E}✗$Z " "" "$*"; }
+info() { out_line "${A}›$Z " "" "$*"; }
+hint() { out_line "  " "$M" "$*"; }
+
+# badge ТЕКСТ [a|w|e]: плашка цветом проекта, без цвета в квадратных скобках.
+badge() {
+  local bg="$BGA"
+  case "${2:-a}" in w) bg="$BGW" ;; e) bg="$BGE" ;; esac
+  if [ -n "$bg" ]; then printf '%s%s%s %s %s' "$bg" "$K" "$B" "$1" "$Z"; else printf '[%s]' "$1"; fi
+}
+
+# Карточка: рейка слева, без правой рамки, поэтому кириллица и длинные адреса её не ломают.
+# card "заголовок" [цвет рейки], дальше cline, crow, cnote, cgap и cend.
+card() {
+  local c="${2-$A}" fill
+  fill=$((CARD_W - 6 - $(vlen "$1")))
+  [ "$fill" -ge 3 ] || fill=3
+  printf '\n  %s╭─%s %s%s%s %s%s%s\n' "$c" "$Z" "$B" "$1" "$Z" "$c" "$(rep ─ "$fill")" "$Z"
+  CARD_C="$c"
+}
+cline() { printf '  %s│%s %s\n' "$CARD_C" "$Z" "$*"; }
+cnote() { card_wrap "$M" "$*"; }
+cgap() { printf '  %s│%s\n' "$CARD_C" "$Z"; }
+cend() { printf '  %s╰%s%s\n' "$CARD_C" "$(rep ─ $((CARD_W - 3)))" "$Z"; }
+# crow КЛЮЧ ЗНАЧЕНИЕ [ширина ключа]: строка «ключ значение» с ключом в колонку. В терминале длинное значение
+# переносится по словам под колонку значений и не вылезает за карточку.
+crow() {
+  local key max l
+  key=$(pad "$1" "${3:-13}")
+  max=$((CARD_W - 5 - $(vlen "$key")))
+  if [ "$ANIM" != 1 ] || [ "$(vlen "$2")" -le "$max" ]; then
+    printf '  %s│%s %s%s%s %s\n' "$CARD_C" "$Z" "$M" "$key" "$Z" "$2"
+    return 0
+  fi
+  while IFS= read -r l; do
+    printf '  %s│%s %s%s%s %s\n' "$CARD_C" "$Z" "$M" "$key" "$Z" "$l"
+    key=$(rep ' ' "$(vlen "$key")")
+  done < <(wrap_words "$max" "$max" "$2")
+}
+
+# cwrap ТЕКСТ: строка карточки. В терминале длинный текст переносится по словам, рейка на каждой строке;
+# в чистом выводе строка не режется, чтобы её можно было найти поиском по журналу.
+cwrap() { card_wrap "" "$*"; }
+
+# card_wrap ЦВЕТ ТЕКСТ [СДВИГ]: то же для cwrap и cnote, цвет на каждой строке. Отступ в начале текста (строка
+# журнала, команда) повторяется на каждой строке, а перенесённые строки идут глубже на СДВИГ пробелов, по умолчанию
+# на два, если отступ есть: видно, где кончается одна строка журнала и начинается следующая.
+card_wrap() {
+  local color="$1" text="$2" max=$((CARD_W - 4)) lead hang l
+  if [ "$ANIM" != 1 ] || [ "$(vlen "$text")" -le "$max" ]; then
+    cline "$color$text$Z"
+    return 0
+  fi
+  lead="${text%%[! ]*}"
+  text="${text#"$lead"}"
+  hang="$lead"
+  if [ -n "${3:-}" ]; then
+    hang+=$(rep ' ' "$3")
+  elif [ -n "$lead" ]; then
+    hang+="  "
+  fi
+  while IFS= read -r l; do
+    cline "$lead$color$l$Z"
+    lead="$hang"
+  done < <(wrap_words $((max - ${#lead})) $((max - ${#hang})) "$text")
+}
+
+# banner ТЕКСТ [a|w|e]: широкая цветная полоса итога.
+banner() {
+  local bg="$BGA" t="  $1  " n
+  case "${2:-a}" in w) bg="$BGW" ;; e) bg="$BGE" ;; esac
+  if [ -z "$bg" ]; then
+    printf '\n  [ %s ]\n' "$1"
+    return 0
+  fi
+  n=$((CARD_W - 2 - $(vlen "$t")))
+  [ "$n" -ge 0 ] || n=0
+  printf '\n  %s%*s%s\n' "$bg" $((CARD_W - 2)) '' "$Z"
+  printf '  %s%s%s%s%*s%s\n' "$bg" "$K" "$B" "$t" "$n" '' "$Z"
+  printf '  %s%*s%s\n' "$bg" $((CARD_W - 2)) '' "$Z"
+}
+
+# fmt_dur СЕКУНДЫ: «42 с» или «2 мин 05 с».
+fmt_dur() {
+  if [ "$1" -ge 60 ]; then printf '%d мин %02d с' $(($1 / 60)) $(($1 % 60)); else printf '%d с' "$1"; fi
+}
+
+# ── шаги с прогрессом и временем ───────────────────────────────────────────────────────────────────────────────
+T0=$SECONDS
+STEP_N=0
+STEP_T=0
+STEP_NAME=""
+steps() { STEP_T="$1" STEP_N=0; }
+
+# step НАЗВАНИЕ: шкала ▰▱, номер шага и время с начала установки у правого края.
+step() {
+  local bar="" i head el fill s=$((SECONDS - T0))
+  STEP_N=$((STEP_N + 1)) STEP_NAME="$*"
+  for ((i = 1; i <= STEP_T; i++)); do
+    if [ "$i" -lt "$STEP_N" ]; then
+      bar+="${A}▰"
+    elif [ "$i" -eq "$STEP_N" ]; then
+      bar+="${A2}▰"
+    else
+      bar+="${M}▱"
+    fi
+  done
+  printf -v el '%d:%02d' $((s / 60)) $((s % 60))
+  head="$bar$Z  $M$STEP_N/$STEP_T$Z  $B$*$Z"
+  fill=$((CARD_W - 4 - $(vlen "$head") - ${#el}))
+  [ "$fill" -ge 3 ] || fill=3
+  printf '\n  %s %s%s %s%s\n' "$head" "$M" "$(rep ─ "$fill")" "$el" "$Z"
+}
+
+# ── крутилка поверх долгого дела ───────────────────────────────────────────────────────────────────────────────
+SPIN_PID=""
+LOG=/dev/null
+TASK_LOG=0
+
+# spin_start ТЕКСТ: крутилка с секундами, пока работа идёт в основной оболочке. Без анимации ничего не рисует.
+spin_start() {
+  [ "$ANIM" = 1 ] || return 0
+  printf '\e[?25l' >&"${OUT_FD:-1}"
+  (
+    trap 'exit 0' TERM
+    local i=0 t=$SECONDS f=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
+    while :; do
+      printf '\r  %s%s%s %s %s%sс%s\e[K' "$A2" "${f[i % 10]}" "$Z" "$1" "$M" $((SECONDS - t)) "$Z"
+      i=$((i + 1))
+      sleep 0.1
+    done
+  ) &
+  SPIN_PID=$!
+}
+
+spin_stop() {
+  [ -n "$SPIN_PID" ] || return 0
+  kill "$SPIN_PID" 2>/dev/null || true
+  wait "$SPIN_PID" 2>/dev/null || true
+  SPIN_PID=""
+  # В терминал, а не в stdout: внутри task stdout уходит в журнал дела, и остановка там оставляла бы курсор спрятанным.
+  printf '\r\e[K\e[?25h' >&"${OUT_FD:-1}"
+}
+
+# task "что делаю|что сделано" КОМАНДА...: крутилка, пока идёт команда, потом строка с итогом и временем.
+# Команда идёт в этой же оболочке, переменные, которые она ставит, остаются. Её вывод (например, строки dpkg от apt)
+# уходит в журнал установки и без анимации тоже, хвост покажет остановка. Код возврата команды возвращается:
+# команда сама останавливает установку (die) или проверяет ошибки явно, set -e внутри неё не действует.
+task() {
+  local msg="${1%%|*}" done="${1#*|}" t=$SECONDS rc=0 dt
+  shift
+  if [ "$ANIM" = 1 ]; then spin_start "$msg"; else info "$msg"; fi
+  TASK_LOG=1
+  "$@" >>"$LOG" 2>&1 || rc=$?
+  spin_stop
+  TASK_LOG=0
+  [ "$rc" -eq 0 ] || return "$rc"
+  dt=$((SECONDS - t))
+  if [ "$dt" -ge 2 ]; then ok "$done ${M}· $(fmt_dur "$dt")$Z"; else ok "$done"; fi
+}
+
+# ── остановка ─────────────────────────────────────────────────────────────────────────────────────────────────
+# STAGE: check, на сервере ещё ничего не изменено; install, изменено и повторный запуск продолжит; update, замена.
+# FIX: как исправить остановку. Пусто: исправить причину и повторить ту же команду; cmd: подсказка сама называет
+# другую команду; args: ошибка в ключах, карточка показывает ключи.
+STAGE=check
+FIX=""
+DIED=0
+DIE_MARK=""
+
+# stage_note [int]: что с сервером и как продолжить. int: после Ctrl-C причины нет, совет только запустить снова.
+stage_note() {
+  if [ "${1:-}" = int ]; then
+    case "$STAGE" in
+      install) printf 'Запустите ту же команду, чтобы продолжить: вопросы не повторятся.' ;;
+      update) printf 'Запустите ту же команду, чтобы продолжить.' ;;
+      *) printf 'На сервере ничего не изменено. Запустите ту же команду, чтобы начать заново.' ;;
+    esac
+    return 0
+  fi
+  case "$STAGE:$FIX" in
+    install:*) printf 'Исправьте причину и запустите ту же команду снова: установщик продолжит с этого места, вопросы не повторятся.' ;;
+    update:*) printf 'Исправьте причину и запустите ту же команду снова.' ;;
+    *:) printf 'На сервере ничего не изменено. Исправьте причину и запустите ту же команду снова.' ;;
+    *) printf 'На сервере ничего не изменено.' ;;
+  esac
+}
+
+# log_tail: последние строки журнала долгого дела, если остановка случилась внутри него.
+log_tail() {
+  local l
+  [ "$TASK_LOG" = 1 ] && [ -s "$LOG" ] || return 0
+  cgap
+  cnote "последние строки журнала:"
+  tail -n 6 "$LOG" | while IFS= read -r l; do cnote "  $l"; done
+}
+
+# die ЧТО [ЧТО СДЕЛАТЬ] [СТРОКИ ЖУРНАЛА]: карточка «Остановился» и выход с кодом 1. Пишет в настоящий терминал,
+# даже когда вывод долгого дела уходит в журнал.
 die() {
-  echo "Ошибка: $*" >&2
+  local l
+  spin_stop
+  DIED=1
+  if [ "${BASHPID:-$$}" != "$$" ] && [ -n "$DIE_MARK" ]; then : >"$DIE_MARK" 2>/dev/null || true; fi
+  {
+    card "✗  Остановился" "$E"
+    cwrap "$B$1$Z"
+    if [ -n "${2:-}" ]; then
+      cgap
+      card_wrap "" "${A}›$Z $2" 2
+    fi
+    if [ "$FIX" = args ]; then key_rows; fi
+    log_tail
+    if [ -n "${3:-}" ]; then
+      cgap
+      printf '%s\n' "$3" | while IFS= read -r l; do cnote "  $l"; done
+    fi
+    cgap
+    cnote "$(stage_note)"
+    cend
+    printf '\n'
+  } >&"${DIE_FD:-2}"
   exit 1
 }
 
-say() { echo "$*"; }
+# die_fix ЧТО ЧТО СДЕЛАТЬ: остановка, которую не исправить повтором той же команды: подсказка называет другую.
+die_fix() {
+  FIX=cmd
+  die "$@"
+}
 
+# die_args ЧТО: ошибка в ключах. Та же команда снова не пройдёт, поэтому в карточке список ключей.
+die_args() {
+  FIX=args
+  die "$1" "Есть такие ключи:"
+}
+
+on_int() {
+  spin_stop
+  DIED=1
+  {
+    printf '\n'
+    card "Прервано" "$W"
+    cnote "$(stage_note int)"
+    cend
+    printf '\n'
+  } >&"${DIE_FD:-2}"
+  exit 130
+}
+
+# on_exit убирает временную папку и возвращает курсор. Выход с ошибкой без карточки (упала команда без своей
+# проверки) тоже получает карточку, чтобы установка не обрывалась молча.
+on_exit() {
+  local rc=$?
+  spin_stop
+  if [ "$rc" -ne 0 ] && [ "$DIED" != 1 ] && { [ -z "$DIE_MARK" ] || [ ! -e "$DIE_MARK" ]; }; then
+    {
+      card "✗  Остановился" "$E"
+      cwrap "${B}Шаг «${STEP_NAME:-подготовка}» прервался с кодом $rc.$Z"
+      log_tail
+      cgap
+      cnote "$(stage_note)"
+      cend
+      printf '\n'
+    } >&"${DIE_FD:-2}"
+  fi
+  [ -z "${tmp:-}" ] || rm -rf "$tmp"
+}
+
+# ── сервер и релиз ────────────────────────────────────────────────────────────────────────────────────────────
 # machine отдаёт архитектуру процессора. Отдельной функцией, чтобы подменять в тестах.
 machine() { uname -m; }
 
@@ -49,21 +438,34 @@ version_at_least() {
   [ -n "$1" ] && [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" = "$2" ]
 }
 
+# have_sudo: на сервере есть sudo. Отдельной функцией, чтобы подменять в тестах.
+have_sudo() { command -v sudo >/dev/null 2>&1; }
+
+# run_as root|worker: начало команды в подсказках. На свежем Debian sudo часто нет: тогда root запускает сам,
+# а от пользователя worker через runuser.
+run_as() {
+  if have_sudo; then
+    if [ "$1" = root ]; then printf 'sudo '; else printf 'sudo -u worker '; fi
+  elif [ "$1" != root ]; then
+    printf 'runuser -u worker -- '
+  fi
+}
+
 require_root() {
-  [ "$(id -u)" -eq 0 ] || die "запустите от root: curl ... | sudo bash"
+  [ "$(id -u)" -eq 0 ] || die_fix "Нужны права root." "Запустите так: curl -fsSL $SCRIPT_URL | sudo bash"
 }
 
 check_os() {
   local id version_id
-  [ -r "$OS_RELEASE" ] || die "не найден $OS_RELEASE: поддерживаются только Debian 12+ и Ubuntu 22.04+"
+  [ -r "$OS_RELEASE" ] || die_fix "не найден $OS_RELEASE: поддерживаются только Debian 12+ и Ubuntu 22.04+"
   # shellcheck source=/dev/null
   id=$(. "$OS_RELEASE" && echo "${ID:-}")
   # shellcheck source=/dev/null
   version_id=$(. "$OS_RELEASE" && echo "${VERSION_ID:-}")
   case "$id" in
-    debian) version_at_least "$version_id" 12 || die "нужен Debian 12 или новее, у вас ${version_id:-неизвестная версия}" ;;
-    ubuntu) version_at_least "$version_id" 22.04 || die "нужен Ubuntu 22.04 или новее, у вас ${version_id:-неизвестная версия}" ;;
-    *) die "поддерживаются только Debian 12+ и Ubuntu 22.04+, у вас: ${id:-неизвестная система}" ;;
+    debian) version_at_least "$version_id" 12 || die_fix "нужен Debian 12 или новее, у вас ${version_id:-неизвестная версия}" ;;
+    ubuntu) version_at_least "$version_id" 22.04 || die_fix "нужен Ubuntu 22.04 или новее, у вас ${version_id:-неизвестная версия}" ;;
+    *) die_fix "поддерживаются только Debian 12+ и Ubuntu 22.04+, у вас: ${id:-неизвестная система}" ;;
   esac
 }
 
@@ -72,17 +474,33 @@ detect_arch() {
   case "$(machine)" in
     x86_64 | amd64) echo amd64 ;;
     aarch64 | arm64) echo arm64 ;;
-    *) die "архитектура $(machine) не поддерживается, есть amd64 и arm64" ;;
+    *) die_fix "архитектура $(machine) не поддерживается, есть amd64 и arm64" ;;
   esac
 }
 
-# check_tools проверяет, что нужные программы есть. Сам ничего не доустанавливает.
+# pkg_of ПРОГРАММА: пакет Debian и Ubuntu, в котором она лежит.
+pkg_of() {
+  case "$1" in
+    ss) echo iproute2 ;;
+    useradd) echo passwd ;;
+    runuser) echo util-linux ;;
+    systemctl) echo systemd ;;
+    install | sort) echo coreutils ;;
+    awk) echo mawk ;;
+    *) echo "$1" ;;
+  esac
+}
+
+# check_tools проверяет, что нужные программы есть. Сам ничего не доустанавливает, а называет пакеты.
 check_tools() {
-  local missing=""
+  local c p missing="" pkgs=""
   for c in curl openssl systemctl useradd runuser install sort awk ss; do
-    command -v "$c" >/dev/null 2>&1 || missing="$missing $c"
+    command -v "$c" >/dev/null 2>&1 && continue
+    missing="$missing $c"
+    p=$(pkg_of "$c")
+    case " $pkgs " in *" $p "*) ;; *) pkgs="$pkgs $p" ;; esac
   done
-  [ -z "$missing" ] || die "не хватает программ:$missing. Установите их (apt install curl openssl) и запустите снова"
+  [ -z "$missing" ] || die "не хватает программ:$missing" "Установите их (apt install$pkgs) и запустите снова"
 }
 
 sha256_of() {
@@ -93,8 +511,14 @@ sha256_of() {
   fi
 }
 
+# fetch АДРЕС ФАЙЛ [ЧТО СКАЗАТЬ ПРИ 404]: скачать. GitHub ответил 404: файла нет, связь тут ни при чём.
 fetch() {
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 2 --max-time 300 -o "$2" "$1" || die "не скачался $1"
+  local code
+  code=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 2 --max-time 300 -o "$2" -w '%{http_code}' "$1") && return 0
+  case "$code" in
+    *404) die_fix "${3:-нет файла $1}" "Список релизов: $REPO_URL/releases" ;;
+  esac
+  die "не скачался $1" "Проверьте, что сервер видит github.com, и запустите снова"
 }
 
 # latest_tag печатает тег последнего релиза по перенаправлению /latest. Скачивание идёт по этому тегу,
@@ -112,14 +536,14 @@ latest_tag() {
       return 0
     fi
   done
-  die "не удалось узнать версию последнего релиза, укажите --version v1.2.3 (шагов: $hop)"
+  die_fix "не удалось узнать версию последнего релиза (шагов: $hop)" "Укажите версию сами: ... | $(run_as root)bash -s -- --version v1.2.3"
 }
 
 # download_release DIR ARCH VERSION кладёт в DIR бинарник, SHA256SUMS и подпись.
 download_release() {
   local dir="$1" arch="$2" version="$3" base
   base="$RELEASES_URL/download/$version"
-  fetch "$base/SHA256SUMS" "$dir/SHA256SUMS"
+  fetch "$base/SHA256SUMS" "$dir/SHA256SUMS" "релиза $version нет на GitHub"
   fetch "$base/SHA256SUMS.sig" "$dir/SHA256SUMS.sig"
   fetch "$base/worker-linux-$arch" "$dir/worker-linux-$arch"
 }
@@ -140,7 +564,7 @@ check_openssl() {
   case "$v" in
     "OpenSSL "[3-9].* | "OpenSSL "[1-9][0-9].*) ;;
     "") die "не найден openssl. Нужен OpenSSL 3: Debian 12+ или Ubuntu 22.04+ (apt install openssl)" ;;
-    *) die "нужен OpenSSL 3 для проверки подписи релиза (Debian 12+, Ubuntu 22.04+), у вас: $v. Установка без проверки подписи не делается" ;;
+    *) die_fix "нужен OpenSSL 3 для проверки подписи релиза (Debian 12+, Ubuntu 22.04+), у вас: $v. Установка без проверки подписи не делается" ;;
   esac
 }
 
@@ -162,7 +586,7 @@ verify_release() {
   [ -n "$want" ] || die "в подписанном списке нет worker-linux-$arch"
   got=$(sha256_of "$dir/worker-linux-$arch")
   [ "$want" = "$got" ] || die "сумма бинарника не совпала с подписанным списком, установка остановлена"
-  say "Подпись и сумма проверены."
+  ok "подпись Ed25519 и сумма SHA-256 сходятся, релиз $version настоящий"
 }
 
 # check_not_downgrade ВЕРСИЯ РАЗРЕШЕНО: версию ниже установленной ставим только с --allow-downgrade.
@@ -173,7 +597,7 @@ check_not_downgrade() {
   current=$(installed_version)
   printf '%s' "$current" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || return 0
   if [ "$2" -ne 1 ] && ! version_at_least "$1" "$current"; then
-    die "версия $1 ниже установленной $current; если это нужно, добавьте --allow-downgrade"
+    die_fix "версия $1 ниже установленной $current" "Если это нужно, добавьте --allow-downgrade"
   fi
 }
 
@@ -197,7 +621,7 @@ install_unit() {
   cat >"$UNIT_FILE" <<'UNIT'
 [Unit]
 Description=Worker: бот продажи VPN поверх Remnawave
-Documentation=https://github.com/32-Enterprise/Worker
+Documentation=https://github.com/32-Enterprise/M32-Bot-Remnawave
 After=network-online.target
 Wants=network-online.target
 
@@ -252,39 +676,91 @@ UNIT
   systemctl daemon-reload
 }
 
+# ── вопросы ───────────────────────────────────────────────────────────────────────────────────────────────────
 # open_input открывает терминал для вопросов на дескрипторе 3.
 open_input() {
-  exec 3<"$TTY_IN" || die "нет терминала для вопросов: запустите установщик в терминале (при ssh добавьте -t)"
+  exec 3<"$TTY_IN" || die "нет терминала для вопросов" "Запустите установщик в терминале, при ssh добавьте -t"
 }
 
-# read_answer ПОДСКАЗКА [secret]: ответ в переменной ANSWER без пробелов по краям. Секрет на экране не виден.
-read_answer() {
-  printf '%s' "$1" >&2
-  if [ -n "${2:-}" ]; then
+# read_secret: строка без показа на экране. В терминале вместо символов точки, Backspace стирает.
+read_secret() {
+  local ch
+  ANSWER=""
+  if [ "$ANIM" != 1 ]; then
     IFS= read -r -s -u 3 ANSWER || die "ввод оборвался"
     echo >&2
+    return 0
+  fi
+  while IFS= read -r -s -n 1 -d '' -u 3 ch; do
+    case "$ch" in
+      $'\n' | $'\r')
+        echo >&2
+        return 0
+        ;;
+      $'\177' | $'\b')
+        if [ -n "$ANSWER" ]; then
+          ANSWER="${ANSWER%?}"
+          printf '\b \b' >&2
+        fi
+        ;;
+      *)
+        ANSWER+="$ch"
+        printf '%s•%s' "$M" "$Z" >&2
+        ;;
+    esac
+  done
+  echo >&2
+  die "ввод оборвался"
+}
+
+# read_answer ПОДСКАЗКА [secret] [ЧТО СКАЗАТЬ ПРИ ОБРЫВЕ]: ответ в переменной ANSWER без пробелов по краям.
+# Секрет на экране не виден.
+read_answer() {
+  printf '  %s›%s %s' "$A" "$Z" "$1" >&2
+  if [ -n "${2:-}" ]; then
+    read_secret
   else
-    IFS= read -r -u 3 ANSWER || die "ввод оборвался"
+    if ! IFS= read -r -u 3 ANSWER; then
+      echo >&2
+      die "${3:-ввод оборвался}"
+    fi
   fi
   ANSWER="${ANSWER//$'\r'/}"
   ANSWER="${ANSWER#"${ANSWER%%[![:space:]]*}"}"
   ANSWER="${ANSWER%"${ANSWER##*[![:space:]]}"}"
 }
 
-# tg_get_me ТОКЕН: имя бота, если Telegram принял токен. Токен идёт в curl через stdin, а не в аргументах (ps его не покажет).
-tg_get_me() {
-  local body
-  body=$(printf 'url = "%s/bot%s/getMe"\n' "$TG_API" "$1" | curl -sS --max-time 15 -K -) || return 1
-  case "$body" in *'"ok":true'*) ;; *) return 1 ;; esac
-  printf '%s' "$body" | sed -n 's/.*"username":"\([^"]*\)".*/\1/p'
+# question N ЗАГОЛОВОК ПОДСКАЗКА...: заголовок вопроса с номером и подсказки под ним.
+Q_TOTAL=4
+question() {
+  local n="$1" title="$2" l
+  shift 2
+  printf '\n  %s %s%s%s\n' "$(badge "$n/$Q_TOTAL")" "$B" "$title" "$Z"
+  for l in "$@"; do hint "$l"; done
 }
 
-# panel_status АДРЕС ТОКЕН: код ответа панели на запрос версии (000, если панель не отвечает).
+# tg_get_me ТОКЕН: имя бота, если Telegram принял токен. Токен идёт в curl через stdin, а не в аргументах (ps его не покажет).
+tg_get_me() {
+  local body name
+  body=$(printf 'url = "%s/bot%s/getMe"\n' "$TG_API" "$1" | curl -sS --max-time 15 -K -) || return 1
+  case "$body" in *'"ok":true'*) ;; *) return 1 ;; esac
+  name=$(printf '%s' "$body" | sed -n 's/.*"username":"\([^"]*\)".*/\1/p')
+  case "$name" in *[!A-Za-z0-9_]*) return 1 ;; esac
+  printf '%s' "$name"
+}
+
+# panel_status АДРЕС ТОКЕН [КУКА]: первой строкой код ответа панели на запрос версии (000, если панель не
+# отвечает), второй версия Remnawave, если панель её назвала.
 panel_status() {
-  {
+  local out version
+  out=$({
     printf 'url = "%s/api/system/metadata"\nheader = "Authorization: Bearer %s"\n' "$1" "$2"
     if [ -n "${3:-}" ]; then printf 'header = "Cookie: %s"\n' "$3"; fi
-  } | curl -s -o /dev/null -w '%{http_code}' --max-time 15 -K - || true
+  } | curl -s -w '\n%{http_code}' --max-time 15 -K - 2>/dev/null) || true
+  printf '%s\n' "${out##*$'\n'}"
+  version=$(printf '%s' "$out" | grep -o '"version"[[:space:]]*:[[:space:]]*"[^"]*"' | head -n1 | sed 's/.*"\([^"]*\)"$/\1/' || true)
+  case "$version" in *[!0-9A-Za-z.+-]*) version="" ;; esac
+  printf '%s\n' "${version:0:24}"
 }
 
 # gate_cookie ВВОД: кука ворот панели из ссылки входа (https://panel/...?имя=значение) или из строки имя=значение.
@@ -302,7 +778,7 @@ gate_cookie() {
 
 # resolve_a ДОМЕН: IPv4-адреса из A-записи.
 resolve_a() {
-  getent ahostsv4 "$1" 2>/dev/null | awk '$2 == "STREAM" {print $1}' | sort -u
+  getent ahostsv4 "$1" 2>/dev/null | awk '$2 == "STREAM" {print $1}' | sort -u || true
 }
 
 # server_ips: адреса этого сервера. Не нашлись среди интерфейсов (сервер за NAT): внешний адрес со стороннего сервиса.
@@ -318,14 +794,36 @@ external_ip() {
   curl -4 -fsS --max-time 10 https://api.ipify.org 2>/dev/null || true
 }
 
+# this_server_ip АДРЕС...: тот из адресов, что принадлежит этому серверу; ни один: пусто.
+this_server_ip() {
+  local ip mine
+  mine=$(server_ips)
+  for ip in "$@"; do
+    if printf '%s\n' "$mine" | grep -Fxq "$ip"; then
+      echo "$ip"
+      return 0
+    fi
+  done
+  mine=$(external_ip)
+  for ip in "$@"; do
+    if [ -n "$mine" ] && [ "$ip" = "$mine" ]; then
+      echo "$ip"
+      return 0
+    fi
+  done
+}
+
 check_bot_token() {
-  local name
+  local name=""
   if ! printf '%s' "$1" | grep -Eq '^[0-9]{5,}:[A-Za-z0-9_-]{20,}$'; then
-    say "Это не похоже на токен бота. Он выглядит как 123456789:AAH... и выдаётся в @BotFather."
+    bad "Это не похоже на токен бота. Он выглядит как 123456789:AAH... и выдаётся в @BotFather."
     return 1
   fi
-  if ! name=$(tg_get_me "$1") || [ -z "$name" ]; then
-    say "Токен не принят Telegram. Проверьте, что скопировали его целиком из @BotFather."
+  spin_start "спрашиваю Telegram"
+  name=$(tg_get_me "$1") || name=""
+  spin_stop
+  if [ -z "$name" ]; then
+    bad "Токен не принят Telegram. Проверьте, что скопировали его целиком из @BotFather."
     return 1
   fi
   BOT_USERNAME="$name"
@@ -333,32 +831,34 @@ check_bot_token() {
 
 check_owner_id() {
   printf '%s' "$1" | grep -Eq '^[1-9][0-9]{0,14}$' || {
-    say "Telegram ID это число, например 123456789. Узнать его можно у бота @userinfobot."
+    bad "Telegram ID это число, например 123456789. Узнать его можно у бота @userinfobot."
     return 1
   }
 }
 
-check_domain() {
-  local ips ip mine
+# check_dns ДОМЕН: имя домена похоже на домен, а его A-запись смотрит на этот сервер. Найденный адрес в DOMAIN_IP.
+check_dns() {
+  local ips list=()
+  DOMAIN_IP=""
   if ! printf '%s' "$1" | grep -Eq '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$'; then
-    say "Нужно имя домена без https:// и без слэшей, например bot.example.com."
+    bad "Нужно имя домена без https:// и без слэшей, например bot.example.com."
     return 1
   fi
+  spin_start "смотрю A-запись $1"
   ips=$(resolve_a "$1")
+  if [ -n "$ips" ]; then
+    mapfile -t list <<<"$ips"
+    DOMAIN_IP=$(this_server_ip "${list[@]}")
+  fi
+  spin_stop
   if [ -z "$ips" ]; then
-    say "У домена $1 нет A-записи. Создайте её на адрес этого сервера и подождите, пока обновится DNS."
+    bad "У домена $1 нет A-записи. Создайте её на адрес этого сервера и подождите, пока обновится DNS."
     return 1
   fi
-  mine=$(server_ips)
-  for ip in $ips; do
-    printf '%s\n' "$mine" | grep -Fxq "$ip" && return 0
-  done
-  mine=$(external_ip)
-  for ip in $ips; do
-    [ -n "$mine" ] && [ "$ip" = "$mine" ] && return 0
-  done
-  say "A-запись $1 смотрит на $(printf '%s' "$ips" | tr '\n' ' '), а это не адрес сервера. Поправьте запись и подождите DNS."
-  return 1
+  if [ -z "$DOMAIN_IP" ]; then
+    bad "A-запись $1 смотрит на ${ips//$'\n'/, }, а это не адрес сервера. Поправьте запись и подождите DNS."
+    return 1
+  fi
 }
 
 # url_host АДРЕС печатает хост так же, как Go в u.Hostname(): без схемы, без userinfo (всё до последней @ в
@@ -408,85 +908,145 @@ inside_host() {
   esac
 }
 
-check_panel() {
-  local url="$1" token="$2" host code
-  if ! printf '%s' "$url" | grep -Eq '^https?://[^[:space:]"\\]+$'; then
-    say "Нужен полный адрес панели, например https://panel.example.com"
+# check_panel_url АДРЕС: полный адрес, а по http только панель на этом сервере или в своей сети.
+check_panel_url() {
+  if ! printf '%s' "$1" | grep -Eq '^https?://[^[:space:]"\\]+$'; then
+    bad "Нужен полный адрес панели, например https://panel.example.com"
     return 1
   fi
-  if ! printf '%s' "$token" | grep -Eq '^[^[:space:]"\\]+$'; then
-    say "В токене панели не должно быть пробелов и кавычек."
-    return 1
-  fi
-  host=$(url_host "$url")
-  case "$url" in
-    http://*) inside_host "$host" || {
-      say "По http ключ панели шёл бы по сети открытым текстом. Для панели на другом сервере нужен https."
+  case "$1" in
+    http://*) inside_host "$(url_host "$1")" || {
+      bad "По http ключ панели шёл бы по сети открытым текстом. Для панели на другом сервере нужен https."
       return 1
     } ;;
   esac
-  code=$(panel_status "$url" "$token" "${PANEL_COOKIE:-}")
-  PANEL_CODE="$code"
-  case "$code" in
+}
+
+# check_panel АДРЕС ТОКЕН: панель отвечает как Remnawave и принимает токен. Код ответа в PANEL_CODE (пусто, если до
+# запроса не дошло), версия панели в PANEL_VERSION.
+check_panel() {
+  local url="$1" token="$2" res
+  PANEL_VERSION=""
+  check_panel_url "$url" || return 1
+  if ! printf '%s' "$token" | grep -Eq '^[^[:space:]"\\]+$'; then
+    bad "В токене панели не должно быть пробелов и кавычек."
+    return 1
+  fi
+  spin_start "стучусь в панель"
+  res=$(panel_status "$url" "$token" "${PANEL_COOKIE:-}")
+  spin_stop
+  PANEL_CODE="${res%%$'\n'*}"
+  case "$res" in *$'\n'*) PANEL_VERSION="${res#*$'\n'}" ;; esac
+  case "$PANEL_CODE" in
     200) ;;
     401 | 403)
-      say "Панель отвечает, но токен не принят (код $code). Создайте API-токен в панели Remnawave."
+      bad "Панель на месте, но токен не принят (код $PANEL_CODE). Нужен API-токен из панели."
       return 1
       ;;
     *)
-      say "Панель по адресу $url не отвечает как Remnawave (код $code)."
+      bad "Панель по адресу $url не отвечает как Remnawave (код $PANEL_CODE)."
       return 1
       ;;
   esac
 }
 
+# ask_panel спрашивает адрес и API-токен панели. Токен не принят: адрес верный, спрашивается только токен.
+# Панель не ответила: возможно, она за воротами, тогда нужна ссылка входа или кука.
+ask_panel() {
+  while :; do
+    read_answer "Адрес панели: "
+    PANEL_URL="${ANSWER%/}"
+    check_panel_url "$PANEL_URL" || continue
+    while :; do
+      read_answer "API-токен: " secret
+      PANEL_TOKEN="$ANSWER"
+      PANEL_COOKIE="" PANEL_CODE=""
+      check_panel "$PANEL_URL" "$PANEL_TOKEN" && return 0
+      case "$PANEL_CODE" in "" | 401 | 403) continue ;; esac
+      break
+    done
+    # Ворота перед панелью (nginx пускает только с секретной кукой из ссылки входа) рвут соединение: код 000.
+    [ "$PANEL_CODE" = 000 ] || continue
+    hint "Если панель открывается только секретной ссылкой, вставьте эту ссылку или куку имя=значение."
+    hint "Такой ссылки нет: нажмите Enter и введите адрес панели заново."
+    read_answer "Ссылка входа: " secret
+    [ -n "$ANSWER" ] || continue
+    if ! PANEL_COOKIE=$(gate_cookie "$ANSWER"); then
+      bad "Это не ссылка с секретом и не кука имя=значение."
+      continue
+    fi
+    check_panel "$PANEL_URL" "$PANEL_TOKEN" && return 0
+  done
+}
+
+# ports_note после ответа про домен говорит, как будет с https: Caddy сам или конфиг для вашего nginx.
+ports_note() {
+  [ "${SRV_PROBED:-0}" = 1 ] || return 0
+  if [ -r "$CADDYFILE" ] && grep -Fxq "$DOMAIN {" "$CADDYFILE"; then
+    ok "Caddy уже настроен для $DOMAIN"
+  elif [ -n "$SRV_P80$SRV_P443" ]; then
+    warn "порты заняты (80: ${SRV_P80:-свободен}, 443: ${SRV_P443:-свободен}): Caddy не ставлю, в конце дам конфиг nginx"
+  elif [ "${SRV_CADDY:-0}" = 1 ]; then
+    warn "на сервере уже стоит Caddy: конфиг для $DOMAIN добавите по подсказке в конце"
+  else
+    ok "порты 80 и 443 свободны: Caddy выпустит сертификат для $DOMAIN сам"
+  fi
+}
+
 # ask_all задаёт вопросы. Каждый ответ проверяется сразу, неверный спрашивается заново. Ничего не пишет на диск.
 ask_all() {
+  local where
+  Q_TOTAL=4
+  question 1 "Токен бота" "Создайте бота в @BotFather командой /newbot и вставьте его токен." \
+    "Ввод скрыт: вставьте токен и нажмите Enter."
   while :; do
-    read_answer "Токен бота (из @BotFather, ввод не виден): " secret
+    read_answer "Токен: " secret
     BOT_TOKEN="$ANSWER"
     check_bot_token "$BOT_TOKEN" && break
   done
-  say "Бот найден: @$BOT_USERNAME"
+  ok "Telegram знает этого бота: @$BOT_USERNAME"
+
+  question 2 "Ваш Telegram ID" "Этот аккаунт станет владельцем: ему придут уведомления и «Да»." \
+    "Свой ID покажет бот @userinfobot."
   while :; do
-    read_answer "Ваш Telegram ID (число): "
+    read_answer "Telegram ID: "
     OWNER_ID="$ANSWER"
     check_owner_id "$OWNER_ID" && break
   done
+  ok "владелец: $OWNER_ID"
+
+  # За NAT у интерфейса внутренний адрес, а A-запись должна смотреть на внешний.
+  where="${SRV_IP:-}"
+  if [ -z "$where" ] || inside_host "$where"; then where=$(external_ip); fi
+  question 3 "Домен" "Адрес бота, кабинета и админки, например bot.example.com." \
+    "A-запись домена должна смотреть на ${where:-адрес этого сервера}."
   while :; do
-    read_answer "Домен бота (A-запись уже на этот сервер): "
+    read_answer "Домен: "
     DOMAIN="${ANSWER,,}"
-    check_domain "$DOMAIN" && break
+    check_dns "$DOMAIN" && break
   done
-  while :; do
-    read_answer "Адрес панели Remnawave (https://...): "
-    PANEL_URL="${ANSWER%/}"
-    read_answer "API-токен панели (ввод не виден): " secret
-    PANEL_TOKEN="$ANSWER"
-    PANEL_COOKIE="" PANEL_CODE=""
-    check_panel "$PANEL_URL" "$PANEL_TOKEN" && break
-    # Ворота перед панелью (nginx пускает только с секретной кукой из ссылки входа) рвут соединение: код 000.
-    [ "$PANEL_CODE" = 000 ] || continue
-    read_answer "Если панель открывается только секретной ссылкой, вставьте эту ссылку или куку имя=значение (Enter, если нет): " secret
-    [ -n "$ANSWER" ] || continue
-    if ! PANEL_COOKIE=$(gate_cookie "$ANSWER"); then
-      say "Это не ссылка с секретом и не кука имя=значение."
-      continue
-    fi
-    check_panel "$PANEL_URL" "$PANEL_TOKEN" && break
-  done
+  ok "$DOMAIN смотрит на этот сервер ($DOMAIN_IP)"
+  ports_note
+
+  question 4 "Панель Remnawave" "Адрес панели, например https://panel.example.com." \
+    "API-токен создаётся в настройках панели. Ввод скрыт."
+  ask_panel
+  ok "Remnawave${PANEL_VERSION:+ $PANEL_VERSION} отвечает, токен принят"
   SECRET_KEY=$(openssl rand -base64 32)
 }
 
 # show_key показывает ключ шифрования один раз: без него не открыть бэкапы и секреты в базе.
 show_key() {
-  say ""
-  say "Ключ шифрования (SECRET_KEY). Сохраните его сейчас в менеджере паролей. Без него не открыть бэкапы,"
-  say "и больше установщик его не покажет (он лежит только в $ENV_FILE на этом сервере):"
-  say ""
-  say "    $SECRET_KEY"
-  say ""
-  read_answer "Сохранили? Нажмите Enter, чтобы продолжить: "
+  card "Ключ шифрования SECRET_KEY" "$W"
+  cline "Сохраните его сейчас в менеджере паролей: без него не открыть бэкапы."
+  cline "И больше установщик его не покажет: он лежит только в $ENV_FILE."
+  cgap
+  cline "    $B$A2$SECRET_KEY$Z"
+  cgap
+  cend
+  # Оборвалось здесь: env ещё не записан, повторный запуск сделает новый ключ. Это надо сказать прямо.
+  read_answer "Сохранили? Нажмите Enter, чтобы продолжить " "" \
+    "ввод оборвался, этот ключ не сохранён: при повторном запуске будет новый"
 }
 
 # write_env пишет настройки службы. Файл создаётся закрытым (umask 077), потом root:worker 640 и подменяется целиком.
@@ -513,6 +1073,28 @@ write_env() {
   )
 }
 
+# readable_lines: строки вывода worker для карточки остановки. worker пишет журнал в JSON: из него берутся сообщение
+# и ошибка, иначе причина тонула бы в метке времени. Длина режется по символам (UTF-8 включён в начале), а не
+# по байтам: кириллица не рвётся посреди буквы. Секреты worker в журнал не пишет.
+readable_lines() {
+  local l m e
+  while IFS= read -r l; do
+    case "$l" in
+      "{"*)
+        m=$(printf '%s' "$l" | sed -n 's/.*"msg":"\([^"]*\)".*/\1/p')
+        e=$(printf '%s' "$l" | sed -n 's/.*"err":"\([^"]*\)".*/\1/p')
+        if [ -n "$m" ]; then l="$m${e:+: $e}"; fi
+        ;;
+    esac
+    printf '%s\n' "${l:0:160}"
+  done
+}
+
+# service_tail: последние строки журнала службы для карточки остановки.
+service_tail() {
+  journalctl -u worker -n 6 --no-pager -o cat 2>/dev/null | readable_lines || true
+}
+
 health_ok() {
   curl -fsS --max-time 2 -o /dev/null "http://$HTTP_ADDR/healthz" 2>/dev/null
 }
@@ -532,9 +1114,20 @@ wait_health() {
   return 1
 }
 
+# ── https ─────────────────────────────────────────────────────────────────────────────────────────────────────
 # port_busy ПОРТ: порт уже слушает какая-то служба сервера.
 port_busy() {
   ss -ltnH | awk '{print $4}' | grep -Eq "[:.]$1\$"
+}
+
+# port_owner ПОРТ: имя программы, которая слушает порт; «занят», если имя не видно; пусто, если порт свободен.
+port_owner() {
+  local line name
+  line=$(ss -ltnpH 2>/dev/null | awk -v p="$1" '{n = split($4, a, ":"); if (a[n] == p) {print; exit}}' || true)
+  [ -n "$line" ] || return 0
+  name=$(printf '%s' "$line" | sed -n 's/.*users:(("\([^"]*\)".*/\1/p')
+  case "$name" in '' | *[!A-Za-z0-9._-]*) name=занят ;; esac
+  printf '%s' "$name"
 }
 
 caddy_present() {
@@ -551,7 +1144,7 @@ apt_get() {
     fi
     case "$err" in
       *"Could not get lock"* | *"Unable to lock"* | *"Unable to acquire the dpkg frontend lock"*)
-        [ "$i" -gt 1 ] || say "apt занят автообновлением системы, жду..."
+        [ "$i" -gt 1 ] || warn "apt занят автообновлением системы, жду..."
         sleep 5
         ;;
       *)
@@ -560,20 +1153,28 @@ apt_get() {
         ;;
     esac
   done
-  die "apt занят дольше 10 минут. Дождитесь конца автообновления системы и запустите установщик снова"
+  die "apt занят дольше 10 минут" "Дождитесь конца автообновления системы и запустите установщик снова"
 }
 
-# install_caddy ставит Caddy из официального репозитория проекта.
+CADDY_KEYRING=/usr/share/keyrings/caddy-stable-archive-keyring.gpg
+CADDY_LIST=/etc/apt/sources.list.d/caddy-stable.list
+
+# dearmor: ключ OpenPGP из текстового вида в двоичный, то же, что gpg --dearmor. apt читает .gpg только двоичным,
+# а gpg на свежем Debian нет: тело ключа это base64 между пустой строкой после заголовка и строкой суммы =XXXX.
+dearmor() {
+  tr -d '\r' | sed -e '1,/^$/d' -e '/^=/,$d' -e '/^-----END/,$d' | base64 -d
+}
+
+# install_caddy ставит Caddy из официального репозитория проекта. Ошибки проверяет сам: идёт под крутилкой.
 install_caddy() {
-  command -v gpg >/dev/null 2>&1 || die "для установки Caddy нужен gpg: apt install gnupg"
-  say "Ставлю Caddy из официального репозитория..."
-  curl -fsSL --proto '=https' --tlsv1.2 https://dl.cloudsmith.io/public/caddy/stable/gpg.key |
-    gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-  curl -fsSL --proto '=https' --tlsv1.2 https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt \
-    -o /etc/apt/sources.list.d/caddy-stable.list
-  chmod 0644 /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
-  apt_get update -qq
-  apt_get install -y -qq caddy
+  { curl -fsSL --proto '=https' --tlsv1.2 https://dl.cloudsmith.io/public/caddy/stable/gpg.key | dearmor >"$CADDY_KEYRING"; } &&
+    [ -s "$CADDY_KEYRING" ] ||
+    die "не скачался ключ репозитория Caddy" "Проверьте, что сервер видит dl.cloudsmith.io, и запустите снова"
+  curl -fsSL --proto '=https' --tlsv1.2 https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt -o "$CADDY_LIST" ||
+    die "не скачался список пакетов Caddy" "Проверьте, что сервер видит dl.cloudsmith.io, и запустите снова"
+  chmod 0644 "$CADDY_KEYRING" "$CADDY_LIST"
+  apt_get update -qq || die "apt не обновил список пакетов" "Ошибка apt в журнале ниже: исправьте и запустите снова"
+  apt_get install -y -qq caddy || die "apt не поставил Caddy" "Ошибка apt в журнале ниже: исправьте и запустите снова"
 }
 
 # caddy_config печатает Caddyfile для домена. Текст совпадает с install/Caddyfile.tmpl (это проверяет тест).
@@ -608,18 +1209,20 @@ server {
 NGINX
 }
 
-# print_proxy_hint: на сервере уже есть свой веб-сервер. Ничего не меняем, печатаем готовый конфиг.
+# print_proxy_hint: на сервере уже есть свой веб-сервер. Ничего не меняем, печатаем готовый конфиг. Конфиг идёт
+# без рейки карточки, чтобы его можно было скопировать целиком.
 print_proxy_hint() {
-  say ""
-  say "$1"
-  say "Caddy не ставлю и ваш веб-сервер не трогаю. Добавьте для домена $DOMAIN (например,"
-  say "в /etc/nginx/conf.d/worker.conf), проверьте nginx -t и перечитайте конфиг:"
-  say ""
+  card "https настроите вы" "$W"
+  cwrap "$1"
+  cwrap "Caddy не ставлю и ваш веб-сервер не трогаю. Конфиг nginx ниже: положите его в /etc/nginx/conf.d/worker.conf, проверьте nginx -t, перечитайте конфиг и выпустите сертификат:"
+  card_wrap "$A2" "  certbot --nginx -d $DOMAIN"
+  cgap
+  cnote "Другой прокси: направьте домен на http://$HTTP_ADDR с X-Real-IP."
+  cnote "Пока https для домена нет, Telegram не сможет присылать боту сообщения."
+  cend
+  printf '\n%s' "$A2"
   nginx_config
-  say ""
-  say "Потом выпустите сертификат (например, certbot --nginx -d $DOMAIN). Для другого прокси: домен $DOMAIN"
-  say "направьте на http://$HTTP_ADDR и передавайте заголовок X-Real-IP. Пока https для домена нет, Telegram"
-  say "не сможет присылать боту сообщения."
+  printf '%s\n' "$Z"
 }
 
 # setup_https: свободны 80 и 443 и своего Caddy нет, ставим Caddy и пишем Caddyfile. Иначе только подсказка.
@@ -629,53 +1232,258 @@ setup_https() {
   # Прошлый запуск уже настроил Caddy для этого домена: не ставим второй раз и не печатаем подсказку про чужой Caddy.
   if [ -r "$CADDYFILE" ] && grep -Fxq "$DOMAIN {" "$CADDYFILE" && grep -Fq "reverse_proxy $HTTP_ADDR" "$CADDYFILE"; then
     HTTPS_DONE=1
-    say "Caddy уже настроен для $DOMAIN."
+    ok "Caddy уже настроен для $DOMAIN"
     return 0
   fi
   if port_busy 80 || port_busy 443; then
-    print_proxy_hint "Порт 80 или 443 на этом сервере уже занят (скорее всего, панелью или nginx)."
+    print_proxy_hint "Порт 80 или 443 уже занят: скорее всего, панелью или nginx."
     return 0
   fi
   if caddy_present; then
     print_proxy_hint "На сервере уже стоит Caddy."
     return 0
   fi
-  install_caddy
+  task "ставлю Caddy из официального репозитория|Caddy поставлен из официального репозитория" install_caddy || die "Caddy не поставился"
   caddy_config >"$CADDYFILE"
   chmod 0644 "$CADDYFILE"
   systemctl enable caddy >/dev/null 2>&1 || true
-  systemctl restart caddy || die "Caddy не запустился: journalctl -u caddy -n 50"
+  systemctl restart caddy || die "Caddy не запустился" "Причина в journalctl -u caddy -n 50"
   HTTPS_DONE=1
-  say "Caddy настроен для $DOMAIN, сертификат он выпустит сам."
+  ok "Caddy настроен для $DOMAIN, сертификат он выпустит сам"
 }
 
-# set_owner_password задаёт пароль владельца командой worker от пользователя службы, ввод из терминала.
+# ── вход в админку ────────────────────────────────────────────────────────────────────────────────────────────
+# set_owner_password спрашивает пароль владельца сам и передаёт его команде worker от пользователя службы двумя
+# строками на вход (printf встроенный: пароля нет в списке процессов). Подсказки команды скрыты, ошибки видны.
+# Короткий или не совпал: ещё попытка, всего три.
 set_owner_password() {
-  say ""
-  say "Пароль владельца для админки:"
-  runuser -u worker -- env WORKER_ENV_FILE="$ENV_FILE" "$BIN" admin password <&3 ||
-    say "Пароль не задан. Позже: sudo -u worker env WORKER_ENV_FILE=$ENV_FILE $BIN admin password"
+  local i pw
+  card "Пароль владельца"
+  cline "С ним и кодом из Telegram вы входите в админку."
+  cline "Не короче 10 символов, ввод скрыт."
+  cend
+  for i in 1 2 3; do
+    printf '  %s›%s Пароль: ' "$A" "$Z" >&2
+    read_secret
+    pw="${ANSWER//$'\r'/}"
+    printf '  %s›%s Ещё раз: ' "$A" "$Z" >&2
+    read_secret
+    if [ "${#pw}" -lt 10 ]; then
+      bad "Короче 10 символов."
+    elif [ "$pw" != "${ANSWER//$'\r'/}" ]; then
+      bad "Пароли не совпали."
+    elif printf '%s\n%s\n' "$pw" "$pw" | runuser -u worker -- env WORKER_ENV_FILE="$ENV_FILE" "$BIN" admin password >/dev/null; then
+      ok "Пароль владельца задан"
+      return 0
+    fi
+    [ "$i" -eq 3 ] || warn "Пароль не задан, попробуйте ещё раз."
+  done
+  warn "Пароль не задан. Позже: $(run_as worker)worker admin password"
 }
 
-# print_admin_link печатает ссылку на админку: без неё адрес админки отвечает 404, ворота прячут её от сканеров.
-# Команда работает без сети и без бота. Не вышло: подсказка, как получить ссылку позже, установка не падает.
-print_admin_link() {
-  say ""
-  runuser -u worker -- env WORKER_ENV_FILE="$ENV_FILE" "$BIN" admin link ||
-    say "Ссылку на админку покажет команда: sudo -u worker $BIN admin link или /admin в боте"
+# admin_link печатает ссылку на админку: без неё адрес админки отвечает 404, ворота прячут её от сканеров.
+# Команда работает без сети и без бота. Не вышло: код 1.
+admin_link() {
+  local out
+  out=$(runuser -u worker -- env WORKER_ENV_FILE="$ENV_FILE" "$BIN" admin link 2>/dev/null) || return 1
+  printf '%s\n' "$out" | grep -Eo 'https?://[^[:space:]]+' | head -n1 || true
+}
+
+# ── заставка и паспорт сервера ────────────────────────────────────────────────────────────────────────────────
+LOGO=(
+  "███╗   ███╗ ██████╗ ██████╗ "
+  "████╗ ████║ ╚════██╗╚════██╗"
+  "██╔████╔██║  █████╔╝ █████╔╝"
+  "██║╚██╔╝██║  ╚═══██╗██╔═══╝ "
+  "██║ ╚═╝ ██║ ██████╔╝███████╗"
+  "╚═╝     ╚═╝ ╚═════╝ ╚══════╝"
+)
+
+# logo_line СТРОКА: заливка градиентом проекта (зелёный, мята, золото), тень тёмно-зелёным #1f6b5b.
+logo_line() {
+  local s="$1" n=${#1} i ch t r g b out=""
+  if [ "$UI_LVL" != rgb ] || [ "$n" -ne 28 ]; then
+    printf '%s%s%s' "$A" "$s" "$Z"
+    return 0
+  fi
+  for ((i = 0; i < n; i++)); do
+    ch="${s:i:1}"
+    case "$ch" in
+      " ") out+=" " ;;
+      "█")
+        t=$((i * 1000 / (n - 1)))
+        if [ "$t" -le 550 ]; then
+          r=$((95 + 96 * t / 550)) g=$((184 + 54 * t / 550)) b=$((154 + 65 * t / 550))
+        else
+          t=$((t - 550))
+          r=$((191 + 40 * t / 450)) g=$((238 - 38 * t / 450)) b=$((219 - 100 * t / 450))
+        fi
+        out+=$'\e[38;2;'"$r;$g;${b}m$ch"
+        ;;
+      *) out+=$'\e[38;2;31;107;91m'"$ch" ;;
+    esac
+  done
+  printf '%s%s' "$out" "$Z"
+}
+
+# splash: крупное M32 с подписью справа. Без цвета одна строка: в журнале заставка не нужна.
+splash() {
+  local i side
+  if [ "$UI_LVL" = off ]; then
+    printf '\nM32 · установщик бота продажи VPN-подписок для Remnawave\n%s\n' "$REPO_URL"
+    return 0
+  fi
+  side=("" "$(badge M32)  ${M}для Remnawave$Z" "${B}Бот продажи VPN-подписок$Z"
+    "${M}Telegram · кабинет · админка$Z" "" "${G}установщик$Z")
+  printf '\n'
+  for i in 0 1 2 3 4 5; do
+    if [ "$UI_W" -ge 66 ]; then
+      printf '  %s     %s\n' "$(logo_line "${LOGO[i]}")" "${side[i]}"
+    else
+      printf '  %s\n' "$(logo_line "${LOGO[i]}")"
+    fi
+    pause 0.04
+  done
+  [ "$UI_W" -ge 66 ] || printf '\n  %s  %sБот продажи VPN-подписок%s\n' "$(badge M32)" "$B" "$Z"
+  printf '\n  %s%s%s\n' "$M" "$REPO_URL" "$Z"
+}
+
+# srv_probe собирает паспорт сервера в SRV_*. Только читает, сеть не трогает.
+srv_probe() {
+  SRV_HOST=$(hostname 2>/dev/null || echo '?')
+  # shellcheck source=/dev/null
+  SRV_OS=$( (. "$OS_RELEASE" 2>/dev/null && printf '%s' "${PRETTY_NAME:-}") || true)
+  SRV_ARCH=$(machine 2>/dev/null || true)
+  SRV_CPU=$(nproc 2>/dev/null || echo '?')
+  SRV_RAM=$(awk '/^MemTotal:/ {printf "%.1f", $2 / 1048576}' /proc/meminfo 2>/dev/null || true)
+  SRV_DISK=$(df -Pk / 2>/dev/null | awk 'NR == 2 {printf "%.0f", $4 / 1048576}' || true)
+  SRV_IP=$(server_ips 2>/dev/null | head -n1 || true)
+  SRV_P80=$(port_owner 80)
+  SRV_P443=$(port_owner 443)
+  SRV_CADDY=0
+  if caddy_present; then SRV_CADDY=1; fi
+  SRV_PROBED=1
+}
+
+# m32_state: что уже стоит на этом сервере.
+m32_state() {
+  if [ -e "$DONE_FILE" ]; then
+    printf '%sустановлен%s %s' "$A2" "$Z" "$(installed_version)"
+  elif [ -e "$ENV_FILE" ]; then
+    printf '%sустановка не закончена%s: продолжу с места сбоя' "$W" "$Z"
+  else
+    printf '%sне установлен%s' "$M" "$Z"
+  fi
+}
+
+# own_caddy: Caddy на этом сервере настроил прошлый запуск установщика, в Caddyfile прокси на службу.
+own_caddy() { [ -r "$CADDYFILE" ] && grep -Fq "reverse_proxy $HTTP_ADDR" "$CADDYFILE"; }
+
+# port_label ВЛАДЕЛЕЦ: кто слушает порт, с цветом. Свободный порт и свой Caddy спокойным цветом, чужое предупреждением.
+port_label() {
+  case "$1" in
+    "") printf '%sсвободен%s' "$A2" "$Z" ;;
+    caddy) if own_caddy; then printf '%scaddy (наш)%s' "$A2" "$Z"; else printf '%scaddy%s' "$W" "$Z"; fi ;;
+    *) printf '%s%s%s' "$W" "$1" "$Z" ;;
+  esac
+}
+
+passport() {
+  local ports
+  if [ -z "$SRV_P80$SRV_P443" ]; then
+    ports="80 и 443 ${A2}свободны$Z"
+  elif [ "$SRV_P80" = "$SRV_P443" ]; then
+    ports="80 и 443: $(port_label "$SRV_P80")"
+  else
+    ports="80: $(port_label "$SRV_P80"), 443: $(port_label "$SRV_P443")"
+  fi
+  card "Сервер"
+  crow "имя" "$SRV_HOST ${M}·$Z ${SRV_OS:-Linux}"
+  crow "железо" "${SRV_ARCH:-?} ${M}·$Z ядер ${SRV_CPU} ${M}·$Z RAM ${SRV_RAM:-?} ГБ ${M}·$Z диск свободно ${SRV_DISK:-?} ГБ"
+  crow "адрес" "${SRV_IP:-не определился}"
+  crow "порты" "$ports"
+  crow "M32" "$(m32_state)"
+  cend
+}
+
+# key_rows: ключи установщика строками карточки, для справки и для ошибки в ключах.
+key_rows() {
+  crow "--version v1.2.3" "поставить эту версию вместо последней" 19
+  crow "--update-binary" "только заменить бинарник установленного M32" 19
+  crow "--allow-downgrade" "разрешить откат версии (с --update-binary)" 19
+  crow "--no-anim" "без анимации и цвета: чистый текст для журнала" 19
+  crow "-h, --help" "эта справка" 19
 }
 
 usage() {
-  sed -n '2,12p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//' || true
+  splash
+  # Команда вне карточки: она длиннее строки, а скопировать её надо целиком.
+  printf '\n  %sЗапуск от root:%s\n  %scurl -fsSL %s | %sbash%s\n' "$M" "$Z" "$A2" "$SCRIPT_URL" "$(run_as root)" "$Z"
+  card "Ключи"
+  cnote "После bash -s --, например: ... | $(run_as root)bash -s -- --version v1.2.3"
+  cgap
+  key_rows
+  cend
+  printf '\n'
+}
+
+# ── итог ──────────────────────────────────────────────────────────────────────────────────────────────────────
+# finale: полоса итога, адреса бота и админки, что делать дальше и как обновлять.
+finale() {
+  local took
+  took=$(fmt_dur $((SECONDS - T0)))
+  if [ "${HTTPS_DONE:-0}" -eq 1 ]; then
+    banner "✓  M32 РАБОТАЕТ   ·   $took"
+  else
+    banner "!  M32 РАБОТАЕТ, ОСТАЛСЯ HTTPS   ·   $took" w
+  fi
+  card "Ваш M32"
+  if [ -n "${BOT_USERNAME:-}" ]; then crow "бот" "${A2}https://t.me/$BOT_USERNAME$Z"; fi
+  crow "кабинет" "https://$DOMAIN/app"
+  if [ -n "${ADMIN_URL:-}" ]; then
+    crow "админка" "$A2$ADMIN_URL$Z"
+    crow "" "${M}пускает этот браузер на 30 дней, никому не пересылайте$Z"
+  else
+    crow "админка" "Ссылку на админку покажет команда: $(run_as worker)worker admin link или /admin в боте"
+  fi
+  if [ "${HTTPS_DONE:-0}" -eq 1 ]; then
+    crow "https" "Caddy выпустит сертификат сам за минуту"
+  else
+    crow "https" "${W}настройте по подсказке выше: без https Telegram не достучится до бота$Z"
+  fi
+  cend
+  card "Что дальше"
+  cline "${A}1$Z  Откройте админку: тарифы, кассы и тексты меняются там, без перезапуска"
+  cline "${A}2$Z  Напишите боту /start и пройдите покупку как абонент"
+  cline "${A}3$Z  Настройте копию $DATA_DIR/backups на другой сервер"
+  cend
+  card "Обновление и команды" "$M"
+  crow "обновить" "${A2}$(run_as root)worker update$Z  ${M}бэкап до, откат при сбое$Z" 15
+  crow "ссылка админки" "$(run_as worker)worker admin link" 15
+  crow "журнал" "journalctl -u worker -f" 15
+  crow "бэкап сейчас" "$(run_as worker)worker backup" 15
+  crow "документация" "$REPO_URL" 15
+  cend
+  printf '\n'
+}
+
+# already_installed: установка уже закончена, повторно ничего не ставим.
+already_installed() {
+  card "M32 уже установлен"
+  crow "версия" "$(installed_version)"
+  crow "обновить" "${A2}$(run_as root)worker update$Z  ${M}с бэкапом и откатом$Z"
+  crow "бинарник" "${A2}... | $(run_as root)bash -s -- --update-binary$Z  ${M}только замена$Z"
+  cend
+  printf '\n'
 }
 
 main() {
-  local version="" update_only=0 allow_downgrade=0 resume=0 arch
+  local version="" update_only=0 allow_downgrade=0 resume=0 show_help=0 arch
   # tmp не local: ловушка EXIT срабатывает уже после выхода из main
   while [ $# -gt 0 ]; do
     case "$1" in
       --version)
-        [ $# -ge 2 ] || die "после --version нужна версия, например v1.2.3"
+        [ $# -ge 2 ] || die_args "после --version нужна версия, например v1.2.3"
         version="$2"
         shift 2
         ;;
@@ -687,51 +1495,118 @@ main() {
         allow_downgrade=1
         shift
         ;;
-      -h | --help)
-        usage
-        exit 0
+      --no-anim)
+        ANIM=0
+        shift
         ;;
-      *) die "неизвестный ключ $1" ;;
+      -h | --help)
+        show_help=1
+        shift
+        ;;
+      *) die_args "неизвестный ключ $1" ;;
     esac
   done
   if [ -n "$version" ]; then
-    printf '%s' "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || die "версия задаётся как v1.2.3"
+    printf '%s' "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || die_args "версия задаётся как v1.2.3"
+  fi
+  ui_init
+  if [ "$show_help" -eq 1 ]; then
+    usage
+    exit 0
   fi
 
+  T0=$SECONDS
+  exec 7>&2 8>&1
+  DIE_FD=7 OUT_FD=8
+  tmp=$(mktemp -d)
+  DIE_MARK="$tmp/.died"
+  LOG="$tmp/install.log"
+  trap on_exit EXIT
+  trap on_int INT TERM HUP
+
+  splash
+  srv_probe
+  passport
+  if [ "$update_only" -eq 1 ]; then steps 3; else steps 6; fi
+
+  step "Проверка сервера"
   check_openssl
   require_root
   check_os
   check_tools
   arch=$(detect_arch)
+  # Коротко, без пояснений: на Debian с длинным PRETTY_NAME строка должна помещаться в 80 колонок.
+  ok "${SRV_OS:-Linux} · $arch · $(openssl_version | awk '{print $1, $2}')"
 
   if [ -e "$ENV_FILE" ] && [ "$update_only" -eq 0 ]; then
     if [ -e "$DONE_FILE" ]; then
-      say "Worker уже установлен. Обновить с бэкапом и откатом: worker update"
-      say "Заменить только бинарник этим установщиком: install.sh --update-binary"
+      already_installed
       exit 0
     fi
     resume=1
-    say "Прошлая установка не закончена. Продолжаю с места сбоя: вопросы заново не задаются, SECRET_KEY не меняется."
+    warn "Прошлая установка не закончена. Продолжаю с места сбоя: вопросы заново не задаются, SECRET_KEY не меняется."
   fi
 
-  tmp=$(mktemp -d)
-  trap 'rm -rf "$tmp"' EXIT
-  [ -n "$version" ] || version=$(latest_tag)
-  say "Скачиваю релиз $version ($arch)..."
-  download_release "$tmp" "$arch" "$version"
+  step "Релиз"
+  if [ -z "$version" ]; then
+    spin_start "узнаю последнюю версию"
+    version=$(latest_tag)
+    spin_stop
+  fi
+  task "скачиваю $version для $arch|скачан $version для $arch" download_release "$tmp" "$arch" "$version"
   verify_release "$tmp" "$arch" "$version"
 
   if [ "$update_only" -eq 1 ]; then
-    [ -x "$BIN" ] || die "Worker не установлен: $BIN не найден, --update-binary здесь не нужен"
-    check_not_downgrade "$version" "$allow_downgrade"
-    install_binary "$tmp/worker-linux-$arch"
-    systemctl restart worker
-    say "Бинарник заменён, служба перезапущена."
-    say "Ссылка на админку: sudo -u worker $BIN admin link"
+    replace_binary "$version" "$tmp/worker-linux-$arch" "$allow_downgrade"
     return 0
   fi
 
   run_install "$resume" "$tmp/worker-linux-$arch"
+}
+
+# backup_db: бэкап базы перед заменой бинарника, так же как перед worker update: установленный бинарник командой
+# backup от пользователя worker. Путь к бэкапу в BACKUP_PATH. В бинарнике нет такой команды: замена без бэкапа
+# с предупреждением. Бэкап не удался: остановка, бинарник не тронут.
+BACKUP_PATH=""
+backup_db() {
+  local out
+  spin_start "делаю бэкап базы"
+  if out=$(runuser -u worker -- env WORKER_ENV_FILE="$ENV_FILE" "$BIN" backup 2>&1); then
+    spin_stop
+    case "$out" in *"Бэкап готов: "*) BACKUP_PATH="${out##*Бэкап готов: }" ;; esac
+    ok "бэкап базы готов${BACKUP_PATH:+: $BACKUP_PATH}"
+    return 0
+  fi
+  spin_stop
+  case "$out" in
+    *"неизвестная команда"*)
+      warn "в установленной версии нет команды backup: заменяю без бэкапа"
+      return 0
+      ;;
+  esac
+  die "бэкап базы не сделан, бинарник не заменён" "Причина ниже. Бэкап вручную: $(run_as worker)worker backup" \
+    "$(printf '%s\n' "$out" | tail -n 6 | readable_lines)"
+}
+
+# replace_binary ВЕРСИЯ БИНАРНИК РАЗРЕШЁН_ОТКАТ: --update-binary. Сначала бэкап базы, как перед worker update.
+# Итог только после ответа службы: при Restart=on-failure systemctl restart успешен, даже если новый бинарник сразу падает.
+replace_binary() {
+  step "Замена бинарника"
+  [ -x "$BIN" ] || die_fix "M32 не установлен: $BIN не найден" "Для новой установки запустите установщик без --update-binary"
+  check_not_downgrade "$1" "$3"
+  backup_db
+  STAGE=update
+  install_binary "$2"
+  systemctl restart worker || die "служба не перезапустилась" "Причина в journalctl -u worker -n 50" "$(service_tail)"
+  task "жду ответа службы|бинарник $1 на месте, служба отвечает" wait_health ||
+    die "служба не ответила за 60 секунд после замены бинарника" "Причина в journalctl -u worker -n 50" "$(service_tail)"
+  banner "✓  БИНАРНИК ЗАМЕНЁН   ·   $1"
+  card "Дальше"
+  if [ -n "$BACKUP_PATH" ]; then crow "бэкап базы" "$BACKUP_PATH" 15; fi
+  crow "ссылка админки" "$(run_as worker)worker admin link" 15
+  crow "журнал" "journalctl -u worker -f" 15
+  cend
+  printf '\n'
 }
 
 # env_value КЛЮЧ: значение из /etc/worker/env (файл не подключается как скрипт).
@@ -743,41 +1618,44 @@ env_value() {
 # вопросы не задаются и SECRET_KEY не трогается, остальные шаги выполняются заново (все они повторяемы).
 run_install() {
   local resume="$1" binary="$2" url
+  step "Настройка"
   open_input
   if [ "$resume" -eq 1 ]; then
     url=$(env_value PUBLIC_URL)
     DOMAIN="${url#https://}"
     BOT_USERNAME=$(tg_get_me "$(env_value BOT_TOKEN)" 2>/dev/null || true)
+    ok "настройки из прошлого запуска: $ENV_FILE, домен $DOMAIN"
   else
     # Вопросы идут до установки: оборвали на любом, на сервере ничего не изменено.
     ask_all
     show_key
   fi
 
+  step "Установка"
+  STAGE=install
   install_binary "$binary"
   setup_user_dirs
   install_unit
   [ "$resume" -eq 1 ] || write_env
-  systemctl enable --now worker >/dev/null 2>&1 || die "служба не запустилась: journalctl -u worker -n 50. Запустите установщик снова, он продолжит с этого места"
-  say "Жду ответа службы..."
-  wait_health || die "служба не ответила за 60 секунд: journalctl -u worker -n 50. Исправьте причину и запустите установщик снова, он продолжит с этого места"
-  say "Служба работает."
+  ok "бинарник, пользователь worker и служба в песочнице systemd"
+  systemctl enable --now worker >/dev/null 2>&1 ||
+    die "служба не запустилась" "Причина в journalctl -u worker -n 50" "$(service_tail)"
+  task "жду ответа службы|служба отвечает" wait_health ||
+    die "служба не ответила за 60 секунд" "Причина в journalctl -u worker -n 50" "$(service_tail)"
+
+  step "https"
   setup_https
+
+  step "Вход в админку"
   if [ "$resume" -eq 1 ]; then
-    read_answer "Задать пароль владельца для админки сейчас? [y/N]: "
+    read_answer "Задать пароль владельца для админки сейчас? [д/Н] "
     case "$ANSWER" in [yYдД]*) set_owner_password ;; esac
   else
     set_owner_password
   fi
   : >"$DONE_FILE"
-  print_admin_link
-  say ""
-  if [ -n "${BOT_USERNAME:-}" ]; then
-    say "Готово. Бот: https://t.me/$BOT_USERNAME"
-  else
-    say "Готово."
-  fi
-  [ "$HTTPS_DONE" -eq 1 ] || say "Не забудьте настроить https для $DOMAIN по подсказке выше."
+  ADMIN_URL=$(admin_link) || ADMIN_URL=""
+  finale
 }
 
 # WORKER_INSTALL_SOURCE_ONLY нужен тестам: подключить функции и ничего не запускать.

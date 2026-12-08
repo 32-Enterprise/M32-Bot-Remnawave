@@ -12,15 +12,21 @@ body:
     id: version
     attributes:
       label: Версия
-      description: Вывод `worker version`
+      description: Вывод `worker version` или релиз, который ставили
     validations: {required: true}
   - type: input
     id: panel
     attributes:
       label: Версия Remnawave
+  - type: input
+    id: server
+    attributes:
+      label: Сервер
+      description: Система и архитектура, например Ubuntu 24.04, amd64
   - type: textarea
     id: log
     attributes:
       label: Журнал
-      description: Строки из `journalctl -u worker` вокруг ошибки, секреты в журнал не попадают, но проверьте.
+      description: Строки из `journalctl -u worker` вокруг ошибки, для установщика текст карточки «Остановился».
+        Секреты туда не попадают, но проверьте.
       render: text

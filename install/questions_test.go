@@ -155,3 +155,62 @@ func TestShowKey(t *testing.T) {
 		t.Fatalf("ключ должен быть показан один раз с пояснением: %v\n%s", err, out)
 	}
 }
+
+// Ввод оборвался на «Сохранили?»: ключ показан, но не записан. Карточка прямо говорит, что этот ключ не сохранён
+// и при повторном запуске будет новый, чтобы его не хранили зря.
+func TestShowKeyEOF(t *testing.T) {
+	tty := filepath.Join(t.TempDir(), "tty")
+	_ = os.WriteFile(tty, nil, 0o600)
+	out, err := bash(t, []string{"WORKER_INSTALL_TTY=" + tty}, `open_input; SECRET_KEY=ключ-для-теста; show_key; echo ДАЛЬШЕ`)
+	if err == nil || strings.Contains(out, "ДАЛЬШЕ") {
+		t.Fatalf("обрыв ввода принят: %v\n%s", err, out)
+	}
+	for _, want := range []string{"этот ключ не сохранён", "при повторном запуске", "новый"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("нет %q\n%s", want, out)
+		}
+	}
+}
+
+// Пароль владельца спрашивает сам установщик в своём оформлении: короткий и несовпавший просит заново, годный
+// передаёт команде worker admin password двумя строками на вход. Подсказки самой команды на экран не попадают.
+func TestOwnerPasswordAsked(t *testing.T) {
+	dir := t.TempDir()
+	got := filepath.Join(dir, "got")
+	bin := filepath.Join(dir, "worker")
+	stub := "#!/usr/bin/env bash\necho 'Новый пароль владельца (не короче 10 символов): '\ncat >" + got + "\necho 'Пароль владельца задан.'\n"
+	if err := os.WriteFile(bin, []byte(stub), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	out, err := ask(t, []string{"короткий", "короткий", "длинный-пароль-1", "другой-пароль-2", "длинный-пароль-1", "длинный-пароль-1"},
+		`BIN=`+bin+`; runuser() { shift 3; "$@"; }; set_owner_password`)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, want := range []string{"Короче 10 символов", "Пароли не совпали", "✓ Пароль владельца задан"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("нет %q\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "Новый пароль владельца (не короче") || strings.Contains(out, "длинный-пароль-1") {
+		t.Errorf("на экране подсказка команды или сам пароль:\n%s", out)
+	}
+	b, _ := os.ReadFile(got)
+	if string(b) != "длинный-пароль-1\nдлинный-пароль-1\n" {
+		t.Errorf("команда получила %q", b)
+	}
+}
+
+// Сервер за NAT (у интерфейса внутренний адрес): подсказка к домену называет внешний адрес, на который и должна
+// смотреть A-запись. С внешним адресом на интерфейсе сторонний сервис не спрашивается.
+func TestDomainHintBehindNAT(t *testing.T) {
+	answers := []string{goodToken, "42", "bot.example.com", "https://panel.example.com", "goodpanel"}
+	out, err := ask(t, answers, `SRV_IP=10.0.0.5; external_ip() { echo 203.0.113.5; }; ask_all`)
+	if err != nil || !strings.Contains(out, "A-запись домена должна смотреть на 203.0.113.5.") || strings.Contains(out, "на 10.0.0.5") {
+		t.Fatalf("за NAT подсказка не про внешний адрес: %v\n%s", err, out)
+	}
+	out, err = ask(t, answers, `SRV_IP=203.0.113.5; external_ip() { echo EXTERNAL-CALLED; }; ask_all`)
+	if err != nil || !strings.Contains(out, "смотреть на 203.0.113.5.") || strings.Contains(out, "EXTERNAL-CALLED") {
+		t.Fatalf("с внешним адресом на интерфейсе: %v\n%s", err, out)
+	}
+}
