@@ -4,8 +4,8 @@
   // к подключению. Действия в model/devices.svelte.ts.
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
-  import { createLoader } from '../../../lib/view'
   import { useApp } from '../../context'
+  import { devicesLoader } from '../../model/data'
   import { deviceDetails, deviceLimit, DevicesFlow, deviceTitle } from '../../model/devices.svelte'
   import Block from './Block.svelte'
   import DeviceSheets from './DeviceSheets.svelte'
@@ -19,10 +19,10 @@
 
   const t = useT()
   const app = useApp()
-  const { ep, router } = app
+  const { router } = app
   const me = app.me
   // Без подписки устройств нет: не спрашиваем, сразу путь к подключению.
-  const loader = createLoader(() => ep.devices(), { auto: false })
+  const loader = devicesLoader(app, true, { auto: false })
   let asked = false
   const flow = new DevicesFlow({ ...app, t }, loader)
   const limit = $derived(deviceLimit($me))

@@ -4,11 +4,11 @@
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
   import { money, traffic } from '../../../lib/texts'
-  import { createLoader } from '../../../lib/view'
   import { useApp } from '../../context'
-  import { missing, periodOf } from '../../model/buy.svelte'
+  import { missing } from '../../model/buy.svelte'
+  import { bestSaving, buyChoice } from '../../model/choice'
+  import { giftsLoader, tariffsLoader } from '../../model/data'
   import { GiftFlow } from '../../model/gift.svelte'
-  import { bestSaving, pickOf } from '../../model/terms'
   import Bar from './Bar.svelte'
   import Block from './Block.svelte'
   import { around, MARK, termText } from './format'
@@ -28,10 +28,10 @@
   let { params }: Props = $props()
   const t = useT()
   const app = useApp()
-  const { ep, router } = app
+  const { router } = app
   const me = app.me
-  const tariffs = createLoader(() => ep.tariffs())
-  const gifts = createLoader(() => ep.gifts())
+  const tariffs = tariffsLoader(app)
+  const gifts = giftsLoader(app)
   const flow = new GiftFlow({ ...app, t }, gifts)
 
   let tariff = $state(0)
@@ -40,10 +40,10 @@
   const lang = $derived(m?.lang ?? 'ru')
   const balance = $derived(m?.balance ?? 0)
   const list = $derived($tariffs.status === 'ready' ? $tariffs.data.tariffs : [])
-  const pick = $derived(pickOf(list, tariff || Number(params.tariff ?? 0), days || Number(params.days ?? 0), 0))
-  const price = $derived(pick ? (periodOf(pick.tariff, pick.days)?.price ?? 0) : 0)
+  const pick = $derived(buyChoice(list, null, tariff || Number(params.tariff ?? 0), days || Number(params.days ?? 0)))
+  const price = $derived(pick?.period.price ?? 0)
   const short = $derived(missing(price, balance))
-  const sum = $derived(pick ? around($t('app.card_pick_sum', { tariff: MARK, term: termText($t, pick.days) })) : null)
+  const sum = $derived(pick ? around($t('app.card_pick_sum', { tariff: MARK, term: termText($t, pick.period.days) })) : null)
 </script>
 
 {#if flow.bought}
@@ -55,11 +55,11 @@
     <Async view={$tariffs} retry={() => tariffs.reload()} isEmpty={(d) => d.tariffs.length === 0} emptyKey="app.buy_empty">
       {#snippet children(data)}
         {#if pick && m}
-          {@const best = bestSaving(pick.tariff.periods)}
+          {@const best = bestSaving(pick.tariff)}
           <Rail tariffs={data.tariffs} value={pick.tariff.id} brand={m.app_name} {lang} label={$t('app.buy_title')} onpick={(id) => (tariff = id)} />
           <p class="perks rise d2"><Icon name="infinity" size={16} />{$t('app.card_traffic', { traffic: traffic($t, pick.tariff.traffic_bytes) })}</p>
           <Block title={$t('app.buy_period_title')} note={best > 0 ? $t('app.card_save_upto', { n: best }) : ''} class="d3">
-            <Terms periods={pick.tariff.periods} value={pick.days} {lang} label={$t('app.buy_period_title')} onpick={(d) => (days = d)} />
+            <Terms periods={pick.tariff.periods} value={pick.period.days} {lang} label={$t('app.buy_period_title')} onpick={(d) => (days = d)} />
           </Block>
           <Block title={$t('app.pay_title')} class="d4">
             <List>
@@ -86,7 +86,7 @@
       </p>
     {/if}
     {#if flow.failure}<p class="error" role="alert">{flow.failure}</p>{/if}
-    <button class="btn wide" type="button" disabled={!pick || !price || flow.busy} onclick={() => pick && flow.pay(pick.tariff.id, pick.days)}>
+    <button class="btn wide" type="button" disabled={!pick || !price || flow.busy} onclick={() => pick && flow.pay(pick.tariff.id, pick.period.days)}>
       {short > 0 ? $t('app.buy_topup_diff', { amount: money($t, short, lang) }) : $t('app.gift_pay')}
     </button>
   </Bar>

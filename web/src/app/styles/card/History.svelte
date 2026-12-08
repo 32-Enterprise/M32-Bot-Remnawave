@@ -3,8 +3,8 @@
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
   import { dateTime, money } from '../../../lib/texts'
-  import { createLoader } from '../../../lib/view'
   import { useApp } from '../../context'
+  import { historyLoader } from '../../model/data'
   import Block from './Block.svelte'
   import List from './List.svelte'
   import Page from './Page.svelte'
@@ -14,7 +14,7 @@
   const t = useT()
   const app = useApp()
   const me = app.me
-  const loader = createLoader(() => app.ep.history())
+  const loader = historyLoader(app)
   const lang = $derived($me.status === 'ready' ? $me.data.lang : 'ru')
 </script>
 

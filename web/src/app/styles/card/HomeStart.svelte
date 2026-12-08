@@ -7,7 +7,7 @@
   import type { MeResponse, TariffsResponse } from '../../../lib/types.gen'
   import type { View } from '../../../lib/view'
   import { useApp } from '../../context'
-  import { cheapest } from '../../model/buy.svelte'
+  import { lowestPrice } from '../../model/buy.svelte'
   import { homeActions } from '../../model/home'
   import { featureOn, supportOn } from '../../model/sections'
   import type { FreeTrial } from '../../model/trial.svelte'
@@ -31,7 +31,8 @@
   const free = $derived(acts.some((a) => a.kind === 'trial'))
   const paid = $derived(me.paid_trial)
   const list = $derived(tariffs.status === 'ready' ? tariffs.data.tariffs : [])
-  const from = $derived(list.length ? money($t, Math.min(...list.map(cheapest)), me.lang) : '')
+  const low = $derived(lowestPrice(list))
+  const from = $derived(low === null ? '' : money($t, low, me.lang))
 </script>
 
 <div class="solo">

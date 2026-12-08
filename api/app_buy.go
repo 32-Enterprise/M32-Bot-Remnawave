@@ -37,7 +37,7 @@ func (a *App) tariffs(_ http.ResponseWriter, r *http.Request, _ Auth) (any, erro
 	for _, t := range list {
 		v := TariffView{ID: t.ID, Name: t.Name, TrafficBytes: t.TrafficBytes, Devices: t.Devices, Periods: []PeriodView{}}
 		for _, p := range t.Periods {
-			v.Periods = append(v.Periods, PeriodView{Days: p.Days, Price: p.Price})
+			v.Periods = append(v.Periods, PeriodView{Days: p.Days, Price: p.Price, PerMonth: p.PerMonth(), Saving: p.Saving(t.Periods)})
 		}
 		out.Tariffs = append(out.Tariffs, v)
 	}

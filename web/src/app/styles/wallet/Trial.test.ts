@@ -15,8 +15,8 @@ const dict = {
 
 const tariffs: TariffsResponse = {
   tariffs: [
-    { id: 1, name: 'Базовый', traffic_bytes: 0, devices: 2, periods: [{ days: 30, price: 19_900 }, { days: 90, price: 54_900 }] },
-    { id: 2, name: 'Семейный', traffic_bytes: 0, devices: 5, periods: [{ days: 30, price: 34_900 }] },
+    { id: 1, name: 'Базовый', traffic_bytes: 0, devices: 2, periods: [{ days: 30, price: 19_900, per_month: 19_900, saving: 0 }, { days: 90, price: 54_900, per_month: 18_300, saving: 8 }] },
+    { id: 2, name: 'Семейный', traffic_bytes: 0, devices: 5, periods: [{ days: 30, price: 34_900, per_month: 34_900, saving: 0 }] },
   ],
 }
 

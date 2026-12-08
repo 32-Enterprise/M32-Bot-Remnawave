@@ -80,6 +80,31 @@ type Period struct {
 	Price int64 // копейки
 }
 
+// PerMonth это цена срока за 30 дней в копейках, округлённая до целого рубля. Срок без дней: 0.
+func (p Period) PerMonth() int64 {
+	if p.Days <= 0 {
+		return 0
+	}
+	return roundDiv(p.Price*30, int64(p.Days)*100) * 100
+}
+
+// Saving это выгода срока в целых процентах к цене за 30 дней самого короткого срока periods (сроки того же
+// тарифа). 0 у самого короткого срока, у бесплатного самого короткого и когда срок не дешевле.
+func (p Period) Saving(periods []Period) int {
+	var base Period
+	for i, x := range periods {
+		if i == 0 || x.Days < base.Days {
+			base = x
+		}
+	}
+	if len(periods) == 0 || base.Days <= 0 || p.Days <= base.Days || base.Price <= 0 {
+		return 0
+	}
+	// Цена месяца срока к цене месяца самого короткого: p.Price/p.Days против base.Price/base.Days.
+	den := int64(p.Days) * base.Price
+	return int(max(roundDiv((den-p.Price*int64(base.Days))*100, den), 0))
+}
+
 // SubStatus это состояние подписки.
 type SubStatus string
 

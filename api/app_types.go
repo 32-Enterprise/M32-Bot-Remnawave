@@ -184,10 +184,13 @@ type TariffView struct {
 	Periods      []PeriodView `json:"periods"`
 }
 
-// PeriodView это срок тарифа и цена в копейках.
+// PeriodView это срок тарифа и цена в копейках. PerMonth: цена за 30 дней до целого рубля, Saving: выгода в целых
+// процентах к самому короткому сроку тарифа (считает ядро, все виды кабинета показывают одно и то же).
 type PeriodView struct {
-	Days  int   `json:"days"`
-	Price int64 `json:"price"`
+	Days     int   `json:"days"`
+	Price    int64 `json:"price"`
+	PerMonth int64 `json:"per_month"`
+	Saving   int   `json:"saving"`
 }
 
 // QuoteResponse это расчёт покупки. StartsAt есть, когда тариф другой и включится с конца текущего периода.

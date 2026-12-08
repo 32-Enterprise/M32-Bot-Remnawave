@@ -4,9 +4,9 @@
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
   import { money, plural } from '../../../lib/texts'
-  import { createLoader } from '../../../lib/view'
   import { useApp } from '../../context'
-  import { pickOf } from '../../model/terms'
+  import { buyChoice } from '../../model/choice'
+  import { tariffsLoader } from '../../model/data'
   import { PaidTrial } from '../../model/trial.svelte'
   import Bar from './Bar.svelte'
   import Block from './Block.svelte'
@@ -22,9 +22,8 @@
   let { params }: Props = $props()
   const t = useT()
   const app = useApp()
-  const { ep } = app
   const me = app.me
-  const tariffs = createLoader(() => ep.tariffs())
+  const tariffs = tariffsLoader(app)
   const flow = new PaidTrial({ ...app, t })
 
   let tariff = $state(0)
@@ -33,7 +32,7 @@
   const lang = $derived(m?.lang ?? 'ru')
   const offer = $derived(m?.paid_trial ?? null)
   const list = $derived($tariffs.status === 'ready' ? $tariffs.data.tariffs : [])
-  const pick = $derived(pickOf(list, tariff || Number(params.tariff ?? 0), days || Number(params.days ?? 0), 0))
+  const pick = $derived(buyChoice(list, null, tariff || Number(params.tariff ?? 0), days || Number(params.days ?? 0)))
 </script>
 
 <Page title={$t('app.trial_title')} back flow>
@@ -57,8 +56,8 @@
             <Rail tariffs={data.tariffs} value={pick.tariff.id} brand={m.app_name} {lang} label={$t('app.card_after_trial')} onpick={(id) => (tariff = id)} />
           </Block>
           <Block title={$t('app.trial_period_title')} class="d3">
-            <Terms periods={pick.tariff.periods} value={pick.days} {lang} label={$t('app.trial_period_title')} onpick={(d) => (days = d)} />
-            <p class="note">{$t('app.trial_after', { tariff: pick.tariff.name, days: pick.days })}</p>
+            <Terms periods={pick.tariff.periods} value={pick.period.days} {lang} label={$t('app.trial_period_title')} onpick={(d) => (days = d)} />
+            <p class="note">{$t('app.trial_after', { tariff: pick.tariff.name, days: pick.period.days })}</p>
           </Block>
         {/if}
       {/snippet}
@@ -72,7 +71,7 @@
   <Bar>
     {#if pick}<p class="sum">{$t('app.trial_confirm', { days: offer.days, tariff: pick.tariff.name })}</p>{/if}
     {#if flow.failure}<p class="error" role="alert">{flow.failure}</p>{/if}
-    <button class="btn wide" type="button" disabled={!pick || flow.busy} onclick={() => pick && flow.pay(pick.tariff.id, pick.days, offer.price)}>
+    <button class="btn wide" type="button" disabled={!pick || flow.busy} onclick={() => pick && flow.pay(pick.tariff.id, pick.period.days, offer.price)}>
       {$t('app.trial_pay', { price: money($t, offer.price, lang) })}
     </button>
   </Bar>

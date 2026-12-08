@@ -1,6 +1,6 @@
 import { get, type Readable } from 'svelte/store'
 import { describe, expect, it, vi } from 'vitest'
-import type { View } from '../../lib/view'
+import type { Loader, View } from '../../lib/view'
 import type { Endpoints } from '../endpoints'
 import { connectLoader, devicesLoader, giftsLoader, historyLoader, refLoader, tariffsLoader } from './data'
 
@@ -41,5 +41,17 @@ describe('чтение для видов', () => {
       { status: 'ready', data: { link: '', invited: 0, bought: 0, earned: 0 } },
       { status: 'ready', data: { gifts: [] } },
     ])
+  })
+
+  it('без автозапуска: запроса нет до первого reload', async () => {
+    const ep = api()
+    const d = { ep: ep as unknown as Endpoints }
+    const lazy: Loader<unknown>[] = [tariffsLoader(d, { auto: false }), devicesLoader(d, true, { auto: false }), connectLoader(d, true, { auto: false })]
+    await settle()
+    for (const name of ['tariffs', 'devices', 'connect'] as const) expect(ep[name], name).not.toHaveBeenCalled()
+    for (const l of lazy) expect(get(l).status).toBe('loading')
+    await Promise.all(lazy.map((l) => l.reload()))
+    for (const name of ['tariffs', 'devices', 'connect'] as const) expect(ep[name], name).toHaveBeenCalledOnce()
+    for (const l of lazy) expect(get(l).status).toBe('ready')
   })
 })

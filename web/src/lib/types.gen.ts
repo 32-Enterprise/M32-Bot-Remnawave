@@ -946,6 +946,8 @@ export interface PendingView {
 export interface PeriodView {
   days: number;
   price: number;
+  per_month: number;
+  saving: number;
 }
 
 export interface PromoResponse {

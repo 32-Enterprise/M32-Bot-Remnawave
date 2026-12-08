@@ -11,13 +11,15 @@ import App from './App.svelte'
 import { APP, type AppCtx } from './context'
 import { endpoints } from './endpoints'
 import { createSession } from './session'
-import { applyStyle, pageStyle } from './styles/names'
+import { applyStyle, loadStyle, pageStyle } from './styles'
 
 async function start() {
   const root = document.documentElement
-  // Вид ставится на корень раньше всего остального: первая отрисовка уже в своём виде.
+  // Вид ставится на корень раньше всего остального, его кусок сборки грузится вместе с Telegram, и кабинет
+  // монтируется, когда вид уже здесь: первая отрисовка сразу в своём виде. Кусок не загрузился: null.
   const style = pageStyle(document)
   applyStyle(root, style)
+  const viewLoad = loadStyle(style).catch(() => null)
   const tg = await loadTelegram(window)
   if (tg) {
     watchTheme(tg, root)
@@ -54,14 +56,18 @@ async function start() {
       return session.me!
     },
   }
+  // Вход и данные главной идут, пока догружается вид.
+  const booted = session.boot()
+  const view = await viewLoad
   mount(App, {
     target: document.getElementById('root')!,
+    props: { view },
     context: new Map<unknown, unknown>([
       [TEXTS, texts.t],
       [APP, ctx],
     ]),
   })
-  await session.boot()
+  await booted
 }
 
 void start()

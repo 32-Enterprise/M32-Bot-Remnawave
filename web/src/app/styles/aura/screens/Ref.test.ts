@@ -36,6 +36,15 @@ describe('друзья и история «Свет»', () => {
     expect(root.querySelector('.copy')?.getAttribute('aria-label')).toBeTruthy()
   })
 
+  it('друзья: кнопка копирования кладёт свою ссылку в буфер', async () => {
+    const writeText = vi.fn(async () => {})
+    vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue({ writeText } as unknown as Clipboard)
+    const ref = golden<RefResponse>('ref')
+    const { root } = await show(Ref, { ref: vi.fn(async () => ref) })
+    ;(root.querySelector('.copy') as HTMLButtonElement).click()
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(ref.link))
+  })
+
   it('история: строка на движение со знаком суммы, пустая: свой текст', async () => {
     const { root } = await show(History, { history: vi.fn(async () => golden<HistoryResponse>('history')) })
     const rows = root.querySelectorAll('.list li')

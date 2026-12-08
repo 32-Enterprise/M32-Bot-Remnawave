@@ -46,6 +46,14 @@ describe('статус платежа «Кошелька»', () => {
     expect(payment).toHaveBeenCalledTimes(2)
   })
 
+  it('уход с экрана останавливает опрос', async () => {
+    const { payment } = await show([async () => pending])
+    stop?.()
+    stop = undefined
+    await tick(30_000)
+    expect(payment).toHaveBeenCalledOnce()
+  })
+
   it('оплачен: отметка, баланс и «На главную»', async () => {
     const { root } = await show([async () => pending, async () => paid])
     await tick(3000)

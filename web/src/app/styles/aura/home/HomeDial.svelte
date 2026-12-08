@@ -5,7 +5,7 @@
   import { money, plural } from '../../../../lib/texts'
   import type { MeResponse, TariffView } from '../../../../lib/types.gen'
   import { untilOf } from '../../../model/home'
-  import { cheapest } from '../../../model/buy.svelte'
+  import { lowestPrice } from '../../../model/buy.svelte'
   import Dial from '../ui/Dial.svelte'
   import { dayMonth, dialShare, moneyParts } from '../view'
 
@@ -22,7 +22,7 @@
   const sub = $derived(me.sub)
   const days = $derived(sub && sub.state !== 'expired' ? sub.days_left : 0)
   const word = $derived(plural(days, $t('app.days_forms').split('|')))
-  const from = $derived(tariffs && tariffs.length > 0 ? Math.min(...tariffs.map(cheapest)) : null)
+  const from = $derived(tariffs ? lowestPrice(tariffs) : null)
   const paid = $derived(me.paid_trial && !me.paid_trial.free_too ? me.paid_trial : null)
 </script>
 

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { golden } from '../../../lib/testing/golden'
 import { fakeApp, flushSync, render } from '../../../lib/testing/mountTexts'
 import type { BuyResponse, MeResponse, QuoteResponse, TariffsResponse } from '../../../lib/types.gen'
-import { styleOf } from '..'
+import { loadStyle } from '..'
 import { SCREEN } from '.'
 import Buy from './Buy.svelte'
 
@@ -17,8 +17,8 @@ const dict = {
 
 const tariffs: TariffsResponse = {
   tariffs: [
-    { id: 1, name: 'Базовый', traffic_bytes: 0, devices: 2, periods: [{ days: 30, price: 19_900 }, { days: 90, price: 54_900 }] },
-    { id: 2, name: 'Семейный', traffic_bytes: 0, devices: 5, periods: [{ days: 30, price: 34_900 }, { days: 365, price: 329_000 }] },
+    { id: 1, name: 'Базовый', traffic_bytes: 0, devices: 2, periods: [{ days: 30, price: 19_900, per_month: 19_900, saving: 0 }, { days: 90, price: 54_900, per_month: 18_300, saving: 8 }] },
+    { id: 2, name: 'Семейный', traffic_bytes: 0, devices: 5, periods: [{ days: 30, price: 34_900, per_month: 34_900, saving: 0 }, { days: 365, price: 329_000, per_month: 27_000, saving: 23 }] },
   ],
 }
 
@@ -53,8 +53,8 @@ const button = (root: HTMLElement, text: string) => [...root.querySelectorAll('b
 const checked = (root: HTMLElement) => [...root.querySelectorAll('[aria-checked="true"]')].map((b) => b.textContent?.replace(/\s+/g, ' ').trim())
 
 describe('тарифы «Кошелька»', () => {
-  it('выбор тарифа у вида свой: проводник по своим экранам', () => {
-    expect(styleOf('wallet').buy).toBe(SCREEN)
+  it('выбор тарифа у вида свой: проводник по своим экранам', async () => {
+    expect((await loadStyle('wallet')).buy).toBe(SCREEN)
   })
 
   it('без выбора: первый тариф и его короткий срок, выгода и итог внизу', async () => {
@@ -67,7 +67,7 @@ describe('тарифы «Кошелька»', () => {
     expect(root.textContent).toContain('app.wallet_all_unlimited')
   })
 
-  it('тариф и срок из адреса, смена тарифа берёт его короткий срок', async () => {
+  it('тариф и срок из адреса; у нового тарифа нет выбранного срока: его короткий', async () => {
     const { root } = await show(me(), { tariff: '2', days: '365' })
     expect(checked(root)[1]).toContain('365 дней')
     button(root, 'Базовый')?.click()

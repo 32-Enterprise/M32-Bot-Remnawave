@@ -1,0 +1,98 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { golden } from '../../lib/testing/golden'
+import { fakeApp, flushSync, render } from '../../lib/testing/mountTexts'
+import type { ConnectResponse, MeResponse, RecurringView } from '../../lib/types.gen'
+import AuraSub from './aura/screens/Sub.svelte'
+import CardSub from './card/Sub.svelte'
+import WalletMore from './wallet/More.svelte'
+import WalletSub from './wallet/Sub.svelte'
+
+// Что можно сделать с подпиской, одинаково во всех видах: докупка по предложению ядра, ждущую смену подарком не отменить,
+// блок автоплатежа только при согласии, кнопки автоплатежа несут показанные тариф и сумму, выход в браузере.
+const SUB = { card: CardSub, wallet: WalletSub, aura: AuraSub } as const
+
+let stop: (() => void) | undefined
+afterEach(() => {
+  stop?.()
+  document.querySelectorAll('[role="dialog"]').forEach((d) => d.closest('.layer')?.remove())
+  window.location.hash = ''
+})
+
+async function show(style: keyof typeof SUB, me: MeResponse, over: Record<string, unknown> = {}, ctx: Record<string, unknown> = {}, screen = SUB[style]) {
+  const ep = {
+    connect: vi.fn(async () => golden<ConnectResponse>('connect')),
+    devices: vi.fn(async () => ({ devices: [] })),
+    recurringOff: vi.fn(async () => ({})),
+    recurringConfirm: vi.fn(async (..._a: unknown[]) => ({})),
+    ...over,
+  }
+  const f = fakeApp(me, ep as never, { style, ...ctx })
+  await f.loader.reload()
+  const r = render(screen, {}, { 'app.sub_add_traffic': '+{gb} ГБ' }, f.extra)
+  stop = r.unmount
+  await new Promise((res) => setTimeout(res, 0))
+  flushSync()
+  return { root: r.root, ep }
+}
+
+const text = (root: HTMLElement) => root.textContent?.replace(/\s+/g, ' ') ?? ''
+const press = (root: HTMLElement, label: string) => {
+  const b = [...root.querySelectorAll<HTMLElement>('button, [role=button]')].find((x) => text(x as HTMLElement).includes(label))
+  expect(b, label).toBeDefined()
+  b!.click()
+  flushSync()
+}
+
+const addons = golden<MeResponse>('me_addons')
+const queued = golden<MeResponse>('me_plan_queued')
+const active = golden<RecurringView>('recurring_active')
+const withSub = golden<MeResponse>('me_with_sub')
+
+describe.each(Object.keys(SUB) as (keyof typeof SUB)[])('подписка в виде %s', (style) => {
+  it('докупка по предложению ядра: нет предложения (пробная, без лимитов), нет и строк', async () => {
+    const offer = await show(style, addons)
+    expect(text(offer.root)).toContain('app.sub_add_device')
+    stop?.()
+    const none = await show(style, { ...addons, addons: { traffic: [], device_price: 0 } })
+    expect(text(none.root)).not.toContain('app.sub_add_device')
+  })
+
+  it('ждущую смену можно отменить, смену подарком нельзя', async () => {
+    const own = await show(style, queued)
+    expect(text(own.root)).toContain('app.sub_next')
+    expect([...own.root.querySelectorAll('button')].some((b) => text(b).includes('app.sub_cancel'))).toBe(true)
+    stop?.()
+    const gift = await show(style, { ...queued, sub: { ...queued.sub!, next: { ...queued.sub!.next!, gift: true } } })
+    expect(text(gift.root)).toContain('app.sub_next_gift')
+    expect([...gift.root.querySelectorAll('button')].some((b) => text(b).includes('app.sub_cancel'))).toBe(false)
+  })
+
+  it('автоплатёж: без согласия блока нет, с согласием «Отключить», на паузе по цене подтверждение с тарифом и суммой', async () => {
+    const none = await show(style, { ...withSub, recurring: { ...active, consent: null } })
+    expect(text(none.root)).not.toContain('app.autopay_off')
+    stop?.()
+    const on = await show(style, { ...withSub, recurring: active })
+    press(on.root, 'app.autopay_off')
+    await vi.waitFor(() => expect(on.ep.recurringOff).toHaveBeenCalledOnce())
+    stop?.()
+    const proposal = { tariff_id: 7, tariff: 'Месяц', days: 30, amount: 30000 }
+    const consent = { ...active.consent!, status: 'paused', why: 'price', can_confirm: true, proposal }
+    const paused = await show(style, { ...withSub, recurring: { ...active, consent } })
+    press(paused.root, 'app.autopay_confirm')
+    await vi.waitFor(() => expect(paused.ep.recurringConfirm).toHaveBeenCalledWith(7, 30000))
+  })
+
+  it('в браузере «Выйти» выходит на этом устройстве, в Telegram кнопки нет', async () => {
+    const logout = vi.fn(async () => {})
+    // У «Кошелька» выход на экране «Ещё», у остальных на экране подписки.
+    const screen = style === 'wallet' ? (WalletMore as typeof CardSub) : SUB[style]
+    const web = await show(style, withSub, {}, { session: { logout } }, screen)
+    const out = [...web.root.querySelectorAll<HTMLElement>('button, [role=button]')].find((b) => text(b).trim() === 'app.logout')
+    expect(out).toBeDefined()
+    out!.click()
+    expect(logout).toHaveBeenCalledWith(false)
+    stop?.()
+    const tg = await show(style, withSub, {}, { session: { logout }, tg: { openTelegramLink: vi.fn() } }, screen)
+    expect([...tg.root.querySelectorAll('button')].some((b) => text(b).trim() === 'app.logout')).toBe(false)
+  })
+})

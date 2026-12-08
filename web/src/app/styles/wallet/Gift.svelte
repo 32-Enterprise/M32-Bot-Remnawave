@@ -9,10 +9,9 @@
   import type { TariffView } from '../../../lib/types.gen'
   import { useApp } from '../../context'
   import { missing } from '../../model/buy.svelte'
+  import { buyChoice } from '../../model/choice'
   import { giftsLoader, tariffsLoader } from '../../model/data'
   import { GiftFlow } from '../../model/gift.svelte'
-  import { shortestPeriod } from '../../model/period'
-  import { choiceOf } from './choice'
   import GiftConfirm from './GiftConfirm.svelte'
   import GiftMine from './GiftMine.svelte'
   import GiftReady from './GiftReady.svelte'
@@ -40,10 +39,12 @@
   const days = $derived(pickedDays ?? Number(params.days ?? 0))
   let confirm = $state(false)
 
+  const list = $derived($tariffs.status === 'ready' ? $tariffs.data.tariffs : [])
+  const choice = $derived(buyChoice(list, null, tariffId, days))
   function pickTariff(x: TariffView) {
     haptic(tg, 'light')
+    pickedDays = choice?.period.days ?? 0
     pickedTariff = x.id
-    pickedDays = shortestPeriod(x.periods)?.days ?? 0
   }
 </script>
 
@@ -59,7 +60,8 @@
     </nav>
     <Async view={$tariffs} retry={() => tariffs.reload()} isEmpty={(d) => d.tariffs.length === 0} emptyKey="app.buy_empty">
       {#snippet children(d)}
-        {@const { tr, p } = choiceOf(d.tariffs, tariffId, days)}
+        {@const tr = choice?.tariff}
+        {@const p = choice?.period}
         <h2 class="w-q">{$t('app.wallet_q_tariff')}</h2>
         <TariffRows tariffs={d.tariffs} lang={m.lang} selected={tr?.id} onpick={pickTariff} />
         {#if tr && p}

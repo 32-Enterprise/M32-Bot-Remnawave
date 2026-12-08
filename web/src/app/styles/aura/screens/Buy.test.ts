@@ -34,8 +34,8 @@ const base = golden<TariffsResponse>('tariffs')
 // Второй тариф и скидка за длинный срок: 90 дней дешевле трёх по 30.
 const tariffs: TariffsResponse = {
   tariffs: [
-    { ...base.tariffs[0]!, periods: [{ days: 30, price: 25000 }, { days: 90, price: 67500 }] },
-    { id: 2, name: 'Семья', traffic_bytes: 0, devices: 5, periods: [{ days: 30, price: 40000 }] },
+    { ...base.tariffs[0]!, periods: [{ days: 30, price: 25000, per_month: 25000, saving: 0 }, { days: 90, price: 67500, per_month: 22500, saving: 10 }] },
+    { id: 2, name: 'Семья', traffic_bytes: 0, devices: 5, periods: [{ days: 30, price: 40000, per_month: 40000, saving: 0 }] },
   ],
 }
 

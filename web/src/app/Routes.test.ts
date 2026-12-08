@@ -3,6 +3,7 @@ import { fakeApp, render } from '../lib/testing/mountTexts'
 import { golden } from '../lib/testing/golden'
 import type { MeResponse } from '../lib/types.gen'
 import Routes from './Routes.svelte'
+import { loadStyle } from './styles'
 
 const dict = { 'app.legal_accept': 'Согласен', 'app.home_buy': 'Купить', 'app.home_balance': 'Баланс', 'app.money': '{amount} ₽' }
 
@@ -12,7 +13,7 @@ afterEach(() => stop?.())
 async function show(me: MeResponse) {
   const f = fakeApp(me)
   await f.loader.reload()
-  const r = render(Routes, {}, dict, f.extra)
+  const r = render(Routes, { view: await loadStyle('card') }, dict, f.extra)
   stop = r.unmount
   return r
 }

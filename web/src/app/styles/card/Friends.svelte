@@ -4,9 +4,9 @@
   import { useT } from '../../../lib/context'
   import { openChat } from '../../../lib/telegram'
   import { money } from '../../../lib/texts'
-  import { createLoader } from '../../../lib/view'
   import { useApp } from '../../context'
   import { Copier } from '../../model/copy.svelte'
+  import { refLoader } from '../../model/data'
   import { shareLink } from '../../model/gift.svelte'
   import Block from './Block.svelte'
   import Icon from './Icon.svelte'
@@ -16,8 +16,9 @@
   }
   let { lang }: Props = $props()
   const t = useT()
-  const { ep, router, tg, win } = useApp()
-  const ref = createLoader(() => ep.ref())
+  const app = useApp()
+  const { router, tg, win } = app
+  const ref = refLoader(app)
   const clip = new Copier(win, tg, 'light')
 </script>
 

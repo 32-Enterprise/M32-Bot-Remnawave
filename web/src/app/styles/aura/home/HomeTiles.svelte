@@ -2,11 +2,12 @@
   // Плитки разного веса под действиями: устройства высокой плиткой со стопкой мест тарифа (занятые с именем
   // устройства, свободные пустой рамкой), трафик и продление. Устройства догружаются отдельно; выключенного раздела
   // нет, тогда две плитки рядом.
+  import { untrack } from 'svelte'
   import { useT } from '../../../../lib/context'
   import { money, traffic } from '../../../../lib/texts'
   import type { MeResponse, SubView, TariffView } from '../../../../lib/types.gen'
-  import { createLoader } from '../../../../lib/view'
   import { useApp } from '../../../context'
+  import { devicesLoader } from '../../../model/data'
   import { deviceTitle } from '../../../model/devices.svelte'
   import { untilOf } from '../../../model/home'
   import { renewNote, renewOffer } from '../../../model/renew'
@@ -22,10 +23,11 @@
   }
   let { me, sub, tariffs }: Props = $props()
   const t = useT()
-  const { ep, router } = useApp()
+  const app = useApp()
+  const { router } = app
 
   const showDevices = $derived(featureOn(me.features, 'devices'))
-  const list = createLoader(() => (featureOn(me.features, 'devices') ? ep.devices() : Promise.resolve({ devices: [] })))
+  const list = devicesLoader(app, untrack(() => showDevices))
   const devs = $derived($list.status === 'ready' ? $list.data.devices : null)
   // Мест тарифа немного: рисуются все, занятые сверху. Без лимита или много мест: только занятые, до четырёх.
   const slots = $derived(sub.devices > 0 && sub.devices <= 6 ? sub.devices : Math.min(devs?.length ?? 0, 4))

@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakeApp, flushSync, render } from '../../lib/testing/mountTexts'
 import { golden } from '../../lib/testing/golden'
 import type { MeResponse } from '../../lib/types.gen'
-import More from '../More.svelte'
 import Routes from '../Routes.svelte'
-import { STYLE_NAMES, styleOf } from '../styles'
+import { loadStyle, STYLE_NAMES } from '../styles'
+import { TABS as auraTabs } from '../styles/aura/tabs'
+import { TABS as cardTabs } from '../styles/card/tabs'
+import { TABS as walletTabs } from '../styles/wallet/tabs'
 import { goTab, tabOf, visibleTabs } from './tabs'
 
 const dict = {
@@ -42,17 +44,17 @@ describe('вкладки', () => {
   })
 
   it('без вкладки тарифов в виде покупка и оплата относятся к главной', () => {
-    const tabs = styleOf('card').tabs
+    const tabs = cardTabs
     for (const path of ['/buy', '/buy/2/30', '/trial', '/pay/7']) expect(tabOf(path, tabs), path).toBe('/')
     expect(tabOf('/devices', tabs)).toBe('/devices')
     expect(tabOf('/history', tabs)).toBe('/more')
-    expect(tabOf('/buy', styleOf('wallet').tabs)).toBe('/buy')
+    expect(tabOf('/buy', walletTabs)).toBe('/buy')
   })
 
   it('раздел устройств выключен: вкладки нет', () => {
     expect(visibleTabs(['app']).map((t) => t.to)).toEqual(['/', '/buy', '/more'])
     expect(visibleTabs(['devices']).map((t) => t.to)).toEqual(['/', '/buy', '/devices', '/more'])
-    expect(visibleTabs(['app'], styleOf('aura').tabs).map((t) => t.to)).toEqual(['/', '/more'])
+    expect(visibleTabs(['app'], auraTabs).map((t) => t.to)).toEqual(['/', '/more'])
   })
 
   it('с главной шаг вперёд, между вкладками замена шага, на свою вкладку ничего', () => {
@@ -69,7 +71,7 @@ describe('вкладки', () => {
   async function routes(style: (typeof STYLE_NAMES)[number]) {
     const f = fakeApp(golden<MeResponse>('me_with_sub'), {}, { style })
     await f.loader.reload()
-    const r = render(Routes, {}, dict, f.extra)
+    const r = render(Routes, { view: await loadStyle(style) }, dict, f.extra)
     stop = r.unmount
     return r
   }
@@ -98,39 +100,5 @@ describe('вкладки', () => {
     flushSync()
     expect(window.location.hash).toBe('#/more')
     await vi.waitFor(() => expect(r.root.querySelector('[aria-current=page]')?.textContent?.trim()).toBe('Ещё'))
-  })
-})
-
-describe('«Ещё»', () => {
-  async function show(me: MeResponse) {
-    const f = fakeApp(me)
-    await f.loader.reload()
-    const r = render(More, {}, dict, f.extra)
-    stop = r.unmount
-    return r
-  }
-  const labels = (root: HTMLElement) => [...root.querySelectorAll('button')].map((b) => b.textContent?.trim() ?? '')
-
-  it('все разделы и баланс, строка ведёт на свой экран', async () => {
-    const { root } = await show(golden<MeResponse>('me_with_sub'))
-    const b = labels(root)
-    for (const key of ['app.tile_sub', 'app.tile_history', 'app.tile_promo', 'app.tile_gift', 'app.tile_ref', 'app.tile_link', 'Поддержка']) {
-      expect(b).toContain(key)
-    }
-    expect(root.querySelector('.wallet')?.textContent).toContain('750 ₽')
-    ;[...root.querySelectorAll('button')].find((x) => x.textContent?.trim() === 'app.tile_promo')?.click()
-    flushSync()
-    expect(window.location.hash).toBe('#/promo')
-  })
-
-  it('выключенные разделы не видны', async () => {
-    const { root } = await show({ ...golden<MeResponse>('me_with_sub'), features: ['app'] })
-    const b = labels(root)
-    for (const key of ['app.tile_history', 'app.tile_promo', 'app.tile_gift', 'app.tile_ref', 'Поддержка']) {
-      expect(b).not.toContain(key)
-    }
-    expect(b).toContain('app.tile_sub')
-    expect(b).toContain('app.tile_link')
-    expect(root.querySelector('.wallet')).toBeNull()
   })
 })

@@ -2,8 +2,8 @@
   // История баланса: движения одной группой строк, сумма со знаком, дата словами.
   import Async from '../../../../lib/Async.svelte'
   import { useT } from '../../../../lib/context'
-  import { createLoader } from '../../../../lib/view'
   import { useApp } from '../../../context'
+  import { historyLoader } from '../../../model/data'
   import { langOf } from '../../../model/fail'
   import OpRow from '../ui/OpRow.svelte'
   import Page from '../ui/Page.svelte'
@@ -11,7 +11,7 @@
   const t = useT()
   const app = useApp()
   const me = app.me
-  const loader = createLoader(() => app.ep.history())
+  const loader = historyLoader(app)
   const lang = $derived(langOf($me))
 </script>
 

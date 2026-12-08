@@ -82,14 +82,16 @@ describe('подключение вида «Карта»', () => {
     expect(open).toHaveBeenCalledWith('https://w.test/dl/happ/TOKEN', '_blank', 'noopener,noreferrer')
   })
 
-  it('другое приложение выбирается шторкой и меняет шаги и кнопку', async () => {
-    const { root } = await connect()
+  it('другое приложение выбирается шторкой и меняет шаги и кнопку, кнопка открывает его', async () => {
+    const { root, open } = await connect()
     press(root, 'Другое приложение')
     const sheet = document.querySelector('.sheet')!
     expect(sheet.querySelectorAll('[role=radio]')).toHaveLength(2)
     press(sheet, 'v2RayTun')
     expect(document.querySelector('.sheet')).toBeNull()
     expect(button(root, 'Добавить подписку в v2RayTun')).toBeDefined()
+    press(root, 'Добавить подписку в v2RayTun')
+    expect(open).toHaveBeenLastCalledWith('https://w.test/dl/v2raytun/TOKEN', '_blank', 'noopener,noreferrer')
   })
 
   it('ссылка копируется плиткой, QR открывается шторкой', async () => {

@@ -4,9 +4,9 @@
   import Async from '../../../../lib/Async.svelte'
   import { useT } from '../../../../lib/context'
   import { money } from '../../../../lib/texts'
-  import { createLoader } from '../../../../lib/view'
   import { useApp } from '../../../context'
   import { buyChoice } from '../../../model/choice'
+  import { tariffsLoader } from '../../../model/data'
   import { langOf } from '../../../model/fail'
   import { PaidTrial } from '../../../model/trial.svelte'
   import PlanOpts from '../buy/PlanOpts.svelte'
@@ -21,7 +21,7 @@
   const app = useApp()
   const me = app.me
   const flow = new PaidTrial({ ...app, t })
-  const tariffs = createLoader(() => app.ep.tariffs())
+  const tariffs = tariffsLoader(app)
 
   let picked = $state<{ tariff: number; days: number } | null>(null)
   const want = $derived(picked ?? { tariff: Number(params.tariff ?? 0), days: Number(params.days ?? 0) })
