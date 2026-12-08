@@ -62,7 +62,7 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 			key = "sub.next_gift" // подарок отменить нельзя, кнопки отмены нет
 		}
 		if t, err := b.core.Tariff(ctx, sub.NextTariffID); err == nil {
-			s.Blocks = append(s.Blocks, tg.HTMLParagraphs(b.t(r, key, map[string]string{"tariff": t.Name, "date": date(sub.ExpiresAt)}))...)
+			s.Blocks = append(s.Blocks, tg.HTMLParagraphs(b.t(r, key, map[string]string{"tariff": t.Name, "date": b.day(r, sub.ExpiresAt)}))...)
 		}
 		if !sub.NextGift {
 			s.Rows = append(s.Rows, []Button{b.btn(r, "btn.cancel_plan", "pcan")})

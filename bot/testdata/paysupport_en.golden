@@ -1,5 +1,5 @@
 == send chat=1001 msg=102 rich
 ## Payments and refunds
 
-Send a message here: what you paid for, the amount, the date and method, and the payment number if you have it. We'll check and reply right here.
-[← Menu → m]
+Send a message here with what you paid for, the amount, the date and the payment method, and the payment number if you have it. We'll check and reply in this chat.
+[Menu → m]

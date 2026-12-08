@@ -58,7 +58,7 @@ func TestGiftBuyFlow(t *testing.T) {
 		t.Fatalf("баланс %d, ждали 5000", b)
 	}
 	// Ссылка идёт отдельным сообщением, а нажатое сообщение становится меню.
-	if !strings.Contains(got, "== send") || !strings.Contains(got, "## Главное меню") {
+	if !strings.Contains(got, "== send") || !menuShown(got) {
 		t.Fatalf("ссылка и меню: %s", got)
 	}
 
@@ -74,7 +74,7 @@ func TestGiftBuyFlow(t *testing.T) {
 	}
 	// Покупатель получает сообщение.
 	e.sync(t)
-	if got := render(e.api.take()); !strings.Contains(got, "chat=1001") || !strings.Contains(got, "Ваш подарок получен") {
+	if got := render(e.api.take()); !strings.Contains(got, "chat=1001") || !strings.Contains(got, "Друг получил ваш подарок") {
 		t.Fatalf("покупатель не получил сообщение: %s", got)
 	}
 	// Вторая попытка по той же ссылке.
@@ -180,7 +180,7 @@ func TestSubGiftPlanHasNoCancel(t *testing.T) {
 	e.api.take()
 	e.press(t, friendTg, 7, "sub")
 	got := render(e.api.take())
-	if !strings.Contains(got, "Это подарок: тариф Год включится") || strings.Contains(got, "→ pcan") {
+	if !strings.Contains(got, "Тариф Год включится") || !strings.Contains(got, "это подарок") || strings.Contains(got, "→ pcan") {
 		t.Fatalf("экран подписки: %s", got)
 	}
 }

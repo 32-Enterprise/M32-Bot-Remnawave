@@ -29,7 +29,7 @@ func TestAppModeMenuScreens(t *testing.T) {
 	e.set(t, "bot.mode", "app", "bot.custom", `[{"id":1,"text":"Правила","title":"Правила","body":"Текст"}]`)
 	isApp := func(name, got string) {
 		t.Helper()
-		if !strings.Contains(got, appBtn) || strings.Contains(got, "Главное меню") {
+		if !strings.Contains(got, appBtn) || menuShown(got) {
 			t.Errorf("%s: не экран app:\n%s", name, got)
 		}
 	}
@@ -154,7 +154,7 @@ func TestAppModeNeedsFeature(t *testing.T) {
 	e := newEnv(t)
 	e.set(t, "bot.mode", "app", "feature.app", "false")
 	e.text(t, userTg, "/start")
-	if got := render(e.api.take()); strings.Contains(got, appBtn) || !strings.Contains(got, "Главное меню") {
+	if got := render(e.api.take()); strings.Contains(got, appBtn) || !menuShown(got) {
 		t.Errorf("при выключенном разделе:\n%s", got)
 	}
 }

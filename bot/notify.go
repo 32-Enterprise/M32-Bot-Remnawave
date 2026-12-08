@@ -76,7 +76,8 @@ func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 	if key == "notify.expired" && n.Vars["after_grace"] == "1" {
 		key = "notify.expired_grace"
 	}
-	s := Screen{Text: b.t(r, key, moneyFmt(n.Vars))}
+	// Уведомление это короткое письмо: жирная первая строка с сутью остаётся строкой абзаца, а не заголовком экрана.
+	s := Screen{Blocks: tg.HTMLParagraphs(b.t(r, key, b.datesFmt(r, moneyFmt(n.Vars))))}
 	if btn, ok := userButton[key]; ok {
 		s.Rows = [][]Button{{b.noticeButton(r, btn[0], btn[1])}}
 	}
@@ -99,18 +100,25 @@ var appRoute = map[string]string{
 	"ref": "/ref",
 }
 
-// noticeButton это кнопка следующего шага под уведомлением. В режиме app раздел с экраном в Mini App открывается
-// кнопкой web_app на этот экран; остальное это действие бота, раздел меню с noticeArg, чтобы открылся сам раздел,
-// а не экран «Открыть приложение».
+// noticeButton это кнопка следующего шага под уведомлением, цветом по смыслу. В режиме app раздел с экраном в Mini App
+// открывается кнопкой web_app на этот экран; остальное это действие бота, раздел меню с noticeArg, чтобы открылся
+// сам раздел, а не экран «Открыть приложение».
 func (b *Bot) noticeButton(r *req, key, act string) Button {
+	style := styleMain
+	if payAct[act] {
+		style = stylePay
+	}
 	if route, ok := appRoute[act]; ok && b.appMode(r) {
-		return Button{Key: key, Text: b.t(r, key, nil), WebApp: b.miniAppURL() + "#" + route}
+		return Button{Key: key, Text: b.t(r, key, nil), WebApp: b.miniAppURL() + "#" + route}.as(style)
 	}
 	if menuAct(act) {
 		act = data(act, noticeArg)
 	}
-	return b.btn(r, key, act)
+	return b.btn(r, key, act).as(style)
 }
+
+// payAct это действия, которые ведут к оплате: кнопка следующего шага у них зелёная, у остальных синяя.
+var payAct = map[string]bool{"buy": true, "tp": true}
 
 // moneyFmt переписывает копейки в рубли в подстановках.
 func moneyFmt(vars map[string]string) map[string]string {
