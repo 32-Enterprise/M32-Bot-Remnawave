@@ -19,8 +19,15 @@ var adminCodes = map[string]bool{
 	"E1060": true, "E1061": true, "E1062": true,
 	"E2002": true, "E2003": true, "E2050": true, "E4005": true, "E4050": true, "E4051": true, "E3060": true, "E5080": true,
 	"E6001": true, "E6003": true, "E6004": true, "E6005": true, "E6006": true, "E6007": true, "E6009": true, "E6010": true,
-	// Свой дизайн Mini App: настройки и архив правит владелец.
+	// Свой дизайн Mini App: настройки и архив правит владелец, превью смотрит он же.
 	"E7050": true, "E7051": true, "E7052": true, "E7060": true, "E7061": true, "E7062": true, "E7063": true, "E7064": true,
+	"E7007": true,
+}
+
+// bridgeCodes это ошибки моста своего дизайна: абонент видит их в дизайне Mini App, бот их не отдаёт. Кнопки
+// шага у них нет, шаг говорит сам текст.
+var bridgeCodes = map[string]bool{
+	"E7001": true, "E7002": true, "E7003": true, "E7004": true, "E7005": true, "E7006": true, "E7008": true,
 }
 
 func defOf(key string) texts.Def {
@@ -36,9 +43,9 @@ func defOf(key string) texts.Def {
 // и вместе с кодом она влезает во всплывающее окно Telegram (200 знаков).
 func TestErrNextCoversEveryCode(t *testing.T) {
 	for _, ce := range core.Errors() {
-		if adminCodes[ce.Code] {
+		if adminCodes[ce.Code] || bridgeCodes[ce.Code] {
 			if _, ok := errNext[ce.Code]; ok {
-				t.Errorf("%s: ошибка админки в таблице абонента", ce.Code)
+				t.Errorf("%s: ошибка админки или моста в таблице бота", ce.Code)
 			}
 			continue
 		}
@@ -203,6 +210,7 @@ var noStepNeeded = map[string]string{
 	"E6052": "вход по почте выключен, вход через Telegram остаётся на экране",
 	"E6055": "аккаунт уже этот, делать нечего",
 	"E6056": "к аккаунту уже привязана другая почта, второй не бывает",
+	"E7005": "абонент сам отменил действие в дизайне",
 }
 
 var (

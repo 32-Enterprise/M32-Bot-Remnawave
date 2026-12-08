@@ -16,8 +16,12 @@ const SessionCookie = "worker_session"
 // скрипт, который долбит API, упирается в него.
 const sessionRate = 10
 
-// admit это проверки, общие для каждого запроса: частота и защита от подделки.
+// admit это проверки, общие для каждого запроса: не с нашей ли страницы, частота и защита от подделки.
+// Все проверки идут до обработчика, тело к этому времени не прочитано.
 func (s *Server) admit(r *http.Request) error {
+	if err := fromOwnPage(r); err != nil {
+		return err
+	}
 	if !s.limit.Allow(s.sessionKey(r)) {
 		return core.ErrTooManyTries
 	}
@@ -33,6 +37,21 @@ func (s *Server) sessionKey(r *http.Request) string {
 		}
 	}
 	return "ip:" + guard.Key(r.RemoteAddr)
+}
+
+// fromOwnPage отказывает запросу, который браузер прислал не с нашей страницы: Origin: null (песочница своего
+// дизайна, чужой фрейм с sandbox) и Sec-Fetch-Site cross-site или same-site (чужой сайт или соседний поддомен).
+// Наши страницы шлют same-origin, адресная строка none. Запрос без этих заголовков (бот, старый браузер) идёт
+// дальше: изменяющий запрос всё равно проверит checkOrigin. Отказ до счётчика частоты: чужой сайт его не тратит.
+func fromOwnPage(r *http.Request) error {
+	if r.Header.Get("Origin") == "null" {
+		return core.ErrForbidden
+	}
+	switch r.Header.Get("Sec-Fetch-Site") {
+	case "cross-site", "same-site":
+		return core.ErrForbidden
+	}
+	return nil
 }
 
 // uploadPaths это адреса, куда страница шлёт файл как есть, и тип тела: бэкап application/octet-stream, архив своего

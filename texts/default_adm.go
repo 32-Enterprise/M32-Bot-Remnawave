@@ -50,6 +50,8 @@ var admDefs = []Def{
 		En: "Files link to root paths /assets/, /app/ or /api/: paths in the archive must be relative"},
 	{Key: "err.design_sha_elsewhere", Default: "Архив дизайна включается кнопкой «Сделать активным» в разделе «Mini App»",
 		En: "A design archive is turned on with the Make active button in the Mini App section"},
+	{Key: "err.bridge_preview", Default: "В превью действия не выполняются: это пример без настоящих покупок",
+		En: "Actions don't run in the preview: it's a sample without real purchases"},
 	{Key: "admin.gate_link", Params: []string{"url"},
 		Default: "Ссылка на админку:\n<code>{url}</code>\n\nОткройте её в браузере, где работаете с админкой: ссылка пускает этот браузер на 30 дней. Никому её не пересылайте",
 		En:      "Admin panel link:\n<code>{url}</code>\n\nOpen it in the browser you use for the admin panel: the link lets that browser in for 30 days. Don't forward it to anyone"},

@@ -85,3 +85,38 @@ func TestEveryAddressHasSecurityHeaders(t *testing.T) {
 		})
 	}
 }
+
+// Отказ запросам не с нашей страницы (Origin: null, Sec-Fetch-Site cross-site и same-site) действует только
+// на API кабинета и админки. Вебхуки касс, Telegram и панели, ссылка отписки из письма и скачивание приложения
+// отвечают так же, как без этих заголовков: их шлют чужие серверы и чужие страницы.
+func TestForeignOriginOnlyForAPI(t *testing.T) {
+	a := secureApp(t)
+	send := func(method, path string, foreign bool) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader("{}"))
+		if foreign {
+			req.Header.Set("Origin", "null")
+			req.Header.Set("Sec-Fetch-Site", "cross-site")
+		}
+		rec := httptest.NewRecorder()
+		a.handler.ServeHTTP(rec, req)
+		return rec
+	}
+	for _, ad := range []struct{ method, path string }{
+		{"POST", "/pay/stars"},
+		{"POST", "/pay/yookassa"},
+		{"POST", "/tg/webhook"},
+		{"POST", "/panel/webhook"},
+		{"GET", "/app/unsub?t=x"},
+		{"POST", "/app/unsub?t=x"},
+		{"GET", "/dl/happ/token"},
+		{"GET", "/healthz"},
+	} {
+		own, foreign := send(ad.method, ad.path, false), send(ad.method, ad.path, true)
+		if own.Code != foreign.Code || strings.Contains(foreign.Body.String(), "E1002") {
+			t.Errorf("%s %s: свой %d, чужой %d %s", ad.method, ad.path, own.Code, foreign.Code, foreign.Body)
+		}
+	}
+	if rec := send("GET", "/api/app/me", true); rec.Code != 403 || !strings.Contains(rec.Body.String(), "E1002") {
+		t.Errorf("API кабинета с чужой страницы: %d %s", rec.Code, rec.Body)
+	}
+}

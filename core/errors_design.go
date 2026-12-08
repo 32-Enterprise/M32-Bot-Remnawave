@@ -1,6 +1,19 @@
 package core
 
-// Ошибки своего дизайна Mini App (группа 7xxx). Настройки и архив с E7050, чтобы не пересекаться с ошибками моста.
+// Группа 7xxx это свой дизайн Mini App. Ошибки моста wd с E7001: их страница кабинета отдаёт дизайну в ответ
+// на запрос, ошибки ядра идут дизайну как есть. Превью видит только админ.
+var (
+	ErrBridgeNoMethod    = newErr("E7001", "err.bridge_no_method", "метода нет в возможностях моста")
+	ErrBridgeBadParams   = newErr("E7002", "err.bridge_bad_params", "запрос моста не по форме")
+	ErrBridgeBusy        = newErr("E7003", "err.bridge_busy", "такое действие уже идёт")
+	ErrBridgeUnavailable = newErr("E7004", "err.bridge_unavailable", "действие недоступно здесь")
+	ErrBridgeCancelled   = newErr("E7005", "err.bridge_cancelled", "абонент отменил действие")
+	ErrBridgeVersion     = newErr("E7006", "err.bridge_version", "версия протокола моста не поддерживается")
+	ErrBridgePreview     = newErr("E7007", "err.bridge_preview", "в превью действие не выполняется")
+	ErrBridgeRate        = newErr("E7008", "err.bridge_rate", "слишком много запросов моста")
+)
+
+// Ошибки настроек своего дизайна с E7050, чтобы не пересекаться с ошибками моста.
 var (
 	ErrDesignNoSource     = newErr("E7050", "err.design_no_source", "для вида «Свой» нужен источник: активный архив или адрес своего хостинга")
 	ErrDesignOwnDomain    = newErr("E7051", "err.design_own_domain", "адрес своего дизайна не может быть доменом бота или его поддоменом")

@@ -161,3 +161,70 @@ func TestReadingWithCookieNeedsNoHeader(t *testing.T) {
 		t.Errorf("чтение с cookie: %d", rec.Code)
 	}
 }
+
+// Запрос не с нашей страницы отклоняется до обработчика и до счётчика частоты: Origin: null (песочница своего
+// дизайна) и Sec-Fetch-Site cross-site или same-site. Наша страница шлёт same-origin, адресная строка none,
+// бот и старый браузер этих заголовков не шлют.
+func TestOnlyFromOwnPage(t *testing.T) {
+	cases := []struct {
+		name   string
+		header map[string]string
+		want   int
+	}{
+		{"песочница своего дизайна", map[string]string{"Origin": "null"}, 403},
+		{"песочница с same-origin", map[string]string{"Origin": "null", "Sec-Fetch-Site": "same-origin"}, 403},
+		{"чужой сайт", map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example"}, 403},
+		{"соседний поддомен", map[string]string{"Sec-Fetch-Site": "same-site", "Origin": "https://design.bot.example.com"}, 403},
+		{"своя страница", map[string]string{"Sec-Fetch-Site": "same-origin", "Origin": "https://bot.example.com"}, 200},
+		{"адресная строка", map[string]string{"Sec-Fetch-Site": "none"}, 200},
+		{"без заголовков", nil, 200},
+	}
+	for _, path := range []string{"/api/app/x", "/api/admin/x"} {
+		for _, method := range []string{"GET", "POST"} {
+			for _, c := range cases {
+				t.Run(method+" "+path+" "+c.name, func(t *testing.T) {
+					s := newTestServer(t)
+					ran := false
+					s.Handle(method+" "+path, func(w http.ResponseWriter, r *http.Request) (any, error) {
+						ran = true
+						var in struct{}
+						return nil, Decode(w, r, &in)
+					})
+					rec := s.fromPage(method, path, c.header)
+					if rec.Code != c.want {
+						t.Fatalf("статус %d, ждали %d: %s", rec.Code, c.want, rec.Body)
+					}
+					if c.want == 403 && (ran || !strings.Contains(rec.Body.String(), "E1002")) {
+						t.Fatalf("обработчик %v, тело %s", ran, rec.Body)
+					}
+					if c.want != 403 {
+						return
+					}
+					// Отказы не тратят предел частоты: свой запрос после них проходит.
+					for range 30 {
+						s.fromPage(method, path, c.header)
+					}
+					if rec := s.fromPage(method, path, nil); rec.Code != 200 {
+						t.Fatalf("после отказов свой запрос: %d %s", rec.Code, rec.Body)
+					}
+				})
+			}
+		}
+	}
+}
+
+// fromPage шлёт запрос, как его шлёт страница кабинета: изменяющий с X-Worker и JSON-телом.
+func (s *Server) fromPage(method, path string, header map[string]string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader("{}"))
+	req.RemoteAddr = "198.51.100.7:1000"
+	if method != "GET" {
+		req.Header.Set("X-Worker", "1")
+		req.Header.Set("Content-Type", "application/json")
+	}
+	for k, v := range header {
+		req.Header.Set(k, v)
+	}
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	return rec
+}

@@ -22,7 +22,7 @@ var adminOnly = map[string]bool{
 	"err.need_https": true, "err.app_mode_on": true, "err.grace_no_squad": true,
 	"err.design_no_source": true, "err.design_own_domain": true, "err.design_sha_elsewhere": true, "err.design_too_big": true,
 	"err.design_bad_zip": true, "err.design_bad_file": true, "err.design_no_index": true, "err.design_root_links": true,
-	"err.campaign_code": true, "err.bad_login": true, "err.confirm_gone": true, "err.not_confirmed": true,
+	"err.bridge_preview": true, "err.campaign_code": true, "err.bad_login": true, "err.confirm_gone": true, "err.not_confirmed": true,
 	"err.weak_password": true, "err.no_password": true, "err.bad_token": true, "err.owner_only": true,
 	"err.confirm_pending": true, "err.bad_backup": true, "err.backup_too_big": true, "err.import_busy": true,
 }
