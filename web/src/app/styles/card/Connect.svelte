@@ -31,7 +31,8 @@
   const clip = new Copier(win, tg, 'light')
   const ICON: Record<Platform, CardIcon> = { ios: 'phone', android: 'android', desktop: 'monitor' }
 
-  let platform = $state<Platform>(detectPlatform(win.navigator?.userAgent ?? ''))
+  // Сначала открыт iPhone: с компьютера чаще подключают телефон. Android узнаём по браузеру.
+  let platform = $state<Platform>(detectPlatform(win.navigator?.userAgent ?? '') === 'android' ? 'android' : 'ios')
   let chosen = $state('')
   let sheet = $state<'' | 'apps' | 'qr'>('')
   const m = $derived($me.status === 'ready' ? $me.data : null)
@@ -43,18 +44,6 @@
       void loader.reload()
     }
   })
-
-  // Выбранная платформа всегда видна: ряд чипов шире экрана, и компьютер иначе остался бы за краем.
-  function seen(row: HTMLElement) {
-    $effect(() => {
-      void platform
-      const on = row.querySelector<HTMLElement>('.on')
-      if (!on) return
-      const pad = 16
-      const right = on.offsetLeft + on.offsetWidth + pad - row.clientWidth
-      row.scrollLeft = Math.min(Math.max(row.scrollLeft, right), on.offsetLeft - pad)
-    })
-  }
 
   function add(url: string) {
     haptic(tg, 'light')
@@ -72,10 +61,10 @@
         {#if !data.sub_url}
           <p class="note rise d2" role="status">{$t('app.connect_pending')}</p>
         {:else}
-          <div class="chips rise d2" role="radiogroup" aria-label={$t('app.connect_step_1')} {@attach seen}>
+          <div class="chips rise d2" role="radiogroup" aria-label={$t('app.connect_step_1')}>
             {#each PLATFORMS as p (p)}
               <button class="chip" class:on={platform === p} type="button" role="radio" aria-checked={platform === p} onclick={() => (platform = p)}>
-                <Icon name={ICON[p]} size={20} />{$t('app.platform_' + p)}
+                <Icon name={ICON[p]} size={18} />{$t('app.platform_' + p)}
               </button>
             {/each}
           </div>
@@ -156,25 +145,23 @@
     color: var(--hint);
     font: 400 15px/20px var(--font);
   }
+  /* Чипы поровну делят ширину ряда и не уезжают за край; длинная подпись переносит ряд на вторую строку. */
   .chips {
-    position: relative;
     display: flex;
-    gap: 8px;
-    margin: 24px calc(-1 * var(--m)) 0;
-    padding: 0 var(--m);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .chips::-webkit-scrollbar {
-    display: none;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 24px;
   }
   .chip {
-    flex: none;
+    flex: 1 0 0;
+    min-width: max-content;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
     height: 44px;
-    padding: 0 16px 0 12px;
+    padding: 0 10px 0 8px;
+    white-space: nowrap;
     border: 0;
     border-radius: 22px;
     background: var(--surface);
