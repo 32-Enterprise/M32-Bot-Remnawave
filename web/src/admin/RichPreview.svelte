@@ -147,24 +147,25 @@
     margin-top: 4px;
   }
   /* Кнопка клавиатуры своим классом, не .btn: общий .btn админки давал ей рамку и тень, а в тёмной теме тёмный
-     текст accent-text на синем Telegram. Превью рисует Telegram, палитра бренда его не красит. */
+     текст accent-text на синем Telegram. Превью рисует Telegram, палитра бренда его не красит. Цвета кнопок
+     чуть темнее, чем у Telegram: белый текст 13px читается с контрастом от 4,5. */
   .key {
     flex: 1;
     text-align: center;
     padding: 7px 4px;
     border-radius: 8px;
-    background: rgba(0, 0, 0, 0.25);
+    background: rgba(0, 0, 0, 0.34);
     color: #fff;
     font-size: 13px;
   }
   .key.primary {
-    background: #2f7bd9;
+    background: #2a72cc;
   }
   .key.success {
-    background: #2e9d4f;
+    background: #248541;
   }
   .key.danger {
-    background: #d64541;
+    background: #c83b37;
   }
   .premium {
     margin-right: 3px;
