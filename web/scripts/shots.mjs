@@ -46,10 +46,17 @@ function adminScreens() {
   ]
 }
 
-// Экраны кабинета из маршрутов (Routes.svelte), без маршрутов с параметрами.
+// Экраны кабинета из маршрутов без параметров: главная и /link в Routes.svelte, выбор тарифа и экраны видов
+// в реестре видов (BUY_ROUTES и SCREEN_ROUTES в app/styles/index.ts).
 function appScreens() {
-  const src = readFileSync(join(web, 'src/app/Routes.svelte'), 'utf8')
-  return [...src.matchAll(/\['(\/[^']*)',/g)].map((m) => m[1]).filter((p) => !p.includes(':'))
+  const routes = readFileSync(join(web, 'src/app/Routes.svelte'), 'utf8')
+  const styles = readFileSync(join(web, 'src/app/styles/index.ts'), 'utf8')
+  const list = (name) => styles.match(new RegExp(`${name} = \\[([^\\]]*)\\]`))?.[1] ?? ''
+  const paths = [
+    ...[...routes.matchAll(/\['(\/[^']*)',/g)].map((m) => m[1]),
+    ...[...`${list('BUY_ROUTES')} ${list('SCREEN_ROUTES')}`.matchAll(/'(\/[^']*)'/g)].map((m) => m[1]),
+  ]
+  return paths.filter((p) => !p.includes(':'))
 }
 
 const screenName = (path) => path.replace(/^\/+/, '').replace(/\//g, '-') || 'home'
