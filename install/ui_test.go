@@ -316,3 +316,18 @@ func TestHintsWithoutSudo(t *testing.T) {
 		}
 	}
 }
+
+// Ctrl-C посреди вопроса: ловушка срабатывает внутри IFS= read, IFS там пустой. Карточка «Прервано» всё равно
+// переносится по словам (раньше выходила одной длинной строкой).
+func TestWrapWithEmptyIFS(t *testing.T) {
+	long := strings.Repeat("слово ", 20)
+	out, err := bash(t, []string{"COLUMNS=40"}, inTerminal+`IFS=; ok "`+long+`"; card К; cnote "`+long+`"; cend`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(out, "\n") {
+		if n := len([]rune(stripANSI(line))); n > 40 {
+			t.Errorf("при пустом IFS строка шире 40: %d %q", n, stripANSI(line))
+		}
+	}
+}

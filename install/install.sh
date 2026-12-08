@@ -130,7 +130,8 @@ out_line() {
     printf '  %s%s%s%s\n' "$mark" "$color" "$3" "$Z"
     return 0
   fi
-  read -ra words <<<"$3"
+  # IFS явно: ловушка Ctrl-C срабатывает внутри IFS= read, и с пустым IFS строка не делилась бы на слова.
+  IFS=$' \t\n' read -ra words <<<"$3"
   for word in "${words[@]}"; do
     if [ -n "$line" ] && [ $(($(vlen "$line") + 1 + $(vlen "$word"))) -gt "$max" ]; then
       printf '  %s%s%s%s\n' "$mark" "$color" "$line" "$Z"
@@ -181,7 +182,7 @@ card_wrap() {
     cline "$color$2$Z"
     return 0
   fi
-  read -ra words <<<"$2"
+  IFS=$' \t\n' read -ra words <<<"$2"
   for word in "${words[@]}"; do
     if [ -n "$line" ] && [ $(($(vlen "$line") + 1 + $(vlen "$word"))) -gt "$max" ]; then
       cline "$color$line$Z"
