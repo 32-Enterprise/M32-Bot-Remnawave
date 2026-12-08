@@ -26,6 +26,7 @@
 | `Tabs.svelte` | вкладки, выбранная линией бренда | `items: {id, title, count?}[]`, `bind:value`, `label`, `panel?`, `onchange?(id)`; стрелки влево и вправо |
 | `Sheet.svelte` | панель справа поверх экрана | `label`, `wide?`, `onclose`, содержимое детьми; Esc и затемнение закрывают, на телефоне во весь экран |
 | `Dialog.svelte` | окно подтверждения | `title`, `description?`, `onclose`, тело детьми, сниппет `actions` |
+| `DataTable.svelte` | таблица списка | `cols: Col[]` (`id`, `label`, `num?`, `nowrap?`, `wrap?`, `main?` название строки, `sort?(a, b)`, `text?(row)`, `cell?` сниппет), `rows` (`null`: скелет), `key(row)`, `label`; поиск `bind:q` с `search` (подсказка) и `match?(row, q)` у себя или `onsearch?(q)` на сервере; сниппеты `filters`, `actions`; страницы по `pageSize` или `more` («Ещё» с сервера, `null`: больше нет) с подписью `shown`; `empty`, `emptyAction`; `href?(row)` строка целиком ведёт в карточку, `selected` ключ открытой. До 900 точек строки карточками |
 | `Empty.svelte` | пустое состояние одной строкой | `text`, сниппет `action?` |
 | `Skeleton.svelte` | полосы на время загрузки | `rows?`, `height?` |
 
