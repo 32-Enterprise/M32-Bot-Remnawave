@@ -775,6 +775,10 @@ export interface ConsentView {
   proposal: ProposalView | null;
 }
 
+export interface DesignLogRequest {
+  reason: string;
+}
+
 export interface DesignView {
   source: string;
   url: string;

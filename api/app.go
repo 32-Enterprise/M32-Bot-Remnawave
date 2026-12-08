@@ -69,6 +69,7 @@ func RegisterApp(s *Server, d AppDeps) *App {
 	a.connectRoutes()
 	a.planRoutes()
 	a.giftRoutes()
+	a.designRoutes()
 	return a
 }
 

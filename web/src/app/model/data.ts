@@ -16,8 +16,8 @@ export const devicesLoader = (d: Deps, on = true, opts: Opts = {}): Loader<Devic
 
 export const connectLoader = (d: Deps, on = true, opts: Opts = {}): Loader<ConnectResponse> => quiet(on, () => d.ep.connect(), { sub_url: '', apps: [] }, opts)
 
-export const historyLoader = (d: Deps, on = true): Loader<HistoryResponse> => quiet(on, () => d.ep.history(), { items: [] }, {})
+export const historyLoader = (d: Deps, on = true, opts: Opts = {}): Loader<HistoryResponse> => quiet(on, () => d.ep.history(), { items: [] }, opts)
 
-export const refLoader = (d: Deps, on = true): Loader<RefResponse> => quiet(on, () => d.ep.ref(), { link: '', invited: 0, bought: 0, earned: 0 }, {})
+export const refLoader = (d: Deps, on = true, opts: Opts = {}): Loader<RefResponse> => quiet(on, () => d.ep.ref(), { link: '', invited: 0, bought: 0, earned: 0 }, opts)
 
-export const giftsLoader = (d: Deps, on = true): Loader<GiftsResponse> => quiet(on, () => d.ep.gifts(), { gifts: [] }, {})
+export const giftsLoader = (d: Deps, on = true, opts: Opts = {}): Loader<GiftsResponse> => quiet(on, () => d.ep.gifts(), { gifts: [] }, opts)

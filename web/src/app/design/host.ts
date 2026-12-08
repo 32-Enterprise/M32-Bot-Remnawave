@@ -1,0 +1,166 @@
+// Хост моста wd на странице кабинета: принимает hello только от своего фрейма, отдаёт ему отдельный MessagePort
+// и дальше слушает только порт. Каждое сообщение проверяется по форме (protocol.ts) и пределам (limits.ts),
+// метод зовёт модель кабинета через methods. Нет hello за 15 секунд или фрейм не загрузился: откат на «Карту».
+import { bucket, HANDSHAKES, MAX_PENDING, RATE, windowed } from './limits'
+import { MONEY, parseHello, parseMessage, VERSION, type BridgeError, type EventData, type EventName, type Init, type MethodName } from './protocol'
+
+/** Метод моста: параметры уже проверены по схеме. */
+export type Method = (p: never) => Promise<unknown>
+export type Methods = Partial<Record<MethodName, Method>>
+
+/** Что пишется в журнал моста (превью в админке): рукопожатие, готовность, отказы. */
+export type LogKind = 'hello' | 'ready' | 'error' | 'request'
+
+export interface HostOptions {
+  /** Фрейм дизайна: hello принимается только от его окна. */
+  frame: { readonly contentWindow: unknown }
+  /** Источник фрейма: 'null' у архива в песочнице, https://<хост> у своего хостинга. */
+  origin: string
+  win: Pick<Window, 'addEventListener' | 'removeEventListener'>
+  methods: Methods
+  /** Методы, доступные сейчас. */
+  caps(): MethodName[]
+  /** Данные init без версии и возможностей. Ждёт, пока кабинет откроется. */
+  init(): Promise<Omit<Init, 'v' | 'caps'>>
+  /** Отказ моста кодом E7xxx с текстом на языке абонента. */
+  fail(code: string): BridgeError
+  /** Отказ метода в ответ дизайну: код ядра как есть. */
+  error(e: unknown): BridgeError
+  onFallback(reason: 'timeout' | 'load'): void
+  /** init ушёл: дальше события доходят до дизайна. */
+  onInit?(): void
+  onLog?(kind: LogKind, detail: string): void
+  now?: () => number
+  timer?: { set(fn: () => void, ms: number): unknown; clear(h: unknown): void }
+  /** Сколько ждать hello, мс. */
+  timeoutMs?: number
+}
+
+export interface Host {
+  /** Событие дизайну. До рукопожатия и init никуда не уходит. */
+  emit<E extends EventName>(ev: E, d: EventData[E]): void
+  /** Фрейм не загрузился. */
+  failed(): void
+  stop(): void
+}
+
+export const HELLO_TIMEOUT = 15_000
+
+type Port = { postMessage(m: unknown): void; close(): void; onmessage: ((e: MessageEvent) => void) | null }
+type FrameWindow = { postMessage(m: unknown, target: string, transfer: Transferable[]): void }
+
+export function createHost(o: HostOptions): Host {
+  const now = o.now ?? (() => Date.now())
+  const timer = o.timer ?? { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) }
+  const log = (kind: LogKind, detail: string) => o.onLog?.(kind, detail)
+  const shakes = windowed(HANDSHAKES.max, HANDSHAKES.windowMs, now)
+  let port: Port | null = null
+  let live = false // init ушёл по текущему порту
+  let greeted = false
+  let done = false
+  let rate = bucket(RATE.perSecond, RATE.burst, now)
+  let pending = new Set<number>()
+  let money = false
+
+  const deadline = timer.set(() => fallback('timeout'), o.timeoutMs ?? HELLO_TIMEOUT)
+
+  function fallback(reason: 'timeout' | 'load') {
+    if (greeted || done) return
+    stop()
+    o.onFallback(reason)
+  }
+
+  function stop() {
+    done = true
+    timer.clear(deadline)
+    o.win.removeEventListener('message', onWindow)
+    port?.close()
+    port = null
+  }
+
+  function onWindow(e: MessageEvent) {
+    if (done || e.source !== o.frame.contentWindow || e.source === null || e.origin !== o.origin) return
+    const hello = parseHello(e.data)
+    if (!hello) return
+    if (!hello.v.includes(VERSION)) return log('error', 'E7006')
+    if (!shakes.take()) return log('error', 'E7008')
+    accept(e.source as unknown as FrameWindow, hello.sdk ?? '')
+  }
+
+  function accept(frame: FrameWindow, sdk: string) {
+    greeted = true
+    timer.clear(deadline)
+    port?.close()
+    const ch = new MessageChannel()
+    const mine = ch.port1 as unknown as Port
+    port = mine
+    live = false
+    rate = bucket(RATE.perSecond, RATE.burst, now)
+    pending = new Set()
+    money = false
+    mine.onmessage = (ev) => onPort(mine, ev.data)
+    frame.postMessage({ wd: 'welcome', v: VERSION }, o.origin === 'null' ? '*' : o.origin, [ch.port2])
+    log('hello', sdk)
+    void o.init().then((d) => {
+      if (port !== mine) return
+      mine.postMessage({ ev: 'init', d: { v: VERSION, caps: o.caps(), ...d } })
+      live = true
+      o.onInit?.()
+    })
+  }
+
+  function reply(p: Port, id: number, r: { ok: true; r: unknown } | { ok: false; e: BridgeError }) {
+    if (port === p) p.postMessage({ id, ...r })
+  }
+
+  function refuse(p: Port, id: number, code: string) {
+    log('error', code)
+    reply(p, id, { ok: false, e: o.fail(code) })
+  }
+
+  function onPort(p: Port, raw: unknown) {
+    if (port !== p) return
+    const parsed = parseMessage(raw)
+    if (!parsed.ok) {
+      if (parsed.id === null) return log('error', parsed.code)
+      return refuse(p, parsed.id, parsed.code)
+    }
+    const { id, m } = parsed.req
+    if (!rate.take() || pending.size >= MAX_PENDING) return refuse(p, id, 'E7008')
+    if (pending.has(id)) return refuse(p, id, 'E7002')
+    const call = o.methods[m]
+    if (!call || !o.caps().includes(m)) return refuse(p, id, 'E7001')
+    const isMoney = (MONEY as readonly string[]).includes(m)
+    if (isMoney && money) return refuse(p, id, 'E7003')
+    log('request', m)
+    pending.add(id)
+    if (isMoney) money = true
+    const finish = () => {
+      if (port !== p) return
+      pending.delete(id)
+      if (isMoney) money = false
+    }
+    call((parsed.req.p ?? {}) as never).then(
+      (r) => {
+        finish()
+        reply(p, id, { ok: true, r: r ?? null })
+      },
+      (e: unknown) => {
+        finish()
+        const err = o.error(e)
+        log('error', err.code)
+        reply(p, id, { ok: false, e: err })
+      },
+    )
+  }
+
+  o.win.addEventListener('message', onWindow)
+
+  return {
+    emit(ev, d) {
+      if (port && live) port.postMessage({ ev, d })
+    },
+    failed: () => fallback('load'),
+    stop,
+  }
+}

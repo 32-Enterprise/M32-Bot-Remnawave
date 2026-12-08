@@ -1,0 +1,132 @@
+import { describe, expect, it, vi } from 'vitest'
+import { ApiError, NetworkError } from '../../lib/api'
+import { golden } from '../../lib/testing/golden'
+import type { DevicesResponse, MeResponse, QuoteResponse, TariffsResponse } from '../../lib/types.gen'
+import type { Endpoints } from '../endpoints'
+import { BridgeFail } from '../model/bridge'
+import { testDeps } from '../model/testDeps'
+import type { Method } from './host'
+import { bridgeMethods, capsFor, httpsUrl, READ_TTL, type BridgeDeps } from './methods'
+import { METHODS, MONEY, type MethodName } from './protocol'
+import { designStorage, STORE_KEYS } from './storage'
+
+const me = golden<MeResponse>('me_en')
+const ALL = Object.keys(METHODS) as MethodName[]
+
+function setup(ep: Partial<Endpoints> = {}, over: Partial<BridgeDeps> = {}, win?: Window) {
+  const { d } = testDeps(ep, me, { 'app.offline': 'Нет связи', 'err.bridge_bad_params': 'Не по форме', 'err.bridge_preview': 'Превью' })
+  if (win) d.win = win
+  let clock = 0
+  const b: BridgeDeps = {
+    app: d,
+    mode: 'live',
+    now: () => clock,
+    ready: vi.fn(),
+    ui: vi.fn(),
+    ask: vi.fn(async () => true),
+    storage: designStorage(null, 'test'),
+    ...over,
+  }
+  const m = bridgeMethods(b)
+  const call = (name: MethodName, p: unknown = {}) => (m[name] as Method)(p as never)
+  return { m, call, b, tick: (ms: number) => (clock += ms) }
+}
+
+async function failOf(p: Promise<unknown>) {
+  try {
+    await p
+  } catch (e) {
+    expect(e).toBeInstanceOf(BridgeFail)
+    return (e as BridgeFail).e
+  }
+  throw new Error('ждали отказ')
+}
+
+describe('методы моста зовут модель кабинета', () => {
+  it('чтение: главная из сессии, тарифы из кэша до READ_TTL', async () => {
+    const tariffs = vi.fn(async () => golden<TariffsResponse>('tariffs'))
+    const s = setup({ tariffs })
+    expect(await s.call('me')).toEqual(me)
+    await s.call('tariffs')
+    await s.call('tariffs')
+    expect(tariffs).toHaveBeenCalledTimes(1)
+    s.tick(READ_TTL + 1)
+    expect(await s.call('tariffs')).toEqual(golden<TariffsResponse>('tariffs'))
+    expect(tariffs).toHaveBeenCalledTimes(2)
+  })
+
+  it('quote: цена от сервера', async () => {
+    const q: QuoteResponse = { price: 34_900, balance: 0, missing: 34_900, queued: false, starts_at: null }
+    const quote = vi.fn(async () => q)
+    const s = setup({ quote })
+    expect(await s.call('quote', { tariff_id: 2, days: 30 })).toEqual(q)
+    expect(quote).toHaveBeenCalledWith(2, 30)
+  })
+
+  it('ошибка ядра: тот же код и текст, что у встроенного вида', async () => {
+    const s = setup({ promo: vi.fn(async () => Promise.reject(new ApiError(404, { code: 'E5001', text: 'Промокод не найден' }))) })
+    expect(await failOf(s.call('promo', { code: 'NOPE' }))).toEqual({ code: 'E5001', text: 'Промокод не найден' })
+  })
+
+  it('нет связи: код offline и текст «Нет связи»', async () => {
+    const s = setup({ promo: vi.fn(async () => Promise.reject(new NetworkError())) })
+    expect(await failOf(s.call('promo', { code: 'X' }))).toEqual({ code: 'offline', text: 'Нет связи' })
+  })
+
+  it('deviceDelete: тот же запрос, что во встроенном виде, в ответ новый список', async () => {
+    const after: DevicesResponse = { devices: [] }
+    const deleteDevice = vi.fn(async () => ({}))
+    const devices = vi.fn(async () => after)
+    const s = setup({ deleteDevice, devices })
+    expect(await s.call('deviceDelete', { hwid: 'h-1' })).toEqual(after)
+    expect(deleteDevice).toHaveBeenCalledWith('h-1')
+  })
+
+  it('openLink только https: javascript: и http: отказ E7002, ничего не открыто', async () => {
+    const open = vi.fn()
+    const s = setup({}, {}, { open, navigator: window.navigator } as unknown as Window)
+    for (const url of ['javascript:alert(1)', 'http://example.com', 'https://user:pw@example.com', 'data:text/html,x', 'not a url']) {
+      expect((await failOf(s.call('openLink', { url }))).code, url).toBe('E7002')
+    }
+    expect(open).not.toHaveBeenCalled()
+    await s.call('openLink', { url: 'https://example.com/help' })
+    expect(open).toHaveBeenCalledWith('https://example.com/help', '_blank', 'noopener,noreferrer')
+    expect(httpsUrl('https://example.com')).toBe(true)
+  })
+
+  it('превью: действия не выполняются, E7007', async () => {
+    const promo = vi.fn()
+    const s = setup({ promo }, { mode: 'preview', money: async () => ({ action: 'buy', status: 'paid' }) })
+    for (const name of ['promo', 'buy', 'trial', 'deviceDelete'] as MethodName[]) {
+      expect((await failOf(s.call(name, {}))).code, name).toBe('E7007')
+    }
+    expect(promo).not.toHaveBeenCalled()
+  })
+
+  it('хранилище дизайна: до 50 ключей, удаление null', async () => {
+    const s = setup()
+    for (let i = 0; i < STORE_KEYS; i++) await s.call('storage.set', { key: 'k' + i, value: 'v' })
+    expect((await failOf(s.call('storage.set', { key: 'extra', value: 'v' }))).code).toBe('E7002')
+    await s.call('storage.set', { key: 'k0', value: null })
+    await s.call('storage.set', { key: '__proto__', value: 'x' })
+    expect(await s.call('storage.get', { key: '__proto__' })).toBe('x')
+    expect(await s.call('storage.get', { key: 'k0' })).toBeNull()
+  })
+})
+
+describe('capsFor: возможности по разделам, Telegram и листу денег', () => {
+  it('выключенный раздел убирает его методы', () => {
+    const caps = capsFor(ALL, { ...me, features: ['balance'] }, true, true)
+    expect(caps).toContain('topup')
+    expect(caps).toContain('history')
+    for (const m of ['devices', 'deviceDelete', 'gifts', 'giftBuy', 'promo', 'ref', 'trial', 'openSupport']) expect(caps, m).not.toContain(m)
+  })
+
+  it('без Telegram нет вибрации и закрытия, без листа нет денег', () => {
+    const caps = capsFor(ALL, me, false, false)
+    expect(caps).not.toContain('haptic')
+    expect(caps).not.toContain('close')
+    for (const m of MONEY) expect(caps).not.toContain(m)
+    expect(caps).toContain('me')
+  })
+})

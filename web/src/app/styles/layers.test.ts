@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 // Виды кабинета только рисуют: данные и действия у всех видов одни, через общую модель (app/model), а она через
 // ядро. Вид не ходит в API сам, не шлёт запросы и не считает деньги: иначе виды разойдутся по поведению.
-const files = import.meta.glob(['./**/*.svelte', './**/*.ts', '!./**/*.test.ts'], {
+// Мост своего дизайна (app/design) под тем же правилом: его методы зовут модель, а не API.
+const files = import.meta.glob(['./**/*.svelte', './**/*.ts', '!./**/*.test.ts', '../design/**/*.svelte', '../design/**/*.ts', '!../design/**/*.test.ts'], {
   query: '?raw',
   eager: true,
   import: 'default',
@@ -16,7 +17,7 @@ const banned: [RegExp, string][] = [
 ]
 
 describe('виды только рисуют', () => {
-  it('в app/styles нет обращений к API в обход модели', () => {
+  it('в app/styles и app/design нет обращений к API в обход модели', () => {
     for (const [name, src] of Object.entries(files)) {
       for (const [re, why] of banned) expect(re.test(src), `${name}: ${why}`).toBe(false)
     }
@@ -32,7 +33,9 @@ describe('виды только рисуют', () => {
     expect(hit('const { router, tg } = useApp()')).toBe(false)
   })
 
-  it('проверка видит файлы видов', () => {
+  it('проверка видит файлы видов и моста', () => {
     expect(Object.keys(files).some((n) => n.endsWith('index.ts'))).toBe(true)
+    expect(Object.keys(files)).toContain('../design/host.ts')
+    expect(Object.keys(files)).toContain('../design/methods.ts')
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyStyle, BUY_ROUTES, loadStyle, pageStyle, SCREEN_ROUTES, STYLE_NAMES, styleName } from '.'
+import { applyStyle, BUY_ROUTES, loadDesign, loadStyle, pageDesign, pageStyle, SCREEN_ROUTES, STYLE_NAMES, styleName } from '.'
 import { HOME as auraHome, SCREEN as auraScreen } from './aura'
 
 const main = import.meta.glob<string>('../main.ts', { query: '?raw', import: 'default', eager: true })['../main.ts'] ?? ''
@@ -16,6 +16,53 @@ function page(content: string | null): Document {
   }
   return doc
 }
+
+function metas(tags: Record<string, string>): Document {
+  const doc = document.implementation.createHTMLDocument('')
+  for (const [name, content] of Object.entries(tags)) {
+    const m = doc.createElement('meta')
+    m.name = name
+    m.content = content
+    doc.head.append(m)
+  }
+  return doc
+}
+
+describe('вид «Свой»', () => {
+  const sha = 'a1'.repeat(32)
+  const archive = { 'worker-style': 'custom', 'worker-design-source': 'archive', 'worker-design-url': `/design/${sha}/index.html` }
+
+  it('архив и свой хостинг из метатегов, источник фрейма для рукопожатия', () => {
+    expect(pageDesign(metas(archive))).toEqual({ source: 'archive', url: `/design/${sha}/index.html`, origin: 'null' })
+    expect(pageDesign(metas({ 'worker-style': 'custom', 'worker-design-source': 'url', 'worker-design-url': 'https://design.example.org/app/' }))).toEqual({
+      source: 'url',
+      url: 'https://design.example.org/app/',
+      origin: 'https://design.example.org',
+    })
+    // Встроенный вид при своём дизайне: «Карта», её экраны Worker рисует поверх дизайна.
+    expect(pageStyle(metas(archive))).toBe('card')
+  })
+
+  it('не «Свой» или адрес не тот: встроенный вид', () => {
+    for (const tags of [
+      { ...archive, 'worker-style': 'card' },
+      { ...archive, 'worker-design-url': '/design/xyz/index.html' },
+      { ...archive, 'worker-design-url': `https://evil.example/design/${sha}/index.html` },
+      { ...archive, 'worker-design-source': 'url', 'worker-design-url': 'http://design.example.org/' },
+      { ...archive, 'worker-design-source': 'url', 'worker-design-url': 'https://u:p@design.example.org/' },
+      { ...archive, 'worker-design-source': 'url', 'worker-design-url': 'javascript:alert(1)' },
+      { ...archive, 'worker-design-source': 'zip' },
+      { 'worker-style': 'custom' },
+    ]) {
+      expect(pageDesign(metas(tags)), JSON.stringify(tags)).toBeNull()
+    }
+  })
+
+  it('оболочка моста своим куском', async () => {
+    expect(await loadDesign()).toBeTypeOf('function')
+    expect(registry).toContain("import('../design')")
+  })
+})
 
 describe('виды кабинета', () => {
   it('имя вида: свои три, остальное в вид по умолчанию', () => {
@@ -82,7 +129,7 @@ describe('виды кабинета', () => {
     expect(apply).toBeLessThan(at('mount(App'))
     // Кабинет монтируется, когда кусок вида уже загружен: первый кадр сразу в своём виде.
     expect(at('await viewLoad')).toBeLessThan(at('mount(App'))
-    expect(at('props: { view }')).toBeGreaterThan(at('mount(App'))
+    expect(at('props: { view,')).toBeGreaterThan(at('mount(App'))
   })
 
   it('у каждого вида папка с описанием', () => {

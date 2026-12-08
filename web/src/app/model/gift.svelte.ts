@@ -18,8 +18,9 @@ export class GiftFlow {
   failure = $state('')
   /** Купленный или показанный заново подарок: ссылка и код. */
   bought = $state<GiftBuyResponse | null>(null)
-  /** Сколько вернулось на баланс за возвращённый подарок, текстом. */
+  /** Сколько вернулось на баланс за возвращённый подарок, текстом и в копейках. */
   returned = $state('')
+  refunded = $state(0)
   #d: ModelDeps
   #gifts: Loader<GiftsResponse>
   #key = actionKey()
@@ -63,6 +64,7 @@ export class GiftFlow {
     this.returned = ''
     try {
       const r = await this.#d.ep.giftCancel(id)
+      this.refunded = r.refunded
       this.returned = money(t, r.refunded, langOf(get(this.#d.me)))
       await this.#d.me.refresh()
       void this.#gifts.reload()

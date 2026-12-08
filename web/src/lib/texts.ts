@@ -43,6 +43,8 @@ export function createTexts() {
   return {
     t,
     lang,
+    /** Все тексты разом: их получает свой дизайн Mini App в init. */
+    dict: { subscribe: dict.subscribe } as Readable<Record<string, string>>,
     set(r: TextsResponse) {
       dict.set(r.texts)
       lang.set(r.lang)

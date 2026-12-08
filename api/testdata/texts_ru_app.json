@@ -525,6 +525,8 @@
     "app.wallet_terms_link": "офертой",
     "app.wallet_trial_free": "без оплаты",
     "app.wallet_yours": "{what}, ваш тариф",
+    "app.wd_cancel": "Отмена",
+    "app.wd_ok": "Хорошо",
     "err.addon_off": "Докупить трафик или устройство сейчас нельзя",
     "err.already_paid": "Платёж уже зачислен",
     "err.amount_limits": "Эта сумма не подходит для выбранного способа оплаты. Выберите другую сумму или способ",

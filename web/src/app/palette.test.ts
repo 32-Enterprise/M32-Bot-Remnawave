@@ -7,7 +7,7 @@ import { colorProblems } from '../lib/testing/cssColors'
 // выбирает сторону. Виды (app/styles) выводят из токенов свои оттенки. Исходники читаются как текст: тест
 // держит правило при правках, вид проверяется глазами.
 const files = import.meta.glob(
-  ['./*.svelte', './ui/*.svelte', '../lib/*.svelte', './styles/**/*.svelte', './styles/**/*.css', './styles/**/*.ts', '!./styles/**/*.test.ts'],
+  ['./*.svelte', './ui/*.svelte', '../lib/*.svelte', './styles/**/*.svelte', './styles/**/*.css', './styles/**/*.ts', '!./styles/**/*.test.ts', './design/*.svelte'],
   { query: '?raw', eager: true, import: 'default' },
 ) as Record<string, string>
 const kindOf = (name: string) => (name.endsWith('.css') ? 'css' : name.endsWith('.ts') ? 'ts' : 'svelte')
