@@ -101,10 +101,10 @@
   const reset = () => write(resetMenuItems(), 'Меню как по умолчанию, свои пункты убраны')
 </script>
 
-<Note>
+<p class="tab-hint">
   Перетащите кнопку в другой ряд или на место. В ряду до {lim.menu_in_row} кнопок, рядов до {lim.menu_rows}. Пункт, который абоненту сейчас
   не положен (пробный уже брал, раздел выключен), бот пропустит.
-</Note>
+</p>
 <div class="rows">
   {#each rows as row, i (i)}
     <div class="mrow" role="list" ondragover={(e) => e.preventDefault()} ondrop={(e) => drop(e, i, row.length)}>

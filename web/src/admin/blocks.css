@@ -277,6 +277,14 @@ svg.arrow {
   color: var(--danger-fg);
 }
 
+/* Пояснение вкладки или раздела одной строкой над содержимым, без плашки. */
+.tab-hint {
+  max-width: 76ch;
+  margin: 0 0 12px;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
 /* Превью рядом с настройкой. */
 .split {
   display: grid;

@@ -224,13 +224,13 @@ table.tbl td .row {
   border-bottom: 0;
 }
 
-/* Кнопки в строке таблицы малые (28), строка не растёт от кнопки. */
-.tbox table.tbl td button {
+/* Кнопки строки малые (28), строка не растёт от кнопки. */
+.tbox table.tbl td.act button {
   min-height: 28px;
   font-size: 13px;
 }
 
-.tbox table.tbl td button:not(.icon) {
+.tbox table.tbl td.act button:not(.icon) {
   padding: 0 10px;
 }
 

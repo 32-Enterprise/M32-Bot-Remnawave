@@ -43,7 +43,7 @@
   }
 </script>
 
-<Note>Выключенный раздел пропадает из бота, Mini App и кабинета. Его кнопки под старыми сообщениями ведут в меню.</Note>
+<p class="tab-hint">Выключенный раздел пропадает из бота, Mini App и кабинета. Его кнопки под старыми сообщениями ведут в меню.</p>
 <section class="box list">
   {#each design.features as f (f.name)}
     <Toggle label={featureTitle(f.name)} checked={on(f.name, f.on)} onchange={(v) => toggle(f.name, f.on, v)} />
