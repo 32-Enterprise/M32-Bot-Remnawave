@@ -1,20 +1,25 @@
 <script lang="ts">
+  import { tick } from 'svelte'
   import type { AdminGatewayList, AdminSettingResult } from '../lib/types.gen'
   import { api, errText } from './api'
   import { gatewayView } from './configView'
   import SettingField from './SettingField.svelte'
   import { trackPending } from './ui/confirms.svelte'
+  import Icon from './ui/Icon.svelte'
   import Note from './ui/Note.svelte'
   import Pill from './ui/Pill.svelte'
   import { appliesNote } from './ui/saved'
-  import ScreenHead from './ui/ScreenHead.svelte'
-  import Table from './ui/Table.svelte'
   import Toggle from './ui/Toggle.svelte'
+
+  // Деньги / Кассы: касса строкой с состоянием, ключами, последней оплатой и выключателем, настройки кассы
+  // раскрываются под строкой. Адрес #/money/gateways/<касса> (сигнал «касса без ключей») сразу раскрывает её.
+  let { arg = '' }: { arg?: string } = $props()
 
   type Row = ReturnType<typeof gatewayView>
 
   let rows = $state<Row[]>([])
   let raw = $state<AdminGatewayList['items']>([])
+  let open = $state<string[]>([])
   let error = $state('')
   let note = $state('')
 
@@ -42,63 +47,163 @@
     }
   }
 
+  const flip = (name: string) => (open = open.includes(name) ? open.filter((x) => x !== name) : [...open, name])
+
   $effect(() => {
     void load()
   })
+
+  // Касса из адреса раскрыта и видна, когда список пришёл.
+  $effect(() => {
+    if (!arg || !rows.some((g) => g.name === arg)) return
+    if (!open.includes(arg)) open = [...open, arg]
+    void tick().then(() => document.getElementById('gw-' + arg)?.scrollIntoView?.({ block: 'start' }))
+  })
 </script>
 
-<ScreenHead title="Кассы" note="Способы оплаты: включение, ключи, порядок и пределы сумм. Ключи хранятся зашифрованными." />
+<h1 class="phone-only">Кассы</h1>
+<p class="lead muted">Способы оплаты: включение, ключи, порядок и пределы сумм. Ключи хранятся зашифрованными.</p>
 
 {#if error}<Note tone="danger">{error}</Note>{/if}
 {#if note}<p class="ok" role="status">{note}</p>{/if}
 
-{#snippet state(g: Row)}<Pill tone={!g.enabled ? 'muted' : g.canEnable ? 'ok' : 'warn'}>{g.state}</Pill>{/snippet}
-{#snippet keys(g: Row)}<Pill tone={g.canEnable ? 'ok' : 'danger'}>{g.keys}</Pill>{/snippet}
-{#snippet onoff(g: Row)}
-  {#if g.enabled || g.canEnable}
-    <Toggle checked={g.enabled} label={g.enabled ? 'Включена' : 'Выключена'} onchange={(on) => toggle(g.name, on)} />
+<div class="list">
+  {#each rows as g (g.name)}
+    <section class="gw" id={'gw-' + g.name} class:open={open.includes(g.name)}>
+      <div class="head">
+        <span class="ic"><Icon name="rub" /></span>
+        <div class="grow">
+          <b>{g.title}</b>
+          <small>{g.lastPaid === 'оплат не было' ? 'оплат не было' : `последняя оплата ${g.lastPaid}`}{g.pending ? `, ждут ответа ${g.pending}` : ''}</small>
+        </div>
+        <span class="state">
+          <!-- Ключи метят проблемой только у включённой кассы: выключенная без ключей просто не настроена. -->
+          <Pill tone={!g.enabled ? 'muted' : g.canEnable ? 'ok' : 'warn'}>{g.state}</Pill>
+          {#if !g.canEnable && !g.enabled}<Pill tone="muted">{g.keys}</Pill>{/if}
+        </span>
+        {#if g.enabled || g.canEnable}
+          <span class="sw"><Toggle checked={g.enabled} label={g.enabled ? 'Включена' : 'Выключена'} onchange={(on) => toggle(g.name, on)} /></span>
+        {:else}
+          <span class="muted sw">Сначала заполните ключи</span>
+        {/if}
+        <button type="button" class="quiet more" aria-expanded={open.includes(g.name)} onclick={() => flip(g.name)}
+          >Настроить<Icon name={open.includes(g.name) ? 'chevu' : 'chevd'} size={14} /></button
+        >
+      </div>
+      {#if open.includes(g.name)}
+        <div class="body">
+          {#each g.settings as s (s.key)}<SettingField {s} onsaved={load} />{/each}
+        </div>
+      {/if}
+    </section>
   {:else}
-    <span class="muted">Сначала заполните ключи</span>
-  {/if}
-{/snippet}
-
-<Table
-  {rows}
-  key={(g) => g.name}
-  empty="Касс нет"
-  cols={[
-    { label: 'Касса', text: (g) => g.title },
-    { label: 'Состояние', nowrap: true, cell: state },
-    { label: 'Ключи', nowrap: true, cell: keys },
-    { label: 'Последний оплаченный', nowrap: true, text: (g) => g.lastPaid },
-    { label: 'Ждут оплаты', num: true, text: (g) => String(g.pending) },
-    { label: 'Включение', cell: onoff },
-  ]}
-/>
-
-<h2>Настройки касс</h2>
-{#each rows as g (g.name)}
-  <details class="gw">
-    <summary>{g.title}</summary>
-    <div class="gw-body">
-      {#each g.settings as s (s.key)}<SettingField {s} onsaved={load} />{/each}
-    </div>
-  </details>
-{/each}
+    <p class="muted">Касс нет.</p>
+  {/each}
+</div>
 
 <style>
-  .gw {
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--surface);
-    margin-bottom: 8px;
+  .phone-only {
+    display: none;
   }
-  .gw summary {
-    padding: 14px 20px;
-    cursor: pointer;
-    font-weight: 600;
+  .lead {
+    max-width: 640px;
+    margin: 0 0 20px;
   }
-  .gw-body {
-    padding: 0 20px 4px;
+  .list {
+    max-width: 960px;
+    border: 1px solid var(--rule-2);
+    border-radius: var(--r-m);
+    overflow: hidden;
+  }
+  .gw + .gw {
+    border-top: 1px solid var(--rule-2);
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 64px;
+    padding: 10px 16px;
+  }
+  .gw.open .head {
+    background: var(--fill-1);
+  }
+  .ic {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: var(--r-s);
+    background: var(--fill-2);
+    color: var(--ink-2);
+  }
+  .grow {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+  .grow b {
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .grow small {
+    color: var(--ink-3);
+    font-size: 12px;
+  }
+  .state {
+    display: flex;
+    gap: 6px;
+  }
+  .state :global(.pill) {
+    margin-left: 0;
+  }
+  .sw {
+    display: flex;
+    justify-content: flex-end;
+    width: 190px;
+  }
+  .sw :global(.toggle) {
+    padding: 0;
+  }
+  .sw :global(.toggle-text) {
+    color: var(--ink-2);
+    font-size: 13px;
+  }
+  .more {
+    color: var(--ink-2);
+  }
+  .body {
+    padding: 4px 16px 8px 60px;
+    border-top: 1px solid var(--rule-2);
+  }
+  @media (max-width: 760px) {
+    .phone-only {
+      display: block;
+      margin: 0 0 8px;
+      font-size: 24px;
+    }
+    .head {
+      flex-wrap: wrap;
+      gap: 10px 14px;
+    }
+    .state {
+      order: 4;
+      width: 100%;
+      padding-left: 44px;
+    }
+    .sw {
+      order: 5;
+      justify-content: flex-start;
+      width: auto;
+      padding-left: 44px;
+    }
+    .more {
+      order: 6;
+      margin-left: auto;
+    }
+    .body {
+      padding-left: 16px;
+    }
   }
 </style>

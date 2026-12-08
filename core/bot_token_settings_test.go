@@ -11,7 +11,7 @@ import (
 )
 
 // Токен бота не меняется общим путём настроек: ни записью, ни сбросом, ни заявкой на секрет. Ответ E4051
-// «токен бота меняется в разделе «Бот»», заявки нет, токен прежний. Меняет его только RequestBotToken с проверкой.
+// «токен бота меняется в «Настройках»», заявки нет, токен прежний. Меняет его только RequestBotToken с проверкой.
 func TestBotTokenNotViaSettings(t *testing.T) {
 	e := newSecEnv(t)
 	ctx := context.Background()
@@ -29,8 +29,8 @@ func TestBotTokenNotViaSettings(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			before := e.st.Fingerprint()
 			err := c.call()
-			if !errors.Is(err, core.ErrTokenOnBotScreen) || !strings.Contains(err.Error(), "«Бот»") {
-				t.Fatalf("ждали E4051 с подсказкой про «Бот», получили %v", err)
+			if !errors.Is(err, core.ErrTokenOnBotScreen) || !strings.Contains(err.Error(), "опасных действиях") {
+				t.Fatalf("ждали E4051 с подсказкой про опасные действия «Настроек», получили %v", err)
 			}
 			if e.st.Fingerprint() != before || e.cfg.Secret("bot.token") != "" {
 				t.Fatal("отказ что-то изменил")

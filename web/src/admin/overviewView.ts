@@ -1,125 +1,144 @@
-import type { AdminPayPeriod, AdminPayStats, AdminStats } from '../lib/types.gen'
-import { rub } from './format'
-import type { Delta, Stat } from './ui/Stats.svelte'
+import { plural } from '../lib/texts'
+import type { AdminOverview } from '../lib/types.gen'
 
-// Дни периода сервер разбирает в своём часовом поясе (summary.tz). Поэтому «сегодня» берётся из ответа сервера
-// (запрос без дат отдаёт from и to сегодняшним днём сервера), а не из часов браузера. Дни считаются как даты
-// календаря в UTC: сдвиг на n дней не зависит от пояса браузера и перехода на летнее время.
+// Сводка для экрана из /api/admin/overview: цифры, проценты и изменения считает ядро, здесь только подписи
+// и формат. Деньги приходят копейками.
 
-/** День, сдвинутый на n дней: shiftDay('2026-03-01', -1) = '2026-02-28'. Неверная дата: как есть. */
-export function shiftDay(day: string, n: number): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day)
-  if (!m) return day
-  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + n))
-  return d.toISOString().slice(0, 10)
+export type Period = 'today' | '7d' | '30d' | 'year'
+
+export const PERIODS: { id: Period; title: string; label: string; prev: string }[] = [
+  { id: 'today', title: 'Сегодня', label: 'за сегодня', prev: 'вчера' },
+  { id: '7d', title: '7 дней', label: 'за 7 дней', prev: 'прошлые 7 дней' },
+  { id: '30d', title: '30 дней', label: 'за 30 дней', prev: 'прошлые 30 дней' },
+  { id: 'year', title: 'Год', label: 'за год', prev: 'прошлый год' },
+]
+
+const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
+const MONTHS_LONG = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
+const WEEKDAYS = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб']
+
+/** Число с разрядами по-русски: 184300 -> «184 300». */
+export function num(n: number): string {
+  return n.toLocaleString('ru-RU')
 }
 
-/** Быстрый период из days дней по сегодняшний день сервера включительно. */
-export function period(today: string, days: number): { from: string; to: string } {
-  return { from: shiftDay(today, -(days - 1)), to: today }
+/** Рубли из копеек без знака валюты: целые без копеек, «184 300» и «250,50». */
+export function rubles(kop: number): string {
+  const sign = kop < 0 ? '−' : ''
+  const abs = Math.abs(kop)
+  const r = num(Math.floor(abs / 100))
+  return abs % 100 === 0 ? sign + r : `${sign}${r},${String(abs % 100).padStart(2, '0')}`
 }
 
-/** Подпись дня на графике и в таблице: «31.01». */
-export function dayLabel(day: string): string {
-  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(day)
-  return m ? `${m[2]}.${m[1]}` : day
+function parts(day: string): [number, number, number] {
+  const [y = 0, m = 1, d = 1] = day.split('-').map(Number)
+  return [y, m, d]
 }
 
-const pct = (n: number | null) => (n === null ? '-' : `${n} %`)
-
-// пункты со знаком: +10, -5, 0. Нет разницы: пусто.
-const points = (n: number | null) => (n === null ? '' : `${n > 0 ? '+' : ''}${n} п.п. к прошлому периоду`)
-
-const count = (p: AdminPayPeriod, prev: AdminPayPeriod, pick: (x: AdminPayPeriod) => number) =>
-  pick(prev) === 0 && pick(p) === 0 ? '' : `было ${pick(prev)}`
-
-// Сорвавшиеся покупки: с недостачи прошли сутки без оплаты. Свежие недостачи ещё могут оплатить, их показываем отдельно.
-function failedNote(p: AdminPayStats): string {
-  const was = count(p.now, p.prev, (x) => x.failed)
-  const pending = p.now.pending > 0 ? `ещё могут оплатить ${p.now.pending}` : ''
-  return [was, pending].filter(Boolean).join(', ')
+/** День периода: shift('2026-02-27', 2) = '2026-03-01'. Календарь в UTC, пояс браузера не сдвигает дни. */
+export function shift(day: string, n: number): string {
+  const [y, m, d] = parts(day)
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
 }
 
-// payView это показатели оплат с пометкой «к прошлому периоду той же длины».
-export function payView(p: AdminPayStats) {
+/** «8 ноя» для подписей графика, с годом «8 ноя 2026». */
+export function shortDay(day: string, year = false): string {
+  const [y, m, d] = parts(day)
+  return `${d} ${MONTHS[m - 1]}${year ? ` ${y}` : ''}`
+}
+
+/** «9 октября» для текста, с годом «9 октября 2026». */
+export function longDay(day: string, year = false): string {
+  const [y, m, d] = parts(day)
+  return `${d} ${MONTHS_LONG[m - 1]}${year ? ` ${y}` : ''}`
+}
+
+/** «Сб, 28 ноября» для подсказки над графиком. */
+export function weekDay(day: string): string {
+  const [y, m, d] = parts(day)
+  return `${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}, ${longDay(day)}`
+}
+
+export interface Delta {
+  dir: 'up' | 'down' | 'flat'
+  text: string
+}
+
+/** Изменение в целых процентах из ядра: «+12%», «−4%». null: делить было не на что, изменения нет. */
+export function pct(p: number | null): Delta | null {
+  if (p === null) return null
+  const dir = p > 0 ? 'up' : p < 0 ? 'down' : 'flat'
+  return { dir, text: `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p)}%` }
+}
+
+/** Изменение доли в процентных пунктах: «+2 п.п.». */
+export function points(p: number | null): Delta | null {
+  const d = pct(p)
+  return d && { ...d, text: d.text.replace('%', ' п.п.') }
+}
+
+export interface Kpi {
+  label: string
+  value: string
+  unit: string
+  delta: Delta | null
+  was: string
+}
+
+function kpis(o: AdminOverview): Kpi[] {
+  const { now, prev } = o
   return [
-    { title: 'Оплачено платежей', value: `${p.now.paid} из ${p.now.created}`, note: count(p.now, p.prev, (x) => x.paid) },
-    { title: 'Доля оплат', value: pct(p.now.rate_pct), note: points(p.rate_delta) },
-    { title: 'Сорвавшиеся покупки', value: String(p.now.failed), note: failedNote(p) },
-    { title: 'Возвраты', value: p.now.refunds > 0 ? `${p.now.refunds} на ${rub(p.now.refund_sum)}` : '0', note: count(p.now, p.prev, (x) => x.refunds) },
+    { label: 'Активные подписки', value: num(now.active_subs), unit: '', delta: pct(o.active_subs_pct), was: `было ${num(prev.active_subs)}` },
+    { label: 'Новые абоненты', value: num(now.new_users), unit: '', delta: pct(o.new_users_pct), was: `было ${num(prev.new_users)}` },
+    {
+      label: 'Пробные в оплату',
+      value: now.trial_pct === null ? '-' : String(now.trial_pct),
+      unit: now.trial_pct === null ? '' : '%',
+      delta: points(o.trial_delta),
+      was: prev.trial_pct === null ? 'пробных не было' : `было ${prev.trial_pct}%`,
+    },
+    { label: 'Средний чек', value: rubles(now.avg_check), unit: '₽', delta: pct(o.avg_check_pct), was: `было ${rubles(prev.avg_check)} ₽` },
   ]
 }
 
-/** Сравнение с прошлым периодом той же длины: стрелка, «было N» и цвет. Больше это хорошо. Нет прошлого: нет сравнения. */
-export function delta(now: number, prev: number | undefined, fmt: (n: number) => string = String): Delta | undefined {
-  if (prev === undefined) return undefined
-  const dir = now > prev ? 'up' : now < prev ? 'down' : 'flat'
-  const tone = dir === 'up' ? 'ok' : dir === 'down' ? 'danger' : 'muted'
-  // Процент только от ненулевого прошлого: от нуля рост бесконечный.
-  const pctText = prev > 0 && dir !== 'flat' ? `${Math.round((Math.abs(now - prev) / prev) * 100)} %, ` : ''
-  return { dir, tone, text: `${pctText}было ${fmt(prev)}` }
+/** Подписи оси дней: пять отметок поровну, последняя «сегодня». */
+export function xTicks(from: string, n: number): { i: number; text: string }[] {
+  if (n < 2) return []
+  const at = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * (n - 1)))
+  return [...new Set(at)].map((i) => ({ i, text: i === n - 1 ? 'сегодня' : shortDay(shift(from, i)) }))
 }
 
-// overviewView это сводка для экрана: полоса цифр со сравнением к прошлому периоду (prev, если сервер его отдал),
-// столбики по дням с высотой от лучшего дня, кассы с долей от лучшей и зависшие задачи.
-export function overviewView(s: AdminStats, prev?: AdminStats) {
-  const best = Math.max(1, ...s.days.map((d) => Math.abs(d.revenue)))
-  const bestGateway = Math.max(1, ...s.gateways.map((g) => g.revenue))
-  const stats: Stat[] = [
-    { label: 'Выручка', value: rub(s.revenue), tone: s.revenue < 0 ? 'danger' : undefined, delta: delta(s.revenue, prev?.revenue, rub) },
-    { label: 'Новые абоненты', value: String(s.new_users), delta: delta(s.new_users, prev?.new_users) },
-    { label: 'Пробные', value: String(s.trials), delta: delta(s.trials, prev?.trials) },
-    { label: 'Первые оплаты', value: String(s.first_paid), delta: delta(s.first_paid, prev?.first_paid) },
-    // Активные подписки это срез на сейчас, сравнивать не с чем.
-    { label: 'Активные подписки', value: String(s.active_subs) },
-  ]
-  const top = s.days.reduce<AdminStats['days'][number] | null>((a, d) => (!a || d.revenue > a.revenue ? d : a), null)
+export interface GatewayShare {
+  name: string
+  title: string
+  amount: string
+  share: number
+}
+
+/** Доля кассы от выручки за период в целых процентах, от большей кассы к меньшей. */
+function shares(o: AdminOverview): GatewayShare[] {
+  const total = o.gateways.reduce((s, g) => s + Math.max(0, g.revenue), 0)
+  return [...o.gateways]
+    .sort((a, b) => b.revenue - a.revenue)
+    .map((g) => ({ name: g.gateway, title: g.title || g.gateway, amount: rubles(g.revenue), share: total > 0 ? Math.round((Math.max(0, g.revenue) / total) * 100) : 0 }))
+}
+
+export function overviewView(o: AdminOverview) {
+  const p = PERIODS.find((x) => x.id === o.period) ?? PERIODS[2]!
+  // Период через Новый год подписан с годами, иначе «9 декабря» прошлого и этого года не различить.
+  const years = parts(o.prev_from)[0] !== parts(o.to)[0]
+  const range = o.period === 'today' ? 'вчера' : `с ${longDay(o.prev_from, years)} по ${longDay(o.prev_to, years)}`
   return {
-    from: s.from,
-    to: s.to,
-    stats,
-    best: top && top.revenue > 0 && s.days.length > 1 ? `лучший день ${dayLabel(top.day)}, ${rub(top.revenue)}` : '',
-    days: s.days.map((d) => ({
-      day: d.day,
-      label: dayLabel(d.day),
-      revenue: rub(d.revenue),
-      refunded: d.refunded > 0 ? `возвраты ${rub(d.refunded)}` : '',
-      share: Math.round((Math.abs(d.revenue) / best) * 100),
-      negative: d.revenue < 0,
-    })),
-    pay: payView(s.pay),
-    gateways: [...s.gateways]
-      .sort((a, b) => b.revenue - a.revenue)
-      .map((g) => ({ name: g.gateway, title: g.title || g.gateway, revenue: rub(g.revenue), share: Math.max(0, Math.round((g.revenue / bestGateway) * 100)) })),
-    stuck: s.stuck_tasks > 0 ? { count: s.stuck_tasks, users: s.stuck_users } : null,
+    period: p,
+    revenue: rubles(o.now.revenue),
+    delta: pct(o.revenue_pct),
+    was: rubles(o.prev.revenue),
+    range,
+    payments: `${num(o.now.payments)} ${plural(o.now.payments, ['оплата', 'оплаты', 'оплат'])} против ${num(o.prev.payments)}`,
+    legend: o.period === 'today' ? shortDay(o.to) : `${shortDay(o.from, years)} - ${shortDay(o.to, years)}`,
+    chart: { cur: o.days, prev: o.prev_days, x: xTicks(o.from, o.days.length), quiet: Math.max(0, ...o.days, ...o.prev_days) === 0 },
+    tip: (i: number) => ({ day: weekDay(shift(o.from, i)), value: rubles(o.days[i] ?? 0), was: rubles(o.prev_days[i] ?? 0) }),
+    kpis: kpis(o),
+    gateways: shares(o),
   }
-}
-
-/** Прошлый период той же длины перед выбранным: с prev_from сервера по день перед from. */
-export function prevPeriod(s: AdminStats): { from: string; to: string } | null {
-  return s.pay.prev_from ? { from: s.pay.prev_from, to: shiftDay(s.from, -1) } : null
-}
-
-export interface Bar {
-  x: number
-  y: number
-  w: number
-  h: number
-  negative: boolean
-}
-
-// Столбик не шире MAX_BAR точек и не уже 2: за один день график не превращается в сплошную полосу во всю ширину,
-// за 30 дней столбики делят ширину поровну.
-const MAX_SLOT = 64
-const MAX_BAR = 40
-
-/** Геометрия графика выручки в точках: столбики слева направо, высота доли от лучшего дня (share в процентах). */
-export function chartBars(days: { share: number; negative: boolean }[], width: number, height: number): Bar[] {
-  if (days.length === 0 || width <= 0) return []
-  const slot = Math.min(width / days.length, MAX_SLOT)
-  const w = Math.max(2, Math.min(MAX_BAR, slot * 0.68))
-  return days.map((d, i) => {
-    const h = Math.max(2, (height * d.share) / 100)
-    return { x: i * slot + (slot - w) / 2, y: height - h, w, h, negative: d.negative }
-  })
 }

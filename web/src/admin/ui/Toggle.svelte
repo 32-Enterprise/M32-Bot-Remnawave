@@ -1,15 +1,17 @@
 <script lang="ts">
   // Поле-переключатель для флага: подпись, мелкое пояснение, переключатель справа. role="switch" для чтения с экрана.
+  // bare: подпись только для чтения с экрана, когда она уже есть в строке рядом.
   let {
     checked = $bindable(false),
     label,
     hint = '',
     disabled = false,
+    bare = false,
     onchange,
-  }: { checked?: boolean; label: string; hint?: string; disabled?: boolean; onchange?: (on: boolean) => void } = $props()
+  }: { checked?: boolean; label: string; hint?: string; disabled?: boolean; bare?: boolean; onchange?: (on: boolean) => void } = $props()
 </script>
 
-<label class="toggle" class:off={disabled}>
+<label class="toggle" class:off={disabled} class:bare>
   <span class="toggle-text">
     <span>{label}</span>
     {#if hint}<small>{hint}</small>{/if}
@@ -37,22 +39,32 @@
     gap: 2px;
   }
   .toggle-text small {
-    color: var(--hint);
+    color: var(--ink-3);
     font-size: 13px;
   }
+  .bare {
+    padding: 0;
+  }
+  .bare .toggle-text,
   input {
     position: absolute;
-    opacity: 0;
     width: 1px;
     height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    opacity: 0;
+  }
+  .bare .toggle-text {
+    opacity: 1;
+    white-space: nowrap;
   }
   .track {
     flex: none;
     position: relative;
-    width: 36px;
-    height: 20px;
-    border-radius: 999px;
-    background: var(--line);
+    width: 30px;
+    height: 18px;
+    border-radius: 9px;
+    background: var(--fill-3);
     transition: background 0.15s ease;
   }
   .track::after {
@@ -60,20 +72,25 @@
     position: absolute;
     top: 2px;
     left: 2px;
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
     border-radius: 50%;
-    background: var(--surface);
+    background: var(--sheet);
+    box-shadow: 0 1px 2px color-mix(in srgb, black 25%, transparent);
     transition: transform 0.15s ease;
   }
-  input:checked + .track {
+  :global(:root[data-theme='dark']) .track::after {
+    background: var(--ink-2);
+  }
+  input[type='checkbox']:checked + .track {
     background: var(--accent);
   }
-  input:checked + .track::after {
-    transform: translateX(16px);
+  :global(:root) input[type='checkbox']:checked + .track::after {
+    background: white;
+    transform: translateX(12px);
   }
   input:focus-visible + .track {
-    outline: 2px solid var(--accent);
+    outline: 2px solid color-mix(in srgb, var(--link) 60%, transparent);
     outline-offset: 2px;
   }
 </style>

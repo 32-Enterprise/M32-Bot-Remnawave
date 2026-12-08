@@ -1,20 +1,57 @@
-import type { AdminUserCard, AdminUserRow } from '../lib/types.gen'
-import { dt, gib, rub } from './format'
-import { actionTitle, consentStatusTitle, consentWhyTitle, detailsText, label, langTitle, ledgerReason, subStatusTitle } from './labels'
-import { payView } from './paymentsView'
+import { plural } from '../lib/texts'
+import type { AdminUserRow } from '../lib/types.gen'
+import { rub } from './format'
+import { shortDay } from './overviewView'
 import type { Tone } from './ui/Pill.svelte'
 
-export const filters: { id: string; title: string }[] = [
-  { id: '', title: 'все' },
-  { id: 'active', title: 'с подпиской' },
-  { id: 'trial', title: 'пробный' },
-  { id: 'expired', title: 'истекла' },
-  { id: 'none', title: 'без подписки' },
-  { id: 'banned', title: 'забанен' },
+// Список абонентов для экрана: виды вкладками, строка с состоянием и сроком. Что значит «подписка», решает ядро
+// (status), здесь подписи и сколько дней до срока по календарю браузера.
+
+/** Сохранённые виды списка: фильтр /api/admin/users и подпись вкладки. */
+export const views: { id: string; title: string }[] = [
+  { id: '', title: 'Все' },
+  { id: 'active', title: 'Активные' },
+  { id: 'trial', title: 'Пробные' },
+  { id: 'expired', title: 'Истекли' },
+  { id: 'none', title: 'Без подписки' },
+  { id: 'banned', title: 'Забанены' },
 ]
 
-// Цвет метки состояния: подписка зелёным, пробный ссылкой, истекла предупреждением, бан опасностью.
-const statusTone: Record<string, Tone> = { active: 'ok', trial: 'info', expired: 'warn', none: 'muted' }
+/** Срок подходит к концу: столько дней и меньше подписка отмечается «Истекает». */
+export const SOON_DAYS = 3
+
+const DAY = 86_400_000
+const two = (n: number) => String(n).padStart(2, '0')
+const dayOf = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
+const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+
+/** Сколько календарных дней до срока: 0 сегодня, 1 завтра, меньше нуля срок прошёл. */
+export function daysTo(iso: string, now: Date): number {
+  return Math.round((midnight(new Date(iso)) - midnight(now)) / DAY)
+}
+
+const days = (n: number) => `${n} ${plural(n, ['день', 'дня', 'дней'])}`
+
+/** Сколько осталось коротко для списка: «завтра», «12 дн», «9 дн назад». */
+export function relShort(n: number): string {
+  if (n === 0) return 'сегодня'
+  if (n === 1) return 'завтра'
+  if (n === -1) return 'вчера'
+  return n > 0 ? `${n} дн` : `${-n} дн назад`
+}
+
+/** Сколько осталось словами для карточки: «ещё 403 дня», «кончилась 3 дня назад». */
+export function relLong(n: number): string {
+  if (n === 0) return 'кончается сегодня'
+  if (n === 1) return 'кончается завтра'
+  return n > 0 ? `ещё ${days(n)}` : `кончилась ${days(-n)} назад`
+}
+
+/** «14 янв» в этом году, «14 янв 2028» в другом. */
+export function shortDate(iso: string, now: Date): string {
+  const d = new Date(iso)
+  return shortDay(dayOf(d), d.getFullYear() !== now.getFullYear())
+}
 
 /** Буква для кружка рядом с именем и номер его цвета: у одного абонента всегда один цвет. */
 export function initialOf(name: string, id: number): { letter: string; hue: number } {
@@ -22,78 +59,40 @@ export function initialOf(name: string, id: number): { letter: string; hue: numb
   return { letter, hue: Math.abs(id) % 4 }
 }
 
-// rowView это строка поиска в виде, готовом для экрана.
-export function rowView(r: AdminUserRow) {
-  const name = r.username ? '@' + r.username : r.tg_id ? 'id' + r.tg_id : r.email || 'абонент ' + r.id
+/** Имя абонента: ник, Telegram ID или почта. */
+export function nameOf(u: { id: number; username: string; tg_id: number; email: string }): string {
+  return u.username ? '@' + u.username : u.tg_id ? 'id' + u.tg_id : u.email || 'абонент ' + u.id
+}
+
+/** Состояние подписки словом и цветом: бан опасным, скорый конец предупреждением, пробная ссылкой. */
+export function statusOf(status: string, banned: boolean, left: number | null): { text: string; tone: Tone } {
+  if (banned) return { text: 'Бан', tone: 'danger' }
+  if (status === 'active') return left !== null && left >= 0 && left <= SOON_DAYS ? { text: 'Истекает', tone: 'warn' } : { text: 'Активна', tone: 'ok' }
+  if (status === 'trial') return { text: 'Пробная', tone: 'info' }
+  if (status === 'expired') return { text: 'Истекла', tone: 'muted' }
+  return { text: 'Нет подписки', tone: 'muted' }
+}
+
+// rowView это строка списка в виде, готовом для экрана.
+export function rowView(r: AdminUserRow, now = new Date()) {
+  const name = nameOf(r)
+  const left = r.expires_at ? daysTo(r.expires_at, now) : null
+  const st = statusOf(r.status, r.banned, left)
   return {
     id: r.id,
     name,
     initial: initialOf(name, r.id),
-    tg: r.tg_id ? String(r.tg_id) : r.email,
-    status: r.banned ? 'забанен' : label(subStatusTitle, r.status),
-    tone: (r.banned ? 'danger' : (statusTone[r.status] ?? 'muted')) as Tone,
+    // Под именем то, по чему абонента ищут ещё: Telegram ID у ника, почта у входа по почте.
+    hint: r.username && r.tg_id ? String(r.tg_id) : r.username || r.tg_id ? r.email : '',
+    status: st.text,
+    tone: st.tone,
     banned: r.banned,
-    until: dt(r.expires_at),
+    till: r.expires_at ? shortDate(r.expires_at, now) : '',
+    rel: left === null ? '' : relShort(left),
+    soon: st.tone === 'warn',
     balance: rub(r.balance),
+    zero: r.balance === 0,
   }
 }
 
-// cardView это сводка карточки: подписка, лимиты, пометки.
-export function cardView(c: AdminUserCard) {
-  const s = c.sub
-  return {
-    title: c.username ? '@' + c.username : c.tg_id ? 'id' + c.tg_id : c.email || 'абонент ' + c.id,
-    balance: rub(c.balance),
-    lang: label(langTitle, c.lang),
-    status: c.sub ? `${label(subStatusTitle, c.sub.trial ? 'trial' : c.sub.status)} до ${dt(c.sub.expires_at)}` : subStatusTitle.none!,
-    sub: s
-      ? {
-          tariff: s.trial ? 'пробный период' : s.tariff || 'без тарифа',
-          until: dt(s.expires_at),
-          // Мягкий доступ после окончания: до какого числа абонент ещё на малом лимите.
-          grace: s.grace_until ? dt(s.grace_until) : '',
-          traffic: gib(s.traffic_bytes),
-          devices: s.device_limit > 0 ? String(s.device_limit) : 'без лимита',
-          autoRenew: s.auto_renew ? 'включено' : 'выключено',
-          // Ждущая смена тарифа, докупленное и пометка «перенесён» из панели.
-          queued: s.next_tariff ? `${s.next_tariff}, ${s.next_days} дн., ${rub(s.next_price)} уже списано` : '',
-          extras: [
-            s.extra_traffic_bytes > 0 ? `трафик +${gib(s.extra_traffic_bytes)} до ${dt(s.extra_traffic_until)}` : '',
-            s.extra_devices > 0 ? `устройства +${s.extra_devices}` : '',
-          ].filter(Boolean),
-          imported: s.imported
-            ? `перенесён из панели${s.own?.username ? ` (${s.own.username})` : ''}: ${gib(s.own?.traffic_bytes ?? 0)}, устройств ${s.own?.devices ? s.own.devices : 'без лимита'}`
-            : '',
-        }
-      : null,
-    flags: [c.banned ? 'забанен' : '', c.unreachable ? 'заблокировал бота' : ''].filter(Boolean),
-    devices: c.devices_ok ? c.devices.map((d) => `${d.platform} ${d.model}`.trim() || d.hwid) : null,
-    devicesNote: c.devices_ok ? '' : 'Панель не ответила',
-    // Журнал согласий на автоплатёж: что абонент видел, сколько и как закончилось.
-    consents: c.consents.map((x) => ({
-      id: x.id,
-      title: `${label(consentStatusTitle, x.status)}${x.why ? ` (${label(consentWhyTitle, x.why)})` : ''}, ${x.gateway}, ${rub(x.amount)} за ${x.days} дн.`,
-      terms: x.terms,
-      when: `${dt(x.created_at)}${x.revoked_at ? `, отозвано ${dt(x.revoked_at)}` : ''}`,
-    })),
-    hasLiveConsent: c.consents.some((x) => x.status !== 'revoked'),
-    // Деньги, платежи и журнал подписями: причина, касса и статус платежа, действие админа.
-    ledger: c.ledger.map((e, i) => ({
-      id: i,
-      when: dt(e.created_at),
-      amount: rub(e.amount),
-      minus: e.amount < 0,
-      reason: label(ledgerReason, e.reason),
-      comment: e.comment,
-    })),
-    // Кнопки «Подтвердить» и «Вернуть» по can_confirm и can_refund от сервера (payView).
-    payments: c.payments.map(payView),
-    audit: c.audit.map((a) => ({
-      id: a.id,
-      when: dt(a.at),
-      admin: String(a.admin_tg),
-      action: actionTitle(a.action),
-      details: detailsText(a.details) || '—',
-    })),
-  }
-}
+export type UserRow = ReturnType<typeof rowView>

@@ -79,6 +79,9 @@ type AdminMe struct {
 	Perms []string `json:"perms"`
 	// Palette это палитра бренда: админка берёт из неё все цвета.
 	Palette PaletteView `json:"palette"`
+	// Name это название сервиса, Bot имя бота без @ (пусто, пока Telegram не ответил): шапка меню админки.
+	Name string `json:"name"`
+	Bot  string `json:"bot"`
 }
 
 func (a *adminAPI) me(_ http.ResponseWriter, _ *http.Request, ad adminCtx) (any, error) {
@@ -86,7 +89,12 @@ func (a *adminAPI) me(_ http.ResponseWriter, _ *http.Request, ad adminCtx) (any,
 	for _, p := range ad.Admin.Perms {
 		perms = append(perms, string(p))
 	}
-	return AdminMe{TgID: ad.Admin.TgID, Owner: ad.Admin.Owner, Perms: perms, Palette: paletteView(a.d.Core.Palette())}, nil
+	me := AdminMe{TgID: ad.Admin.TgID, Owner: ad.Admin.Owner, Perms: perms, Palette: paletteView(a.d.Core.Palette()),
+		Name: a.d.Core.AppName()}
+	if a.d.Bot != nil {
+		me.Bot = a.d.Bot()
+	}
+	return me, nil
 }
 
 // clientInfo это откуда пришёл запрос: адрес соединения (или своего прокси, его ставит guard.RealIP) и браузер.

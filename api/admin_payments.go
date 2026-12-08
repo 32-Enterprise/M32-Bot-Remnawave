@@ -40,6 +40,9 @@ func (a *adminAPI) paymentsList(_ http.ResponseWriter, r *http.Request, ad admin
 	}
 	q := r.URL.Query()
 	f := core.PaymentFilter{Status: core.PayStatus(q.Get("status")), Gateway: q.Get("gateway")}
+	if f.ID, err = queryID(q.Get("id")); err != nil {
+		return nil, err
+	}
 	if f.From, err = parseDay(q.Get("from")); err != nil {
 		return nil, err
 	}

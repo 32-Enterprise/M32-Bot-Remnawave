@@ -50,6 +50,16 @@ func TestAdminPaymentsListGolden(t *testing.T) {
 	if rec = e.get(e.owner, "/api/admin/payments?status=чужой"); rec.Code != 400 {
 		t.Errorf("плохой статус: %d", rec.Code)
 	}
+	// Платёж по номеру: ссылка из поиска открывает список с одним этим платежом.
+	rec = e.get(e.owner, fmt.Sprintf("/api/admin/payments?id=%d", a.ID))
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"user3001"`) || strings.Contains(rec.Body.String(), `"user3002"`) {
+		t.Errorf("платёж по номеру: %d %s", rec.Code, rec.Body)
+	}
+	for _, bad := range []string{"0", "-1", "семь", "99999999999999999999"} {
+		if rec = e.get(e.owner, "/api/admin/payments?id="+bad); rec.Code != 400 {
+			t.Errorf("плохой номер %q: %d", bad, rec.Code)
+		}
+	}
 }
 
 // Двойной клик «Подтвердить»: деньги один раз, второй клик получает «уже зачислен».

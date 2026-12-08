@@ -30,6 +30,18 @@ func queryCursor(r *http.Request) (int64, error) {
 	return n, nil
 }
 
+// queryID это номер из строки запроса: пусто значит без номера, иначе целое больше нуля.
+func queryID(raw string) (int64, error) {
+	if raw == "" {
+		return 0, nil
+	}
+	n, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || n <= 0 {
+		return 0, core.ErrInvalid
+	}
+	return n, nil
+}
+
 // optTime это время для ответа: нулевое время отдаётся как null.
 func optTime(t time.Time) *time.Time {
 	if t.IsZero() {

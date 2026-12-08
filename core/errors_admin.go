@@ -17,8 +17,9 @@ var (
 	ErrGraceNoSquad  = newErr("E3060", "err.grace_no_squad", "сначала укажите сквады мягкого доступа")
 )
 
-// ErrTokenOnBotScreen отвечает на bot.token общим путём настроек: токен меняет экран «Бот» с проверкой в Telegram.
-var ErrTokenOnBotScreen = newErr("E4051", "err.token_on_bot_screen", "токен бота меняется в разделе «Бот»")
+// ErrTokenOnBotScreen отвечает на bot.token общим путём настроек: токен меняют опасные действия «Настроек»
+// с проверкой в Telegram.
+var ErrTokenOnBotScreen = newErr("E4051", "err.token_on_bot_screen", "токен бота меняется в «Настройках», в опасных действиях")
 
 // Режим бота Mini App: он ставится, только когда абонент сможет открыть Mini App, и держит раздел включённым.
 var (

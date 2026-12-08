@@ -1,90 +1,146 @@
 import type { AdminMe } from '../lib/types.gen'
+import type { IconName } from './ui/icons'
 
-// Раздел меню и право, которое его открывает. 'owner' только владельцу. Сайт лишь прячет разделы:
-// каждый адрес всё равно проверяет сервер.
+// Меню админки по задачам владельца: шесть разделов, в разделе экраны, «Настройки» внизу отдельно.
+// Сайт лишь прячет пункты без права: каждый адрес всё равно проверяет сервер.
+
+/** Живое состояние пункта из /api/admin/menu: что показывать справа от названия. */
+export type StateKey = 'pending' | 'gateways' | 'active' | 'broadcast' | 'miniapp' | 'maintenance'
+
+/** Экран в меню. id это ключ экрана в screens.ts, path это адрес без «#/». 'owner' только владельцу. */
+export interface Item {
+  id: string
+  path: string
+  title: string
+  perm: string
+  state?: StateKey
+}
+
+/** Раздел меню. У раздела из одного экрана его единственный пункт с тем же адресом, детей он не раскрывает. */
 export interface Section {
   id: string
   title: string
-  perm: string
+  icon: IconName
+  items: Item[]
+  state?: StateKey // состояние на свёрнутом разделе
 }
 
-// Цвет значка группы в боковом меню: один из токенов палитры.
-export type GroupTone = 'accent' | 'ok' | 'warn' | 'link' | 'hint'
+const item = (id: string, path: string, title: string, perm: string, state?: StateKey): Item => ({ id, path, title, perm, state })
 
-export interface MenuGroup {
-  title: string // подпись группы в меню, у первой группы пустая
-  tone: GroupTone
-  items: Section[]
-}
-
-// Группы бокового меню, порядок из design.md («Вид админки»).
-const GROUPS: MenuGroup[] = [
-  { title: '', tone: 'accent', items: [{ id: 'overview', title: 'Сводка', perm: 'stats' }] },
+const SECTIONS: Section[] = [
+  { id: 'overview', title: 'Сводка', icon: 'pulse', items: [item('overview', 'overview', 'Сводка', 'stats')] },
   {
-    title: 'Абоненты',
-    tone: 'accent',
+    id: 'money',
+    title: 'Деньги',
+    icon: 'rub',
+    state: 'pending',
+    items: [item('payments', 'money/payments', 'Платежи', 'stats', 'pending'), item('gateways', 'money/gateways', 'Кассы', 'owner', 'gateways')],
+  },
+  { id: 'users', title: 'Абоненты', icon: 'users', items: [item('users', 'users', 'Абоненты', 'users', 'active')] },
+  {
+    id: 'sales',
+    title: 'Продажи и акции',
+    icon: 'tag',
     items: [
-      { id: 'users', title: 'Абоненты', perm: 'users' },
-      { id: 'payments', title: 'Платежи', perm: 'stats' },
+      item('tariffs', 'sales/tariffs', 'Тарифы', 'tariffs'),
+      item('promos', 'sales/promos', 'Промокоды', 'promo'),
+      item('campaigns', 'sales/campaigns', 'Кампании', 'stats'),
+      item('broadcasts', 'sales/broadcasts', 'Рассылки', 'broadcast', 'broadcast'),
     ],
   },
   {
-    title: 'Продажи',
-    tone: 'ok',
+    id: 'look',
+    title: 'Бот и оформление',
+    icon: 'chat',
     items: [
-      { id: 'tariffs', title: 'Тарифы', perm: 'tariffs' },
-      { id: 'promos', title: 'Промокоды', perm: 'promo' },
-      { id: 'campaigns', title: 'Кампании', perm: 'stats' },
-      { id: 'broadcasts', title: 'Рассылки', perm: 'broadcast' },
+      item('miniapp', 'look/miniapp', 'Mini App', 'owner', 'miniapp'),
+      item('design', 'look/design', 'Меню и кнопки', 'owner'),
+      item('palette', 'look/brand', 'Цвет бренда', 'owner'),
+      item('texts', 'look/texts', 'Тексты', 'owner'),
     ],
   },
   {
-    title: 'Бот и вид',
-    tone: 'link',
-    items: [
-      { id: 'bot', title: 'Бот', perm: 'owner' },
-      { id: 'miniapp', title: 'Mini App', perm: 'owner' },
-      { id: 'design', title: 'Оформление', perm: 'owner' },
-      { id: 'palette', title: 'Палитра', perm: 'owner' },
-      { id: 'texts', title: 'Тексты', perm: 'owner' },
-    ],
-  },
-  { title: 'Оплата', tone: 'warn', items: [{ id: 'gateways', title: 'Кассы', perm: 'owner' }] },
-  {
+    id: 'system',
     title: 'Система',
-    tone: 'hint',
+    icon: 'server',
     items: [
-      { id: 'notifications', title: 'Уведомления', perm: 'owner' },
-      { id: 'team', title: 'Команда', perm: 'owner' },
-      { id: 'audit', title: 'Журнал', perm: 'owner' },
-      { id: 'maintenance', title: 'Техработы', perm: 'owner' },
-      { id: 'migrate', title: 'Перенос', perm: 'owner' },
-      { id: 'settings', title: 'Настройки', perm: 'owner' },
+      item('notifications', 'system/notifications', 'Уведомления', 'owner'),
+      item('team', 'system/team', 'Команда', 'owner'),
+      item('audit', 'system/audit', 'Журнал', 'owner'),
+      item('maintenance', 'system/maintenance', 'Техработы', 'owner', 'maintenance'),
+      item('migrate', 'system/migrate', 'Перенос', 'owner'),
     ],
   },
 ]
 
-export const sections: Section[] = GROUPS.flatMap((g) => g.items)
+export const SETTINGS: Item = item('settings', 'settings', 'Настройки', 'owner')
+
+/** Все экраны админки: разделы по порядку и «Настройки». */
+export const items: Item[] = [...SECTIONS.flatMap((s) => s.items), SETTINGS]
+
+/** Прежние адреса #/<id> и экраны сигналов ядра: старое имя экрана и его новый адрес. Закладки и ссылки
+ * из уведомлений бота открывают те же экраны на новых местах. Экрана «Бот» больше нет: поддержка и подключение
+ * в «Настройках», токен и ссылка входа в их опасных действиях, туда и ведёт его адрес. */
+export const LEGACY: Record<string, string> = { ...Object.fromEntries(items.map((i) => [i.id, i.path])), bot: 'settings/danger' }
 
 /** Есть ли у админа право: владельцу можно всё, 'owner' только владельцу. Сайт лишь прячет кнопки, проверяет сервер. */
 export function can(me: AdminMe, perm: string): boolean {
   return me.owner || (perm !== 'owner' && me.perms.includes(perm))
 }
 
-function allowed(me: AdminMe, s: Section): boolean {
-  return can(me, s.perm)
+/** Разделы, которые видит админ: пункты без права убраны, раздел без пунктов не показывается. */
+export function menuFor(me: AdminMe): Section[] {
+  return SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => can(me, i.perm)) })).filter((s) => s.items.length > 0)
 }
 
-export function visible(me: AdminMe): Section[] {
-  return sections.filter((s) => allowed(me, s))
+/** Экраны, которые видит админ, в порядке меню, «Настройки» последними. */
+export function visible(me: AdminMe): Item[] {
+  return items.filter((i) => can(me, i.perm))
 }
 
-/** Группы меню с разделами, которые видит админ. Группа без видимых разделов не показывается. */
-export function menuGroups(me: AdminMe): MenuGroup[] {
-  return GROUPS.map((g) => ({ ...g, items: g.items.filter((s) => allowed(me, s)) })).filter((g) => g.items.length > 0)
+/** Раздел из одного экрана с тем же адресом (Сводка, Абоненты): открывается сразу, детей не раскрывает. */
+export function isSingle(s: Section): boolean {
+  return s.items.length === 1 && s.items[0]!.path === s.id
 }
 
-/** Подпись группы раздела для шапки страницы. */
-export function groupOf(id: string): string {
-  return GROUPS.find((g) => g.items.some((s) => s.id === id))?.title ?? ''
+/** Раздел пункта. У «Настроек» раздела нет. */
+export function sectionOf(it: Item): Section | undefined {
+  return SECTIONS.find((s) => s.items.some((x) => x.id === it.id))
+}
+
+/** Новый адрес экрана по старому имени или имени экрана сигнала, с остатком адреса: place('payments', 'pending'). */
+export function place(id: string, arg = ''): string {
+  const path = LEGACY[id] ?? id
+  return '#/' + (arg ? `${path}/${arg}` : path)
+}
+
+/** Части адреса без «#/»: '#/money/payments/7' это ['money', 'payments', '7']. */
+export function partsOf(hash: string): string[] {
+  return hash.replace(/^#\/?/, '').split('?')[0]!.split('/').filter(Boolean)
+}
+
+export type Route = { item: Item; arg: string } | { redirect: string } | { none: true }
+
+/** Что открыть по адресу. Старый адрес и адрес раздела переводятся на новое место (redirect, страница заменяет
+ * адрес без нового шага истории); экран без права и неизвестный адрес ведут на первый экран админа. */
+export function route(hash: string, me: AdminMe): Route {
+  const parts = partsOf(hash)
+  const allowed = visible(me)
+  const first = allowed[0]
+  const home: Route = first ? { redirect: '#/' + first.path } : { none: true }
+  const head = parts[0]
+  if (!head) return home
+  const old = LEGACY[head]
+  if (old && old !== head) return { redirect: place(head, parts.slice(1).join('/')) }
+  const found = items.find((i) => {
+    const p = i.path.split('/')
+    return p.every((x, n) => parts[n] === x)
+  })
+  if (found) {
+    if (!can(me, found.perm)) return home
+    return { item: found, arg: parts.slice(found.path.split('/').length).join('/') }
+  }
+  const section = SECTIONS.find((s) => s.id === head)
+  const inSection = section?.items.find((i) => can(me, i.perm))
+  return inSection ? { redirect: '#/' + inSection.path } : home
 }

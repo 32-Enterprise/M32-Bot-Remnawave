@@ -96,7 +96,7 @@
   })
 </script>
 
-<ScreenHead title="Палитра" note="Цвета кабинета, Mini App и админки: готовый набор или свой цвет.">
+<ScreenHead title="Цвет бренда" note="Цвета кабинета, Mini App и админки: готовый набор или свой цвет.">
   {#snippet action()}
     <button class="primary" disabled={!canSave} onclick={save}>Сохранить</button>
   {/snippet}

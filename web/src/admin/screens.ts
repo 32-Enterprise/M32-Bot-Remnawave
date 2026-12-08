@@ -1,6 +1,5 @@
 import type { Component } from 'svelte'
 import Audit from './Audit.svelte'
-import Bot from './Bot.svelte'
 import Broadcasts from './Broadcasts.svelte'
 import Campaigns from './Campaigns.svelte'
 import Design from './Design.svelte'
@@ -33,7 +32,6 @@ export const screens: Record<string, Screen> = {
   promos: plain(Promos),
   campaigns: plain(Campaigns),
   broadcasts: plain(Broadcasts),
-  bot: plain(Bot),
   miniapp: plain(MiniApp),
   design: plain(Design),
   palette: plain(Palette),

@@ -68,3 +68,16 @@
     {/each}
   </tbody>
 </table>
+
+<style>
+  /* Поле файла сжимается до ширины ячейки: на телефоне строка не вылезает за экран. */
+  .row {
+    flex-wrap: nowrap;
+    min-width: 0;
+    margin: 0;
+  }
+  input[type='file'] {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+</style>

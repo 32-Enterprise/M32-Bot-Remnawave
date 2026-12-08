@@ -15,16 +15,16 @@ export const setting = (key: string, value: string, over: Partial<AdminSetting> 
   secret: false,
   confirm: false,
   restart: false,
-  screen: 'bot',
+  screen: 'settings',
   ...over,
 })
 
 export const botSettings: AdminSetting[] = [
-  setting('bot.mode', 'text'),
-  setting('app.miniapp', 'false', { kind: 'bool' }),
-  setting('app.name', 'Kivic'),
-  setting('support.contact', '@help'),
-  setting('connect.apps', 'happ', { desc: 'Приложения через запятую' }),
+  setting('bot.mode', 'text', { screen: 'miniapp' }),
+  setting('app.miniapp', 'false', { kind: 'bool', screen: 'miniapp' }),
+  setting('app.name', 'Kivic', { screen: 'miniapp' }),
+  setting('support.contact', '@help', { desc: 'Контакт поддержки: @имя или ссылка. Его видят заблокированные абоненты' }),
+  setting('connect.apps', 'happ', { desc: 'Приложения на экране подключения через запятую' }),
   setting('bot.token', '', { secret: true }),
   setting('trial.days', '3', { kind: 'int', group: 'trial', screen: '', desc: 'Сколько дней длится пробный период' }),
   setting('stars.rate', '150', { kind: 'money', group: 'pay', screen: '', desc: 'Сколько копеек стоит одна звезда Telegram' }),

@@ -1,77 +1,60 @@
-/* Админка на узком экране: меню в кнопке, колонки в одну, таблицы карточками. Порядок файлов стиля в style.css. */
+/* Админка на узком экране: до 760 точек меню уходит в нижнюю панель, поиск в шапку сверху, лист во всю ширину;
+   до 640 таблицы становятся карточками. Порядок файлов стиля в style.css. */
 
-@media (max-width: 860px) {
-  .shell {
+@media (max-width: 1100px) {
+  .split {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
-  .side {
-    position: fixed;
-    inset: 0 auto 0 0;
-    z-index: 20;
-    width: min(280px, 85vw);
-    background: var(--text);
-    transform: translateX(-100%);
-    visibility: hidden; /* спрятанное меню не ловит Tab и не читается скринридером */
-    transition:
-      transform 0.2s ease,
-      visibility 0.2s;
+@media (max-width: 760px) {
+  body {
+    background: var(--sheet);
   }
 
-  .shell.open .side {
-    transform: none;
-    visibility: visible;
+  /* Строки сетки по содержимому: на коротком экране лишняя высота не уходит в строку верхней шапки. */
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
   }
 
-  .shell.open .scrim {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 15;
+  .sheet {
+    min-height: 0;
+    margin: 0;
     border: 0;
     border-radius: 0;
-    background: var(--text);
-    opacity: 0.3;
+    box-shadow: none;
+    overflow: visible;
   }
 
-  .menu-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+  /* На телефоне путь к экрану не нужен: заголовок пишет экран, шапка видна, только пока ждёт «Да». */
+  .bar {
+    display: none;
   }
 
-  .menu-btn svg {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-    stroke-linecap: round;
-  }
-
-  .top {
-    flex-wrap: wrap;
+  .bar:has(.confirm-wait, .confirm-note) {
+    display: flex;
+    top: 56px;
+    min-height: 0;
     padding: 8px 16px;
   }
 
-  main {
-    padding: 20px 16px 48px;
+  .bar .crumbs,
+  .bar .bar-acts,
+  .bar .sp {
+    display: none;
   }
 
-  .split,
+  .page {
+    padding: 18px 16px 112px;
+  }
+
   .form2 {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 640px) {
-  .crumbs {
-    display: none;
-  }
-
-  table.tbl {
-    border: 0;
-    background: transparent;
-  }
-
   table.tbl thead {
     display: none;
   }
@@ -85,18 +68,19 @@
   }
 
   table.tbl tr {
-    margin-bottom: 8px;
-    padding: 4px 0;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--surface);
+    padding: 8px 0;
+    border-bottom: 1px solid var(--rule-2);
   }
 
-  table.tbl td {
+  table.tbl td,
+  table.tbl th:first-child,
+  table.tbl td:first-child,
+  table.tbl td:last-child {
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    padding: 6px 14px;
+    height: auto;
+    padding: 4px 0;
     border: 0;
   }
 
@@ -107,7 +91,7 @@
   table.tbl td::before {
     content: attr(data-label);
     flex: none;
-    color: var(--hint);
+    color: var(--ink-3);
   }
 
   /* Длинный текст на телефоне под подписью, а не узкой колонкой справа. */

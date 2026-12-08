@@ -1,24 +1,25 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { session, loadMe, logout } from './session.svelte'
-  import { groupOf, menuGroups, visible } from './menu'
+  import { SETTINGS, can, isSingle, menuFor, route, sectionOf } from './menu'
+  import { menuLive, refreshMenu, resetMenu } from './menuState.svelte'
   import Login from './Login.svelte'
   import { screens } from './screens'
+  import Search from './Search.svelte'
   import ConfirmBar from './ui/ConfirmBar.svelte'
+  import Dock from './ui/Dock.svelte'
+  import MobileTop from './ui/MobileTop.svelte'
   import Sidebar from './ui/Sidebar.svelte'
+  import { openSearch, shell } from './ui/shell.svelte'
   import { confirms, confirmState, RELOAD } from './ui/confirms.svelte'
 
   let hash = $state(location.hash)
   let fail = $state('')
-  let open = $state(false) // меню на телефоне
   let reload = $state(0) // после «Да» экран монтируется заново и перечитывает данные
 
   onMount(() => {
     loadMe().catch(() => (fail = 'Не получилось связаться с сервером'))
-    const onHash = () => {
-      hash = location.hash
-      open = false
-    }
+    const onHash = () => (hash = location.hash)
     const onReload = () => reload++
     addEventListener('hashchange', onHash)
     addEventListener(RELOAD, onReload)
@@ -37,50 +38,73 @@
 
   async function out() {
     confirms.stop()
+    resetMenu()
     await logout()
   }
 
-  const parts = $derived(hash.replace(/^#\/?/, '').split('/').filter(Boolean))
-  const menu = $derived(session.me ? visible(session.me) : [])
-  const groups = $derived(session.me ? menuGroups(session.me) : [])
-  const current = $derived(parts[0] ?? menu[0]?.id ?? '')
-  const section = $derived(menu.find((s) => s.id === current))
-  const Screen = $derived(section ? screens[current] : undefined)
+  const me = $derived(session.me)
+  const sections = $derived(me ? menuFor(me) : [])
+  const where = $derived(me ? route(hash, me) : null)
+  const current = $derived(where && 'item' in where ? where.item : null)
+  const arg = $derived(where && 'item' in where ? where.arg : '')
+  const section = $derived(current ? sectionOf(current) : undefined)
+  const Screen = $derived(current ? screens[current.id] : undefined)
+
+  // Старый адрес и адрес раздела заменяются новым без нового шага истории: «назад» не возвращает на старый.
+  $effect(() => {
+    if (where && 'redirect' in where) location.replace(where.redirect)
+  })
+
+  // Состояние меню при каждом переходе, не чаще раза в 15 секунд.
+  $effect(() => {
+    if (current) void refreshMenu()
+  })
+
+  function keys(e: KeyboardEvent) {
+    if (!me || !(e.metaKey || e.ctrlKey) || e.altKey) return
+    if (e.key === 'k' || e.key === 'K' || e.code === 'KeyK') {
+      e.preventDefault()
+      openSearch()
+    } else if (e.key === ',' && can(me, SETTINGS.perm)) {
+      e.preventDefault()
+      location.hash = '#/' + SETTINGS.path
+    }
+  }
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && (open = false)} />
+<svelte:window onkeydown={keys} />
 
 {#if fail}
   <main class="center"><p class="err">{fail}</p></main>
 {:else if !session.loaded}
   <main class="center"><p class="muted">Загрузка…</p></main>
-{:else if !session.me}
+{:else if !me}
   <div class="login-page"><Login /></div>
 {:else}
-  <div class="shell" class:open>
-    <Sidebar {groups} {current} onnavigate={() => (open = false)} onlogout={out} />
-    <button class="scrim" tabindex="-1" aria-label="Закрыть меню" onclick={() => (open = false)}></button>
-    <div class="page">
-      <header class="top">
-        <button class="menu-btn" aria-controls="side-menu" aria-expanded={open} onclick={() => (open = !open)}>
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" /></svg>
-          Меню
-        </button>
+  <div class="app">
+    <Sidebar {me} {sections} {current} live={menuLive.data} onlogout={out} />
+    <MobileTop {me} onlogout={out} />
+    <div class="sheet">
+      <header class="bar">
         <div class="crumbs">
-          {#if section && groupOf(section.id)}<span class="muted">{groupOf(section.id)}</span><span class="muted" aria-hidden="true">/</span>{/if}
-          <span>{section?.title ?? ''}</span>
+          {#if section && !isSingle(section)}<span class="g">{section.title}</span><span class="sep" aria-hidden="true">/</span>{/if}
+          <span class="p">{current?.title ?? ''}</span>
         </div>
+        <span class="sp"></span>
         <ConfirmBar state={confirmState} />
+        {#if shell.actions}<div class="bar-acts">{@render shell.actions()}</div>{/if}
       </header>
-      <main>
+      <main class="page">
         {#key reload}
-          {#if Screen}
-            <Screen arg={parts[1] ?? ''} />
-          {:else}
-            <p class="muted">Выберите раздел.</p>
+          {#if Screen && current}
+            <Screen {arg} />
+          {:else if where && 'none' in where}
+            <p class="muted">Нет разделов, открытых вашими правами. Попросите владельца выдать права в «Команде».</p>
           {/if}
         {/key}
       </main>
     </div>
+    <Dock {me} {sections} {current} live={menuLive.data} />
+    <Search />
   </div>
 {/if}

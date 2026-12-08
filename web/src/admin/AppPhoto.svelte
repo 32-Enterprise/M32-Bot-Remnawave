@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { AdminDesign } from '../lib/types.gen'
   import { api, errText } from './api'
+  import { place } from './menu'
   import { toBase64 } from './appIconView'
   import { photoProblem, sizeText } from './designView'
 
@@ -66,7 +67,7 @@
   <h2>Фото над кнопкой «Открыть»</h2>
   <p class="muted">
     {photo ? `Загружено фото, ${photo.mime === 'image/png' ? 'PNG' : 'JPEG'}, ${sizeText(photo.size)}.` : 'Своего фото нет: бот покажет общий баннер или пришлёт сообщение без фото.'}
-    Фото остальных экранов бота в <a href="#/design">«Оформлении»</a>.
+    Фото остальных экранов бота в разделе <a href={place('design')}>«Меню и кнопки»</a>.
   </p>
   <div class="row">
     <input type="file" accept="image/jpeg,image/png" aria-label="Фото экрана «Открыть приложение»" disabled={busy || !design} onchange={pick} />

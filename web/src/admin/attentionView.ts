@@ -1,0 +1,94 @@
+import { plural } from '../lib/texts'
+import type { AdminSignal } from '../lib/types.gen'
+import { confirmKinds } from './labels'
+import { place } from './menu'
+import { rubles } from './overviewView'
+import type { IconName } from './ui/icons'
+
+// Пункт «Нужно внимание» для экрана. Что важно и на каком экране это решается, говорит ядро (kind, screen,
+// target), здесь подписи и адрес экрана решения на новом месте.
+
+export interface Signal {
+  key: string
+  icon: IconName
+  warn: boolean
+  title: string
+  text: string
+  action: string
+  href: string
+  users: { id: number; href: string }[]
+}
+
+/** Сколько ждёт: «12 мин», «2 ч 14 мин», «3 дн». */
+export function age(since: string | null, now: Date): string {
+  if (!since) return ''
+  const min = Math.max(0, Math.floor((now.getTime() - new Date(since).getTime()) / 60_000))
+  if (min < 60) return `${min} мин`
+  const h = Math.floor(min / 60)
+  if (h < 24) return min % 60 ? `${h} ч ${min % 60} мин` : `${h} ч`
+  return `${Math.floor(h / 24)} дн`
+}
+
+const n = (count: number, forms: string[]) => `${count} ${plural(count, forms)}`
+
+export function signalView(s: AdminSignal, now: Date): Signal {
+  const base = { key: `${s.kind}:${s.target}`, warn: true, users: [], href: place(s.screen) }
+  switch (s.kind) {
+    case 'pending_payments':
+      return {
+        ...base,
+        icon: 'clock',
+        title: `${n(s.count, ['платёж ждёт', 'платежа ждут', 'платежей ждут'])} ответа кассы`,
+        text: `На ${rubles(s.amount)} ₽. Самый старый ждёт ${age(s.since, now)}.`,
+        action: 'Проверить',
+        href: place(s.screen, 'pending'),
+      }
+    case 'gateway_no_keys':
+      return {
+        ...base,
+        icon: 'key',
+        title: `Касса ${s.title || s.target} без ключей`,
+        text: 'Включена, но абоненты её не видят, пока нет ключей магазина.',
+        action: 'Добавить ключи',
+        href: place(s.screen, s.target),
+      }
+    case 'requests':
+      return {
+        ...base,
+        icon: 'shield',
+        warn: false,
+        title: `${n(s.count, ['заявка ждёт', 'заявки ждут', 'заявок ждут'])} «Да»`,
+        text: `Первая: ${confirmKinds[s.target] ?? s.target}, ждёт ${age(s.since, now)}. Ответ в боте у владельца.`,
+        action: 'Открыть',
+      }
+    case 'stuck_tasks':
+      return {
+        ...base,
+        icon: 'refresh',
+        title: n(s.count, ['задача панели зависла', 'задачи панели зависли', 'задач панели зависли']),
+        text: 'Панель не отвечает дольше часа. Абоненты:',
+        action: 'Открыть абонента',
+        href: s.users[0] ? place(s.screen, String(s.users[0])) : place(s.screen),
+        users: s.users.map((id) => ({ id, href: place(s.screen, String(id)) })),
+      }
+    case 'no_chat':
+      return {
+        ...base,
+        icon: 'bell',
+        warn: false,
+        title: 'Группа уведомлений не привязана',
+        text: 'Уведомления о платежах и заявках никуда не приходят.',
+        action: 'Привязать',
+      }
+    case 'maintenance':
+      return {
+        ...base,
+        icon: 'wrench',
+        title: 'Включены техработы',
+        text: 'Абоненты видят сообщение о техработах вместо бота.',
+        action: 'Открыть',
+      }
+    default:
+      return { ...base, icon: 'alert', title: s.kind, text: '', action: 'Открыть' }
+  }
+}

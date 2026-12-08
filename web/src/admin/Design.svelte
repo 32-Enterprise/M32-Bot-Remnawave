@@ -116,7 +116,7 @@
   )
 </script>
 
-<ScreenHead title="Оформление" note="Вид бота в Telegram. Превью справа строится по несохранённым правкам.">
+<ScreenHead title="Меню и кнопки" note="Вид бота в Telegram. Превью справа строится по несохранённым правкам.">
   {#snippet action()}
     {#if design}<button onclick={sendMe}>Прислать мне</button>{/if}
   {/snippet}

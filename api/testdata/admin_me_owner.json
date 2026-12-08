@@ -41,5 +41,7 @@
       "ok": "#7ad373",
       "warn": "#e0a85a"
     }
-  }
+  },
+  "name": "Worker",
+  "bot": "test_bot"
 }

@@ -8,6 +8,7 @@ import (
 )
 
 // У каждой настройки, которую правят на своём экране, есть экран-владелец: «Настройки» её не показывают.
+// Контакт поддержки, приложения подключения и токен бота правят в самих «Настройках» (экран settings).
 // Проверка идёт по всем кассам, подключённым к процессу.
 func TestSettingScreens(t *testing.T) {
 	reg := settings.Registry()
@@ -23,7 +24,7 @@ func TestSettingScreens(t *testing.T) {
 	named := map[string]string{
 		"bot.menu": settings.ScreenDesign, "bot.buttons": settings.ScreenDesign, "bot.custom": settings.ScreenDesign,
 		"bot.button_emoji": settings.ScreenDesign, "trial.enabled": settings.ScreenDesign, "gifts.enabled": settings.ScreenDesign,
-		"support.contact": settings.ScreenBot, "connect.apps": settings.ScreenBot, "bot.token": settings.ScreenBot,
+		"support.contact": settings.ScreenSettings, "connect.apps": settings.ScreenSettings, "bot.token": settings.ScreenSettings,
 		"bot.mode": settings.ScreenMiniApp, "app.miniapp": settings.ScreenMiniApp, "app.name": settings.ScreenMiniApp,
 		"app.fullscreen": settings.ScreenMiniApp,
 		"maintenance.on": settings.ScreenMaintenance,
