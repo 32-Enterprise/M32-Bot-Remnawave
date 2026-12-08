@@ -117,17 +117,18 @@
 <style>
   .acts-row {
     display: flex;
-    gap: 6px;
-    padding: 16px 24px 20px;
-    border-bottom: 1px solid var(--rule-2);
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 16px 24px;
   }
   .sp {
     flex: 1;
   }
   .act-form {
-    padding: 16px 24px;
-    border-bottom: 1px solid var(--rule-2);
-    background: var(--fill-1);
+    margin: 0 24px 16px;
+    padding: 16px;
+    border: 1px solid var(--rule-2);
+    border-radius: var(--r-m);
   }
   .line {
     display: flex;
@@ -143,9 +144,11 @@
     border: 0;
   }
   @media (max-width: 760px) {
-    .acts-row,
-    .act-form {
+    .acts-row {
       padding-inline: 16px;
+    }
+    .act-form {
+      margin-inline: 16px;
     }
   }
 </style>

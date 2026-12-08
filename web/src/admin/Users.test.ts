@@ -28,9 +28,9 @@ describe('экран «Абоненты»', () => {
     for (const p of pills) expect(p).toMatch(/^pill (ok|info|warn|danger|muted):/)
     for (const td of root.querySelectorAll('td')) expect(td.hasAttribute('data-label')).toBe(true)
     // Число у «Активных» из живого состояния меню, у остальных видов чисел нет.
-    const tabs = [...root.querySelectorAll('.views button')].map((b) => b.textContent)
+    const tabs = [...root.querySelectorAll('[role=tablist][aria-label="Виды"] [role=tab]')].map((b) => b.textContent)
     expect(tabs).toEqual(['Все', 'Активные1', 'Пробные', 'Истекли', 'Без подписки', 'Забанены'])
-    expect(root.querySelector('.views button[aria-pressed="true"]')?.textContent).toBe('Все')
+    expect(root.querySelector('[role=tab][aria-selected="true"]')?.textContent).toBe('Все')
 
     type(root.querySelector('input[type=search]') as HTMLInputElement, 'ivan')
     root.querySelector('form[role=search]')!.dispatchEvent(new Event('submit', { cancelable: true }))
@@ -40,7 +40,7 @@ describe('экран «Абоненты»', () => {
     button(root, 'Забанены').click()
     await settle()
     expect(calls.at(-1)?.path).toBe('/users?q=ivan&filter=banned')
-    expect(root.querySelector('.views button[aria-pressed="true"]')?.textContent).toBe('Забанены')
+    expect(root.querySelector('[role=tab][aria-selected="true"]')?.textContent).toBe('Забанены')
   })
 
   it('«Ещё» дописывает следующую страницу к списку', async () => {
@@ -51,9 +51,13 @@ describe('экран «Абоненты»', () => {
     await settle()
     expect(calls.at(-1)?.path).toBe('/users?cursor=5')
     expect(root.querySelectorAll('tbody tr')).toHaveLength(3)
-    expect(root.querySelector('.foot-row')?.textContent).toContain('Показано 3')
+    expect(root.querySelector('.dt-foot')?.textContent).toContain('Показано 3')
   })
 })
+
+// Вкладка карточки по названию: у «Платежей» и «Устройств» справа число.
+const tab = (root: HTMLElement, title: string) =>
+  [...root.querySelectorAll<HTMLButtonElement>('[role=dialog] [role=tab]')].find((t) => t.firstChild?.textContent === title)!
 
 describe('карточка абонента панелью справа', () => {
   const card = golden<AdminUserCard>('admin_user_card')
@@ -65,8 +69,8 @@ describe('карточка абонента панелью справа', () => 
     const r = await showScreen(Users, { arg: String(card.id) })
     expect(r.querySelectorAll('tbody tr')).toHaveLength(2)
     expect(r.querySelector('tr.sel .who-name')?.textContent).toBe('@ivan')
-    expect(r.querySelector('.drawer h1')?.textContent).toBe('@ivan')
-    expect(r.querySelector('.drawer .pos')?.textContent).toBe('2 / 2')
+    expect(r.querySelector('[role=dialog][aria-label="Карточка абонента"] h1')?.textContent).toBe('@ivan')
+    expect(r.querySelector('[role=dialog] .pos')?.textContent).toBe('2 / 2')
     expect(r.querySelector('a[aria-label="Предыдущий"]')?.getAttribute('href')).toBe('#/users/14')
     expect(r.querySelector('a[aria-label="Следующий"]')?.hasAttribute('href')).toBe(false)
   })
@@ -92,7 +96,11 @@ describe('карточка абонента панелью справа', () => 
     button(root, 'Баланс').click()
     await settle()
     for (const t of ['Начислить', 'Списать']) expect(buttons(root)).toContain(t)
+    tab(root, 'Платежи').click()
+    await settle()
     expect(root.textContent).toContain('правка админом')
+    tab(root, 'Журнал').click()
+    await settle()
     expect(root.textContent).toContain('правка баланса')
     expect(root.textContent).not.toContain('balance.adjust')
   })
@@ -103,7 +111,10 @@ describe('карточка абонента панелью справа', () => 
     const root = await showScreen(Users, { arg: String(card.id) })
     const b = buttons(root)
     expect(b).toContain('Написать')
-    for (const t of ['Выдать дни', 'Баланс', 'Начислить', 'Сбросить все']) expect(b).not.toContain(t)
+    for (const t of ['Выдать дни', 'Баланс', 'Начислить']) expect(b).not.toContain(t)
+    tab(root, 'Устройства').click()
+    await settle()
+    expect(buttons(root)).not.toContain('Сбросить все')
     expect(root.querySelector('button[aria-label="Ещё"]')).toBeNull()
     button(root, 'Написать').click()
     await settle()
