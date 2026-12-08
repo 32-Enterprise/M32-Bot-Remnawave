@@ -6,8 +6,7 @@ M32 ставится одной командой на сервер с Debian 12+
 
 ## Что понадобится
 
-- сервер, на котором вы root или можете `sudo`, с программами `curl`, `openssl`, `systemctl` (на Debian и Ubuntu они есть;
-  для Caddy нужен ещё `gpg`: `apt install gnupg`);
+- сервер, на котором вы root или можете `sudo`, с программами `curl`, `openssl`, `systemctl` (на Debian и Ubuntu они есть);
 - домен, у которого A-запись уже смотрит на адрес сервера;
 - токен бота от [@BotFather](https://t.me/BotFather);
 - ваш Telegram ID (число, его покажет [@userinfobot](https://t.me/userinfobot));

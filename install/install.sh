@@ -1038,16 +1038,23 @@ apt_get() {
   die "apt занят дольше 10 минут" "Дождитесь конца автообновления системы и запустите установщик снова"
 }
 
+CADDY_KEYRING=/usr/share/keyrings/caddy-stable-archive-keyring.gpg
+CADDY_LIST=/etc/apt/sources.list.d/caddy-stable.list
+
+# dearmor: ключ OpenPGP из текстового вида в двоичный, то же, что gpg --dearmor. apt читает .gpg только двоичным,
+# а gpg на свежем Debian нет: тело ключа это base64 между пустой строкой после заголовка и строкой суммы =XXXX.
+dearmor() {
+  tr -d '\r' | sed -e '1,/^$/d' -e '/^=/,$d' -e '/^-----END/,$d' | base64 -d
+}
+
 # install_caddy ставит Caddy из официального репозитория проекта. Ошибки проверяет сам: идёт под крутилкой.
 install_caddy() {
-  command -v gpg >/dev/null 2>&1 || die "для установки Caddy нужен gpg" "apt install gnupg и запустите установщик снова"
-  curl -fsSL --proto '=https' --tlsv1.2 https://dl.cloudsmith.io/public/caddy/stable/gpg.key |
-    gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg ||
+  { curl -fsSL --proto '=https' --tlsv1.2 https://dl.cloudsmith.io/public/caddy/stable/gpg.key | dearmor >"$CADDY_KEYRING"; } &&
+    [ -s "$CADDY_KEYRING" ] ||
     die "не скачался ключ репозитория Caddy" "Проверьте, что сервер видит dl.cloudsmith.io, и запустите снова"
-  curl -fsSL --proto '=https' --tlsv1.2 https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt \
-    -o /etc/apt/sources.list.d/caddy-stable.list ||
+  curl -fsSL --proto '=https' --tlsv1.2 https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt -o "$CADDY_LIST" ||
     die "не скачался список пакетов Caddy" "Проверьте, что сервер видит dl.cloudsmith.io, и запустите снова"
-  chmod 0644 /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
+  chmod 0644 "$CADDY_KEYRING" "$CADDY_LIST"
   apt_get update -qq || die "apt не обновил список пакетов" "Ошибка apt в журнале ниже: исправьте и запустите снова"
   apt_get install -y -qq caddy || die "apt не поставил Caddy" "Ошибка apt в журнале ниже: исправьте и запустите снова"
 }

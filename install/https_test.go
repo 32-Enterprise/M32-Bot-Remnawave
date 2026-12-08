@@ -1,6 +1,8 @@
 package install
 
 import (
+	"bytes"
+	"encoding/base64"
 	"os"
 	"path/filepath"
 	"strings"
@@ -102,5 +104,64 @@ func TestSetupHTTPSAlreadyConfigured(t *testing.T) {
 		caddy_config > $CADDYFILE; setup_https; echo "DONE=$HTTPS_DONE"`)
 	if err != nil || !strings.Contains(out, "DONE=1") || strings.Contains(out, "server_name") || strings.Contains(out, "CADDY-INSTALLED") {
 		t.Fatalf("повторный запуск должен узнать свою настройку: %v\n%s", err, out)
+	}
+}
+
+// armor заворачивает байты в текстовый вид ключа OpenPGP, как его отдаёт репозиторий Caddy.
+func armor(raw []byte) string {
+	b64 := base64.StdEncoding.EncodeToString(raw)
+	var lines []string
+	for len(b64) > 64 {
+		lines = append(lines, b64[:64])
+		b64 = b64[64:]
+	}
+	lines = append(lines, b64)
+	return "-----BEGIN PGP PUBLIC KEY BLOCK-----\nComment: test\n\n" + strings.Join(lines, "\n") +
+		"\n=wl92\n-----END PGP PUBLIC KEY BLOCK-----\n"
+}
+
+// Ключ репозитория Caddy переводится в двоичный вид без gpg: на свежем Debian gpg нет, и установка на этом вставала.
+func TestDearmorWithoutGpg(t *testing.T) {
+	raw := make([]byte, 300)
+	for i := range raw {
+		raw[i] = byte(i * 7)
+	}
+	for name, text := range map[string]string{"LF": armor(raw), "CRLF": strings.ReplaceAll(armor(raw), "\n", "\r\n")} {
+		dir := t.TempDir()
+		in, out := filepath.Join(dir, "key.asc"), filepath.Join(dir, "key.gpg")
+		if err := os.WriteFile(in, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if o, err := bash(t, nil, `dearmor <`+in+` >`+out); err != nil {
+			t.Fatalf("%s: %v\n%s", name, err, o)
+		}
+		if got, _ := os.ReadFile(out); !bytes.Equal(got, raw) {
+			t.Errorf("%s: ключ после перевода не совпал с исходным", name)
+		}
+	}
+}
+
+// Caddy ставится на сервере без gpg: ключ ложится в keyring двоичным, gpg не зовётся.
+func TestInstallCaddyWithoutGpg(t *testing.T) {
+	dir := t.TempDir()
+	raw := []byte("двоичный ключ репозитория")
+	key := filepath.Join(dir, "gpg.key")
+	if err := os.WriteFile(key, []byte(armor(raw)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := bash(t, nil, `CADDY_KEYRING=`+dir+`/caddy.gpg; CADDY_LIST=`+dir+`/caddy.list
+gpg() { echo GPG-CALLED; return 127; }
+curl() {
+  local o="" u=""
+  while [ $# -gt 0 ]; do case "$1" in -o) o="$2"; shift ;; https://*) u="$1" ;; esac; shift; done
+  case "$u" in *gpg.key) cat `+key+` ;; *) echo "deb https://dl.cloudsmith.io/public/caddy/stable/deb/debian any-version main" >"$o" ;; esac
+}
+apt_get() { echo "APT $*"; }
+install_caddy`)
+	if err != nil || strings.Contains(out, "GPG-CALLED") || !strings.Contains(out, "APT install -y -qq caddy") {
+		t.Fatalf("Caddy без gpg не поставился: %v\n%s", err, out)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dir, "caddy.gpg")); !bytes.Equal(got, raw) {
+		t.Errorf("в keyring не двоичный ключ: %q", got)
 	}
 }
