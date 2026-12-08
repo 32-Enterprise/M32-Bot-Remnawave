@@ -203,7 +203,7 @@
   .av.lg {
     width: 44px;
     height: 44px;
-    font-size: 18px;
+    font-size: 20px;
   }
   @media (max-width: 760px) {
     .drawer {

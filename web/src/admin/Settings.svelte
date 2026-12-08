@@ -210,7 +210,7 @@
     color: var(--ink-3-fill);
   }
   .search:focus-within {
-    border-color: color-mix(in oklab, var(--link) 60%, var(--rule));
+    border-color: var(--focus);
     background: var(--sheet);
     box-shadow: var(--ring);
   }

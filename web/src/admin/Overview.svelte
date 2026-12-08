@@ -142,7 +142,7 @@
   }
   .lbl {
     font-size: 14px;
-    font-weight: 560;
+    font-weight: 500;
   }
   .lbl span {
     color: var(--ink-3);

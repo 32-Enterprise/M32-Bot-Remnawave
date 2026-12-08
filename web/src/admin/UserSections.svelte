@@ -178,7 +178,7 @@
     overflow-wrap: anywhere;
   }
   .v b {
-    font-weight: 560;
+    font-weight: 500;
   }
   .grow {
     flex: 1;
@@ -246,7 +246,7 @@
   .amt {
     color: var(--ink);
     font-size: 13px;
-    font-weight: 560;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }

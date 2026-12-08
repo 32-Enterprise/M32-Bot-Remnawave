@@ -1,6 +1,6 @@
-/* Админка «Пульт»: характер даёт типографика и один цвет бренда, а не украшения. Меню на тёмной подложке,
-   работа на листе светлее. Цвет бренда только у главной кнопки экрана, линии графика и метки выбранного,
-   цветной текст только у проблемы. Шрифт три ступени: 12, 13, 14, плюс заголовки и крупные цифры.
+/* Админка: нейтральная основа, серый и белый. Цвет бренда только у главной кнопки, выбранного пункта меню
+   и вкладки, ссылок, фокуса, включённого переключателя и данных графиков; цвет статусов только у меток.
+   Шрифт Onest 400, 500, 600: заголовок страницы 20, раздела 15, текст 14, таблица 13, подпись 12.
    Стиль в файлах по порядку подключения (main.ts): tokens.css (шрифт и производные токены), style.css (основа
    и каркас), controls.css (кнопки, поля, сегменты), blocks.css (блоки экранов, цифры, формы), tables.css
    (таблицы, метки состояния, кружки с буквами), lists.css (экраны-списки во всю ширину листа), responsive.css
@@ -16,27 +16,25 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 400 13px/1.45 var(--sans);
+  font: 400 14px/1.5 var(--sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-/* Ссылка в тексте цветом текста с тонким подчёркиванием: цвет бренда остаётся за главной кнопкой. */
+/* Ссылка в тексте цветом ссылки палитры, подчёркивание при наведении. */
 a {
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--ink-3) 45%, transparent);
-  text-decoration-thickness: 1px;
+  color: var(--link);
+  text-decoration: none;
   text-underline-offset: 3px;
 }
 
 a:hover {
-  text-decoration-color: var(--ink-3);
+  text-decoration: underline;
 }
 
 h1 {
   margin: 0;
-  font-size: 22px;
+  font-size: 20px;
   line-height: 1.25;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -44,7 +42,7 @@ h1 {
 
 h2 {
   margin: 28px 0 10px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -60,7 +58,7 @@ p {
 }
 
 :focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--link) 60%, transparent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -91,7 +89,7 @@ svg.i {
 /* Каркас: меню на подложке, работа на листе. */
 .app {
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -140,7 +138,7 @@ svg.i {
 }
 
 .crumbs .p {
-  font-weight: 560;
+  font-weight: 500;
 }
 
 .bar .sp {
@@ -188,13 +186,14 @@ main.center {
   border-radius: var(--r-s);
   color: var(--ink-2);
   font-size: 14px;
-  font-weight: 450;
+  font-weight: 400;
   text-decoration: none;
 }
 
 .nav a:hover {
   background: var(--fill-1);
   color: var(--ink);
+  text-decoration: none;
 }
 
 .nav a svg.i {
@@ -217,13 +216,13 @@ main.center {
   white-space: nowrap;
 }
 
-/* Метка «ждут» лежит на подложке меню, а не на листе: цвет «внимания» ближе к тексту, иначе ниже 4.5. */
+/* Счётчик ждущих: метка «внимания» словом статуса на своём фоне. */
 .nav .meta.warn {
   padding: 1px 6px;
   border-radius: var(--r-xs);
-  background: var(--soft-warn);
-  color: color-mix(in oklab, var(--warn) 75%, var(--text));
-  font-weight: 550;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-weight: 500;
 }
 
 .nav a.on .meta:not(.warn) {
@@ -231,13 +230,13 @@ main.center {
 }
 
 .nav a.on {
-  background: var(--fill-2);
+  background: var(--nav-on);
   color: var(--ink);
-  font-weight: 520;
+  font-weight: 500;
 }
 
 .nav a.on svg.i {
-  color: var(--ink);
+  color: var(--link);
 }
 
 .nav .kids {
@@ -255,24 +254,7 @@ main.center {
   font-size: 13px;
 }
 
-.nav .kids a.on {
-  background: none;
-  color: var(--ink);
-  font-weight: 520;
-}
-
-.nav .kids a.on::before {
-  content: '';
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  left: -10.5px;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--link);
-}
-
-/* Знак админки: иконка бота на квадрате цвета бренда. */
+/* Знак админки: иконка бота на сером квадрате. */
 .mark {
   display: grid;
   flex: none;
@@ -280,8 +262,7 @@ main.center {
   width: 26px;
   height: 26px;
   border-radius: var(--r-s);
-  background: var(--accent);
-  box-shadow: var(--btn-hi);
+  background: var(--n4);
   overflow: hidden;
 }
 

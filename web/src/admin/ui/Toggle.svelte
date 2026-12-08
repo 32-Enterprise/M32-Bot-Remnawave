@@ -90,7 +90,7 @@
     transform: translateX(12px);
   }
   input:focus-visible + .track {
-    outline: 2px solid color-mix(in srgb, var(--link) 60%, transparent);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 </style>

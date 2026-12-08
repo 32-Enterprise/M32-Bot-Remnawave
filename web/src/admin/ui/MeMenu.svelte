@@ -78,7 +78,7 @@
     border: 0;
     background: none;
     color: var(--ink-2);
-    font-weight: 450;
+    font-weight: 400;
   }
   .themes button:hover:not(:disabled),
   .out:hover:not(:disabled) {
@@ -88,7 +88,7 @@
   .themes button.on {
     background: var(--fill-2);
     color: var(--ink);
-    font-weight: 520;
+    font-weight: 500;
   }
   .themes button.on :global(svg.i) {
     color: var(--ink);

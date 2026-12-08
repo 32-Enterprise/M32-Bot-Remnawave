@@ -70,6 +70,6 @@
     color: var(--ink);
   }
   .menu button.danger {
-    color: var(--danger);
+    color: var(--danger-fg);
   }
 </style>

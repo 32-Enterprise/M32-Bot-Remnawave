@@ -66,7 +66,7 @@
     padding: 1px 6px;
     border-radius: var(--r-xs);
     background: var(--soft-warn);
-    color: var(--warn);
+    color: var(--warn-fg);
     font-size: 12px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -90,12 +90,12 @@
   }
   .ic.warn {
     background: var(--soft-warn);
-    color: var(--warn);
+    color: var(--warn-fg);
   }
   b {
     display: block;
     font-size: 14px;
-    font-weight: 560;
+    font-weight: 500;
     line-height: 28px;
   }
   p {

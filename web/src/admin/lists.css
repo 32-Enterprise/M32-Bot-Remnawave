@@ -66,7 +66,7 @@
 }
 
 .views button b.warn {
-  color: var(--warn);
+  color: var(--warn-fg);
 }
 
 /* Фильтр метками: выбранный сплошной рамкой с подписью и значением, пустой пунктиром. */
@@ -136,13 +136,9 @@
   padding-right: 20px;
 }
 
-/* Строка, открытая в карточке справа: подложка и линия слева. */
+/* Строка, открытая в карточке справа: серая подложка. */
 table.tbl tr.sel td {
-  background: var(--tint);
-}
-
-table.tbl tr.sel td:first-child {
-  box-shadow: inset 2px 0 0 var(--link);
+  background: var(--n4);
 }
 
 table.tbl tr.pick {
@@ -154,7 +150,7 @@ table.tbl tr.grp td {
   height: 36px;
   background: var(--fill-1);
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 table.tbl tr.grp td .muted {
@@ -171,12 +167,11 @@ table.tbl tr.grp td.gr {
 
 table.tbl tr.grp td.gr b {
   color: var(--ink-2);
-  font-weight: 560;
+  font-weight: 500;
 }
 
 table.tbl tr.grp.warn td {
-  background: var(--soft-warn);
-  color: var(--warn);
+  color: var(--warn-fg);
 }
 
 table.tbl tbody tr.grp:hover td {
@@ -184,7 +179,7 @@ table.tbl tbody tr.grp:hover td {
 }
 
 table.tbl tbody tr.grp.warn:hover td {
-  background: var(--soft-warn);
+  background: var(--fill-1);
 }
 
 .who b {
@@ -271,10 +266,6 @@ button.lk:hover:not(:disabled) {
     gap: 8px;
     padding-block: 8px;
     background: var(--fill-1);
-  }
-
-  table.tbl tr.grp.warn {
-    background: var(--soft-warn);
   }
 
   table.tbl tr.grp td,

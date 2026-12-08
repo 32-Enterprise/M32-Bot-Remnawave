@@ -70,7 +70,7 @@
     margin-left: 12px;
   }
   .waits {
-    color: var(--warn);
+    color: var(--warn-fg);
     font-size: 13px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;

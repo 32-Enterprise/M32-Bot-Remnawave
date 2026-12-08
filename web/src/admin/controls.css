@@ -21,27 +21,28 @@
   gap: 8px;
 }
 
-/* Поля и кнопки: высота 30, радиус управления, рамка линией. */
+/* Поля и кнопки: высота 32, радиус 6, рамка линией, текст 14. */
 input,
 select,
 textarea,
 button,
 .btn {
   max-width: 100%;
-  min-height: 30px;
-  padding: 0 11px;
-  border: 1px solid var(--rule);
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--rule-2);
   border-radius: var(--r-s);
   background: var(--btn-bg);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 input,
 select,
 textarea {
-  background: var(--fill-1);
+  border-color: var(--rule);
+  background: var(--sheet);
 }
 
 input,
@@ -57,9 +58,8 @@ textarea::placeholder {
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: color-mix(in oklab, var(--link) 60%, var(--rule));
+  border-color: var(--focus);
   outline: none;
-  background: var(--sheet);
   box-shadow: var(--ring);
 }
 
@@ -86,7 +86,7 @@ input[type='file']::file-selector-button {
   padding: 4px 12px;
   border: 1px solid var(--rule);
   border-radius: var(--r-s);
-  background: var(--fill-2);
+  background: var(--surface-2);
   color: var(--ink);
   font: inherit;
   font-weight: 500;
@@ -114,7 +114,8 @@ button,
 
 button:hover:not(:disabled),
 .btn:hover {
-  background: var(--fill-2);
+  background: var(--surface-2);
+  text-decoration: none;
 }
 
 .btn svg.i,
@@ -122,13 +123,12 @@ button svg.i {
   color: var(--ink-3);
 }
 
-/* Главная кнопка экрана: единственное место цвета бренда на листе. */
+/* Главная кнопка экрана цветом бренда. */
 button.primary,
 .btn.primary {
   border-color: transparent;
   background: var(--accent);
   color: var(--accent-text);
-  box-shadow: var(--btn-hi);
 }
 
 button.primary:hover:not(:disabled),
@@ -143,7 +143,7 @@ button.primary svg.i,
 
 button.danger,
 .btn.danger {
-  color: var(--danger);
+  color: var(--danger-fg);
 }
 
 button.quiet,
@@ -160,18 +160,18 @@ button.quiet:hover:not(:disabled),
 }
 
 .btn.sm {
-  min-height: 26px;
-  padding: 0 9px;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 13px;
 }
 
 .btn.lg {
-  min-height: 34px;
-  padding: 0 14px;
-  font-size: 14px;
+  min-height: 36px;
+  padding: 0 16px;
 }
 
 .btn.icon {
-  width: 30px;
+  width: 32px;
   padding: 0;
 }
 
@@ -181,16 +181,14 @@ button.link {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--ink);
+  color: var(--link);
   text-align: left;
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--ink-3) 45%, transparent);
   text-underline-offset: 3px;
 }
 
 button.link:hover:not(:disabled) {
   background: none;
-  text-decoration-color: var(--ink-3);
+  text-decoration: underline;
 }
 
 button:disabled {
@@ -203,23 +201,24 @@ progress {
   accent-color: var(--accent);
 }
 
-/* Сегменты: выбор одного из нескольких, выбранный поднят листом. */
+/* Сегменты: выбор одного из нескольких, выбранный поднят поверхностью. */
 .seg {
   display: inline-flex;
   gap: 2px;
-  padding: 2px;
+  padding: 3px;
   border-radius: calc(var(--r-s) + 2px);
-  background: var(--fill-2);
+  background: var(--surface-2);
 }
 
 .seg button {
   min-height: 26px;
   padding: 0 10px;
   border: 0;
-  border-radius: var(--r-s);
+  border-radius: var(--r-xs);
   background: none;
   color: var(--ink-3-fill);
   font-size: 13px;
+  font-weight: 500;
 }
 
 .seg button:hover:not(:disabled) {
@@ -231,7 +230,5 @@ progress {
 .seg button[aria-pressed='true']:hover:not(:disabled) {
   background: var(--seg-on);
   color: var(--ink);
-  box-shadow:
-    0 1px 2px color-mix(in srgb, black 14%, transparent),
-    0 0 0 1px var(--rule-2);
+  box-shadow: 0 1px 2px color-mix(in srgb, black 8%, transparent);
 }

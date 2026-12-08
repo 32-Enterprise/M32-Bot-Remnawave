@@ -67,7 +67,7 @@
   }
   h2 {
     margin: 0;
-    font-size: 18px;
+    font-size: 20px;
     font-weight: 600;
     letter-spacing: -0.015em;
   }
@@ -82,7 +82,7 @@
     margin: 20px 0 8px;
     color: var(--ink-2);
     font-size: 13px;
-    font-weight: 550;
+    font-weight: 500;
   }
   .sub span {
     color: var(--ink-3);
@@ -148,7 +148,7 @@
     white-space: nowrap;
   }
   .val .warn {
-    color: var(--warn);
+    color: var(--warn-fg);
   }
   .val :global(svg.ch) {
     color: var(--ink-3);

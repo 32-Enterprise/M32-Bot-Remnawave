@@ -126,11 +126,11 @@
     background: var(--fill-1);
   }
   .opt.on {
-    border-color: var(--link);
-    box-shadow: 0 0 0 1px var(--link);
+    border-color: var(--text);
+    box-shadow: 0 0 0 1px var(--text);
   }
   .opt:has(input:focus-visible) {
-    outline: 2px solid var(--link);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
   .opt input {
@@ -147,7 +147,7 @@
   }
   .t b {
     font-size: 14px;
-    font-weight: 560;
+    font-weight: 500;
   }
   .now {
     padding: 0 6px;

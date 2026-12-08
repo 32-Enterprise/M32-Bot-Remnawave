@@ -148,7 +148,7 @@
   }
   li .amt {
     font-size: 14px;
-    font-weight: 560;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }

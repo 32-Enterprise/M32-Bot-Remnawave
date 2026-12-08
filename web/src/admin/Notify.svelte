@@ -159,7 +159,7 @@
           <span class="muted">Telegram сам предложит добавить бота админом с правами на темы, удаление и закреп.</span>
           {#if code}
             <div class="row">
-              {#if code.link}<a class="btn" href={code.link} target="_blank" rel="noopener noreferrer">Открыть Telegram</a>{/if}
+              {#if code.link}<a class="btn primary" href={code.link} target="_blank" rel="noopener noreferrer">Открыть Telegram</a>{/if}
               <span class="muted">{bindHint(code.code)}</span>
             </div>
           {/if}
@@ -259,21 +259,11 @@
     background: var(--surface);
   }
   .steps li.done::before {
-    border-color: var(--accent);
-    color: var(--accent);
+    border-color: var(--ok);
+    color: var(--ok-fg);
   }
   .steps .row {
     margin-top: 8px;
-  }
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    padding: 8px 14px;
-    border-radius: var(--radius-sm);
-    background: var(--accent);
-    color: var(--accent-text);
-    text-decoration: none;
-    font-weight: 600;
   }
   .wait {
     display: inline-flex;

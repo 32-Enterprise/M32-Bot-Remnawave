@@ -96,11 +96,11 @@
   }
   .ic.warn {
     background: var(--soft-warn);
-    color: var(--warn);
+    color: var(--warn-fg);
   }
   .ic.danger {
     background: var(--soft-danger);
-    color: var(--danger);
+    color: var(--danger-fg);
   }
   .main {
     display: flex;
@@ -131,7 +131,7 @@
     white-space: nowrap;
   }
   .side.danger {
-    color: var(--danger);
+    color: var(--danger-fg);
   }
   mark {
     background: none;

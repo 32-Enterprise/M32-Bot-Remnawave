@@ -129,7 +129,7 @@
     background: var(--warn);
     color: var(--sheet);
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
   }
   .set {
     margin-top: 6px;

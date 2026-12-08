@@ -72,7 +72,7 @@
   }
   .n {
     font-size: 20px;
-    font-weight: 560;
+    font-weight: 500;
     line-height: 1.15;
     letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
@@ -97,7 +97,7 @@
   }
   .cnt.warn .l,
   .cnt.warn .n {
-    color: var(--warn);
+    color: var(--warn-fg);
   }
   .cnt.warn {
     background: color-mix(in srgb, var(--warn) 6%, transparent);

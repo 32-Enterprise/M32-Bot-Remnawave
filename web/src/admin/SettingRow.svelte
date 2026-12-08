@@ -183,11 +183,10 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: var(--link);
+    background: var(--ink-2);
   }
   .sr.edit {
-    background: color-mix(in srgb, var(--link) 4%, transparent);
-    box-shadow: inset 2px 0 0 var(--link);
+    background: var(--n3);
   }
   .msg {
     margin: 0;

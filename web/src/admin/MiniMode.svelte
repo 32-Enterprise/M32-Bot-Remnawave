@@ -153,10 +153,10 @@
     gap: 6px;
   }
   .ready li :global(svg) {
-    color: var(--ok);
+    color: var(--ok-fg);
   }
   .ready li.bad :global(svg) {
-    color: var(--warn);
+    color: var(--warn-fg);
   }
   .ready a {
     color: inherit;

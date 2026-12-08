@@ -133,7 +133,7 @@
   .me-t b {
     display: block;
     font-size: 13px;
-    font-weight: 550;
+    font-weight: 500;
     line-height: 1.2;
   }
   .me-t small {

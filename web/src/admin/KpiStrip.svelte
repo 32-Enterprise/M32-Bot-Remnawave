@@ -111,7 +111,7 @@
     .v {
       margin: 0;
       justify-self: end;
-      font-size: 18px;
+      font-size: 20px;
     }
     .dl {
       justify-self: end;

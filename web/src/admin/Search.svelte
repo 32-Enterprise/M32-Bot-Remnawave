@@ -186,8 +186,8 @@
     background: none;
     box-shadow: none;
     color: var(--ink);
-    font-size: 18px;
-    font-weight: 450;
+    font-size: 20px;
+    font-weight: 400;
     letter-spacing: -0.01em;
   }
   .scopes {
