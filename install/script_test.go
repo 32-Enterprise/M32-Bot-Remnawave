@@ -292,3 +292,16 @@ func TestScriptOpenSSLCheckedFirst(t *testing.T) {
 		t.Fatal("check_openssl должен идти раньше require_root")
 	}
 }
+
+// Не хватает программы: подсказка называет пакет, в котором она лежит (ss в iproute2), а не всегда curl и openssl.
+func TestCheckToolsNamesPackages(t *testing.T) {
+	out, err := bash(t, nil, `command() { if [ "$1" = -v ]; then case "$2" in ss | useradd) return 1 ;; *) return 0 ;; esac; fi; builtin command "$@"; }
+check_tools`)
+	if err == nil {
+		t.Fatal("check_tools не остановил без ss")
+	}
+	if !strings.Contains(out, "не хватает программ: useradd ss") || !strings.Contains(out, "apt install passwd iproute2") {
+		t.Errorf("подсказка не про нужные пакеты:\n%s", out)
+	}
+}
+

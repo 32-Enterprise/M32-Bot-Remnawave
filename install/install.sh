@@ -423,13 +423,29 @@ detect_arch() {
   esac
 }
 
-# check_tools проверяет, что нужные программы есть. Сам ничего не доустанавливает.
+# pkg_of ПРОГРАММА: пакет Debian и Ubuntu, в котором она лежит.
+pkg_of() {
+  case "$1" in
+    ss) echo iproute2 ;;
+    useradd) echo passwd ;;
+    runuser) echo util-linux ;;
+    systemctl) echo systemd ;;
+    install | sort) echo coreutils ;;
+    awk) echo mawk ;;
+    *) echo "$1" ;;
+  esac
+}
+
+# check_tools проверяет, что нужные программы есть. Сам ничего не доустанавливает, а называет пакеты.
 check_tools() {
-  local missing=""
+  local c p missing="" pkgs=""
   for c in curl openssl systemctl useradd runuser install sort awk ss; do
-    command -v "$c" >/dev/null 2>&1 || missing="$missing $c"
+    command -v "$c" >/dev/null 2>&1 && continue
+    missing="$missing $c"
+    p=$(pkg_of "$c")
+    case " $pkgs " in *" $p "*) ;; *) pkgs="$pkgs $p" ;; esac
   done
-  [ -z "$missing" ] || die "не хватает программ:$missing" "Установите их (apt install curl openssl) и запустите снова"
+  [ -z "$missing" ] || die "не хватает программ:$missing" "Установите их (apt install$pkgs) и запустите снова"
 }
 
 sha256_of() {
