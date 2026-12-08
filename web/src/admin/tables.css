@@ -193,3 +193,95 @@ table.tbl td button {
 table.tbl td .row {
   margin: 0;
 }
+
+/* Таблица в рамке: списки экранов (ui/Table.svelte), вид как у DataTable. */
+.tbox {
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.tbox table.tbl {
+  font-size: 13px;
+}
+
+.tbox table.tbl th {
+  background: var(--n2);
+}
+
+.tbox table.tbl th:first-child,
+.tbox table.tbl td:first-child {
+  padding-left: 16px;
+}
+
+.tbox table.tbl th:last-child,
+.tbox table.tbl td:last-child {
+  padding-right: 16px;
+}
+
+.tbox table.tbl tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Кнопки в строке таблицы малые (28), строка не растёт от кнопки. */
+.tbox table.tbl td button {
+  min-height: 28px;
+  font-size: 13px;
+}
+
+.tbox table.tbl td button:not(.icon) {
+  padding: 0 10px;
+}
+
+/* Колонка кнопок строки: узкая, кнопки справа, подпись только для читалки. */
+.tbox table.tbl td.act {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.tbox table.tbl td.act .row {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
+.tbox .vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .tbox table.tbl tr {
+    padding: 8px 16px;
+  }
+
+  .tbox table.tbl td:first-child,
+  .tbox table.tbl td:last-child {
+    padding: 4px 0;
+  }
+
+  /* Первая колонка заголовком карточки: без подписи, слева, метка рядом. */
+  .tbox table.tbl td:first-child:not(.empty) {
+    justify-content: flex-start;
+    gap: 0;
+    padding-bottom: 6px;
+    font-weight: 500;
+  }
+
+  .tbox table.tbl td:first-child::before {
+    content: none;
+  }
+
+  .tbox table.tbl td.act {
+    justify-content: flex-end;
+    width: 100%;
+  }
+
+  .tbox table.tbl td.act::before {
+    content: none;
+  }
+}

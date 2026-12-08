@@ -177,6 +177,10 @@ button.quiet:hover:not(:disabled),
   padding: 0;
 }
 
+.btn.icon.sm {
+  width: 28px;
+}
+
 /* Кнопка, которая выглядит ссылкой: название в таблице, по которому открывается подробность. */
 button.link {
   min-height: 0;
