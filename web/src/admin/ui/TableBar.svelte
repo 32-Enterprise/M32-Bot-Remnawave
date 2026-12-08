@@ -1,0 +1,66 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte'
+  import Icon from './Icon.svelte'
+
+  // Строка над таблицей списка: поиск, фильтры и действия справа. Enter в поиске зовёт onsearch.
+  let {
+    q = $bindable(''),
+    search = '',
+    onsearch,
+    filters,
+    actions,
+  }: { q?: string; search?: string; onsearch?: (q: string) => void; filters?: Snippet; actions?: Snippet } = $props()
+
+  function submit(e: Event) {
+    e.preventDefault()
+    onsearch?.(q)
+  }
+</script>
+
+<div class="dt-bar">
+  {#if search}
+    <form class="dt-search" role="search" onsubmit={submit}>
+      <Icon name="search" size={14} />
+      <input type="search" placeholder={search} aria-label={search} bind:value={q} />
+    </form>
+  {/if}
+  {#if filters}<div class="dt-filters">{@render filters()}</div>{/if}
+  {#if actions}<div class="dt-acts">{@render actions()}</div>{/if}
+</div>
+
+<style>
+  .dt-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .dt-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 0 1 280px;
+    min-width: 0;
+    color: var(--ink-3);
+  }
+  .dt-search :global(svg) {
+    position: absolute;
+    left: 10px;
+    pointer-events: none;
+  }
+  .dt-search input {
+    width: 100%;
+    padding-left: 32px;
+  }
+  .dt-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .dt-acts {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+  }
+</style>

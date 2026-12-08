@@ -19,6 +19,7 @@
 <script lang="ts" generics="T">
   import Empty from './Empty.svelte'
   import Icon from './Icon.svelte'
+  import TableBar from './TableBar.svelte'
   import TableFoot from './TableFoot.svelte'
   import { pageOf, sorted, type Sort } from './dataTable'
 
@@ -82,28 +83,12 @@
   }
 
   const ariaSort = (c: Col<T>) => (sort?.col !== c.id ? 'none' : sort.desc ? 'descending' : 'ascending')
-
-  function submit(e: Event) {
-    e.preventDefault()
-    onsearch?.(q)
-  }
 </script>
 
 <div class="dt">
   {#snippet value(c: Col<T>, row: T)}{#if c.cell}{@render c.cell(row)}{:else}{c.text?.(row) ?? ''}{/if}{/snippet}
 
-  {#if search || filters || actions}
-    <div class="dt-bar">
-      {#if search}
-        <form class="dt-search" role="search" onsubmit={submit}>
-          <Icon name="search" size={14} />
-          <input type="search" placeholder={search} aria-label={search} bind:value={q} />
-        </form>
-      {/if}
-      {#if filters}<div class="dt-filters">{@render filters()}</div>{/if}
-      {#if actions}<div class="dt-acts">{@render actions()}</div>{/if}
-    </div>
-  {/if}
+  {#if search || filters || actions}<TableBar bind:q {search} {onsearch} {filters} {actions} />{/if}
 
   <div class="dt-box">
     <table class="tbl" aria-label={label} aria-busy={rows === null}>
@@ -148,40 +133,6 @@
 </div>
 
 <style>
-  .dt-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  .dt-search {
-    position: relative;
-    display: flex;
-    align-items: center;
-    flex: 0 1 280px;
-    min-width: 0;
-    color: var(--ink-3);
-  }
-  .dt-search :global(svg) {
-    position: absolute;
-    left: 10px;
-    pointer-events: none;
-  }
-  .dt-search input {
-    width: 100%;
-    padding-left: 32px;
-  }
-  .dt-filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .dt-acts {
-    display: flex;
-    gap: 8px;
-    margin-left: auto;
-  }
   .dt-box {
     border: 1px solid var(--rule-2);
     border-radius: var(--r-m);
