@@ -92,7 +92,7 @@
     padding: 0 6px 0 10px;
     border: 1px solid var(--rule-2);
     background: var(--fill-1);
-    color: var(--ink-3);
+    color: var(--ink-3-fill);
     font-weight: 400;
   }
   .find:hover:not(:disabled) {

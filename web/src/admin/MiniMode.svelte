@@ -144,7 +144,7 @@
     padding: 12px 20px;
     border-top: 1px solid var(--rule-2);
     background: var(--fill-1);
-    color: var(--ink-3);
+    color: var(--ink-3-fill);
     font-size: 12px;
   }
   .ready li {
