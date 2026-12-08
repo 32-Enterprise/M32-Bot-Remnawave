@@ -2,7 +2,8 @@
   import type { Snippet } from 'svelte'
   import Icon from './Icon.svelte'
 
-  // Строка над таблицей списка: поиск, фильтры и действия справа. Enter в поиске зовёт onsearch.
+  // Строка над таблицей списка: поиск, фильтры и действия справа. Enter в поиске зовёт onsearch. Поле поиска
+  // 360 точек, чтобы подсказка читалась целиком; на телефоне во всю ширину, фильтры строкой ниже.
   let {
     q = $bindable(''),
     search = '',
@@ -40,7 +41,7 @@
     position: relative;
     display: flex;
     align-items: center;
-    flex: 0 1 280px;
+    flex: 0 1 360px;
     min-width: 0;
     color: var(--ink-3);
   }
@@ -62,5 +63,10 @@
     display: flex;
     gap: 8px;
     margin-left: auto;
+  }
+  @media (max-width: 900px) {
+    .dt-search {
+      flex: 1 1 100%;
+    }
   }
 </style>

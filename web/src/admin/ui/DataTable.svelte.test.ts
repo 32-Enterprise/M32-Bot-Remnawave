@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushSync, render } from '../../lib/testing/mountTexts'
 import DataTable, { type Col } from './DataTable.svelte'
 import dtSource from './DataTable.svelte?raw'
+import barSource from './TableBar.svelte?raw'
 import { pageOf, sorted } from './dataTable'
 
 // Таблица списка: поиск, сортировка, страницы, скелет, пустое состояние, строка целиком ведёт в карточку,
@@ -122,5 +123,11 @@ describe('таблица списка', () => {
     expect(css).toMatch(/\.dt td\.main\s*{\s*grid-row:\s*1/)
     expect(css).toMatch(/\.dt td\.num\s*{\s*grid-column:\s*2;\s*grid-row:\s*1/)
     expect(dtSource).not.toMatch(/min-width:\s*\d{3,}px/)
+  })
+
+  it('поле поиска вмещает подсказку «@ник, Telegram ID, почта или код»: 360 на компьютере, во всю ширину на телефоне', () => {
+    expect(barSource).toMatch(/\.dt-search\s*{[^}]*flex:\s*0 1 360px/)
+    const phone = barSource.slice(barSource.indexOf('@media (max-width: 900px)'))
+    expect(phone).toMatch(/\.dt-search\s*{\s*flex:\s*1 1 100%/)
   })
 })
