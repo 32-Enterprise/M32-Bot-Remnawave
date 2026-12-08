@@ -2,6 +2,8 @@
 // Свой дизайн Mini App на SDK Worker, шаблон без сборщика. Экраны: главная во всех состояниях подписки, тарифы
 // с покупкой, устройства, подключение. Цену списания и оплату показывает лист Worker: дизайн называет тариф и срок.
 // Открытый сам по себе (двойной щелчок по index.html) шаблон работает на данных примера.
+// Общие надписи (кнопки, заголовки разделов, сроки) берутся из текстов Worker через wd.t: владелец правит их
+// в админке один раз для всех видов. Свои надписи шаблона лежат в COPY.
 
 /** @typedef {import('../worker-design').Design} Design */
 /** @typedef {import('../worker-design').MeResponse} Me */
@@ -12,74 +14,34 @@ const SDK = /** @type {typeof import('../worker-design')} */ (/** @type {any} */
 
 const COPY = {
   ru: {
-    title: 'Подписка',
     active: 'Подписка активна',
     ending: 'Подписка скоро закончится',
     expired: 'Подписка закончилась',
     none: 'Подписки пока нет',
-    until: 'до {date}',
-    ended: 'закончилась {date}',
-    left: ['день', 'дня', 'дней'],
-    connect: 'Подключить',
-    extend: 'Продлить',
-    renew: 'Возобновить',
-    trial: 'Попробовать бесплатно',
     choose: 'Выбрать тариф',
-    tariffs: 'Тарифы',
-    devices: 'Устройства',
-    setup: 'Подключение',
     support: 'Поддержка',
-    balance: 'Баланс',
-    back: 'Назад',
-    buy: 'Купить',
     sheet: 'Итоговую цену и оплату покажет следующий шаг.',
     paid: 'Оплачено, подписка обновлена',
     pending: 'Ждём оплату, подписка обновится сама',
-    failed: 'Платёж не прошёл',
-    noDevices: 'Устройств пока нет. Они появятся после первого подключения.',
-    remove: 'Удалить',
     removeAsk: 'Удалить устройство? Оно перестанет подключаться.',
-    link: 'Ссылка подписки',
-    copy: 'Скопировать',
     copied: 'Ссылка скопирована',
     open: 'Открыть',
     needSub: 'Сначала оформите подписку.',
-    days: ['день', 'дня', 'дней'],
   },
   en: {
-    title: 'Subscription',
     active: 'Subscription is active',
     ending: 'Subscription ends soon',
     expired: 'Subscription has ended',
     none: 'No subscription yet',
-    until: 'until {date}',
-    ended: 'ended {date}',
-    left: ['day', 'days'],
-    connect: 'Connect',
-    extend: 'Extend',
-    renew: 'Renew',
-    trial: 'Try for free',
     choose: 'Choose a plan',
-    tariffs: 'Plans',
-    devices: 'Devices',
-    setup: 'Setup',
     support: 'Support',
-    balance: 'Balance',
-    back: 'Back',
-    buy: 'Buy',
     sheet: 'The final price and payment come on the next step.',
     paid: 'Paid, your subscription is updated',
     pending: 'Waiting for payment, the subscription updates itself',
-    failed: 'The payment failed',
-    noDevices: 'No devices yet. They appear after the first connection.',
-    remove: 'Remove',
     removeAsk: 'Remove this device? It will stop connecting.',
-    link: 'Subscription link',
-    copy: 'Copy',
     copied: 'Link copied',
     open: 'Open',
     needSub: 'Get a subscription first.',
-    days: ['day', 'days'],
   },
 }
 
@@ -97,18 +59,12 @@ const app = /** @type {HTMLElement} */ (document.getElementById('app'))
 const en = () => wd.state.lang.startsWith('en')
 const copy = () => (en() ? COPY.en : COPY.ru)
 const lang = () => (en() ? 'en' : 'ru')
-
 /**
- * Форма слова после числа: три формы для русского, две для английского.
- * @param {number} n
- * @param {string[]} forms
+ * Текст Worker по ключу на языке абонента.
+ * @param {string} key
+ * @param {Record<string, string | number>} [vars]
  */
-function plural(n, forms) {
-  if (forms.length === 2) return forms[n === 1 ? 0 : 1]
-  const d = n % 10
-  const dd = n % 100
-  return forms[d === 1 && dd !== 11 ? 0 : d >= 2 && d <= 4 && (dd < 12 || dd > 14) ? 1 : 2]
-}
+const t = (key, vars) => wd.t(key, vars)
 /** @param {number} kop */
 const money = (kop) => new Intl.NumberFormat(lang(), { maximumFractionDigits: 2 }).format(kop / 100) + ' ₽'
 /** @param {string} iso */
@@ -174,31 +130,33 @@ function home() {
   const kind = homeKind(me)
   const sub = me.sub
   const trial = () => wd.trial().then(() => go('setup'), failed)
+  const connect = t('app.home_connect')
+  const renew = t('app.home_renew')
   const acts = {
-    active: [button(c.connect, () => go('setup')), button(c.extend, () => go('tariffs'), 'quiet')],
-    ending: [button(c.extend, () => go('tariffs')), button(c.connect, () => go('setup'), 'quiet')],
-    expired: [button(c.renew, () => go('tariffs'))],
-    none: me.trial_available && wd.has('trial') ? [button(c.trial, trial), button(c.choose, () => go('tariffs'), 'quiet')] : [button(c.choose, () => go('tariffs'))],
+    active: [button(connect, () => go('setup')), button(renew, () => go('tariffs'), 'quiet')],
+    ending: [button(renew, () => go('tariffs')), button(connect, () => go('setup'), 'quiet')],
+    expired: [button(renew, () => go('tariffs'))],
+    none: me.trial_available && wd.has('trial') ? [button(t('app.home_trial'), trial), button(c.choose, () => go('tariffs'), 'quiet')] : [button(c.choose, () => go('tariffs'))],
   }[kind]
   /** @type {[string, string, () => void][]} */
-  const rows = [['tariffs', c.tariffs, () => go('tariffs')]]
-  if (wd.has('devices')) rows.push(['devices', c.devices, () => go('devices')])
-  if (sub && kind !== 'expired') rows.push(['setup', c.setup, () => go('setup')])
+  const rows = [['tariffs', t('app.tab_tariffs'), () => go('tariffs')]]
+  if (wd.has('devices')) rows.push(['devices', t('app.devices_title'), () => go('devices')])
+  if (sub && kind !== 'expired') rows.push(['setup', t('app.connect_title'), () => go('setup')])
   if (wd.has('openSupport')) rows.push(['support', c.support, () => wd.openSupport().catch(failed)])
   let term = ''
-  if (sub) term = kind === 'expired' ? c.ended.replace('{date}', day(sub.expires_at)) : `${c.until.replace('{date}', day(sub.expires_at))}, ${sub.days_left} ${plural(sub.days_left, c.left)}`
+  if (sub) term = kind === 'expired' ? t('app.home_ended', { date: day(sub.expires_at) }) : `${t('app.home_until', { date: day(sub.expires_at) })}, ${t('app.buy_days', { days: sub.days_left })}`
   return [
     h(
       'section',
       { class: `status ${kind}` },
-      h('p', { class: 'eyebrow' }, me.app_name || c.title),
+      h('p', { class: 'eyebrow' }, me.app_name || t('app.sub_title')),
       h('h1', {}, c[kind]),
       sub && h('p', { class: 'plan' }, sub.tariff),
       sub && h('p', { class: 'term' }, term),
       h('div', { class: 'acts' }, acts),
     ),
     h('nav', { class: 'rows' }, rows.map(([id, text, fn]) => h('button', { type: 'button', class: 'row', 'data-row': id, onclick: fn }, text))),
-    wd.has('topup') && h('p', { class: 'balance' }, `${c.balance}: ${money(me.balance)}`),
+    wd.has('topup') && h('p', { class: 'balance' }, `${t('app.home_balance')}: ${money(me.balance)}`),
   ]
 }
 
@@ -209,31 +167,31 @@ function tariffs() {
     try {
       const r = await wd.buy({ tariff_id: pick.tariff, days: pick.days })
       if (r.status === 'paid') await go('home')
-      note = r.status === 'paid' ? c.paid : r.status === 'pending' ? c.pending : c.failed
+      note = r.status === 'paid' ? c.paid : r.status === 'pending' ? c.pending : t('app.pay_failed')
       render()
     } catch (e) {
       failed(e)
     }
   }
   return [
-    h('h1', {}, c.tariffs),
-    ...list.map((t) =>
+    h('h1', {}, t('app.tab_tariffs')),
+    ...list.map((tariff) =>
       h(
         'fieldset',
-        { class: 'tariff', role: 'radiogroup', 'aria-label': t.name },
-        h('legend', {}, t.name),
-        t.periods.map((p) => {
-          const on = pick.tariff === t.id && pick.days === p.days
+        { class: 'tariff', role: 'radiogroup', 'aria-label': tariff.name },
+        h('legend', {}, tariff.name),
+        tariff.periods.map((p) => {
+          const on = pick.tariff === tariff.id && pick.days === p.days
           const choose = () => {
-            Object.assign(pick, { tariff: t.id, days: p.days })
+            Object.assign(pick, { tariff: tariff.id, days: p.days })
             render()
           }
-          return h('button', { type: 'button', class: 'period', role: 'radio', 'aria-checked': String(on), onclick: choose }, h('span', {}, `${p.days} ${plural(p.days, c.days)}`), h('span', { class: 'price' }, money(p.price)))
+          return h('button', { type: 'button', class: 'period', role: 'radio', 'aria-checked': String(on), onclick: choose }, h('span', {}, t('app.buy_days', { days: p.days })), h('span', { class: 'price' }, money(p.price)))
         }),
       ),
     ),
     h('p', { class: 'hint' }, c.sheet),
-    h('div', { class: 'acts' }, h('button', { type: 'button', class: 'btn primary', disabled: !pick.tariff, onclick: buy }, c.buy)),
+    h('div', { class: 'acts' }, h('button', { type: 'button', class: 'btn primary', disabled: !pick.tariff, onclick: buy }, t('app.home_buy'))),
   ]
 }
 
@@ -250,22 +208,23 @@ function devices() {
     }
   }
   return [
-    h('h1', {}, c.devices),
-    list.length === 0 && h('p', { class: 'hint' }, c.noDevices),
-    h('ul', { class: 'list' }, list.map((d) => h('li', {}, h('span', {}, d.name || d.model || d.platform), wd.has('deviceDelete') && button(c.remove, () => remove(d.hwid), 'quiet')))),
+    h('h1', {}, t('app.devices_title')),
+    list.length === 0 && h('p', { class: 'hint' }, t('app.devices_empty')),
+    h('ul', { class: 'list' }, list.map((d) => h('li', {}, h('span', {}, d.name || d.model || d.platform), wd.has('deviceDelete') && button(t('app.devices_delete'), () => remove(d.hwid), 'quiet')))),
   ]
 }
 
 function setup() {
   const c = copy()
   const s = data.setup
-  if (!wd.state.me.sub) return [h('h1', {}, c.setup), h('p', { class: 'hint' }, c.needSub), h('div', { class: 'acts' }, button(c.choose, () => go('tariffs')))]
-  if (!s) return [h('h1', {}, c.setup)]
+  const title = t('app.connect_title')
+  if (!wd.state.me.sub) return [h('h1', {}, title), h('p', { class: 'hint' }, c.needSub), h('div', { class: 'acts' }, button(c.choose, () => go('tariffs')))]
+  if (!s) return [h('h1', {}, title)]
   const take = () => wd.copy({ text: s.sub_url }).then((ok) => ((note = ok ? c.copied : ''), render()), failed)
   return [
-    h('h1', {}, c.setup),
-    h('label', { class: 'field' }, h('span', {}, c.link), h('input', { readonly: true, value: s.sub_url })),
-    h('div', { class: 'acts' }, button(c.copy, take)),
+    h('h1', {}, title),
+    h('label', { class: 'field' }, h('span', {}, t('app.home_link')), h('input', { readonly: true, value: s.sub_url })),
+    h('div', { class: 'acts' }, button(t('app.home_copy'), take)),
     h('ul', { class: 'list' }, s.apps.map((a) => h('li', {}, h('span', {}, a.name), !!a.open_url && button(c.open, () => wd.openApp({ id: a.id }).catch(failed), 'quiet')))),
   ]
 }
@@ -273,9 +232,8 @@ function setup() {
 const VIEWS = { home, tariffs, devices, setup }
 
 function render() {
-  const c = copy()
   // В Telegram «Назад» в шапке Telegram, в браузере и на примере своя кнопка.
-  const back = view !== 'home' && !wd.tg.in && h('button', { type: 'button', class: 'back', onclick: () => go('home') }, c.back)
+  const back = view !== 'home' && !wd.tg.in && h('button', { type: 'button', class: 'back', onclick: () => go('home') }, t('app.back'))
   /** @type {Kid[]} */
   const kids = [back, ...VIEWS[view](), note && h('p', { class: 'note', role: 'status' }, note)]
   app.replaceChildren(...kids.filter(/** @type {(k: Kid) => k is Node | string} */ ((k) => !!k)))
@@ -294,5 +252,6 @@ SDK.connect().then(
     render()
     wd.ready()
   },
-  () => app.replaceChildren(h('p', { class: 'note' }, 'Worker не ответил. Откройте приложение заново.')),
+  // Кабинет не ответил: текст ошибки SDK уже на языке браузера.
+  (e) => app.replaceChildren(h('p', { class: 'note' }, /** @type {{ text?: string }} */ (e).text || String(e))),
 )

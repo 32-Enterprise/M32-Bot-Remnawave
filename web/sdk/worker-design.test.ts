@@ -182,6 +182,21 @@ describe('режим примера в верхнем окне', () => {
     expect(await wd.storage.get('k')).toBe('v')
   })
 
+  it('тексты Worker по умолчанию: wd.t и ошибки примера те же, что отдаёт сервер', async () => {
+    const ru = readTexts('ru')
+    const wd = await sample()
+    expect(wd.state.lang).toBe('ru')
+    expect(wd.t('app.home_connect')).toBe(ru['app.home_connect'])
+    expect(wd.t('app.buy_days', { days: 3 })).toBe('3 дня')
+    const fail = (p: Promise<unknown>) => p.catch((e: DesignError) => ({ code: e.code, text: e.text }))
+    expect(await fail(wd.promo({ code: 'NOPE' }))).toEqual({ code: 'E5001', text: ru['err.promo_not_found'] })
+    expect(await fail(wd.quote({ tariff_id: 999, days: 1 }))).toEqual({ code: 'E1001', text: ru['err.not_found'] })
+    expect(await fail(wd.giftShow({ id: 1 }))).toEqual({ code: 'E7007', text: ru['err.bridge_preview'] })
+    expect(await fail(wd.openLink({ url: 'http://x.example' }))).toEqual({ code: 'E7002', text: ru['err.bridge_bad_params'] })
+    expect(await fail(wd.call('nope' as never))).toEqual({ code: 'E7001', text: ru['err.bridge_no_method'] })
+    expect(await fail(wd.haptic({ kind: 'light' }))).toEqual({ code: 'E7001', text: ru['err.bridge_no_method'] })
+  })
+
   it('у каждого метода без точки своя функция', async () => {
     const wd = await sample()
     for (const m of Object.keys(METHODS).filter((x) => !x.includes('.'))) expect(typeof (wd as unknown as Record<string, unknown>)[m], m).toBe('function')

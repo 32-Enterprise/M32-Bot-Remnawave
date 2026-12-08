@@ -8,7 +8,7 @@ import type { Translate } from '../../lib/texts'
 import type { MeResponse } from '../../lib/types.gen'
 import type { Loader, View } from '../../lib/view'
 import type { FallbackReason } from '../design/host'
-import type { BridgeError } from '../design/protocol'
+import { BRIDGE_KEYS, type BridgeError } from '../design/protocol'
 import type { Session } from '../session'
 import type { ModelDeps } from './deps'
 
@@ -37,19 +37,6 @@ export function bridgeError(err: unknown, t: Translate): BridgeError {
 export function bridgeFail(code: string, t: Translate): BridgeFail {
   const key = BRIDGE_KEYS[code] ?? 'err.internal'
   return new BridgeFail({ code, text: t(key) })
-}
-
-const BRIDGE_KEYS: Record<string, string> = {
-  E7001: 'err.bridge_no_method',
-  E7002: 'err.bridge_bad_params',
-  E7003: 'err.bridge_busy',
-  E7004: 'err.bridge_unavailable',
-  E7005: 'err.bridge_cancelled',
-  E7006: 'err.bridge_version',
-  E7007: 'err.bridge_preview',
-  E7008: 'err.bridge_rate',
-  E7009: 'err.bridge_offline',
-  E7010: 'err.bridge_no_host',
 }
 
 /** Роутер, который запоминает, куда поток хотел перейти: экраны дизайна рисует дизайн, а не кабинет. */

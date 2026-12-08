@@ -2,7 +2,7 @@
 // в админке (app/sample.ts), живут в памяти, сервера нет. Ответы идут по такому же каналу, как у кабинета, и с той же
 // проверкой параметров, поэтому дизайн, который работает на примере, работает и в кабинете. Плашка внизу страницы
 // переключает состояние подписки и тему.
-import { httpsUrl, METHODS, parseMessage } from '../src/app/design/protocol'
+import { BRIDGE_KEYS, httpsUrl, METHODS, parseMessage } from '../src/app/design/protocol'
 import type { BridgeError, EventData, EventName, Init, MethodName, MethodParams, PayResult, Scheme } from '../src/app/design/wire'
 import type { HomeKind } from '../src/app/model/home'
 import { sampleData, type SampleData } from '../src/app/sample'
@@ -36,11 +36,12 @@ export interface Sample {
   readonly scheme: Scheme
 }
 
+/** Отказ примера кодом и текстом Worker по умолчанию: код моста берёт свой ключ err.bridge_*. */
 class Fail extends Error {
   readonly e: BridgeError
-  constructor(code: string, text: string) {
+  constructor(code: string, key = BRIDGE_KEYS[code] ?? '') {
     super(code)
-    this.e = { code, text }
+    this.e = { code, text: SDK_TEXTS.ru[key] ?? key }
   }
 }
 
@@ -85,7 +86,7 @@ export function sampleHost(win: Window, withPlate = true): Sample {
         return data.tariffs
       case 'quote': {
         const period = data.tariffs.tariffs.find((t) => t.id === q.tariff_id)?.periods.find((x) => x.days === q.days)
-        if (!period) throw new Fail('E1001', 'Этого уже нет. Откройте меню и выберите заново')
+        if (!period) throw new Fail('E1001', 'err.not_found')
         return { price: period.price, balance: data.me.balance, missing: Math.max(period.price - data.me.balance, 0), queued: false, starts_at: null }
       }
       case 'devices':
@@ -114,13 +115,13 @@ export function sampleHost(win: Window, withPlate = true): Sample {
         data.devices.devices = []
         return data.devices
       case 'promo':
-        throw new Fail('E5001', 'Такого кода нет')
+        throw new Fail('E5001', 'err.promo_not_found')
       case 'giftShow':
       case 'giftCancel':
       case 'giftClaim':
-        throw new Fail('E7007', 'В примере это не выполняется')
+        throw new Fail('E7007')
       case 'openLink':
-        if (!httpsUrl(q.url)) throw new Fail('E7002', 'Ссылка только https')
+        if (!httpsUrl(q.url)) throw new Fail('E7002')
         win.open(q.url, '_blank', 'noopener,noreferrer')
         return null
       case 'copy':
@@ -137,7 +138,7 @@ export function sampleHost(win: Window, withPlate = true): Sample {
         return store.get(q.key) ?? null
       case 'storage.set':
         if (q.value === null) store.delete(q.key)
-        else if (store.size >= 50 && !store.has(q.key)) throw new Fail('E7002', 'В хранилище дизайна до 50 ключей')
+        else if (store.size >= 50 && !store.has(q.key)) throw new Fail('E7002')
         else store.set(q.key, q.value)
         return null
       default:
@@ -148,14 +149,14 @@ export function sampleHost(win: Window, withPlate = true): Sample {
   host.onmessage = (e: MessageEvent) => {
     const parsed = parseMessage(e.data)
     if (!parsed.ok) {
-      if (parsed.id !== null) host.postMessage({ id: parsed.id, ok: false, e: { code: parsed.code, text: 'Метода нет или параметры не по форме' } })
+      if (parsed.id !== null) host.postMessage({ id: parsed.id, ok: false, e: new Fail(parsed.code).e })
       return
     }
     const { id, m } = parsed.req
-    if (NO_TG.includes(m)) return host.postMessage({ id, ok: false, e: { code: 'E7001', text: 'Этого метода здесь нет' } })
+    if (NO_TG.includes(m)) return host.postMessage({ id, ok: false, e: new Fail('E7001').e })
     answer(m, (parsed.req.p ?? {}) as never).then(
       (r) => host.postMessage({ id, ok: true, r: r ?? null }),
-      (err: unknown) => host.postMessage({ id, ok: false, e: err instanceof Fail ? err.e : { code: 'E7009', text: SDK_TEXTS.ru['err.bridge_offline']! } }),
+      (err: unknown) => host.postMessage({ id, ok: false, e: (err instanceof Fail ? err : new Fail('E7009')).e }),
     )
   }
 
@@ -168,7 +169,7 @@ export function sampleHost(win: Window, withPlate = true): Sample {
     lang: 'ru',
     scheme,
     palette: SAMPLE_PALETTE,
-    texts: {},
+    texts: { ...SDK_TEXTS.ru },
     insets: { top: 0, right: 0, bottom: 0, left: 0 },
     viewport: { width: win.innerWidth, height: win.innerHeight },
     me: data.me,

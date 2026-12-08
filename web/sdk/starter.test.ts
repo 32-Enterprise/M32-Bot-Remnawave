@@ -81,6 +81,32 @@ describe('шаблон своего дизайна на примере', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
+  it('тексты Worker в примере настоящие: ни одного сырого ключа на всех экранах и во всех состояниях', async () => {
+    vi.stubGlobal('confirm', () => true)
+    const s = await start()
+    const raw = /(^|[^\w.])(app|err)\.[a-z0-9_]+/
+    const seen: string[] = []
+    const look = () => {
+      seen.push(s.app.textContent ?? '')
+      expect(s.app.textContent).not.toMatch(raw)
+    }
+    for (const state of ['Активна', 'Кончается', 'Кончилась', 'Нет подписки']) {
+      await s.state(state)
+      look()
+      for (const screen of ['Тарифы', 'Устройства', 'Подключение']) {
+        const b = [...s.app.querySelectorAll('button')].find((x) => x.textContent === screen)
+        if (!b) continue
+        b.click()
+        await flush()
+        look()
+        await s.press('Назад')
+      }
+    }
+    // Тексты Worker по умолчанию: те же, что во встроенных видах.
+    expect(seen.join(' ')).toContain('Подключить')
+    expect(seen.join(' ')).toContain('Ссылка подписки')
+  })
+
   it('app.js проходит проверку типов по worker-design.d.ts, как в редакторе', () => {
     const p = ts.createProgram([appJs], {
       allowJs: true,

@@ -9,6 +9,20 @@ export type { HapticKind, MethodParams, MethodName, PayResult, MethodResults, In
 
 export const VERSION = 1
 
+/** Ключ текста у кода моста: тексты err.bridge_* те же, что в ядре (core/errors_design.go). */
+export const BRIDGE_KEYS: Record<string, string> = {
+  E7001: 'err.bridge_no_method',
+  E7002: 'err.bridge_bad_params',
+  E7003: 'err.bridge_busy',
+  E7004: 'err.bridge_unavailable',
+  E7005: 'err.bridge_cancelled',
+  E7006: 'err.bridge_version',
+  E7007: 'err.bridge_preview',
+  E7008: 'err.bridge_rate',
+  E7009: 'err.bridge_offline',
+  E7010: 'err.bridge_no_host',
+}
+
 /** Номер запроса: целое от 1 до 2^31 - 1, своё у каждого ждущего запроса. */
 export const MAX_ID = 2 ** 31 - 1
 
