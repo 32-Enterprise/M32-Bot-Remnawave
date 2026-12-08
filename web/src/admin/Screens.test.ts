@@ -87,8 +87,16 @@ describe('ожидание «Да» общей плашкой, без своих
     const list = golden<AdminTextList>('admin_texts')
     fakeServer({ 'GET /texts': list, 'POST /texts/set': pending })
     const root = await showScreen(Texts)
+    // Список строками: раздел и ключ видны в строке, текст открывает правку панелью справа.
+    const first = root.querySelector('.texts tbody tr')!
+    expect(first.querySelector('.sec')?.textContent).toBe('Пробный период')
+    expect(first.querySelector('code')?.textContent).toBe('trial.done')
+    expect(root.querySelector('textarea')).toBeNull()
+    ;(first.querySelector('button.nm') as HTMLButtonElement).click()
+    await settle()
     expect(root.querySelector('.text h2')?.textContent).toBe('Пробный период')
     expect(root.querySelector('.text code')?.textContent).toBe('trial.done')
+    expect(root.querySelectorAll('[role=dialog] textarea')).toHaveLength(2)
     button(root, 'Сохранить').click()
     await settle()
     expect(status(root)).toBe('До «Да» в боте действует прежний текст')
