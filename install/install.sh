@@ -122,25 +122,41 @@ pad() {
 
 pause() { if [ "$ANIM" = 1 ]; then sleep "$1"; fi; }
 
-# out_line ЗНАК ЦВЕТ ТЕКСТ: строка сообщения. В терминале длинная переносится по словам с отступом под текст,
-# в чистом выводе не режется, чтобы её можно было найти поиском по журналу.
-out_line() {
-  local mark="$1" color="$2" max=$((UI_W - 6)) line="" word words
-  if [ "$ANIM" != 1 ] || [ "$(vlen "$3")" -le "$max" ]; then
-    printf '  %s%s%s%s\n' "$mark" "$color" "$3" "$Z"
-    return 0
-  fi
+# wrap_words ПЕРВАЯ ДАЛЬШЕ ТЕКСТ: текст по словам в строки не шире ПЕРВАЯ (первая) и ДАЛЬШЕ (остальные), по строке
+# на выход. Слово длиннее строки идёт своей строкой целиком. Цвет, начатый и не сброшенный в строке, сбрасывается
+# в её конце и продолжается на следующей.
+wrap_words() {
+  local max="$1" line="" word words carry="" s re=$'\e\\[[0-9;]*m'
   # IFS явно: ловушка Ctrl-C срабатывает внутри IFS= read, и с пустым IFS строка не делилась бы на слова.
   IFS=$' \t\n' read -ra words <<<"$3"
   for word in "${words[@]}"; do
     if [ -n "$line" ] && [ $(($(vlen "$line") + 1 + $(vlen "$word"))) -gt "$max" ]; then
-      printf '  %s%s%s%s\n' "$mark" "$color" "$line" "$Z"
-      mark="  " line="$word"
+      printf '%s%s\n' "$line" "${carry:+$Z}"
+      line="$carry$word" max="$2"
     else
       line="${line:+$line }$word"
     fi
+    s="$word"
+    while [[ $s =~ $re ]]; do
+      carry="${BASH_REMATCH[0]}" s="${s#*"${BASH_REMATCH[0]}"}"
+    done
+    [ "$carry" != "$Z" ] || carry=""
   done
-  printf '  %s%s%s%s\n' "$mark" "$color" "$line" "$Z"
+  [ -z "$line" ] || printf '%s\n' "$line"
+}
+
+# out_line ЗНАК ЦВЕТ ТЕКСТ: строка сообщения. В терминале длинная переносится по словам с отступом под текст,
+# в чистом выводе не режется, чтобы её можно было найти поиском по журналу.
+out_line() {
+  local mark="$1" color="$2" max=$((UI_W - 6)) l
+  if [ "$ANIM" != 1 ] || [ "$(vlen "$3")" -le "$max" ]; then
+    printf '  %s%s%s%s\n' "$mark" "$color" "$3" "$Z"
+    return 0
+  fi
+  while IFS= read -r l; do
+    printf '  %s%s%s%s\n' "$mark" "$color" "$l" "$Z"
+    mark="  "
+  done < <(wrap_words "$max" "$max" "$3")
 }
 ok() { out_line "${A}✓$Z " "" "$*"; }
 warn() { out_line "${W}!$Z " "" "$*"; }
@@ -168,30 +184,47 @@ cline() { printf '  %s│%s %s\n' "$CARD_C" "$Z" "$*"; }
 cnote() { card_wrap "$M" "$*"; }
 cgap() { printf '  %s│%s\n' "$CARD_C" "$Z"; }
 cend() { printf '  %s╰%s%s\n' "$CARD_C" "$(rep ─ $((CARD_W - 3)))" "$Z"; }
-# crow КЛЮЧ ЗНАЧЕНИЕ [ширина ключа]: строка «ключ значение» с ключом в колонку.
-crow() { printf '  %s│%s %s%s%s %s\n' "$CARD_C" "$Z" "$M" "$(pad "$1" "${3:-13}")" "$Z" "$2"; }
+# crow КЛЮЧ ЗНАЧЕНИЕ [ширина ключа]: строка «ключ значение» с ключом в колонку. В терминале длинное значение
+# переносится по словам под колонку значений и не вылезает за карточку.
+crow() {
+  local key max l
+  key=$(pad "$1" "${3:-13}")
+  max=$((CARD_W - 5 - $(vlen "$key")))
+  if [ "$ANIM" != 1 ] || [ "$(vlen "$2")" -le "$max" ]; then
+    printf '  %s│%s %s%s%s %s\n' "$CARD_C" "$Z" "$M" "$key" "$Z" "$2"
+    return 0
+  fi
+  while IFS= read -r l; do
+    printf '  %s│%s %s%s%s %s\n' "$CARD_C" "$Z" "$M" "$key" "$Z" "$l"
+    key=$(rep ' ' "$(vlen "$key")")
+  done < <(wrap_words "$max" "$max" "$2")
+}
 
 # cwrap ТЕКСТ: строка карточки. В терминале длинный текст переносится по словам, рейка на каждой строке;
 # в чистом выводе строка не режется, чтобы её можно было найти поиском по журналу.
 cwrap() { card_wrap "" "$*"; }
 
-# card_wrap ЦВЕТ ТЕКСТ: то же для cwrap и cnote, цвет на каждой строке.
+# card_wrap ЦВЕТ ТЕКСТ [СДВИГ]: то же для cwrap и cnote, цвет на каждой строке. Отступ в начале текста (строка
+# журнала, команда) повторяется на каждой строке, а перенесённые строки идут глубже на СДВИГ пробелов, по умолчанию
+# на два, если отступ есть: видно, где кончается одна строка журнала и начинается следующая.
 card_wrap() {
-  local color="$1" max=$((CARD_W - 4)) line="" word words
-  if [ "$ANIM" != 1 ] || [ "$(vlen "$2")" -le "$max" ]; then
-    cline "$color$2$Z"
+  local color="$1" text="$2" max=$((CARD_W - 4)) lead hang l
+  if [ "$ANIM" != 1 ] || [ "$(vlen "$text")" -le "$max" ]; then
+    cline "$color$text$Z"
     return 0
   fi
-  IFS=$' \t\n' read -ra words <<<"$2"
-  for word in "${words[@]}"; do
-    if [ -n "$line" ] && [ $(($(vlen "$line") + 1 + $(vlen "$word"))) -gt "$max" ]; then
-      cline "$color$line$Z"
-      line="$word"
-    else
-      line="${line:+$line }$word"
-    fi
-  done
-  [ -z "$line" ] || cline "$color$line$Z"
+  lead="${text%%[! ]*}"
+  text="${text#"$lead"}"
+  hang="$lead"
+  if [ -n "${3:-}" ]; then
+    hang+=$(rep ' ' "$3")
+  elif [ -n "$lead" ]; then
+    hang+="  "
+  fi
+  while IFS= read -r l; do
+    cline "$lead$color$l$Z"
+    lead="$hang"
+  done < <(wrap_words $((max - ${#lead})) $((max - ${#hang})) "$text")
 }
 
 # banner ТЕКСТ [a|w|e]: широкая цветная полоса итога.
@@ -341,7 +374,7 @@ die() {
     cwrap "$B$1$Z"
     if [ -n "${2:-}" ]; then
       cgap
-      cwrap "${A}›$Z $2"
+      card_wrap "" "${A}›$Z $2" 2
     fi
     if [ "$FIX" = args ]; then key_rows; fi
     log_tail
@@ -1181,11 +1214,10 @@ NGINX
 print_proxy_hint() {
   card "https настроите вы" "$W"
   cwrap "$1"
-  cline "Caddy не ставлю и ваш веб-сервер не трогаю. Конфиг nginx ниже:"
-  cline "положите его в /etc/nginx/conf.d/worker.conf, проверьте nginx -t,"
-  cline "перечитайте конфиг и выпустите сертификат: certbot --nginx -d $DOMAIN"
+  cwrap "Caddy не ставлю и ваш веб-сервер не трогаю. Конфиг nginx ниже: положите его в /etc/nginx/conf.d/worker.conf, проверьте nginx -t, перечитайте конфиг и выпустите сертификат:"
+  card_wrap "$A2" "  certbot --nginx -d $DOMAIN"
   cgap
-  cnote "Другой прокси: направьте домен на http://$HTTP_ADDR с заголовком X-Real-IP."
+  cnote "Другой прокси: направьте домен на http://$HTTP_ADDR с X-Real-IP."
   cnote "Пока https для домена нет, Telegram не сможет присылать боту сообщения."
   cend
   printf '\n%s' "$A2"
@@ -1204,7 +1236,7 @@ setup_https() {
     return 0
   fi
   if port_busy 80 || port_busy 443; then
-    print_proxy_hint "Порт 80 или 443 на этом сервере уже занят (скорее всего, панелью или nginx)."
+    print_proxy_hint "Порт 80 или 443 уже занят: скорее всего, панелью или nginx."
     return 0
   fi
   if caddy_present; then
@@ -1378,18 +1410,18 @@ passport() {
 key_rows() {
   crow "--version v1.2.3" "поставить эту версию вместо последней" 19
   crow "--update-binary" "только заменить бинарник установленного M32" 19
-  crow "--allow-downgrade" "разрешить версию ниже установленной (с --update-binary)" 19
+  crow "--allow-downgrade" "разрешить откат версии (с --update-binary)" 19
   crow "--no-anim" "без анимации и цвета: чистый текст для журнала" 19
   crow "-h, --help" "эта справка" 19
 }
 
 usage() {
   splash
-  card "Как запускать"
-  cline "${A2}curl -fsSL $SCRIPT_URL | $(run_as root)bash$Z"
-  cnote "с ключами: ... | $(run_as root)bash -s -- --version v1.2.3"
-  cend
+  # Команда вне карточки: она длиннее строки, а скопировать её надо целиком.
+  printf '\n  %sЗапуск от root:%s\n  %scurl -fsSL %s | %sbash%s\n' "$M" "$Z" "$A2" "$SCRIPT_URL" "$(run_as root)" "$Z"
   card "Ключи"
+  cnote "После bash -s --, например: ... | $(run_as root)bash -s -- --version v1.2.3"
+  cgap
   key_rows
   cend
   printf '\n'
@@ -1440,7 +1472,7 @@ already_installed() {
   card "M32 уже установлен"
   crow "версия" "$(installed_version)"
   crow "обновить" "${A2}$(run_as root)worker update$Z  ${M}с бэкапом и откатом$Z"
-  crow "бинарник" "только заменить бинарник этим установщиком: ... | $(run_as root)bash -s -- --update-binary"
+  crow "бинарник" "${A2}... | $(run_as root)bash -s -- --update-binary$Z  ${M}только замена$Z"
   cend
   printf '\n'
 }

@@ -3,6 +3,7 @@ package install
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -448,5 +449,96 @@ func TestStopAdviceFits(t *testing.T) {
 		if got := strings.Contains(out, fixCause); got != c.same {
 			t.Errorf("%s: совет «%s» есть=%v, ждали %v\n%s", c.name, fixCause, got, c.same, out)
 		}
+	}
+}
+
+// cardLines: строки карточек (с рейкой │) без кодов цвета.
+func cardLines(out string) []string {
+	var lines []string
+	for _, l := range strings.Split(stripANSI(out), "\n") {
+		if strings.HasPrefix(l, "  │") {
+			lines = append(lines, l)
+		}
+	}
+	return lines
+}
+
+// Перенесённые строки в карточке идут с отступом: строка журнала в карточке остановки продолжается на два пробела
+// глубже своего начала, подсказка «› ...» продолжается под текстом, а не под стрелкой.
+func TestWrapKeepsIndent(t *testing.T) {
+	logf := filepath.Join(t.TempDir(), "log")
+	_ = os.WriteFile(logf, []byte("E: Не удалось получить список пакетов Caddy, временная ошибка в имени сервера\n"), 0o600)
+	out, _ := bash(t, []string{"COLUMNS=40"}, inTerminal+`TASK_LOG=1; LOG=`+logf+`
+die "не скачался список пакетов" "Проверьте, что сервер видит dl.cloudsmith.io, и запустите снова"`)
+	lines := cardLines(out)
+	var hintAt, logAt int
+	for i, l := range lines {
+		if n := len([]rune(l)); n > 38 {
+			t.Errorf("строка шире карточки: %d %q", n, l)
+		}
+		if strings.Contains(l, "› Проверьте") {
+			hintAt = i
+		}
+		if strings.Contains(l, "E: Не удалось") {
+			logAt = i
+		}
+	}
+	if hintAt == 0 || logAt == 0 {
+		t.Fatalf("нет подсказки или строки журнала:\n%s", stripANSI(out))
+	}
+	if !strings.HasPrefix(lines[logAt], "  │   E: Не удалось") || !strings.HasPrefix(lines[logAt+1], "  │     ") {
+		t.Errorf("строка журнала перенеслась без отступа:\n%s\n%s", lines[logAt], lines[logAt+1])
+	}
+	if !strings.HasPrefix(lines[hintAt+1], "  │   ") || strings.HasPrefix(lines[hintAt+1], "  │    ") {
+		t.Errorf("подсказка продолжается не под текстом: %q", lines[hintAt+1])
+	}
+}
+
+// Карточка про nginx: команда certbot своей строкой с отступом и при длинном домене переносится внутри карточки.
+func TestProxyHintFits(t *testing.T) {
+	for _, cols := range []int{80, 40} {
+		out, err := bash(t, []string{"COLUMNS=" + strconv.Itoa(cols)}, inTerminal+`DOMAIN=147-90-107-125.sslip.io
+print_proxy_hint "Порт 80 или 443 уже занят: скорее всего, панелью или nginx."`)
+		if err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		lines := cardLines(out)
+		found := false
+		for i, l := range lines {
+			if n := len([]rune(l)); n > cols-2 {
+				t.Errorf("%d колонок: строка шире карточки: %d %q", cols, n, l)
+			}
+			if strings.HasPrefix(l, "  │   certbot --nginx") {
+				found = true
+				if cols == 40 && !strings.HasPrefix(lines[i+1], "  │     147-90-107-125.sslip.io") {
+					t.Errorf("certbot перенёсся без отступа: %q", lines[i+1])
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%d колонок: certbot не своей строкой с отступом:\n%s", cols, stripANSI(out))
+		}
+	}
+}
+
+// Справка при ширине 50: строки ключей переносятся под колонку описания и не вылезают за карточку, команда установки
+// стоит одной строкой вне карточки, чтобы её можно было скопировать целиком.
+func TestHelpFitsNarrow(t *testing.T) {
+	out, err := bash(t, []string{"COLUMNS=50"}, inTerminal+`have_sudo() { return 0; }; main --help`)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	lines := cardLines(out)
+	for i, l := range lines {
+		if n := len([]rune(l)); n > 48 {
+			t.Errorf("строка шире карточки: %d %q", n, l)
+		}
+		if strings.Contains(l, "--allow-downgrade") && !strings.HasPrefix(lines[i+1], "  │ "+strings.Repeat(" ", 20)) {
+			t.Errorf("описание ключа перенеслось не под колонку: %q", lines[i+1])
+		}
+	}
+	cmd := "curl -fsSL https://raw.githubusercontent.com/32-Enterprise/M32-Bot-Remnawave/main/install/install.sh | sudo bash"
+	if !strings.Contains(stripANSI(out), "  "+cmd+"\n") {
+		t.Errorf("нет команды установки одной строкой:\n%s", stripANSI(out))
 	}
 }
