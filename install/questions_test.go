@@ -156,6 +156,22 @@ func TestShowKey(t *testing.T) {
 	}
 }
 
+// Ввод оборвался на «Сохранили?»: ключ показан, но не записан. Карточка прямо говорит, что этот ключ не сохранён
+// и при повторном запуске будет новый, чтобы его не хранили зря.
+func TestShowKeyEOF(t *testing.T) {
+	tty := filepath.Join(t.TempDir(), "tty")
+	_ = os.WriteFile(tty, nil, 0o600)
+	out, err := bash(t, []string{"WORKER_INSTALL_TTY=" + tty}, `open_input; SECRET_KEY=ключ-для-теста; show_key; echo ДАЛЬШЕ`)
+	if err == nil || strings.Contains(out, "ДАЛЬШЕ") {
+		t.Fatalf("обрыв ввода принят: %v\n%s", err, out)
+	}
+	for _, want := range []string{"этот ключ не сохранён", "при повторном запуске", "новый"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("нет %q\n%s", want, out)
+		}
+	}
+}
+
 // Пароль владельца спрашивает сам установщик в своём оформлении: короткий и несовпавший просит заново, годный
 // передаёт команде worker admin password двумя строками на вход. Подсказки самой команды на экран не попадают.
 func TestOwnerPasswordAsked(t *testing.T) {
