@@ -147,7 +147,8 @@ func TestStartGarbage(t *testing.T) {
 }
 
 func FuzzStartArg(f *testing.F) {
-	for _, s := range []string{"ref_abc", "promo_X-1", "paid_42", "paid_-1", "_", "ref_<x>", "g_aaaaaaaaaaaaaaaaaaaaaaaaaa", "c_blog1"} {
+	for _, s := range []string{"ref_abc", "promo_X-1", "paid_42", "paid_-1", "_", "ref_<x>", "g_aaaaaaaaaaaaaaaaaaaaaaaaaa", "c_blog1",
+		"web_0", "link_" + strings.Repeat("a", 60), "web_" + strings.Repeat("a", 61)} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
@@ -155,7 +156,10 @@ func FuzzStartArg(f *testing.F) {
 		if kind == "" {
 			return
 		}
-		if len(s) > maxStartArg || !word(val, 1, 32, true) || (kind != "ref" && kind != "promo" && kind != "paid" && kind != "g" && kind != "c") {
+		// Вход на сайт и привязка несут nonce до 60 знаков, остальные коды до 32.
+		long := kind == "web" || kind == "link"
+		known := long || kind == "ref" || kind == "promo" || kind == "paid" || kind == "g" || kind == "c"
+		if len(s) > maxStartArg || !known || (long && !word(val, 1, 60, true)) || (!long && !word(val, 1, 32, true)) {
 			t.Fatalf("принято плохое: %q", s)
 		}
 	})
