@@ -1,6 +1,6 @@
 <script lang="ts">
-  // «Ещё»: кто вошёл (фото из Telegram или буква), баланс с «Пополнить», друзья с приглашением, разделы строками,
-  // поддержка, свои ссылки владельца (more.links) и документы.
+  // «Ещё»: кто вошёл (фото из Telegram или буква), баланс с «Пополнить», друзья с приглашением, разделы строками
+  // без значков, поддержка, свои ссылки владельца (more.links) и документы.
   // Выключенных разделов нет (model/sections.ts).
   import Async from '../../../../lib/Async.svelte'
   import { useT } from '../../../../lib/context'
@@ -11,15 +11,12 @@
   import Friends from '../more/Friends.svelte'
   import Purse from '../more/Purse.svelte'
   import Icon from '../ui/Icon.svelte'
-  import type { AuraIcon } from '../ui/icons'
-  import Light from '../ui/Light.svelte'
   import { initial } from '../view'
 
   const t = useT()
   const app = useApp()
   const { router, tg, win } = app
   const me = app.me
-  const ICON: Record<string, AuraIcon> = { '/sub': 'shield', '/history': 'history', '/promo': 'ticket', '/gift': 'gift', '/link': 'in' }
   // Друзья своей карточкой выше, строкой они не повторяются.
   const rows = (features: string[]) => [...visibleSections(MORE_MONEY, features), ...visibleSections(MORE_ACCOUNT, features).filter((s) => s.to !== '/ref')]
   // Фото профиля из Telegram; не загрузилось: остаётся буква имени.
@@ -27,7 +24,6 @@
 </script>
 
 <main class="more">
-  <Light />
   <Async view={$me} retry={() => me.reload()}>
     {#snippet children(m)}
       {@const name = m.telegram_name || m.username || m.email}
@@ -50,7 +46,6 @@
         {#each rows(m.features) as s (s.to)}
           <li>
             <button class="au-row" type="button" onclick={() => router.go(s.to)}>
-              <span class="au-ico sm"><Icon name={ICON[s.to] ?? 'info'} size={20} /></span>
               <span class="txt"><span class="t">{$t(s.key)}</span></span>
               <span class="au-chev"><Icon name="chev" size={18} stroke={2} /></span>
             </button>
@@ -63,7 +58,6 @@
             {@const place = supportPlace(m)}
             <li>
               <button class="au-row" type="button" onclick={() => openChat(tg, win, supportLink(m))}>
-                <span class="au-ico sm"><Icon name="chat" size={20} /></span>
                 <span class="txt"><span class="t">{$t('app.tile_support')}</span></span>
                 {#if place}<span class="val">{$t(place === 'bot' ? 'app.aura_in_chat' : 'app.aura_in_tg')}</span>
                 {:else}<span class="au-chev"><Icon name="ext" size={18} stroke={2} /></span>{/if}
@@ -73,7 +67,6 @@
           {#each m.links ?? [] as l, k (k)}
             <li>
               <button class="au-row" type="button" onclick={() => openChat(tg, win, l.url)}>
-                <span class="au-ico sm"><Icon name="link" size={20} /></span>
                 <span class="txt"><span class="t">{l.text}</span></span>
                 <span class="au-chev"><Icon name="ext" size={18} stroke={2} /></span>
               </button>
@@ -83,7 +76,6 @@
             {@const url = m.legal.offer_url}
             <li>
               <button class="au-row" type="button" onclick={() => openExternal(tg, win, url)}>
-                <span class="au-ico sm"><Icon name="doc" size={20} /></span>
                 <span class="txt"><span class="t">{$t('app.legal_offer')}</span></span>
                 <span class="au-chev"><Icon name="ext" size={18} stroke={2} /></span>
               </button>
@@ -93,7 +85,6 @@
             {@const url = m.legal.privacy_url}
             <li>
               <button class="au-row" type="button" onclick={() => openExternal(tg, win, url)}>
-                <span class="au-ico sm"><Icon name="doc" size={20} /></span>
                 <span class="txt"><span class="t">{$t('app.legal_privacy')}</span></span>
                 <span class="au-chev"><Icon name="ext" size={18} stroke={2} /></span>
               </button>
@@ -108,8 +99,6 @@
 
 <style>
   .more {
-    position: relative;
-    isolation: isolate;
     max-width: 480px;
     min-height: 100dvh;
     margin: 0 auto;

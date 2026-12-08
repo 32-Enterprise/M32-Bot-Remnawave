@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Скелет главной в её форме: строка бренда, циферблат с бегущим светом, пилюля, четыре круга, плитки.
+  // Скелет главной в её форме: строка бренда, циферблат с бегущим светом, метка, четыре круга, плитки.
   import { useT } from '../../../../lib/context'
   import Dial from '../ui/Dial.svelte'
   import Light from '../ui/Light.svelte'
@@ -10,7 +10,7 @@
 <main class="home au-home" aria-busy="true">
   <span class="au-sr" role="status">{$t('app.loading')}</span>
   <section class="scene" aria-hidden="true">
-    <Light kind="scene" dim />
+    <Light dim />
     <div class="bar"><span class="au-sk brand"></span><span class="au-sk pill"></span></div>
     <Dial frac={0} loading>
       <span class="au-sk cap"></span>
@@ -26,17 +26,18 @@
   </section>
   <section class="bento" aria-hidden="true">
     <span class="au-tile tall">
-      <span class="au-sk l80"></span>
       <span class="au-sk num"></span>
       <span class="slots">{#each [1, 2, 3, 4, 5] as n (n)}<span class="au-sk"></span>{/each}</span>
     </span>
-    {#each [1, 2] as n (n)}
-      <span class="au-tile">
-        <span class="au-sk l60"></span>
-        <span class="au-sk v104"></span>
-        <span class="au-sk m88"></span>
-      </span>
-    {/each}
+    <span class="au-tile">
+      <span class="au-sk glyph"></span>
+      <span class="au-sk v104"></span>
+    </span>
+    <span class="au-tile">
+      <span class="au-sk l60"></span>
+      <span class="au-sk v72"></span>
+      <span class="au-sk m88"></span>
+    </span>
   </section>
 </main>
 
@@ -94,7 +95,10 @@
     display: grid;
     grid-template-columns: 1.12fr 1fr;
     gap: 8px;
-    margin-top: 24px;
+    margin-top: 28px;
+  }
+  .au-tile {
+    padding: 16px;
   }
   .tall {
     grid-row: span 2;
@@ -103,9 +107,9 @@
   }
   .slots {
     display: grid;
-    gap: 3px;
+    gap: 4px;
     margin-top: auto;
-    padding-top: 10px;
+    padding-top: 14px;
   }
   .cap {
     width: 64px;
@@ -132,15 +136,15 @@
     height: 10px;
     margin-top: 4px;
   }
-  .l80 {
-    width: 80px;
-    height: 12px;
-  }
   .num {
-    width: 64px;
-    height: 30px;
-    margin-top: 10px;
+    width: 96px;
+    height: 34px;
     border-radius: 10px;
+  }
+  .glyph {
+    width: 52px;
+    height: 26px;
+    border-radius: 13px;
   }
   .l60 {
     width: 60px;
@@ -148,8 +152,13 @@
   }
   .v104 {
     width: 104px;
-    height: 18px;
+    height: 16px;
     margin-top: 10px;
+  }
+  .v72 {
+    width: 72px;
+    height: 22px;
+    margin-top: 12px;
   }
   .m88 {
     width: 88px;
@@ -157,7 +166,7 @@
     margin-top: 10px;
   }
   .slots .au-sk {
-    height: 20px;
-    border-radius: 6px;
+    height: 24px;
+    border-radius: 7px;
   }
 </style>

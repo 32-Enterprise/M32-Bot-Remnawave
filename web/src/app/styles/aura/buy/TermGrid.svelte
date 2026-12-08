@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Сроки тарифа плитками на выбор: срок, скидка к самому короткому, цена и цена за месяц (считает ядро).
+  // Сроки тарифа списком на выбор: срок и цена за месяц (считает ядро) слева, цена и скидка к самому короткому справа.
   import { useT } from '../../../../lib/context'
   import { money } from '../../../../lib/texts'
   import type { TariffView } from '../../../../lib/types.gen'
@@ -16,82 +16,35 @@
   const many = $derived(tariff.periods.length > 1)
 </script>
 
-<div class="terms" role="radiogroup" aria-label={$t('app.buy_period_title')}>
+<div class="au-group terms" role="radiogroup" aria-label={$t('app.buy_period_title')}>
   {#each tariff.periods as p (p.days)}
-    <button class="term au-press" class:on={p.days === selected} role="radio" aria-checked={p.days === selected} type="button" onclick={() => onpick(p.days)}>
-      <span class="m">{termText($t, p.days)}</span>
-      {#if p.saving > 0}<span class="off">{$t('app.aura_off', { n: p.saving })}</span>{/if}
-      <span class="p">{money($t, p.price, lang)}</span>
-      {#if p.saving > 0 && p.days >= 60}
-        <span class="pm">{$t('app.aura_per_month', { price: money($t, p.per_month, lang) })}</span>
-      {:else if many && p.saving === 0}
-        <span class="pm">{$t('app.aura_no_discount')}</span>
-      {/if}
+    <button class="au-row term" role="radio" aria-checked={p.days === selected} type="button" onclick={() => onpick(p.days)}>
+      <i class="au-radio" class:on={p.days === selected} aria-hidden="true"></i>
+      <span class="txt">
+        <span class="t">{termText($t, p.days)}</span>
+        {#if p.saving > 0 && p.days >= 60}
+          <span class="s">{$t('app.aura_per_month', { price: money($t, p.per_month, lang) })}</span>
+        {:else if many && p.saving === 0}
+          <span class="s">{$t('app.aura_no_discount')}</span>
+        {/if}
+      </span>
+      <span class="end">
+        <span class="t">{money($t, p.price, lang)}</span>
+        {#if p.saving > 0}<span class="s off">{$t('app.aura_off', { n: p.saving })}</span>{/if}
+      </span>
     </button>
   {/each}
 </div>
 
 <style>
-  .terms {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+  .term + .term::before {
+    left: 50px;
   }
-  .term {
-    appearance: none;
-    position: relative;
-    min-height: 92px;
-    display: flex;
-    flex-direction: column;
-    padding: 14px 16px;
-    border: 0;
-    border-radius: var(--au-r-card);
-    background: var(--surface);
-    box-shadow: var(--au-raise);
-    color: var(--text);
-    font: inherit;
-    font-variant-numeric: tabular-nums;
-    text-align: left;
-  }
-  /* Нечётное число сроков: последний на всю ширину, без дыры в сетке. */
-  .term:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-  .m {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--hint);
-  }
-  .on .m {
-    color: var(--text);
-  }
-  .p {
-    margin-top: auto;
-    padding-top: 8px;
-    font-size: 20px;
+  .end .t {
     font-weight: 600;
-    letter-spacing: -0.015em;
-  }
-  .pm {
-    margin-top: 2px;
-    font-size: 13px;
-    color: var(--hint);
   }
   .off {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    padding: 2px 8px;
-    border-radius: 8px;
-    background: var(--au-ok-tint);
     color: var(--ok-on-tone);
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .on {
-    background:
-      radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%),
-      var(--surface);
-    box-shadow: inset 0 0 0 2px var(--accent);
+    font-weight: 550;
   }
 </style>

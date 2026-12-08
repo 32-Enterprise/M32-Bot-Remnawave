@@ -1,5 +1,6 @@
 /* «Свет»: общие части экранов вида (классы au-*). Сетка 4/8, поля 16, зазор плиток 8, секции через 24-32.
-   Радиусы: поверхности с содержимым 20, нажимаемое целиком 14, значки 12, метки 6, круг только у круглого. */
+   Радиусы: поверхности с содержимым 20, нажимаемое целиком 14, круг только у круглого. Списки без значков
+   в кружках: строка это текст, справа значение или переключатель. */
 
 .au-press {
   transition: transform 160ms var(--au-ease), background-color 160ms var(--au-ease), box-shadow 160ms var(--au-ease);
@@ -109,23 +110,19 @@ button.au-row {
 button.au-row:active {
   background: var(--au-veil-1);
 }
-/* Разделитель начинается от текста, не от края. */
+/* Разделитель от поля текста до края. */
 .au-row + .au-row::before,
 li + li > .au-row::before {
   content: '';
   position: absolute;
   top: 0;
-  left: 68px;
+  left: 16px;
   right: 0;
   height: 1px;
   background: var(--au-hair);
 }
 .au-group.compact .au-row {
   min-height: 52px;
-}
-.au-group.compact .au-row + .au-row::before,
-.au-group.compact li + li > .au-row::before {
-  left: 60px;
 }
 .au-row .txt {
   flex: 1;
@@ -148,15 +145,16 @@ li + li > .au-row::before {
   font-size: 14px;
   color: var(--hint);
 }
+.au-row .s.wrap {
+  white-space: normal;
+  line-height: 1.35;
+}
 .au-row .end {
   flex: none;
   text-align: right;
 }
 .au-row .end .t {
   font-variant-numeric: tabular-nums;
-}
-.au-row .end .plus {
-  color: var(--ok);
 }
 .au-row .val {
   flex: none;
@@ -173,42 +171,6 @@ li + li > .au-row::before {
 }
 .au-chev {
   color: color-mix(in srgb, var(--hint) 70%, transparent);
-}
-
-/* ---------- значки в круге ---------- */
-
-.au-ico {
-  width: 40px;
-  height: 40px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--surface-2);
-  color: var(--text);
-}
-.au-ico.sq {
-  border-radius: 12px;
-}
-.au-ico.sm {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-}
-.au-ico.acc {
-  background: var(--au-tint);
-  color: var(--link);
-}
-.au-ico.ok {
-  background: var(--au-ok-tint);
-  color: var(--ok);
-}
-.au-ico.n {
-  background: var(--au-tint);
-  color: var(--link-on-tone);
-  font-size: 15px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- плитки ---------- */
@@ -229,31 +191,47 @@ li + li > .au-row::before {
 button.au-tile:active {
   background: color-mix(in oklab, var(--surface), var(--surface-2) 60%);
 }
-.au-tile .lbl {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 13px;
-  font-weight: 450;
-  color: var(--hint);
+
+/* ---------- выбор и переключатель ---------- */
+
+.au-radio {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.75px color-mix(in srgb, var(--hint) 55%, transparent);
+  transition: box-shadow 160ms var(--au-ease);
 }
-.au-tile .val,
-.au-tile .mini {
-  display: block;
+.au-radio.on {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 6.5px var(--au-fill);
 }
-.au-tile .val {
-  margin-top: 4px;
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
+.au-switch {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  flex: none;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+  transition: background-color 160ms var(--au-ease);
 }
-.au-tile .val::first-letter {
-  text-transform: uppercase;
+.au-switch::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px color-mix(in srgb, black 30%, transparent);
+  transition: transform 160ms var(--au-ease);
 }
-.au-tile .mini {
-  margin-top: 2px;
-  font-size: 13px;
-  color: var(--hint);
+.au-switch.on {
+  background: var(--au-fill);
+}
+.au-switch.on::after {
+  transform: translateX(18px);
 }
 
 /* ---------- кнопки ---------- */
@@ -263,7 +241,7 @@ button.au-tile:active {
   width: auto;
   min-height: 44px;
   padding: 0 16px;
-  border-radius: 20px;
+  border-radius: 12px;
   font-size: 15px;
 }
 .au-icon-btn {

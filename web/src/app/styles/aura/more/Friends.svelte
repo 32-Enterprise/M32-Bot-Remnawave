@@ -21,7 +21,6 @@
 
 <section class="friends au-rise au-d2" aria-label={$t('app.tile_ref')}>
   <p class="t">{$t('app.tile_ref')}</p>
-  <p class="s">{$t('app.aura_ref_hint')}</p>
   <div class="stats num">
     <p><b>{r ? r.invited : ''}</b><span>{$t('app.ref_invited')}</span></p>
     <p><b>{r ? money($t, r.earned, lang) : ''}</b><span>{$t('app.ref_earned')}</span></p>
@@ -40,7 +39,7 @@
 <style>
   .friends {
     margin-top: 8px;
-    padding: 16px 18px 18px;
+    padding: 16px;
     border-radius: var(--au-r-card);
     background: var(--surface);
     box-shadow: var(--au-raise);
@@ -50,17 +49,10 @@
     font-weight: 600;
     letter-spacing: -0.015em;
   }
-  .s {
-    margin-top: 2px;
-    color: var(--hint);
-    font-size: 14px;
-  }
   .stats {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    margin-top: 16px;
-    padding-top: 14px;
-    border-top: 1px solid var(--au-hair);
+    margin-top: 12px;
   }
   .stats p + p {
     padding-left: 16px;
@@ -68,9 +60,9 @@
   }
   .stats b {
     display: block;
-    min-height: 31px;
-    font-size: 28px;
-    line-height: 1.1;
+    min-height: 26px;
+    font-size: 22px;
+    line-height: 1.15;
     font-weight: 560;
     letter-spacing: -0.03em;
   }

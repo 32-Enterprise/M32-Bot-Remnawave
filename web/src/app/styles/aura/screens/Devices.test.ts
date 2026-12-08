@@ -36,7 +36,7 @@ async function show(ep = eps()) {
   await f.loader.reload()
   const r = render(Devices, {}, dict, f.extra)
   stop = r.unmount
-  await vi.waitFor(() => expect(r.root.querySelector('.del, .empty')).not.toBeNull())
+  await vi.waitFor(() => expect(r.root.querySelector('.dev, .empty')).not.toBeNull())
   flushSync()
   return { ...r, ep }
 }
@@ -50,20 +50,23 @@ function press(root: ParentNode, label: string) {
 }
 
 describe('устройства «Свет»', () => {
-  it('места тарифа, строки устройств и строка подключения, пока есть место', async () => {
+  it('места тарифа, строки устройств без шевронов и корзин, строка подключения, пока есть место', async () => {
     const { root } = await show()
-    expect(root.querySelectorAll('.del')).toHaveLength(2)
+    expect(root.querySelectorAll('.dev')).toHaveLength(2)
+    expect(root.querySelector('.del, .au-chev')).toBeNull()
+    expect(root.textContent).not.toContain('·')
     expect(root.textContent).toContain('Подключить устройство')
     press(root, 'Подключить устройство')
     expect(window.location.hash).toBe('#/connect')
   })
 
-  it('корзина: шторка поверх экрана в body, удаление и обновление списка', async () => {
+  it('строка открывает шторку устройства в body, удаление с подтверждением и обновление списка', async () => {
     const { root, ep } = await show()
-    ;(root.querySelector('.del') as HTMLButtonElement).click()
+    ;(root.querySelector('.dev') as HTMLButtonElement).click()
     flushSync()
+    expect(sheet()?.parentElement?.parentElement).toBe(document.body)
+    press(sheet()!, 'Удалить устройство')
     const box = sheet()
-    expect(box?.parentElement?.parentElement).toBe(document.body)
     expect(box?.textContent).toContain('Удалить iPhone?')
     press(box!, 'Удалить устройство')
     await vi.waitFor(() => expect(sheet()).toBeNull())
@@ -74,8 +77,9 @@ describe('устройства «Свет»', () => {
   it('шторка закрывается отменой и Esc, отказ остаётся в шторке с кодом', async () => {
     const e = { ...golden<ErrorBody>('error_not_found'), code: 'E4040', text: 'Нет устройства' }
     const { root } = await show(eps(undefined, { resetDevices: vi.fn(async () => Promise.reject(new ApiError(404, e))) }))
-    ;(root.querySelector('.del') as HTMLButtonElement).click()
+    ;(root.querySelector('.dev') as HTMLButtonElement).click()
     flushSync()
+    press(sheet()!, 'Удалить устройство')
     press(sheet()!, 'Отмена')
     expect(sheet()).toBeNull()
     press(root, 'Сбросить все устройства')
@@ -89,7 +93,7 @@ describe('устройства «Свет»', () => {
 
   it('нажатие на строку даёт новое имя', async () => {
     const { root, ep } = await show()
-    ;(root.querySelector('.name') as HTMLButtonElement).click()
+    ;(root.querySelector('.dev') as HTMLButtonElement).click()
     flushSync()
     const input = sheet()?.querySelector('input') as HTMLInputElement
     input.value = 'Телефон'
@@ -101,7 +105,7 @@ describe('устройства «Свет»', () => {
 
   it('пустой список: что делать и кнопка подключения', async () => {
     const { root } = await show(eps({ devices: [] }))
-    expect(root.querySelector('.del')).toBeNull()
+    expect(root.querySelector('.dev')).toBeNull()
     expect(root.querySelector('.empty')).not.toBeNull()
     press(root, 'Подключить устройство')
     expect(window.location.hash).toBe('#/connect')

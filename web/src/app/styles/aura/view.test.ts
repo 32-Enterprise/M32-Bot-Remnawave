@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { golden } from '../../../lib/testing/golden'
 import { amount, format } from '../../../lib/texts'
-import type { MeResponse, SubView } from '../../../lib/types.gen'
-import { dayMonth, dialShare, initial, moneyParts, orbsOf, planDots, renewTile, statusOf } from './view'
+import type { HistoryItem, MeResponse, SubView } from '../../../lib/types.gen'
+import { byDay, countParts, dayMonth, dialShare, initial, moneyParts, orbsOf, planDots, renewTile, statusOf } from './view'
 
 const withSub = golden<MeResponse>('me_with_sub')
 const sub = (over: Partial<SubView>): MeResponse => ({ ...withSub, sub: { ...(withSub.sub as SubView), ...over } })
@@ -30,6 +30,24 @@ describe('«Свет»: подача по данным абонента', () => 
     const t = (key: string, vars?: Record<string, string | number>) => format(key === 'app.money' ? '{amount} ₽' : key, vars)
     expect(moneyParts(t, 3200000, 'ru')).toEqual({ value: amount(3200000, 'ru'), unit: '₽' })
     expect(moneyParts(t, 32050, 'ru').value).toBe('320,50')
+  })
+
+  it('число крупно отдельно от слова в нужной форме; число не в начале текста: текст целиком', () => {
+    const tr = (tpl: string) => (_: string, vars?: Record<string, string | number>) => format(tpl, vars)
+    const forms = tr('{n|устройство|устройства|устройств}')
+    expect(countParts(forms, 'app.aura_devices_count', 1)).toEqual({ value: '1', unit: 'устройство' })
+    expect(countParts(forms, 'app.aura_devices_count', 3)).toEqual({ value: '3', unit: 'устройства' })
+    expect(countParts(forms, 'app.aura_devices_count', 11)).toEqual({ value: '11', unit: 'устройств' })
+    expect(countParts(tr('подключено {n|устройство|устройства|устройств}'), 'k', 2)).toEqual({ value: '', unit: 'подключено 2 устройства' })
+  })
+
+  it('выписка по дням: подряд идущие движения одного дня вместе, порядок прежний', () => {
+    const op = (at: string, amount: number): HistoryItem => ({ created_at: at, amount, reason: 'topup' })
+    const days = byDay([op('2026-12-08T12:00:00', 500), op('2026-12-08T09:30:00', -250), op('2026-12-04T18:00:00', 100)], 'ru')
+    expect(days.map((d) => [d.label, d.items.map((x) => x.amount)])).toEqual([
+      ['8 декабря', [500, -250]],
+      ['4 декабря', [100]],
+    ])
   })
 
   it('буква аватара', () => {

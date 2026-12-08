@@ -55,6 +55,5 @@
   }
   .next {
     margin-top: 8px;
-    background: radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%), var(--surface);
   }
 </style>

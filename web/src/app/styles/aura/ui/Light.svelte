@@ -1,18 +1,17 @@
 <script lang="ts">
-  // Свет вида «Свет»: на всю ширину экрана и под кнопки Telegram, окрашен состоянием (--au-state).
-  // scene: сцена главной, круги света вокруг циферблата и медленное дыхание; soft: мягкий свет сверху экрана.
-  // Зерно рисует встроенный SVG-фильтр (без data: адресов).
+  // Свет сцены главной: на всю ширину экрана и под кнопки Telegram, окрашен состоянием (--au-state), круги света
+  // вокруг циферблата и медленное дыхание. Цвет только из палитры. Зерно рисует встроенный SVG-фильтр (без data: адресов).
+  // Внутренним экранам свет не нужен.
   interface Props {
-    kind?: 'scene' | 'soft'
     /** Приглушённый свет: загрузка, нет подписки. */
     dim?: boolean
   }
-  let { kind = 'soft', dim = false }: Props = $props()
+  let { dim = false }: Props = $props()
   const id = $props.id()
 </script>
 
-<div class="light {kind}" class:dim aria-hidden="true">
-  {#if kind === 'scene'}<div class="rings"></div>{/if}
+<div class="light" class:dim aria-hidden="true">
+  <div class="rings"></div>
   <svg class="grain" width="100%" height="100%">
     <filter id="grain-{id}">
       <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch" />
@@ -39,16 +38,15 @@
     position: absolute;
     inset: 0;
   }
+  /* Сверху свет состояния, у диска светлое пятно фона: белое в светлой теме, своё в тёмной. */
   .light::before {
     background:
-      radial-gradient(80% 36% at 50% 0%, color-mix(in srgb, var(--au-state) 22%, transparent), transparent 100%),
-      radial-gradient(240px 220px at 50% calc(var(--au-top) + 196px), color-mix(in srgb, white 85%, transparent), transparent 100%);
+      radial-gradient(80% 36% at 50% 0%, color-mix(in srgb, var(--au-state) 20%, transparent), transparent 100%),
+      radial-gradient(240px 220px at 50% calc(var(--au-top) + 196px), color-mix(in srgb, var(--surface) 85%, transparent), transparent 100%);
+    animation: glow 6s ease-in-out infinite alternate;
   }
   .light::after {
     background: linear-gradient(to bottom, transparent 60%, var(--bg));
-  }
-  .scene::before {
-    animation: glow 6s ease-in-out infinite alternate;
   }
   @keyframes glow {
     to {
@@ -69,32 +67,22 @@
     opacity: 0.05;
     mix-blend-mode: soft-light;
   }
-  .soft {
-    bottom: auto;
-    height: 300px;
-  }
-  .soft::before {
-    background: radial-gradient(80% 100% at 50% 0%, color-mix(in srgb, var(--au-state) 14%, transparent), transparent 100%);
-  }
   .dim {
     opacity: 0.55;
   }
   :global([data-theme='dark']) .light::before {
     background:
-      radial-gradient(70% 34% at 50% 0%, color-mix(in srgb, var(--au-state) 34%, transparent), transparent 100%),
-      radial-gradient(190px 190px at 50% calc(var(--au-top) + 184px), color-mix(in srgb, var(--au-state) 40%, transparent), transparent 100%);
+      radial-gradient(70% 34% at 50% 0%, color-mix(in srgb, var(--au-state) 30%, transparent), transparent 100%),
+      radial-gradient(190px 190px at 50% calc(var(--au-top) + 184px), color-mix(in srgb, var(--au-state) 36%, transparent), transparent 100%);
   }
   :global([data-theme='dark']) .light::after {
     background: linear-gradient(to bottom, transparent 55%, var(--bg));
   }
   :global([data-theme='dark']) .rings {
-    background: repeating-radial-gradient(circle at 50% var(--cy), transparent 0 43px, color-mix(in srgb, var(--au-state) 30%, transparent) 43px 44px);
+    background: repeating-radial-gradient(circle at 50% var(--cy), transparent 0 43px, color-mix(in srgb, var(--au-state) 28%, transparent) 43px 44px);
   }
   :global([data-theme='dark']) .grain {
     opacity: 0.07;
     mix-blend-mode: overlay;
-  }
-  :global([data-theme='dark']) .soft::before {
-    background: radial-gradient(80% 100% at 50% 0%, color-mix(in srgb, var(--au-state) 22%, transparent), transparent 100%);
   }
 </style>

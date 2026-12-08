@@ -25,12 +25,10 @@
 </section>
 
 <style>
+  /* Без карточки: цифра и полоса прямо под заголовком, список ниже несёт свою поверхность. */
   .meter {
-    margin-top: 20px;
-    padding: 18px 16px 16px;
-    border-radius: var(--au-r-card);
-    background: radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%), var(--surface);
-    box-shadow: var(--au-raise);
+    margin-top: 24px;
+    padding: 0 4px;
   }
   .top {
     display: flex;
@@ -62,15 +60,14 @@
     display: grid;
     grid-template-columns: repeat(var(--n), 1fr);
     gap: 6px;
-    margin-top: 16px;
+    margin-top: 14px;
   }
   .cells i {
-    height: 10px;
-    border-radius: 5px;
+    height: 8px;
+    border-radius: 4px;
     background: color-mix(in srgb, var(--text) 9%, transparent);
   }
   .cells i.on {
     background: var(--au-fill);
-    box-shadow: inset 0 1px 0 color-mix(in srgb, white 22%, transparent);
   }
 </style>

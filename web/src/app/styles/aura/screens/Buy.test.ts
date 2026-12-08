@@ -25,7 +25,8 @@ const dict = {
   'app.aura_balance_is': 'На балансе {balance}',
   'app.aura_balance_short': '{balance}, не хватает {missing}',
   'app.buy_queued': 'Включится {date}',
-  'app.promo_title': 'Промокод',
+  'app.aura_have_promo': 'У меня есть промокод',
+  'app.aura_for_term': 'за {term}',
   'app.buy_empty': 'Тарифов пока нет',
   'app.money': '{amount} ₽',
 }
@@ -80,7 +81,7 @@ describe('покупка «Свет»', () => {
     expect(buy).toHaveBeenCalledWith(1, 30, 25000, expect.any(String))
   })
 
-  it('срок плиткой: скидка и цена за месяц, выбор пересчитывает без смены адреса', async () => {
+  it('срок списком: скидка и цена за месяц, выбор пересчитывает без смены адреса', async () => {
     const { root, ep } = await show({ tariff: '1' })
     expect(root.textContent).toContain('−10%')
     expect(root.textContent).toContain('225 ₽ в месяц')
@@ -109,14 +110,15 @@ describe('покупка «Свет»', () => {
     const { root } = await show({ tariff: '2', days: '30' }, { quote: vi.fn(async () => q) }, golden<MeResponse>('me_with_sub'))
     expect(root.querySelector('h1')?.textContent).toBe('Продление')
     expect(root.querySelector('.au-head p')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Сейчас Месяц до 9 апреля')
-    expect(root.querySelector('.tag')?.closest('button')?.textContent).toContain('Месяц')
+    expect(root.querySelector('.own')?.closest('button')?.textContent).toContain('Месяц')
+    expect(root.querySelector('.tag, .au-tile')).toBeNull()
     expect(checked(root)[0]).toContain('Семья')
     expect(root.textContent).toContain('Включится 09.04.2026')
   })
 
   it('«В подарок» ведёт на подарок с тем же выбором, промокод на свой экран', async () => {
     const { root } = await show({ tariff: '1', days: '90' })
-    press(root, 'Промокод')
+    press(root, 'промокод')
     expect(window.location.hash).toBe('#/promo')
     press(root, 'В подарок')
     expect(window.location.hash).toBe('#/gift/1/90')
@@ -126,7 +128,7 @@ describe('покупка «Свет»', () => {
     const me = { ...golden<MeResponse>('me_no_sub'), features: ['app', 'balance'] }
     const { root } = await show({}, {}, me)
     expect(root.querySelector('[role=tablist]')).toBeNull()
-    expect(root.textContent).not.toContain('Промокод')
+    expect(root.textContent).not.toContain('промокод')
   })
 
   it('тарифов нет: пустой экран без кнопки оплаты', async () => {

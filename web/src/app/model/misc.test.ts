@@ -9,7 +9,7 @@ import { Copier, shortUrl } from './copy.svelte'
 import { failText, langOf } from './fail'
 import { GiftFlow, shareLink } from './gift.svelte'
 import { PromoFlow } from './promo.svelte'
-import { renewNote, renewOffer } from './renew'
+import { renewOffer } from './renew'
 import { HOME_ROWS, MORE_MONEY, supportLink, supportOn, supportPlace, visibleSections } from './sections'
 import { SubActions } from './sub.svelte'
 import { testDeps } from './testDeps'
@@ -70,20 +70,17 @@ describe('общее', () => {
 
 describe('продление на главной', () => {
   const tariffs = golden<TariffsResponse>('tariffs').tariffs
-  const t = (k: string, v?: Record<string, string | number>) => (v ? `${k} ${v.days}` : k)
 
   it('свой тариф: короткий срок; пробная и без подписки: «Купить» от самой низкой цены', () => {
     const sub = { ...(me.sub as SubView), tariff_id: tariffs[0]!.id }
     const own = renewOffer(sub, tariffs)
     expect(own).toMatchObject({ buying: false, from: false, to: `/buy/${tariffs[0]!.id}` })
     expect(own.period?.days).toBe(Math.min(...tariffs[0]!.periods.map((p) => p.days)))
-    expect(renewNote(own, sub, t)).toBe(`${tariffs[0]!.name} · app.buy_days ${own.period?.days}`)
     const none = renewOffer(null, tariffs)
     expect(none).toMatchObject({ buying: true, from: true, to: '/buy' })
     expect(none.period?.price).toBe(Math.min(...tariffs.flatMap((x) => x.periods.map((p) => p.price))))
-    expect(renewNote(none, null, t)).toBe('app.home_plans')
     const trial = { ...sub, trial: true }
-    expect(renewNote(renewOffer(trial, tariffs), trial, t)).toBe('app.home_buy_hint')
+    expect(renewOffer(trial, tariffs)).toMatchObject({ buying: true, from: true, to: '/buy' })
     expect(renewOffer(null, []).period).toBeNull()
   })
 })

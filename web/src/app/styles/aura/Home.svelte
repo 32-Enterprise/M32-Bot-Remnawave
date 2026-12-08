@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Главная вида «Свет»: сцена со светом цвета состояния, циферблат срока, пилюля состояния и действия кругами;
-  // ниже плитки подписки, а без живой подписки шаги и тарифы; внизу друзья и операции. Что главное и что
-  // показать, решает model/home.ts, вид только рисует.
+  // Главная вида «Свет»: сцена со светом цвета состояния, циферблат срока, метка состояния и действия кругами;
+  // ниже плитки подписки, а без живой подписки тарифы; внизу друзья и операции. Что главное и что показать,
+  // решает model/home.ts, вид только рисует.
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
   import { useApp } from '../../context'
@@ -34,13 +34,13 @@
     {@const live = isLive(m.sub)}
     <main class="home au-home" data-tone={st.tone}>
       <section class="scene">
-        <Light kind="scene" dim={!live} />
+        <Light dim={!live} />
         <HomeBar me={m} />
         <HomeDial me={m} {tariffs} status={$t(st.key)} />
         <div class="status au-rise au-d3">
           {#if m.sub}
             <button class="chip au-press" type="button" onclick={() => app.router.go('/sub')}>
-              <i class="dot"></i>{$t(st.key)}<i class="sep"></i><span class="plan">{m.sub.tariff}</span><Icon name="chev" size={16} />
+              <i class="dot"></i>{$t(st.key)}{#if m.sub.tariff}<i class="sep"></i><span class="plan">{m.sub.tariff}</span>{/if}<Icon name="chev" size={16} />
             </button>
           {:else}
             <span class="chip"><i class="dot"></i>{$t(st.key)}</span>
@@ -52,7 +52,7 @@
       {#if live && m.sub}
         <HomeTiles me={m} sub={m.sub} {tariffs} />
       {:else}
-        <HomeStart {tariffs} lang={m.lang} steps={!m.sub} trial={m.trial_available && (!m.paid_trial || m.paid_trial.free_too)} />
+        <HomeStart {tariffs} lang={m.lang} />
       {/if}
       <HomeFeed me={m} />
     </main>

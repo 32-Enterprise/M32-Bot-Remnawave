@@ -1,6 +1,5 @@
 // Продление на главной: тариф абонента и цена его короткого срока. Без подписки и у пробной «Купить» и цена «от»
 // самого дешёвого срока. Пока тарифов нет, предложение без цены.
-import type { Translate } from '../../lib/texts'
 import type { PeriodView, SubView, TariffView } from '../../lib/types.gen'
 
 export interface RenewOffer {
@@ -24,11 +23,4 @@ export function renewOffer(sub: SubView | null, tariffs: TariffView[]): RenewOff
   const own = buying ? undefined : tariffs.find((x) => x.id === sub?.tariff_id)
   const period = own ? shortest(own.periods) : cheapest(tariffs.flatMap((x) => x.periods))
   return { buying, own, period, from: !own, to: own ? `/buy/${own.id}` : '/buy' }
-}
-
-/** Подпись под «Продлить»: тариф и срок, без подписки «Тарифы», у пробной подсказка «Купить», иначе имя тарифа. */
-export function renewNote(o: RenewOffer, sub: SubView | null, t: Translate): string {
-  if (o.own && o.period) return `${o.own.name} · ${t('app.buy_days', { days: o.period.days })}`
-  if (!sub) return t('app.home_plans')
-  return sub.trial ? t('app.home_buy_hint') : sub.tariff
 }

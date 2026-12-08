@@ -1,23 +1,62 @@
 <script lang="ts">
-  // Строка движения по балансу: значок причины, причина, дата словами, сумма со знаком.
+  // Строка выписки: причина и под ней дата или время, сумма со знаком по правому краю. Без значков: суммы читаются
+  // столбцом, как в банковской выписке.
   import { useT } from '../../../../lib/context'
   import { money } from '../../../../lib/texts'
   import type { HistoryItem } from '../../../../lib/types.gen'
-  import { dayMonth } from '../view'
-  import Icon from './Icon.svelte'
-  import type { AuraIcon } from './icons'
 
   interface Props {
     item: HistoryItem
     lang: string
+    /** Строка под причиной: дата на главной, время в истории по дням. */
+    note: string
   }
-  let { item, lang }: Props = $props()
+  let { item, lang, note }: Props = $props()
   const t = useT()
-  const ICON: Record<string, AuraIcon> = { topup: 'in', buy: 'renew', promo: 'ticket', referral: 'users', refund: 'wallet', import: 'history' }
 </script>
 
-<li class="au-row">
-  <span class="au-ico"><Icon name={ICON[item.reason] ?? 'info'} size={20} /></span>
-  <span class="txt"><span class="t">{$t('app.reason_' + item.reason)}</span><span class="s">{dayMonth(item.created_at, lang)}</span></span>
-  <span class="end"><span class="t" class:plus={item.amount > 0}>{item.amount > 0 ? '+' : '−'}{money($t, Math.abs(item.amount), lang)}</span></span>
+<li class="op">
+  <span class="what"><span class="t">{$t('app.reason_' + item.reason)}</span><span class="s">{note}</span></span>
+  <span class="sum num" class:plus={item.amount > 0}>{item.amount > 0 ? '+' : '−'}{money($t, Math.abs(item.amount), lang)}</span>
 </li>
+
+<style>
+  .op {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 4px;
+  }
+  .op:not(:first-child) {
+    border-top: 1px solid var(--au-hair);
+  }
+  .what {
+    min-width: 0;
+  }
+  .t,
+  .s {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .t {
+    font-size: 16px;
+    font-weight: 450;
+  }
+  .s {
+    margin-top: 2px;
+    color: var(--hint);
+    font-size: 13px;
+  }
+  .sum {
+    flex: none;
+    font-size: 16px;
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
+  }
+  .plus {
+    color: var(--ok-on-tone);
+  }
+</style>

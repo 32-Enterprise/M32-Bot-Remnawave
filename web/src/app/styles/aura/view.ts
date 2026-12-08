@@ -1,7 +1,7 @@
 // Что рисует вид «Свет» по данным абонента: тон циферблата и пилюли состояния, дата словами, сумма крупно,
 // точки тарифа. Только подача: что можно сделать, решает app/model.
 import { amount, type Translate } from '../../../lib/texts'
-import type { MeResponse } from '../../../lib/types.gen'
+import type { HistoryItem, MeResponse } from '../../../lib/types.gen'
 import { homeKind, termShare } from '../../model/home'
 import { supportOn } from '../../model/sections'
 
@@ -34,9 +34,35 @@ export function dayMonth(iso: string, lang: string): string {
   return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long' }).format(new Date(iso))
 }
 
+/** Время словами по языку абонента: «14:05». */
+export function clock(iso: string, lang: string): string {
+  return new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
+}
+
+/** Движения выписки по дням в том же порядке: подпись дня и его строки. */
+export function byDay(items: HistoryItem[], lang: string): { key: string; label: string; items: HistoryItem[] }[] {
+  const out: { key: string; label: string; items: HistoryItem[] }[] = []
+  for (const it of items) {
+    const d = new Date(it.created_at)
+    const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+    const last = out.at(-1)
+    if (last?.key === key) last.items.push(it)
+    else out.push({ key, label: dayMonth(it.created_at, lang), items: [it] })
+  }
+  return out
+}
+
 /** Сумма для крупной цифры: число отдельно от знака валюты из текста app.money. */
 export function moneyParts(t: Translate, kop: number, lang: string): { value: string; unit: string } {
   return { value: amount(kop, lang), unit: t('app.money', { amount: '' }).trim() }
+}
+
+/** Число для крупной цифры отдельно от слова из текста с {n|…}: «3» и «устройства». Владелец поставил число
+ * не в начало: текст целиком, без крупной цифры. */
+export function countParts(t: Translate, key: string, n: number): { value: string; unit: string } {
+  const s = t(key, { n })
+  const v = String(n)
+  return s.startsWith(`${v} `) ? { value: v, unit: s.slice(v.length + 1) } : { value: '', unit: s }
 }
 
 /** Первая буква имени для круга аватара. */

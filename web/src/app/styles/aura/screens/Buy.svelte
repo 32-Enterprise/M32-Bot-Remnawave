@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Покупка одним экраном: кому, тариф, срок, оплата с баланса и промокод, внизу итог и кнопка. Не хватает денег:
-  // кнопка ведёт пополнить на разницу, выбор запоминает сервер (model/buy.svelte.ts). Выбор держится в экране,
-  // а не в адресе: смена тарифа или срока не листает экран вверх.
+  // Покупка одним экраном: кому, тариф и срок списками на выбор, промокод строкой; внизу итог, сколько на балансе
+  // и кнопка. Не хватает денег: кнопка ведёт пополнить на разницу, выбор запоминает сервер (model/buy.svelte.ts).
+  // Выбор держится в экране, а не в адресе: смена тарифа или срока не листает экран вверх.
   import Async from '../../../../lib/Async.svelte'
   import { useT } from '../../../../lib/context'
   import { date, money } from '../../../../lib/texts'
@@ -15,7 +15,6 @@
   import PlanOpts from '../buy/PlanOpts.svelte'
   import TermGrid from '../buy/TermGrid.svelte'
   import Whom from '../buy/Whom.svelte'
-  import Icon from '../ui/Icon.svelte'
   import Page from '../ui/Page.svelte'
   import { dayMonth, termText } from '../view'
 
@@ -57,18 +56,18 @@
 </script>
 
 {#snippet hint()}
-  {#if renewing && sub}
-    {$t('app.aura_now')} <b>{sub.tariff}</b> {$t('app.home_until', { date: dayMonth(sub.expires_at, lang) })}
-  {:else}
-    {$t('app.aura_buy_hint')}
-  {/if}
+  {#if sub}{$t('app.aura_now')} <b>{sub.tariff}</b> {$t('app.home_until', { date: dayMonth(sub.expires_at, lang) })}{/if}
 {/snippet}
 
 {#snippet dock()}
   {#if choice}
     <p class="sum">
       <span><b>{choice.tariff.name}</b> {$t('app.aura_on_term', { term: termText($t, choice.period.days) })}</span>
-      {#if quote && quote.missing > 0}<span class="short num">{$t('app.aura_short_by', { amount: money($t, quote.missing, lang) })}</span>{/if}
+      {#if quote && quote.missing > 0}
+        <span class="short num">{$t('app.aura_short_by', { amount: money($t, quote.missing, lang) })}</span>
+      {:else if quote}
+        <span class="num">{$t('app.aura_balance_is', { balance: money($t, quote.balance, lang) })}</span>
+      {/if}
     </p>
     {#if flow.failure}<p class="error" role="alert">{flow.failure}</p>{/if}
     <button class="btn wide" type="button" disabled={!quote || flow.busy} onclick={() => choice && flow.pay(choice.tariff.id, choice.period.days)}>
@@ -81,7 +80,7 @@
   {/if}
 {/snippet}
 
-<Page title={$t(renewing ? 'app.aura_renew_title' : 'app.aura_buy_title')} {hint} dock={choice ? dock : undefined}>
+<Page title={$t(renewing ? 'app.aura_renew_title' : 'app.aura_buy_title')} hint={renewing ? hint : undefined} dock={choice ? dock : undefined}>
   {#if m && featureOn(m.features, 'gifts')}<Whom gift={false} onpick={whom} />{/if}
   <Async view={$tariffs} retry={() => tariffs.reload()} isEmpty={(d) => d.tariffs.length === 0} emptyKey="app.buy_empty">
     {#snippet children(data)}
@@ -95,18 +94,6 @@
           <TermGrid tariff={choice.tariff} selected={choice.period.days} {lang} onpick={pickDays} />
         </div>
 
-        <h2 class="au-sec small">{$t('app.aura_pay_how')}</h2>
-        <div class="au-group compact au-rise au-d4">
-          <div class="au-row">
-            <span class="au-ico sm"><Icon name="wallet" size={20} /></span>
-            <span class="txt">
-              <span class="t">{$t('app.aura_pay_balance')}</span>
-              {#if quote}
-                <span class="s num">{quote.missing > 0 ? $t('app.aura_balance_short', { balance: money($t, quote.balance, lang), missing: money($t, quote.missing, lang) }) : $t('app.aura_balance_is', { balance: money($t, quote.balance, lang) })}</span>
-              {/if}
-            </span>
-          </div>
-        </div>
         {#if flow.quote.view === 'error'}
           <p class="au-note error" role="alert">{flow.quote.text}</p>
           <button class="btn soft au-sm again" type="button" onclick={() => choice && flow.loadQuote(choice.tariff.id, choice.period.days)}>{$t('app.retry')}</button>
@@ -114,11 +101,7 @@
         {#if quote?.queued && quote.starts_at}<p class="au-note">{$t('app.buy_queued', { date: date(quote.starts_at, lang) })}</p>{/if}
 
         {#if m && featureOn(m.features, 'promo')}
-          <button class="au-group au-row compact promo au-press au-rise au-d5" type="button" onclick={() => router.go('/promo')}>
-            <span class="au-ico sm acc"><Icon name="ticket" size={20} /></span>
-            <span class="txt"><span class="t">{$t('app.promo_title')}</span></span>
-            <span class="val link">{$t('app.aura_enter')}</span>
-          </button>
+          <button class="promo au-press au-rise au-d4" type="button" onclick={() => router.go('/promo')}>{$t('app.aura_have_promo')}</button>
         {/if}
       {/if}
     {/snippet}
@@ -127,8 +110,15 @@
 
 <style>
   .promo {
-    margin-top: 8px;
-    min-height: 52px;
+    appearance: none;
+    min-height: 44px;
+    margin-top: 12px;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    color: var(--link);
+    font: 500 15px/1 var(--font);
+    cursor: pointer;
   }
   .again {
     margin: 8px 4px 0;

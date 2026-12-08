@@ -5,7 +5,7 @@ import { fakeApp, flushSync, render } from '../../../../lib/testing/mountTexts'
 import type { ErrorBody, MeResponse, PromoResponse } from '../../../../lib/types.gen'
 import Promo from './Promo.svelte'
 
-const dict = { 'app.promo_apply': 'Применить', 'app.promo_money': 'Начислено: {amount}', 'app.promo_days': 'Добавлено дней: {days}', 'app.money': '{amount} ₽' }
+const dict = { 'app.promo_apply': 'Применить', 'app.aura_promo_money': 'На баланс зачислено {amount}', 'app.aura_promo_days': '+{days|день|дня|дней} к подписке', 'app.money': '{amount} ₽' }
 
 let stop: (() => void) | undefined
 afterEach(() => stop?.())
@@ -30,11 +30,11 @@ function send(root: HTMLElement, code: string) {
 }
 
 describe('промокод «Свет»', () => {
-  it('пустой код не отправить, верный код: начисление плиткой с галкой', async () => {
+  it('пустой код не отправить, верный код: начисление строкой с галкой', async () => {
     const { root, ep } = await show(async () => golden<PromoResponse>('promo_money'))
     expect((root.querySelector('button[type=submit]') as HTMLButtonElement).disabled).toBe(true)
     send(root, '  SPRING ')
-    await vi.waitFor(() => expect(root.querySelector('[role=status]')?.textContent).toContain('Начислено: 150 ₽'))
+    await vi.waitFor(() => expect(root.querySelector('[role=status]')?.textContent).toContain('На баланс зачислено 150 ₽'))
     expect(ep.promo).toHaveBeenCalledWith('SPRING')
   })
 
