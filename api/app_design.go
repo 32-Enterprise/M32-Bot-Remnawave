@@ -16,7 +16,8 @@ const (
 	designLogBody   = 256
 )
 
-// DesignLogRequest это сбой своего дизайна: timeout, дизайн не прислал hello за 15 секунд; load, фрейм не загрузился.
+// DesignLogRequest это сбой своего дизайна: timeout, дизайн не прислал hello за 15 секунд; load, фрейм не загрузился;
+// ready, hello пришёл, а ready нет за 15 секунд после init.
 type DesignLogRequest struct {
 	Reason string `json:"reason"`
 }

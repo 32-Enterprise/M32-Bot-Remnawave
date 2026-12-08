@@ -1,6 +1,7 @@
 // Все вызовы API кабинета. Тела запросов описаны здесь, ответы берутся из типов, сделанных из Go (types.gen.ts).
 import type { Api } from '../lib/api'
 import { loadTexts } from '../lib/texts'
+import type { FallbackReason } from './design/host'
 import type {
   BuyResponse,
   ConnectResponse,
@@ -76,7 +77,7 @@ export function endpoints(api: Api) {
     giftShow: (id: number) => api.post<GiftBuyResponse>('/gift/show', { id }),
     giftCancel: (id: number) => api.post<GiftCancelResponse>('/gift/cancel', { id }),
     giftClaim: (code: string) => api.post<GiftClaimResponse>('/gift/claim', { code }),
-    designLog: (reason: 'timeout' | 'load') => api.post<Record<string, never>>('/log', { reason }),
+    designLog: (reason: FallbackReason) => api.post<Record<string, never>>('/log', { reason }),
   }
 }
 

@@ -7,6 +7,7 @@ import type { Router } from '../../lib/router'
 import type { Translate } from '../../lib/texts'
 import type { MeResponse } from '../../lib/types.gen'
 import type { Loader, View } from '../../lib/view'
+import type { FallbackReason } from '../design/host'
 import type { BridgeError } from '../design/protocol'
 import type { Session } from '../session'
 import type { ModelDeps } from './deps'
@@ -96,7 +97,7 @@ export function freshRead<T>(loader: Loader<T>, t: Translate, now: () => number,
 }
 
 /** Кабинет откатился на «Карту»: сервер пишет сбой в журнал. Ответ не нужен, обрыв связи не ошибка. */
-export function designFailed(d: Pick<ModelDeps, 'ep'>, reason: 'timeout' | 'load'): void {
+export function designFailed(d: Pick<ModelDeps, 'ep'>, reason: FallbackReason): void {
   d.ep.designLog(reason).catch(() => {})
 }
 

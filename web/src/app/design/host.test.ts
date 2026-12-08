@@ -130,7 +130,7 @@ describe('хост моста: рукопожатие', () => {
   })
 
   it('повторное рукопожатие закрывает старый порт; больше 5 за минуту не принимаются', async () => {
-    const s = setup()
+    const s = setup({ methods: { me: async () => ({ lang: 'ru' }), ready: async () => null }, caps: () => ['me', 'ready'] })
     const first = (await s.hello())!
     first.port.postMessage({ id: 1, m: 'me' })
     const second = (await s.hello())!
@@ -138,6 +138,8 @@ describe('хост моста: рукопожатие', () => {
     expect(first.inbox).toEqual([])
     second.port.postMessage({ id: 1, m: 'me' })
     expect(await second.next()).toEqual({ id: 1, ok: true, r: { lang: 'ru' } })
+    second.port.postMessage({ id: 2, m: 'ready' })
+    await second.next()
     for (let i = 2; i < HANDSHAKES.max; i++) expect(await s.hello()).not.toBeNull()
     expect(await s.hello()).toBeNull()
     expect(s.log).toHaveBeenCalledWith('error', 'E7008')
@@ -232,13 +234,45 @@ describe('хост моста: события и откат', () => {
     expect(s.fallback).toHaveBeenCalledTimes(1)
   })
 
-  it('фрейм не загрузился: откат сразу; после hello таймер не срабатывает', async () => {
+  it('фрейм не загрузился: откат сразу; после hello и ready таймер не срабатывает', async () => {
     const s = setup()
     s.host.failed()
     expect(s.fallback).toHaveBeenCalledWith('load')
-    const t = setup()
-    await t.hello()
-    t.tick(20_000)
+    const t = setup({ methods: { ready: async () => null }, caps: () => ['ready'] })
+    const h = (await t.hello())!
+    h.port.postMessage({ id: 1, m: 'ready' })
+    expect(await h.next()).toEqual({ id: 1, ok: true, r: null })
+    t.tick(60_000)
     expect(t.fallback).not.toHaveBeenCalled()
+  })
+
+  it('hello есть, ready нет за 15 секунд после init: тот же откат один раз', async () => {
+    const s = setup({ methods: { ready: async () => null, me: async () => 1 }, caps: () => ['ready', 'me'] })
+    const h = (await s.hello())!
+    // Другие запросы не считаются готовностью.
+    h.port.postMessage({ id: 1, m: 'me' })
+    await h.next()
+    s.tick(14_999)
+    expect(s.fallback).not.toHaveBeenCalled()
+    s.tick(1)
+    expect(s.fallback).toHaveBeenCalledWith('ready')
+    expect(s.win.listening).toBe(false)
+    s.tick(60_000)
+    s.host.failed()
+    expect(s.fallback).toHaveBeenCalledTimes(1)
+  })
+
+  it('отсчёт ready идёт от init: пока кабинет не открыт (вход), откат не срабатывает', async () => {
+    let open: () => void = () => {}
+    const gate = new Promise<void>((r) => (open = r))
+    const s = setup({ init: async () => (await gate, { mode: 'live', platform: 'web', tg: { in: false, version: '' }, lang: 'ru', scheme: 'light', palette: {} as never, texts: {}, insets: { top: 0, right: 0, bottom: 0, left: 0 }, viewport: { width: 390, height: 844 }, me: {} as never }) })
+    s.win.deliver({ wd: 'hello', v: [1] }, s.frameWin, 'null')
+    opened.push(...s.frameWin.sent[0]!.ports)
+    s.tick(60_000)
+    expect(s.fallback).not.toHaveBeenCalled()
+    open()
+    await settle()
+    s.tick(15_000)
+    expect(s.fallback).toHaveBeenCalledWith('ready')
   })
 })

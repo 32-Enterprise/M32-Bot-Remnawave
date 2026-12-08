@@ -1,6 +1,7 @@
 // Хост моста wd на странице кабинета: принимает hello только от своего фрейма, отдаёт ему отдельный MessagePort
 // и дальше слушает только порт. Каждое сообщение проверяется по форме (protocol.ts) и пределам (limits.ts),
-// метод зовёт модель кабинета через methods. Нет hello за 15 секунд или фрейм не загрузился: откат на «Карту».
+// метод зовёт модель кабинета через methods. Нет hello за 15 секунд, нет ready за 15 секунд после init
+// или фрейм не загрузился: откат на «Карту».
 import { bucket, HANDSHAKES, MAX_PENDING, RATE, windowed } from './limits'
 import { MONEY, parseHello, parseMessage, VERSION, type BridgeError, type EventData, type EventName, type Init, type MethodName } from './protocol'
 
@@ -26,13 +27,13 @@ export interface HostOptions {
   fail(code: string): BridgeError
   /** Отказ метода в ответ дизайну: код ядра как есть. */
   error(e: unknown): BridgeError
-  onFallback(reason: 'timeout' | 'load'): void
+  onFallback(reason: FallbackReason): void
   /** init ушёл: дальше события доходят до дизайна. */
   onInit?(): void
   onLog?(kind: LogKind, detail: string): void
   now?: () => number
   timer?: { set(fn: () => void, ms: number): unknown; clear(h: unknown): void }
-  /** Сколько ждать hello, мс. */
+  /** Сколько ждать hello и ready после init, мс. */
   timeoutMs?: number
 }
 
@@ -45,6 +46,9 @@ export interface Host {
 }
 
 export const HELLO_TIMEOUT = 15_000
+
+/** Почему откат на «Карту»: нет hello, фрейм не загрузился, нет ready после init. */
+export type FallbackReason = 'timeout' | 'load' | 'ready'
 
 type Port = { postMessage(m: unknown): void; close(): void; onmessage: ((e: MessageEvent) => void) | null }
 type FrameWindow = { postMessage(m: unknown, target: string, transfer: Transferable[]): void }
@@ -61,11 +65,14 @@ export function createHost(o: HostOptions): Host {
   let rate = bucket(RATE.perSecond, RATE.burst, now)
   let pending = new Set<number>()
   let money = false
+  let ready = false
+  let readyDeadline: unknown = null
 
-  const deadline = timer.set(() => fallback('timeout'), o.timeoutMs ?? HELLO_TIMEOUT)
+  const wait = o.timeoutMs ?? HELLO_TIMEOUT
+  const deadline = timer.set(() => fallback('timeout'), wait)
 
-  function fallback(reason: 'timeout' | 'load') {
-    if (greeted || done) return
+  function fallback(reason: FallbackReason) {
+    if (done || ready || (greeted && reason !== 'ready')) return
     stop()
     o.onFallback(reason)
   }
@@ -73,6 +80,7 @@ export function createHost(o: HostOptions): Host {
   function stop() {
     done = true
     timer.clear(deadline)
+    if (readyDeadline !== null) timer.clear(readyDeadline)
     o.win.removeEventListener('message', onWindow)
     port?.close()
     port = null
@@ -105,6 +113,8 @@ export function createHost(o: HostOptions): Host {
       if (port !== mine) return
       mine.postMessage({ ev: 'init', d: { v: VERSION, caps: o.caps(), ...d } })
       live = true
+      // Отсчёт ready от первого init: до него дизайн звать ready не может, а init ждёт входа абонента.
+      if (!ready && readyDeadline === null) readyDeadline = timer.set(() => fallback('ready'), wait)
       o.onInit?.()
     })
   }
@@ -143,6 +153,10 @@ export function createHost(o: HostOptions): Host {
     call((parsed.req.p ?? {}) as never).then(
       (r) => {
         finish()
+        if (m === 'ready' && !ready) {
+          ready = true
+          if (readyDeadline !== null) timer.clear(readyDeadline)
+        }
         reply(p, id, { ok: true, r: r ?? null })
       },
       (e: unknown) => {

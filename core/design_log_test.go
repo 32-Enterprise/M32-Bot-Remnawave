@@ -42,6 +42,12 @@ func TestDesignFailedOncePerSession(t *testing.T) {
 	if !strings.Contains(log.String(), "reason=load") || strings.Count(log.String(), "свой дизайн") != 2 {
 		t.Fatalf("другая сессия: %q", log.String())
 	}
+	if err := c.DesignFailed(ctx, u.ID, "s5", "ready"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(log.String(), "reason=ready") {
+		t.Fatalf("hello без ready: %q", log.String())
+	}
 	for _, bad := range []string{"", "other", strings.Repeat("x", 100)} {
 		if err := c.DesignFailed(ctx, u.ID, "s3", bad); !errors.Is(err, core.ErrInvalid) {
 			t.Fatalf("причина %q: %v", bad, err)
