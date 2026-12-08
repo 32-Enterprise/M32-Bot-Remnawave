@@ -5,15 +5,20 @@
   import { textSection } from './labels'
   import { trackPending } from './ui/confirms.svelte'
   import Badge from './ui/Badge.svelte'
+  import Checkbox from './ui/Checkbox.svelte'
+  import { pageOf } from './ui/dataTable'
   import Icon from './ui/Icon.svelte'
   import Note from './ui/Note.svelte'
   import ScreenHead from './ui/ScreenHead.svelte'
   import Sheet from './ui/Sheet.svelte'
   import Table from './ui/Table.svelte'
+  import TableFoot from './ui/TableFoot.svelte'
   import Toolbar from './ui/Toolbar.svelte'
 
-  // Тексты списком: текст по-русски, раздел, ключ и метка «изменён». Текст открывает правку панелью справа
-  // без затемнения: оба языка, что по умолчанию, сохранить и вернуть по умолчанию каждый язык отдельно.
+  // Тексты списком: текст по-русски, раздел, ключ и метка «изменён». Поиск идёт на сервере, раздел и «Только
+  // изменённые» отбирают строки здесь, страницы по 50 строк. Текст открывает правку панелью справа без
+  // затемнения: оба языка, что по умолчанию, сохранить и вернуть каждый язык отдельно. Сохранение перечитывает
+  // список, но фильтры и страница остаются.
   type Row = ReturnType<typeof textView>
 
   const langs = [
@@ -22,8 +27,13 @@
   ] as const
 
   let q = $state('')
+  const PAGE = 50
+
   let rows = $state<Row[]>([])
   let open = $state('')
+  let section = $state('')
+  let onlyChanged = $state(false)
+  let page = $state(0)
   let draft = $state<Record<string, string>>({})
   let error = $state('')
   let note = $state('')
@@ -71,6 +81,24 @@
   }
 
   const cur = $derived(rows.find((r) => r.key === open))
+  // Разделы в порядке первого появления, с числом строк.
+  const sections = $derived.by(() => {
+    const n = new Map<string, number>()
+    for (const r of rows) n.set(textSection(r.key), (n.get(textSection(r.key)) ?? 0) + 1)
+    return [...n]
+  })
+  const shown = $derived(rows.filter((r) => (!section || textSection(r.key) === section) && (!onlyChanged || r.changedRu || r.changedEn)))
+  const view = $derived(pageOf(shown.length, PAGE, page))
+
+  // Список стал короче (поиск, фильтр): страница не уходит за последнюю.
+  $effect(() => {
+    if (page !== view.page) page = view.page
+  })
+
+  function search() {
+    page = 0
+    void load()
+  }
   const changed = (r: Row, lang: string) => (lang === 'ru' ? r.changedRu : r.changedEn)
   const def = (r: Row, lang: string) => (lang === 'ru' ? r.defaultRu : r.defaultEn)
 
@@ -80,9 +108,23 @@
 </script>
 
 <ScreenHead title="Тексты" note="Что пишут бот, кабинет и письма. Подстановки в фигурных скобках заменяются сами." />
-<Toolbar bind:q placeholder="Поиск по ключу или тексту" onsearch={load}>
-  <button>Найти</button>
-</Toolbar>
+<div class="texts-bar">
+  <Toolbar bind:q placeholder="Поиск по ключу или тексту" onsearch={search}>
+    <button>Найти</button>
+    <select
+      aria-label="Раздел"
+      value={section}
+      onchange={(e) => {
+        section = e.currentTarget.value
+        page = 0
+      }}
+    >
+      <option value="">Все разделы</option>
+      {#each sections as [t, n] (t)}<option value={t}>{t} ({n})</option>{/each}
+    </select>
+    <Checkbox label="Только изменённые" bind:checked={onlyChanged} onchange={() => (page = 0)} />
+  </Toolbar>
+</div>
 {#if error}<Note tone="danger">{error}</Note>{/if}
 {#if note && !cur}<p class="ok" role="status">{note}</p>{/if}
 
@@ -93,7 +135,7 @@
 {#if loaded}
   <div class="texts">
     <Table
-      {rows}
+      rows={shown.slice(view.from, view.to)}
       key={(r) => r.key}
       empty="Ничего не нашли"
       cols={[
@@ -103,6 +145,7 @@
         { label: 'Состояние', nowrap: true, cell: mark },
       ]}
     />
+    {#if shown.length}<TableFoot from={view.from} to={view.to} total={shown.length} pages={view.pages} bind:page />{/if}
   </div>
 {/if}
 

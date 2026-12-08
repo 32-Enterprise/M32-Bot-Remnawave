@@ -104,6 +104,42 @@ describe('ожидание «Да» общей плашкой, без своих
   })
 })
 
+describe('Тексты: фильтры и страницы', () => {
+  it('раздел, только изменённые и страницы по 50; после сохранения в панели фильтр тот же', async () => {
+    const base = golden<AdminTextList>('admin_texts').items[0]!
+    const items = [
+      ...Array.from({ length: 60 }, (_, i) => ({ ...base, key: `err.e${i}`, changed_ru: false, changed_en: false })),
+      ...Array.from({ length: 5 }, (_, i) => ({ ...base, key: `btn.b${i}`, changed_ru: i < 2, changed_en: false })),
+    ]
+    fakeServer({ 'GET /texts': { items }, 'POST /texts/set': { pending: false, confirm_id: 0, expires_at: null } })
+    const root = await showScreen(Texts)
+    const rows = () => root.querySelectorAll('.texts tbody tr')
+    expect(rows()).toHaveLength(50)
+    expect(root.querySelector('.dt-foot')?.textContent).toContain('1-50 из 65')
+    ;(root.querySelector('button[aria-label="Вперёд"]') as HTMLButtonElement).click()
+    await settle()
+    expect(rows()).toHaveLength(15)
+
+    const sec = root.querySelector('select[aria-label="Раздел"]') as HTMLSelectElement
+    expect([...sec.options].map((o) => o.value)).toEqual(['', 'Ошибка', 'Кнопка бота'])
+    sec.value = 'Кнопка бота'
+    sec.dispatchEvent(new Event('change', { bubbles: true }))
+    await settle()
+    expect(rows()).toHaveLength(5)
+    ;(root.querySelector('.texts-bar input[type=checkbox]') as HTMLInputElement).click()
+    await settle()
+    expect(rows()).toHaveLength(2)
+
+    ;(rows()[0]!.querySelector('button.nm') as HTMLButtonElement).click()
+    await settle()
+    button(root, 'Сохранить').click()
+    await settle()
+    expect(sec.value).toBe('Кнопка бота')
+    expect((root.querySelector('.texts-bar input[type=checkbox]') as HTMLInputElement).checked).toBe(true)
+    expect(rows()).toHaveLength(2)
+  })
+})
+
 describe('Кассы', () => {
   it('касса строкой с метками и выключателем, срок применения по признаку restart', async () => {
     const list = golden<AdminGatewayList>('admin_gateways')
