@@ -1,6 +1,7 @@
 <script lang="ts">
   // Свой дизайн владельца: фрейм-песочница во всё окно и хост моста. Вход, блокировка, техработы, оферту, оплату
-  // и получение подарка рисует Worker поверх фрейма, дизайн получает visible. Дизайн не прислал hello за 15 секунд
+  // и получение подарка рисует Worker поверх фрейма, дизайн получает visible. Деньги идут через лист Worker с ценой
+  // от сервера (money.svelte.ts), итог дизайн получает событием pay. Дизайн не прислал hello за 15 секунд
   // или фрейм не загрузился: откат на встроенный вид, сервер пишет сбой в журнал.
   import { onDestroy, onMount } from 'svelte'
   import { get } from 'svelte/store'
@@ -18,6 +19,8 @@
   import Dialog from './Dialog.svelte'
   import { createHost, type Host } from './host'
   import { bridgeMethods, capsFor } from './methods'
+  import PaySheet from './PaySheet.svelte'
+  import { MoneySheet, type MoneyAsk } from './money.svelte'
   import { METHODS, type Insets, type MethodName, type Scheme } from './protocol'
   import { designStorage } from './storage'
   import { telegramUi } from './tgui'
@@ -51,6 +54,8 @@
   let host: Host | null = null
 
   const tgUi = telegramUi(tg, (ev) => host?.emit(ev, null))
+  const sheet = new MoneySheet(deps, (r) => host?.emit('pay', r))
+  const lang = $derived($me.status === 'ready' ? $me.data.lang : 'ru')
   const storage = designStorage(localStore(), storeName())
 
   /** Ключ хранилища: свой у каждого архива и хостинга. */
@@ -90,7 +95,8 @@
     })
   }
 
-  const methods = bridgeMethods({ app: deps, mode: 'live', now: () => Date.now(), ready: () => (shown = true), ui: (p) => tgUi.set(p), ask, storage })
+  const money = (action: MoneyAsk['action'], p: Record<string, unknown>) => sheet.open({ ...p, action } as MoneyAsk)
+  const methods = bridgeMethods({ app: deps, mode: 'live', now: () => Date.now(), ready: () => (shown = true), ui: (p) => tgUi.set(p), ask, money, storage })
   const offs: (() => void)[] = []
 
   onMount(() => {
@@ -101,7 +107,7 @@
       methods,
       caps: () => {
         const v = get(me)
-        return v.status === 'ready' ? capsFor(ALL, v.data, !!tg, false) : []
+        return v.status === 'ready' ? capsFor(ALL, v.data, !!tg, true) : []
       },
       init: async () => {
         const m = await opened()
@@ -139,13 +145,14 @@
   $effect(() => {
     host?.emit('visible', { visible: !covered })
   })
-  // Лист Worker (alert, confirm) тоже закрывает кнопки дизайна: «Назад» закрывает лист.
+  // Лист Worker (деньги, alert, confirm) тоже закрывает кнопки дизайна: «Назад» закрывает лист.
   $effect(() => {
-    const back = overlay ? () => router.back() : dialog ? () => dialog?.done(false) : null
-    tgUi.cover(covered || !!dialog, back)
+    const back = overlay ? () => router.back() : sheet.ask ? () => sheet.close() : dialog ? () => dialog?.done(false) : null
+    tgUi.cover(covered || !!sheet.ask || !!dialog, back)
   })
 
   onDestroy(() => {
+    sheet.stop()
     host?.stop()
     tgUi.stop()
     for (const off of offs) off()
@@ -181,6 +188,7 @@
 {/if}
 
 {#if dialog}<Dialog kind={dialog.kind} text={dialog.text} done={dialog.done} />{/if}
+<PaySheet {sheet} {lang} />
 
 <style>
   .wd-frame {

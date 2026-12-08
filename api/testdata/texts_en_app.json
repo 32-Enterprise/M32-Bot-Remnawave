@@ -526,6 +526,7 @@
     "app.wallet_trial_free": "no payment",
     "app.wallet_yours": "{what}, your plan",
     "app.wd_cancel": "Cancel",
+    "app.wd_close": "Close",
     "app.wd_ok": "OK",
     "err.addon_off": "Extra traffic and devices aren't available right now",
     "err.already_paid": "The payment is already credited",
