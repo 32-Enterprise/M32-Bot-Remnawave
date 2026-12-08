@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -24,7 +25,8 @@ type Panel struct {
 	listed  []core.PanelEntry
 	squads  []core.PanelSquad
 	skipped []core.PanelSkip
-	resets  map[string]int // сколько раз сбрасывали счётчик трафика
+	resets  map[string]int       // сколько раз сбрасывали счётчик трафика
+	seen    map[string]time.Time // первое подключение абонента, нет записи: не подключался
 	// FailReset заставляет сброс счётчика трафика падать.
 	FailReset bool
 	// NoSquads это панель без адреса сквадов: Squads отвечает core.ErrNotFound, как адаптер на 404.
@@ -34,7 +36,8 @@ type Panel struct {
 
 // NewPanel возвращает пустую живую панель.
 func NewPanel() *Panel {
-	return &Panel{users: map[string]core.PanelUser{}, devices: map[string][]core.PanelDevice{}, links: map[string]int{}, resets: map[string]int{}}
+	return &Panel{users: map[string]core.PanelUser{}, devices: map[string][]core.PanelDevice{}, links: map[string]int{}, resets: map[string]int{},
+		seen: map[string]time.Time{}}
 }
 
 // AddListed кладёт в панель пользователя для импорта: его отдаст EachUser. Sync его потом видит по Ref.
@@ -124,7 +127,7 @@ func (p *Panel) AddFullDevice(ref string, d core.PanelDevice) {
 func (p *Panel) result(ref string) core.PanelResult {
 	u := p.users[ref]
 	return core.PanelResult{Ref: ref, ExpireAt: u.ExpireAt, Enabled: u.Enabled, Devices: u.Devices, Squads: slices.Clone(u.Squads),
-		SubURL: fmt.Sprintf("https://sub.test/%s/%d", ref, p.links[ref])}
+		SubURL: fmt.Sprintf("https://sub.test/%s/%d", ref, p.links[ref]), FirstConnectedAt: p.seen[ref]}
 }
 
 func (p *Panel) enter() error {

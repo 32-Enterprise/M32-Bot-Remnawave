@@ -148,3 +148,15 @@ func TestLegalSettings(t *testing.T) {
 		t.Errorf("ссылка по умолчанию %q", v)
 	}
 }
+
+func TestConnectMinutesCheck(t *testing.T) {
+	s, _ := newSettings(t)
+	for v, ok := range map[string]bool{"0": true, "15": true, "1440": true, "-1": false, "1441": false, "полчаса": false} {
+		if err := s.Validate("notify.connect_minutes", v); ok != (err == nil) {
+			t.Errorf("%q: %v", v, err)
+		}
+	}
+	if d, ok := find("notify.connect_minutes"); !ok || d.Kind != KindInt || d.Default != "15" || d.Screen != ScreenNotify || d.Money {
+		t.Errorf("настройка в реестре: %+v", d)
+	}
+}

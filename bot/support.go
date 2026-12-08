@@ -150,6 +150,23 @@ func (b *Bot) supportContact() (contact, link string) {
 	return contact, link
 }
 
+// helpButton это кнопка «Поддержка» под уведомлением. Тема поддержки в группе не работает, а контакт в настройках
+// ссылкой: кнопка ведёт прямо по ссылке. Иначе открывает экран поддержки бота. Раздел поддержки выключен: пустая
+// кнопка, клавиатура её пропускает.
+func (b *Bot) helpButton(ctx context.Context, r *req) (Button, error) {
+	if !b.feature(r, core.FeatureSupport) {
+		return Button{}, nil
+	}
+	on, err := b.supportChatOn(ctx)
+	if err != nil {
+		return Button{}, err
+	}
+	if _, link := b.supportContact(); !on && link != "" {
+		return Button{Key: "btn.support", Text: b.t(r, "btn.support", nil), URL: link}, nil
+	}
+	return b.btn(r, "btn.support", "help"), nil
+}
+
 // supportCard шлёт в тему карточку абонента: кто, тариф, срок, баланс. Реплай на неё тоже уходит абоненту.
 func (b *Bot) supportCard(ctx context.Context, chat int64, thread int, userID int64) error {
 	card, err := b.core.SupportCard(ctx, userID)

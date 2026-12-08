@@ -163,6 +163,9 @@ func TestNotifyDelivered(t *testing.T) {
 func TestNoNotifierKeepsTasks(t *testing.T) {
 	e := newEnv(t)
 	c := core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, OwnerID: owner})
+	if err := e.cfg.Set("notify.connect_minutes", "0"); err != nil { // в очереди ждёт только напоминание о продлении
+		t.Fatal(err)
+	}
 	e.bought(t)
 	e.clock.Add(27 * 24 * time.Hour)
 	if _, err := c.RemindDue(context.Background()); err != nil {

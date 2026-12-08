@@ -27,7 +27,7 @@ func TestUserNotices(t *testing.T) {
 	var all []call
 	for _, k := range []string{"notify.remind", "notify.expired", "notify.bought", "notify.topup", "notify.autorenew_ok", "notify.autorenew_fail",
 		"notify.autorenew_off", "notify.recurring_failed", "notify.traffic_limited", "notify.ref_bonus", "notify.pay_expired", "notify.pay_review", "notify.refunded",
-		"notify.after_trial", "notify.grace_started", "notify.plan_started"} {
+		"notify.after_trial", "notify.grace_started", "notify.plan_started", "notify.not_connected"} {
 		if err := e.b.User(context.Background(), core.NotifyTask{UserID: u.ID, Key: k, Vars: keys[k]}); err != nil {
 			t.Fatal(err)
 		}

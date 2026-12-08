@@ -36,6 +36,7 @@ var userButton = map[string][2]string{
 	"notify.recurring_failed":        {"btn.extend", "buy"},
 	"notify.autorenew_off":           {"btn.extend", "buy"},
 	"notify.bought":                  {"btn.connect", "con"},
+	"notify.not_connected":           {"btn.connect", "con"},
 	"notify.topup":                   {"btn.balance", "bal"},
 	"notify.refunded":                {"btn.balance", "bal"},
 	"notify.pay_review":              {"btn.balance", "bal"},
@@ -61,6 +62,9 @@ var userButton = map[string][2]string{
 	"notify.recurring_off_admin":     {"btn.sub", "sub"},
 }
 
+// noticeHelp это уведомления, под которыми рядом с кнопкой шага стоит «Поддержка»: абонент мог застрять на настройке.
+var noticeHelp = map[string]bool{"notify.not_connected": true}
+
 // User шлёт уведомление абоненту новым сообщением, экран не трогает. Абонент заблокировал бота:
 // отметка «недоступен», задача считается выполненной, чтобы очередь не повторяла её впустую.
 func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
@@ -79,7 +83,15 @@ func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 	// Уведомление это короткое письмо: жирная первая строка с сутью остаётся строкой абзаца, а не заголовком экрана.
 	s := Screen{Blocks: tg.HTMLParagraphs(b.t(r, key, b.datesFmt(r, moneyFmt(n.Vars))))}
 	if btn, ok := userButton[key]; ok {
-		s.Rows = [][]Button{{b.noticeButton(r, btn[0], btn[1])}}
+		row := []Button{b.noticeButton(r, btn[0], btn[1])}
+		if noticeHelp[key] {
+			help, err := b.helpButton(ctx, r)
+			if err != nil {
+				return err
+			}
+			row = append(row, help)
+		}
+		s.Rows = [][]Button{row}
 	}
 	_, err = b.send(ctx, u.TgID, s)
 	var te *tg.Error

@@ -31,6 +31,8 @@ type PanelResult struct {
 	Enabled  bool
 	Devices  int      // лимит устройств в панели, 0 без лимита
 	Squads   []string // сквады абонента в панели
+	// FirstConnectedAt это первое подключение абонента к серверам. Нулевое время: ни разу не подключался.
+	FirstConnectedAt time.Time
 }
 
 // PanelDevice это устройство абонента в панели.
@@ -219,9 +221,12 @@ func (c *Core) syncSub(ctx context.Context, subID int64) error {
 		if err != nil {
 			return err
 		}
+		first := s.PanelUUID == "" // абонент впервые в панели: позже проверить, подключился ли он
 		s.PanelUUID, s.SubURL = res.Ref, res.SubURL
-		_, err = tx.SaveSub(s)
-		return err
+		if _, err = tx.SaveSub(s); err != nil || !first {
+			return err
+		}
+		return c.enqueueConnectCheck(tx, subID, c.clock.Now())
 	})
 }
 

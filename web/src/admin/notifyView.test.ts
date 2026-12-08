@@ -42,9 +42,10 @@ describe('уведомления на эталоне API', () => {
   })
 
   it('сводка и напоминания здесь же, выключатели тем отдельно', () => {
-    const s = (key: string, screen: string): AdminSetting => ({ key, screen, kind: 'string', group: 'notify', desc: '', default: '', value: '',
-      changed: false, secret: false, confirm: false, restart: false })
-    const got = extraSettings([s('notify.payments', 'notify'), s('summary.hour', 'notify'), s('remind.days', 'notify'), s('trial.days', '')])
-    expect(got.map((x) => x.key)).toEqual(['summary.hour', 'remind.days'])
+    const s = (key: string, screen: string, kind = 'string'): AdminSetting => ({ key, screen, kind, group: 'notify', desc: '', default: '',
+      value: '', changed: false, secret: false, confirm: false, restart: false })
+    const got = extraSettings([s('notify.payments', 'notify', 'bool'), s('summary.hour', 'notify', 'int'), s('remind.days', 'notify'),
+      s('notify.connect_minutes', 'notify', 'int'), s('trial.days', '', 'int')])
+    expect(got.map((x) => x.key)).toEqual(['summary.hour', 'remind.days', 'notify.connect_minutes'])
   })
 })

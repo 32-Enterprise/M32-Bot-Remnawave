@@ -50,6 +50,8 @@ type Result struct {
 	Enabled         bool
 	DeviceLimit     int      // лимит устройств в панели, 0 без лимита
 	Squads          []string // uuid сквадов абонента в панели
+	// FirstConnectedAt это первое подключение абонента к серверам. Нулевое время: ни разу не подключался.
+	FirstConnectedAt time.Time
 	// Created истинно, если абонента создали при этом вызове.
 	Created bool
 }
