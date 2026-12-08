@@ -145,3 +145,28 @@ func TestActivateDesign(t *testing.T) {
 		}
 	}
 }
+
+// Раздача берёт файлы любого загруженного архива, не только активного: превью в админке показывает ещё не включённый.
+// Папка сверху снята, тип файла ставит сервер. Незнакомый sha или sha не той формы: не найдено.
+func TestDesignFiles(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	data := designZip("dist/index.html", designPage, "dist/app.js", "console.log(1)")
+	if _, err := e.c.UploadDesign(ctx, core.AsActor(owner), data); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // второй раз из памяти
+		a, err := e.c.DesignFiles(ctx, shaOf(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f := a.Files["index.html"]; string(f.Data) != designPage || f.Type != "text/html; charset=utf-8" || len(a.Files) != 2 {
+			t.Fatalf("файлы архива: %+v", a.Files)
+		}
+	}
+	for _, sha := range []string{strings.Repeat("0", 64), "../x", strings.ToUpper(shaOf(data)), ""} {
+		if _, err := e.c.DesignFiles(ctx, sha); !errors.Is(err, core.ErrNotFound) {
+			t.Errorf("%q: %v", sha, err)
+		}
+	}
+}

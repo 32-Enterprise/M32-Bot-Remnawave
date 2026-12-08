@@ -14,12 +14,14 @@ import (
 // Theme это цвета страницы, которые сервер вшивает в index.html кабинета и админки, чтобы страница не мигала
 // чужими цветами до загрузки скрипта: CSS-переменные светлой и тёмной стороны палитры. Fullscreen (app.fullscreen)
 // и Style (app.style) кабинет получает метатегами: Mini App решает про полный экран Telegram и рисует первый кадр
-// в своём виде до первого запроса к API. Design есть при виде «Свой»: кабинет сразу открывает его фрейм.
+// в своём виде до первого запроса к API. Design есть при виде «Свой»: кабинет сразу открывает его фрейм, а CSP
+// кабинета пускает во фрейм только его. Origin это адрес сервиса https://<домен> для frame-src архива.
 type Theme struct {
 	Light, Dark []Var
 	Fullscreen  bool
 	Style       string
 	Design      DesignSource
+	Origin      string
 }
 
 // DesignSource это свой дизайн кабинета. Source: archive или url. URL у архива это /design/<sha>/index.html
@@ -35,6 +37,8 @@ var (
 	styleRe  = regexp.MustCompile(`^[a-z]{1,16}$`)
 	// designPageRe это адрес страницы архива своего дизайна.
 	designPageRe = regexp.MustCompile(`^/design/[0-9a-f]{64}/index\.html$`)
+	// hostPortRe это хост с портом в адресе хостинга и сервиса: в CSP он идёт как есть.
+	hostPortRe = regexp.MustCompile(`(?i)^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$`)
 )
 
 // themeStyle собирает CSS палитры. Каждое имя и значение проверяется: в стиль попадают только имена из
@@ -104,9 +108,27 @@ func designOK(d DesignSource) bool {
 		return designPageRe.MatchString(d.URL)
 	case "url":
 		u, err := url.Parse(d.URL)
-		return err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil && !strings.ContainsAny(d.URL, " \t\r\n<>\"'`\\")
+		return err == nil && u.Scheme == "https" && hostPortRe.MatchString(u.Host) && u.User == nil &&
+			!strings.ContainsAny(d.URL, " \t\r\n<>\"'`\\")
 	}
 	return false
+}
+
+// withFrame добавляет в CSP кабинета frame-src своего дизайна: у архива только /design/ своего адреса, у своего
+// хостинга ровно его источник. Без своего дизайна CSP прежняя. Без адреса сервиса архив пускается с 'self'.
+func withFrame(csp string, t Theme) string {
+	if !designOK(t.Design) {
+		return csp
+	}
+	if t.Design.Source == "url" {
+		u, _ := url.Parse(t.Design.URL) // designOK уже разобрал адрес
+		return csp + "; frame-src https://" + u.Host
+	}
+	src := "'self'"
+	if o, err := url.Parse(t.Origin); err == nil && o.Scheme == "https" && hostPortRe.MatchString(o.Host) && o.Path == "" {
+		src = "https://" + o.Host + "/design/"
+	}
+	return csp + "; frame-src " + src
 }
 
 // beforeHead вставляет кусок перед </head>. Без </head> страница остаётся прежней.

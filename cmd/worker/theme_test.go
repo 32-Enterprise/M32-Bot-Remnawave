@@ -40,12 +40,12 @@ func TestPaletteTheme(t *testing.T) {
 // Страница кабинета получает из настроек полный экран и вид Mini App, из ядра свой дизайн.
 func TestPageThemeSettings(t *testing.T) {
 	cfg := mapConfig{"app.fullscreen": "false", "app.style": "aura"}
-	th := pageTheme(fakeTheme{}, cfg)
-	if th.Fullscreen || th.Style != "aura" || th.Design != (web.DesignSource{}) {
+	th := pageTheme(fakeTheme{}, cfg, "https://bot.example.com")
+	if th.Fullscreen || th.Style != "aura" || th.Design != (web.DesignSource{}) || th.Origin != "https://bot.example.com" {
 		t.Errorf("полный экран %v, вид %q, дизайн %+v", th.Fullscreen, th.Style, th.Design)
 	}
 	d := core.DesignChoice{Source: "url", URL: "https://design.example.org/"}
-	if th := pageTheme(fakeTheme{d: d, ok: true}, cfg); th.Design != (web.DesignSource{Source: "url", URL: d.URL}) {
+	if th := pageTheme(fakeTheme{d: d, ok: true}, cfg, ""); th.Design != (web.DesignSource{Source: "url", URL: d.URL}) {
 		t.Errorf("свой дизайн %+v", th.Design)
 	}
 }

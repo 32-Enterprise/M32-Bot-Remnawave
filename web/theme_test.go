@@ -192,3 +192,41 @@ func TestDesignMeta(t *testing.T) {
 		}
 	}
 }
+
+// CSP кабинета пускает во фрейм только свой дизайн: архив только с /design/ своего адреса, свой хостинг ровно его
+// источник. Без своего дизайна frame-src нет, как раньше; админке он не ставится.
+func TestDesignFrame(t *testing.T) {
+	sha := strings.Repeat("ab", 32)
+	archive := DesignSource{"archive", "/design/" + sha + "/index.html"}
+	cases := []struct {
+		name   string
+		d      DesignSource
+		origin string
+		want   string
+	}{
+		{"архив", archive, "https://bot.example.com", "frame-src https://bot.example.com/design/"},
+		{"архив без адреса сервиса", archive, "", "frame-src 'self'"},
+		{"архив с адресом не той формы", archive, "https://bot.example.com;x", "frame-src 'self'"},
+		{"хостинг", DesignSource{"url", "https://design.example.org/a/b?x=1"}, "https://bot.example.com", "frame-src https://design.example.org"},
+		{"хостинг с портом", DesignSource{"url", "https://Design.Example.org:8443/"}, "", "frame-src https://Design.Example.org:8443"},
+		{"хостинг с точкой с запятой", DesignSource{"url", "https://design.example.org;script-src/"}, "https://bot.example.com", ""},
+		{"нет дизайна", DesignSource{}, "https://bot.example.com", ""},
+	}
+	for _, tc := range cases {
+		th := goodTheme()
+		th.Design, th.Origin = tc.d, tc.origin
+		csp := get(newHandler(page(), func() Theme { return th }), "GET", "/app/").Header().Get("Content-Security-Policy")
+		if !strings.HasPrefix(csp, appCSP+"; ") {
+			t.Errorf("%s: CSP кабинета потеряна: %q", tc.name, csp)
+		}
+		if tc.want != "" && !strings.Contains(csp, "; "+tc.want+";") {
+			t.Errorf("%s: ждали %q в %q", tc.name, tc.want, csp)
+		}
+		if tc.want == "" && strings.Contains(csp, "frame-src") {
+			t.Errorf("%s: лишний frame-src: %q", tc.name, csp)
+		}
+		if admin := get(newHandler(page(), func() Theme { return th }), "GET", "/admin/").Header().Get("Content-Security-Policy"); strings.Contains(admin, "frame-src") {
+			t.Errorf("%s: frame-src в админке: %q", tc.name, admin)
+		}
+	}
+}

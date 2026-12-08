@@ -15,8 +15,10 @@ type themeSource interface {
 }
 
 // pageTheme это то, что сервер вшивает в страницу: палитра и для кабинета полный экран, вид Mini App и свой дизайн.
-func pageTheme(src themeSource, cfg core.Config) web.Theme {
+// origin это источник сервиса: из него CSP кабинета пускает во фрейм архив своего дизайна.
+func pageTheme(src themeSource, cfg core.Config, origin string) web.Theme {
 	th := paletteTheme(src.Palette())
+	th.Origin = origin
 	th.Fullscreen = cfg.Bool("app.fullscreen")
 	th.Style = cfg.String("app.style")
 	if d, ok := src.ActiveDesign(); ok {

@@ -11,8 +11,9 @@ import (
 	"github.com/32-Enterprise/worker/settings"
 )
 
-// Каждый адрес процесса отвечает с заголовками безопасности и без заголовка Server.
-func TestEveryAddressHasSecurityHeaders(t *testing.T) {
+// secureApp собирает процесс на https://bot.example.com с фейковым Telegram.
+func secureApp(t *testing.T) *app {
+	t.Helper()
 	tgSrv, _ := fakeTelegram(t)
 	env := Env{
 		BotToken: "123456:secret-bot-token", OwnerID: 1, PublicURL: "https://bot.example.com",
@@ -24,7 +25,13 @@ func TestEveryAddressHasSecurityHeaders(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = a.db.Close() })
+	return a
+}
 
+// Каждый адрес процесса отвечает с заголовками безопасности и без заголовка Server. Свой дизайн и кабинет
+// показываются во фрейме, остальным фрейм запрещён.
+func TestEveryAddressHasSecurityHeaders(t *testing.T) {
+	a := secureApp(t)
 	addrs := []struct{ method, path string }{
 		{"GET", "/healthz"},
 		{"POST", "/tg/webhook"},
@@ -41,6 +48,11 @@ func TestEveryAddressHasSecurityHeaders(t *testing.T) {
 		{"GET", "/assets/none.js"},
 		{"GET", "/nope"},
 		{"PUT", "/healthz"},
+		{"GET", "/design/" + strings.Repeat("a", 64) + "/index.html"},
+		{"GET", "/design/" + strings.Repeat("a", 64) + "/x/../index.html"},
+		{"POST", "/design/"},
+		{"GET", "/design"},
+		{"GET", "/design-sdk/worker-design.js"},
 	}
 	for _, ad := range addrs {
 		t.Run(ad.method+" "+ad.path, func(t *testing.T) {
@@ -57,11 +69,15 @@ func TestEveryAddressHasSecurityHeaders(t *testing.T) {
 				t.Error("есть заголовок Server")
 			}
 			isApp := strings.HasPrefix(ad.path, "/app")
-			if !isApp && h.Get("X-Frame-Options") != "DENY" {
+			isDesign := strings.HasPrefix(ad.path, "/design")
+			if !isApp && !isDesign && h.Get("X-Frame-Options") != "DENY" {
 				t.Errorf("X-Frame-Options: %q", h.Get("X-Frame-Options"))
 			}
-			if isApp && h.Get("X-Frame-Options") != "" {
-				t.Error("кабинету нельзя запрещать фрейм Telegram")
+			if (isApp || isDesign) && h.Get("X-Frame-Options") != "" {
+				t.Error("кабинету и своему дизайну нельзя запрещать фрейм")
+			}
+			if csp := h.Get("Content-Security-Policy"); isDesign && !strings.HasPrefix(csp, "sandbox allow-scripts allow-forms;") {
+				t.Errorf("свой дизайн без песочницы (код %d): %q", rec.Code, csp)
 			}
 			if strings.HasPrefix(ad.path, "/api/") && h.Get("Cache-Control") != "no-store" {
 				t.Errorf("Cache-Control: %q", h.Get("Cache-Control"))

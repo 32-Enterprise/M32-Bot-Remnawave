@@ -169,7 +169,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.Handle("POST /tg/webhook", tg.NewWebhook(t.secret, t.updates, t.bot.Urgent))
 	mux.Handle("/api/app/", appAPI(c, cfg, tx, t, env, botToken, log))
-	static := web.Handler(func() web.Theme { return pageTheme(c, cfg) })
+	static := web.Handler(func() web.Theme { return pageTheme(c, cfg, siteOrigin(env.PublicURL)) })
 	unsub := api.Unsub(api.UnsubDeps{Core: c, Text: func(key, lang string) string { return tx.Render(key, lang, nil) }})
 	manifest := api.Manifest(api.ManifestDeps{Name: func() string { return cfg.String("app.name") }, Icon: c.AppIcon, Palette: c.Palette})
 	mux.Handle("GET /app/manifest.webmanifest", manifest)
@@ -190,7 +190,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 		db: db, cfg: cfg, texts: tx, core: c, tg: t, handler: guard.RealIPWarn(func() string { return cfg.String("http.trusted_proxies") }, func(remote string) {
 			log.Warn("запрос с адресом клиента от прокси, которого нет в http.trusted_proxies: заголовок не учитывается, "+
 				"добавьте адрес прокси в настройку (docs/install.md)", "proxy", remote)
-		}, guard.Secure(mux)), log: log,
+		}, guard.Secure(withDesign(c, env.PublicURL, mux, log))), log: log,
 		jobs: &jobs.Scheduler{Jobs: append(jobs.CoreJobs(c, cfg), jobs.BackupJob(bk)), Log: log},
 	}, nil
 }

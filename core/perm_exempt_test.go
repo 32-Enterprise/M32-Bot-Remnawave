@@ -76,4 +76,6 @@ var permExempt = map[string]string{
 	"StaffActor": whyActor, "GroupActor": whyActor, "ConsoleActor": whyActor,
 
 	"SupportCard": whySupport, "LinkSupport": whySupport,
+
+	"DesignFiles": "служебная раздачи /design/: файлы архива дизайна получает любой, кто знает sha архива, тайн в архиве нет",
 }

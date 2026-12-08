@@ -296,6 +296,8 @@ type Core struct {
 	actions  map[string]action
 	backups  BotBackups
 	botFiles pendingFiles
+	// designFiles это распакованные архивы своего дизайна для раздачи с /design/.
+	designFiles designCache
 }
 
 // New собирает ядро. Часы, уведомления и журнал можно не задавать: будут настоящие часы,
