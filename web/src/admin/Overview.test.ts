@@ -56,16 +56,35 @@ describe('экран «Сводка»', () => {
     expect(stat(root, 2)).toBe('Новые абоненты 3 +200% было 1')
   })
 
-  it('выручка по дням: линия периода и прошлый период серой линией, подпись оплат, легенда', async () => {
+  it('выручка по дням столбиками, прошлый период серой ступенькой, подпись оплат, легенда', async () => {
     server()
     const root = await showScreen(Overview)
     const card = root.querySelector('.mid .card')!
     expect(text(card.querySelector('h2'))).toBe('Выручка по дням')
     expect(text(card.querySelector('.card-h p'))).toBe('2 оплаты против 1')
-    expect(card.querySelector('.chart path.cur')).not.toBeNull()
-    expect(card.querySelector('.chart path.prev')).not.toBeNull()
+    // Оплаты были в один день из семи: один столбик, дни без оплат пустые.
+    expect(card.querySelectorAll('.chart path.bar')).toHaveLength(1)
+    expect(card.querySelector('.chart path.prev')?.getAttribute('d')).toMatch(/^M0,[\d.]+H/)
+    expect(card.querySelector('.chart path.cur')).toBeNull()
     expect([...card.querySelectorAll('.chart .x span')].at(-1)?.textContent).toBe('сегодня')
     expect([...card.querySelectorAll('.legend span')].map((x) => x.textContent)).toEqual(['26 дек 2025 - 1 янв 2026', 'прошлые 30 дней'])
+  })
+
+  it('наведение на день: дата, сумма и прошлый период', async () => {
+    server()
+    const root = await showScreen(Overview)
+    root.querySelector('.chart .plot')!.dispatchEvent(new PointerEvent('pointermove', { clientX: 1, bubbles: true }))
+    await settle()
+    expect(text(root.querySelector('.chart .tip'))).toBe('Пт, 26 декабря 0 ₽ в прошлом периоде 0 ₽')
+  })
+
+  it('за год столбик на неделю: последняя кончается сегодня', async () => {
+    const days = Array.from({ length: 365 }, (_, i) => (i % 3 ? 0 : 10000))
+    server({ 'GET /overview': { ...overview, period: 'year', from: '2025-01-02', days, prev_days: days } })
+    const root = await showScreen(Overview)
+    const card = root.querySelector('.mid .card')!
+    expect(text(card.querySelector('h2'))).toBe('Выручка по неделям')
+    expect(card.querySelectorAll('.chart path.bar')).toHaveLength(53)
   })
 
   it('без оплат в обоих периодах вместо графика пояснение, у выручки нет изменения', async () => {

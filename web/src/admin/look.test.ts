@@ -141,18 +141,17 @@ const styleOf = (src: string) => [...src.matchAll(/<style>([\s\S]*?)<\/style>/g)
 const files = import.meta.glob(['./*.svelte', './ui/*.svelte'], { query: '?raw', eager: true, import: 'default' }) as Record<string, string>
 
 // Где цвет бренда законен, по свойству: главная кнопка и включённый переключатель заливкой, выбранная вкладка
-// линией, ссылка и выбранный пункт меню цветом текста, фокус обводкой. Образцы кабинета и Telegram рисуют
+// линией, ссылка и выбранный пункт меню цветом текста, фокус обводкой, образец ряда в легенде графика заливкой. Образцы кабинета и Telegram рисуют
 // палитру абонента, графики рисуют данные цветом бренда: там своё правило.
 const ALLOW: { prop: RegExp; sel: RegExp }[] = [
   { prop: /^background/, sel: /primary|:checked \+ \.track|\[aria-pressed='true'\]::after|\.tab\b.*\[aria-selected='true'\]|\.sw$|\.meter i$/ },
   { prop: /^color$/, sel: /^a$|^a:hover$|button\.link|\.nav a\.on svg\.i/ },
   { prop: /^border(-bottom)?(-color)?$/, sel: /focus|\.tabs button\.on/ },
   { prop: /^(outline|box-shadow)$/, sel: /focus/ },
-  { prop: /^border-top$/, sel: /\.legend i$/ },
   { prop: /^accent-color$/, sel: /checkbox|radio|progress/ },
 ]
 const PREVIEWS = ['./ChatMock.svelte', './PaletteSample.svelte', './RichPreview.svelte', './KabPhone.svelte']
-const CHARTS = ['./AreaChart.svelte']
+const CHARTS = ['./BarChart.svelte']
 
 describe('цвет бренда только в разрешённых местах', () => {
   const sources = [
@@ -183,10 +182,11 @@ describe('цвет бренда только в разрешённых мест�
     }
   })
 
-  it('графики берут цвет бренда только линией и заливкой данных', () => {
+  it('графики берут цвет бренда только знаками данных: столбик заливкой, линия обводкой', () => {
     for (const name of CHARTS) {
       for (const r of rules(styleOf(files[name] ?? ''))) {
-        if (/var\(--(accent|link)\)/.test(r.body)) expect(r.body, `${name} ${r.sel}`).toMatch(/stroke|stop-color|background|border-top/)
+        if (/var\(--(accent|link)\)/.test(r.body)) expect(r.body, `${name} ${r.sel}`).toMatch(/^\s*(fill|stroke): var\(--link\);\s*$/)
+        if (/var\(--(accent|link)\)/.test(r.body)) expect(r.sel, name).toMatch(/^\.(bar|cur)$/)
       }
     }
   })

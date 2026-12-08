@@ -1,11 +1,12 @@
 <script lang="ts">
   import type { AdminOverview } from '../lib/types.gen'
   import { api, errText, qs } from './api'
-  import AreaChart from './AreaChart.svelte'
   import Attention from './Attention.svelte'
+  import BarChart from './BarChart.svelte'
+  import { groups, sums } from './chart'
   import LastPayments from './LastPayments.svelte'
   import { can, place } from './menu'
-  import { overviewView, PERIODS, type Period } from './overviewView'
+  import { overviewView, PERIODS, rubles, shift, shortDay, type Period } from './overviewView'
   import { session } from './session.svelte'
   import BarActions from './ui/BarActions.svelte'
   import Card from './ui/Card.svelte'
@@ -14,7 +15,7 @@
   import Skeleton from './ui/Skeleton.svelte'
   import Stat from './ui/Stat.svelte'
 
-  // Сводка: четыре цифры за период с изменением к прошлому, выручка по дням с прошлым периодом серой линией,
+  // Сводка: четыре цифры за период с изменением к прошлому, выручка по дням столбиками с прошлым периодом серой ступенькой,
   // справа «Нужно внимание», ниже последние платежи. Каждая цифра в одном месте. Цифры и проценты считает ядро,
   // экран только выбирает период.
   let period = $state<Period>('30d')
@@ -39,6 +40,30 @@
   })
 
   const view = $derived(data && overviewView(data))
+
+  // За год столбик на неделю (365 столбиков в карточку не помещаются), иначе на день. Подсказка недели: даты
+  // с первого по последний день, суммы за неделю.
+  const bars = $derived.by(() => {
+    if (!data || !view) return null
+    const n = view.chart.cur.length
+    const week = n > 62
+    const ranges = groups(n, week ? 7 : 1)
+    const cur = sums(view.chart.cur, ranges)
+    const prev = sums(view.chart.prev, ranges)
+    const from = data.from
+    const slotOf = (i: number) => ranges.findIndex(([a, b]) => i >= a && i <= b)
+    return {
+      week,
+      cur,
+      prev,
+      x: view.chart.x.map((t) => ({ i: slotOf(t.i), text: t.text })),
+      tip: (k: number) => {
+        const [a, b] = ranges[k]!
+        if (a === b) return view.tip(a)
+        return { day: `${shortDay(shift(from, a))} - ${shortDay(shift(from, b))}`, value: rubles(cur[k]!), was: rubles(prev[k]!) }
+      },
+    }
+  })
   const me = $derived(session.me)
 
   // Выручка и три цифры из полосы ядра: активные подписки, новые абоненты, пробные в оплату.
@@ -86,18 +111,18 @@
 </section>
 
 <div class="mid">
-  <Card title="Выручка по дням" description={view?.payments ?? ''}>
+  <Card title={bars?.week ? 'Выручка по неделям' : 'Выручка по дням'} description={view?.payments ?? ''}>
     {#snippet actions()}
       {#if view && !view.chart.quiet && view.chart.cur.length > 1}
-        <div class="legend"><span><i></i>{view.legend}</span><span><i class="p"></i>{view.period.prev}</span></div>
+        <div class="legend"><span><i class="sw"></i>{view.legend}</span><span><i class="p"></i>{view.period.prev}</span></div>
       {/if}
     {/snippet}
     {#if !view}
       <Skeleton rows={4} height={40} />
     {:else if view.chart.quiet}
       <p class="quiet">Оплат за этот и прошлый период не было. Линия появится с первой оплатой.</p>
-    {:else if view.chart.cur.length > 1}
-      <AreaChart cur={view.chart.cur} prev={view.chart.prev} x={view.chart.x} tip={view.tip} label={`Выручка по дням ${view.period.label}`} />
+    {:else if bars && view.chart.cur.length > 1}
+      <BarChart cur={bars.cur} prev={bars.prev} x={bars.x} tip={bars.tip} label={`${bars.week ? 'Выручка по неделям' : 'Выручка по дням'} ${view.period.label}`} />
     {:else}
       <p class="quiet">За сегодня график по дням не строится: выручка дня в цифре выше.</p>
     {/if}
@@ -140,13 +165,18 @@
   }
   .legend i {
     display: inline-block;
-    width: 14px;
     margin-right: 6px;
-    border-top: 2px solid var(--link);
     vertical-align: middle;
   }
+  .legend i.sw {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--link);
+  }
   .legend i.p {
-    border-top: 2px dashed var(--n7);
+    width: 14px;
+    border-top: 2px solid var(--ink-3);
   }
   .quiet {
     margin: 0;

@@ -25,7 +25,7 @@ const shellNames = [
   './SearchList.svelte',
   './Overview.svelte',
   './Attention.svelte',
-  './AreaChart.svelte',
+  './BarChart.svelte',
   './LastPayments.svelte',
   './Users.svelte',
   './UserCard.svelte',
