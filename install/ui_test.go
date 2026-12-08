@@ -269,3 +269,25 @@ SRV_IP=203.0.113.5; SRV_P80=""; SRV_P443=nginx; DONE_FILE=/нет; ENV_FILE=/н�
 		}
 	}
 }
+
+// Остановка внутри долгого дела: в терминале крутилка стёрта и курсор возвращён, в журнал дела коды терминала
+// не попадают (раньше курсор оставался спрятанным, а в карточке была пустая строка журнала).
+func TestDieInsideTaskRestoresCursor(t *testing.T) {
+	logf := filepath.Join(t.TempDir(), "log")
+	out, err := bash(t, nil, inTerminal+`LOG=`+logf+`; exec 7>&2; DIE_FD=7; exec 8>&1; OUT_FD=8
+f() { echo "строка дела"; die "сломалось"; }
+task "делаю|сделано" f`)
+	if err == nil {
+		t.Fatal("die не остановил")
+	}
+	hide, show := strings.LastIndex(out, esc+"?25l"), strings.LastIndex(out, esc+"?25h")
+	if show < hide {
+		t.Errorf("курсор остался спрятанным:\n%q", out)
+	}
+	if b, _ := os.ReadFile(logf); strings.Contains(string(b), "\x1b") {
+		t.Errorf("в журнал дела попали коды терминала: %q", b)
+	}
+	if !strings.Contains(out, "строка дела") {
+		t.Errorf("в карточке нет хвоста журнала:\n%s", out)
+	}
+}

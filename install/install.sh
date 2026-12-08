@@ -248,7 +248,7 @@ TASK_LOG=0
 # spin_start ТЕКСТ: крутилка с секундами, пока работа идёт в основной оболочке. Без анимации ничего не рисует.
 spin_start() {
   [ "$ANIM" = 1 ] || return 0
-  printf '\e[?25l'
+  printf '\e[?25l' >&"${OUT_FD:-1}"
   (
     trap 'exit 0' TERM
     local i=0 t=$SECONDS f=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
@@ -266,7 +266,8 @@ spin_stop() {
   kill "$SPIN_PID" 2>/dev/null || true
   wait "$SPIN_PID" 2>/dev/null || true
   SPIN_PID=""
-  printf '\r\e[K\e[?25h'
+  # В терминал, а не в stdout: внутри task stdout уходит в журнал дела, и остановка там оставляла бы курсор спрятанным.
+  printf '\r\e[K\e[?25h' >&"${OUT_FD:-1}"
 }
 
 # task "что делаю|что сделано" КОМАНДА...: крутилка, пока идёт команда, потом строка с итогом и временем.
@@ -1380,8 +1381,8 @@ main() {
   fi
 
   T0=$SECONDS
-  exec 7>&2
-  DIE_FD=7
+  exec 7>&2 8>&1
+  DIE_FD=7 OUT_FD=8
   tmp=$(mktemp -d)
   DIE_MARK="$tmp/.died"
   LOG="$tmp/install.log"
