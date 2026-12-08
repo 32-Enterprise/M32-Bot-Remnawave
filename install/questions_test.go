@@ -184,3 +184,17 @@ func TestOwnerPasswordAsked(t *testing.T) {
 		t.Errorf("команда получила %q", b)
 	}
 }
+
+// Сервер за NAT (у интерфейса внутренний адрес): подсказка к домену называет внешний адрес, на который и должна
+// смотреть A-запись. С внешним адресом на интерфейсе сторонний сервис не спрашивается.
+func TestDomainHintBehindNAT(t *testing.T) {
+	answers := []string{goodToken, "42", "bot.example.com", "https://panel.example.com", "goodpanel"}
+	out, err := ask(t, answers, `SRV_IP=10.0.0.5; external_ip() { echo 203.0.113.5; }; ask_all`)
+	if err != nil || !strings.Contains(out, "A-запись домена должна смотреть на 203.0.113.5.") || strings.Contains(out, "на 10.0.0.5") {
+		t.Fatalf("за NAT подсказка не про внешний адрес: %v\n%s", err, out)
+	}
+	out, err = ask(t, answers, `SRV_IP=203.0.113.5; external_ip() { echo EXTERNAL-CALLED; }; ask_all`)
+	if err != nil || !strings.Contains(out, "смотреть на 203.0.113.5.") || strings.Contains(out, "EXTERNAL-CALLED") {
+		t.Fatalf("с внешним адресом на интерфейсе: %v\n%s", err, out)
+	}
+}
