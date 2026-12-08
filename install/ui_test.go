@@ -424,8 +424,8 @@ func TestStopAdviceFits(t *testing.T) {
 	const fixCause = "Исправьте причину"
 	cases := []struct {
 		name, script string
-		want        []string
-		same        bool // совет «Исправьте причину и запустите ту же команду снова» к месту
+		want         []string
+		same         bool // совет «Исправьте причину и запустите ту же команду снова» к месту
 	}{
 		{"Ctrl-C до установки", `on_int`, []string{"Прервано", "На сервере ничего не изменено", "Запустите ту же команду"}, false},
 		{"Ctrl-C в установке", `STAGE=install; on_int`, []string{"Запустите ту же команду, чтобы продолжить", "вопросы не повторятся"}, false},
@@ -540,5 +540,28 @@ func TestHelpFitsNarrow(t *testing.T) {
 	cmd := "curl -fsSL https://raw.githubusercontent.com/32-Enterprise/M32-Bot-Remnawave/main/install/install.sh | sudo bash"
 	if !strings.Contains(stripANSI(out), "  "+cmd+"\n") {
 		t.Errorf("нет команды установки одной строкой:\n%s", stripANSI(out))
+	}
+}
+
+// Без анимации (--no-anim, NO_COLOR, вывод не в терминал) вывод долгого дела, например строки dpkg от apt, уходит
+// в журнал установки, как и в терминале, а на экране только что делаю и что сделано. Остановка внутри дела
+// показывает хвост этого журнала.
+func TestTaskPlainKeepsOutputInLog(t *testing.T) {
+	logf := filepath.Join(t.TempDir(), "log")
+	out, err := bash(t, nil, `LOG=`+logf+`; f() { echo "Selecting previously unselected package caddy."; echo "Setting up caddy (2.10.2) ..." >&2; }
+task "ставлю Caddy|Caddy поставлен" f`)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if strings.Contains(out, "Selecting") || strings.Contains(out, "Setting up") || !strings.Contains(out, "✓ Caddy поставлен") {
+		t.Errorf("вывод дела попал на экран:\n%s", out)
+	}
+	if b, _ := os.ReadFile(logf); !strings.Contains(string(b), "Selecting") || !strings.Contains(string(b), "Setting up") {
+		t.Errorf("вывода дела нет в журнале: %q", b)
+	}
+	out, _ = bash(t, nil, `LOG=`+logf+`; exec 7>&2; DIE_FD=7; f() { echo "E: Unable to locate package caddy"; die "apt не поставил Caddy"; }
+task "ставлю Caddy|Caddy поставлен" f`)
+	if !strings.Contains(out, "последние строки журнала") || !strings.Contains(out, "E: Unable to locate package caddy") {
+		t.Errorf("в карточке остановки нет хвоста журнала:\n%s", out)
 	}
 }

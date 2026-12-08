@@ -36,8 +36,10 @@ func TestScriptPortBusy(t *testing.T) {
 	}
 }
 
+// Метка вызова install_caddy идёт мимо журнала установки (дескриптор 9 на экран), строки apt идут в журнал.
 const stubs = `
-install_caddy() { echo CADDY-INSTALLED; }
+exec 9>&1
+install_caddy() { echo CADDY-INSTALLED >&9; echo "Setting up caddy (2.10.2) ..."; }
 systemctl() { echo "systemctl $*"; }
 apt-get() { echo APT-CALLED; }
 DOMAIN=bot.example.com
@@ -84,9 +86,14 @@ func TestSetupHTTPSForeignCaddy(t *testing.T) {
 
 func TestSetupHTTPSInstallsCaddy(t *testing.T) {
 	caddyfile := filepath.Join(t.TempDir(), "Caddyfile")
-	out, err := bash(t, nil, stubs+`CADDYFILE=`+caddyfile+`; port_busy() { return 1; }; caddy_present() { return 1; }; setup_https; echo "DONE=$HTTPS_DONE"`)
+	logf := filepath.Join(t.TempDir(), "log")
+	out, err := bash(t, nil, stubs+`CADDYFILE=`+caddyfile+`; LOG=`+logf+`; port_busy() { return 1; }; caddy_present() { return 1; }; setup_https; echo "DONE=$HTTPS_DONE"`)
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
+	}
+	// Вывод установки Caddy (строки apt) уходит в журнал установки, а не на экран.
+	if b, _ := os.ReadFile(logf); !strings.Contains(string(b), "Setting up caddy") || strings.Contains(out, "Setting up caddy") {
+		t.Errorf("строки apt не в журнале, а на экране:\n%s\nжурнал: %q", out, b)
 	}
 	if !strings.Contains(out, "CADDY-INSTALLED") || !strings.Contains(out, "DONE=1") || !strings.Contains(out, "systemctl restart caddy") {
 		t.Errorf("Caddy не настроен:\n%s", out)
