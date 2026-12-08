@@ -1,10 +1,11 @@
 <script lang="ts">
   import { modeWords, type Check, type Problem } from './miniappView'
+  import Badge from './ui/Badge.svelte'
   import Icon from './ui/Icon.svelte'
   import Note from './ui/Note.svelte'
 
-  // Начало раздела «Mini App»: в каком режиме бот сейчас, одна кнопка переключения, что изменится и проверки
-  // готовности. Переключает ядро (POST /miniapp/mode), здесь только вид и подписи.
+  // Начало раздела «Mini App»: карточка режима. Заголовок говорит, что бот делает сейчас, метка состояния рядом,
+  // одна кнопка переключения, ниже что изменится и проверки готовности. Переключает ядро (POST /miniapp/mode), здесь только вид и подписи.
   let {
     on,
     busy,
@@ -17,16 +18,15 @@
   const words = $derived(modeWords(on))
 </script>
 
-<span class="state" class:on role="status"><i></i>{words.state}</span>
-<h2 class="title">{words.title}</h2>
-<p class="lead">
-  Mini App открывает кабинет прямо в Telegram: подписка, оплата, устройства и друзья на одном экране. Включается одной кнопкой,
-  выключается так же.
-</p>
-
 <section class="turn">
   <div class="top">
-    <div class="grow"><b>Режим Mini App</b><small>Применится сразу для всех абонентов</small></div>
+    <div class="grow">
+      <div class="hd">
+        <h2 class="title">{words.title}</h2>
+        <span class="state" role="status"><Badge tone={on ? 'ok' : 'muted'}>{words.state}</Badge></span>
+      </div>
+      <small>Режим Mini App, применится сразу для всех абонентов</small>
+    </div>
     <button class:primary={!on} disabled={busy} onclick={onswitch}>{words.button}</button>
   </div>
   <ul class="will">
@@ -47,41 +47,18 @@
 {#if note}<p class="ok done" role="status">{note}</p>{/if}
 
 <style>
-  .state {
-    display: inline-flex;
+  .hd {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    color: var(--ink-3);
-    font-size: 12px;
-    font-weight: 500;
-  }
-  .state i {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--ink-3);
-    box-shadow: 0 0 0 3px var(--fill-2);
-  }
-  .state.on i {
-    background: var(--ok);
-    box-shadow: 0 0 0 3px var(--soft-ok);
+    gap: 4px 10px;
   }
   .title {
-    margin: 12px 0 6px;
-    font-size: 26px;
-    font-weight: 600;
-    line-height: 1.15;
-    letter-spacing: -0.025em;
-  }
-  .lead {
-    max-width: 520px;
     margin: 0;
-    color: var(--ink-3);
-    font-size: 14px;
-    line-height: 1.5;
+    font-size: 15px;
+    font-weight: 600;
   }
   .turn {
-    margin-top: 28px;
     overflow: hidden;
     border: 1px solid var(--rule-2);
     border-radius: var(--r-m);
@@ -97,20 +74,15 @@
     flex: 1;
     min-width: 0;
   }
-  .top b {
-    display: block;
-    font-size: 14px;
-    font-weight: 600;
-  }
   .top small {
     display: block;
-    margin-top: 2px;
+    margin-top: 4px;
     color: var(--ink-3);
     font-size: 13px;
   }
   .top button {
     flex: none;
-    min-height: 34px;
+    min-height: 36px;
     padding: 0 14px;
     font-size: 14px;
   }
@@ -153,10 +125,10 @@
     gap: 6px;
   }
   .ready li :global(svg) {
-    color: var(--ok);
+    color: var(--ok-fg);
   }
   .ready li.bad :global(svg) {
-    color: var(--warn);
+    color: var(--warn-fg);
   }
   .ready a {
     color: inherit;

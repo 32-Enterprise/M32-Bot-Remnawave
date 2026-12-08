@@ -1,38 +1,63 @@
 # Общие блоки админки
 
 Экран админки лежит своим файлом в `web/src/admin/<Экран>.svelte` и подключается в `screens.ts`, пункт меню и адрес
-в `menu.ts` (там же таблица прежних адресов `LEGACY`). Общие блоки ниже. Цвета только из токенов палитры (`var(--bg)`,
-`--surface`, `--surface-2`, `--text`, `--hint`, `--line`, `--accent`, `--accent-text`, `--link`, `--danger`, `--ok`,
-`--warn`) и производных из `tokens.css` (`--ink-2`, `--ink-3`, `--fill-1..3`, `--rule-2`, `--sheet`, `--pop`, `--soft-*`,
-радиусы `--r-xs..xl`). Своих hex и эмодзи нет, тень только у всплывающего (`--pop-shadow`), цвет бренда только
-у главной кнопки, это проверяет `layout.test.ts`.
+в `menu.ts` (там же таблица прежних адресов `LEGACY`). Общие блоки ниже. Основа нейтральная и своя (`tokens.css`): шкала серых
+`--n1..--n11`, `--bg`, `--sheet`, `--surface`, `--surface-2`, `--text`, `--ink-2`, `--hint`, `--line`, `--rule`, `--fill-1..3`, `--nav-on`.
+Из палитры бренда только `--accent` и `--accent-text` (главная кнопка, включённый переключатель), `--link` (ссылки, значок
+выбранного пункта меню, выбранная вкладка, данные графиков) и `--focus` (фокус). Статусы `--ok`, `--warn`, `--danger`,
+`--muted` (точка) с `-fg` (слово) и `-bg` (фон метки). Своих hex и эмодзи нет, тень только у всплывающего (`--pop-shadow`).
+Где законен цвет бренда, проверяет `look.test.ts`.
+
+## Набор частей
+
+Экраны собираются из частей ниже. Части без логики экранов, цвет только из токенов.
+
+| Часть | Что делает | API |
+|---|---|---|
+| `PageHeader.svelte` | заголовок страницы | `title`, `crumbs?: {title, href?}[]`, `description?`, сниппет `actions` (справа) |
+| `Button.svelte` | кнопка или ссылка-кнопка | `variant?: 'primary'\|'secondary'\|'quiet'\|'danger'`, `size?: 32\|36`, `href?`, `icon?`, `label?` (для кнопки-значка), `type?`, `disabled?`, `expanded?`, `onclick?`, подпись детьми |
+| `Input.svelte` | поле с подписью | `bind:value`, `id`, `label?`, `hint?`, `error?`, `type?`, `placeholder?`, `inputmode?`, `oninput?(value)` |
+| `Select.svelte` | выбор из списка | `bind:value`, `id`, `label?`, `options: {value, label}[]`, `onchange?(value)` |
+| `Switch.svelte` | переключатель без подписи на экране | `bind:checked`, `label` (для чтения с экрана), `disabled?`, `onchange?(on)` |
+| `Checkbox.svelte` | флажок с подписью | `bind:checked`, `label`, `disabled?`, `onchange?(on)` |
+| `Badge.svelte` | метка статуса: точка и слово | `tone?: 'ok'\|'warn'\|'danger'\|'info'\|'muted'`, слово детьми; `Pill.svelte` прежнее имя, держит тип `Tone` для моделей |
+| `Card.svelte` | карточка | `title?`, `description?`, `id?`, `flush?` (тело без отступов), сниппеты `actions`, тело детьми |
+| `Stat.svelte` | цифра на карточке | `label`, `value`, `unit?`, `delta?: {dir, text}` (изменение словами), `note?` |
+| `Tabs.svelte` | вкладки, выбранная линией бренда | `items: {id, title, count?}[]`, `bind:value`, `label`, `panel?`, `onchange?(id)`; стрелки влево и вправо |
+| `Sheet.svelte` | панель справа поверх экрана | `label`, `wide?`, `modal?` (`false`: без затемнения, страница под панелью живая), `onclose`, содержимое детьми; Esc и затемнение закрывают, на телефоне во весь экран |
+| `Dialog.svelte` | окно подтверждения | `title`, `description?`, `onclose`, тело детьми, сниппет `actions` |
+| `DataTable.svelte` | таблица списка | `cols: Col[]` (`id`, `label`, `num?`, `nowrap?`, `wrap?`, `main?` название строки, `sort?(a, b)`, `text?(row)`, `cell?` сниппет), `rows` (`null`: скелет), `key(row)`, `label`; поиск `bind:q` с `search` (подсказка) и `match?(row, q)` у себя или `onsearch?(q)` на сервере; сниппеты `filters`, `actions`; страницы по `pageSize` или `more` («Ещё» с сервера, `null`: больше нет) с подписью `shown`; `empty`, `emptyAction`; `href?(row)` строка целиком ведёт в карточку, `selected` ключ открытой. До 900 точек строки карточками |
+| `TableBar.svelte` | строка над `DataTable` | `bind:q`, `search` (подсказка), `onsearch?(q)`, сниппеты `filters`, `actions` |
+| `TableFoot.svelte` | подвал `DataTable` | `from`, `to`, `total`, `pages`, `bind:page`; с `more` подпись `shown` и «Ещё» |
+| `Empty.svelte` | пустое состояние одной строкой | `text`, сниппет `action?` |
+| `Skeleton.svelte` | полосы на время загрузки | `rows?`, `height?` |
+
+## Прежние блоки
 
 | Блок | Что делает | API |
 |---|---|---|
-| `ScreenHead.svelte` | шапка экрана | `title`, `note?` (одна строка), сниппет `action` (главное действие справа) |
+| `ScreenHead.svelte` | название и пояснение экрана | `title`, `note?`, сниппет `action`: всё уходит в заголовок страницы каркаса (`shell.head`, `shell.actions`), на листе экран ничего не рисует |
 | `ConfirmBar.svelte` | плашка «Ждёт «Да» в боте до ЧЧ:ММ» | `state` из `confirms.svelte.ts`, ставит каркас, экраны её не рисуют |
 | `confirms.svelte.ts` | ожидание «Да» | `trackPending(res)`: ответ с `pending`, `confirm_id`, `expires_at`; `true`, если ждёт «Да». После «Да» каркас монтирует экран заново (событие `RELOAD`), после «Нет» и конца срока плашка пишет короткое сообщение |
 | `Table.svelte` | таблица `tbl` | `rows`, `key(row)`, `cols: {label, num?, nowrap?, wrap?, text?(row), cell?: Snippet<[row]>}[]`, `empty?`, `emptyAction?` (сниппет: кнопка первого действия в пустой таблице); подпись колонки уходит в `data-label`. `nowrap` для дат и меток, `wrap` для колонки длинного текста |
 | `Toolbar.svelte` | строка поиска над таблицей | `bind:q`, `placeholder?`, `onsearch()` по Enter, фильтры детьми |
-| `Toggle.svelte` | флаг переключателем | `bind:checked`, `label`, `hint?`, `disabled?`, `bare?` (подпись только для чтения с экрана), `onchange?(on)` |
+| `Toggle.svelte` | строка-флаг: подпись и `Switch` справа | `bind:checked`, `label`, `hint?`, `disabled?`, `bare?` (подпись только для чтения с экрана), `onchange?(on)` |
 | `Money.svelte` | сумма в рублях | `bind:kop` (копейки или `null`, пока ввод не разобран), `label`, `id`, `hint?` |
 | `money.ts` | деньги на экране | `rub(kop)` «1 990,00 ₽», `parseRub(s)`, `rubField(kop)` для поля |
 | `Line.svelte` | строка настройки на листе: слева название и пояснение, справа поле, значение или кнопки | `label`, `hint?`, `id?` (название подписывает поле), `href?` (строка целиком ссылка со стрелкой), правая часть детьми |
 | `Field.svelte` | поле формы с подписью | `label`, `id`, `hint?`, `wide?` (на обе колонки `.form2`), поле детьми |
 | `Stats.svelte` | полоса ключевых цифр | `items: {label, value, note?, tone?: 'ok'\|'warn'\|'danger', delta?: {text, dir: 'up'\|'down'\|'flat', tone: 'ok'\|'danger'\|'muted'}}[]`; `delta` рисует стрелку к прошлому периоду |
-| `Pill.svelte` | метка состояния в таблице | `tone?: 'ok'\|'warn'\|'danger'\|'info'\|'muted'`, слово детьми; рядом с текстом ставится после элемента (`<span>` или `<a>`) |
 | `Arrow.svelte` | стрелка к прошлому периоду | `dir: 'up'\|'down'\|'flat'`, цвет от текста рядом |
 | `Note.svelte` | тонкая заметка | `tone?: 'info'\|'warn'\|'danger'`, текст детьми |
 | `DangerZone.svelte` | опасная зона внизу экрана | `title`, `note?`, кнопки `class="danger"` детьми |
-| `Sidebar.svelte` | меню на подложке: знак, поиск, разделы, «Настройки», кто вошёл | ставит каркас (`App.svelte`), на телефоне прячется |
-| `NavList.svelte` | разделы меню с живым состоянием | `sections`, `current`, `live` (ответ `/menu`), `all?` (раскрыть все), `onnavigate?` |
-| `MobileTop.svelte`, `Dock.svelte` | шапка и нижняя панель телефона, лист «Ещё» | ставит каркас |
+| `AppShell.svelte`, `Sidebar.svelte` | каркас: меню слева (знак, название и бот, поиск ⌘K, разделы, внизу «Настройки» и кто вошёл), заголовок страницы с ожиданием «Да» и действиями экрана; до 900 точек шапка с кнопкой меню, меню выезжает слева | ставит `App.svelte` |
+| `NavList.svelte` | меню плоским списком: одиночные разделы сверху, остальные группами с подписью; справа только счётчик ждущих платежей | `sections`, `current`, `live` (ответ `/menu`), `onnavigate?`; значки пунктов в `navIcons.ts` |
 | `MeMenu.svelte` | тема (тёмная, светлая, как в системе) и выход | `onlogout`, `onclose`, `place?: 'up'\|'down'` |
-| `BarActions.svelte` | действия экрана в шапке листа | действия детьми: экран рисует их у себя, каркас показывает в шапке |
+| `BarActions.svelte` | действия экрана справа в заголовке страницы | действия детьми: экран рисует их у себя, каркас показывает в заголовке |
 | `Icon.svelte` | линейный значок 16x16 | `name` из `icons.ts`, `size?` |
-| `shell.svelte.ts` | состояние каркаса | `shell.search`, `shell.more`, `openSearch()` |
+| `shell.svelte.ts` | состояние каркаса | `shell.head`, `shell.actions`, `shell.search`, `shell.menu` (меню телефона), `openSearch()` |
 
 Классы стиля админки (`tokens.css`, `style.css`, `controls.css`, `blocks.css`, `tables.css`, `responsive.css`) для разметки: `.form2` (форма в две колонки), `.split` (превью рядом с настройкой), `section.box`
 (блок на листе), `.sec-h` (заголовок блока без коробки), `.big`, `.mid` и `.u` (крупные цифры и мелкая часть), `.delta up|down|flat`, `.row`, `.who` и `.initial t0..t3` или `.av v1..v3` (кружок с буквой),
 `.muted`, `.err`, `.ok`, `.warn`, `.num`, `.mono`, `.kbd`, `dl.kv`, `.seg` (сегменты с `aria-pressed`); кнопки `primary`, `danger`, `quiet`, ссылки-кнопки `.btn` (`primary`, `ghost`, `sm`, `lg`).
-На ширине до 760 точек меню уходит в нижнюю панель, поиск в шапку, `.form2` в одну колонку; до 640 таблицы становятся строками-карточками.
+До 900 точек меню выезжает по кнопке в шапке, `DataTable` строками-карточками; до 760 `.form2` в одну колонку; до 640 прежние таблицы `.tbl` карточками.

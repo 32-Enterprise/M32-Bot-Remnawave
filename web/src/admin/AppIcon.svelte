@@ -90,7 +90,7 @@
     cursor: pointer;
   }
   .file:focus-within {
-    outline: 2px solid var(--link);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
   .file input {

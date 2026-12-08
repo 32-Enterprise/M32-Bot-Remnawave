@@ -62,21 +62,22 @@
   }
 </script>
 
-<Note>
+<p class="tab-hint">
   Эмодзи заменяет эмодзи в начале текста кнопки, «-» убирает его. Premium-эмодзи ставится по id; если Telegram не даст боту этот значок, кнопка
   покажется без него. Текст кнопок меняется в разделе «Тексты».
-</Note>
+</p>
 <Toolbar bind:q={filter} placeholder="Найти кнопку" onsearch={() => {}}>
   {#each presets as p (p.id)}<button type="button" disabled={busy} onclick={() => preset(p.looks)}>Набор «{p.title}»</button>{/each}
   {#if undo !== null}<button type="button" class="quiet" disabled={busy} onclick={back}>Вернуть как было</button>{/if}
 </Toolbar>
+<div class="tbox">
 <table class="tbl">
-  <thead><tr><th>Кнопка</th><th>Эмодзи</th><th>Premium id</th><th>Цвет</th><th>Скрыть</th></tr></thead>
+  <thead><tr><th>Кнопка</th><th class="w-e">Эмодзи</th><th class="w-p">Premium id</th><th class="w-c">Цвет</th><th class="w-h">Скрыть</th></tr></thead>
   <tbody>
     {#each shown as b (b.key)}
       {@const l = looks[b.key] ?? {}}
       <tr>
-        <td data-label="Кнопка" title={b.key}>{b.text}</td>
+        <td data-label="Кнопка" class="bt" title={b.key}>{b.text}</td>
         <td data-label="Эмодзи"><input class="short" value={l.emoji ?? ''} aria-label={`Эмодзи: ${b.key}`} oninput={(e) => set(b.key, { emoji: e.currentTarget.value.trim() })} /></td>
         <td data-label="Premium id">
           <input class="mid" value={l.icon ?? ''} disabled={b.no_icon} inputmode="numeric" aria-label={`Premium id: ${b.key}`} oninput={(e) => set(b.key, { icon: e.currentTarget.value.trim() })} />
@@ -91,6 +92,7 @@
     {/each}
   </tbody>
 </table>
+</div>
 {#each problems as p (p.key + p.code + p.text)}<Note tone="danger">{p.text}</Note>{/each}
 <div class="row actions">
   <button class="primary" disabled={busy || (!dirty && !design.legacy) || problems.length > 0} onclick={save}>Сохранить кнопки</button>
@@ -99,11 +101,32 @@
 {#if error}<p class="err" role="alert">{error}</p>{/if}
 
 <style>
-  .short {
-    width: 4em;
+  /* Колонки по ширине полей, остаток у подписи кнопки: таблица не шире своей колонки, справа превью. */
+  .tbl {
+    table-layout: fixed;
   }
-  .mid {
-    width: 12em;
+  .w-e {
+    width: 76px;
+  }
+  .w-p {
+    width: 150px;
+  }
+  .w-c {
+    width: 176px;
+  }
+  .w-h {
+    width: 72px;
+  }
+  .bt {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .short,
+  .mid,
+  select {
+    width: 100%;
+    min-width: 0;
   }
   .actions {
     margin-top: 16px;

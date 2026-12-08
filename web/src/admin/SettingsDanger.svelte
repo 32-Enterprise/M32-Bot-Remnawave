@@ -99,7 +99,7 @@
     margin: 0;
     padding: 12px 16px;
     background: var(--soft-danger);
-    color: var(--danger);
+    color: var(--danger-fg);
     font-size: 13px;
     font-weight: 600;
   }

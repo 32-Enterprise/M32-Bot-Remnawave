@@ -61,7 +61,7 @@
   </select>
   <label class="date">с <input type="date" bind:value={from} aria-label="С даты" /></label>
   <label class="date">по <input type="date" bind:value={to} aria-label="По дату" /></label>
-  <button class="primary">Показать</button>
+  <button>Показать</button>
 </form>
 {#if error}<p class="err" role="alert">{error}</p>{/if}
 

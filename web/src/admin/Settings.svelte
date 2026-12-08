@@ -110,7 +110,6 @@
   </nav>
 
   <div class="list">
-    <h1 class="phone-only">Настройки</h1>
     <label class="search">
       <Icon name="search" />
       <input
@@ -149,7 +148,7 @@
   .set {
     display: grid;
     grid-template-columns: 196px minmax(0, 760px);
-    justify-content: center;
+    justify-content: start;
     gap: 56px;
     padding-bottom: 32px;
   }
@@ -210,7 +209,7 @@
     color: var(--ink-3-fill);
   }
   .search:focus-within {
-    border-color: color-mix(in oklab, var(--link) 60%, var(--rule));
+    border-color: var(--focus);
     background: var(--sheet);
     box-shadow: var(--ring);
   }
@@ -257,9 +256,6 @@
     padding: 36px 0;
     text-align: center;
   }
-  .phone-only {
-    display: none;
-  }
   @media (max-width: 1100px) {
     .set {
       grid-template-columns: 172px minmax(0, 1fr);
@@ -273,11 +269,6 @@
     }
     .rail {
       display: none;
-    }
-    .phone-only {
-      display: block;
-      margin: 0 0 12px;
-      font-size: 24px;
     }
     .search .kbd {
       display: none;

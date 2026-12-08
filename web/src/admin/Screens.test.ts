@@ -87,12 +87,56 @@ describe('ожидание «Да» общей плашкой, без своих
     const list = golden<AdminTextList>('admin_texts')
     fakeServer({ 'GET /texts': list, 'POST /texts/set': pending })
     const root = await showScreen(Texts)
+    // Список строками: раздел и ключ видны в строке, текст открывает правку панелью справа.
+    const first = root.querySelector('.texts tbody tr')!
+    expect(first.querySelector('.sec')?.textContent).toBe('Пробный период')
+    expect(first.querySelector('code')?.textContent).toBe('trial.done')
+    expect(root.querySelector('textarea')).toBeNull()
+    ;(first.querySelector('button.nm') as HTMLButtonElement).click()
+    await settle()
     expect(root.querySelector('.text h2')?.textContent).toBe('Пробный период')
     expect(root.querySelector('.text code')?.textContent).toBe('trial.done')
+    expect(root.querySelectorAll('[role=dialog] textarea')).toHaveLength(2)
     button(root, 'Сохранить').click()
     await settle()
     expect(status(root)).toBe('До «Да» в боте действует прежний текст')
     expect(confirmState.wait).toHaveLength(1)
+  })
+})
+
+describe('Тексты: фильтры и страницы', () => {
+  it('раздел, только изменённые и страницы по 50; после сохранения в панели фильтр тот же', async () => {
+    const base = golden<AdminTextList>('admin_texts').items[0]!
+    const items = [
+      ...Array.from({ length: 60 }, (_, i) => ({ ...base, key: `err.e${i}`, changed_ru: false, changed_en: false })),
+      ...Array.from({ length: 5 }, (_, i) => ({ ...base, key: `btn.b${i}`, changed_ru: i < 2, changed_en: false })),
+    ]
+    fakeServer({ 'GET /texts': { items }, 'POST /texts/set': { pending: false, confirm_id: 0, expires_at: null } })
+    const root = await showScreen(Texts)
+    const rows = () => root.querySelectorAll('.texts tbody tr')
+    expect(rows()).toHaveLength(50)
+    expect(root.querySelector('.dt-foot')?.textContent).toContain('1-50 из 65')
+    ;(root.querySelector('button[aria-label="Вперёд"]') as HTMLButtonElement).click()
+    await settle()
+    expect(rows()).toHaveLength(15)
+
+    const sec = root.querySelector('select[aria-label="Раздел"]') as HTMLSelectElement
+    expect([...sec.options].map((o) => o.value)).toEqual(['', 'Ошибка', 'Кнопка бота'])
+    sec.value = 'Кнопка бота'
+    sec.dispatchEvent(new Event('change', { bubbles: true }))
+    await settle()
+    expect(rows()).toHaveLength(5)
+    ;(root.querySelector('.texts-bar input[type=checkbox]') as HTMLInputElement).click()
+    await settle()
+    expect(rows()).toHaveLength(2)
+
+    ;(rows()[0]!.querySelector('button.nm') as HTMLButtonElement).click()
+    await settle()
+    button(root, 'Сохранить').click()
+    await settle()
+    expect(sec.value).toBe('Кнопка бота')
+    expect((root.querySelector('.texts-bar input[type=checkbox]') as HTMLInputElement).checked).toBe(true)
+    expect(rows()).toHaveLength(2)
   })
 })
 
@@ -129,6 +173,14 @@ describe('Кассы', () => {
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ key: 'manual.max', value: '50000' })
     expect(confirmState.wait).toEqual([{ id: 41, expiresAt: '2026-01-01T12:02:00Z' }])
     expect([...root.querySelectorAll('.gw select')]).toHaveLength(0)
+  })
+
+  it('у кассы одна метка, без повторов подписи у выключателя и без «ждут ответа»', async () => {
+    fakeServer({ 'GET /gateways': golden<AdminGatewayList>('admin_gateways') })
+    const root = await showScreen(Gateways)
+    for (const gw of root.querySelectorAll('.gw')) expect(gw.querySelectorAll('.pill').length).toBeLessThanOrEqual(1)
+    expect(root.textContent).not.toMatch(/Сначала заполните ключи|ждут ответа|Включена/)
+    expect(root.querySelector('.lead')).toBeNull()
   })
 
   it('«Настроить» раскрывает и сворачивает настройки кассы', async () => {

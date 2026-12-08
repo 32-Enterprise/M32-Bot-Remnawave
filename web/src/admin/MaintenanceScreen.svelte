@@ -3,7 +3,7 @@
   import { api, errText } from './api'
   import { maintenanceView } from './maintenanceView'
   import Field from './ui/Field.svelte'
-  import Note from './ui/Note.svelte'
+  import Badge from './ui/Badge.svelte'
   import ScreenHead from './ui/ScreenHead.svelte'
   import { trackPending } from './ui/confirms.svelte'
 
@@ -56,7 +56,7 @@
 {#if error}<p class="err">{error}</p>{/if}
 
 {#if view && st}
-  <Note tone={st.on ? 'warn' : 'info'}>{view.status}</Note>
+  <p class="now">Сейчас<Badge tone={st.on ? 'warn' : 'ok'}>{st.on ? 'техработы идут' : 'обычный режим'}</Badge></p>
   <div class="split">
     <section class="box">
       <Field label="Текст для абонентов" id="mt" hint="Новый текст видят все абоненты, поэтому он ждёт «Да» в боте">
@@ -67,30 +67,46 @@
         {#if note}<span class="ok">{note}</span>{/if}
       </div>
     </section>
-    <figure class="bubble">
+    <figure class="pv">
       <figcaption>Так увидит абонент</figcaption>
-      <p>{text || 'Текст не задан'}</p>
+      <div class="chat"><p class="bub">{text || 'Текст не задан'}</p></div>
     </figure>
   </div>
 {/if}
 
 <style>
-  .bubble {
+  .now {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 16px;
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+  .pv {
+    display: grid;
+    gap: 10px;
     margin: 0;
-    padding: 16px;
-    border-radius: var(--radius);
-    background: var(--surface-2);
   }
   figcaption {
-    margin-bottom: 8px;
-    color: var(--text); /* подсказка на surface-2 не читается: ядро держит её контраст только к фону и поверхности */
+    color: var(--ink-3);
     font-size: 12px;
+    font-weight: 500;
   }
-  .bubble p {
+  .chat {
+    padding: 20px 16px;
+    border: 1px solid var(--rule-2);
+    border-radius: var(--r-m);
+    background: var(--n2);
+  }
+  .bub {
+    max-width: 320px;
     margin: 0;
-    padding: 10px 12px;
-    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    border-radius: 12px 12px 12px 4px;
     background: var(--surface);
+    box-shadow: 0 0 0 1px var(--rule-2);
+    font-size: 14px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }

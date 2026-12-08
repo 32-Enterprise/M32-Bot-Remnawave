@@ -4,15 +4,18 @@
   import { place } from './menu'
   import { menuLive } from './menuState.svelte'
   import { num } from './overviewView'
-  import { shell } from './ui/shell.svelte'
+  import Badge from './ui/Badge.svelte'
+  import DataTable, { type Col } from './ui/DataTable.svelte'
   import Note from './ui/Note.svelte'
-  import Pill from './ui/Pill.svelte'
-  import Toolbar from './ui/Toolbar.svelte'
+  import Sheet from './ui/Sheet.svelte'
+  import { shell } from './ui/shell.svelte'
+  import Tabs from './ui/Tabs.svelte'
   import UserCard from './UserCard.svelte'
   import { rowView, views, type UserRow } from './usersView'
 
-  // Абоненты: виды вкладками, поиск, список во всю ширину; карточка открывается панелью справа по адресу
-  // #/users/<id>, список остаётся на месте. На телефоне карточка закрывает список.
+  // Абоненты: виды вкладками, поиск на сервере, таблица с «Ещё». Карточка открывается панелью справа по адресу
+  // #/users/<id> без затемнения: список под ней живой, щелчок по другой строке открывает её карточку. На телефоне
+  // панель во весь экран.
   let { arg = '' }: { arg?: string } = $props()
   const id = $derived(Number(arg) || 0)
 
@@ -22,6 +25,7 @@
   let next = $state(0)
   let error = $state('')
   let loaded = $state(false)
+  let tab = $state('overview')
   let asked = 0
 
   async function load(cursor: number) {
@@ -33,10 +37,10 @@
       const add = res.items.map((r) => rowView(r))
       rows = cursor ? [...rows, ...add] : add
       next = res.next
-      loaded = true
     } catch (e) {
       if (n === asked) error = errText(e)
     }
+    if (n === asked) loaded = true
   }
 
   function pick(v: string) {
@@ -48,167 +52,107 @@
     if (!loaded) void load(0)
   })
 
+  const close = () => (location.hash = place('users'))
+
   // Esc закрывает карточку, если курсор не в поле и не открыт поиск.
   function esc(e: KeyboardEvent) {
     if (e.key !== 'Escape' || !id || shell.search) return
     if (e.target instanceof Element && e.target.closest('input, textarea, select')) return
-    location.hash = place('users')
+    close()
   }
 
   // Число у вида знает только «Активные»: его считает меню.
-  const count = (v: string) => (v === 'active' && menuLive.data?.active_subs != null ? num(menuLive.data.active_subs) : '')
+  const tabs = $derived(
+    views.map((v) => ({ ...v, count: v.id === 'active' && menuLive.data?.active_subs != null ? num(menuLive.data.active_subs) : '' })),
+  )
   const ids = $derived(rows.map((r) => r.id))
+
+  const cols: Col<UserRow>[] = [
+    { id: 'name', label: 'Абонент', main: true, cell: who },
+    { id: 'status', label: 'Статус', cell: status },
+    { id: 'till', label: 'Действует до', nowrap: true, cell: till },
+    { id: 'balance', label: 'Баланс', num: true, cell: balance },
+  ]
 </script>
 
 <svelte:window onkeydown={esc} />
 
-<div class="flush users" class:open={id > 0}>
-  <h1 class="phone-only">Абоненты</h1>
-  <nav class="views" aria-label="Виды">
-    {#each views as v (v.id)}
-      <button type="button" aria-pressed={filter === v.id} onclick={() => pick(v.id)}>{v.title}{#if count(v.id)}<b>{count(v.id)}</b>{/if}</button>
-    {/each}
-  </nav>
-  <div class="cols">
-    <div class="list">
-      <Toolbar bind:q placeholder="@ник, Telegram ID, почта или код" onsearch={() => load(0)} />
-      {#if error}<div class="pad"><Note tone="danger">{error}</Note></div>{/if}
-      <table class="tbl">
-        <thead><tr><th>Абонент</th><th>Статус</th><th>Действует до</th><th class="num">Баланс</th></tr></thead>
-        <tbody>
-          {#each rows as r (r.id)}
-            <tr class="pick" class:sel={r.id === id}>
-              <td class="name" data-label="Абонент"
-                ><a class="who" href={place('users', String(r.id))} aria-current={r.id === id ? 'true' : undefined}
-                  ><span class="av v{r.initial.hue}" aria-hidden="true">{r.initial.letter}</span><b class="who-name">{r.name}</b>{#if r.hint}<span
-                      class="muted">{r.hint}</span
-                    >{/if}</a
-                ></td
-              >
-              <td data-label="Статус"><Pill tone={r.tone}>{r.status}</Pill></td>
-              <td class="nowrap" data-label="Действует до"
-                >{#if r.till}<span class="till"><span class="num">{r.till}</span><span class:warn={r.soon} class:muted={!r.soon}>{r.rel}</span></span
-                  >{:else}<span class="muted">нет</span>{/if}</td
-              >
-              <td class="amt" data-label="Баланс"><span class:muted={r.zero}>{r.balance}</span></td>
-            </tr>
-          {:else}
-            <tr><td class="empty" data-label="" colspan="4">{loaded ? 'Никого не нашли' : 'Загрузка…'}</td></tr>
-          {/each}
-        </tbody>
-      </table>
-      {#if rows.length}
-        <div class="foot-row">
-          <span class="num">Показано {num(rows.length)}</span><span class="sp"></span>
-          {#if next}<button type="button" class="btn sm" onclick={() => load(next)}>Ещё</button>{/if}
-        </div>
-      {/if}
-    </div>
-    {#if id}
-      {#key id}<UserCard {id} {ids} />{/key}
-    {/if}
-  </div>
-</div>
+{#snippet who(r: UserRow)}<span class="who"
+    ><span class="av" aria-hidden="true">{r.initial.letter}</span><span class="who-name">{r.name}</span>{#if r.hint}<span class="hint">{r.hint}</span
+      >{/if}</span
+  >{/snippet}
+{#snippet status(r: UserRow)}<Badge tone={r.tone}>{r.status}</Badge>{/snippet}
+{#snippet till(r: UserRow)}{#if r.till}<span class="till"><span>{r.till}</span><span class:warn={r.soon}>{r.rel}</span></span
+    >{:else}<span class="none">нет</span>{/if}{/snippet}
+{#snippet balance(r: UserRow)}<span class:zero={r.zero}>{r.balance}</span>{/snippet}
+
+<div class="kinds"><Tabs items={tabs} value={filter} label="Виды" onchange={pick} /></div>
+
+{#if error}<Note tone="danger">{error}</Note>{/if}
+
+<DataTable
+  {cols}
+  rows={loaded ? rows : null}
+  key={(r) => r.id}
+  label="Абоненты"
+  bind:q
+  search="@ник, Telegram ID, почта или код"
+  onsearch={() => load(0)}
+  more={next ? () => load(next) : null}
+  shown="Показано {num(rows.length)}"
+  empty="Никого не нашли"
+  href={(r) => place('users', String(r.id))}
+  selected={id || undefined}
+/>
+
+{#if id}
+  <Sheet label="Карточка абонента" modal={false} onclose={close}>
+    {#key id}<UserCard {id} {ids} bind:tab />{/key}
+  </Sheet>
+{/if}
 
 <style>
-  .cols {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    min-height: 0;
-  }
-  .open .cols {
-    grid-template-columns: minmax(0, 1fr) 460px;
-  }
-  .list {
-    min-width: 0;
-  }
-  .pad {
-    padding: 0 24px;
-  }
-  /* Имя ведёт в карточку и растянуто на всю строку: строка открывается щелчком в любом месте. */
-  tr.pick {
-    position: relative;
-  }
-  .who::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-  }
-  td.name {
-    width: 100%;
-    max-width: 0;
+  .kinds {
+    margin: -8px 0 16px;
   }
   .who {
-    max-width: 100%;
-    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
   }
   .who-name {
     flex: none;
+  }
+  .hint,
+  .none,
+  .zero {
+    color: var(--ink-3);
+    font-weight: 400;
+  }
+  .hint {
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .till {
     display: inline-flex;
     align-items: baseline;
     gap: 8px;
-  }
-  .till > span + span {
-    font-size: 12px;
     font-variant-numeric: tabular-nums;
   }
-  .phone-only {
-    display: none;
+  .till > span + span {
+    color: var(--ink-3);
+    font-size: 12px;
   }
-  @media (max-width: 1100px) {
-    .open .cols {
-      grid-template-columns: minmax(0, 1fr) 400px;
-    }
+  .till > span.warn {
+    color: var(--warn-fg);
   }
-  @media (max-width: 760px) {
-    .open > .views,
-    .open > .phone-only {
+  /* На телефоне строка без подписей колонок: «нет» без срока не читается, его нет. */
+  @media (max-width: 900px) {
+    .none {
       display: none;
-    }
-    .phone-only {
-      display: block;
-      padding: 18px 16px 0;
-    }
-    .open .cols {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .open .list {
-      display: none;
-    }
-    .pad {
-      padding: 0 16px;
-    }
-  }
-  /* На телефоне строка в две линии: имя и срок слева, состояние и баланс справа. */
-  @media (max-width: 640px) {
-    tr.pick {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 2px 12px;
-      padding-block: 10px;
-    }
-    tr.pick td {
-      align-items: center;
-      padding: 0;
-    }
-    tr.pick td::before {
-      content: none;
-    }
-    td.name {
-      max-width: none;
-    }
-    tr.pick td:nth-child(2) {
-      justify-content: flex-end;
-    }
-    tr.pick td:nth-child(3) {
-      padding-left: 34px;
-      color: var(--ink-3);
-    }
-    tr.pick td:nth-child(4) {
-      justify-content: flex-end;
     }
   }
 </style>

@@ -1,12 +1,15 @@
 <script lang="ts" module>
-  export type Tone = 'ok' | 'warn' | 'danger' | 'info' | 'muted'
+  import type { BadgeTone } from './Badge.svelte'
+
+  export type Tone = BadgeTone
 </script>
 
 <script lang="ts">
   import type { Snippet } from 'svelte'
+  import Badge from './Badge.svelte'
 
-  // Метка состояния в таблице и рядом с названием: короткое слово цветом смысла. Цвет только из токенов палитры.
+  // Прежнее имя метки статуса: модели экранов берут отсюда тип Tone, разметка рисует Badge.
   let { tone = 'muted', children }: { tone?: Tone; children: Snippet } = $props()
 </script>
 
-<span class="pill {tone}">{@render children()}</span>
+<Badge {tone}>{@render children()}</Badge>

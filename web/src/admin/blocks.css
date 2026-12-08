@@ -6,7 +6,7 @@ section.box {
   padding: 20px;
   border: 1px solid var(--rule-2);
   border-radius: var(--r-m);
-  background: var(--sheet);
+  background: var(--surface);
 }
 
 /* Заголовок первым в блоке без верхнего отступа: отступ даёт сам блок. */
@@ -62,15 +62,15 @@ section.box {
 }
 
 .err {
-  color: var(--danger);
+  color: var(--danger-fg);
 }
 
 .ok {
-  color: var(--ok);
+  color: var(--ok-fg);
 }
 
 .warn {
-  color: var(--warn);
+  color: var(--warn-fg);
 }
 
 .muted {
@@ -113,7 +113,7 @@ dl.kv dd {
 /* Крупные цифры: мелкая часть (знак рубля, проценты) меньше и выше. */
 .big {
   font-size: 46px;
-  font-weight: 520;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
@@ -123,14 +123,14 @@ dl.kv dd {
   margin-left: 4px;
   color: var(--ink-3);
   font-size: 0.5em;
-  font-weight: 450;
+  font-weight: 400;
   letter-spacing: 0;
   vertical-align: 0.62em;
 }
 
 .mid {
-  font-size: 22px;
-  font-weight: 540;
+  font-size: 24px;
+  font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
@@ -140,7 +140,7 @@ dl.kv dd {
   margin-left: 2px;
   color: var(--ink-3);
   font-size: 0.6em;
-  font-weight: 450;
+  font-weight: 400;
   letter-spacing: 0;
 }
 
@@ -150,7 +150,7 @@ dl.kv dd {
   align-items: center;
   gap: 3px;
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -159,11 +159,11 @@ dl.kv dd {
 }
 
 .delta.up {
-  color: var(--ok);
+  color: var(--ok-fg);
 }
 
 .delta.down {
-  color: var(--danger);
+  color: var(--danger-fg);
 }
 
 .delta.flat {
@@ -177,7 +177,7 @@ dl.kv dd {
   margin: 0 0 24px;
   border: 1px solid var(--rule-2);
   border-radius: var(--r-m);
-  background: var(--sheet);
+  background: var(--surface);
   overflow: hidden;
 }
 
@@ -195,8 +195,8 @@ dl.kv dd {
 
 .stat dd {
   margin: 8px 0 0;
-  font-size: 22px;
-  font-weight: 540;
+  font-size: 24px;
+  font-weight: 600;
   letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
 }
@@ -212,11 +212,11 @@ dl.kv dd {
 }
 
 .stat-delta.ok {
-  color: var(--ok);
+  color: var(--ok-fg);
 }
 
 .stat-delta.danger {
-  color: var(--danger);
+  color: var(--danger-fg);
 }
 
 .stat-delta.muted {
@@ -274,7 +274,15 @@ svg.arrow {
 }
 
 .field > small.err {
-  color: var(--danger);
+  color: var(--danger-fg);
+}
+
+/* Пояснение вкладки или раздела одной строкой над содержимым, без плашки. */
+.tab-hint {
+  max-width: 76ch;
+  margin: 0 0 12px;
+  color: var(--ink-3);
+  font-size: 13px;
 }
 
 /* Превью рядом с настройкой. */
@@ -302,9 +310,9 @@ svg.arrow {
 }
 
 .note.danger {
-  background: var(--soft-danger);
+  background: var(--danger-bg);
   box-shadow: none;
-  color: var(--danger);
+  color: var(--danger-fg);
 }
 
 .danger-zone {
@@ -321,7 +329,7 @@ svg.arrow {
 
 .danger-zone h2 {
   margin: 0 0 4px;
-  color: var(--danger);
+  color: var(--danger-fg);
 }
 
 .danger-zone p {

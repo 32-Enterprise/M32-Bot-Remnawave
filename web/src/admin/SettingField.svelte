@@ -108,7 +108,7 @@
   }
   code {
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 12px;
   }
   .setting-actions {
     display: flex;

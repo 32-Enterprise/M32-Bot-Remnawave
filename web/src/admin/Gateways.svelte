@@ -6,13 +6,15 @@
   import SettingField from './SettingField.svelte'
   import { trackPending } from './ui/confirms.svelte'
   import Icon from './ui/Icon.svelte'
+  import Badge from './ui/Badge.svelte'
   import Note from './ui/Note.svelte'
-  import Pill from './ui/Pill.svelte'
   import { appliesNote } from './ui/saved'
-  import Toggle from './ui/Toggle.svelte'
+  import ScreenHead from './ui/ScreenHead.svelte'
+  import Switch from './ui/Switch.svelte'
 
   // Деньги / Кассы: касса строкой с состоянием, ключами, последней оплатой и выключателем, настройки кассы
-  // раскрываются под строкой. Адрес #/money/gateways/<касса> (сигнал «касса без ключей») сразу раскрывает её.
+  // раскрываются под строкой формой. Адрес #/money/gateways/<касса> (сигнал «касса без ключей») сразу раскрывает
+  // её. Ждущие ответа кассы здесь не считаются: их место группа на «Платежах».
   let { arg = '' }: { arg?: string } = $props()
 
   type Row = ReturnType<typeof gatewayView>
@@ -61,8 +63,7 @@
   })
 </script>
 
-<h1 class="phone-only">Кассы</h1>
-<p class="lead muted">Способы оплаты: включение, ключи, порядок и пределы сумм. Ключи хранятся зашифрованными.</p>
+<ScreenHead title="Кассы" note="Способы оплаты: включение, ключи, порядок и пределы сумм. Ключи хранятся зашифрованными." />
 
 {#if error}<Note tone="danger">{error}</Note>{/if}
 {#if note}<p class="ok" role="status">{note}</p>{/if}
@@ -74,19 +75,23 @@
         <span class="ic"><Icon name="rub" /></span>
         <div class="grow">
           <b>{g.title}</b>
-          <small>{g.lastPaid === 'оплат не было' ? 'оплат не было' : `последняя оплата ${g.lastPaid}`}{g.pending ? `, ждут ответа ${g.pending}` : ''}</small>
+          <small>{g.lastPaid === 'оплат не было' ? 'оплат не было' : `последняя оплата ${g.lastPaid}`}</small>
         </div>
         <span class="state">
-          <!-- Ключи метят проблемой только у включённой кассы: выключенная без ключей просто не настроена. -->
-          <Pill tone={!g.enabled ? 'muted' : g.canEnable ? 'ok' : 'warn'}>{g.state}</Pill>
-          {#if !g.canEnable && !g.enabled}<Pill tone="muted">{g.keys}</Pill>{/if}
+          <!-- Одна метка на кассу. Ключи метят проблемой только у включённой кассы: выключенная без ключей просто
+               не настроена, её метка говорит про ключи, а не «выключена». -->
+          {#if !g.enabled && !g.canEnable}
+            <Badge tone="muted">{g.keys}</Badge>
+          {:else}
+            <Badge tone={!g.enabled ? 'muted' : g.canEnable ? 'ok' : 'warn'}>{g.state}</Badge>
+          {/if}
         </span>
         {#if g.enabled || g.canEnable}
-          <span class="sw"><Toggle checked={g.enabled} label={g.enabled ? 'Включена' : 'Выключена'} onchange={(on) => toggle(g.name, on)} /></span>
+          <span class="sw"><Switch checked={g.enabled} label="{g.title}: {g.enabled ? 'выключить' : 'включить'}" onchange={(on) => toggle(g.name, on)} /></span>
         {:else}
-          <span class="muted sw">Сначала заполните ключи</span>
+          <span class="sw none"></span>
         {/if}
-        <button type="button" class="quiet more" aria-expanded={open.includes(g.name)} onclick={() => flip(g.name)}
+        <button type="button" class="btn sm more" aria-expanded={open.includes(g.name)} onclick={() => flip(g.name)}
           >Настроить<Icon name={open.includes(g.name) ? 'chevu' : 'chevd'} size={14} /></button
         >
       </div>
@@ -102,17 +107,11 @@
 </div>
 
 <style>
-  .phone-only {
-    display: none;
-  }
-  .lead {
-    max-width: 640px;
-    margin: 0 0 20px;
-  }
   .list {
     max-width: 960px;
     border: 1px solid var(--rule-2);
     border-radius: var(--r-m);
+    background: var(--surface);
     overflow: hidden;
   }
   .gw + .gw {
@@ -126,16 +125,16 @@
     padding: 10px 16px;
   }
   .gw.open .head {
-    background: var(--fill-1);
+    background: var(--n2);
   }
   .ic {
     display: grid;
     flex: none;
     place-items: center;
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
     border-radius: var(--r-s);
-    background: var(--fill-2);
+    background: var(--n3);
     color: var(--ink-2);
   }
   .grow {
@@ -151,52 +150,41 @@
     color: var(--ink-3);
     font-size: 12px;
   }
+
   .state {
     display: flex;
-    gap: 6px;
-  }
-  .state :global(.pill) {
-    margin-left: 0;
+    justify-content: flex-end;
+    width: 160px;
   }
   .sw {
     display: flex;
     justify-content: flex-end;
-    width: 190px;
-  }
-  .sw :global(.toggle) {
-    padding: 0;
-  }
-  .sw :global(.toggle-text) {
-    color: var(--ink-2);
-    font-size: 13px;
-  }
-  .more {
-    color: var(--ink-2);
+    width: 44px;
   }
   .body {
-    padding: 4px 16px 8px 60px;
+    padding: 8px 16px 12px 62px;
     border-top: 1px solid var(--rule-2);
   }
   @media (max-width: 760px) {
-    .phone-only {
-      display: block;
-      margin: 0 0 8px;
-      font-size: 24px;
-    }
     .head {
       flex-wrap: wrap;
       gap: 10px 14px;
     }
+    .grow {
+      flex: 1 1 calc(100% - 46px);
+    }
     .state {
       order: 4;
-      width: 100%;
-      padding-left: 44px;
+      justify-content: flex-start;
+      width: auto;
+      margin-left: 46px;
     }
     .sw {
       order: 5;
-      justify-content: flex-start;
       width: auto;
-      padding-left: 44px;
+    }
+    .sw.none {
+      display: none;
     }
     .more {
       order: 6;

@@ -18,26 +18,22 @@ const screens = Object.entries(files).map(([name, src]) => ({ name, src }))
 const styleOf = (src: string) => [...src.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n')
 const rules = (c: string) => [...c.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: (m[1] ?? '').trim(), body: m[2] ?? '' }))
 
-// Каркас и всё, что рисует «Пульт» с нуля: к ним правила вида строже, чем к старым экранам.
+// Каркас, общие части ui/ и переведённые экраны: к ним правила вида строже, чем к старым экранам.
 const shellNames = [
   './App.svelte',
-  './ui/Sidebar.svelte',
-  './ui/NavList.svelte',
-  './ui/Dock.svelte',
-  './ui/MobileTop.svelte',
-  './ui/MeMenu.svelte',
   './Search.svelte',
   './SearchList.svelte',
   './Overview.svelte',
   './Attention.svelte',
-  './AreaChart.svelte',
-  './KpiStrip.svelte',
+  './BarChart.svelte',
   './LastPayments.svelte',
-  './GatewayShares.svelte',
   './Users.svelte',
   './UserCard.svelte',
   './UserActs.svelte',
-  './UserSections.svelte',
+  './UserOverview.svelte',
+  './UserPayments.svelte',
+  './UserDevices.svelte',
+  './UserLog.svelte',
   './ui/Toolbar.svelte',
   './ui/MoreMenu.svelte',
   './Payments.svelte',
@@ -52,7 +48,8 @@ const shellNames = [
   './SettingsDanger.svelte',
   './ui/Toggle.svelte',
 ]
-const shell = [{ name: 'css', src: [tokens, css].join('\n') }, ...shellNames.map((name) => ({ name, src: styleOf(files[name] ?? '') }))]
+const parts = Object.keys(files).filter((n) => n.startsWith('./ui/') && !shellNames.includes(n))
+const shell = [{ name: 'css', src: [tokens, css].join('\n') }, ...[...shellNames, ...parts].map((name) => ({ name, src: styleOf(files[name] ?? '') }))]
 
 // Превью Telegram рисует чужой интерфейс цветами Telegram, а не админки: свои цвета там законны.
 const ownColors = screens.filter((s) => s.name !== './RichPreview.svelte')
@@ -75,8 +72,10 @@ describe('цвета только из палитры', () => {
     }
   })
 
-  it('каждый цвет из токена или выведен из него, свои цвета только у превью Telegram', () => {
-    expect(colorProblems([tokens, css].join('\n'), 'css')).toEqual([])
+  // Свои hex только у шкалы серых и цветов статусов в tokens.css, остальное из токенов.
+  it('каждый цвет из токена или выведен из него, свои цвета только у шкалы, статусов и превью Telegram', () => {
+    const own = /^\s*--(n\d+|ok|warn|danger)(-fg)?:\s*#[0-9a-f]{6};$/gm
+    expect(colorProblems([tokens.replace(own, ''), css].join('\n'), 'css')).toEqual([])
     for (const { name, src } of ownColors) expect(colorProblems(src, 'svelte'), name).toEqual([])
   })
 
@@ -95,14 +94,8 @@ describe('цвета только из палитры', () => {
         expect(under && /(^|[\s;])color:\s*var\(--(hint|ink-3)\)/.test(r.body), `${name} ${r.sel}`).toBe(false)
       }
     }
-    expect(tokens).toMatch(/--ink-3-fill:\s*color-mix\(in oklab, var\(--hint\) 70%, var\(--text\)\)/)
+    expect(tokens).toMatch(/--ink-3-fill:\s*color-mix\(in srgb, var\(--hint\) 80%, var\(--text\)\)/)
     expect(css).toMatch(/\.seg button\s*{[^}]*color:\s*var\(--ink-3-fill\)/)
-    expect(css).toMatch(/\.nav a\.on \.meta:not\(\.warn\)\s*{\s*color:\s*var\(--ink-3-fill\)/)
-  })
-
-  it('мягкий тон «внимания» не гуще 10%: цвет «внимания» и подсказка на нём держат 4.5', () => {
-    const pct = Number(tokens.match(/--soft-warn:\s*color-mix\(in srgb, var\(--warn\) (\d+)%/)?.[1])
-    expect(pct).toBeLessThanOrEqual(10)
   })
 
   // Надпись на главной кнопке читается, потому что ядро держит accent-text к accent; своя заливка клавиши поверх
@@ -115,12 +108,13 @@ describe('цвета только из палитры', () => {
   })
 })
 
-describe('вид «Пульт»', () => {
-  it('тёмная подложка меню, лист светлее с тонкой рамкой, слои светлотой', () => {
+describe('вид', () => {
+  it('серая подложка меню, лист светлее с тонкой рамкой, всплывающее светлее листа в тёмной', () => {
     expect(base).toMatch(/body\s*{[^}]*background:\s*var\(--bg\)/)
     expect(base).toMatch(/\.sheet\s*{[^}]*background:\s*var\(--sheet\)/)
-    expect(tokens).toMatch(/--sheet:\s*var\(--surface\)/)
-    expect(tokens).toMatch(/\[data-theme='dark'\]\s*{[^}]*--pop:\s*color-mix\(in oklab, var\(--surface\) 55%, var\(--surface-2\)\)/)
+    expect(tokens).toMatch(/--bg:\s*var\(--n2\)/)
+    expect(tokens).toMatch(/--sheet:\s*var\(--n1\)/)
+    expect(tokens).toMatch(/\[data-theme='dark'\]\s*{[^}]*--pop:\s*var\(--n3\)/)
   })
 
   it('тень только у всплывающего: размытая тень только токеном --pop-shadow у окон и панелей поверх листа', () => {
@@ -140,26 +134,18 @@ describe('вид «Пульт»', () => {
     }
   })
 
-  it('цвет бренда только у главной кнопки, знака, отмеченного флажка и полосы прогресса', () => {
-    for (const { name, src } of shell) {
-      for (const r of rules(src)) {
-        if (/var\(--accent\)/.test(r.body)) expect(r.sel, name).toMatch(/primary|\.mark|checkbox|progress/)
-      }
-    }
-  })
-
-  it('ссылки и подписи не красятся цветом бренда и ссылки: --link только у линий, меток выбранного и фокуса', () => {
-    for (const { name, src } of shell) {
-      for (const r of rules(src)) expect(r.body, `${name} ${r.sel}`).not.toMatch(/(^|[\s;])color:\s*var\(--(link|accent)\)/)
-    }
-  })
-
-  it('шрифт три ступени 12, 13, 14, крупнее только заголовки и цифры', () => {
+  it('шрифт: подпись 12, таблица 13, текст 14, раздел 15, страница 20, крупнее только цифры', () => {
     for (const { name, src } of shell) {
       for (const m of src.matchAll(/font(?:-size)?:[^;]*?(\d+(?:\.\d+)?)px/g)) {
         const px = Number(m[1])
-        expect([12, 13, 14].includes(px) || px >= 18, `${name}: ${m[0]}`).toBe(true)
+        expect([12, 13, 14, 15, 20].includes(px) || px >= 24, `${name}: ${m[0]}`).toBe(true)
       }
+    }
+  })
+
+  it('начертания только 400, 500 и 600', () => {
+    for (const { name, src } of shell) {
+      for (const m of src.matchAll(/font(?:-weight)?:\s*(\d{3})\b/g)) expect(['400', '500', '600'], `${name}: ${m[0]}`).toContain(m[1])
     }
   })
 
@@ -196,19 +182,23 @@ describe('таблицы', () => {
     expect(styleOf(files['./DesignScreens.svelte'] ?? '')).toMatch(/\.tbl\s*{\s*table-layout:\s*fixed/)
   })
 
-  it('метка состояния: у нормы цветная только точка, у проблемы и текст', () => {
-    expect(css).toMatch(/\.pill\s*{[^}]*color:\s*var\(--ink-2\)/)
-    expect(css).toMatch(/\.pill\.ok::before\s*{[^}]*var\(--ok\)/)
-    for (const t of ['warn', 'danger']) expect(css).toMatch(new RegExp(`\\.pill\\.${t}\\s*{[^}]*color:\\s*var\\(--${t}\\)`))
+  it('метка статуса: точка и слово цветом статуса на фоне метки, строка не подсвечена', () => {
+    expect(css).toMatch(/\.pill\s*{[^}]*background:\s*var\(--muted-bg\);\s*color:\s*var\(--muted-fg\)/)
+    expect(css).toMatch(/\.pill::before\s*{[^}]*background:\s*var\(--muted\)/)
+    for (const t of ['ok', 'warn', 'danger']) {
+      expect(css).toMatch(new RegExp(`\\.pill\\.${t}\\s*{\\s*background:\\s*var\\(--${t}-bg\\);\\s*color:\\s*var\\(--${t}-fg\\)`))
+      expect(css).toMatch(new RegExp(`\\.pill\\.${t}::before\\s*{\\s*background:\\s*var\\(--${t}\\)`))
+    }
+    expect(css).not.toMatch(/tr[^{]*\{[^}]*background:\s*var\(--(warn|ok|danger)-bg\)/)
   })
 })
 
 describe('телефон', () => {
-  it('до 760 точек меню уходит в нижнюю панель, поиск в шапку сверху', () => {
-    expect(files['./ui/Sidebar.svelte']).toMatch(/@media \(max-width: 760px\)\s*{\s*\.side\s*{\s*display:\s*none/)
-    expect(files['./ui/Dock.svelte']).toMatch(/@media \(max-width: 760px\)\s*{\s*\.dock\s*{[^}]*position:\s*fixed[^}]*display:\s*grid/)
-    expect(files['./ui/MobileTop.svelte']).toMatch(/@media \(max-width: 760px\)\s*{\s*\.mtop\s*{[^}]*display:\s*flex/)
-    expect(files['./ui/MobileTop.svelte']).toContain('aria-label="Найти или сделать"')
+  it('до 900 точек меню прячется за кнопкой в шапке и выезжает слева, лист во всю ширину', () => {
+    expect(files['./ui/Sidebar.svelte']).toMatch(/@media \(max-width: 900px\)\s*{\s*\.side:not\(\.drawer\)\s*{\s*display:\s*none/)
+    expect(files['./ui/AppShell.svelte']).toMatch(/@media \(max-width: 900px\)\s*{\s*\.mtop\s*{[^}]*display:\s*flex/)
+    expect(files['./ui/AppShell.svelte']).toContain('aria-label="Меню"')
+    expect(css).toMatch(/@media \(max-width: 900px\)\s*{[^@]*\.app\s*{\s*grid-template-columns:\s*minmax\(0, 1fr\)/)
   })
 
   it('таблица превращается в строки по подписям data-label, без прокрутки вбок', () => {

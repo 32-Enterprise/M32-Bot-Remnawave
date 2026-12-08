@@ -10,6 +10,7 @@ import Table from './Table.svelte'
 import Toggle from './Toggle.svelte'
 import Toolbar from './Toolbar.svelte'
 import { rubField } from './money'
+import { shell } from './shell.svelte'
 
 let cleanup: (() => void) | undefined
 afterEach(() => cleanup?.())
@@ -29,17 +30,17 @@ function type(input: HTMLInputElement, value: string) {
 }
 
 describe('шапка экрана', () => {
-  it('заголовок, пояснение и главное действие справа', () => {
+  it('название и пояснение уходят в заголовок страницы каркаса, действие в его правую часть, после экрана пусто', () => {
     const root = show(ScreenHead, { title: 'Тарифы', note: 'Что продаёт бот', action: html('<button class="primary">Новый тариф</button>') })
-    expect(root.querySelector('h1')?.textContent).toBe('Тарифы')
-    expect(root.querySelector('.screen-note')?.textContent).toBe('Что продаёт бот')
-    expect(root.querySelector('.screen-action button')?.textContent).toBe('Новый тариф')
-  })
-
-  it('без пояснения и действия лишнего нет', () => {
-    const root = show(ScreenHead, { title: 'Журнал' })
-    expect(root.querySelector('.screen-note')).toBeNull()
-    expect(root.querySelector('.screen-action')).toBeNull()
+    flushSync()
+    expect(shell.head).toEqual({ title: 'Тарифы', note: 'Что продаёт бот' })
+    expect(shell.actions).not.toBeNull()
+    expect(root.textContent?.trim()).toBe('')
+    cleanup?.()
+    cleanup = undefined
+    flushSync()
+    expect(shell.head).toBeNull()
+    expect(shell.actions).toBeNull()
   })
 })
 
@@ -55,6 +56,8 @@ describe('плашка «Да»', () => {
     state.note = ''
     flushSync()
     expect(root.textContent?.trim()).toBe('')
+    // Пустая плашка остаётся для чтения с экрана, но места в шапке не занимает.
+    expect(root.querySelector('[role=status]')?.classList.contains('idle')).toBe(true)
   })
 })
 

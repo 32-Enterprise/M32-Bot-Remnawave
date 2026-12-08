@@ -170,11 +170,11 @@
     cursor: pointer;
   }
   .set.on {
-    border-color: var(--accent);
-    box-shadow: inset 0 0 0 1px var(--accent);
+    border-color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--text);
   }
   .set:focus-within {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
   .set input {

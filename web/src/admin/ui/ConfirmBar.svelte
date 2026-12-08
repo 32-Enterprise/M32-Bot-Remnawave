@@ -6,7 +6,7 @@
   const text = $derived(waitText(state.wait))
 </script>
 
-<div class="confirm-bar" role="status" aria-live="polite">
+<div class="confirm-bar" class:idle={!text && !state.note} role="status" aria-live="polite">
   {#if text}
     <span class="confirm-wait"><span class="dot" aria-hidden="true"></span>{text}</span>
   {:else if state.note}
@@ -20,6 +20,14 @@
     align-items: center;
     min-height: 32px;
     font-size: 13px;
+  }
+  /* Пустая плашка остаётся живой областью для чтения с экрана, но не занимает места среди действий шапки. */
+  .confirm-bar.idle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    overflow: hidden;
   }
   .confirm-wait,
   .confirm-note {

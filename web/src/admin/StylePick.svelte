@@ -7,7 +7,8 @@
   import { trackPending } from './ui/confirms.svelte'
   import Icon from './ui/Icon.svelte'
 
-  // Строка «Вид» раздела «Mini App»: три вида кабинета с подписью, сохранённый отмечен. Выбор сразу меняет телефон
+  // Строка «Вид» раздела «Mini App»: виды кабинета с подписью из STYLES, сохранённый отмечен. Сетка делит ширину
+  // на столько карточек, сколько видов: четвёртый вид встанет в ряд рядом с «Карта», «Кошелёк», «Свет». Выбор сразу меняет телефон
   // и ничего не пишет; «Сохранить» (и ⌘↵) пишет app.style тем же /settings/set, что и строки «Настроек»: права
   // и журнал в ядре. «Отмена» и Esc возвращают сохранённый вид. Без права менять настройки виды только смотрят.
   // Где телефон под настройками (узкий экран), кнопка «Как увидит абонент» ведёт к нему.
@@ -108,7 +109,7 @@
   }
   .opts {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: 8px;
     margin-top: 12px;
   }
@@ -126,11 +127,11 @@
     background: var(--fill-1);
   }
   .opt.on {
-    border-color: var(--link);
-    box-shadow: 0 0 0 1px var(--link);
+    border-color: var(--text);
+    box-shadow: 0 0 0 1px var(--text);
   }
   .opt:has(input:focus-visible) {
-    outline: 2px solid var(--link);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
   .opt input {
@@ -147,7 +148,7 @@
   }
   .t b {
     font-size: 14px;
-    font-weight: 560;
+    font-weight: 500;
   }
   .now {
     padding: 0 6px;

@@ -17,6 +17,8 @@
   let buttonText = $state('')
   let buttonUrl = $state('')
   let rows = $state<Row[]>([])
+  // Превью без разметки: теги сняты, текст выводится как есть, без вставки HTML.
+  const plain = $derived(text.replace(/<[^>]*>/g, ''))
   let error = $state('')
   let note = $state('')
 
@@ -97,11 +99,15 @@
       <div class="field wide row"><button class="primary" disabled={!text.trim()}>Сохранить черновик</button></div>
     </form>
   </section>
-  <aside>
-    <Note>
-      Разметка Telegram: b, i, u, s, a, code, pre, blockquote. Черновик сначала отправьте себе, потом запустите: рассылка
-      пойдёт после «Да» в боте.
-    </Note>
+  <aside class="pv" aria-label="Как увидит абонент">
+    <span class="pv-t">Как увидит абонент</span>
+    <div class="chat">
+      <div class="bub">
+        {#if plain.trim()}{plain}{:else}<span class="muted">Текст рассылки</span>{/if}
+      </div>
+      {#if buttonText.trim()}<div class="kb">{buttonText}</div>{/if}
+    </div>
+    <p class="muted">Разметка Telegram: b, i, u, s, a, code, pre, blockquote. Здесь она снята, абонент увидит оформленный текст.</p>
   </aside>
 </div>
 
@@ -115,9 +121,9 @@
 {#snippet status(r: Row)}<Pill tone={r.tone}>{r.status}</Pill>{/snippet}
 {#snippet acts(r: Row)}
   <div class="row">
-    {#if r.canTest}<button onclick={() => act(r.id, 'test', 'Отправлено вам в Telegram')}>Отправить себе</button>{/if}
-    {#if r.canStart}<button class="primary" onclick={() => act(r.id, 'start', 'Рассылка запущена')}>Запустить</button>{/if}
-    {#if r.canCancel}<button class="danger" onclick={() => act(r.id, 'cancel', 'Рассылка отменена')}>Отменить</button>{/if}
+    {#if r.canTest}<button class="btn sm" onclick={() => act(r.id, 'test', 'Отправлено вам в Telegram')}>Отправить себе</button>{/if}
+    {#if r.canStart}<button class="btn sm primary" onclick={() => act(r.id, 'start', 'Рассылка запущена')}>Запустить</button>{/if}
+    {#if r.canCancel}<button class="btn sm danger" onclick={() => act(r.id, 'cancel', 'Рассылка отменена')}>Отменить</button>{/if}
   </div>
 {/snippet}
 
@@ -132,12 +138,53 @@
     { label: 'Кому', text: (r) => r.segment },
     { label: 'Текст', wrap: true, text: (r) => r.text },
     { label: 'Статус', nowrap: true, cell: status },
-    { label: 'Прогресс', cell: progress },
-    { label: 'Действия', cell: acts },
+    { label: 'Прогресс', wrap: true, cell: progress },
+    { label: 'Действия', act: true, cell: acts },
   ]}
 />
 
 <style>
+  .pv {
+    display: grid;
+    gap: 10px;
+  }
+  .pv-t {
+    color: var(--ink-3);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .chat {
+    display: grid;
+    gap: 6px;
+    padding: 20px 16px;
+    border: 1px solid var(--rule-2);
+    border-radius: var(--r-m);
+    background: var(--n2);
+  }
+  .bub {
+    max-width: 320px;
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: 12px 12px 12px 4px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--rule-2);
+    font-size: 14px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .kb {
+    max-width: 320px;
+    padding: 8px 12px;
+    border-radius: var(--r-s);
+    background: var(--n4);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: center;
+  }
+  .pv p {
+    margin: 0;
+    font-size: 12px;
+  }
   .prog {
     display: flex;
     align-items: center;

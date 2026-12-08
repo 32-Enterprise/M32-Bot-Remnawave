@@ -2,6 +2,7 @@
 import { flushSync } from 'svelte'
 import { vi } from 'vitest'
 import { render } from '../lib/testing/mountTexts'
+import TestFrame from './TestFrame.svelte'
 
 export interface Call {
   method: string
@@ -43,7 +44,7 @@ let stop: (() => void) | undefined
 /** Монтирует экран. Прошлый экран теста размонтируется. */
 export async function showScreen(comp: unknown, props: Record<string, unknown> = {}) {
   stop?.()
-  const r = render(comp as never, props as never)
+  const r = render(TestFrame as never, { comp, props } as never)
   stop = r.unmount
   await settle()
   return r.root

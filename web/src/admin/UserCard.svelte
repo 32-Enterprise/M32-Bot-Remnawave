@@ -6,14 +6,18 @@
   import { session } from './session.svelte'
   import UserActs, { type ActMode } from './UserActs.svelte'
   import { cardView } from './userCardView'
-  import UserSections from './UserSections.svelte'
+  import UserDevices from './UserDevices.svelte'
+  import UserLog from './UserLog.svelte'
+  import UserOverview from './UserOverview.svelte'
+  import UserPayments from './UserPayments.svelte'
+  import Badge from './ui/Badge.svelte'
   import Icon from './ui/Icon.svelte'
   import Note from './ui/Note.svelte'
-  import Pill from './ui/Pill.svelte'
+  import Tabs from './ui/Tabs.svelte'
 
-  // Карточка абонента панелью справа от списка: соседние абоненты стрелками, ссылка на карточку, Esc к списку.
-  // ids это абоненты списка по порядку, без списка стрелок нет.
-  let { id, ids = [] }: { id: number; ids?: number[] } = $props()
+  // Карточка абонента в панели справа: шапка (имя, статус, действия), вкладки Обзор, Платежи, Устройства, Журнал.
+  // Соседние абоненты стрелками, ссылка на карточку. ids это абоненты списка по порядку, без списка стрелок нет.
+  let { id, ids = [], tab = $bindable('overview') }: { id: number; ids?: number[]; tab?: string } = $props()
 
   let card = $state<AdminUserCard | null>(null)
   let error = $state('')
@@ -30,6 +34,13 @@
   const at = $derived(ids.indexOf(id))
   const prev = $derived(at > 0 ? place('users', String(ids[at - 1])) : '')
   const next = $derived(at >= 0 && at < ids.length - 1 ? place('users', String(ids[at + 1])) : '')
+
+  const tabs = $derived([
+    { id: 'overview', title: 'Обзор' },
+    { id: 'payments', title: 'Платежи', count: view?.payments.length ? String(view.payments.length) : '' },
+    { id: 'devices', title: 'Устройства', count: view?.devices?.length ? String(view.devices.length) : '' },
+    { id: 'log', title: 'Журнал' },
+  ])
 
   async function load() {
     try {
@@ -64,104 +75,98 @@
     void navigator.clipboard?.writeText(location.href).then(() => (note = 'Ссылка на карточку скопирована'))
   }
 
+  const done = (n: string, e: string) => {
+    note = n
+    error = e
+    void load()
+  }
+
   $effect(() => {
     void load()
   })
 </script>
 
-<aside class="drawer" aria-label="Карточка абонента">
-  <div class="dtop">
-    <a class="btn sm icon ghost back" href={place('users')} title="К списку" aria-label="К списку"><Icon name="chev" /></a>
-    {#if at >= 0}
-      <a class="btn sm icon ghost" class:off={!prev} href={prev || undefined} title="Предыдущий" aria-label="Предыдущий"><Icon name="chevu" /></a>
-      <a class="btn sm icon ghost" class:off={!next} href={next || undefined} title="Следующий" aria-label="Следующий"><Icon name="chevd" /></a>
-      <span class="pos num">{at + 1} / {ids.length}</span>
-    {/if}
-    <span class="sp"></span>
-    <button type="button" class="quiet icon-btn" title="Скопировать ссылку на карточку" aria-label="Скопировать ссылку на карточку" onclick={copyLink}
-      ><Icon name="link" /></button
-    >
-    <a class="btn sm ghost esc" href={place('users')} title="Закрыть"><span class="kbd">Esc</span></a>
-  </div>
+<div class="top">
+  {#if at >= 0}
+    <a class="btn quiet icon" class:off={!prev} href={prev || undefined} title="Предыдущий" aria-label="Предыдущий"><Icon name="chevu" /></a>
+    <a class="btn quiet icon" class:off={!next} href={next || undefined} title="Следующий" aria-label="Следующий"><Icon name="chevd" /></a>
+    <span class="pos num">{at + 1} / {ids.length}</span>
+  {/if}
+  <span class="sp"></span>
+  <button type="button" class="btn quiet icon" title="Скопировать ссылку на карточку" aria-label="Скопировать ссылку на карточку" onclick={copyLink}
+    ><Icon name="link" /></button
+  >
+  <a class="btn quiet icon" href={place('users')} title="Закрыть" aria-label="Закрыть"><Icon name="x" /></a>
+</div>
 
-  {#if error}<div class="msg"><Note tone="danger">{error}</Note></div>{/if}
-  {#if note}<p class="msg ok" role="status">{note}</p>{/if}
-
-  {#if card && view}
-    <div class="who-big">
-      <div class="id">
-        <span class="av lg v{view.initial.hue}" aria-hidden="true">{view.initial.letter}</span>
-        <div class="grow">
-          <h1>{view.title}</h1>
-          <div class="sub">{#each view.ids as x (x)}<span class:mono={x.startsWith('ID')}>{x}</span>{/each}</div>
-        </div>
-      </div>
+{#if card && view}
+  <header class="head">
+    <span class="av lg" aria-hidden="true">{view.initial.letter}</span>
+    <div class="grow">
+      <h1>{view.title}</h1>
+      <div class="sub">{#each view.ids as x (x)}<span class:mono={x.startsWith('ID')}>{x}</span>{/each}</div>
       <div class="plates">
         {#each view.plates as p (p.text)}
-          {#if p.tone === 'plain'}<span class="plate">{p.text}</span>{:else}<Pill tone={p.tone}>{p.text}</Pill>{/if}
+          {#if p.tone === 'plain'}<span class="plate">{p.text}</span>{:else}<Badge tone={p.tone}>{p.text}</Badge>{/if}
         {/each}
       </div>
     </div>
+  </header>
 
-    <UserActs {act} {may} banned={card.banned} bind:mode />
-    <UserSections {card} {view} grant={may.grant} {act} open={(m) => (mode = m)} ondone={(n, e) => ((note = n), (error = e), void load())} />
-  {/if}
-</aside>
+  <UserActs {act} {may} banned={card.banned} bind:mode />
+{/if}
+
+{#if error}<div class="msg"><Note tone="danger">{error}</Note></div>{/if}
+{#if note}<p class="msg ok" role="status">{note}</p>{/if}
+
+{#if card && view}
+  <div class="tabs-row"><Tabs items={tabs} bind:value={tab} label="Разделы карточки" panel="user-tab" /></div>
+  <div class="body" id="user-tab" role="tabpanel">
+    {#if tab === 'payments'}
+      <UserPayments {view} ondone={done} />
+    {:else if tab === 'devices'}
+      <UserDevices {view} grant={may.grant} {act} />
+    {:else if tab === 'log'}
+      <UserLog {view} />
+    {:else}
+      <UserOverview {card} {view} grant={may.grant} {act} open={(m) => (mode = m)} />
+    {/if}
+  </div>
+{/if}
 
 <style>
-  .drawer {
-    min-width: 0;
-    border-left: 1px solid var(--rule-2);
-    background: var(--pop);
-  }
-  .dtop {
+  .top {
     position: sticky;
-    top: 52px;
+    top: 0;
     z-index: 2;
     display: flex;
     align-items: center;
     gap: 4px;
-    height: 44px;
-    padding: 0 10px 0 14px;
+    min-height: 52px;
+    padding: 0 12px 0 16px;
     border-bottom: 1px solid var(--rule-2);
     background: var(--pop);
   }
-  .dtop .off {
+  .top .off {
     opacity: 0.4;
     pointer-events: none;
-  }
-  .back {
-    display: none;
-  }
-  .back :global(svg) {
-    transform: scaleX(-1);
   }
   .pos {
     margin: 0 6px;
     color: var(--ink-3);
-    font: 400 12px var(--code);
+    font-size: 12px;
   }
   .sp {
     flex: 1;
   }
-  .icon-btn {
-    width: 26px;
-    min-height: 26px;
-    padding: 0;
-  }
-  .esc .kbd {
-    border: 0;
-  }
   .msg {
     margin: 12px 24px 0;
   }
-  .who-big {
-    padding: 20px 24px 0;
-  }
-  .id {
+  .head {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 14px;
+    padding: 20px 24px 0;
   }
   .grow {
     flex: 1;
@@ -169,13 +174,13 @@
   }
   h1 {
     font-size: 20px;
-    line-height: 1.2;
+    line-height: 1.3;
     overflow-wrap: anywhere;
   }
   .sub {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 10px;
+    gap: 4px 12px;
     margin-top: 2px;
     color: var(--ink-3);
     font-size: 13px;
@@ -184,48 +189,43 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    margin-top: 14px;
-  }
-  .plates :global(.pill) {
-    margin-left: 0;
+    margin-top: 12px;
   }
   .plate {
     display: inline-flex;
     align-items: center;
-    height: 20px;
-    padding: 0 7px;
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid var(--rule-2);
     border-radius: var(--r-xs);
-    background: var(--fill-2);
     color: var(--ink-2);
     font-size: 12px;
     font-weight: 500;
   }
   .av.lg {
-    width: 44px;
-    height: 44px;
-    font-size: 18px;
+    width: 40px;
+    height: 40px;
+    font-size: 15px;
+  }
+  .tabs-row {
+    padding: 0 14px;
+  }
+  .body {
+    padding: 20px 24px 32px;
   }
   @media (max-width: 760px) {
-    .drawer {
-      border-left: 0;
-      background: var(--sheet);
-    }
-    .dtop {
-      top: 56px;
+    .top {
       padding-left: 8px;
-      background: var(--sheet);
-    }
-    .back {
-      display: inline-flex;
-    }
-    .esc {
-      display: none;
     }
     .msg {
       margin-inline: 16px;
     }
-    .who-big {
+    .head,
+    .body {
       padding-inline: 16px;
+    }
+    .tabs-row {
+      padding: 0 6px;
     }
   }
 </style>

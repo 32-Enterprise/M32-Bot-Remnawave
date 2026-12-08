@@ -123,7 +123,7 @@
   })
 </script>
 
-<ScreenHead title="Mini App" />
+<ScreenHead title="Mini App" note="Кабинет прямо в Telegram: подписка, оплата, устройства и друзья на одном экране." />
 
 {#if error}<Note tone="danger">{error}</Note>{/if}
 
@@ -177,22 +177,20 @@
 {/if}
 
 <style>
-  /* Лист без полей: настройки слева, колонка с телефоном справа во всю высоту листа. Сверху поле листа 28
-     и отступ пустой на компьютере шапки экрана 20. */
+  /* Настройки слева, телефон справа без своей подложки: колонка не спорит с краем листа и шапкой. На широком
+     экране телефон держится на виду при прокрутке настроек. */
   .wrap {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 460px;
-    min-height: calc(100vh - 70px);
-    margin: -48px -32px -48px;
+    grid-template-columns: minmax(0, 728px) 400px;
+    gap: 48px;
+    align-items: start;
   }
   .cfg {
-    max-width: 728px;
-    padding: 36px 48px 48px;
+    min-width: 0;
   }
   .stage {
-    padding: 28px 0 32px;
-    border-left: 1px solid var(--rule-2);
-    background: var(--bg);
+    position: sticky;
+    top: 24px;
     scroll-margin-top: 56px;
   }
   .h {
@@ -238,23 +236,15 @@
   @media (max-width: 1180px) {
     .wrap {
       grid-template-columns: minmax(0, 1fr);
+      gap: 32px;
     }
     .stage {
+      position: static;
+      padding-top: 24px;
       border-top: 1px solid var(--rule-2);
-      border-left: 0;
     }
   }
   @media (max-width: 760px) {
-    .wrap {
-      min-height: 0;
-      margin: 0 -16px -112px;
-    }
-    .cfg {
-      padding: 0 16px 32px;
-    }
-    .stage {
-      padding: 24px 0 112px;
-    }
     .inp {
       max-width: none;
     }

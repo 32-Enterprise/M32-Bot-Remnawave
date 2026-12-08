@@ -1,21 +1,23 @@
 <script lang="ts">
   import type { AdminOverview } from '../lib/types.gen'
   import { api, errText, qs } from './api'
-  import AreaChart from './AreaChart.svelte'
   import Attention from './Attention.svelte'
-  import GatewayShares from './GatewayShares.svelte'
-  import KpiStrip from './KpiStrip.svelte'
+  import BarChart from './BarChart.svelte'
+  import { groups, sums } from './chart'
   import LastPayments from './LastPayments.svelte'
   import { can, place } from './menu'
-  import { overviewView, PERIODS, type Period } from './overviewView'
+  import { overviewView, PERIODS, rubles, shift, shortDay, type Period } from './overviewView'
   import { session } from './session.svelte'
   import BarActions from './ui/BarActions.svelte'
-  import Icon from './ui/Icon.svelte'
-  import type { IconName } from './ui/icons'
+  import Card from './ui/Card.svelte'
+  import MoreMenu, { type MoreItem } from './ui/MoreMenu.svelte'
   import Note from './ui/Note.svelte'
+  import Skeleton from './ui/Skeleton.svelte'
+  import Stat from './ui/Stat.svelte'
 
-  // Сводка: сначала что требует владельца, потом выручка с прошлым периодом, полоса цифр, последние оплаты
-  // и кассы. Цифры и проценты считает ядро, экран только выбирает период.
+  // Сводка: четыре цифры за период с изменением к прошлому, выручка по дням столбиками с прошлым периодом серой ступенькой,
+  // справа «Нужно внимание», ниже последние платежи. Каждая цифра в одном месте. Цифры и проценты считает ядро,
+  // экран только выбирает период.
   let period = $state<Period>('30d')
   let data = $state<AdminOverview | null>(null)
   let error = $state('')
@@ -38,219 +40,171 @@
   })
 
   const view = $derived(data && overviewView(data))
+
+  // За год столбик на неделю (365 столбиков в карточку не помещаются), иначе на день. Подсказка недели: даты
+  // с первого по последний день, суммы за неделю.
+  const bars = $derived.by(() => {
+    if (!data || !view) return null
+    const n = view.chart.cur.length
+    const week = n > 62
+    const ranges = groups(n, week ? 7 : 1)
+    const cur = sums(view.chart.cur, ranges)
+    const prev = sums(view.chart.prev, ranges)
+    const from = data.from
+    const slotOf = (i: number) => ranges.findIndex(([a, b]) => i >= a && i <= b)
+    return {
+      week,
+      cur,
+      prev,
+      x: view.chart.x.map((t) => ({ i: slotOf(t.i), text: t.text })),
+      tip: (k: number) => {
+        const [a, b] = ranges[k]!
+        if (a === b) return view.tip(a)
+        return { day: `${shortDay(shift(from, a))} - ${shortDay(shift(from, b))}`, value: rubles(cur[k]!), was: rubles(prev[k]!) }
+      },
+    }
+  })
   const me = $derived(session.me)
 
-  // Быстрые действия в шапке по правам: дни и баланс выдаются в карточке абонента, поэтому ведут к абонентам.
-  const quick = $derived(
-    (
-      [
-        { title: 'Выдать дни', icon: 'cal', perm: 'grant', href: place('users') },
-        { title: 'Начислить на баланс', icon: 'coinp', perm: 'grant', href: place('users') },
-        { title: 'Промокод', icon: 'ticket', perm: 'promo', href: place('promos') },
-        { title: 'Рассылка', icon: 'send', perm: 'broadcast', href: place('broadcasts') },
-      ] satisfies { title: string; icon: IconName; perm: string; href: string }[]
-    ).filter((a) => me && can(me, a.perm) && (a.perm !== 'grant' || can(me, 'users'))),
+  // Выручка и три цифры из полосы ядра: активные подписки, новые абоненты, пробные в оплату.
+  const stats = $derived(
+    view
+      ? [
+          { label: 'Выручка', value: view.revenue, unit: '₽', delta: view.delta, note: `было ${view.was} ₽` },
+          ...view.kpis.slice(0, 3).map((k) => ({ label: k.label, value: k.value, unit: k.unit, delta: k.delta, note: k.was })),
+        ]
+      : [],
+  )
+
+  // Быстрые действия по правам: дни и баланс выдаются в карточке абонента, поэтому ведут к абонентам.
+  const quick = $derived<MoreItem[]>(
+    [
+      { title: 'Выдать дни', perm: 'grant', href: place('users') },
+      { title: 'Начислить на баланс', perm: 'grant', href: place('users') },
+      { title: 'Промокод', perm: 'promo', href: place('promos') },
+      { title: 'Рассылка', perm: 'broadcast', href: place('broadcasts') },
+    ]
+      .filter((a) => me && can(me, a.perm) && (a.perm !== 'grant' || can(me, 'users')))
+      .map(({ title, href }) => ({ title, href })),
   )
 </script>
 
-{#if quick.length}
-  <BarActions>
-    <nav class="quick" aria-label="Быстрые действия">
-      {#each quick as a (a.title)}<a class="btn ghost" href={a.href}><Icon name={a.icon} />{a.title}</a>{/each}
-    </nav>
-  </BarActions>
-{/if}
-
-<h1 class="phone-only">Сводка</h1>
-
-<section class="hero">
-  <div class="attn-slot"><Attention /></div>
-
-  <div class="rev">
-    <div class="rev-h">
-      <span class="lbl">Выручка <span>{view?.period.label ?? ''}</span></span>
-      <div class="seg" role="group" aria-label="Период">
-        {#each PERIODS as p (p.id)}
-          <button type="button" aria-pressed={period === p.id} onclick={() => (period = p.id)}>{p.title}</button>
-        {/each}
-      </div>
-      {#if view && view.chart.cur.length > 1}
-        <div class="legend"><span><i></i>{view.legend}</span><span><i class="p"></i>{view.period.prev}</span></div>
-      {/if}
+<BarActions>
+  <div class="acts">
+    <div class="seg period" role="group" aria-label="Период">
+      {#each PERIODS as p (p.id)}
+        <button type="button" aria-pressed={period === p.id} onclick={() => (period = p.id)}>{p.title}</button>
+      {/each}
     </div>
-
-    {#if error}<Note tone="danger">{error}</Note>{/if}
-
-    {#if view}
-      <div class="rev-n">
-        <span class="big">{view.revenue}<span class="u">₽</span></span>
-        {#if view.delta}
-          <span class="delta {view.delta.dir}">
-            {#if view.delta.dir !== 'flat'}<Icon name={view.delta.dir === 'up' ? 'up' : 'dn'} size={10} />{/if}{view.delta.text}
-          </span>
-        {/if}
-      </div>
-      <p class="rev-p">было <b>{view.was} ₽</b><span class="range">{` ${view.range}`}</span>, {view.payments}</p>
-      {#if view.chart.quiet}
-        <p class="muted quiet">Оплат за этот и прошлый период не было. Линия появится с первой оплатой.</p>
-      {:else if view.chart.cur.length > 1}
-        <div class="chart">
-          <AreaChart cur={view.chart.cur} prev={view.chart.prev} x={view.chart.x} tip={view.tip} label={`Выручка по дням ${view.period.label}`} />
-        </div>
-      {/if}
-    {/if}
+    <MoreMenu items={quick} text="Действия" />
   </div>
+</BarActions>
+
+{#if error}<Note tone="danger">{error}</Note>{/if}
+
+<section class="stat-row" aria-label="Цифры {view?.period.label ?? ''}">
+  {#if view}
+    {#each stats as s (s.label)}<Stat {...s} />{/each}
+  {:else}
+    {#each { length: 4 }, i (i)}<div class="stat-skel"><Skeleton rows={2} height={14} /></div>{/each}
+  {/if}
 </section>
 
-{#if view}<KpiStrip items={view.kpis} />{/if}
+<div class="mid">
+  <Card title={bars?.week ? 'Выручка по неделям' : 'Выручка по дням'} description={view?.payments ?? ''}>
+    {#snippet actions()}
+      {#if view && !view.chart.quiet && view.chart.cur.length > 1}
+        <div class="legend"><span><i class="sw"></i>{view.legend}</span><span><i class="p"></i>{view.period.prev}</span></div>
+      {/if}
+    {/snippet}
+    {#if !view}
+      <Skeleton rows={4} height={40} />
+    {:else if view.chart.quiet}
+      <p class="quiet">Оплат за этот и прошлый период не было. Линия появится с первой оплатой.</p>
+    {:else if bars && view.chart.cur.length > 1}
+      <BarChart cur={bars.cur} prev={bars.prev} x={bars.x} tip={bars.tip} label={`${bars.week ? 'Выручка по неделям' : 'Выручка по дням'} ${view.period.label}`} />
+    {:else}
+      <p class="quiet">За сегодня график по дням не строится: выручка дня в цифре выше.</p>
+    {/if}
+  </Card>
+  <Attention />
+</div>
 
-<section class="lower">
-  <LastPayments />
-  {#if view}<GatewayShares items={view.gateways} period={view.period.title} />{/if}
-</section>
+<LastPayments />
 
 <style>
-  .quick {
+  .acts {
     display: flex;
-    gap: 2px;
-  }
-  .quick :global(svg.i) {
-    color: var(--ink-3);
-  }
-  .phone-only {
-    display: none;
-  }
-  .hero {
-    display: grid;
-    grid-template-areas: 'rev attn';
-    grid-template-columns: minmax(0, 1fr) 368px;
-    align-items: start;
-    gap: 40px;
-  }
-  .attn-slot {
-    grid-area: attn;
-  }
-  .rev {
-    grid-area: rev;
-  }
-  .rev-h {
-    display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
-    margin-bottom: 14px;
+    gap: 8px;
   }
-  .lbl {
-    font-size: 14px;
-    font-weight: 560;
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
   }
-  .lbl span {
-    color: var(--ink-3);
-    font-weight: 400;
+  .stat-skel {
+    padding: 20px;
+    border: 1px solid var(--rule-2);
+    border-radius: var(--r-m);
+  }
+  .mid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    align-items: start;
+    gap: 16px;
+    margin-bottom: 32px;
   }
   .legend {
     display: flex;
-    gap: 16px;
-    margin-left: auto;
+    flex-wrap: wrap;
+    gap: 4px 16px;
     color: var(--ink-3);
     font-size: 12px;
   }
   .legend i {
     display: inline-block;
-    width: 14px;
     margin-right: 6px;
-    border-top: 2px solid var(--link);
     vertical-align: middle;
   }
+  .legend i.sw {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--link);
+  }
   .legend i.p {
-    border-top: 1.5px dashed var(--ink-3);
-  }
-  .rev-n {
-    display: flex;
-    align-items: flex-end;
-    gap: 14px;
-  }
-  .rev-n .delta {
-    margin-bottom: 6px;
-  }
-  .rev-p {
-    margin: 8px 0 0;
-    color: var(--ink-3);
-    font-size: 13px;
-  }
-  .rev-p b {
-    color: var(--ink-2);
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-  }
-  .chart {
-    margin-top: 22px;
+    width: 14px;
+    border-top: 2px solid var(--ink-3);
   }
   .quiet {
-    margin: 22px 0 0;
+    margin: 0;
+    padding: 48px 0;
+    color: var(--ink-3);
+    text-align: center;
   }
-  .lower {
-    display: grid;
-    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-    gap: 40px;
-    margin-top: 32px;
-  }
-  @media (max-width: 1100px) {
-    .hero {
-      grid-template-areas: 'attn' 'rev';
-      grid-template-columns: minmax(0, 1fr);
-      gap: 28px;
+  @media (max-width: 1200px) {
+    .stat-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .lower {
+    .mid {
       grid-template-columns: minmax(0, 1fr);
     }
   }
-  @media (max-width: 760px) {
-    .phone-only {
-      display: block;
-      margin: 0 0 14px;
-      font-size: 24px;
+  /* Телефон: период растянут на строку, «Действия» значком рядом. */
+  @media (max-width: 640px) {
+    .acts {
+      flex: 1 1 100%;
     }
-    .hero {
-      gap: 22px;
-    }
-    .rev-h {
-      display: grid;
-      gap: 22px;
-      margin-bottom: 10px;
-    }
-    .seg {
-      display: flex;
-      order: -1;
-    }
-    .seg button {
+    .period {
       flex: 1;
-      min-height: 36px;
     }
-    .legend {
-      display: none;
+    .period button {
+      flex: 1;
     }
-    .big {
-      font-size: 40px;
-    }
-    .rev-n {
-      gap: 10px;
-    }
-    .rev-n .delta {
-      margin-bottom: 5px;
-    }
-    .rev-p {
-      margin-top: 6px;
-    }
-    .range {
-      display: none;
-    }
-    .chart {
-      margin-top: 16px;
-    }
-    .lower {
-      gap: 0;
-      margin-top: 0;
+    .stat-row {
+      gap: 12px;
     }
   }
 </style>

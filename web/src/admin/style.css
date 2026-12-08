@@ -1,6 +1,6 @@
-/* Админка «Пульт»: характер даёт типографика и один цвет бренда, а не украшения. Меню на тёмной подложке,
-   работа на листе светлее. Цвет бренда только у главной кнопки экрана, линии графика и метки выбранного,
-   цветной текст только у проблемы. Шрифт три ступени: 12, 13, 14, плюс заголовки и крупные цифры.
+/* Админка: нейтральная основа, серый и белый. Цвет бренда только у главной кнопки, выбранного пункта меню
+   и вкладки, ссылок, фокуса, включённого переключателя и данных графиков; цвет статусов только у меток.
+   Шрифт Onest 400, 500, 600: заголовок страницы 20, раздела 15, текст 14, таблица 13, подпись 12.
    Стиль в файлах по порядку подключения (main.ts): tokens.css (шрифт и производные токены), style.css (основа
    и каркас), controls.css (кнопки, поля, сегменты), blocks.css (блоки экранов, цифры, формы), tables.css
    (таблицы, метки состояния, кружки с буквами), lists.css (экраны-списки во всю ширину листа), responsive.css
@@ -16,27 +16,25 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 400 13px/1.45 var(--sans);
+  font: 400 14px/1.5 var(--sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-/* Ссылка в тексте цветом текста с тонким подчёркиванием: цвет бренда остаётся за главной кнопкой. */
+/* Ссылка в тексте цветом ссылки палитры, подчёркивание при наведении. */
 a {
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--ink-3) 45%, transparent);
-  text-decoration-thickness: 1px;
+  color: var(--link);
+  text-decoration: none;
   text-underline-offset: 3px;
 }
 
 a:hover {
-  text-decoration-color: var(--ink-3);
+  text-decoration: underline;
 }
 
 h1 {
   margin: 0;
-  font-size: 22px;
+  font-size: 20px;
   line-height: 1.25;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -44,7 +42,7 @@ h1 {
 
 h2 {
   margin: 28px 0 10px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -60,7 +58,7 @@ p {
 }
 
 :focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--link) 60%, transparent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -88,72 +86,25 @@ svg.i {
   white-space: nowrap;
 }
 
-/* Каркас: меню на подложке, работа на листе. */
+/* Каркас: меню на серой подложке, страница на листе с тонкой рамкой. */
 .app {
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   min-height: 100vh;
 }
 
 .sheet {
-  display: flex;
-  flex-direction: column;
   min-width: 0;
   min-height: calc(100vh - 16px);
   margin: 8px 8px 8px 0;
   border: 1px solid var(--rule-2);
   border-radius: var(--r-l);
   background: var(--sheet);
-  box-shadow: var(--sheet-shadow);
-  overflow: clip;
-}
-
-/* Шапка листа: путь к экрану, ожидание «Да» и действия экрана справа. */
-.bar {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 0 16px 0 24px;
-  border-bottom: 1px solid var(--rule-2);
-  background: var(--sheet);
-}
-
-.crumbs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: 14px;
-  white-space: nowrap;
-}
-
-.crumbs .g {
-  color: var(--ink-3);
-}
-
-.crumbs .sep {
-  color: var(--rule);
-}
-
-.crumbs .p {
-  font-weight: 560;
-}
-
-.bar .sp {
-  flex: 1;
-}
-
-.bar-acts {
-  display: flex;
-  gap: 2px;
 }
 
 .page {
   min-width: 0;
+  max-width: 1400px;
   padding: 28px 32px 48px;
 }
 
@@ -162,39 +113,31 @@ main.center {
   text-align: center;
 }
 
-.login-page main {
-  max-width: 420px;
-  margin: 12vh auto 0;
-  padding: 0 16px;
-}
-
-.login-page h1 {
-  margin-bottom: 16px;
-}
-
-/* Меню: пункт с значком, справа живое состояние; раскрытый раздел показывает экраны с меткой выбранного. */
+/* Меню: пункт со значком и названием, справа счётчик; группы с подписью раздела. Выбранный пункт на ступень
+   темнее подложки, значок цветом бренда. */
 .nav {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
 .nav a {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 30px;
+  height: 32px;
   padding: 0 8px;
   border-radius: var(--r-s);
   color: var(--ink-2);
   font-size: 14px;
-  font-weight: 450;
+  font-weight: 400;
   text-decoration: none;
 }
 
 .nav a:hover {
-  background: var(--fill-1);
+  background: var(--n3);
   color: var(--ink);
+  text-decoration: none;
 }
 
 .nav a svg.i {
@@ -209,70 +152,49 @@ main.center {
   white-space: nowrap;
 }
 
-.nav .meta {
-  margin-left: auto;
-  color: var(--ink-3);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* Метка «ждут» лежит на подложке меню, а не на листе: цвет «внимания» ближе к тексту, иначе ниже 4.5. */
-.nav .meta.warn {
-  padding: 1px 6px;
-  border-radius: var(--r-xs);
-  background: var(--soft-warn);
-  color: color-mix(in oklab, var(--warn) 75%, var(--text));
-  font-weight: 550;
-}
-
-.nav a.on .meta:not(.warn) {
-  color: var(--ink-3-fill);
-}
-
 .nav a.on {
-  background: var(--fill-2);
+  background: var(--nav-on);
   color: var(--ink);
-  font-weight: 520;
+  font-weight: 500;
 }
 
 .nav a.on svg.i {
-  color: var(--ink);
+  color: var(--link);
 }
 
-.nav .kids {
+.nav .grp {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  margin: 2px 0 6px 17px;
-  padding-left: 9px;
-  border-left: 1px solid var(--rule);
+  gap: 2px;
+  margin-top: 16px;
 }
 
-.nav .kids a {
-  position: relative;
-  height: 28px;
-  font-size: 13px;
+.nav .grp-t {
+  padding: 0 8px 4px;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
 }
 
-.nav .kids a.on {
-  background: none;
-  color: var(--ink);
-  font-weight: 520;
+/* Счётчик справа от пункта: серая метка с числом. */
+.nav .count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-xs);
+  background: var(--n4);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
-.nav .kids a.on::before {
-  content: '';
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  left: -10.5px;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--link);
+.nav a.on .count {
+  background: var(--sheet);
 }
 
-/* Знак админки: иконка бота на квадрате цвета бренда. */
+/* Знак админки: иконка бота на сером квадрате. */
 .mark {
   display: grid;
   flex: none;
@@ -280,8 +202,7 @@ main.center {
   width: 26px;
   height: 26px;
   border-radius: var(--r-s);
-  background: var(--accent);
-  box-shadow: var(--btn-hi);
+  background: var(--n4);
   overflow: hidden;
 }
 

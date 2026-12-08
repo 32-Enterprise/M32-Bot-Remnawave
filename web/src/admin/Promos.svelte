@@ -175,7 +175,7 @@
     { label: 'Кому', text: (r) => r.who },
     { label: 'Активаций', num: true, text: (r) => r.uses },
     { label: 'До', text: (r) => r.until },
-    { label: 'Действия', cell: acts },
+    { label: 'Действия', act: true, cell: acts },
   ]}
 />
 {#if next}<p><button onclick={() => load(next)}>Ещё</button></p>{/if}

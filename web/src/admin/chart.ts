@@ -1,49 +1,63 @@
-// Геометрия графика выручки: линия периода, пунктир прошлого периода, круглые деления оси. Только числа
-// и пути SVG, рисует AreaChart.svelte.
+// Геометрия графика выручки: столбик за день, прошлый период ступенькой, круглая шкала. Только числа и пути
+// SVG, рисует BarChart.svelte. Выручка по дням дискретная, поэтому без сглаживания.
 
-export type Pt = [number, number]
-
-/** Верх графика: на десятую выше наибольшего значения, чтобы пик не упирался в край. */
-export function top(vals: number[]): number {
-  return Math.max(0, ...vals) * 1.1 || 1
+export interface Bar {
+  i: number
+  x: number
+  y: number
+  w: number
+  h: number
 }
 
-/** Круглые деления оси до верха графика: не больше трёх, шаг вида 5 000, 10 000, не меньше рубля. */
-export function ticks(max: number): number[] {
-  if (max <= 0) return []
-  const limit = top([max])
-  const raw = limit / 3
+/** Шкала до пика: шаг 1, 2, 2,5, 5 × 10ⁿ (не меньше рубля), верх округлён вверх до шага, не больше трёх делений. */
+export function scale(max: number): { top: number; ticks: number[] } {
+  if (max <= 0) return { top: 1, ticks: [] }
+  const raw = max / 3
   const pow = 10 ** Math.floor(Math.log10(raw))
   const step = Math.max(100, [1, 2, 2.5, 5, 10].map((f) => f * pow).find((s) => s >= raw) ?? 10 * pow)
-  const out: number[] = []
-  for (let t = step; t <= limit; t += step) out.push(t)
-  return out
+  const n = Math.ceil(max / step)
+  return { top: n * step, ticks: Array.from({ length: n }, (_, i) => (i + 1) * step) }
 }
 
-/** Точки ряда на ширине w и высоте h: отрицательный день (возвраты больше оплат) лежит на нуле. */
-export function points(vals: number[], w: number, h: number, topValue: number): Pt[] {
-  const n = vals.length
-  return vals.map((v, i) => [n > 1 ? (i / (n - 1)) * w : w / 2, h - (Math.max(0, v) / topValue) * h])
+/** Столбики по дням на ширине w и высоте h: посередине своего дня, не толще 24 точек и не шире 60% дня.
+ * Отрицательный день (возвраты больше оплат) без высоты. */
+export function bars(vals: number[], w: number, h: number, top: number): Bar[] {
+  const slot = vals.length ? w / vals.length : 0
+  const bw = Math.min(24, slot * 0.6)
+  return vals.map((v, i) => {
+    const bh = (Math.max(0, v) / top) * h
+    return { i, x: i * slot + (slot - bw) / 2, y: h - bh, w: bw, h: bh }
+  })
 }
 
-/** Плавная линия через точки: изгибы с опорами посередине, без выбросов выше и ниже точек. */
-export function smooth(pts: Pt[]): string {
-  if (pts.length === 0) return ''
-  const r = (n: number) => Math.round(n * 100) / 100
-  let d = `M${r(pts[0]![0])},${r(pts[0]![1])}`
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [x0, y0] = pts[i]!
-    const [x1, y1] = pts[i + 1]!
-    const cx = r((x0 + x1) / 2)
-    d += ` C${cx},${r(y0)} ${cx},${r(y1)} ${r(x1)},${r(y1)}`
-  }
+/** Путь столбика: верх скруглён на 4 точки (низкий на свою высоту), у основания прямые углы. */
+export function barPath(b: Bar): string {
+  const r = Math.min(4, b.w / 2, b.h)
+  const x2 = b.x + b.w
+  const y2 = b.y + b.h
+  return `M${b.x},${y2}V${b.y + r}Q${b.x},${b.y} ${b.x + r},${b.y}H${x2 - r}Q${x2},${b.y} ${x2},${b.y + r}V${y2}Z`
+}
+
+/** Прошлый период ступенькой: ровная линия через весь день на его высоте, переход к следующему дню отвесно. */
+export function steps(vals: number[], w: number, h: number, top: number): string {
+  if (vals.length === 0) return ''
+  const slot = w / vals.length
+  const y = (v: number) => h - (Math.max(0, v) / top) * h
+  let d = `M0,${y(vals[0]!)}H${slot}`
+  for (let i = 1; i < vals.length; i++) d += `V${y(vals[i]!)}H${(i + 1) * slot}`
   return d
 }
 
-/** Заливка под линией до нуля. */
-export function area(pts: Pt[], h: number): string {
-  if (pts.length < 2) return ''
-  return `${smooth(pts)} L${pts.at(-1)![0]},${h} L${pts[0]![0]},${h} Z`
+/** Дни группами по size от конца: последняя группа кончается сегодня, первая может быть короче. */
+export function groups(n: number, size: number): [number, number][] {
+  const out: [number, number][] = []
+  for (let b = n - 1; b >= 0; b -= size) out.unshift([Math.max(0, b - size + 1), b])
+  return out
+}
+
+/** Сумма значений в каждой группе дней. */
+export function sums(vals: number[], ranges: [number, number][]): number[] {
+  return ranges.map(([a, b]) => vals.slice(a, b + 1).reduce((s, v) => s + v, 0))
 }
 
 /** Подпись деления в рублях из копеек: «500», «5 тыс», «1,5 млн». */
@@ -54,8 +68,8 @@ export function tickLabel(kop: number): string {
   return rub.toLocaleString('ru-RU')
 }
 
-/** Номер ближайшей точки к x на ширине w. */
-export function nearest(x: number, w: number, n: number): number {
-  if (n < 2 || w <= 0) return 0
-  return Math.min(n - 1, Math.max(0, Math.round((x / w) * (n - 1))))
+/** Номер дня под курсором x на ширине w из n дней: весь день целиком, а не только столбик. */
+export function slotAt(x: number, w: number, n: number): number {
+  if (n < 1 || w <= 0) return 0
+  return Math.min(n - 1, Math.max(0, Math.floor((x / w) * n)))
 }

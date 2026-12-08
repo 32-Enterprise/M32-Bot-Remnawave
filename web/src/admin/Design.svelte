@@ -177,7 +177,7 @@
     color: var(--hint);
   }
   .tabs button.on {
-    border-bottom-color: var(--accent);
+    border-bottom-color: var(--link);
     color: var(--text);
     font-weight: 500;
   }

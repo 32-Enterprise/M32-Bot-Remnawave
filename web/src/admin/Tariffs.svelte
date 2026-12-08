@@ -5,6 +5,7 @@
   import { emptyTariff, formToTariff, resets, squadChoices, tariffToForm, type TariffForm } from './catalogView'
   import { trackPending } from './ui/confirms.svelte'
   import { parseRub } from './ui/money'
+  import Badge from './ui/Badge.svelte'
   import Field from './ui/Field.svelte'
   import Note from './ui/Note.svelte'
   import ScreenHead from './ui/ScreenHead.svelte'
@@ -71,7 +72,10 @@
 {#if error}<Note tone="danger">{error}</Note>{/if}
 {#if note}<p class="ok" role="status">{note}</p>{/if}
 
-{#snippet name(t: AdminTariff)}{t.name}{#if !t.active} <span class="muted">скрыт</span>{/if}{/snippet}
+{#snippet name(t: AdminTariff)}<b class="nm">{t.name}</b>{#if !t.active}<Badge>скрыт</Badge>{/if}{/snippet}
+{#snippet prices(t: AdminTariff)}
+  <span class="pers">{#each t.periods as p, i (i)}<span class="per">{p.days} дн. <b>{rub(p.price)}</b></span>{/each}</span>
+{/snippet}
 {#snippet edit(t: AdminTariff)}<button class="quiet" onclick={() => (form = tariffToForm(t))}>Править</button>{/snippet}
 
 {#if form}
@@ -132,15 +136,35 @@
     emptyAction={firstTariff}
     cols={[
       { label: 'Название', cell: name },
-      { label: 'Сроки и цены', text: (t) => t.periods.map((p) => `${p.days} дн. ${rub(p.price)}`).join(', ') },
+      { label: 'Сроки и цены', wrap: true, cell: prices },
       { label: 'Трафик', text: (t) => gib(t.traffic_bytes) },
       { label: 'Устройств', num: true, text: (t) => (t.devices > 0 ? String(t.devices) : 'без лимита') },
-      { label: 'Действия', cell: edit },
+      { label: 'Действия', act: true, cell: edit },
     ]}
   />
 {/if}
 
 <style>
+  .nm {
+    font-weight: 500;
+  }
+  .pers {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .per {
+    padding: 2px 8px;
+    border: 1px solid var(--rule-2);
+    border-radius: var(--r-xs);
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+  .per b {
+    color: var(--ink);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
   .periods {
     display: grid;
     gap: 8px;

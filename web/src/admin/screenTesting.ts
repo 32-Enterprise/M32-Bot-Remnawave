@@ -2,6 +2,7 @@
 import { vi } from 'vitest'
 import { flushSync } from 'svelte'
 import { render } from '../lib/testing/mountTexts'
+import TestFrame from './TestFrame.svelte'
 import type { AdminSetting } from '../lib/types.gen'
 
 export const setting = (key: string, value: string, over: Partial<AdminSetting> = {}): AdminSetting => ({
@@ -67,7 +68,7 @@ export function cleanup() {
 }
 
 export function show(comp: unknown) {
-  const r = render(comp as never, {})
+  const r = render(TestFrame as never, { comp } as never)
   stop = r.unmount
   return r.root
 }
