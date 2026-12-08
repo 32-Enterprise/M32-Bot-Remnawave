@@ -67,7 +67,9 @@ describe('раздел «Оформление»', () => {
     sel.dispatchEvent(new Event('change', { bubbles: true }))
     flushSync()
     await settle()
-    expect(r.root.querySelector('.btn.primary')?.textContent).toContain('Купить')
+    // Кнопка превью своим классом: общий .btn админки красил её текст accent-text палитры и рамку --rule.
+    expect(r.root.querySelector('.tg .key.primary')?.textContent).toContain('Купить')
+    expect(r.root.querySelector('.tg .btn')).toBeNull()
     byText(r.root, 'Прислать мне')!.click()
     await settle()
     const sent = calls.find((c) => c.path === '/design/send')
