@@ -48,7 +48,7 @@ export interface Host {
 export const HELLO_TIMEOUT = 15_000
 
 /** Почему откат на «Карту»: нет hello, фрейм не загрузился, нет ready после init. */
-export type FallbackReason = 'timeout' | 'load' | 'ready'
+export type FallbackReason = 'timeout' | 'load' | 'ready' | 'version'
 
 type Port = { postMessage(m: unknown): void; close(): void; onmessage: ((e: MessageEvent) => void) | null }
 type FrameWindow = { postMessage(m: unknown, target: string, transfer: Transferable[]): void }
@@ -93,10 +93,12 @@ export function createHost(o: HostOptions): Host {
     if (!shakes.take()) return log('error', 'E7008')
     const frame = e.source as unknown as FrameWindow
     if (!hello.v.includes(VERSION)) {
-      // Чужая версия: понятный отказ, SDK отдаёт его дизайну сразу, а не по таймауту.
+      // Чужая версия: понятный отказ, SDK отдаёт его дизайну сразу. Такой дизайн не заработает, абонент сразу
+      // видит «Карту», а не ждёт таймаута.
       log('error', 'E7006')
       const refuse: Refuse = { wd: 'refuse', v: VERSION, e: o.fail('E7006') }
-      return frame.postMessage(refuse, target(), [])
+      frame.postMessage(refuse, target(), [])
+      return fallback('version')
     }
     accept(frame, hello.sdk ?? '')
   }

@@ -7,8 +7,8 @@ import (
 
 // designFailReasons это причины, по которым кабинет откатился со своего дизайна на «Карту»: timeout, дизайн
 // не прислал hello за 15 секунд; load, фрейм дизайна не загрузился; ready, дизайн прислал hello, но не позвал
-// ready за 15 секунд после init.
-var designFailReasons = map[string]bool{"timeout": true, "load": true, "ready": true}
+// ready за 15 секунд после init; version, дизайн не знает версию протокола кабинета.
+var designFailReasons = map[string]bool{"timeout": true, "load": true, "ready": true, "version": true}
 
 // DesignFailed пишет в журнал Worker, что свой дизайн не ответил у абонента и тот видит «Карту». Одна запись
 // на сессию: повтор той же сессии (перезагрузка страницы, второй сбой) ничего не пишет, поток запросов журнал

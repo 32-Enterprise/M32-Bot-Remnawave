@@ -118,14 +118,17 @@ describe('хост моста: рукопожатие', () => {
     expect(s.frameWin.sent).toEqual([])
   })
 
-  it('чужая версия: отказ E7006 сообщением без порта, отказы считаются рукопожатиями', () => {
+  it('чужая версия: отказ E7006 сообщением без порта и сразу откат на «Карту», дальше хост не слушает', () => {
     const s = setup()
     s.win.deliver({ wd: 'hello', v: [2] }, s.frameWin, 'null')
     expect(s.frameWin.sent).toEqual([{ msg: { wd: 'refuse', v: 1, e: { code: 'E7006', text: 'текст E7006' } }, target: '*', ports: [] }])
     expect(s.log).toHaveBeenCalledWith('error', 'E7006')
-    for (let i = 1; i < HANDSHAKES.max + 3; i++) s.win.deliver({ wd: 'hello', v: [2] }, s.frameWin, 'null')
-    expect(s.frameWin.sent).toHaveLength(HANDSHAKES.max)
-    expect(s.log).toHaveBeenCalledWith('error', 'E7008')
+    expect(s.fallback).toHaveBeenCalledExactlyOnceWith('version')
+    expect(s.win.listening).toBe(false)
+    s.win.deliver({ wd: 'hello', v: [1] }, s.frameWin, 'null')
+    s.tick(60_000)
+    expect(s.frameWin.sent).toHaveLength(1)
+    expect(s.fallback).toHaveBeenCalledTimes(1)
   })
 
   it('свой хостинг: hello только с его источника, welcome ровно на него', async () => {
