@@ -75,6 +75,16 @@ describe('карточка абонента панелью справа', () => 
     expect(r.querySelector('a[aria-label="Следующий"]')?.hasAttribute('href')).toBe(false)
   })
 
+  it('панель без затемнения: список под ней живой, другая строка открывает свою карточку', async () => {
+    session.me = golden<AdminMe>('admin_me_owner')
+    fakeServer(routes)
+    const r = await showScreen(Users, { arg: String(card.id) })
+    expect(r.querySelector('.scrim')).toBeNull()
+    expect(r.querySelector('[role=dialog]')?.hasAttribute('aria-modal')).toBe(false)
+    const other = [...r.querySelectorAll<HTMLAnchorElement>('tbody a.row-link')].find((a) => !a.closest('tr.sel'))!
+    expect(other.getAttribute('href')).toBe('#/users/14')
+  })
+
   it('Esc закрывает карточку, если курсор не в поле', async () => {
     session.me = golden<AdminMe>('admin_me_owner')
     fakeServer(routes)

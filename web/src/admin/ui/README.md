@@ -24,7 +24,7 @@
 | `Card.svelte` | карточка | `title?`, `description?`, `id?`, `flush?` (тело без отступов), сниппеты `actions`, тело детьми |
 | `Stat.svelte` | цифра на карточке | `label`, `value`, `unit?`, `delta?: {dir, text}` (изменение словами), `note?` |
 | `Tabs.svelte` | вкладки, выбранная линией бренда | `items: {id, title, count?}[]`, `bind:value`, `label`, `panel?`, `onchange?(id)`; стрелки влево и вправо |
-| `Sheet.svelte` | панель справа поверх экрана | `label`, `wide?`, `onclose`, содержимое детьми; Esc и затемнение закрывают, на телефоне во весь экран |
+| `Sheet.svelte` | панель справа поверх экрана | `label`, `wide?`, `modal?` (`false`: без затемнения, страница под панелью живая), `onclose`, содержимое детьми; Esc и затемнение закрывают, на телефоне во весь экран |
 | `Dialog.svelte` | окно подтверждения | `title`, `description?`, `onclose`, тело детьми, сниппет `actions` |
 | `DataTable.svelte` | таблица списка | `cols: Col[]` (`id`, `label`, `num?`, `nowrap?`, `wrap?`, `main?` название строки, `sort?(a, b)`, `text?(row)`, `cell?` сниппет), `rows` (`null`: скелет), `key(row)`, `label`; поиск `bind:q` с `search` (подсказка) и `match?(row, q)` у себя или `onsearch?(q)` на сервере; сниппеты `filters`, `actions`; страницы по `pageSize` или `more` («Ещё» с сервера, `null`: больше нет) с подписью `shown`; `empty`, `emptyAction`; `href?(row)` строка целиком ведёт в карточку, `selected` ключ открытой. До 900 точек строки карточками |
 | `TableBar.svelte` | строка над `DataTable` | `bind:q`, `search` (подсказка), `onsearch?(q)`, сниппеты `filters`, `actions` |

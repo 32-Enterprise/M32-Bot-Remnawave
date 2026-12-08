@@ -14,7 +14,8 @@
   import { rowView, views, type UserRow } from './usersView'
 
   // Абоненты: виды вкладками, поиск на сервере, таблица с «Ещё». Карточка открывается панелью справа по адресу
-  // #/users/<id>, список остаётся под ней. На телефоне панель во весь экран.
+  // #/users/<id> без затемнения: список под ней живой, щелчок по другой строке открывает её карточку. На телефоне
+  // панель во весь экран.
   let { arg = '' }: { arg?: string } = $props()
   const id = $derived(Number(arg) || 0)
 
@@ -105,7 +106,7 @@
 />
 
 {#if id}
-  <Sheet label="Карточка абонента" onclose={close}>
+  <Sheet label="Карточка абонента" modal={false} onclose={close}>
     {#key id}<UserCard {id} {ids} bind:tab />{/key}
   </Sheet>
 {/if}

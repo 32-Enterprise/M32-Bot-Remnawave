@@ -3,8 +3,15 @@
 
   // Выезжающая панель справа поверх экрана: карточка объекта, длинная форма. Затемнение под ней и Esc закрывают
   // (onclose), фокус переходит в панель и возвращается, откуда пришёл. На телефоне панель во весь экран.
-  // Esc не закрывает, пока курсор в поле: там Esc чистит ввод.
-  let { label, wide = false, onclose, children }: { label: string; wide?: boolean; onclose: () => void; children: Snippet } = $props()
+  // Esc не закрывает, пока курсор в поле: там Esc чистит ввод. modal false: без затемнения, страница слева
+  // остаётся живой (список под карточкой), панель отделена линией и тенью.
+  let {
+    label,
+    wide = false,
+    modal = true,
+    onclose,
+    children,
+  }: { label: string; wide?: boolean; modal?: boolean; onclose: () => void; children: Snippet } = $props()
 
   let panel: HTMLElement
 
@@ -22,8 +29,18 @@
   }
 </script>
 
-<button type="button" class="scrim" tabindex="-1" aria-label="Закрыть" onclick={onclose}></button>
-<div class="panel pop" class:wide role="dialog" aria-modal="true" aria-label={label} tabindex="-1" bind:this={panel} onkeydown={keys}>
+{#if modal}<button type="button" class="scrim" tabindex="-1" aria-label="Закрыть" onclick={onclose}></button>{/if}
+<div
+  class="panel pop"
+  class:wide
+  class:side={!modal}
+  role="dialog"
+  aria-modal={modal ? 'true' : undefined}
+  aria-label={label}
+  tabindex="-1"
+  bind:this={panel}
+  onkeydown={keys}
+>
   {@render children()}
 </div>
 
@@ -57,6 +74,9 @@
   }
   .panel.wide {
     width: min(720px, 100%);
+  }
+  .panel.side {
+    border-left: 1px solid var(--rule-2);
   }
   .panel:focus {
     outline: none;

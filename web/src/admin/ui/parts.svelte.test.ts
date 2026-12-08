@@ -171,6 +171,16 @@ describe('панель и окно', () => {
     expect(onclose).toHaveBeenCalledTimes(2)
   })
 
+  it('немодальная панель: без затемнения и aria-modal, страница под ней живая, Esc закрывает', () => {
+    const onclose = vi.fn()
+    const root = show(Sheet, { label: 'Карточка абонента', modal: false, onclose, children: html('<p>карточка</p>') })
+    const panel = root.querySelector('[role=dialog]')!
+    expect(root.querySelector('.scrim')).toBeNull()
+    expect(panel.hasAttribute('aria-modal')).toBe(false)
+    key(panel, 'Escape')
+    expect(onclose).toHaveBeenCalledTimes(1)
+  })
+
   it('окно подтверждения: заголовок, пояснение, кнопки, Esc закрывает', () => {
     const onclose = vi.fn()
     const root = show(Dialog, { title: 'Удалить промокод?', description: 'Его нельзя будет вернуть', onclose, actions: html('<button>Удалить</button>') })
