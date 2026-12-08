@@ -148,7 +148,7 @@
   .set {
     display: grid;
     grid-template-columns: 196px minmax(0, 760px);
-    justify-content: center;
+    justify-content: start;
     gap: 56px;
     padding-bottom: 32px;
   }
