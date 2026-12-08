@@ -1,10 +1,13 @@
 package api
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/32-Enterprise/worker/core"
 )
 
 func TestTrial(t *testing.T) {
@@ -40,6 +43,27 @@ func TestTariffs(t *testing.T) {
 		t.Fatalf("тарифы: %d %s", rec.Code, rec.Body)
 	}
 	golden(t, "tariffs", rec.Body.Bytes())
+}
+
+// Цену за месяц и выгоду срока считает ядро: API отдаёт их у каждого срока, вид кабинета только показывает.
+func TestTariffsPerMonthAndSaving(t *testing.T) {
+	e := newAppEnv(t)
+	tok := e.login(21)
+	tr := e.tariff("Месяц", 25000, 3, 100)
+	tr.Periods = []core.Period{{Days: 365, Price: 199000}, {Days: 30, Price: 25000}, {Days: 90, Price: 60000}}
+	if _, err := e.c.SaveTariff(t.Context(), e.c.ConsoleActor(), tr); err != nil {
+		t.Fatal(err)
+	}
+	var out TariffsResponse
+	decode(t, e.as(tok, "GET", "/api/app/tariffs", ""), &out)
+	got := map[int][2]int64{}
+	for _, p := range out.Tariffs[0].Periods {
+		got[p.Days] = [2]int64{p.PerMonth, int64(p.Saving)}
+	}
+	want := map[int][2]int64{30: {25000, 0}, 90: {20000, 20}, 365: {16400, 35}}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("цена за месяц и выгода: %v, ждали %v", got, want)
+	}
 }
 
 func TestTariffsEmpty(t *testing.T) {

@@ -8,11 +8,15 @@
       "periods": [
         {
           "days": 30,
-          "price": 25000
+          "price": 25000,
+          "per_month": 25000,
+          "saving": 0
         },
         {
           "days": 90,
-          "price": 75000
+          "price": 75000,
+          "per_month": 25000,
+          "saving": 0
         }
       ]
     }
