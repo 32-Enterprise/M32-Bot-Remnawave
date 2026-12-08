@@ -18,7 +18,7 @@ const lists = (calls: string[]) => calls.filter((p) => p.startsWith('/payments')
 const main = (calls: string[]) => lists(calls).filter((p) => !p.startsWith('/payments?status=pending'))
 
 describe('экран «Платежи»', () => {
-  it('ждущие ответа кассы отдельной группой сверху, ниже дни без них', async () => {
+  it('ждущие ответа кассы отдельной группой сверху, ниже дни без них; сигнал ожидания в одном месте', async () => {
     menuLive.data = golden<AdminMenu>('admin_menu')
     const calls = fakeServer({
       'GET /payments': (_: unknown, path: string) => (path.includes('status=pending') ? list : { ...list, items: [paid, ...list.items] }),
@@ -26,20 +26,24 @@ describe('экран «Платежи»', () => {
     })
     const root = await showScreen(Payments)
     const groups = [...root.querySelectorAll('tr.grp')]
-    expect(groups[0]?.classList.contains('warn')).toBe(true)
+    expect(groups[0]?.classList.contains('wait')).toBe(true)
     expect(groups[0]?.textContent).toContain('Ждут ответа кассы')
     expect(root.querySelectorAll('tr.pr.pend')).toHaveLength(list.items.length)
     expect(root.querySelectorAll('tr.pr')).toHaveLength(list.items.length + 1)
-    expect(root.querySelector('tr.pend .waits')?.textContent).toMatch(/^ждёт /)
-    // Цифры периода из сводки, по умолчанию 30 дней.
+    // Ждущий платёж меткой своего цвета, строка без подкраски.
+    expect(root.querySelector('tr.pend .pill.warn')?.textContent).toMatch(/^ждёт /)
+    // Цифры периода из сводки, по умолчанию 30 дней: выручка, оплаты, средний чек, без плитки ждущих.
     expect(calls.map((c) => c.path)).toContain('/overview?period=30d')
-    expect(root.querySelector('.counts')?.textContent).toContain('Выручка')
-    // Число ждущих из меню: вкладка и кнопка в шапке ведут к ним.
-    expect(root.querySelector('.views b.warn')?.textContent).toBe('3')
-    button(root, 'Ждут кассы 3').click()
+    expect([...root.querySelectorAll('.stat-row .lbl')].map((l) => l.textContent)).toEqual(['Выручка', 'Оплаты', 'Средний чек'])
+    // Ждущие только группой: ни числа на вкладке, ни кнопки в шапке, фраза одна.
+    expect(root.querySelectorAll('[role=tab] .count')).toHaveLength(0)
+    expect((root.textContent ?? '').split('Ждут ответа кассы').length - 1).toBe(1)
+    expect(root.querySelector('.ph-a button.primary')).toBeNull()
+    const tab = [...root.querySelectorAll<HTMLButtonElement>('[role=tab]')].find((t) => t.textContent === 'Ждут кассы')!
+    tab.click()
     await settle()
     expect(lists(calls.map((c) => c.path)).at(-1)).toMatch(/^\/payments\?status=pending&from=/)
-    expect(root.querySelector('tr.grp.warn')).toBeNull()
+    expect(root.querySelector('tr.grp.wait')).toBeNull()
   })
 
   it('период и касса уходят фильтрами, свой период дат главнее кнопок', async () => {
@@ -54,7 +58,7 @@ describe('экран «Платежи»', () => {
     type(root.querySelector('input[aria-label="С даты"]') as HTMLInputElement, '2026-01-01')
     await settle()
     expect(main(calls.map((c) => c.path)).at(-1)).toMatch(/from=2026-01-01/)
-    expect(root.querySelector('.seg button[aria-pressed="true"]')).toBeNull()
+    expect(root.querySelector('.ph-a .seg button[aria-pressed="true"]')).toBeNull()
   })
 
   it('адрес ждущих и адрес одного платежа из поиска', async () => {
