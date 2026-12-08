@@ -21,10 +21,14 @@
     gap: 16px;
     margin-bottom: 20px;
   }
+  /* Телефон: выручка строкой целиком, оплаты и средний чек парой ниже. */
   @media (max-width: 760px) {
     .stat-row {
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
+    }
+    .stat-row > :global(:first-child) {
+      grid-column: 1 / -1;
     }
   }
 </style>

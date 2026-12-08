@@ -131,6 +131,14 @@ describe('Кассы', () => {
     expect([...root.querySelectorAll('.gw select')]).toHaveLength(0)
   })
 
+  it('у кассы одна метка, без повторов подписи у выключателя и без «ждут ответа»', async () => {
+    fakeServer({ 'GET /gateways': golden<AdminGatewayList>('admin_gateways') })
+    const root = await showScreen(Gateways)
+    for (const gw of root.querySelectorAll('.gw')) expect(gw.querySelectorAll('.pill').length).toBeLessThanOrEqual(1)
+    expect(root.textContent).not.toMatch(/Сначала заполните ключи|ждут ответа|Включена/)
+    expect(root.querySelector('.lead')).toBeNull()
+  })
+
   it('«Настроить» раскрывает и сворачивает настройки кассы', async () => {
     fakeServer({ 'GET /gateways': golden<AdminGatewayList>('admin_gateways') })
     const root = await showScreen(Gateways)
