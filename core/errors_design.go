@@ -1,7 +1,8 @@
 package core
 
 // Группа 7xxx это свой дизайн Mini App. Ошибки моста wd с E7001: их страница кабинета отдаёт дизайну в ответ
-// на запрос, ошибки ядра идут дизайну как есть. Превью видит только админ.
+// на запрос, ошибки ядра идут дизайну как есть. Превью видит только админ. E7009 страница отдаёт, когда запрос
+// не дошёл до сервера, E7010 SDK отдаёт сам, когда кабинет не ответил на подключение.
 var (
 	ErrBridgeNoMethod    = newErr("E7001", "err.bridge_no_method", "метода нет в возможностях моста")
 	ErrBridgeBadParams   = newErr("E7002", "err.bridge_bad_params", "запрос моста не по форме")
@@ -11,6 +12,8 @@ var (
 	ErrBridgeVersion     = newErr("E7006", "err.bridge_version", "версия протокола моста не поддерживается")
 	ErrBridgePreview     = newErr("E7007", "err.bridge_preview", "в превью действие не выполняется")
 	ErrBridgeRate        = newErr("E7008", "err.bridge_rate", "слишком много запросов моста")
+	ErrBridgeOffline     = newErr("E7009", "err.bridge_offline", "нет связи с сервером")
+	ErrBridgeNoHost      = newErr("E7010", "err.bridge_no_host", "кабинет не ответил дизайну на подключение")
 )
 
 // Ошибки настроек своего дизайна с E7050, чтобы не пересекаться с ошибками моста.

@@ -27,7 +27,8 @@ var adminCodes = map[string]bool{
 // bridgeCodes это ошибки моста своего дизайна: абонент видит их в дизайне Mini App, бот их не отдаёт. Кнопки
 // шага у них нет, шаг говорит сам текст.
 var bridgeCodes = map[string]bool{
-	"E7001": true, "E7002": true, "E7003": true, "E7004": true, "E7005": true, "E7006": true, "E7008": true,
+	"E7001": true, "E7002": true, "E7003": true, "E7004": true, "E7005": true, "E7006": true, "E7008": true, "E7009": true,
+	"E7010": true,
 }
 
 func defOf(key string) texts.Def {

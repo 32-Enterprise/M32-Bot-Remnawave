@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createHost, type Host, type HostOptions } from '../src/app/design/host'
 import { METHODS, type BridgeError, type MethodName } from '../src/app/design/protocol'
@@ -7,6 +9,9 @@ import { SAMPLE_PALETTE } from './sample'
 import { connect, DesignError, type Design } from './worker-design'
 
 const me = golden<MeResponse>('me_en')
+/** Тексты кабинета по умолчанию, как их отдаёт сервер (golden из api). */
+const readTexts = (lang: string): Record<string, string> =>
+  (JSON.parse(readFileSync(path.resolve(process.cwd(), `../api/testdata/texts_${lang}_app.json`), 'utf8')) as { texts: Record<string, string> }).texts
 const flush = () => new Promise((r) => setTimeout(r, 0))
 
 type Listener = (e: MessageEvent) => void
@@ -120,11 +125,15 @@ describe('SDK против хоста кабинета', () => {
     expect(Date.now() - started).toBeLessThan(1_000)
   })
 
-  it('во фрейме без кабинета: отказ no_host, пример не включается', async () => {
+  it('во фрейме без кабинета: отказ E7010 с текстом Worker по языку браузера, пример не включается', async () => {
     const page = fakeWindow('null')
     const frame = fakeWindow('https://other.example.org')
     frame.parent = page
-    await expect(connect({ window: frame as unknown as Window, timeoutMs: 20 })).rejects.toMatchObject({ code: 'no_host' })
+    const texts = { ru: readTexts('ru'), en: readTexts('en') }
+    const ru = Object.assign(frame, { navigator: { language: 'ru-RU' } })
+    await expect(connect({ window: ru as unknown as Window, timeoutMs: 20 })).rejects.toMatchObject({ code: 'E7010', text: texts.ru['err.bridge_no_host'] })
+    const en = Object.assign(frame, { navigator: { language: 'de' } })
+    await expect(connect({ window: en as unknown as Window, timeoutMs: 20 })).rejects.toMatchObject({ code: 'E7010', text: texts.en['err.bridge_no_host'] })
     expect(document.querySelector('worker-design-sample')).toBeNull()
   })
 })

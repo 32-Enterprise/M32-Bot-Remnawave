@@ -22,8 +22,13 @@ describe('docs/design-sdk.md', () => {
   })
 
   it('коды ошибок моста и архива описаны', () => {
-    const codes = ['E7001', 'E7002', 'E7003', 'E7004', 'E7005', 'E7006', 'E7007', 'E7008', 'E7050', 'E7051', 'E7060', 'E7061', 'E7062', 'E7063', 'E7064', 'no_host', 'offline']
+    // Коды моста берутся из ядра: новый код E70xx без строки в документе тест не пропустит.
+    const core = readFileSync(path.resolve(process.cwd(), '../core/errors_design.go'), 'utf8')
+    const bridge = [...core.matchAll(/newErr\("(E70[0-4]\d)"/g)].map((m) => m[1]!)
+    expect(bridge).toContain('E7010')
+    const codes = [...bridge, 'E7050', 'E7051', 'E7060', 'E7061', 'E7062', 'E7063', 'E7064']
     for (const c of codes) expect(doc, c).toContain('`' + c + '`')
+    expect(doc).not.toMatch(/`(no_host|offline)`/)
   })
 
   // Документ и README шаблона публичные: без длинных тире и без слов, которых владелец не пишет на публике.

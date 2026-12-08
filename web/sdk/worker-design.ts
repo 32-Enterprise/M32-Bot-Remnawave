@@ -7,6 +7,7 @@ import type { BridgeError, EventData, EventName, Init, Insets, MethodName, Metho
 import { format } from '../src/lib/format'
 import type { MeResponse, PaletteSideView, PaletteView } from '../src/lib/types.gen'
 import { sampleHost } from './sample'
+import { browserLang, SDK_TEXTS } from './texts'
 
 export type * from '../src/app/design/wire'
 export type * from '../src/lib/types.gen'
@@ -18,7 +19,7 @@ export const SDK_VERSION = '1.0.0'
 export const PROTOCOL = 1
 
 /** Ошибка метода: код ядра Worker (E....) или моста (E7xxx) и текст на языке абонента, его можно показать как есть.
- * Не хватает денег: money с ценой, балансом и недостачей в копейках. no_host: кабинет не ответил на connect. */
+ * Не хватает денег: money с ценой, балансом и недостачей в копейках. E7010: кабинет не ответил на connect. */
 export class DesignError extends Error {
   readonly code: string
   readonly text: string
@@ -103,7 +104,7 @@ function handshake(win: Window, timeoutMs: number): Promise<{ port: MessagePort;
     const timer = setTimeout(() => {
       win.removeEventListener('message', onWelcome)
       port?.close()
-      reject(new DesignError({ code: 'no_host', text: 'Worker did not answer' }))
+      reject(new DesignError({ code: 'E7010', text: SDK_TEXTS[browserLang(win)]['err.bridge_no_host']! }))
     }, timeoutMs)
     function onWelcome(e: MessageEvent) {
       const d = e.data as { wd?: unknown; v?: unknown; e?: Partial<BridgeError> } | null

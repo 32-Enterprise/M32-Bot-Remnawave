@@ -22,7 +22,7 @@ export class BridgeFail extends Error {
   }
 }
 
-/** Ошибка для дизайна: отказ моста как есть, отказ сервера кодом и текстом, остальное «Нет связи». */
+/** Ошибка для дизайна: отказ моста как есть, отказ сервера кодом и текстом, остальное E7009 «Нет связи с сервером». */
 export function bridgeError(err: unknown, t: Translate): BridgeError {
   if (err instanceof BridgeFail) return err.e
   if (err instanceof ApiError) {
@@ -30,7 +30,7 @@ export function bridgeError(err: unknown, t: Translate): BridgeError {
     if (err.money) out.money = { price: err.money.price, balance: err.money.balance, missing: err.money.missing }
     return out
   }
-  return { code: 'offline', text: t('app.offline') }
+  return bridgeFail('E7009', t).e
 }
 
 /** Отказ моста своим кодом и текстом по ключу err.bridge_*. */
@@ -48,6 +48,8 @@ const BRIDGE_KEYS: Record<string, string> = {
   E7006: 'err.bridge_version',
   E7007: 'err.bridge_preview',
   E7008: 'err.bridge_rate',
+  E7009: 'err.bridge_offline',
+  E7010: 'err.bridge_no_host',
 }
 
 /** Роутер, который запоминает, куда поток хотел перейти: экраны дизайна рисует дизайн, а не кабинет. */
@@ -92,7 +94,7 @@ export function freshRead<T>(loader: Loader<T>, t: Translate, now: () => number,
     const after = get(loader)
     if (after.status === 'ready') return after.data
     if (after.status === 'error') throw new BridgeFail({ code: after.code, text: after.text })
-    throw new BridgeFail({ code: 'offline', text: t('app.offline') })
+    throw bridgeFail('E7009', t)
   }
 }
 

@@ -472,7 +472,7 @@ export declare const SDK_VERSION = "1.0.0";
 /** Версия протокола моста. */
 export declare const PROTOCOL = 1;
 /** Ошибка метода: код ядра Worker (E....) или моста (E7xxx) и текст на языке абонента, его можно показать как есть.
- * Не хватает денег: money с ценой, балансом и недостачей в копейках. no_host: кабинет не ответил на connect. */
+ * Не хватает денег: money с ценой, балансом и недостачей в копейках. E7010: кабинет не ответил на connect. */
 export declare class DesignError extends Error {
     readonly code: string;
     readonly text: string;

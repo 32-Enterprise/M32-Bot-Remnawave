@@ -143,4 +143,8 @@ var errDefs = []Def{
 		En: "This design is out of date. Close the app and open it again, and if that doesn't help, contact support"},
 	{Key: "err.bridge_rate", Default: "Слишком много запросов. Подождите пару секунд и попробуйте снова",
 		En: "Too many requests. Wait a couple of seconds and try again"},
+	{Key: "err.bridge_offline", Default: "Нет связи с сервером. Проверьте интернет и попробуйте снова",
+		En: "No connection to the server. Check your internet and try again"},
+	{Key: "err.bridge_no_host", Default: "Приложение не ответило. Закройте его, откройте снова и попробуйте ещё раз",
+		En: "The app didn't answer. Close it, open it again and try once more"},
 }

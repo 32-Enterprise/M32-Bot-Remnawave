@@ -7,6 +7,7 @@ import type { BridgeError, EventData, EventName, Init, MethodName, MethodParams,
 import type { HomeKind } from '../src/app/model/home'
 import { sampleData, type SampleData } from '../src/app/sample'
 import type { PaletteView } from '../src/lib/types.gen'
+import { SDK_TEXTS } from './texts'
 
 /** Палитра примера: forest, та же, что у кабинета без своей палитры. */
 export const SAMPLE_PALETTE: PaletteView = {
@@ -154,7 +155,7 @@ export function sampleHost(win: Window, withPlate = true): Sample {
     if (NO_TG.includes(m)) return host.postMessage({ id, ok: false, e: { code: 'E7001', text: 'Этого метода здесь нет' } })
     answer(m, (parsed.req.p ?? {}) as never).then(
       (r) => host.postMessage({ id, ok: true, r: r ?? null }),
-      (err: unknown) => host.postMessage({ id, ok: false, e: err instanceof Fail ? err.e : { code: 'offline', text: String(err) } }),
+      (err: unknown) => host.postMessage({ id, ok: false, e: err instanceof Fail ? err.e : { code: 'E7009', text: SDK_TEXTS.ru['err.bridge_offline']! } }),
     )
   }
 

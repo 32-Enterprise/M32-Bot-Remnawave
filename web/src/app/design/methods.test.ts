@@ -14,7 +14,7 @@ const me = golden<MeResponse>('me_en')
 const ALL = Object.keys(METHODS) as MethodName[]
 
 function setup(ep: Partial<Endpoints> = {}, over: Partial<BridgeDeps> = {}, win?: Window) {
-  const { d } = testDeps(ep, me, { 'app.offline': 'Нет связи', 'err.bridge_bad_params': 'Не по форме', 'err.bridge_preview': 'Превью' })
+  const { d } = testDeps(ep, me, { 'err.bridge_offline': 'Нет связи с сервером', 'err.bridge_bad_params': 'Не по форме', 'err.bridge_preview': 'Превью' })
   if (win) d.win = win
   let clock = 0
   const b: BridgeDeps = {
@@ -68,9 +68,9 @@ describe('методы моста зовут модель кабинета', () 
     expect(await failOf(s.call('promo', { code: 'NOPE' }))).toEqual({ code: 'E5001', text: 'Промокод не найден' })
   })
 
-  it('нет связи: код offline и текст «Нет связи»', async () => {
+  it('нет связи: код моста E7009 и текст по ключу', async () => {
     const s = setup({ promo: vi.fn(async () => Promise.reject(new NetworkError())) })
-    expect(await failOf(s.call('promo', { code: 'X' }))).toEqual({ code: 'offline', text: 'Нет связи' })
+    expect(await failOf(s.call('promo', { code: 'X' }))).toEqual({ code: 'E7009', text: 'Нет связи с сервером' })
   })
 
   it('deviceDelete: тот же запрос, что во встроенном виде, в ответ новый список', async () => {
