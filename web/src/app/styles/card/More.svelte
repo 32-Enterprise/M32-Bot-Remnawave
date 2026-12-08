@@ -94,7 +94,7 @@
     border-radius: 50%;
     background: color-mix(in srgb, var(--accent) 16%, var(--surface));
     box-shadow: inset 0 0 0 1px var(--hair);
-    color: var(--link);
+    color: var(--link-on-tone);
     font: 600 22px/1 var(--font);
   }
   .who {

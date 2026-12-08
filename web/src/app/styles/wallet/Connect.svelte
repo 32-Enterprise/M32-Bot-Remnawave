@@ -122,7 +122,7 @@
   }
   .plat.on {
     background: var(--w-tint);
-    color: var(--link);
+    color: var(--link-on-tone);
     box-shadow: inset 0 0 0 2px var(--accent);
   }
   i.plat {

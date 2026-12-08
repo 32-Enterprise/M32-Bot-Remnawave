@@ -48,5 +48,5 @@
 }
 [data-style='wallet'] nav.tabbar .tab.on {
   background: var(--w-fill);
-  color: var(--link);
+  color: var(--link-on-tone);
 }
