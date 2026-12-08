@@ -12,7 +12,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterStyles, pickStyle, searchRun } from './shot-runs.mjs'
+import { afterStyles, pickCustom, pickStyle, searchRun } from './shot-runs.mjs'
 
 const web = fileURLToPath(new URL('..', import.meta.url))
 const statePath = process.env.DEMO_STATE || join(web, '.demo', 'state.json')
@@ -28,7 +28,8 @@ const state = JSON.parse(readFileSync(statePath, 'utf8'))
 
 // Экраны админки из таблицы экранов (screens.ts), карточка абонента, строка настройки в правке, сводка за год
 // (нажатием кнопки периода) и поиск. Старые имена экранов каркас сам переводит на новые адреса. Mini App с каждым
-// видом в телефоне до сохранения и экраны после Mini App в той же вкладке (стили кабинета не протекли).
+// видом в телефоне до сохранения (у «Свой» превью дизайна через мост) и экраны после Mini App в той же вкладке
+// (стили кабинета не протекли).
 function adminScreens() {
   const src = readFileSync(join(web, 'src/admin/screens.ts'), 'utf8')
   const body = src.slice(src.indexOf('export const screens'))
@@ -42,6 +43,7 @@ function adminScreens() {
     { id: 'miniapp', name: 'miniapp-card', run: pickStyle('Карта', 'card') },
     { id: 'miniapp', name: 'miniapp-wallet', run: pickStyle('Кошелёк', 'wallet') },
     { id: 'miniapp', name: 'miniapp-aura', run: pickStyle('Свет', 'aura') },
+    { id: 'miniapp', name: 'miniapp-custom', run: pickCustom },
     ...['overview', 'users', 'settings'].map((id) => ({ id: 'miniapp', name: `${id}-after-miniapp`, run: afterStyles(id) })),
   ]
 }

@@ -128,14 +128,14 @@
   })
 </script>
 
-{#snippet shaCell(r: ArchiveRow)}<span class="sha"><span class="mono">{r.short}</span>{#if r.active}<Badge tone="ok">активный</Badge>{/if}</span>{/snippet}
+{#snippet shaCell(r: ArchiveRow)}<span class="mono">{r.short}</span>{/snippet}
 {#snippet acts(r: ArchiveRow)}
   {#if r.sha === shown}
     <span class="seen"><Icon name="eye" size={14} />в превью</span>
   {:else}
     <button type="button" class="quiet" onclick={() => (shown = r.sha)}>Превью</button>
   {/if}
-  {#if !r.active && canSave}<button type="button" disabled={busy} onclick={() => activate(r.sha)}>Сделать активным</button>{/if}
+  {#if r.active}<Badge tone="ok">активный</Badge>{:else if canSave}<button type="button" disabled={busy} onclick={() => activate(r.sha)}>Сделать активным</button>{/if}
 {/snippet}
 
 <div class="cd">
@@ -182,7 +182,7 @@
           { label: 'Загружен', nowrap: true, text: (r) => r.at },
           { label: 'Кто', text: (r) => r.who },
           { label: 'Размер', nowrap: true, text: (r) => r.size },
-          { label: 'Архив', nowrap: true, cell: shaCell },
+          { label: 'Архив', cell: shaCell },
           { label: 'Действия', act: true, cell: acts },
         ]}
       />
@@ -312,16 +312,11 @@
     font-family: var(--code);
     font-size: 12px;
   }
-  .sha {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
   .seen {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 32px;
+    min-height: 28px;
     padding: 0 10px;
     color: var(--ink-3);
     font-size: 13px;
