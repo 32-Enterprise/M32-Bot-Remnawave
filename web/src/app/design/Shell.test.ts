@@ -7,7 +7,23 @@ import { fakeApp, fakeTexts } from '../../lib/testing/mountTexts'
 import type { MeResponse } from '../../lib/types.gen'
 import type { SessionState } from '../session'
 import { loadStyle, type DesignPage } from '../styles'
+import type { HostOptions } from './host'
 import Shell from './Shell.svelte'
+
+// Настоящий хост, но с записью опций и событий дизайну: так видно, что уходит во фрейм.
+const hosts = vi.hoisted(() => [] as { o: HostOptions; emits: [string, unknown][] }[])
+vi.mock('./host', async (orig) => {
+  const real = await orig<typeof import('./host')>()
+  return {
+    ...real,
+    createHost: (o: HostOptions) => {
+      const h = real.createHost(o)
+      const rec = { o, emits: [] as [string, unknown][] }
+      hosts.push(rec)
+      return { ...h, emit: (ev: Parameters<typeof h.emit>[0], d: unknown) => (rec.emits.push([ev, d]), h.emit(ev, d as never)) }
+    },
+  }
+})
 
 const sha = 'ab'.repeat(32)
 const archive: DesignPage = { source: 'archive', url: `/design/${sha}/index.html`, origin: 'null' }
@@ -57,6 +73,30 @@ describe('оболочка своего дизайна', () => {
     expect(root.querySelector('iframe')!.classList.contains('shown')).toBe(false)
     expect(root.querySelector('.wd-cover')).not.toBeNull()
     expect(root.querySelector('.wd-cover')!.textContent).toContain('Вход')
+  })
+
+  it('лист денег и окно Worker поверх фрейма: дизайн получает visible false, после закрытия true', async () => {
+    const { root } = await show(archive)
+    const h = hosts.at(-1)!
+    const visible = () => h.emits.filter(([ev]) => ev === 'visible').at(-1)?.[1]
+    const button = (text: string) => [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!
+    expect(visible()).toEqual({ visible: true })
+
+    const paid = h.o.methods.topup!({ amount: 10_000 } as never).catch((e: unknown) => e)
+    flushSync()
+    expect(visible()).toEqual({ visible: false })
+    button('app.wd_cancel').click()
+    flushSync()
+    expect(await paid).toMatchObject({ e: { code: 'E7005' } })
+    expect(visible()).toEqual({ visible: true })
+
+    const alerted = h.o.methods.alert!({ text: 'Привет' } as never)
+    flushSync()
+    expect(visible()).toEqual({ visible: false })
+    button('app.wd_ok').click()
+    flushSync()
+    expect(await alerted).toBeNull()
+    expect(visible()).toEqual({ visible: true })
   })
 
   it('нет hello за 15 секунд: откат на встроенный вид и запись сбоя', async () => {

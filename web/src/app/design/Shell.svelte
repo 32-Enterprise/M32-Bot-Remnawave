@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Свой дизайн владельца: фрейм-песочница во всё окно и хост моста. Вход, блокировка, техработы, оферту, оплату
-  // и получение подарка рисует Worker поверх фрейма, дизайн получает visible. Деньги идут через лист Worker с ценой
+  // Свой дизайн владельца: фрейм-песочница во всё окно и хост моста. Вход, блокировку, техработы, оферту, оплату,
+  // получение подарка, лист денег и окна alert и confirm рисует Worker поверх фрейма, дизайн получает visible. Деньги идут через лист Worker с ценой
   // от сервера (money.svelte.ts), итог дизайн получает событием pay. Дизайн не прислал hello за 15 секунд
   // или фрейм не загрузился: откат на встроенный вид, сервер пишет сбой в журнал.
   import { onDestroy, onMount } from 'svelte'
@@ -56,6 +56,8 @@
   const tgUi = telegramUi(tg, (ev) => host?.emit(ev, null))
   const sheet = new MoneySheet(deps, (r) => host?.emit('pay', r))
   const lang = $derived($me.status === 'ready' ? $me.data.lang : 'ru')
+  /** Дизайн закрыт экраном Worker: заставкой входа и другими по маршруту, листом денег или окном alert, confirm. */
+  const hidden = $derived(covered || !!sheet.ask || !!dialog)
   const storage = designStorage(localStore(), storeName())
 
   /** Ключ хранилища: свой у каждого архива и хостинга. */
@@ -115,7 +117,7 @@
       },
       fail: (code) => bridgeFail(code, get(t)).e,
       error: (e) => bridgeError(e, get(t)),
-      onInit: () => covered && host?.emit('visible', { visible: false }),
+      onInit: () => hidden && host?.emit('visible', { visible: false }),
       onFallback: (reason) => {
         designFailed(deps, reason)
         onFallback()
@@ -143,12 +145,12 @@
   })
 
   $effect(() => {
-    host?.emit('visible', { visible: !covered })
+    host?.emit('visible', { visible: !hidden })
   })
-  // Лист Worker (деньги, alert, confirm) тоже закрывает кнопки дизайна: «Назад» закрывает лист.
+  // Лист Worker тоже закрывает кнопки дизайна: «Назад» закрывает лист.
   $effect(() => {
     const back = overlay ? () => router.back() : sheet.ask ? () => sheet.close() : dialog ? () => dialog?.done(false) : null
-    tgUi.cover(covered || !!sheet.ask || !!dialog, back)
+    tgUi.cover(hidden, back)
   })
 
   onDestroy(() => {
