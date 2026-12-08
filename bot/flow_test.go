@@ -50,7 +50,7 @@ func TestWholeFlow(t *testing.T) {
 	e.paid(t, userTg, &tg.SuccessfulPayment{Currency: "XTR", TotalAmount: 200, InvoicePayload: payload, TelegramPaymentChargeID: "ch-flow"}, nil)
 	e.sync(t)
 	got := render(e.api.take())
-	if !strings.Contains(got, "подписка на 30 дней оформлена") || !strings.Contains(got, "пополнил на <b>300 ₽</b>") {
+	if !strings.Contains(got, "Подписка оформлена на 30 дней") || !strings.Contains(got, "пополнил на <b>300 ₽</b>") {
 		t.Fatalf("после оплаты абонент и админы не узнали: %s", got)
 	}
 	u, _ := e.c.UserByTg(ctx, userTg)

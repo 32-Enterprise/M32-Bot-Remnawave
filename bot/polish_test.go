@@ -21,10 +21,10 @@ func TestPaidScreens(t *testing.T) {
 		status string
 		want   []string
 	}{
-		{"pending", []string{"→ pchk:1]", "[← Меню → m]"}},
-		{"failed", []string{"Попробуйте ещё раз", "[💳 Пополнить → tp]", "[← Меню → m]"}},
-		{"expired", []string{"[💳 Пополнить → tp]", "[💬 Поддержка → help]"}},
-		{"paid", []string{"[(primary) 📱 Моя подписка → sub]", "[← Меню → m]"}},
+		{"pending", []string{"→ pchk:1]", "[В меню → m]"}},
+		{"failed", []string{"Попробуйте ещё раз", "[Пополнить → tp]", "[В меню → m]"}},
+		{"expired", []string{"[Пополнить → tp]", "[Поддержка → help]"}},
+		{"paid", []string{"[(primary) Моя подписка → sub]", "[В меню → m]"}},
 	} {
 		if _, err := e.db.W.Exec(`UPDATE payments SET status = ? WHERE id = 1`, c.status); err != nil {
 			t.Fatal(err)
@@ -55,7 +55,7 @@ func TestPendingLinkRefresh(t *testing.T) {
 	e.press(t, userTg, 5, "con")
 	golden(t, "connect_pending", e.api.take())
 	e.press(t, userTg, 5, "sub")
-	if got := render(e.api.take()); !strings.Contains(got, "⏳ Подписка оформляется") || !strings.Contains(got, "[🔃 Обновить → sub]") {
+	if got := render(e.api.take()); !strings.Contains(got, "Подписка оформляется") || !strings.Contains(got, "[Обновить → sub]") {
 		t.Fatalf("на подписке без ссылки нечем обновить: %s", got)
 	}
 }
@@ -72,7 +72,7 @@ func TestTrialDoneOneMessage(t *testing.T) {
 			t.Fatalf("пробный период пришёл отдельным сообщением:\n%s", render(calls))
 		}
 	}
-	if got := render(calls); !strings.Contains(got, "🆓 Пробный период на 3") {
+	if got := render(calls); !strings.Contains(got, "Пробный период на 3 дня включён") {
 		t.Fatalf("нет строки о пробном периоде: %s", got)
 	}
 }
@@ -87,7 +87,7 @@ func TestAutoRenewScreen(t *testing.T) {
 	}
 	e.sync(t)
 	e.press(t, userTg, 5, "sub")
-	if got := render(e.api.take()); strings.Count(got, "🔁") != 1 || !strings.Contains(got, "[🔁 Автопродление → auto]") {
+	if got := render(e.api.take()); strings.Count(got, "→ auto]") != 1 || strings.Contains(got, "→ rec]") || !strings.Contains(got, "[Автопродление → auto]") {
 		t.Fatalf("на подписке не одна кнопка автопродления: %s", got)
 	}
 	e.press(t, userTg, 5, "auto")
@@ -103,7 +103,7 @@ func TestAutopayInvoiceCheck(t *testing.T) {
 	e, tr := recEnv(t)
 	e.press(t, userTg, 5, "bp:"+itoa(tr.ID)+":30")
 	e.press(t, userTg, 5, "tpa:fake:25000:25000")
-	if got := render(e.api.take()); !strings.Contains(got, "[🔃 Проверить оплату → pchk:") {
+	if got := render(e.api.take()); !strings.Contains(got, "[Проверить оплату → pchk:") {
 		t.Fatalf("на счёте с автоплатежом нет проверки оплаты: %s", got)
 	}
 }
@@ -115,7 +115,7 @@ func TestOutcomeScreensHaveMenu(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(raw), "[← Меню → m]") {
+		if !strings.Contains(string(raw), "[В меню → m]") {
 			t.Errorf("%s: итог без кнопки меню:\n%s", name, raw)
 		}
 	}

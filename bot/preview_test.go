@@ -75,7 +75,7 @@ func TestSendPreview(t *testing.T) {
 	}
 	calls := e.api.take()
 	got := render(calls)
-	if len(calls) != 1 || calls[0].method != "send" || calls[0].chat != owner || !strings.Contains(got, "[фото photo") || !strings.Contains(got, "(danger) 📱 Моя подписка → sub") {
+	if len(calls) != 1 || calls[0].method != "send" || calls[0].chat != owner || !strings.Contains(got, "[фото photo") || !strings.Contains(got, "(danger) Моя подписка → sub") {
 		t.Fatalf("прислать мне: %s", got)
 	}
 }

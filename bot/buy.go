@@ -115,7 +115,7 @@ func (b *Bot) onPeriod(ctx context.Context, r *req, d Data) error {
 		return err
 	}
 	vars := map[string]string{"tariff": t.Name, "days": strconv.FormatInt(days, 10), "price": money(q.Price),
-		"balance": money(q.Balance), "missing": money(q.Missing), "starts": date(q.StartsAt)}
+		"balance": money(q.Balance), "missing": money(q.Missing), "starts": b.day(r, q.StartsAt)}
 	confirm := "buy.confirm"
 	if q.Queued {
 		confirm = "buy.queue_confirm" // другой тариф при живой подписке: начнётся, когда закончится текущий
@@ -165,10 +165,10 @@ func (b *Bot) onBuy(ctx context.Context, r *req, d Data) error {
 		if err != nil {
 			return err
 		}
-		return b.show(ctx, r, Screen{Text: b.t(r, "buy.queued", map[string]string{"tariff": t.Name, "date": date(sub.ExpiresAt)}),
+		return b.show(ctx, r, Screen{Text: b.t(r, "buy.queued", map[string]string{"tariff": t.Name, "date": b.day(r, sub.ExpiresAt)}),
 			Rows: [][]Button{{b.btn(r, "btn.sub", "sub")}, b.up(r, "bought")}})
 	}
-	return b.show(ctx, r, Screen{Text: b.t(r, "buy.done", map[string]string{"date": date(sub.ExpiresAt)}),
+	return b.show(ctx, r, Screen{Text: b.t(r, "buy.done", map[string]string{"date": b.day(r, sub.ExpiresAt)}),
 		Rows: [][]Button{{b.btn(r, "btn.connect", "con").as(styleMain)}, b.up(r, "bought")}})
 }
 

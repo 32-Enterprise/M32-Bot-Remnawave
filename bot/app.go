@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/32-Enterprise/worker/core"
-	"github.com/32-Enterprise/worker/tg"
 )
 
 // Экран меню и действие в режиме Mini App различаются в одном месте: разделы главного меню (menuItems и свои
@@ -89,15 +88,14 @@ func markAct(bt Button) Button {
 	return bt
 }
 
-// appScreen это экран режима Mini App: фото экрана app или баннер, название, статус как в меню, кнопка Mini App
-// и поддержка, если раздел включён.
+// appScreen это экран режима Mini App: фото экрана app или баннер, строка о подписке как в меню, кнопка Mini App
+// с названием сервиса и поддержка, если раздел включён. Название не повторяется заголовком: оно на фото и на кнопке.
 func (b *Bot) appScreen(r *req, sub core.Subscription, hasSub bool) Screen {
 	name := b.setting(r, "app.name")
 	// Текст кнопки возвращает из HTML dress: экранированное t название не попадёт в кнопку с &lt; вместо <.
 	text := b.t(r, "btn.open_app", map[string]string{"app": name})
 	open := Button{Key: "btn.open_app", Text: text, WebApp: b.miniAppURL()}
-	s := Screen{Photo: "app", Blocks: []tg.RichBlock{tg.NewHeading(name, 2), table(b.menuStatus(r, sub, hasSub))},
-		Rows: [][]Button{{open.as(styleMain)}}}
+	s := Screen{Photo: "app", Text: b.startText(r, sub, hasSub), Rows: [][]Button{{open.as(styleMain)}}}
 	if b.feature(r, core.FeatureSupport) {
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.support", "help")})
 	}

@@ -132,7 +132,7 @@ func (b *Bot) claimGift(ctx context.Context, r *req, code string) error {
 		key, btn = "gift.claimed_queued", b.btn(r, "btn.sub", "sub")
 	}
 	return b.show(ctx, r, Screen{Text: b.t(r, key, map[string]string{"tariff": got.TariffName,
-		"days": strconv.Itoa(got.Gift.Days), "date": date(got.Sub.ExpiresAt)}),
+		"days": strconv.Itoa(got.Gift.Days), "date": b.day(r, got.Sub.ExpiresAt)}),
 		Rows: [][]Button{{btn}, b.up(r, "gift_claimed")}})
 }
 
@@ -186,7 +186,7 @@ func (b *Bot) onGiftShow(ctx context.Context, r *req, d Data) error {
 	if link == "" {
 		return core.ErrInternal
 	}
-	return b.say(ctx, r.chatID, b.t(r, "gift.again", map[string]string{"link": link, "date": date(g.ExpiresAt)}))
+	return b.say(ctx, r.chatID, b.t(r, "gift.again", map[string]string{"link": link, "date": b.day(r, g.ExpiresAt)}))
 }
 
 // onGiftBack возвращает деньги за подарок, который ещё не забрали.

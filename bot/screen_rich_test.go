@@ -52,13 +52,13 @@ func TestStatusRows(t *testing.T) {
 	}{
 		{"нет подписки", core.Subscription{}, false, "| Подписка | нет |"},
 		{"активна", core.Subscription{Status: core.SubActive, ExpiresAt: now.Add(5 * day)}, true,
-			"| Подписка | ✅ активна |\n| Действует до | {дата " + unix(now.Add(5*day)) + " 06.01.2026} |\n| Осталось | {дата " + unix(now.Add(5*day)) + " 5 дней} |"},
+			"| Подписка | активна |\n| Действует до | {дата " + unix(now.Add(5*day)) + " 06.01.2026} |\n| Осталось | {дата " + unix(now.Add(5*day)) + " 5 дней} |"},
 		{"пробная", core.Subscription{Status: core.SubActive, Trial: true, ExpiresAt: now.Add(day)}, true,
-			"| Подписка | 🆓 пробная |\n| Действует до | {дата " + unix(now.Add(day)) + " 02.01.2026} |\n| Осталось | {дата " + unix(now.Add(day)) + " 1 день} |"},
+			"| Подписка | пробная |\n| Действует до | {дата " + unix(now.Add(day)) + " 02.01.2026} |\n| Осталось | {дата " + unix(now.Add(day)) + " 1 день} |"},
 		{"закончилась", core.Subscription{Status: core.SubActive, ExpiresAt: now.Add(-day)}, true,
-			"| Подписка | ⛔ закончилась |\n| Действует до | {дата " + unix(now.Add(-day)) + " 31.12.2025} |"},
+			"| Подписка | закончилась |\n| Действует до | {дата " + unix(now.Add(-day)) + " 31.12.2025} |"},
 		{"мягкий доступ", core.Subscription{Status: core.SubActive, ExpiresAt: now.Add(-day), GraceUntil: now.Add(2 * day)}, true,
-			"| Подписка | ⏳ ограниченный доступ |\n| Действует до | {дата " + unix(now.Add(2*day)) + " 03.01.2026} |\n| Осталось | {дата " + unix(now.Add(2*day)) + " 2 дня} |"},
+			"| Подписка | ограниченный доступ |\n| Действует до | {дата " + unix(now.Add(2*day)) + " 03.01.2026} |\n| Осталось | {дата " + unix(now.Add(2*day)) + " 2 дня} |"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
