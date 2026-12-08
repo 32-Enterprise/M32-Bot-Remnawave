@@ -933,6 +933,7 @@ export interface MeResponse {
   topup_presets: number[];
   addons: AddonsView;
   bot_link: string;
+  support_url?: string;
   email: string;
   has_telegram: boolean;
   email_on: boolean;

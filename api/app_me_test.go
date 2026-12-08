@@ -85,6 +85,24 @@ func TestMeNoSub(t *testing.T) {
 	}
 }
 
+// Контакт поддержки задан, группы нет: Mini App ведёт «Поддержку» прямо на контакт.
+func TestMeSupportURL(t *testing.T) {
+	e := newAppEnv(t)
+	tok := e.login(11)
+	var me MeResponse
+	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
+	if me.SupportURL != "" {
+		t.Fatalf("без контакта: %q", me.SupportURL)
+	}
+	if err := e.cfg.Set("support.contact", "@kivic_contact_bot"); err != nil {
+		t.Fatal(err)
+	}
+	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
+	if me.SupportURL != "https://t.me/kivic_contact_bot" {
+		t.Fatalf("с контактом: %q", me.SupportURL)
+	}
+}
+
 func TestMeMaintenance(t *testing.T) {
 	e := newAppEnv(t)
 	tok := e.login(11)

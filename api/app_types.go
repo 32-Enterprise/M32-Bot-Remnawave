@@ -69,6 +69,8 @@ type MeResponse struct {
 	TopupPresets   []int64       `json:"topup_presets"` // готовые суммы пополнения, копейки
 	Addons         AddonsView    `json:"addons"`
 	BotLink        string        `json:"bot_link"` // чат бота: поддержка и вход
+	// SupportURL это контакт поддержки из настроек, если вопросы не уходят в группу: «Поддержка» ведёт туда, а не в бота.
+	SupportURL string `json:"support_url,omitempty"`
 	// Email это почта аккаунта; пусто, если не привязана. HasTelegram: у аккаунта есть Telegram. EmailOn: вход по почте
 	// и привязка почты включены.
 	Email       string `json:"email"`

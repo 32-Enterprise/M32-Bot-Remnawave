@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { golden } from '../../../lib/testing/golden'
 import { fakeApp, flushSync, render } from '../../../lib/testing/mountTexts'
+import type { TgWebApp } from '../../../lib/telegram'
 import type { HistoryResponse, MeResponse, RefResponse } from '../../../lib/types.gen'
 import History from './History.svelte'
 import More from './More.svelte'
@@ -33,11 +34,11 @@ afterEach(() => {
 
 const me = (over: Partial<MeResponse> = {}): MeResponse => ({ ...golden<MeResponse>('me_with_sub'), app_name: 'Север VPN', ...over })
 
-async function more(m: MeResponse) {
+async function more(m: MeResponse, tg: TgWebApp | null = null) {
   const open = vi.fn()
   const win = { navigator: { userAgent: '' }, open } as unknown as Window
   const ref = vi.fn(async () => ({ ...golden<RefResponse>('ref'), invited: 4, earned: 60000 }))
-  const f = fakeApp(m, { ref } as never, { win })
+  const f = fakeApp(m, { ref } as never, { win, tg })
   await f.loader.reload()
   const r = render(More, {}, dict, f.extra)
   stop = r.unmount
@@ -72,6 +73,34 @@ describe('«Ещё» вида «Карта»', () => {
     expect(rows(sheet as HTMLElement)).toEqual(['Оферта'])
     press(sheet, 'Оферта')
     expect(open).toHaveBeenCalledWith('https://o.test', '_blank', 'noopener,noreferrer')
+  })
+
+  it('фото профиля из Telegram вместо буквы, не загрузилось: снова буква', async () => {
+    const photo = 'https://t.me/i/userpic/320/abc.svg'
+    const tg = { initDataUnsafe: { user: { photo_url: photo } }, openTelegramLink: vi.fn() } as unknown as TgWebApp
+    const { root } = await more(me(), tg)
+    const img = root.querySelector<HTMLImageElement>('.me img.ava')
+    expect(img?.getAttribute('src')).toBe(photo)
+    img!.dispatchEvent(new Event('error'))
+    flushSync()
+    expect(root.querySelector('.me img')).toBeNull()
+    expect(root.querySelector('.me .ava')?.textContent).toBe('I')
+  })
+
+  it('чужой адрес фото не показывается', async () => {
+    const tg = { initDataUnsafe: { user: { photo_url: 'http://evil.test/a.jpg' } } } as unknown as TgWebApp
+    const { root } = await more(me(), tg)
+    expect(root.querySelector('.me img')).toBeNull()
+  })
+
+  it('«Поддержка» ведёт на контакт поддержки, без него в чат бота', async () => {
+    const withContact = await more(me({ support_url: 'https://t.me/kivic_contact_bot' }))
+    press(withContact.root, 'Поддержка')
+    expect(withContact.open).toHaveBeenCalledWith('https://t.me/kivic_contact_bot', '_blank', 'noopener,noreferrer')
+    stop?.()
+    const plain = await more(me())
+    press(plain.root, 'Поддержка')
+    expect(plain.open).toHaveBeenCalledWith(me().bot_link, '_blank', 'noopener,noreferrer')
   })
 
   it('выключенные разделы пропадают вместе со строками и картой баланса', async () => {

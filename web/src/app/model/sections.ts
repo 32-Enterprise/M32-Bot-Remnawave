@@ -38,6 +38,11 @@ export function visibleSections(list: Section[], features: string[]): Section[] 
 }
 
 /** Строка поддержки: есть чат бота и раздел включён. */
+/** Куда ведёт «Поддержка»: на контакт поддержки, если он задан вместо группы, иначе в чат бота. */
+export function supportLink(me: MeResponse): string {
+  return me.support_url || me.bot_link
+}
+
 export function supportOn(me: MeResponse): boolean {
   return !!me.bot_link && featureOn(me.features, 'support')
 }

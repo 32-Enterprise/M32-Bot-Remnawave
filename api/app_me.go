@@ -36,6 +36,11 @@ func (a *App) me(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
 		out.UnlinkUntil = &until
 	}
 	out.Maintenance = errors.Is(a.Core.Serving(ctx, au.User.ID), core.ErrMaintenance)
+	support, err := a.Core.SupportLink(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out.SupportURL = support
 	for _, g := range a.Core.GatewaysFor(au.User) {
 		out.Gateways = append(out.Gateways, GatewayView{Name: g.Name, Title: g.Title})
 	}

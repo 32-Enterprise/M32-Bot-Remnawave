@@ -75,6 +75,17 @@ func TestAppModeSupport(t *testing.T) {
 	}
 }
 
+// Режим app: контакт поддержки задан, а группы нет: «Поддержка» на экране «Открыть» сразу ведёт на контакт.
+func TestAppModeSupportContact(t *testing.T) {
+	e := newEnv(t)
+	e.start(t)
+	e.set(t, "bot.mode", "app", "support.contact", "@kivic_contact_bot")
+	e.text(t, userTg, "/start")
+	if got := render(e.api.take()); !strings.Contains(got, "↗ https://t.me/kivic_contact_bot]") || strings.Contains(got, "→ help") {
+		t.Errorf("поддержка не ведёт на контакт:\n%s", got)
+	}
+}
+
 // Режим app: кнопка уведомления открывает свой экран Mini App сразу, без экрана бота. Действие без экрана в Mini App
 // (автоплатёж) остаётся кнопкой бота с меткой раздела. В текстовом режиме кнопки уведомлений прежние.
 func TestAppModeNoticeOpensMiniApp(t *testing.T) {
