@@ -1,0 +1,375 @@
+/* «Свет»: общие части экранов вида (классы au-*). Сетка 4/8, поля 16, зазор плиток 8, секции через 24-32.
+   Радиусы: поверхности с содержимым 20, нажимаемое целиком 14, значки 12, метки 6, круг только у круглого. */
+
+.au-press {
+  transition: transform 160ms var(--au-ease), background-color 160ms var(--au-ease), box-shadow 160ms var(--au-ease);
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.au-press:active {
+  transform: scale(0.97);
+}
+.au-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- заголовки ---------- */
+
+.au-head {
+  padding: 12px 4px 0;
+}
+.au-head h1 {
+  font-size: 30px;
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+.au-head p {
+  margin-top: 6px;
+  font-size: 15px;
+  color: var(--hint);
+}
+.au-head p b {
+  color: var(--text);
+  font-weight: 500;
+}
+.au-sec {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 32px 4px 12px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.au-sec button {
+  appearance: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -12px -8px -12px 0;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font: 500 15px/1 var(--font);
+  letter-spacing: 0;
+  cursor: pointer;
+}
+.au-sec.small {
+  margin: 24px 4px 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--hint);
+  letter-spacing: 0.01em;
+}
+.au-note {
+  margin: 12px 4px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--hint);
+  text-wrap: pretty;
+}
+
+/* ---------- строки и списки ---------- */
+
+.au-group {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--au-r-card);
+  background: var(--surface);
+  box-shadow: var(--au-raise);
+  overflow: hidden;
+}
+.au-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  transition: background-color 140ms;
+}
+button.au-row {
+  appearance: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button.au-row:active {
+  background: var(--au-veil-1);
+}
+/* Разделитель начинается от текста, не от края. */
+.au-row + .au-row::before,
+li + li > .au-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 68px;
+  right: 0;
+  height: 1px;
+  background: var(--au-hair);
+}
+.au-group.compact .au-row {
+  min-height: 52px;
+}
+.au-group.compact .au-row + .au-row::before,
+.au-group.compact li + li > .au-row::before {
+  left: 60px;
+}
+.au-row .txt {
+  flex: 1;
+  min-width: 0;
+}
+.au-row .t,
+.au-row .s {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.au-row .t {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.au-row .s {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--hint);
+}
+.au-row .end {
+  flex: none;
+  text-align: right;
+}
+.au-row .end .t {
+  font-variant-numeric: tabular-nums;
+}
+.au-row .end .plus {
+  color: var(--ok);
+}
+.au-row .val {
+  flex: none;
+  font-size: 15px;
+  color: var(--hint);
+}
+.au-row .val.link,
+.au-row.link .t {
+  color: var(--link);
+  font-weight: 500;
+}
+.au-row.danger .t {
+  color: var(--danger);
+}
+.au-chev {
+  color: color-mix(in srgb, var(--hint) 70%, transparent);
+}
+
+/* ---------- значки в круге ---------- */
+
+.au-ico {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+}
+.au-ico.sq {
+  border-radius: 12px;
+}
+.au-ico.sm {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+.au-ico.acc {
+  background: var(--au-tint);
+  color: var(--link);
+}
+.au-ico.ok {
+  background: var(--au-ok-tint);
+  color: var(--ok);
+}
+.au-ico.n {
+  background: var(--au-tint);
+  color: var(--link);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- плитки ---------- */
+
+.au-tile {
+  position: relative;
+  display: block;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--au-r-card);
+  background: var(--surface);
+  box-shadow: var(--au-raise);
+  overflow: hidden;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+button.au-tile:active {
+  background: color-mix(in oklab, var(--surface), var(--surface-2) 60%);
+}
+.au-tile .lbl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--hint);
+}
+.au-tile .val,
+.au-tile .mini {
+  display: block;
+}
+.au-tile .val {
+  margin-top: 4px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.au-tile .val::first-letter {
+  text-transform: uppercase;
+}
+.au-tile .mini {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--hint);
+}
+
+/* ---------- кнопки ---------- */
+
+:root[data-style='aura'] .btn.au-sm {
+  display: inline-flex;
+  width: auto;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 20px;
+  font-size: 15px;
+}
+.au-icon-btn {
+  position: relative;
+  appearance: none;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--au-veil-1);
+  box-shadow: inset 0 0 0 1px var(--au-hair);
+  color: var(--text);
+}
+/* Зона касания не меньше 44 px, даже если кнопка на вид меньше. */
+.au-icon-btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+/* ---------- нижняя панель действия вложенного экрана ---------- */
+
+.au-dock {
+  position: fixed;
+  z-index: 11;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 12px 16px calc(var(--safe-bottom) + 12px);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  backdrop-filter: blur(24px) saturate(1.5);
+  border-top: 1px solid var(--au-hair);
+}
+.au-dock > * {
+  max-width: 448px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* ---------- скелет ---------- */
+
+.au-sk {
+  position: relative;
+  display: block;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  overflow: hidden;
+}
+.au-sk::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 7%, transparent), transparent);
+  animation: au-shimmer 1.4s var(--au-ease) infinite;
+}
+@keyframes au-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* ---------- появление ---------- */
+
+.au-rise {
+  animation: au-rise 440ms var(--au-ease) backwards;
+  animation-delay: calc(var(--d, 0) * 50ms);
+}
+.au-d1 {
+  --d: 1;
+}
+.au-d2 {
+  --d: 2;
+}
+.au-d3 {
+  --d: 3;
+}
+.au-d4 {
+  --d: 4;
+}
+.au-d5 {
+  --d: 5;
+}
+.au-d6 {
+  --d: 6;
+}
+.au-d7 {
+  --d: 7;
+}
+@keyframes au-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-style='aura'] *,
+  [data-style='aura'] *::before,
+  [data-style='aura'] *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

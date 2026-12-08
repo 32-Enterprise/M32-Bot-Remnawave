@@ -1,0 +1,161 @@
+/* «Свет»: скелет запуска (общий, пока кабинет узнаёт абонента) в форме главной вида: строка бренда, циферблат
+   с бегущим по дорожке светом, пилюля, четыре круга действий, плитки и строка. Только CSS поверх общей разметки. */
+
+:root[data-style='aura'] .skeleton.home {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: var(--au-top) 16px 0;
+}
+:root[data-style='aura'] .skeleton.home .bar {
+  background: var(--au-veil-1);
+  opacity: 1;
+  animation: au-breath 1.2s ease-in-out infinite alternate;
+}
+@keyframes au-breath {
+  to {
+    opacity: 0.55;
+  }
+}
+:root[data-style='aura'] .skeleton.home .hero {
+  position: relative;
+  align-items: center;
+  gap: 0;
+  padding: 0 0 48px;
+  background: transparent;
+}
+/* Пилюля состояния под циферблатом. */
+:root[data-style='aura'] .skeleton.home .hero::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 84px);
+  width: 168px;
+  height: 32px;
+  border-radius: 16px;
+  background: var(--au-veil-1);
+}
+/* Строка бренда: знак с названием слева, баланс справа. */
+:root[data-style='aura'] .skeleton.home .mark {
+  position: relative;
+  align-self: stretch;
+  width: auto;
+  height: 52px;
+  background: transparent;
+}
+:root[data-style='aura'] .skeleton.home .mark::before,
+:root[data-style='aura'] .skeleton.home .mark::after {
+  content: '';
+  position: absolute;
+  top: 11px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--au-veil-2);
+}
+:root[data-style='aura'] .skeleton.home .mark::before {
+  left: 0;
+  width: 128px;
+}
+:root[data-style='aura'] .skeleton.home .mark::after {
+  right: 0;
+  top: 8px;
+  width: 96px;
+  height: 36px;
+  border-radius: 18px;
+  background: var(--au-veil-1);
+}
+/* Циферблат: диск, безель делениями и свет, бегущий по дорожке. */
+:root[data-style='aura'] .skeleton.home .big {
+  position: relative;
+  width: 248px;
+  height: 248px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 20%, white, transparent 60%),
+    linear-gradient(160deg, var(--surface) 30%, var(--surface-2));
+  box-shadow:
+    inset 0 2px 1px color-mix(in srgb, white 90%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--line) 60%, transparent),
+    0 8px 16px -8px color-mix(in srgb, var(--text) 18%, transparent);
+  animation: none;
+}
+:root[data-theme='dark'][data-style='aura'] .skeleton.home .big {
+  background: radial-gradient(circle at 50% 50%, var(--bg) 40%, color-mix(in oklab, var(--text) 5%, var(--bg)) 100%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 12%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--text) 7%, transparent);
+}
+:root[data-style='aura'] .skeleton.home .big::before,
+:root[data-style='aura'] .skeleton.home .big::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+:root[data-style='aura'] .skeleton.home .big::before {
+  inset: 6px;
+  background: repeating-conic-gradient(from -0.5deg, color-mix(in srgb, var(--text) 22%, transparent) 0 1deg, transparent 1deg 6deg);
+  mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 4px));
+}
+:root[data-style='aura'] .skeleton.home .big::after {
+  inset: 15px;
+  background:
+    conic-gradient(transparent 0 62%, color-mix(in srgb, var(--accent) 70%, transparent) 100%),
+    color-mix(in srgb, var(--text) 7%, transparent);
+  mask: radial-gradient(closest-side, transparent calc(100% - 10.5px), #000 calc(100% - 9.5px), #000 calc(100% - 0.5px), transparent 100%);
+  animation: au-turn 1.6s linear infinite;
+}
+@keyframes au-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+/* Крупная цифра срока в середине циферблата. */
+:root[data-style='aura'] .skeleton.home .strip {
+  position: absolute;
+  top: 158px;
+  left: calc(50% - 52px);
+  width: 104px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--au-veil-2);
+}
+/* Круги действий и плитки разного веса. */
+:root[data-style='aura'] .skeleton.home .sheet {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  gap: 8px;
+  margin-top: 22px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+:root[data-style='aura'] .skeleton.home .button {
+  grid-column: 1 / -1;
+  height: 80px;
+  margin-bottom: 16px;
+  border-radius: 0;
+  background:
+    radial-gradient(circle at 12.5% 27px, var(--au-veil-2) 26.5px, transparent 27px),
+    radial-gradient(circle at 37.5% 27px, var(--au-veil-2) 26.5px, transparent 27px),
+    radial-gradient(circle at 62.5% 27px, var(--au-veil-2) 26.5px, transparent 27px),
+    radial-gradient(circle at 87.5% 27px, var(--au-veil-2) 26.5px, transparent 27px);
+}
+:root[data-style='aura'] .skeleton.home .pair {
+  display: contents;
+}
+:root[data-style='aura'] .skeleton.home .pair .bar,
+:root[data-style='aura'] .skeleton.home .line {
+  width: auto;
+  height: 112px;
+  border-radius: var(--au-r-card);
+  background: var(--surface);
+  box-shadow: var(--au-raise);
+}
+:root[data-style='aura'] .skeleton.home .pair .bar:first-child {
+  grid-row: span 2;
+  height: auto;
+}
+:root[data-style='aura'] .skeleton.home .line.short {
+  grid-column: 1 / -1;
+  height: 64px;
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyStyle, pageStyle, STYLE_NAMES, styleName, styleOf } from '.'
+import { HOME as auraHome, SCREEN as auraScreen } from './aura'
 
 const main = import.meta.glob<string>('../main.ts', { query: '?raw', import: 'default', eager: true })['../main.ts'] ?? ''
 const readme = import.meta.glob<string>('./*/README.md', { query: '?raw', import: 'default', eager: true })
@@ -42,6 +43,8 @@ describe('виды кабинета', () => {
       expect(s.home).toBeTypeOf('function')
       expect(s.buy).toBeTypeOf('function')
     }
+    expect(styleOf('aura').home).toBe(auraHome)
+    expect(styleOf('aura').buy).toBe(auraScreen)
     expect(styleOf('neon').name).toBe('card')
   })
 
