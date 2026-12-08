@@ -1461,23 +1461,30 @@ main() {
   verify_release "$tmp" "$arch" "$version"
 
   if [ "$update_only" -eq 1 ]; then
-    step "Замена бинарника"
-    [ -x "$BIN" ] || die "M32 не установлен: $BIN не найден" "Для новой установки запустите установщик без --update-binary"
-    check_not_downgrade "$version" "$allow_downgrade"
-    STAGE=update
-    install_binary "$tmp/worker-linux-$arch"
-    systemctl restart worker
-    ok "бинарник $version на месте, служба перезапущена"
-    banner "✓  БИНАРНИК ЗАМЕНЁН   ·   $version"
-    card "Дальше"
-    crow "ссылка админки" "$(run_as worker)worker admin link" 15
-    crow "журнал" "journalctl -u worker -f" 15
-    cend
-    printf '\n'
+    replace_binary "$version" "$tmp/worker-linux-$arch" "$allow_downgrade"
     return 0
   fi
 
   run_install "$resume" "$tmp/worker-linux-$arch"
+}
+
+# replace_binary ВЕРСИЯ БИНАРНИК РАЗРЕШЁН_ОТКАТ: --update-binary. Итог только после ответа службы: при Restart=on-failure
+# systemctl restart успешен, даже если новый бинарник сразу падает.
+replace_binary() {
+  step "Замена бинарника"
+  [ -x "$BIN" ] || die "M32 не установлен: $BIN не найден" "Для новой установки запустите установщик без --update-binary"
+  check_not_downgrade "$1" "$3"
+  STAGE=update
+  install_binary "$2"
+  systemctl restart worker || die "служба не перезапустилась" "Причина в journalctl -u worker -n 50" "$(service_tail)"
+  task "жду ответа службы|бинарник $1 на месте, служба отвечает" wait_health ||
+    die "служба не ответила за 60 секунд после замены бинарника" "Причина в journalctl -u worker -n 50" "$(service_tail)"
+  banner "✓  БИНАРНИК ЗАМЕНЁН   ·   $1"
+  card "Дальше"
+  crow "ссылка админки" "$(run_as worker)worker admin link" 15
+  crow "журнал" "journalctl -u worker -f" 15
+  cend
+  printf '\n'
 }
 
 # env_value КЛЮЧ: значение из /etc/worker/env (файл не подключается как скрипт).

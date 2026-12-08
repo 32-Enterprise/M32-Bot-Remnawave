@@ -223,12 +223,15 @@ func TestScriptVerifyStubKeyRefuses(t *testing.T) {
 	}
 }
 
-// Установка до проверки ничего не ставит: проверка стоит в main раньше install_binary.
+// Установка до проверки ничего не ставит: проверка стоит в main раньше замены бинарника и установки.
 func TestScriptVerifyBeforeInstall(t *testing.T) {
 	s := scriptText(t)
 	main := s[strings.Index(s, "main() {"):]
-	if strings.Index(main, "verify_release \"$tmp\"") > strings.Index(main, "install_binary \"$tmp") {
-		t.Fatal("бинарник ставится раньше проверки подписи")
+	verify := strings.Index(main, "verify_release \"$tmp\"")
+	for _, use := range []string{"replace_binary \"$version\" \"$tmp", "run_install \"$resume\" \"$tmp"} {
+		if i := strings.Index(main, use); i < 0 || verify < 0 || verify > i {
+			t.Fatalf("бинарник ставится раньше проверки подписи (%s)", use)
+		}
 	}
 	if strings.Index(main, "download_release") > strings.Index(main, "verify_release") {
 		t.Fatal("проверка раньше скачивания")

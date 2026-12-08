@@ -123,3 +123,19 @@ func TestRunInstallAdminLinkFails(t *testing.T) {
 		t.Error("метка завершения не создана")
 	}
 }
+
+// --update-binary: служба после замены не отвечает. Установщик не пишет «заменён», а останавливается с хвостом
+// журнала службы. Отвечает: итог как раньше.
+func TestUpdateBinaryWaitsForService(t *testing.T) {
+	stubs := `install_binary() { :; }; systemctl() { echo "systemctl $*"; }; service_tail() { echo "OWNER_TG_ID: нужен числовой"; }
+check_not_downgrade() { :; }; BIN=$(type -P true); steps 3; `
+	out, err := bash(t, nil, stubs+`wait_health() { return 1; }; replace_binary v1.2.3 /новый 0`)
+	if err == nil || strings.Contains(out, "БИНАРНИК ЗАМЕНЁН") || !strings.Contains(out, "служба не ответила") ||
+		!strings.Contains(out, "OWNER_TG_ID: нужен числовой") {
+		t.Fatalf("служба не поднялась, а установщик не остановился: %v\n%s", err, out)
+	}
+	out, err = bash(t, nil, stubs+`wait_health() { return 0; }; replace_binary v1.2.3 /новый 0`)
+	if err != nil || !strings.Contains(out, "БИНАРНИК ЗАМЕНЁН") || !strings.Contains(out, "systemctl restart worker") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
