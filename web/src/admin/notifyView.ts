@@ -62,9 +62,9 @@ export function bindHint(code: string): string {
   return `Добавьте бота в группу с темами и отправьте там: /bind ${code}`
 }
 
-/** Настройки сводки и напоминаний для экрана: экран notify, кроме выключателей тем notify.*. */
+/** Настройки сводки и напоминаний для экрана: экран notify, кроме выключателей тем (bool notify.*), они в списке тем. */
 export function extraSettings(items: AdminSetting[]): AdminSetting[] {
-  return items.filter((s) => s.screen === 'notify' && !s.key.startsWith('notify.'))
+  return items.filter((s) => s.screen === 'notify' && !(s.key.startsWith('notify.') && s.kind === 'bool'))
 }
 
 /** Сколько раз опрашивать сервер, пока ждём группу: раз в 3 секунды, 10 минут. */

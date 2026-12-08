@@ -16,7 +16,9 @@ import (
 func statsEnv(t *testing.T) (*cfgEnv, *core.Core, *stars.Gateway) {
 	t.Helper()
 	e := newCfgEnv(t)
-	for k, v := range map[string]string{"manual.enabled": "true", "manual.details": "Карта 0000", "stars.enabled": "true"} {
+	// Проверка подключения ждала бы в очереди и считалась зависшей задачей: сводка тут о другом.
+	for k, v := range map[string]string{"manual.enabled": "true", "manual.details": "Карта 0000", "stars.enabled": "true",
+		"notify.connect_minutes": "0"} {
 		if err := e.cfg.Set(k, v); err != nil {
 			t.Fatal(err)
 		}

@@ -192,6 +192,8 @@ var base = []Def{
 		Desc: "Часовой пояс дней в сводке и итоге дня, например Europe/Moscow или UTC"},
 	{Key: "remind.days", Kind: KindString, Default: "3,1", Group: "notify", Screen: ScreenNotify,
 		Desc: "За сколько дней до окончания напоминать, через запятую"},
+	{Key: "notify.connect_minutes", Kind: KindInt, Default: "15", Group: "notify", Screen: ScreenNotify,
+		Desc: "Через сколько минут после выдачи подписки напомнить абоненту, если он ни разу не подключился, от 0 до 1440. 0 выключает напоминание"},
 	{Key: "addons.traffic", Kind: KindString, Default: "", Group: "pay", Money: true,
 		Desc: "Пакеты докупки трафика: гигабайты и цена в копейках через двоеточие, пакеты через запятую, например 10:15000,50:50000. Пусто: докупки нет"},
 	{Key: "addons.device_month", Kind: KindMoney, Default: "0", Group: "pay", Money: true,
