@@ -6,8 +6,10 @@
   import { can } from './menu'
   import { session } from './session.svelte'
   import Field from './ui/Field.svelte'
+  import Icon from './ui/Icon.svelte'
   import Note from './ui/Note.svelte'
   import ScreenHead from './ui/ScreenHead.svelte'
+  import Sheet from './ui/Sheet.svelte'
   import Stats from './ui/Stats.svelte'
   import Table from './ui/Table.svelte'
 
@@ -77,6 +79,11 @@
     }
   }
 
+  function closeReport() {
+    openId = 0
+    report = null
+  }
+
   async function copy(link: string) {
     try {
       await navigator.clipboard.writeText(link)
@@ -117,11 +124,21 @@
 
 {#snippet code(r: Row)}<span>{r.code}</span>{#if !r.active}<Pill>выключена</Pill>{/if}{/snippet}
 {#snippet link(r: Row)}
-  {#if r.link}<button class="quiet" onclick={() => copy(r.link)}>Скопировать</button>{:else}<span class="muted">нет имени бота</span>{/if}
+  {#if r.link}
+    <span class="lnk"
+      ><code>{r.link.replace(/^https:\/\//, '')}</code><button
+        type="button"
+        class="btn quiet icon sm"
+        title="Скопировать ссылку"
+        aria-label="Скопировать ссылку {r.code}"
+        onclick={() => copy(r.link)}><Icon name="copy" size={14} /></button
+      ></span
+    >
+  {:else}<span class="muted">нет имени бота</span>{/if}
 {/snippet}
 {#snippet acts(r: Row)}
   <div class="row">
-    <button onclick={() => show(r.id)}>Отчёт</button>
+    <button class="btn sm" onclick={() => show(r.id)}>Отчёт</button>
     {#if edit}<button class="quiet" onclick={() => toggle(r)}>{r.active ? 'Выключить' : 'Включить'}</button>{/if}
   </div>
 {/snippet}
@@ -138,31 +155,77 @@
     { label: 'Доля', num: true, text: (r) => r.percent },
     { label: 'Создана', text: (r) => r.created },
     { label: 'Ссылка', cell: link },
-    { label: 'Действия', cell: acts },
+    { label: 'Действия', act: true, cell: acts },
   ]}
 />
 
 {#if openId}
-  <section class="report">
-    <h2>{report?.title ?? 'Отчёт'}</h2>
-    <form
-      class="row"
-      onsubmit={(e) => {
-        e.preventDefault()
-        void show(openId)
-      }}
-    >
-      <label for="cf">с</label><input id="cf" type="date" bind:value={from} />
-      <label for="ct">по</label><input id="ct" type="date" bind:value={to} />
-      <button class="quiet">Показать</button>
-    </form>
-    {#if report}<Stats items={report.stats} />{/if}
-    <Note>Доля партнёра расчётная: выручка за вычетом возвратов на процент кампании. Выплаты делаются вручную.</Note>
-  </section>
+  <!-- Отчёт кампании панелью справа, без затемнения: список слева живой, «Отчёт» другой строки меняет панель. -->
+  <Sheet label="Отчёт кампании" modal={false} onclose={closeReport}>
+    <div class="bar">
+      <h2>{report?.title ?? 'Отчёт'}</h2>
+      <button type="button" class="btn quiet icon" title="Закрыть" aria-label="Закрыть" onclick={closeReport}><Icon name="x" /></button>
+    </div>
+    <div class="rep">
+      <form
+        class="per"
+        onsubmit={(e) => {
+          e.preventDefault()
+          void show(openId)
+        }}
+      >
+        <label for="cf">с</label><input id="cf" type="date" bind:value={from} />
+        <label for="ct">по</label><input id="ct" type="date" bind:value={to} />
+        <button class="btn sm">Показать</button>
+      </form>
+      {#if report}<Stats items={report.stats} />{/if}
+      <p class="muted">Доля партнёра расчётная: выручка за вычетом возвратов на процент кампании. Выплаты делаются вручную.</p>
+    </div>
+  </Sheet>
 {/if}
 
 <style>
-  .report {
-    margin-top: 24px;
+  .lnk {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .lnk code {
+    overflow: hidden;
+    color: var(--ink-2);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 0 16px 0 24px;
+    border-bottom: 1px solid var(--rule-2);
+  }
+  .bar h2 {
+    flex: 1;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .rep {
+    padding: 20px 24px;
+  }
+  .per {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+  .rep p {
+    margin: 0;
+    font-size: 13px;
   }
 </style>
