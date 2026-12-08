@@ -173,6 +173,11 @@ describe('таблицы', () => {
     expect(css).toMatch(/table\.tbl td\.wrap\s*{[^}]*overflow-wrap:\s*anywhere/)
   })
 
+  // Справа от таблицы превью Telegram: таблица с полем файла по содержимому шла под него и прятала «Убрать».
+  it('таблица фото экранов не шире своей колонки: раскладка fixed, ширины по шапке', () => {
+    expect(styleOf(files['./DesignScreens.svelte'] ?? '')).toMatch(/\.tbl\s*{\s*table-layout:\s*fixed/)
+  })
+
   it('метка состояния: у нормы цветная только точка, у проблемы и текст', () => {
     expect(css).toMatch(/\.pill\s*{[^}]*color:\s*var\(--ink-2\)/)
     expect(css).toMatch(/\.pill\.ok::before\s*{[^}]*var\(--ok\)/)
