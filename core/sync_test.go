@@ -16,6 +16,10 @@ func TestSyncRightAfterBuy(t *testing.T) {
 	if !ok || !pu.Enabled || !pu.ExpireAt.Equal(sub.ExpiresAt) || len(pu.Squads) != 2 {
 		t.Fatalf("в панели не то: %+v (есть: %v)", pu, ok)
 	}
+	// Описание абонента панель может показать в приложении строкой объявления: служебной подписи там не место.
+	if pu.Description != "" {
+		t.Fatalf("описание в панели %q, ждали пустое", pu.Description)
+	}
 	if sub.PanelUUID == "" || sub.SubURL == "" {
 		t.Fatalf("ссылка и идентификатор панели не сохранены: %+v", sub)
 	}
