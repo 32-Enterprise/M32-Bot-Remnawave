@@ -95,7 +95,8 @@ export function connect(opts: ConnectOptions = {}): Promise<Design> {
   return handshake(win, opts.timeoutMs ?? 10_000).then(({ port, init }) => design(port, init, win, opts))
 }
 
-/** hello кабинету, welcome с портом от него же и первое событие init по порту. */
+/** hello кабинету, welcome с портом от него же и первое событие init по порту. Кабинет не знает версию: отказ
+ * E7006 приходит сразу сообщением refuse. */
 function handshake(win: Window, timeoutMs: number): Promise<{ port: MessagePort; init: Init }> {
   return new Promise((resolve, reject) => {
     let port: MessagePort | null = null
@@ -105,8 +106,15 @@ function handshake(win: Window, timeoutMs: number): Promise<{ port: MessagePort;
       reject(new DesignError({ code: 'no_host', text: 'Worker did not answer' }))
     }, timeoutMs)
     function onWelcome(e: MessageEvent) {
-      const d = e.data as { wd?: unknown; v?: unknown } | null
-      if (e.source !== win.parent || !d || d.wd !== 'welcome' || d.v !== PROTOCOL || !e.ports[0]) return
+      const d = e.data as { wd?: unknown; v?: unknown; e?: Partial<BridgeError> } | null
+      if (e.source !== win.parent || !d) return
+      if (d.wd === 'refuse' && typeof d.e?.code === 'string' && typeof d.e.text === 'string') {
+        clearTimeout(timer)
+        win.removeEventListener('message', onWelcome)
+        reject(new DesignError({ code: d.e.code, text: d.e.text }))
+        return
+      }
+      if (d.wd !== 'welcome' || d.v !== PROTOCOL || !e.ports[0]) return
       win.removeEventListener('message', onWelcome)
       const p = (port = e.ports[0])
       p.onmessage = (m: MessageEvent) => {

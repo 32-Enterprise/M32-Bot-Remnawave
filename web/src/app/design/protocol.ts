@@ -5,7 +5,7 @@
 import { isPlain, isRecord, onlyKeys } from './plain'
 import type { Hello, MethodName, Request } from './wire'
 
-export type { HapticKind, MethodParams, MethodName, PayResult, MethodResults, Insets, Viewport, Scheme, Init, EventData, EventName, BridgeError, Hello, Welcome, Request, Response, Event } from './wire'
+export type { HapticKind, MethodParams, MethodName, PayResult, MethodResults, Insets, Viewport, Scheme, Init, EventData, EventName, BridgeError, Hello, Welcome, Refuse, Request, Response, Event } from './wire'
 
 export const VERSION = 1
 

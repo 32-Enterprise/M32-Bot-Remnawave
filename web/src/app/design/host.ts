@@ -3,7 +3,7 @@
 // метод зовёт модель кабинета через methods. Нет hello за 15 секунд, нет ready за 15 секунд после init
 // или фрейм не загрузился: откат на «Карту».
 import { bucket, HANDSHAKES, MAX_PENDING, RATE, windowed } from './limits'
-import { MONEY, parseHello, parseMessage, VERSION, type BridgeError, type EventData, type EventName, type Init, type MethodName } from './protocol'
+import { MONEY, parseHello, parseMessage, VERSION, type BridgeError, type EventData, type EventName, type Init, type MethodName, type Refuse } from './protocol'
 
 /** Метод моста: параметры уже проверены по схеме. */
 export type Method = (p: never) => Promise<unknown>
@@ -90,9 +90,20 @@ export function createHost(o: HostOptions): Host {
     if (done || e.source !== o.frame.contentWindow || e.source === null || e.origin !== o.origin) return
     const hello = parseHello(e.data)
     if (!hello) return
-    if (!hello.v.includes(VERSION)) return log('error', 'E7006')
     if (!shakes.take()) return log('error', 'E7008')
-    accept(e.source as unknown as FrameWindow, hello.sdk ?? '')
+    const frame = e.source as unknown as FrameWindow
+    if (!hello.v.includes(VERSION)) {
+      // Чужая версия: понятный отказ, SDK отдаёт его дизайну сразу, а не по таймауту.
+      log('error', 'E7006')
+      const refuse: Refuse = { wd: 'refuse', v: VERSION, e: o.fail('E7006') }
+      return frame.postMessage(refuse, target(), [])
+    }
+    accept(frame, hello.sdk ?? '')
+  }
+
+  /** Куда писать фрейму: архиву в песочнице с непрозрачным источником только '*', своему хостингу ровно его источник. */
+  function target() {
+    return o.origin === 'null' ? '*' : o.origin
   }
 
   function accept(frame: FrameWindow, sdk: string) {
@@ -107,7 +118,7 @@ export function createHost(o: HostOptions): Host {
     pending = new Set()
     money = false
     mine.onmessage = (ev) => onPort(mine, ev.data)
-    frame.postMessage({ wd: 'welcome', v: VERSION }, o.origin === 'null' ? '*' : o.origin, [ch.port2])
+    frame.postMessage({ wd: 'welcome', v: VERSION }, target(), [ch.port2])
     log('hello', sdk)
     void o.init().then((d) => {
       if (port !== mine) return

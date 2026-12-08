@@ -440,6 +440,13 @@ export interface Welcome {
     wd: 'welcome';
     v: number;
 }
+/** Отказ на hello: кабинет не знает ни одной версии из hello, ошибка E7006. Порта нет. */
+export interface Refuse {
+    wd: 'refuse';
+    /** Версия протокола, которую знает кабинет. */
+    v: number;
+    e: BridgeError;
+}
 export interface Request<M extends MethodName = MethodName> {
     id: number;
     m: M;

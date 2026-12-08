@@ -110,14 +110,22 @@ describe('хост моста: рукопожатие', () => {
     expect(s.log).toHaveBeenCalledWith('hello', '1.0.0')
   })
 
-  it('чужое окно, чужой источник, чужая форма и чужая версия: порт не выдан', () => {
+  it('чужое окно, чужой источник и чужая форма: ничего не отправлено', () => {
     const s = setup()
     s.win.deliver({ wd: 'hello', v: [1] }, {}, 'null')
     s.win.deliver({ wd: 'hello', v: [1] }, s.frameWin, 'https://evil.example')
     s.win.deliver({ wd: 'hello', v: [1], x: 1 }, s.frameWin, 'null')
-    s.win.deliver({ wd: 'hello', v: [2] }, s.frameWin, 'null')
     expect(s.frameWin.sent).toEqual([])
+  })
+
+  it('чужая версия: отказ E7006 сообщением без порта, отказы считаются рукопожатиями', () => {
+    const s = setup()
+    s.win.deliver({ wd: 'hello', v: [2] }, s.frameWin, 'null')
+    expect(s.frameWin.sent).toEqual([{ msg: { wd: 'refuse', v: 1, e: { code: 'E7006', text: 'текст E7006' } }, target: '*', ports: [] }])
     expect(s.log).toHaveBeenCalledWith('error', 'E7006')
+    for (let i = 1; i < HANDSHAKES.max + 3; i++) s.win.deliver({ wd: 'hello', v: [2] }, s.frameWin, 'null')
+    expect(s.frameWin.sent).toHaveLength(HANDSHAKES.max)
+    expect(s.log).toHaveBeenCalledWith('error', 'E7008')
   })
 
   it('свой хостинг: hello только с его источника, welcome ровно на него', async () => {

@@ -106,6 +106,20 @@ describe('SDK против хоста кабинета', () => {
     expect(wd.state.visible).toBe(true)
   })
 
+  it('кабинет не знает версию протокола: отказ E7006 сразу, без ожидания', async () => {
+    const page = fakeWindow('null')
+    const frame = fakeWindow('https://bot.example.org')
+    frame.parent = page
+    frame.from = page
+    // Кабинет понимает только версию 2: на hello версии 1 отвечает отказом.
+    page.postMessage = () => frame.postMessage({ wd: 'refuse', v: 2, e: { code: 'E7006', text: 'мост E7006' } }, '*')
+    const started = Date.now()
+    const err = await connect({ window: frame as unknown as Window, timeoutMs: 3_000 }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(DesignError)
+    expect(err).toMatchObject({ code: 'E7006', text: 'мост E7006' })
+    expect(Date.now() - started).toBeLessThan(1_000)
+  })
+
   it('во фрейме без кабинета: отказ no_host, пример не включается', async () => {
     const page = fakeWindow('null')
     const frame = fakeWindow('https://other.example.org')
