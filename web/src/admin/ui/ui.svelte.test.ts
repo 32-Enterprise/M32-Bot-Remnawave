@@ -56,6 +56,8 @@ describe('плашка «Да»', () => {
     state.note = ''
     flushSync()
     expect(root.textContent?.trim()).toBe('')
+    // Пустая плашка остаётся для чтения с экрана, но места в шапке не занимает.
+    expect(root.querySelector('[role=status]')?.classList.contains('idle')).toBe(true)
   })
 })
 
