@@ -1312,12 +1312,26 @@ m32_state() {
   fi
 }
 
+# own_caddy: Caddy на этом сервере настроил прошлый запуск установщика, в Caddyfile прокси на службу.
+own_caddy() { [ -r "$CADDYFILE" ] && grep -Fq "reverse_proxy $HTTP_ADDR" "$CADDYFILE"; }
+
+# port_label ВЛАДЕЛЕЦ: кто слушает порт, с цветом. Свободный порт и свой Caddy спокойным цветом, чужое предупреждением.
+port_label() {
+  case "$1" in
+    "") printf '%sсвободен%s' "$A2" "$Z" ;;
+    caddy) if own_caddy; then printf '%scaddy (наш)%s' "$A2" "$Z"; else printf '%scaddy%s' "$W" "$Z"; fi ;;
+    *) printf '%s%s%s' "$W" "$1" "$Z" ;;
+  esac
+}
+
 passport() {
   local ports
   if [ -z "$SRV_P80$SRV_P443" ]; then
     ports="80 и 443 ${A2}свободны$Z"
+  elif [ "$SRV_P80" = "$SRV_P443" ]; then
+    ports="80 и 443: $(port_label "$SRV_P80")"
   else
-    ports="${W}80: ${SRV_P80:-свободен}, 443: ${SRV_P443:-свободен}$Z"
+    ports="80: $(port_label "$SRV_P80"), 443: $(port_label "$SRV_P443")"
   fi
   card "Сервер"
   crow "имя" "$SRV_HOST ${M}·$Z ${SRV_OS:-Linux}"

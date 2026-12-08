@@ -372,3 +372,46 @@ func TestServerCheckLineFits(t *testing.T) {
 	}
 	t.Fatalf("нет строки проверки сервера:\n%s", out)
 }
+
+// Повторный запуск: 80 и 443 слушает Caddy, которого поставил прошлый запуск (в Caddyfile прокси на службу).
+// Паспорт называет его нашим и не красит предупреждением. Чужой Caddy и nginx по-прежнему предупреждение.
+func TestPassportOwnCaddy(t *testing.T) {
+	dir := t.TempDir()
+	own := filepath.Join(dir, "own")
+	foreign := filepath.Join(dir, "foreign")
+	_ = os.WriteFile(own, []byte("bot.example.com {\n\treverse_proxy 127.0.0.1:8080 {\n\t}\n}\n"), 0o600)
+	_ = os.WriteFile(foreign, []byte("site.example.com {\n\tfile_server\n}\n"), 0o600)
+	warnColor := esc + "38;2;230;162;51m"
+	portsLine := func(caddyfile, p80, p443 string) string {
+		t.Helper()
+		out, err := bash(t, nil, inTerminal+`COLORTERM=truecolor; ui_init; SRV_HOST=m32; SRV_CPU=2; SRV_IP=203.0.113.5; DONE_FILE=/нет; ENV_FILE=/нет; CADDYFILE=`+caddyfile+`
+SRV_P80=`+p80+`; SRV_P443=`+p443+`; passport`)
+		if err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		for _, l := range strings.Split(out, "\n") {
+			if strings.Contains(l, "порты") {
+				return l
+			}
+		}
+		t.Fatalf("в паспорте нет строки портов:\n%s", out)
+		return ""
+	}
+	l := portsLine(own, "caddy", "caddy")
+	if !strings.Contains(stripANSI(l), "80 и 443  caddy (наш)") && !strings.Contains(stripANSI(l), "80 и 443: caddy (наш)") {
+		t.Errorf("свой Caddy не назван нашим: %q", stripANSI(l))
+	}
+	if strings.Contains(l, warnColor) {
+		t.Errorf("свой Caddy покрашен предупреждением: %q", l)
+	}
+	for name, c := range map[string][3]string{
+		"чужой Caddy": {foreign, "caddy", "caddy"},
+		"nginx":       {own, "nginx", "nginx"},
+		"только 443":  {own, "", "nginx"},
+	} {
+		l := portsLine(c[0], c[1], c[2])
+		if !strings.Contains(l, warnColor) || strings.Contains(l, "наш") {
+			t.Errorf("%s: нет предупреждения: %q", name, stripANSI(l))
+		}
+	}
+}
