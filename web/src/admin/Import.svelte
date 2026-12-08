@@ -35,7 +35,7 @@
 
 <section class="box">
   <h2 class="first">Импорт из панели</h2>
-  <p class="muted">Сначала пробный прогон с отчётом, запись после «Да» в Telegram. Панель только читается.</p>
+  <p class="muted">Подписки из панели заводятся в боте вместе с абонентами.</p>
   <div class="row"><button disabled={busy} onclick={preview}>Пробный прогон</button></div>
   {#if error}<p class="err">{error}</p>{/if}
   {#if view}

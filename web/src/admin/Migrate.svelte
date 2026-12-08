@@ -59,17 +59,18 @@
 <section class="box">
   <h2 class="first">Переезд из другого бота</h2>
   <p class="muted">
-    Абоненты, балансы, подписки, рефералы, промокоды и баны из бэкапа бота. Сначала пробный прогон с отчётом,
-    перенос после «Да» в Telegram. Ссылки подписок остаются прежними.
+    Абоненты, балансы, подписки, рефералы, промокоды и баны из бэкапа бота. Ссылки подписок остаются прежними.
   </p>
   <div class="row">
     <select aria-label="Бот" bind:value={bot} onchange={reset} disabled={busy}>
       {#each bots as b (b.id)}<option value={b.id}>{b.title}</option>{/each}
     </select>
-    <input type="file" aria-label="Файл бэкапа" disabled={busy} onchange={pick} />
+    <label class="btn file" class:off={busy}
+      ><input type="file" aria-label="Файл бэкапа" disabled={busy} onchange={pick} />{file ? 'Другой файл' : 'Выбрать файл'}</label
+    >
     <button disabled={busy || !file} onclick={preview}>Пробный прогон</button>
   </div>
-  <p class="muted">Файл: {hint}, до 512 МБ.</p>
+  <p class="muted">{#if file}<span class="fn">{file.name}</span>{:else}Файл: {hint}, до 512 МБ.{/if}</p>
   {#if busy}<p class="muted">Файл загружается и читается, это может занять несколько минут</p>{/if}
   {#if error}<p class="err">{error}</p>{/if}
   {#if view}
@@ -88,5 +89,26 @@
 <style>
   h2.first {
     margin-top: 0;
+  }
+  .file {
+    position: relative;
+    cursor: pointer;
+  }
+  .file.off {
+    opacity: 0.5;
+  }
+  .file:focus-within {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .file input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .fn {
+    color: var(--ink);
+    overflow-wrap: anywhere;
   }
 </style>
