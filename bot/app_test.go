@@ -22,18 +22,18 @@ func TestAppModeStart(t *testing.T) {
 	golden(t, "app_screen", calls)
 }
 
-// Без своего названия кнопка «Открыть» берёт имя бота, а пока Telegram его не сказал, нейтральное слово.
+// Без своего названия приветствие и кнопка «Открыть» берут имя бота, а пока Telegram его не сказал, нейтральное слово.
 func TestAppModeNameFallback(t *testing.T) {
 	e := newEnv(t)
 	e.set(t, "bot.mode", "app")
 	e.text(t, userTg, "/start")
 	word := e.tx.Raw("app.name_default", "ru")
-	if got := render(e.api.take()); !strings.Contains(got, "Открыть "+word+" ▣") {
+	if got := render(e.api.take()); !strings.Contains(got, "## Привет, это "+word+"\n") || !strings.Contains(got, "Открыть "+word+" ▣") {
 		t.Errorf("без названия и имени бота ждали %q:\n%s", word, got)
 	}
 	e.c.SetBotTitle("Бот Севера")
 	e.text(t, userTg, "/start")
-	if got := render(e.api.take()); !strings.Contains(got, "Открыть Бот Севера ▣") {
+	if got := render(e.api.take()); !strings.Contains(got, "## Привет, это Бот Севера\n") || !strings.Contains(got, "Открыть Бот Севера ▣") {
 		t.Errorf("без названия ждали имя бота:\n%s", got)
 	}
 }

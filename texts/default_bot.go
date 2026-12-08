@@ -24,6 +24,14 @@ var botDefs = []Def{
 	{Key: "bot.menu", Params: []string{"status", "balance"},
 		Default: "{status}",
 		En:      "{status}"},
+	// Первый экран режима Mini App: фото, приветствие и строка о подписке {status}. Меню текстового режима на bot.menu.
+	{Key: "bot.app", Params: []string{"app", "status"},
+		Default: "<b>Привет, это {app}</b>\n{status}\n\nПодключение, оплата и ваши устройства в приложении, кнопка ниже. Если что-то не выйдет, напишите в поддержку, поможем.",
+		En:      "<b>Hi, this is {app}</b>\n{status}\n\nSetup, payments and your devices are in the app, button below. If something doesn't work, message support and we'll help."},
+	// Первый экран режима Mini App сразу после того, как пробный включился сам при первом /start (trial.auto).
+	{Key: "bot.trial_started", Params: []string{"app", "days", "traffic", "devices", "until"},
+		Default: "<b>Привет, это {app}</b>\nПробный период уже включён: {days|день|дня|дней}, {traffic} трафика, {devices|устройство|устройства|устройств}. Работает до {until}.\n\nОткройте приложение и подключите устройство: там же оплата и ваши устройства. Если что-то не выйдет, напишите в поддержку, поможем.",
+		En:      "<b>Hi, this is {app}</b>\nYour free trial is already on: {days|day|days}, {traffic} of traffic, {devices|device|devices}. It works until {until}.\n\nOpen the app and connect your device: payments and your devices are there too. If something doesn't work, message support and we'll help."},
 	{Key: "status.none", Default: "Подписки пока нет",
 		En: "No subscription yet"},
 	{Key: "status.none_trial", Params: []string{"days"}, Default: "Подписки пока нет, {days|день|дня|дней} можно попробовать бесплатно",

@@ -67,18 +67,18 @@ func TestStartOwnMenuText(t *testing.T) {
 	}
 }
 
-// Экран режима app без заголовка с названием и без таблицы: строка о подписке, кнопка «Открыть», поддержка.
-func TestAppScreenPlain(t *testing.T) {
+// Экран режима app: приветствие заголовком с названием, строка о подписке, абзац о приложении и поддержке,
+// кнопка «Открыть» и поддержка. Таблицы нет.
+func TestAppScreenGreeting(t *testing.T) {
 	e := newEnv(t)
 	e.set(t, "bot.mode", "app", "app.name", "Kivic")
 	e.text(t, userTg, "/start")
 	got := render(e.api.take())
-	for _, bad := range []string{"## ", "| ", "Kivic\n"} {
-		if strings.Contains(got, bad) {
-			t.Errorf("на экране app лишнее %q:\n%s", bad, got)
-		}
+	if strings.Contains(got, "| ") {
+		t.Errorf("на экране app таблица:\n%s", got)
 	}
-	if !strings.Contains(got, "Подписки пока нет, 3 дня можно попробовать бесплатно\n[(primary) Открыть Kivic ▣") {
-		t.Fatalf("нет строки о подписке над кнопкой:\n%s", got)
+	want := "## Привет, это Kivic\n\nПодписки пока нет, 3 дня можно попробовать бесплатно\n\nПодключение, оплата и ваши устройства в приложении"
+	if !strings.Contains(got, want) || !strings.Contains(got, "[(primary) Открыть Kivic ▣") {
+		t.Fatalf("нет приветствия, строки о подписке или кнопки:\n%s", got)
 	}
 }
