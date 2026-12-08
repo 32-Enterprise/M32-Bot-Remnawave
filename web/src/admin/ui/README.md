@@ -54,7 +54,7 @@
 | `NavList.svelte` | меню плоским списком: одиночные разделы сверху, остальные группами с подписью; справа только счётчик ждущих платежей | `sections`, `current`, `live` (ответ `/menu`), `onnavigate?`; значки пунктов в `navIcons.ts` |
 | `MeMenu.svelte` | тема (тёмная, светлая, как в системе) и выход | `onlogout`, `onclose`, `place?: 'up'\|'down'` |
 | `BarActions.svelte` | действия экрана справа в заголовке страницы | действия детьми: экран рисует их у себя, каркас показывает в заголовке |
-| `Icon.svelte` | линейный значок 16x16 | `name` из `icons.ts`, `size?` |
+| `Icon.svelte` | залитый двухтоновый значок, по умолчанию 16×16, тем же языком, что в кабинете; у пункта меню с `aria-current` залит целиком | `name` из `icons.ts`, `size?` |
 | `shell.svelte.ts` | состояние каркаса | `shell.head`, `shell.actions`, `shell.search`, `shell.menu` (меню телефона), `openSearch()` |
 
 Классы стиля админки (`tokens.css`, `style.css`, `controls.css`, `blocks.css`, `tables.css`, `responsive.css`) для разметки: `.form2` (форма в две колонки), `.split` (превью рядом с настройкой), `section.box`
