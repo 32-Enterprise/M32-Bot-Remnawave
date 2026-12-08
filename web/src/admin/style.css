@@ -113,16 +113,6 @@ main.center {
   text-align: center;
 }
 
-.login-page main {
-  max-width: 420px;
-  margin: 12vh auto 0;
-  padding: 0 16px;
-}
-
-.login-page h1 {
-  margin-bottom: 16px;
-}
-
 /* Меню: пункт со значком и названием, справа счётчик; группы с подписью раздела. Выбранный пункт на ступень
    темнее подложки, значок цветом бренда. */
 .nav {
