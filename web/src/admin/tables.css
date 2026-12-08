@@ -284,4 +284,9 @@ table.tbl td .row {
   .tbox table.tbl td.act::before {
     content: none;
   }
+
+  /* Пустая ячейка (нет метки, нет кнопок) на телефоне не оставляет одинокую подпись. */
+  .tbox table.tbl td:empty {
+    display: none;
+  }
 }
