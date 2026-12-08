@@ -1,57 +1,97 @@
-// Значки админки: линейные 16x16, один набор, рисуются цветом текста (stroke: currentColor) в Icon.svelte.
+// Значки админки: тот же язык, что в кабинете (app/ui/glyphs.ts): сетка 24, плотные формы цветом текста,
+// вторичная часть с прозрачностью, простые знаки толстой линией. Общие понятия берутся из набора кабинета,
+// свои значки админки рисуются здесь. Заливку и толщину линий задаёт Icon.svelte.
+import { bar, ci, line, p, poly, rr } from '../../lib/glyph'
+import { G } from '../../app/ui/glyphs'
+
+/** Полумесяц: круг c без части круга cut, контур по двум дугам между точками пересечения. */
+function crescent(cx: number, cy: number, r: number, kx: number, ky: number, kr: number): string {
+  const d = Math.hypot(kx - cx, ky - cy)
+  const a = (d * d + r * r - kr * kr) / (2 * d)
+  const h = Math.sqrt(r * r - a * a)
+  const mx = cx + (a * (kx - cx)) / d
+  const my = cy + (a * (ky - cy)) / d
+  const ox = (h * (ky - cy)) / d
+  const oy = (h * (kx - cx)) / d
+  const f = (v: number) => String(Math.round(v * 100) / 100)
+  const p1 = `${f(mx + ox)} ${f(my - oy)}`
+  const p2 = `${f(mx - ox)} ${f(my + oy)}`
+  return `M${p1}A${f(r)} ${f(r)} 0 1 0 ${p2}A${f(kr)} ${f(kr)} 0 0 1 ${p1}Z`
+}
+
+/** Голова гаечного ключа: круг с прорезью по диагонали вправо вверх. */
+function jaw(cx: number, cy: number, r: number, w: number, depth: number): [number, number][] {
+  const u: [number, number] = [Math.SQRT1_2, -Math.SQRT1_2]
+  const nv: [number, number] = [Math.SQRT1_2, Math.SQRT1_2]
+  const half = Math.asin(w / r)
+  const from = -Math.PI / 4 + half
+  const pts: [number, number][] = []
+  for (let i = 0; i <= 20; i++) {
+    const a = from + ((2 * Math.PI - 2 * half) * i) / 20
+    pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)])
+  }
+  pts.push([cx + u[0] * depth - nv[0] * w, cy + u[1] * depth - nv[1] * w], [cx + u[0] * depth + nv[0] * w, cy + u[1] * depth + nv[1] * w])
+  return pts
+}
+
+const rays = Array.from({ length: 8 }, (_, i) => {
+  const a = (Math.PI / 4) * i
+  const c = Math.cos(a)
+  const s = Math.sin(a)
+  return bar(12 + c * 7.25, 12 + s * 7.25, 12 + c * 9.25, 12 + s * 9.25, 2.25)
+}).join('')
 
 export const ICONS = {
-  pulse: '<path d="M1.75 8.5h2.5l1.75-4.75 3 9.5 1.75-4.75h3.5"/>',
-  rub: '<circle cx="8" cy="8" r="6.25"/><path d="M6.5 11.5v-7h2.4a1.9 1.9 0 0 1 0 3.8H5.25M5.25 10h3.75"/>',
-  users:
-    '<circle cx="6" cy="5.5" r="2.25"/><path d="M2 13.25c.4-2.3 2-3.6 4-3.6s3.6 1.3 4 3.6"/><path d="M10.5 3.5a2.25 2.25 0 0 1 0 4M11.9 9.9c1.15.45 1.9 1.5 2.1 3.35"/>',
-  tag: '<path d="M2.5 8.4V3.25a.75.75 0 0 1 .75-.75H8.4l5.1 5.1a1 1 0 0 1 0 1.4l-4.5 4.5a1 1 0 0 1-1.4 0z"/><circle cx="5.6" cy="5.6" r=".9"/>',
-  chat: '<path d="M13.5 7.75a5.25 5.25 0 0 1-7.6 4.7L2.75 13.5l1-2.9A5.25 5.25 0 1 1 13.5 7.75z"/>',
-  server:
-    '<rect x="2.25" y="2.5" width="11.5" height="4.5" rx="1.25"/><rect x="2.25" y="9" width="11.5" height="4.5" rx="1.25"/><path d="M4.75 4.75h.01M4.75 11.25h.01"/>',
-  sliders: '<path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/>',
-  search: '<circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.25 3.25"/>',
-  chev: '<path d="m6 3.75 4.25 4.25L6 12.25"/>',
-  check: '<path d="m3.25 8.5 3 3 6.5-7"/>',
-  x: '<path d="m4 4 8 8M12 4l-8 8"/>',
-  more: '<circle cx="3.5" cy="8" r=".6"/><circle cx="8" cy="8" r=".6"/><circle cx="12.5" cy="8" r=".6"/>',
-  clock: '<circle cx="8" cy="8" r="5.75"/><path d="M8 5v3.25l2 1.25"/>',
-  key: '<circle cx="5.5" cy="10.5" r="2.75"/><path d="m7.5 8.5 5.75-5.75M11.25 4.75 13 6.5"/>',
-  alert: '<path d="M7.13 2.75a1 1 0 0 1 1.74 0l5.4 9.5a1 1 0 0 1-.87 1.5H2.6a1 1 0 0 1-.87-1.5z"/><path d="M8 6.5v3M8 11.6v.01"/>',
-  send: '<path d="M13.75 2.25 7.25 8.75M13.75 2.25 9.5 13.75 7.25 8.75 2.25 6.5z"/>',
-  cal: '<rect x="2.5" y="3.25" width="11" height="10.25" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v2.5M10.5 2v2.5M8 8.25v3.5M6.25 10h3.5"/>',
-  coinp: '<circle cx="7" cy="9" r="4.75"/><path d="M7 7v4M5 9h4M11 2.5v3M9.5 4h3"/>',
-  ticket:
-    '<path d="M2.25 5.25c0-.55.45-1 1-1h9.5c.55 0 1 .45 1 1v1.5a1.25 1.25 0 0 0 0 2.5v1.5c0 .55-.45 1-1 1h-9.5c-.55 0-1-.45-1-1v-1.5a1.25 1.25 0 0 0 0-2.5zM9.75 4.5v1M9.75 7.5v1M9.75 10.5v1"/>',
-  link: '<path d="M6.75 9.25a2.6 2.6 0 0 0 3.7 0l2.1-2.1a2.6 2.6 0 0 0-3.7-3.7l-.6.6M9.25 6.75a2.6 2.6 0 0 0-3.7 0l-2.1 2.1a2.6 2.6 0 0 0 3.7 3.7l.6-.6"/>',
-  up: '<path d="M8 13V3M4 7l4-4 4 4"/>',
-  dn: '<path d="M8 3v10M4 9l4 4 4-4"/>',
-  bell: '<path d="M4 11.25V7.5a4 4 0 0 1 8 0v3.75l1.25 1.25H2.75zM6.5 13.75h3"/>',
-  wrench:
-    '<path d="M13.2 4.6a3.1 3.1 0 0 1-4.15 2.9l-4.8 4.8a1.25 1.25 0 0 1-1.77-1.77l4.8-4.8A3.1 3.1 0 0 1 11.4 2.8L9.6 4.6l.45 1.85 1.85.45z"/>',
-  shield: '<path d="M8 2 3 3.75v4c0 3 2.1 5.2 5 6.25 2.9-1.05 5-3.25 5-6.25v-4z"/><path d="m5.75 8 1.6 1.6 3-3.1"/>',
-  refresh: '<path d="M13 8a5 5 0 1 1-1.5-3.55M13 2.75v2.5h-2.5"/>',
-  list: '<path d="M5.75 4h7.75M5.75 8h7.75M5.75 12h7.75M2.5 4h.01M2.5 8h.01M2.5 12h.01"/>',
-  sun: '<circle cx="8" cy="8" r="2.75"/><path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M3.6 12.4l1.05-1.05M11.35 4.65l1.05-1.05"/>',
-  moon: '<path d="M13.25 9.5A5.5 5.5 0 0 1 6.5 2.75a5.5 5.5 0 1 0 6.75 6.75z"/>',
-  laptop: '<rect x="3" y="3.5" width="10" height="7" rx="1"/><path d="M1.5 12.75h13"/>',
-  out: '<path d="M6.5 13.5H4A1.5 1.5 0 0 1 2.5 12V4A1.5 1.5 0 0 1 4 2.5h2.5M10.5 11l3-3-3-3M13.5 8H6"/>',
-  doc: '<path d="M9.25 2.25h-4.5c-.7 0-1.25.55-1.25 1.25v9c0 .7.55 1.25 1.25 1.25h6.5c.7 0 1.25-.55 1.25-1.25V5.25zM9.25 2.25v3h3M6 8.5h4M6 11h2.5"/>',
-  drop: '<path d="M8 2.25s4.25 4.5 4.25 7.4a4.25 4.25 0 0 1-8.5 0C3.75 6.75 8 2.25 8 2.25z"/>',
-  layout: '<rect x="2.25" y="2.25" width="11.5" height="11.5" rx="1.5"/><path d="M2.25 6h11.5M6.25 6v7.75"/>',
-  idcard:
-    '<rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5"/><circle cx="5.75" cy="7.25" r="1.5"/><path d="M3.75 10.75c.35-1 1.1-1.5 2-1.5s1.65.5 2 1.5M9.5 6.75h2.75M9.5 9.25h2"/>',
-  phone: '<rect x="4.5" y="1.75" width="7" height="12.5" rx="1.75"/><path d="M7 12h2"/>',
-  move: '<path d="M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8l-2.5 2.5L7 13"/>',
-  chevd: '<path d="m3.75 6 4.25 4.25L12.25 6"/>',
-  chevu: '<path d="m3.75 10.25 4.25-4.25 4.25 4.25"/>',
-  plus: '<path d="M8 3v10M3 8h10"/>',
-  copy: '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.75c0-.7-.55-1.25-1.25-1.25h-5.5c-.7 0-1.25.55-1.25 1.25v5.5c0 .7.55 1.25 1.25 1.25H5.5"/>',
-  lock: '<rect x="3.25" y="7" width="9.5" height="6.75" rx="1.5"/><path d="M5.25 7V5a2.75 2.75 0 0 1 5.5 0v2"/>',
-  layers: '<path d="m8 2.25 5.75 3L8 8.25 2.25 5.25zM2.25 8 8 11l5.75-3M2.25 10.75 8 13.75l5.75-3"/>',
-  card: '<rect x="1.75" y="3.5" width="12.5" height="9" rx="1.5"/><path d="M1.75 6.5h12.5M4.5 10h2.5"/>',
-  menu: '<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>',
-  eye: '<path d="M1.75 8S4 3.75 8 3.75 14.25 8 14.25 8 12 12.25 8 12.25 1.75 8 1.75 8z"/><circle cx="8" cy="8" r="1.9"/>',
+  pulse: p(rr(3, 12, 4.75, 9, 1.75), 'b') + p(rr(9.63, 3, 4.75, 18, 1.75)) + p(rr(16.25, 8, 4.75, 13, 1.75), 'b'),
+  rub: p(ci(12, 12, 9.25), 'b') + line('M10 17.5V6.75h3.25a2.9 2.9 0 0 1 0 5.8H7.75M7.75 15h5.5'),
+  users: G.users,
+  tag: G.tag,
+  chat: G.chat,
+  server: p(rr(2.75, 3.25, 18.5, 7.75, 2.5) + ci(7.25, 7.13, 1.4)) + p(rr(2.75, 13, 18.5, 7.75, 2.5) + ci(7.25, 16.88, 1.4), 'b'),
+  sliders: line('M3.5 7h17M3.5 17h17', 'b') + p(ci(15, 7, 3.5) + ci(9, 17, 3.5)),
+  search: p(ci(10.25, 10.25, 4.5), 'b') + p(ci(10.25, 10.25, 7.25) + ci(10.25, 10.25, 4.5)) + p(bar(15.6, 15.6, 20.25, 20.25, 3)),
+  chev: G.chev,
+  check: G.check,
+  x: G.x,
+  more: p(ci(5, 12, 2) + ci(12, 12, 2) + ci(19, 12, 2)),
+  clock: G.clock,
+  key: G.key,
+  alert: G.alert,
+  send: G.send,
+  cal: G.calendarPlus,
+  coinp: p(ci(10, 14, 7.5) + ci(10, 14, 4.75) + ci(10, 14, 3.5), 'b') + line('M18.5 2.75v6.5M15.25 6h6.5'),
+  ticket: G.ticket,
+  link: G.link,
+  up: line('M12 19.5V5M6.75 10 12 4.75 17.25 10'),
+  dn: line('M12 4.5V19M6.75 14 12 19.25 17.25 14'),
+  bell:
+    p('M12 2.5a6.5 6.5 0 0 1 6.5 6.5v3.5l1.65 2.75a1.1 1.1 0 0 1-.95 1.65H4.8a1.1 1.1 0 0 1-.95-1.65L5.5 12.5V9A6.5 6.5 0 0 1 12 2.5z') +
+    p('M9.25 18.5h5.5a2.75 2.75 0 0 1-5.5 0z', 'b'),
+  wrench: p(bar(4.5, 19.5, 13, 11, 4.25)) + p(poly(jaw(15.25, 8.75, 6, 1.9, 0.75), 0.3)),
+  shield: G.shield,
+  refresh: G.refresh,
+  list: p(ci(4.75, 6, 1.75) + ci(4.75, 12, 1.75) + ci(4.75, 18, 1.75)) + p(bar(9.5, 6, 20, 6, 2.5) + bar(9.5, 12, 20, 12, 2.5) + bar(9.5, 18, 16, 18, 2.5), 'b'),
+  sun: p(ci(12, 12, 4.75)) + p(rays, 'b'),
+  moon: p(crescent(11, 13, 8.5, 17.5, 7, 6.75)) + p(poly([[18.5, 2.5], [19.4, 4.6], [21.5, 5.5], [19.4, 6.4], [18.5, 8.5], [17.6, 6.4], [15.5, 5.5], [17.6, 4.6]], 0.35), 'b'),
+  laptop: G.laptop,
+  out: G.out,
+  doc: G.doc,
+  drop: p('M12 2.5s6.75 6.6 6.75 11.5a6.75 6.75 0 0 1-13.5 0C5.25 9.1 12 2.5 12 2.5z' + bar(8.75, 13.75, 9.25, 16.75, 1.75)),
+  layout: p(rr(2.75, 3, 18.5, 5.5, 2)) + p(rr(2.75, 10.25, 6.5, 10.75, 2), 'b') + p(rr(11, 10.25, 10.25, 10.75, 2)),
+  idcard: p(rr(2.25, 4.5, 19.5, 15, 3), 'b') + p(ci(8.25, 10, 2.5) + 'M4.75 16.25a3.5 3.25 0 0 1 7 0z' + bar(14.5, 10, 18.5, 10, 2) + bar(14.5, 14, 17, 14, 2)),
+  phone: G.iphone,
+  move: line('M4 7.5h13M13.75 4 17.25 7.5 13.75 11') + line('M20 16.5H7M10.25 13 6.75 16.5l3.5 3.5', 'b'),
+  chevd: G.chevDown,
+  chevu: line('m7 14 5-5 5 5'),
+  plus: G.plus,
+  copy: G.copy,
+  lock: line('M8 10.5V7.75a4 4 0 0 1 8 0v2.75', 'b') + p(rr(4.25, 10, 15.5, 11.5, 3) + bar(12, 14.25, 12, 17.25, 2.25)),
+  layers: p(poly([[12, 2.75], [21.25, 8], [12, 13.25], [2.75, 8]], 1.5)) + line('M3.5 12.75 12 17.5l8.5-4.75M3.5 16.75 12 21.5l8.5-4.75', 'b'),
+  card: G.card,
+  menu: line('M4.5 6.5h15M4.5 12h15M4.5 17.5h15'),
+  eye:
+    p('M12 4.75c5.5 0 9.25 5.05 9.9 6.65a1.6 1.6 0 0 1 0 1.2c-.65 1.6-4.4 6.65-9.9 6.65S2.75 14.2 2.1 12.6a1.6 1.6 0 0 1 0-1.2C2.75 9.8 6.5 4.75 12 4.75z' + ci(12, 12, 4.25)) +
+    p(ci(12, 12, 2.5)),
 } as const
 
 export type IconName = keyof typeof ICONS
