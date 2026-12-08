@@ -1,0 +1,24 @@
+/* Корень кабинета в рамке телефона (раздел админки «Mini App»). Админка кладёт кабинет в тень (shadow DOM):
+   :root, html и body кабинета там это обёртка .kab с видом, темой и палитрой (admin/kabSheets.ts переписывает
+   правила на неё), а что .kab унаследовала от админки (шрифт, интервалы), сбрасывается здесь. Прокручивается
+   .scroll, а .kab держит плавающее (панель вкладок, position: fixed) у низа рамки. */
+.kab {
+  all: initial;
+  position: relative;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  contain: layout paint;
+  color-scheme: light;
+}
+
+.kab[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+.scroll {
+  height: 100%;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}

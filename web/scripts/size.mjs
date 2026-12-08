@@ -17,20 +17,22 @@ const chunk = (key) => {
   return c
 }
 
-/** Файлы JS и CSS куска и всех его статических импортов. */
-function closure(entry) {
-  const files = new Set()
+/** Ключи манифеста: кусок и все его статические импорты. */
+function keysOf(entry) {
   const seen = new Set()
   const walk = (key) => {
     if (seen.has(key)) return
     seen.add(key)
-    const c = chunk(key)
-    files.add(c.file)
-    for (const css of c.css ?? []) files.add(css)
-    for (const imp of c.imports ?? []) walk(imp)
+    for (const imp of chunk(key).imports ?? []) walk(imp)
   }
   walk(entry)
-  return new Set([...files].filter((f) => /\.(js|css)$/.test(f)))
+  return [...seen]
+}
+
+/** Файлы JS и CSS куска и всех его статических импортов. */
+function closure(entry) {
+  const files = keysOf(entry).flatMap((k) => [chunk(k).file, ...(chunk(k).css ?? [])])
+  return new Set(files.filter((f) => /\.(js|css)$/.test(f)))
 }
 
 /** Динамические импорты вида и его кусков, кроме общего кода и того, что уже учтено (known). */
@@ -54,9 +56,11 @@ const minus = (a, b) => new Set([...a].filter((f) => !b.has(f)))
 const weigh = (files) => [...files].reduce((n, f) => n + gzipSync(readFileSync(new URL(f, dir))).length, 0)
 const kb = (n) => `${(n / 1024).toFixed(1)} КБ`
 
+// Вид грузит реестр видов (app/styles/index.ts), а он лежит в общем куске кабинета: виды это динамические
+// импорты точки входа и её статических кусков.
 const common = closure('app/index.html')
-const views = (chunk('app/index.html').dynamicImports ?? []).filter((k) => VIEW.test(k))
-if (views.length === 0) throw new Error('у точки входа кабинета нет видов app/styles/<вид>/index.ts')
+const views = [...new Set(keysOf('app/index.html').flatMap((k) => chunk(k).dynamicImports ?? []))].filter((k) => VIEW.test(k))
+if (views.length === 0) throw new Error('у кабинета нет видов app/styles/<вид>/index.ts')
 
 let heaviest = { name: '', size: 0 }
 const lines = []
@@ -73,10 +77,13 @@ for (const key of views) {
 
 const base = weigh(common)
 const app = base + heaviest.size
-const admin = weigh(closure('admin/index.html'))
+const adminFiles = closure('admin/index.html')
+const admin = weigh(adminFiles)
+// Макет кабинета в разделе «Mini App» админка грузит лениво (app/previewMount.ts и вид), в её бюджет он не входит.
+const preview = weigh(minus(closure('src/app/previewMount.ts'), adminFiles))
 console.log(`кабинет: ${kb(app)} из ${kb(BUDGET)} (gzip): общий код ${kb(base)} + самый тяжёлый вид ${heaviest.name} ${kb(heaviest.size)}`)
 console.log(lines.join('\n'))
-console.log(`админка: ${kb(admin)} из ${kb(ADMIN_BUDGET)}`)
+console.log(`админка: ${kb(admin)} из ${kb(ADMIN_BUDGET)}, макет кабинета в «Mini App» лениво ${kb(preview)} и вид`)
 if (app > BUDGET) {
   console.error(`кабинет тяжелее бюджета: ${kb(app)} > ${kb(BUDGET)}`)
   process.exit(1)
