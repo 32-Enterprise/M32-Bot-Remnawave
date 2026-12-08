@@ -19,7 +19,7 @@ func FuzzDesignArchive(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if _, ok := a.Files["index.html"]; !ok || len(a.Files) > designMaxFiles || a.Bytes > designMaxBytes {
+		if _, ok := a.Files["index.html"]; !ok || len(a.Files) > DesignMaxFiles || a.Bytes > DesignMaxUnpacked {
 			t.Fatalf("принят архив вне пределов: %d файлов, %d байт", len(a.Files), a.Bytes)
 		}
 		var sum int64

@@ -83,8 +83,10 @@ type MeResponse struct {
 	Palette PaletteView `json:"palette"`
 	// Fullscreen: Mini App на телефоне просит полный экран Telegram (app.fullscreen).
 	Fullscreen bool `json:"fullscreen"`
-	// Style это вид кабинета (app.style): card, wallet или aura.
+	// Style это вид кабинета (app.style): card, wallet, aura или custom.
 	Style string `json:"style"`
+	// Design есть при виде «Свой» с источником: кабинет открывает этот дизайн во фрейме.
+	Design *DesignView `json:"design,omitempty"`
 	// AppName это название сервиса (app.name): Mini App пишет его рядом с иконкой на главной.
 	AppName string `json:"app_name"`
 	// Legal есть, только если заданы ссылки на оферту или политику.
@@ -93,6 +95,13 @@ type MeResponse struct {
 	Recurring RecurringView `json:"recurring"`
 	// PaidTrial есть, если предлагается платный пробный период.
 	PaidTrial *PaidTrialView `json:"paid_trial"`
+}
+
+// DesignView это свой дизайн. Source: archive или url. URL у архива это /design/<sha>/index.html на домене бота,
+// у своего хостинга адрес из app.design_url.
+type DesignView struct {
+	Source string `json:"source"`
+	URL    string `json:"url"`
 }
 
 // LegalView это условия, с которыми абонент соглашается. Accepted: согласился с текущей версией.

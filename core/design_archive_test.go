@@ -68,15 +68,15 @@ const page = `<!doctype html><html><head><script type="module" src="./assets/app
 // файлы macOS пропускаются, единственная папка верхнего уровня снимается.
 func TestCheckDesignArchive(t *testing.T) {
 	many := []zipEntry{file("index.html", page)}
-	for i := range designMaxFiles {
+	for i := range DesignMaxFiles {
 		many = append(many, file("f/"+strings.Repeat("a", 3)+itoa(int64(i))+".txt", "x"))
 	}
 	macos := []zipEntry{file("index.html", page)}
 	for i := range designMaxEntries {
 		macos = append(macos, file("__MACOSX/._"+itoa(int64(i)), ""))
 	}
-	zeros := strings.Repeat("0", designMaxBytes+1)
-	half := strings.Repeat("0", designMaxBytes/2+1)
+	zeros := strings.Repeat("0", DesignMaxUnpacked+1)
+	half := strings.Repeat("0", DesignMaxUnpacked/2+1)
 	cases := []struct {
 		name   string
 		data   []byte

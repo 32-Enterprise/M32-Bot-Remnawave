@@ -169,7 +169,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.Handle("POST /tg/webhook", tg.NewWebhook(t.secret, t.updates, t.bot.Urgent))
 	mux.Handle("/api/app/", appAPI(c, cfg, tx, t, env, botToken, log))
-	static := web.Handler(func() web.Theme { return pageTheme(c.Palette(), cfg) })
+	static := web.Handler(func() web.Theme { return pageTheme(c, cfg) })
 	unsub := api.Unsub(api.UnsubDeps{Core: c, Text: func(key, lang string) string { return tx.Render(key, lang, nil) }})
 	manifest := api.Manifest(api.ManifestDeps{Name: func() string { return cfg.String("app.name") }, Icon: c.AppIcon, Palette: c.Palette})
 	mux.Handle("GET /app/manifest.webmanifest", manifest)
@@ -199,7 +199,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 // HTTP дорабатывает текущие запросы, фоновые задачи доделывают начатое, база закрывается.
 func (a *app) serve(ctx context.Context, ln net.Listener) error {
 	srv := &http.Server{
-		Handler:           http.MaxBytesHandler(a.handler, 1<<20),
+		Handler:           bodyLimit(a.handler),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

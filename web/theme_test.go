@@ -153,3 +153,42 @@ func TestStyleMeta(t *testing.T) {
 		}
 	}
 }
+
+// Свой дизайн приходит кабинету двумя метатегами: источник и адрес страницы для фрейма. Адрес архива только путь
+// /design/<sha>/index.html, адрес хостинга только https без кавычек и угловых скобок; неподходящий не вшивается
+// совсем, и кабинет рисует встроенный вид. Админке метатеги не нужны.
+func TestDesignMeta(t *testing.T) {
+	sha := strings.Repeat("ab", 32)
+	archive := `<meta name="worker-design-source" content="archive"><meta name="worker-design-url" content="/design/` + sha + `/index.html">`
+	cases := []struct {
+		name string
+		d    DesignSource
+		want string
+	}{
+		{"архив", DesignSource{"archive", "/design/" + sha + "/index.html"}, archive},
+		{"хостинг", DesignSource{"url", "https://design.example.org/a/?v=1&x=2"},
+			`<meta name="worker-design-source" content="url"><meta name="worker-design-url" content="https://design.example.org/a/?v=1&amp;x=2">`},
+		{"нет дизайна", DesignSource{}, ""},
+		{"архив чужим путём", DesignSource{"archive", "https://evil.example/x"}, ""},
+		{"архив без страницы", DesignSource{"archive", "/design/" + sha + "/"}, ""},
+		{"хостинг http", DesignSource{"url", "http://design.example.org/"}, ""},
+		{"хостинг без хоста", DesignSource{"url", "https:///x"}, ""},
+		{"хостинг с кавычкой", DesignSource{"url", `https://design.example.org/"><script>`}, ""},
+		{"хостинг с логином", DesignSource{"url", "https://a:b@design.example.org/"}, ""},
+		{"чужой источник", DesignSource{"zip", "/design/" + sha + "/index.html"}, ""},
+	}
+	for _, tc := range cases {
+		th := goodTheme()
+		th.Design = tc.d
+		body := get(newHandler(page(), func() Theme { return th }), "GET", "/app/").Body.String()
+		if tc.want != "" && !strings.Contains(body, tc.want) {
+			t.Errorf("%s: метатегов нет: %s", tc.name, body)
+		}
+		if tc.want == "" && strings.Contains(body, "worker-design") {
+			t.Errorf("%s: вшито непроверенное: %s", tc.name, body)
+		}
+		if admin := get(newHandler(page(), func() Theme { return th }), "GET", "/admin/").Body.String(); strings.Contains(admin, "worker-design") {
+			t.Errorf("метатег дизайна в админке: %s", admin)
+		}
+	}
+}

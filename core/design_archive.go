@@ -18,12 +18,12 @@ import (
 // Пределы архива своего дизайна. Размер распакованного считается по прочитанным байтам, а не по заголовкам zip:
 // заголовок zip-бомбы врёт.
 const (
-	DesignMaxZip     = 5 << 20  // архив
-	designMaxBytes   = 20 << 20 // распакованные файлы вместе
-	designMaxFiles   = 300
-	designMaxEntries = 2000 // записей zip вместе с папками и служебными файлами macOS
-	designMaxPath    = 200
-	designMaxDepth   = 8
+	DesignMaxZip      = 5 << 20  // архив
+	DesignMaxUnpacked = 20 << 20 // распакованные файлы вместе
+	DesignMaxFiles    = 300
+	designMaxEntries  = 2000 // записей zip вместе с папками и служебными файлами macOS
+	designMaxPath     = 200
+	designMaxDepth    = 8
 )
 
 // designTypes это расширения файлов архива и тип, с которым их отдаёт сервер. Тип ставит сервер, не архив.
@@ -79,7 +79,7 @@ func checkDesignArchive(data []byte) (*DesignArchive, error) {
 		if f.Mode().IsDir() {
 			continue
 		}
-		if len(files) == designMaxFiles {
+		if len(files) == DesignMaxFiles {
 			return nil, WithDetail(ErrDesignTooBig, "файлов больше 300")
 		}
 		key := strings.ToLower(f.Name)
@@ -87,7 +87,7 @@ func checkDesignArchive(data []byte) (*DesignArchive, error) {
 			return nil, WithDetail(ErrDesignBadFile, "имена повторяются без учёта регистра: "+shown(prev)+" и "+shown(f.Name))
 		}
 		lower[key] = f.Name
-		file, err := designFile(f, designMaxBytes-total)
+		file, err := designFile(f, DesignMaxUnpacked-total)
 		if err != nil {
 			return nil, err
 		}

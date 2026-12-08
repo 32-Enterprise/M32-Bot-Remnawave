@@ -1,0 +1,88 @@
+{
+  "lang": "ru",
+  "username": "ivan11",
+  "balance": 0,
+  "maintenance": false,
+  "features": [
+    "app",
+    "balance",
+    "devices",
+    "gifts",
+    "lang",
+    "promo",
+    "referrals",
+    "support",
+    "trial"
+  ],
+  "trial_available": true,
+  "sub": null,
+  "gateways": [
+    {
+      "name": "manual",
+      "title": "Перевод по реквизитам"
+    }
+  ],
+  "topup_presets": [
+    10000,
+    25000,
+    50000,
+    100000
+  ],
+  "addons": {
+    "traffic": [],
+    "device_price": 0
+  },
+  "bot_link": "https://t.me/worker_bot",
+  "email": "",
+  "has_telegram": true,
+  "email_on": false,
+  "notify_mail": false,
+  "telegram_name": "ivan11",
+  "unlink_until": null,
+  "mail_off": false,
+  "palette": {
+    "name": "forest",
+    "light": {
+      "bg": "#f3f0ea",
+      "surface": "#fffdf8",
+      "surface2": "#ebe7de",
+      "text": "#1d1c1a",
+      "hint": "#6f6b61",
+      "line": "#ddd8cb",
+      "accent": "#1f6f5c",
+      "accent_text": "#ffffff",
+      "link": "#1f6f5c",
+      "danger": "#b3382c",
+      "ok": "#2a792d",
+      "warn": "#8f5c12"
+    },
+    "dark": {
+      "bg": "#121413",
+      "surface": "#1b1e1c",
+      "surface2": "#262a27",
+      "text": "#ece9e1",
+      "hint": "#959a91",
+      "line": "#2c312d",
+      "accent": "#5fd1a7",
+      "accent_text": "#0b1f17",
+      "link": "#5fd1a7",
+      "danger": "#ff8a7a",
+      "ok": "#7ad373",
+      "warn": "#e0a85a"
+    }
+  },
+  "fullscreen": true,
+  "style": "custom",
+  "design": {
+    "source": "archive",
+    "url": "/design/abababababababababababababababababababababababababababababababab/index.html"
+  },
+  "app_name": "Worker",
+  "recurring": {
+    "enabled": false,
+    "gateways": [],
+    "consent": null,
+    "pending": null
+  },
+  "paid_trial": null
+}
