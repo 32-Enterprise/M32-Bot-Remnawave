@@ -35,6 +35,7 @@
   }
   .card-h {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;

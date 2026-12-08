@@ -87,7 +87,7 @@
   }
   @media (max-width: 760px) {
     .plot {
-      height: 128px;
+      height: 180px;
     }
   }
   svg {
@@ -124,7 +124,7 @@
     stroke-width: 1;
   }
   .dot {
-    fill: var(--sheet);
+    fill: var(--surface);
     stroke: var(--link);
     stroke-width: 2;
   }
@@ -132,7 +132,7 @@
     position: absolute;
     right: 0;
     padding-left: 8px;
-    background: var(--sheet);
+    background: var(--surface);
     color: var(--ink-3);
     font-size: 12px;
     font-variant-numeric: tabular-nums;

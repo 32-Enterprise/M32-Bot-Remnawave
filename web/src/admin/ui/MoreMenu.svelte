@@ -2,7 +2,8 @@
   export interface MoreItem {
     title: string
     danger?: boolean
-    run: () => void
+    href?: string
+    run?: () => void
   }
 </script>
 
@@ -10,7 +11,8 @@
   import Icon from './Icon.svelte'
 
   // Кнопка «Ещё» с всплывающим списком редких действий. Закрывается выбором, щелчком мимо и Esc.
-  let { items, label = 'Ещё' }: { items: MoreItem[]; label?: string } = $props()
+  // text: кнопка с подписью и стрелкой вместо трёх точек. Пункт с href ведёт ссылкой.
+  let { items, label = 'Ещё', text = '' }: { items: MoreItem[]; label?: string; text?: string } = $props()
 
   let open = $state(false)
   let box = $state<HTMLElement>()
@@ -28,7 +30,7 @@
 
   function pick(it: MoreItem) {
     open = false
-    it.run()
+    it.run?.()
   }
 </script>
 
@@ -36,13 +38,21 @@
 
 {#if items.length}
   <span class="more" bind:this={box}>
-    <button type="button" class="btn icon" title={label} aria-label={label} aria-expanded={open} onclick={() => (open = !open)}
-      ><Icon name="more" /></button
-    >
+    {#if text}
+      <button type="button" class="btn" aria-haspopup="menu" aria-expanded={open} onclick={() => (open = !open)}>{text}<Icon name="chevd" /></button>
+    {:else}
+      <button type="button" class="btn icon" title={label} aria-label={label} aria-expanded={open} onclick={() => (open = !open)}
+        ><Icon name="more" /></button
+      >
+    {/if}
     {#if open}
       <span class="menu pop" role="menu">
         {#each items as it (it.title)}
-          <button type="button" role="menuitem" class="quiet" class:danger={it.danger} onclick={() => pick(it)}>{it.title}</button>
+          {#if it.href}
+            <a role="menuitem" class="btn quiet" href={it.href} onclick={() => pick(it)}>{it.title}</a>
+          {:else}
+            <button type="button" role="menuitem" class="quiet" class:danger={it.danger} onclick={() => pick(it)}>{it.title}</button>
+          {/if}
         {/each}
       </span>
     {/if}
@@ -64,10 +74,12 @@
     min-width: 200px;
     padding: 4px;
   }
-  .menu button {
+  .menu button,
+  .menu a {
     justify-content: flex-start;
     width: 100%;
     color: var(--ink);
+    font-weight: 400;
   }
   .menu button.danger {
     color: var(--danger-fg);

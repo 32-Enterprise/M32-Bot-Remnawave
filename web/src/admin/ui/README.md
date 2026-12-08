@@ -27,6 +27,7 @@
 | `Sheet.svelte` | панель справа поверх экрана | `label`, `wide?`, `onclose`, содержимое детьми; Esc и затемнение закрывают, на телефоне во весь экран |
 | `Dialog.svelte` | окно подтверждения | `title`, `description?`, `onclose`, тело детьми, сниппет `actions` |
 | `DataTable.svelte` | таблица списка | `cols: Col[]` (`id`, `label`, `num?`, `nowrap?`, `wrap?`, `main?` название строки, `sort?(a, b)`, `text?(row)`, `cell?` сниппет), `rows` (`null`: скелет), `key(row)`, `label`; поиск `bind:q` с `search` (подсказка) и `match?(row, q)` у себя или `onsearch?(q)` на сервере; сниппеты `filters`, `actions`; страницы по `pageSize` или `more` («Ещё» с сервера, `null`: больше нет) с подписью `shown`; `empty`, `emptyAction`; `href?(row)` строка целиком ведёт в карточку, `selected` ключ открытой. До 900 точек строки карточками |
+| `TableFoot.svelte` | подвал `DataTable` | `from`, `to`, `total`, `pages`, `bind:page`; с `more` подпись `shown` и «Ещё» |
 | `Empty.svelte` | пустое состояние одной строкой | `text`, сниппет `action?` |
 | `Skeleton.svelte` | полосы на время загрузки | `rows?`, `height?` |
 

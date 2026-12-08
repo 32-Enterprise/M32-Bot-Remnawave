@@ -115,11 +115,12 @@ describe('таблица списка', () => {
     expect(root.querySelectorAll('a.row-link')).toHaveLength(20)
   })
 
-  it('до 900 точек строки карточками: без шапки, подпись из data-label, название без подписи', () => {
+  it('до 900 точек строки карточками: без шапки, название сверху и число справа, остальное строками ниже', () => {
     const css = dtSource.slice(dtSource.indexOf('@media (max-width: 900px)'))
-    expect(css).toMatch(/thead\s*{\s*display:\s*none/)
-    expect(css).toMatch(/td::before\s*{[^}]*content:\s*attr\(data-label\)/)
-    expect(css).toMatch(/td\.main::before[^{]*{\s*content:\s*none/)
+    expect(css).toMatch(/\.dt thead\s*{\s*display:\s*none/)
+    expect(css).toMatch(/\.dt tr\s*{\s*display:\s*grid;\s*grid-template-columns:\s*minmax\(0, 1fr\) auto/)
+    expect(css).toMatch(/\.dt td\.main\s*{\s*grid-row:\s*1/)
+    expect(css).toMatch(/\.dt td\.num\s*{\s*grid-column:\s*2;\s*grid-row:\s*1/)
     expect(dtSource).not.toMatch(/min-width:\s*\d{3,}px/)
   })
 })

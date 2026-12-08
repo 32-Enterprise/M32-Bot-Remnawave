@@ -122,7 +122,7 @@ describe('карточка, цифра, заголовок страницы', ()
     expect(root.querySelector('.lbl')?.textContent).toBe('Выручка')
     expect(root.querySelector('.val')?.textContent).toBe('17 005₽')
     expect(root.querySelector('.chg.up')?.textContent).toBe('+12% к прошлым 30 дням')
-    expect(root.querySelector('.note')?.textContent).toBe('было 1 096 ₽')
+    expect(root.querySelector('.was')?.textContent).toBe('было 1 096 ₽')
   })
 
   it('заголовок страницы: крошки, название, пояснение, действия', () => {

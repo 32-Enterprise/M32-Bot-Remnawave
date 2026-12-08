@@ -16,7 +16,7 @@
   {#if delta || note}
     <span class="foot">
       {#if delta}<span class="chg {delta.dir}">{delta.text}</span>{/if}
-      {#if note}<span class="note">{note}</span>{/if}
+      {#if note}<span class="was">{note}</span>{/if}
     </span>
   {/if}
 </div>
@@ -69,7 +69,7 @@
     color: var(--danger-fg);
   }
   .chg.flat,
-  .note {
+  .was {
     color: var(--ink-3);
   }
 </style>

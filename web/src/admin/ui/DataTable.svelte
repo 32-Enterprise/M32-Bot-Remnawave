@@ -19,6 +19,7 @@
 <script lang="ts" generics="T">
   import Empty from './Empty.svelte'
   import Icon from './Icon.svelte'
+  import TableFoot from './TableFoot.svelte'
   import { pageOf, sorted, type Sort } from './dataTable'
 
   // Таблица списка: строка поиска и фильтров, сортировка по подписи колонки, листание страниц или «Ещё» с сервера,
@@ -141,24 +142,8 @@
     </table>
   </div>
 
-  {#if ordered && view && ordered.length > 0}
-    <div class="dt-foot">
-      {#if more !== undefined}
-        <span class="num">{shown}</span><span class="sp"></span>
-        {#if more}<button type="button" class="btn sm" onclick={more}>Ещё</button>{/if}
-      {:else}
-        <span class="num">{view.from + 1}-{view.to} из {ordered.length}</span><span class="sp"></span>
-        {#if view.pages > 1}
-          <button type="button" class="btn sm icon" aria-label="Назад" disabled={view.page === 0} onclick={() => page--}
-            ><Icon name="chev" cls="back" /></button
-          >
-          <span class="num">{view.page + 1} / {view.pages}</span>
-          <button type="button" class="btn sm icon" aria-label="Вперёд" disabled={view.page >= view.pages - 1} onclick={() => page++}
-            ><Icon name="chev" /></button
-          >
-        {/if}
-      {/if}
-    </div>
+  {#if ordered && view && ordered.length > 0 && (more !== null || shown)}
+    <TableFoot from={view.from} to={view.to} total={ordered.length} pages={view.pages} bind:page {more} {shown} />
   {/if}
 </div>
 
@@ -209,12 +194,12 @@
   th {
     background: var(--n2);
   }
-  th:first-child,
-  td:first-child {
+  .dt th:first-child,
+  .dt td:first-child {
     padding-left: 16px;
   }
-  th:last-child,
-  td:last-child {
+  .dt th:last-child,
+  .dt td:last-child {
     padding-right: 16px;
   }
   tbody tr:last-child td {
@@ -270,77 +255,61 @@
   tr.skel:hover td {
     background: none;
   }
-  .dt-foot {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 12px 2px 0;
-    color: var(--ink-3);
-    font-size: 13px;
-  }
-  .sp {
-    flex: 1;
-  }
-  .dt-foot :global(svg.back) {
-    transform: scaleX(-1);
-  }
+  /* Телефон: строка карточкой. Сверху название и число справа, ниже остальные ячейки строками подсказки. */
   @media (max-width: 900px) {
-    thead {
+    .dt thead {
       display: none;
     }
-    table,
-    tbody,
-    tr,
-    td {
+    .dt table,
+    .dt tbody {
       display: block;
       width: 100%;
     }
-    tr {
+    .dt tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 2px 12px;
       padding: 12px 16px;
       border-bottom: 1px solid var(--rule-2);
     }
-    tbody tr:last-child {
+    .dt tbody tr:last-child {
       border-bottom: 0;
     }
-    td,
-    th:first-child,
-    td:first-child,
-    td:last-child {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
+    .dt td {
+      display: block;
+      grid-column: 1;
       height: auto;
-      padding: 3px 0;
+      padding: 0;
       border: 0;
-      text-align: right;
-    }
-    td::before {
-      content: attr(data-label);
-      flex: none;
       color: var(--ink-3);
       text-align: left;
+      white-space: normal;
     }
-    td.main {
-      justify-content: flex-start;
-      padding-bottom: 6px;
-      font-size: 14px;
-      text-align: left;
+    .dt td:first-child,
+    .dt td:last-child {
+      padding: 0;
     }
-    td.main::before,
-    tr.none td::before,
-    tr.skel td::before {
+    .dt td::before {
       content: none;
     }
-    td.wrap {
-      flex-direction: column;
-      text-align: left;
+    .dt td.main {
+      grid-row: 1;
+      color: var(--ink);
+      font-size: 14px;
     }
-    tr.none,
-    tr.skel {
-      padding: 0 16px;
+    .dt td.num {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: center;
+      color: var(--ink);
+      text-align: right;
     }
-    tr.skel td {
-      padding: 8px 0;
+    .dt tr.none,
+    .dt tr.skel {
+      display: block;
+    }
+    .dt tr.skel td {
+      padding: 6px 0;
     }
   }
 </style>
