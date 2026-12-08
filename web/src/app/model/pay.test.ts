@@ -32,9 +32,9 @@ describe('статус платежа', () => {
     expect(payment).toHaveBeenCalledWith(7)
   })
 
-  it('нет связи: опрос идёт дальше; отказ сервера: текст и конец', async () => {
+  it('нет связи: опрос идёт дальше; отказ сервера: текст и конец без повторов', async () => {
     let n = 0
-    const { w, start } = watch(async () => {
+    const { w, start, payment } = watch(async () => {
       if (++n === 1) throw new NetworkError()
       throw new ApiError(404, { code: 'E1001', text: 'Не найден' } as ErrorBody)
     })
@@ -43,6 +43,8 @@ describe('статус платежа', () => {
     expect(w.offline).toBe(true)
     await vi.advanceTimersByTimeAsync(3000)
     expect(w.failure).toBe('Не найден (E1001)')
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(payment).toHaveBeenCalledTimes(2)
   })
 
   it('предел ожидания: перестаёт ждать; stop останавливает опрос', async () => {

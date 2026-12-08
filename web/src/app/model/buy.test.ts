@@ -56,6 +56,19 @@ describe('покупка: расчёт и оплата', () => {
     expect(buy.busy).toBe(false)
   })
 
+  it('второе нажатие, пока идёт первая покупка, не покупает второй раз', async () => {
+    let done: (v: BuyResponse) => void = () => {}
+    const buyFn = vi.fn(() => new Promise<BuyResponse>((r) => (done = r)))
+    const { buy } = flow({ buy: buyFn })
+    await buy.loadQuote(1, 30)
+    const first = buy.pay(1, 30)
+    await buy.pay(1, 30)
+    expect(buyFn).toHaveBeenCalledOnce()
+    done(golden<BuyResponse>('buy'))
+    await first
+    expect(buy.busy).toBe(false)
+  })
+
   it('смена тарифа встаёт в очередь: экран подписки', async () => {
     const { buy, go } = flow({ buy: vi.fn(async () => ({ ...golden<BuyResponse>('buy'), queued: true })) })
     await buy.loadQuote(1, 30)

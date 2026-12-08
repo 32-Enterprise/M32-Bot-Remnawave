@@ -49,8 +49,9 @@ export class BuyFlow {
     }
   }
 
+  /** Покупка по цене расчёта. Второе нажатие, пока идёт первое, ничего не шлёт. */
   async pay(tariffId: number, days: number): Promise<void> {
-    if (this.quote.view !== 'ready') return
+    if (this.quote.view !== 'ready' || this.busy) return
     const { ep, me, router } = this.#d
     const price = this.quote.q.price
     this.busy = true

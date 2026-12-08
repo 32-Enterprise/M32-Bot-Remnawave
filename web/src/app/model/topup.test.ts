@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../lib/api'
+import type { TgWebApp } from '../../lib/telegram'
 import { golden } from '../../lib/testing/golden'
 import type { ErrorBody, MeResponse, TopupResponse } from '../../lib/types.gen'
 import { testDeps } from './testDeps'
@@ -68,5 +69,77 @@ describe('пополнение: счёт', () => {
     await f.create('fake', 500, null)
     expect(f.failure).toBe('От 100 ₽ до без предела')
     expect(f.busy).toBe(false)
+  })
+})
+
+describe('пополнение: окно кассы и Stars', () => {
+  const link = golden<TopupResponse>('topup_link')
+  const stars = { ...link, gateway: 'stars', url: '', invoice_link: 'https://t.me/$inv', payment_id: 5 }
+  const fakeTg = (status: string) => ({ openInvoice: vi.fn((_u: string, cb: (s: string) => void) => cb(status)) }) as unknown as TgWebApp
+  const popup = () => ({ location: { href: '' }, opener: {} as unknown, close: vi.fn() })
+
+  it('Stars: счёт окном Telegram, оплачен: статус платежа; отменён: остаёмся; не прошёл: свой текст', async () => {
+    for (const [status, path, failure] of [
+      ['paid', '/pay/5', ''],
+      ['pending', '/pay/5', ''],
+      ['cancelled', null, ''],
+      ['failed', null, 'Платёж не прошёл'],
+    ] as const) {
+      const tg = fakeTg(status)
+      const topup = vi.fn(async (..._a: unknown[]) => stars)
+      const t = testDeps({ topup }, me, { 'app.pay_failed': 'Платёж не прошёл' })
+      const f = new TopupFlow({ ...t.d, tg })
+      await f.create('stars', 30000, null)
+      expect(topup, status).toHaveBeenCalledWith('stars', 30000)
+      expect(tg.openInvoice, status).toHaveBeenCalledWith('https://t.me/$inv', expect.any(Function))
+      if (path) expect(t.go, status).toHaveBeenCalledWith(path)
+      else expect(t.go, status).not.toHaveBeenCalled()
+      expect(f.failure, status).toBe(failure)
+    }
+  })
+
+  it('касса со ссылкой: окно открыто до ответа сервера, потом ведёт на кассу без доступа к кабинету', async () => {
+    const w = popup()
+    const open = vi.fn(() => w)
+    let answer: (v: TopupResponse) => void = () => {}
+    const topup = vi.fn(() => new Promise<TopupResponse>((r) => (answer = r)))
+    const t = testDeps({ topup }, me)
+    const done = new TopupFlow({ ...t.d, win: { open } as unknown as Window }).create('fake', 30000, null)
+    expect(open).toHaveBeenCalledOnce()
+    expect(w.location.href).toBe('')
+    answer(link)
+    await done
+    expect(w.location.href).toBe(link.url)
+    expect(w.opener).toBeNull()
+    expect(w.close).not.toHaveBeenCalled()
+    expect(t.go).toHaveBeenCalledWith(`/pay/${link.payment_id}`)
+  })
+
+  it('окно заблокировано браузером: ссылка кассы открывается обычным путём', async () => {
+    const open = vi.fn().mockReturnValueOnce(null).mockReturnValue({})
+    const t = testDeps({ topup: vi.fn(async () => link) }, me)
+    await new TopupFlow({ ...t.d, win: { open } as unknown as Window }).create('fake', 30000, null)
+    expect(open).toHaveBeenLastCalledWith(link.url, '_blank', 'noopener,noreferrer')
+    expect(t.go).toHaveBeenCalledWith(`/pay/${link.payment_id}`)
+  })
+
+  it('ошибка кассы и ручная касса: пустое окно закрывается, на статус платежа не ведёт', async () => {
+    const e = new ApiError(502, { code: 'E1001', text: 'Нет' } as ErrorBody)
+    for (const topup of [vi.fn(async () => Promise.reject(e)), vi.fn(async () => golden<TopupResponse>('topup_manual'))]) {
+      const w = popup()
+      const t = testDeps({ topup }, me)
+      await new TopupFlow({ ...t.d, win: { open: () => w } as unknown as Window }).create('fake', 30000, null)
+      expect(w.close).toHaveBeenCalledOnce()
+      expect(t.go).not.toHaveBeenCalled()
+    }
+  })
+
+  it('условия автоплатежа: запрос по тарифу и сроку, до ответа суммы нет', async () => {
+    const recurringTerms = vi.fn(async (..._a: unknown[]) => ({ text: 'Условия', amount: 30000 }))
+    const f = new TopupFlow(testDeps({ recurringTerms }, me).d)
+    f.loadTerms({ tariff_id: 7, days: 30 })
+    expect(recurringTerms).toHaveBeenCalledWith(7, 30)
+    expect(f.termsAmount).toBe(0)
+    await vi.waitFor(() => expect(f.termsAmount).toBe(30000))
   })
 })

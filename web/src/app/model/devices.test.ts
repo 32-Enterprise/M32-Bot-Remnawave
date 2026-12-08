@@ -69,6 +69,17 @@ describe('устройства: действия', () => {
     expect(f.editing).toBe('')
   })
 
+  it('ошибка удаления: текст с кодом, вопрос остаётся, список не перечитан', async () => {
+    const deleteDevice = vi.fn(async () => Promise.reject(new ApiError(503, { code: 'E3008', text: 'Сервис недоступен' } as ErrorBody)))
+    const { f, devices } = flow({ deleteDevice })
+    f.ask('hw-a1')
+    await f.remove('hw-a1')
+    expect(deleteDevice).toHaveBeenCalledWith('hw-a1')
+    expect(f.failure).toBe('Сервис недоступен (E3008)')
+    expect(f.asking).toBe('hw-a1')
+    expect(devices).toHaveBeenCalledOnce()
+  })
+
   it('сброс всех; отказ сервера текстом, вопрос остаётся', async () => {
     const { f } = flow({ resetDevices: vi.fn(async () => Promise.reject(new ApiError(500, { code: 'E1000', text: 'Сбой' } as ErrorBody))) })
     f.ask('all')
