@@ -128,10 +128,10 @@ export function sampleHost(win: Window, withPlate = true): Sample {
           () => false,
         ) ?? false
       case 'alert':
-        win.alert(q.text)
+        win.alert?.(q.text)
         return null
       case 'confirm':
-        return win.confirm(q.text)
+        return win.confirm ? win.confirm(q.text) : true
       case 'storage.get':
         return store.get(q.key) ?? null
       case 'storage.set':
@@ -194,10 +194,10 @@ export function sampleHost(win: Window, withPlate = true): Sample {
 }
 
 const PLATE_CSS = `
-:host { all: initial; position: fixed; left: 50%; bottom: 12px; z-index: 2147483647; transform: translateX(-50%);
-  font: 13px/1.2 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: calc(100vw - 24px); padding: 6px;
-  border-radius: 10px; background: rgb(0 0 0 / 0.82); color: #fff; }
+:host { all: initial; position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 2147483647; display: flex;
+  justify-content: center; pointer-events: none; font: 13px/1.2 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+.bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; padding: 6px;
+  border-radius: 10px; background: rgb(0 0 0 / 0.82); color: #fff; pointer-events: auto; }
 .name { padding: 0 6px; opacity: 0.7; }
 button { min-height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: inherit;
   font: inherit; cursor: pointer; }
