@@ -42,7 +42,7 @@ func TestNotConnectedButtons(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := render(e.api.take())
-			if !strings.Contains(got, "<b>Получилось подключиться?</b>") || !strings.HasSuffix(got, "\n"+c.want+"\n") {
+			if !strings.Contains(got, "### Получилось подключиться?\n") || !strings.HasSuffix(got, "\n"+c.want+"\n") {
 				t.Fatalf("ждали кнопки %s:\n%s", c.want, got)
 			}
 		})
