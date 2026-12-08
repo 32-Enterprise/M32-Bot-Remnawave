@@ -1,22 +1,24 @@
-// Значки кабинета: контур 24×24, одна толщина линии, цвет берётся из currentColor. Без библиотек: в сборке только эти пути.
+// Значки кабинета: рисунки общего набора (glyphs.ts) под именами вкладок и разделов. Цвет из currentColor.
+import { G } from './glyphs'
+
 export const ICONS = {
-  home: 'M4 10.5L12 4l8 6.5V19a1 1 0 01-1 1h-4.5v-5.5h-5V20H5a1 1 0 01-1-1z',
-  tag: 'M3.5 12.6V4.5a1 1 0 011-1h8.1l8 8a1.4 1.4 0 010 2l-7.1 7.1a1.4 1.4 0 01-2 0zM8.2 8.2h.01',
-  device: 'M7 3h10a1 1 0 011 1v16a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1zm5 15h.01',
-  more: 'M5 4h4.5a1 1 0 011 1v4.5a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1zm9.5 0H19a1 1 0 011 1v4.5a1 1 0 01-1 1h-4.5a1 1 0 01-1-1V5a1 1 0 011-1zM5 13.5h4.5a1 1 0 011 1V19a1 1 0 01-1 1H5a1 1 0 01-1-1v-4.5a1 1 0 011-1zm9.5 0H19a1 1 0 011 1V19a1 1 0 01-1 1h-4.5a1 1 0 01-1-1v-4.5a1 1 0 011-1z',
-  sub: 'M12 3l8 4v5c0 4.5-3.2 8.3-8 9-4.8-.7-8-4.5-8-9V7z',
-  ref: 'M16 11a3 3 0 100-6 3 3 0 000 6zM8 12a3 3 0 100-6 3 3 0 000 6zm0 2c-3 0-5 1.5-5 3.5V19h10v-1.5C13 15.5 11 14 8 14zm8 0c-.6 0-1.2.1-1.7.2 1.1.9 1.7 2 1.7 3.3V19h5v-1.5c0-2-2-3.5-5-3.5z',
-  gift: 'M20 12v8H4v-8M2 7h20v5H2zM12 7v13M12 7H8a2.5 2.5 0 010-5c2 0 4 2.5 4 5zm0 0h4a2.5 2.5 0 000-5c-2 0-4 2.5-4 5z',
-  promo: 'M4 8a2 2 0 012-2h12a2 2 0 012 2v2a2 2 0 000 4v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2a2 2 0 000-4zm8-2v12',
-  link: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
-  history: 'M12 7v5l3 2M4 12a8 8 0 108-8 8 8 0 00-6 2.7M4 4v4h4',
-  support: 'M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z',
-  copy: 'M9 9h10v11H9zM5 15V4h10',
-  check: 'M5 12.5l4.5 4.5L19 7.5',
-  chevron: 'M9 5l7 7-7 7',
-  back: 'M15 5l-7 7 7 7',
-  wallet: 'M4 7a2 2 0 012-2h11v4M4 7v11a2 2 0 002 2h14V9H6a2 2 0 01-2-2zm12.5 7h.01',
-  power: 'M12 3v8M7.1 6.3a7 7 0 109.8 0',
+  home: G.home,
+  tag: G.tag,
+  device: G.device,
+  more: G.more,
+  sub: G.shield,
+  ref: G.users,
+  gift: G.gift,
+  promo: G.ticket,
+  link: G.link,
+  history: G.history,
+  support: G.chat,
+  copy: G.copy,
+  check: G.check,
+  chevron: G.chev,
+  back: G.back,
+  wallet: G.wallet,
+  power: G.power,
 } as const
 
 export type IconName = keyof typeof ICONS
