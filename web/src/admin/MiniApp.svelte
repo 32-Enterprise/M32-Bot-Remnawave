@@ -123,7 +123,7 @@
   })
 </script>
 
-<ScreenHead title="Mini App" />
+<ScreenHead title="Mini App" note="Кабинет прямо в Telegram: подписка, оплата, устройства и друзья на одном экране." />
 
 {#if error}<Note tone="danger">{error}</Note>{/if}
 
@@ -187,7 +187,7 @@
   }
   .cfg {
     max-width: 728px;
-    padding: 36px 48px 48px;
+    padding: 48px 48px 48px;
   }
   .stage {
     padding: 28px 0 32px;
