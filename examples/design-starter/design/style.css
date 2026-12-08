@@ -83,8 +83,9 @@ p {
 }
 
 .btn {
-  flex: 1 1 140px;
+  flex: 1 1 auto;
   min-height: 48px;
+  white-space: nowrap;
   padding: 0 18px;
   border-radius: 10px;
   font: inherit;
