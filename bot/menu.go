@@ -80,7 +80,7 @@ func (b *Bot) menu(ctx context.Context, r *req) (Screen, error) {
 		return Screen{}, err
 	}
 	if b.appMode(r) {
-		return b.appScreen(r, sub, hasSub), nil
+		return b.appScreen(ctx, r, sub, hasSub)
 	}
 	return Screen{Photo: "menu", Text: b.startText(r, sub, hasSub), Rows: b.menuRows(r, hasSub)}, nil
 }

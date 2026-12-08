@@ -3,9 +3,9 @@
   // и документы шторкой. Выключенный владельцем раздел пропадает вместе со строкой.
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
-  import { openChat, openExternal } from '../../../lib/telegram'
+  import { openChat, openExternal, tgPhoto } from '../../../lib/telegram'
   import { useApp } from '../../context'
-  import { featureOn, supportOn } from '../../model/sections'
+  import { featureOn, supportLink, supportOn } from '../../model/sections'
   import Block from './Block.svelte'
   import Friends from './Friends.svelte'
   import List from './List.svelte'
@@ -20,6 +20,8 @@
   const { router, tg, win } = app
   const me = app.me
   let docs = $state(false)
+  // Фото профиля из Telegram; не загрузилось: остаётся буква имени.
+  let photo = $state(tgPhoto(tg))
 </script>
 
 <Page>
@@ -27,7 +29,11 @@
     {#snippet children(m)}
       {@const name = m.telegram_name || m.username || m.email}
       <header class="me rise">
-        <span class="ava">{monogram(name || m.app_name)}</span>
+        {#if photo}
+          <img class="ava" src={photo} alt="" referrerpolicy="no-referrer" onerror={() => (photo = '')} />
+        {:else}
+          <span class="ava">{monogram(name || m.app_name)}</span>
+        {/if}
         <span class="who">
           <span class="n">{name || m.app_name}</span>
           {#if m.username && m.username !== name}<span class="s">@{m.username}</span>{:else if m.email && m.email !== name}<span class="s">{m.email}</span>{/if}
@@ -55,7 +61,7 @@
       <Block class="d5">
         <List>
           {#if supportOn(m)}
-            <Row icon="chat" title={$t('app.tile_support')} sub={$t('app.card_support_hint')} chev onclick={() => openChat(tg, win, m.bot_link)} />
+            <Row icon="chat" title={$t('app.tile_support')} sub={$t('app.card_support_hint')} chev onclick={() => openChat(tg, win, supportLink(m))} />
           {/if}
           <Row icon="key" title={$t('app.tile_link')} sub={$t('app.card_link_hint')} chev onclick={() => router.go('/link')} />
           {#if m.legal && (m.legal.offer_url || m.legal.privacy_url)}
@@ -96,6 +102,7 @@
     box-shadow: inset 0 0 0 1px var(--hair);
     color: var(--link-on-tone);
     font: 600 22px/1 var(--font);
+    object-fit: cover;
   }
   .who {
     min-width: 0;

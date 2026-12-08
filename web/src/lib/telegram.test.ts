@@ -9,6 +9,7 @@ import {
   openChat,
   openExternal,
   openInvoice,
+  tgPhoto,
   watchTheme,
   type TgWebApp,
 } from './telegram'
@@ -183,5 +184,21 @@ describe('счёт, ссылки, чат', () => {
     expect(app.openTelegramLink).toHaveBeenCalledWith('https://t.me/worker_bot')
     openChat(null, { open } as unknown as Window, 'https://t.me/worker_bot')
     expect(open).toHaveBeenCalled()
+    openChat(app, { open } as unknown as Window, 'https://help.example/chat')
+    expect(app.openLink).toHaveBeenCalledWith('https://help.example/chat')
+    expect(app.openTelegramLink).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('фото профиля', () => {
+  it('только https с t.me или telesco.pe', () => {
+    const photo = (url: string) => tgPhoto(fakeApp({ initDataUnsafe: { user: { photo_url: url } } }))
+    expect(photo('https://t.me/i/userpic/320/a.svg')).toBe('https://t.me/i/userpic/320/a.svg')
+    expect(photo('https://cdn4.telesco.pe/file/a.jpg')).toBe('https://cdn4.telesco.pe/file/a.jpg')
+    expect(photo('http://t.me/i/userpic/320/a.svg')).toBe('')
+    expect(photo('https://t.me.evil.test/a.svg')).toBe('')
+    expect(photo('javascript:alert(1)')).toBe('')
+    expect(tgPhoto(fakeApp())).toBe('')
+    expect(tgPhoto(null)).toBe('')
   })
 })

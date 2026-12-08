@@ -8,6 +8,8 @@ export type InvoiceStatus = 'paid' | 'cancelled' | 'failed' | 'pending'
 /** То, что страница берёт у Telegram.WebApp. */
 export interface TgWebApp {
   initData: string
+  // Разобранные данные запуска без проверки подписи: только для показа, например фото профиля.
+  initDataUnsafe?: { user?: { photo_url?: string } }
   colorScheme: 'light' | 'dark'
   ready(): void
   expand(): void
@@ -220,10 +222,22 @@ export function openExternal(app: TgWebApp | null, win: Window, url: string): vo
   else win.open(url, '_blank', 'noopener,noreferrer')
 }
 
-/** Чат бота: в Telegram открывается внутри приложения, в браузере в новой вкладке. */
+/** Фото профиля из данных запуска: только https с t.me или telesco.pe, иначе пусто. */
+export function tgPhoto(app: TgWebApp | null): string {
+  const raw = app?.initDataUnsafe?.user?.photo_url ?? ''
+  try {
+    const u = new URL(raw)
+    return u.protocol === 'https:' && (u.hostname === 't.me' || u.hostname.endsWith('.telesco.pe')) ? u.href : ''
+  } catch {
+    return ''
+  }
+}
+
+/** Чат в Telegram: внутри Telegram открывается в приложении, в браузере в новой вкладке. Ссылка не на t.me
+ * (контакт поддержки сайтом) открывается браузером. */
 export function openChat(app: TgWebApp | null, win: Window, url: string): void {
-  if (app) app.openTelegramLink(url)
-  else openExternal(null, win, url)
+  if (app && url.startsWith('https://t.me/')) app.openTelegramLink(url)
+  else openExternal(app, win, url)
 }
 
 /**

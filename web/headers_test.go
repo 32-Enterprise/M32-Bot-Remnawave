@@ -10,7 +10,7 @@ func TestAppHeaders(t *testing.T) {
 	h := newHandler(built(), nil)
 	rec := get(h, "GET", "/app/")
 	want := map[string]string{
-		"Content-Security-Policy": "default-src 'self'; script-src 'self' https://telegram.org; frame-ancestors https://web.telegram.org",
+		"Content-Security-Policy": "default-src 'self'; script-src 'self' https://telegram.org; img-src 'self' https://t.me https://*.telesco.pe; frame-ancestors https://web.telegram.org",
 		"X-Content-Type-Options":  "nosniff",
 		"Referrer-Policy":         "no-referrer",
 	}
