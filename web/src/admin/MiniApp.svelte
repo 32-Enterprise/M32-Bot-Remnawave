@@ -1,12 +1,13 @@
 <script lang="ts">
-  import type { StyleName } from '../app/styles/names'
   import type { AdminSettingList, AdminSettingResult, AdminTariffList } from '../lib/types.gen'
   import { api, errText } from './api'
   import AppIcon from './AppIcon.svelte'
   import AppPhoto from './AppPhoto.svelte'
   import { settingNote } from './configView'
+  import CustomDesign from './CustomDesign.svelte'
+  import type { PreviewTarget } from './customView'
   import { can, place } from './menu'
-  import { appState, modeProblem, readiness, type AppState, type Problem } from './miniappView'
+  import { appState, modeProblem, readiness, type AdminStyle, type AppState, type Problem } from './miniappView'
   import MiniMode from './MiniMode.svelte'
   import MiniStage from './MiniStage.svelte'
   import { paletteTitle } from './paletteView'
@@ -19,14 +20,16 @@
   import Toggle from './ui/Toggle.svelte'
 
   // Раздел «Mini App»: режим бота одной кнопкой (ядро включает раздел, кнопку меню и режим вместе), что изменится
-  // и готовность; ниже название и вид строками; справа телефон по несохранённым правкам.
+  // и готовность; ниже название и вид строками; справа телефон по несохранённым правкам. Выбран вид «Свой»: под
+  // видами источник своего дизайна, на телефоне превью через мост.
   let st = $state<AppState | null>(null)
   let on = $state(false)
   let menu = $state(false)
   let fullscreen = $state(true)
   let name = $state('')
-  let saved = $state<StyleName>('card')
-  let picked = $state<StyleName>('card')
+  let saved = $state<AdminStyle>('card')
+  let picked = $state<AdminStyle>('card')
+  let target = $state<PreviewTarget | null>(null)
   let error = $state('')
   let modeErr = $state<Problem | null>(null)
   let modeNote = $state('')
@@ -142,6 +145,7 @@
         </form>
         {#if nameErr}<p class="msg err">{nameErr}</p>{/if}
         <StylePick bind:saved bind:picked {canSave} onpreview={() => stage?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+        {#if picked === 'custom'}<CustomDesign bind:design={st.design} bind:target {canSave} />{/if}
         <AppIcon bind:version={icon} bind:custom={customIcon} />
         <AppPhoto bind:version={photo} />
         <div class="flag">
@@ -170,8 +174,8 @@
       {#if note}<p class="msg ok" role="status">{note}</p>{/if}
     </div>
 
-    <aside class="stage" aria-label="Как увидит абонент" bind:this={stage}>
-      <MiniStage {on} {menu} {name} style={picked} {icon} {photo} />
+    <aside class="stage" class:tall={picked === 'custom'} aria-label="Как увидит абонент" bind:this={stage}>
+      <MiniStage {on} {menu} {name} style={picked} design={target} {icon} {photo} />
     </aside>
   </div>
 {/if}
@@ -192,6 +196,10 @@
     position: sticky;
     top: 24px;
     scroll-margin-top: 56px;
+  }
+  /* Превью своего дизайна с журналом выше окна: колонка листается со страницей. */
+  .stage.tall {
+    position: static;
   }
   .h {
     margin: 36px 0 4px;

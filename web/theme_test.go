@@ -230,3 +230,34 @@ func TestDesignFrame(t *testing.T) {
 		}
 	}
 }
+
+// Админка пускает во фрейм превью свои архивы и ровно источник своего хостинга из app.design_url, при любом виде
+// кабинета: владелец смотрит хостинг до включения «Своего». Адрес не той формы в CSP не попадает.
+func TestAdminDesignFrame(t *testing.T) {
+	cases := []struct {
+		name, hosting, want string
+	}{
+		{"хостинг", "https://design.example.org/a/b?x=1", "; frame-src 'self' https://design.example.org"},
+		{"хостинг с портом", "https://Design.Example.org:8443/", "; frame-src 'self' https://Design.Example.org:8443"},
+		{"нет адреса", "", ""},
+		{"http", "http://design.example.org/", ""},
+		{"точка с запятой", "https://design.example.org;script-src/", ""},
+		{"пробел", "https://design.example.org/ x", ""},
+		{"логин", "https://a:b@design.example.org/", ""},
+	}
+	for _, tc := range cases {
+		th := goodTheme()
+		th.Hosting = tc.hosting
+		csp := get(newHandler(page(), func() Theme { return th }), "GET", "/admin/").Header().Get("Content-Security-Policy")
+		if !strings.HasPrefix(csp, adminCSP) {
+			t.Errorf("%s: CSP админки потеряна: %q", tc.name, csp)
+		}
+		got := strings.TrimSuffix(strings.SplitN(strings.TrimPrefix(csp, adminCSP), "; style-src", 2)[0], ";")
+		if got != tc.want {
+			t.Errorf("%s: frame-src %q, ждали %q (%q)", tc.name, got, tc.want, csp)
+		}
+		if app := get(newHandler(page(), func() Theme { return th }), "GET", "/app/").Header().Get("Content-Security-Policy"); strings.Contains(app, "frame-src") {
+			t.Errorf("%s: хостинг без вида «Свой» попал в CSP кабинета: %q", tc.name, app)
+		}
+	}
+}

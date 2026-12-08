@@ -9,8 +9,14 @@ import { MONEY, parseHello, parseMessage, VERSION, type BridgeError, type EventD
 export type Method = (p: never) => Promise<unknown>
 export type Methods = Partial<Record<MethodName, Method>>
 
-/** Что пишется в журнал моста (превью в админке): рукопожатие, готовность, отказы. */
+/** Что пишется в журнал моста (превью в админке): рукопожатие, готовность, отказы, запросы дизайна. */
 export type LogKind = 'hello' | 'ready' | 'error' | 'request'
+
+/** Подробности записи журнала: метод запроса и текст отказа, когда они известны. */
+export interface LogMore {
+  m?: MethodName
+  text?: string
+}
 
 export interface HostOptions {
   /** Фрейм дизайна: hello принимается только от его окна. */
@@ -30,7 +36,8 @@ export interface HostOptions {
   onFallback(reason: FallbackReason): void
   /** init ушёл: дальше события доходят до дизайна. */
   onInit?(): void
-  onLog?(kind: LogKind, detail: string): void
+  /** Журнал моста: detail это версия SDK у hello, код у error, имя метода у request. */
+  onLog?(kind: LogKind, detail: string, more?: LogMore): void
   now?: () => number
   timer?: { set(fn: () => void, ms: number): unknown; clear(h: unknown): void }
   /** Сколько ждать hello и ready после init, мс. */
@@ -56,7 +63,7 @@ type FrameWindow = { postMessage(m: unknown, target: string, transfer: Transfera
 export function createHost(o: HostOptions): Host {
   const now = o.now ?? (() => Date.now())
   const timer = o.timer ?? { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) }
-  const log = (kind: LogKind, detail: string) => o.onLog?.(kind, detail)
+  const log = (kind: LogKind, detail: string, more?: LogMore) => (more ? o.onLog?.(kind, detail, more) : o.onLog?.(kind, detail))
   const shakes = windowed(HANDSHAKES.max, HANDSHAKES.windowMs, now)
   let port: Port | null = null
   let live = false // init ушёл по текущему порту
@@ -136,9 +143,10 @@ export function createHost(o: HostOptions): Host {
     if (port === p) p.postMessage({ id, ...r })
   }
 
-  function refuse(p: Port, id: number, code: string) {
-    log('error', code)
-    reply(p, id, { ok: false, e: o.fail(code) })
+  function refuse(p: Port, id: number, code: string, m?: MethodName) {
+    const e = o.fail(code)
+    log('error', code, { m, text: e.text })
+    reply(p, id, { ok: false, e })
   }
 
   function onPort(p: Port, raw: unknown) {
@@ -149,13 +157,13 @@ export function createHost(o: HostOptions): Host {
       return refuse(p, parsed.id, parsed.code)
     }
     const { id, m } = parsed.req
-    if (!rate.take() || pending.size >= MAX_PENDING) return refuse(p, id, 'E7008')
-    if (pending.has(id)) return refuse(p, id, 'E7002')
+    if (!rate.take() || pending.size >= MAX_PENDING) return refuse(p, id, 'E7008', m)
+    if (pending.has(id)) return refuse(p, id, 'E7002', m)
     const call = o.methods[m]
-    if (!call || !o.caps().includes(m)) return refuse(p, id, 'E7001')
+    if (!call || !o.caps().includes(m)) return refuse(p, id, 'E7001', m)
     const isMoney = (MONEY as readonly string[]).includes(m)
-    if (isMoney && money) return refuse(p, id, 'E7003')
-    log('request', m)
+    if (isMoney && money) return refuse(p, id, 'E7003', m)
+    if (m !== 'ready') log('request', m)
     pending.add(id)
     if (isMoney) money = true
     const finish = () => {
@@ -169,13 +177,14 @@ export function createHost(o: HostOptions): Host {
         if (m === 'ready' && !ready) {
           ready = true
           if (readyDeadline !== null) timer.clear(readyDeadline)
+          log('ready', '')
         }
         reply(p, id, { ok: true, r: r ?? null })
       },
       (e: unknown) => {
         finish()
         const err = o.error(e)
-        log('error', err.code)
+        log('error', err.code, { m, text: err.text })
         reply(p, id, { ok: false, e: err })
       },
     )

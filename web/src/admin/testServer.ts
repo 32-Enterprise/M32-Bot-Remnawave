@@ -7,7 +7,8 @@ import TestFrame from './TestFrame.svelte'
 export interface Call {
   method: string
   path: string // без /api/admin, со строкой запроса
-  body: unknown
+  body: unknown // JSON разобран, файл как есть
+  type?: string // Content-Type запроса
 }
 
 /** Ответ на запрос: тело JSON или [статус, тело]. Нет ответа: 404. */
@@ -18,8 +19,9 @@ export function fakeServer(routes: Record<string, Route | unknown>) {
   const f = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     const path = url.replace('/api/admin', '')
-    const body = init?.body ? JSON.parse(String(init.body)) : undefined
-    calls.push({ method, path, body })
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : (init?.body ?? undefined)
+    const type = (init?.headers as Record<string, string> | undefined)?.['Content-Type']
+    calls.push(type ? { method, path, body, type } : { method, path, body })
     const bare = path.split('?')[0]
     const hit = routes[`${method} ${path}`] ?? routes[`${method} ${bare}`]
     if (hit === undefined) return new Response('{"code":"E404","text":"нет"}', { status: 404 })

@@ -1,31 +1,83 @@
 <script lang="ts">
-  import type { StyleName } from '../app/styles/names'
+  import type { LogMore } from '../app/design/host'
+  import type { PreviewLogKind } from '../app/design/preview'
+  import type { HomeKind } from '../app/model/home'
+  import { DEFAULT_STYLE } from '../app/styles/names'
+  import BridgeLog from './BridgeLog.svelte'
   import ChatMock from './ChatMock.svelte'
+  import { FAIL_TEXT, LOG_LIMIT, logEntry, type LogEntry, type LogKind, type PreviewFail, type PreviewTarget } from './customView'
+  import DesignFrame from './DesignFrame.svelte'
   import KabPhone from './KabPhone.svelte'
-  import { shownName } from './miniappView'
+  import { shownName, type AdminStyle } from './miniappView'
+  import PreviewTools from './PreviewTools.svelte'
+  import { session } from './session.svelte'
 
   // Колонка с телефоном в разделе «Mini App»: что видит абонент. Чат с ботом (как отвечает бот в нынешнем режиме)
   // или кабинет: главная выбранного вида настоящим кодом вида на примере, в палитре бренда и теме админки.
-  // Всё по несохранённым правкам слева: название, вид, режим.
+  // Всё по несохранённым правкам слева: название, вид, режим. Вид «Свой»: дизайн владельца через мост на примере,
+  // над телефоном состояние, тема и ширина, под ним журнал моста. Дизайн не ответил: на телефоне «Карта», как
+  // у абонента.
   let {
     on,
     menu,
     name,
     style,
+    design = null,
     icon = 0,
     photo = 0,
-  }: { on: boolean; menu: boolean; name: string; style: StyleName; icon?: number; photo?: number } = $props()
+  }: { on: boolean; menu: boolean; name: string; style: AdminStyle; design?: PreviewTarget | null; icon?: number; photo?: number } = $props()
 
   let chat = $state(false)
+  let kind = $state<HomeKind>('active')
+  let scheme = $state<'light' | 'dark'>(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark')
+  let width = $state(375)
+  let log = $state<LogEntry[]>([])
+  let fail = $state<PreviewFail | null>(null)
+  let run = $state(0)
+  let seq = 0
   const title = $derived(shownName(name))
+  const custom = $derived(style === 'custom' && !chat)
+  const side = $derived(session.me?.palette[scheme])
+
+  function add(kind: LogKind, detail: string, more?: LogMore) {
+    log = [...log.slice(1 - LOG_LIMIT), logEntry(++seq, new Date(), kind, detail, more)]
+  }
+
+  function failed(reason: PreviewFail) {
+    if (fail) return
+    fail = reason
+    add('fail', reason)
+  }
+
+  function restart() {
+    log = []
+    fail = null
+    run++
+  }
+
+  // Другой архив или адрес: журнал и откат с чистого листа.
+  $effect(() => {
+    void design?.url
+    log = []
+    fail = null
+  })
 </script>
 
-<div class="stage-in">
+<div class="stage-in" class:custom>
   <div class="seg" role="group" aria-label="Что показать на телефоне">
     <button type="button" aria-pressed={chat} onclick={() => (chat = true)}>{on ? 'Чат с ботом' : 'Сейчас: чат'}</button>
     <button type="button" aria-pressed={!chat} onclick={() => (chat = false)}>{on ? 'Mini App' : 'После включения'}</button>
   </div>
-  <div class="phone">
+  {#if custom}<PreviewTools bind:kind bind:scheme bind:width />{/if}
+  <!-- Свой дизайн в выбранной теме: шапка Telegram цветами стороны палитры, как у абонента. -->
+  <div
+    class="phone"
+    style:--bg={custom ? side?.bg : undefined}
+    style:--surface={custom ? side?.surface : undefined}
+    style:--text={custom ? side?.text : undefined}
+    style:--fill-2={custom ? side?.surface2 : undefined}
+    style:--ink-3={custom ? side?.hint : undefined}
+  >
     <div class="scr">
       <span class="isl" aria-hidden="true"></span>
       <div class="sbar" aria-hidden="true"><span>9:41</span><span>5G</span></div>
@@ -37,18 +89,42 @@
           <span class="nm"><img src={`/app/icon.png?v=${icon}`} alt="" width="18" height="18" /><span class="mock-title">{title}</span></span>
           <span class="tgb" aria-hidden="true">···</span>
         </div>
-        <div class="slot"><KabPhone {style} {name} /></div>
+        <div class="slot">
+          {#if !custom}
+            <KabPhone style={style === 'custom' ? DEFAULT_STYLE : style} {name} />
+          {:else if fail && fail !== 'csp'}
+            <KabPhone style={DEFAULT_STYLE} {name} />
+          {:else if fail === 'csp'}
+            <div class="msg-in">
+              <p>{FAIL_TEXT.csp}</p>
+              <button type="button" onclick={() => location.reload()}>Обновить страницу</button>
+            </div>
+          {:else if design}
+            {#key `${design.url} ${run}`}
+              <DesignFrame target={design} {kind} {scheme} {width} {name} onlog={(k: PreviewLogKind, d: string, m?: LogMore) => add(k, d, m)} onfail={failed} />
+            {/key}
+          {:else}
+            <div class="msg-in"><p>Загрузите архив или сохраните адрес своего хостинга: дизайн появится здесь</p></div>
+          {/if}
+        </div>
       {/if}
     </div>
   </div>
-  <p class="cap">
-    {#if chat}
-      {on ? 'Так бот отвечает абоненту сейчас.' : 'Так бот отвечает сейчас, без Mini App.'} Название и фото берутся из настроек слева.
-    {:else}
-      {on ? 'Так абонент видит кабинет.' : 'Так абонент увидит кабинет после включения.'} Название, иконка, вид и цвет берутся из настроек
-      слева.
-    {/if}
-  </p>
+  {#if custom}
+    <p class="cap">
+      {#if fail}{FAIL_TEXT[fail]}.{:else}Свой дизайн на абоненте-примере: данных абонентов и покупок здесь нет.{/if}
+    </p>
+    <BridgeLog entries={log} onrestart={restart} />
+  {:else}
+    <p class="cap">
+      {#if chat}
+        {on ? 'Так бот отвечает абоненту сейчас.' : 'Так бот отвечает сейчас, без Mini App.'} Название и фото берутся из настроек слева.
+      {:else}
+        {on ? 'Так абонент видит кабинет.' : 'Так абонент увидит кабинет после включения.'} Название, иконка, вид и цвет берутся из настроек
+        слева.
+      {/if}
+    </p>
+  {/if}
 </div>
 
 <style>
@@ -146,6 +222,25 @@
     flex: 1;
     min-height: 0;
     overflow: hidden;
+  }
+  .msg-in {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 12px;
+    height: 100%;
+    padding: 24px;
+    color: var(--ink-3);
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: center;
+  }
+  .msg-in p {
+    margin: 0;
+  }
+  /* Свой дизайн выше окна: переключатели, телефон и журнал листаются вместе со страницей. */
+  .stage-in.custom {
+    position: static;
   }
   .cap {
     max-width: 340px;

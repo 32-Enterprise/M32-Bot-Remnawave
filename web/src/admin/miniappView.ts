@@ -1,4 +1,4 @@
-import { styleName, type StyleName } from '../app/styles/names'
+import { CUSTOM_STYLE, styleName, type StyleName } from '../app/styles/names'
 import { plural } from '../lib/texts'
 import type { AdminSetting } from '../lib/types.gen'
 import { ApiError, errText } from './api'
@@ -7,11 +7,22 @@ import { place } from './menu'
 // Раздел «Mini App»: режим бота, кнопка меню, название, вид, полный экран. Что включается вместе с режимом, решает
 // ядро (core.SetAppMode), здесь только состояние из настроек и подписи.
 
+/** Вид в разделе: три встроенных и «Свой» (дизайн владельца во фрейме, app/design). */
+export type AdminStyle = StyleName | typeof CUSTOM_STYLE
+
+/** Источник своего дизайна из настроек: архив (app.design_sha) или свой хостинг (app.design_url). */
+export interface DesignSource {
+  source: 'archive' | 'url'
+  url: string
+  sha: string
+}
+
 export interface AppState {
   on: boolean // bot.mode=app: бот открывает Mini App
   menu: boolean // app.miniapp: кнопка меню бота открывает Mini App
   name: string // app.name
-  style: StyleName // app.style: вид кабинета
+  style: AdminStyle // app.style: вид кабинета
+  design: DesignSource
   fullscreen: boolean // app.fullscreen
   features: { on: number; all: number } // разделы кабинета (feature.*): сколько включено
   hints: Record<string, string> // описание настройки по ключу
@@ -25,7 +36,8 @@ export function appState(items: AdminSetting[]): AppState {
     on: val('bot.mode') === 'app',
     menu: val('app.miniapp') === 'true',
     name: val('app.name'),
-    style: styleName(val('app.style')),
+    style: val('app.style') === CUSTOM_STYLE ? CUSTOM_STYLE : styleName(val('app.style')),
+    design: { source: val('app.design_source') === 'url' ? 'url' : 'archive', url: val('app.design_url'), sha: val('app.design_sha') },
     fullscreen: val('app.fullscreen') !== 'false',
     features: { on: items.filter((s) => s.group === 'features' && s.value === 'true').length, all: items.filter((s) => s.group === 'features').length },
     hints: Object.fromEntries(items.filter((s) => s.screen === 'miniapp').map((s) => [s.key, s.desc])),
@@ -56,16 +68,34 @@ export function modeWords(on: boolean): { state: string; title: string; button: 
       }
 }
 
-/** Виды кабинета в разделе: название и чем вид отличается. Порядок как в реестре видов (app/styles). */
-export const STYLES: { name: StyleName; title: string; note: string }[] = [
+/** Виды кабинета в разделе: название и чем вид отличается. Порядок как в реестре видов (app/styles), «Свой» последним. */
+export const STYLES: { name: AdminStyle; title: string; note: string }[] = [
   { name: 'card', title: 'Карта', note: 'Подписка картой бренда, под ней круглые действия и устройства' },
   { name: 'wallet', title: 'Кошелёк', note: 'Сцена цвета бренда со сроком, ниже группы строк' },
   { name: 'aura', title: 'Свет', note: 'Циферблат срока на сцене со светом, ниже плитки' },
+  { name: 'custom', title: 'Свой', note: 'Ваш дизайн архивом или со своего хостинга, данные через мост Worker' },
 ]
 
 /** Название вида. */
-export function styleTitle(name: StyleName): string {
+export function styleTitle(name: AdminStyle): string {
   return STYLES.find((s) => s.name === name)?.title ?? name
+}
+
+/** Отказ сохранить вид или источник своего дизайна по-человечески: что не так и что сделать. */
+export function styleProblem(e: unknown): Problem {
+  const code = e instanceof ApiError ? e.body.code : ''
+  switch (code) {
+    case 'E7050':
+      return {
+        text: 'У вида «Свой» нет источника',
+        hint: 'Загрузите архив и нажмите «Сделать активным» или сохраните адрес своего хостинга. До этого абоненты видят прежний вид.',
+      }
+    case 'E7051':
+      return { text: 'Этот адрес на домене бота', hint: 'Свой дизайн держите на другом домене: поддомен бота слишком близок к его входу и API.' }
+    case 'E7052':
+      return { text: 'Архив включается кнопкой «Сделать активным»', hint: 'Выберите архив в списке ниже.' }
+  }
+  return { text: errText(e), hint: '' }
 }
 
 /** Проверка готовности к включению: что в порядке и что ещё сделать. */

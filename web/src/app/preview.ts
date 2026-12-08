@@ -13,11 +13,12 @@ import { APP, type AppCtx } from './context'
 import { endpoints } from './endpoints'
 import { sampleData, type SampleData, type SampleOptions } from './sample'
 import type { Session } from './session'
-import type { StyleName } from './styles/names'
+import { styleName, type CUSTOM_STYLE, type StyleName } from './styles/names'
 
 export interface PreviewOptions extends SampleOptions {
-  /** Вид, в котором рисуется пример. */
-  style: StyleName
+  /** Вид, в котором рисуется пример. «Свой» (превью своего дизайна) берёт у кабинета вид по умолчанию, в главной
+   * примера вид custom, как у абонента. */
+  style: StyleName | typeof CUSTOM_STYLE
   /** Тексты кабинета. */
   t: Readable<Translate>
 }
@@ -90,7 +91,7 @@ export function previewApp(o: PreviewOptions): {
       '/gifts': { gifts: [] },
     }),
   )
-  const ctx: AppCtx = { ep, router: stillRouter(), me, tg: null, win: quietWindow(), session, style: o.style }
+  const ctx: AppCtx = { ep, router: stillRouter(), me, tg: null, win: quietWindow(), session, style: styleName(o.style) }
   return {
     ctx,
     t: o.t,

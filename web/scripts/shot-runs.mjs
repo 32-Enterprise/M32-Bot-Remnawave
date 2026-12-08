@@ -30,6 +30,25 @@ const pick = `async (title, style) => {
 }`
 export const pickStyle = (title, style) => `(${pick})(${JSON.stringify(title)}, ${JSON.stringify(style)})`
 
+// Mini App: выбрать «Свой» (без сохранения) и дождаться, пока дизайн в телефоне позовёт ready: фрейм виден.
+// Дизайн не ответил: «Карта» на телефоне (кабинет в тени .kab-host), снимок тоже нужен. Хост ждёт дизайн до 15 секунд.
+// Пауза после щелчка: телефон прежнего вида успевает смениться.
+export const pickCustom = `(async () => {
+  const opt = [...document.querySelectorAll('.opt')].find((l) => l.querySelector('b')?.textContent === 'Свой')
+  if (!opt) return 'нет'
+  opt.querySelector('input').click()
+  await new Promise((r) => setTimeout(r, 200))
+  for (let i = 0; i < 500; i++) {
+    const kab = document.querySelector('.stage .kab-host')?.shadowRoot?.querySelector('.kab .home')
+    if (document.querySelector('.stage iframe.shown') || kab) {
+      await new Promise((r) => setTimeout(r, 900))
+      return 'ok'
+    }
+    await new Promise((r) => setTimeout(r, 50))
+  }
+  return 'нет'
+})()`
+
 // Утечка стилей кабинета в админку: в Mini App показать все три вида, потом без перезагрузки страницы уйти на экран.
 // Снимок сверяется со снимком того же экрана без захода в Mini App.
 export const afterStyles = (screen) => `(async () => {
