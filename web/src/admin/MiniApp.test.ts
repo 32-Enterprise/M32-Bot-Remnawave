@@ -81,7 +81,7 @@ describe('раздел «Mini App»: помощники', () => {
     expect(modeWords(true)).toMatchObject({ title: 'Бот открывает Mini App', button: 'Выключить Mini App' })
     expect(modeWords(false)).toMatchObject({ title: 'Бот отвечает кнопками в чате', button: 'Включить Mini App' })
     expect(shownName('  ')).toBe('Кабинет')
-    expect(STYLES.map((s) => s.title)).toEqual(['Карта', 'Кошелёк', 'Свет'])
+    expect(STYLES.map((s) => s.title)).toEqual(['Карта', 'Кошелёк', 'Свет', 'Свой'])
     expect(styleTitle('aura')).toBe('Свет')
   })
 

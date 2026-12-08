@@ -16,9 +16,9 @@
   import type { Readable } from 'svelte/store'
   import type { Shown } from '../app/previewMount'
   import type { StyleName } from '../app/styles/names'
-  import { createTexts, type Translate } from '../lib/texts'
-  import type { AdminTextList } from '../lib/types.gen'
-  import { api, errText } from './api'
+  import type { Translate } from '../lib/texts'
+  import { errText } from './api'
+  import { cabinetTexts } from './customView'
   import { frameSheets, withSheets } from './kabSheets'
   import { styleTitle } from './miniappView'
   import { applyPalette } from './paletteView'
@@ -45,10 +45,7 @@
   // Тексты кабинета те же, что увидит абонент: со своими правками владельца.
   async function loadTexts() {
     try {
-      const list = await api<AdminTextList>('GET', '/texts')
-      const texts = createTexts()
-      texts.set({ lang: 'ru', texts: Object.fromEntries(list.items.map((x) => [x.key, x.ru || x.default_ru])) })
-      t = texts.t
+      t = (await cabinetTexts()).t
     } catch (e) {
       error = errText(e)
     }

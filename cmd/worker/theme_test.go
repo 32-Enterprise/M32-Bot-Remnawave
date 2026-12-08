@@ -48,6 +48,11 @@ func TestPageThemeSettings(t *testing.T) {
 	if th := pageTheme(fakeTheme{d: d, ok: true}, cfg, ""); th.Design != (web.DesignSource{Source: "url", URL: d.URL}) {
 		t.Errorf("свой дизайн %+v", th.Design)
 	}
+	// Адрес хостинга идёт в превью админки и без вида «Свой».
+	cfg["app.design_url"] = "https://design.example.org/x/"
+	if th := pageTheme(fakeTheme{}, cfg, ""); th.Hosting != "https://design.example.org/x/" || th.Design != (web.DesignSource{}) {
+		t.Errorf("хостинг для превью %q, дизайн %+v", th.Hosting, th.Design)
+	}
 }
 
 // fakeTheme это ядро для страницы: палитра по умолчанию и заданный свой дизайн.

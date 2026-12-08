@@ -15,13 +15,15 @@ import (
 // чужими цветами до загрузки скрипта: CSS-переменные светлой и тёмной стороны палитры. Fullscreen (app.fullscreen)
 // и Style (app.style) кабинет получает метатегами: Mini App решает про полный экран Telegram и рисует первый кадр
 // в своём виде до первого запроса к API. Design есть при виде «Свой»: кабинет сразу открывает его фрейм, а CSP
-// кабинета пускает во фрейм только его. Origin это адрес сервиса https://<домен> для frame-src архива.
+// кабинета пускает во фрейм только его. Origin это адрес сервиса https://<домен> для frame-src архива. Hosting это
+// адрес своего хостинга из app.design_url при любом виде: CSP админки пускает его во фрейм превью карточки «Свой».
 type Theme struct {
 	Light, Dark []Var
 	Fullscreen  bool
 	Style       string
 	Design      DesignSource
 	Origin      string
+	Hosting     string
 }
 
 // DesignSource это свой дизайн кабинета. Source: archive или url. URL у архива это /design/<sha>/index.html
@@ -129,6 +131,17 @@ func withFrame(csp string, t Theme) string {
 		src = "https://" + o.Host + "/design/"
 	}
 	return csp + "; frame-src " + src
+}
+
+// withAdminFrame добавляет в CSP админки frame-src превью своего дизайна: архивы со своего адреса ('self')
+// и ровно источник своего хостинга. Адрес хостинга не той формы или пустой: CSP прежняя, фрейм только 'self'
+// из default-src.
+func withAdminFrame(csp string, t Theme) string {
+	if !designOK(DesignSource{Source: "url", URL: t.Hosting}) {
+		return csp
+	}
+	u, _ := url.Parse(t.Hosting) // designOK уже разобрал адрес
+	return csp + "; frame-src 'self' https://" + u.Host
 }
 
 // beforeHead вставляет кусок перед </head>. Без </head> страница остаётся прежней.

@@ -1,9 +1,8 @@
 <script lang="ts">
-  import type { StyleName } from '../app/styles/names'
   import type { AdminSettingResult } from '../lib/types.gen'
-  import { api, errText } from './api'
+  import { api } from './api'
   import { settingNote } from './configView'
-  import { STYLES, styleTitle } from './miniappView'
+  import { STYLES, styleProblem, styleTitle, type AdminStyle, type Problem } from './miniappView'
   import { trackPending } from './ui/confirms.svelte'
   import Icon from './ui/Icon.svelte'
 
@@ -11,42 +10,43 @@
   // на столько карточек, сколько видов: четвёртый вид встанет в ряд рядом с «Карта», «Кошелёк», «Свет». Выбор сразу меняет телефон
   // и ничего не пишет; «Сохранить» (и ⌘↵) пишет app.style тем же /settings/set, что и строки «Настроек»: права
   // и журнал в ядре. «Отмена» и Esc возвращают сохранённый вид. Без права менять настройки виды только смотрят.
-  // Где телефон под настройками (узкий экран), кнопка «Как увидит абонент» ведёт к нему.
+  // Где телефон под настройками (узкий экран), кнопка «Как увидит абонент» ведёт к нему. «Свой» без источника
+  // сервер не сохраняет (E7050): отказ словами с подсказкой, что сделать.
   let {
     saved = $bindable(),
     picked = $bindable(),
     canSave,
     onpreview,
-  }: { saved: StyleName; picked: StyleName; canSave: boolean; onpreview?: () => void } = $props()
+  }: { saved: AdminStyle; picked: AdminStyle; canSave: boolean; onpreview?: () => void } = $props()
 
   let busy = $state(false)
-  let error = $state('')
+  let error = $state<Problem | null>(null)
   let note = $state('')
 
   const dirty = $derived(picked !== saved)
 
-  function pick(name: StyleName) {
+  function pick(name: AdminStyle) {
     picked = name
-    error = ''
+    error = null
     note = ''
   }
 
   function cancel() {
     picked = saved
-    error = ''
+    error = null
   }
 
   async function save() {
     if (!dirty || busy || !canSave) return
     busy = true
-    error = ''
+    error = null
     try {
       const res = await api<AdminSettingResult>('POST', '/settings/set', { key: 'app.style', value: picked })
       note = settingNote(res)
       if (trackPending(res)) picked = saved // до «Да» у абонентов прежний вид
       else saved = picked
     } catch (e) {
-      error = errText(e)
+      error = styleProblem(e)
     } finally {
       busy = false
     }
@@ -87,7 +87,7 @@
       <button type="button" class="primary" disabled={busy} onclick={save}>Сохранить<span class="kbd" aria-hidden="true">⌘↵</span></button>
     </div>
   {/if}
-  {#if error}<p class="msg err" role="alert">{error}</p>{/if}
+  {#if error}<p class="msg err" role="alert"><b>{error.text}</b>{#if error.hint}<span>{error.hint}</span>{/if}</p>{/if}
   {#if note}<p class="msg ok" role="status">{note}</p>{/if}
 </div>
 
@@ -195,6 +195,14 @@
   .msg {
     margin: 10px 0 0;
     font-size: 12px;
+  }
+  .msg b {
+    font-weight: 600;
+  }
+  .msg span {
+    display: block;
+    margin-top: 2px;
+    color: var(--ink-2);
   }
   .see {
     display: none;

@@ -73,6 +73,8 @@ func newHandler(fsys fs.FS, theme func() Theme) http.Handler {
 			if section == "app" {
 				data = withAppMeta(data, t)
 				csp = withFrame(csp, t)
+			} else {
+				csp = withAdminFrame(csp, t)
 			}
 			data, csp = withTheme(data, t, csp)
 			w.Header().Set("Content-Security-Policy", csp)
@@ -87,7 +89,8 @@ func newHandler(fsys fs.FS, theme func() Theme) http.Handler {
 
 // Политики безопасности страниц. Кабинету нужен скрипт Telegram и показ во фрейме Telegram Web,
 // админке ни то ни другое: её нельзя встроить никуда. Админке нужны картинки data: для превью фото экрана
-// в «Оформлении» (фото приходит в JSON); картинка скрипт не запускает.
+// в «Оформлении» (фото приходит в JSON); картинка скрипт не запускает. Фрейм админке нужен только для превью
+// своего дизайна: frame-src со своим хостингом ставит withAdminFrame при отдаче страницы.
 const (
 	appCSP   = "default-src 'self'; script-src 'self' https://telegram.org; frame-ancestors https://web.telegram.org"
 	adminCSP = "default-src 'self'; script-src 'self'; img-src 'self' data:; frame-ancestors 'none'"

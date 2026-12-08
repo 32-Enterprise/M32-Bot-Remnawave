@@ -27,11 +27,11 @@ export function client(f: Fetch = (...a) => fetch(...a)) {
   }
 }
 
-// uploader шлёт файл как есть, без JSON: application/octet-stream и X-Worker, длину ставит браузер.
-// Так принимают файлы адреса переезда, файл в сотни мегабайт не раздувается в base64.
+// uploader шлёт файл как есть, без JSON: application/octet-stream (или свой тип) и X-Worker, длину ставит браузер.
+// Так принимают файлы адреса переезда и архив своего дизайна (application/zip), файл не раздувается в base64.
 export function uploader(f: Fetch = (...a) => fetch(...a)) {
-  return async function upload<T>(path: string, file: Blob): Promise<T> {
-    const headers = { 'X-Worker': '1', 'Content-Type': 'application/octet-stream' }
+  return async function upload<T>(path: string, file: Blob, type = 'application/octet-stream'): Promise<T> {
+    const headers = { 'X-Worker': '1', 'Content-Type': type }
     return parse<T>(await f('/api/admin' + path, { method: 'POST', credentials: 'same-origin', headers, body: file }))
   }
 }

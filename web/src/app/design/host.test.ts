@@ -225,6 +225,31 @@ describe('хост моста: запросы', () => {
   })
 })
 
+describe('хост моста: журнал', () => {
+  it('ready одной записью, запросы именем метода, отказы кодом, методом и текстом', async () => {
+    const s = setup({ methods: { ready: async () => null, me: async () => 1, buy: () => Promise.reject(new Error('нет')) }, caps: () => ['ready', 'me', 'buy'], error: () => ({ code: 'E7007', text: 'в превью нельзя' }) })
+    const h = (await s.hello())!
+    h.port.postMessage({ id: 1, m: 'me' })
+    await h.next()
+    h.port.postMessage({ id: 2, m: 'ready' })
+    await h.next()
+    h.port.postMessage({ id: 3, m: 'ready' })
+    await h.next()
+    h.port.postMessage({ id: 4, m: 'buy', p: { tariff_id: 1, days: 30 } })
+    await h.next()
+    h.port.postMessage({ id: 5, m: 'devices' })
+    await h.next()
+    expect(s.log.mock.calls).toEqual([
+      ['hello', '1.0.0'],
+      ['request', 'me'],
+      ['ready', ''],
+      ['request', 'buy'],
+      ['error', 'E7007', { m: 'buy', text: 'в превью нельзя' }],
+      ['error', 'E7001', { m: 'devices', text: 'текст E7001' }],
+    ])
+  })
+})
+
 describe('хост моста: события и откат', () => {
   it('событие уходит только после рукопожатия', async () => {
     const s = setup()
