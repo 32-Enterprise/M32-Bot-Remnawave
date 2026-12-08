@@ -24,7 +24,7 @@ const (
 
 // permExempt это методы ядра, которые не функции админа, с причиной.
 var permExempt = map[string]string{
-	"AcceptLegal": whyUser, "Addons": whyUser, "ApplyPromo": whyUser, "DesignFailed": whyUser,
+	"AcceptLegal": whyUser, "Addons": whyUser, "ApplyPromo": whyUser, "DesignError": whyUser, "DesignFailed": whyUser,
 	"BuyDeviceOnce": whyUser, "BuyGift": whyUser, "BuyOrRemember": whyUser,
 	"BuyTrafficOnce": whyUser, "BuyTrial": whyUser, "CancelGift": whyUser,
 	"CancelPlanOnce": whyUser, "CheckPayment": whyUser, "ClaimGift": whyUser, "ConfirmConsent": whyUser,

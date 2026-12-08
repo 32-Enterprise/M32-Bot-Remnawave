@@ -25,6 +25,7 @@ function setup(ep: Partial<Endpoints> = {}, over: Partial<BridgeDeps> = {}, win?
     ui: vi.fn(),
     ask: vi.fn(async () => true),
     storage: designStorage(null, 'test'),
+    report: vi.fn(),
     ...over,
   }
   const m = bridgeMethods(b)
@@ -111,6 +112,21 @@ describe('методы моста зовут модель кабинета', () 
     await s.call('storage.set', { key: '__proto__', value: 'x' })
     expect(await s.call('storage.get', { key: '__proto__' })).toBe('x')
     expect(await s.call('storage.get', { key: 'k0' })).toBeNull()
+  })
+})
+
+describe('ошибки JS дизайна', () => {
+  it('reportError отдаёт текст и стек колбэку хоста, в живом режиме и в превью', async () => {
+    for (const mode of ['live', 'preview'] as const) {
+      const report = vi.fn()
+      const s = setup({}, { mode, report })
+      expect(await s.call('reportError', { message: 'TypeError: x', stack: 'at app.js:1' })).toBeNull()
+      expect(report).toHaveBeenCalledWith({ message: 'TypeError: x', stack: 'at app.js:1' })
+    }
+  })
+
+  it('reportError есть всегда: без разделов, вне Telegram и без листа', () => {
+    expect(capsFor(ALL, { ...me, features: [] }, false, false)).toContain('reportError')
   })
 })
 

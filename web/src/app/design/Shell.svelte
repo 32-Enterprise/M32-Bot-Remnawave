@@ -1,8 +1,9 @@
 <script lang="ts">
   // Свой дизайн владельца: фрейм-песочница во всё окно и хост моста. Вход, блокировку, техработы, оферту, оплату,
   // получение подарка, лист денег и окна alert и confirm рисует Worker поверх фрейма, дизайн получает visible. Деньги идут через лист Worker с ценой
-  // от сервера (money.svelte.ts), итог дизайн получает событием pay. Дизайн не прислал hello за 15 секунд
-  // или фрейм не загрузился: откат на встроенный вид, сервер пишет сбой в журнал.
+  // от сервера (money.svelte.ts), итог дизайн получает событием pay. Дизайн не прислал hello или ready за 15 секунд
+  // или фрейм не загрузился: откат на встроенный вид, сервер пишет сбой в журнал. Ошибку JS дизайна сервер пишет
+  // в журнал одной записью за сессию.
   import { onDestroy, onMount } from 'svelte'
   import { get } from 'svelte/store'
   import { useT } from '../../lib/context'
@@ -14,7 +15,7 @@
   import Gate from '../Gate.svelte'
   import Legal from '../Legal.svelte'
   import Notice from '../Notice.svelte'
-  import { bridgeError, bridgeFail, designFailed, sessionMe } from '../model/bridge'
+  import { bridgeError, bridgeFail, designErrors, designFailed, sessionMe } from '../model/bridge'
   import type { DesignShellProps } from '../styles'
   import Dialog from './Dialog.svelte'
   import { createHost, type Host } from './host'
@@ -98,7 +99,8 @@
   }
 
   const money = (action: MoneyAsk['action'], p: Record<string, unknown>) => sheet.open({ ...p, action } as MoneyAsk)
-  const methods = bridgeMethods({ app: deps, mode: 'live', now: () => Date.now(), ready: () => (shown = true), ui: (p) => tgUi.set(p), ask, money, storage })
+  const logError = designErrors(deps)
+  const methods = bridgeMethods({ app: deps, mode: 'live', now: () => Date.now(), ready: () => (shown = true), ui: (p) => tgUi.set(p), ask, money, storage, report: (e) => logError(e.message) })
   const offs: (() => void)[] = []
 
   onMount(() => {

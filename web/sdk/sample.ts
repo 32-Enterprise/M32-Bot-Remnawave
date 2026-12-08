@@ -142,7 +142,7 @@ export function sampleHost(win: Window, withPlate = true): Sample {
         else store.set(q.key, q.value)
         return null
       default:
-        return null // ready, ui, openApp, openSupport, openBot, share: в примере ничего не делают
+        return null // ready, ui, openApp, openSupport, openBot, share, reportError: в примере ничего не делают
     }
   }
 

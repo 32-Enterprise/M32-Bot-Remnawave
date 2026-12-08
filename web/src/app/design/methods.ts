@@ -35,6 +35,8 @@ export interface BridgeDeps {
   /** Лист Worker с ценой от сервера. Нет листа: денежных методов нет в caps. */
   money?: (action: PayResult['action'], p: Record<string, unknown>) => Promise<PayResult>
   storage: KeyStore
+  /** Ошибка JS дизайна: у абонента одна запись в журнал сервера за сессию, в превью журнал превью. */
+  report(e: MethodParams['reportError']): void
 }
 
 /** Раздел, без которого метода нет. */
@@ -164,6 +166,7 @@ export function bridgeMethods(b: BridgeDeps): Methods {
     alert: async (p: MethodParams['alert']) => (await b.ask('alert', p.text), null),
     confirm: (p: MethodParams['confirm']) => b.ask('confirm', p.text),
     close: async () => (d.tg?.close?.(), null),
+    reportError: async (p: MethodParams['reportError']) => (b.report(p), null),
     'storage.get': async (p: MethodParams['storage.get']) => b.storage.get(p.key),
     'storage.set': async (p: MethodParams['storage.set']) => {
       if (!b.storage.set(p.key, p.value)) throw fail('E7002')

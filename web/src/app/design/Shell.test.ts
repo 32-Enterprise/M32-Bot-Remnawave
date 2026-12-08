@@ -99,6 +99,15 @@ describe('оболочка своего дизайна', () => {
     expect(visible()).toEqual({ visible: true })
   })
 
+  it('ошибка JS дизайна: одна запись в журнал сервера за сессию', async () => {
+    const s = await show(archive)
+    const h = hosts.at(-1)!
+    expect(await h.o.methods.reportError!({ message: 'TypeError: x is undefined', stack: 'at app.js:1' } as never)).toBeNull()
+    await h.o.methods.reportError!({ message: 'ReferenceError: y' } as never)
+    expect(s.designLog).toHaveBeenCalledTimes(1)
+    expect(s.designLog).toHaveBeenCalledWith('error', 'TypeError: x is undefined')
+  })
+
   it('нет hello за 15 секунд: откат на встроенный вид и запись сбоя', async () => {
     vi.useFakeTimers()
     const s = await show(archive)

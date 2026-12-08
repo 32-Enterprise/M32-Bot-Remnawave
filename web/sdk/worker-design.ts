@@ -93,7 +93,32 @@ export function connect(opts: ConnectOptions = {}): Promise<Design> {
     const s = sampleHost(win)
     return Promise.resolve(design(s.port, s.init, win, opts))
   }
-  return handshake(win, opts.timeoutMs ?? 10_000).then(({ port, init }) => design(port, init, win, opts))
+  return handshake(win, opts.timeoutMs ?? 10_000).then(({ port, init }) => {
+    const wd = design(port, init, win, opts)
+    watchErrors(wd, win)
+    return wd
+  })
+}
+
+/** Ошибки JS страницы кабинету через reportError: window error и unhandledrejection, не чаще раза в секунду
+ * и не больше 20 за страницу. Текст и стек обрезаются до пределов моста. */
+function watchErrors(wd: Design, win: Window) {
+  if (!wd.has('reportError')) return
+  let sent = 0
+  let last = -Infinity
+  const send = (err: unknown, text: string) => {
+    const now = Date.now()
+    if (sent >= 20 || now - last < 1000) return
+    sent++
+    last = now
+    const e = err as { message?: unknown; stack?: unknown } | null | undefined
+    const message = (typeof e?.message === 'string' && e.message) || text || String(err)
+    const p: MethodParams['reportError'] = { message: message.slice(0, 1024) || 'Error' }
+    if (typeof e?.stack === 'string' && e.stack) p.stack = e.stack.slice(0, 2048)
+    wd.reportError(p).catch(() => {})
+  }
+  win.addEventListener('error', (e) => send((e as ErrorEvent).error, (e as ErrorEvent).message))
+  win.addEventListener('unhandledrejection', (e) => send((e as PromiseRejectionEvent).reason, ''))
 }
 
 /** hello кабинету, welcome с портом от него же и первое событие init по порту. Кабинет не знает версию: отказ

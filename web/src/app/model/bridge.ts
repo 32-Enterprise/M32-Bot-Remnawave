@@ -90,6 +90,16 @@ export function designFailed(d: Pick<ModelDeps, 'ep'>, reason: FallbackReason): 
   d.ep.designLog(reason).catch(() => {})
 }
 
+/** Ошибки JS дизайна в журнал сервера: первая за жизнь страницы, остальные нет. Сервер тоже пишет одну на сессию. */
+export function designErrors(d: Pick<ModelDeps, 'ep'>): (message: string) => void {
+  let sent = false
+  return (message) => {
+    if (sent) return
+    sent = true
+    d.ep.designLog('error', message).catch(() => {})
+  }
+}
+
 /** Главная текущей сессии. Вход заново (сессия кончилась в Telegram) создаёт новый загрузчик: этот идёт за ним,
  * поэтому мост, созданный один раз, видит свежую главную. */
 export function sessionMe(session: Pick<Session, 'state' | 'revision' | 'me'>): Loader<MeResponse> {

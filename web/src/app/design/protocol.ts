@@ -78,6 +78,7 @@ export const METHODS = {
   alert: { text: str(1, 256) },
   confirm: { text: str(1, 256) },
   close: {},
+  reportError: { message: str(1, 1024), stack: str(1, 2048, true) },
   'storage.get': { key: KEY },
   'storage.set': { key: KEY, value: { t: 'nstr', max: 2048 } },
 } as const satisfies Record<MethodName, Schema>

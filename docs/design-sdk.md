@@ -135,10 +135,15 @@ const wd = await connect()
 | `alert` | `{ text }` | сообщение до 256 знаков: окно Telegram или лист Worker в браузере |
 | `confirm` | `{ text }` | вопрос до 256 знаков; ответ `true` или `false` |
 | `close` | | закрыть Mini App; только в Telegram |
+| `reportError` | `{ message, stack? }` | сообщить об ошибке страницы: текст до 1024 знаков, стек до 2048 |
 | `storage.get` | `{ key }` | значение по ключу или `null`; удобнее `wd.storage.get(key)` |
 | `storage.set` | `{ key, value }` | записать значение до 2048 знаков, `null` удаляет; до 50 ключей; удобнее `wd.storage.set(key, value)` |
 
 Ключ хранилища: латиница, цифры и знаки `. _ -`, до 64 знаков.
+
+Ошибки JS страницы (`error` и `unhandledrejection` окна) SDK во фрейме кабинета отправляет сам через `reportError`,
+не чаще раза в секунду и не больше 20 за страницу; пойманную ошибку можно отправить так же:
+`wd.reportError({ message: e.message, stack: e.stack })`. У абонента сервер пишет в журнал первую ошибку за сессию.
 
 ## Деньги
 

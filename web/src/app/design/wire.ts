@@ -53,6 +53,8 @@ export interface MethodParams {
   alert: { text: string }
   confirm: { text: string }
   close: void
+  /** Ошибка JS страницы: текст и стек. SDK шлёт её сам по window error и unhandledrejection. */
+  reportError: { message: string; stack?: string }
   'storage.get': { key: string }
   'storage.set': { key: string; value: string | null }
 }
@@ -104,6 +106,7 @@ export interface MethodResults {
   alert: null
   confirm: boolean
   close: null
+  reportError: null
   'storage.get': string | null
   'storage.set': null
 }

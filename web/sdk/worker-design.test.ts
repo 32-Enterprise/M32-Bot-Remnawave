@@ -15,19 +15,22 @@ const readTexts = (lang: string): Record<string, string> =>
 const flush = () => new Promise((r) => setTimeout(r, 0))
 
 type Listener = (e: MessageEvent) => void
-/** Окно с одним набором слушателей message; postMessage доставляет событие от from с источником origin. */
+/** Окно со слушателями по типу события; postMessage доставляет message от from с источником origin. */
 function fakeWindow(origin: string) {
-  const listeners = new Set<Listener>()
+  const listeners = new Map<string, Set<Listener>>()
+  const of = (type: string) => listeners.get(type) ?? listeners.set(type, new Set()).get(type)!
   const w = {
     parent: null as unknown,
     document,
     from: null as unknown,
-    addEventListener: (_: string, f: Listener) => void listeners.add(f),
-    removeEventListener: (_: string, f: Listener) => void listeners.delete(f),
+    addEventListener: (type: string, f: Listener) => void of(type).add(f),
+    removeEventListener: (type: string, f: Listener) => void of(type).delete(f),
     postMessage(data: unknown, _target: string, transfer: Transferable[] = []) {
       const e = { data, source: w.from, origin, ports: transfer } as unknown as MessageEvent
-      setTimeout(() => listeners.forEach((f) => f(e)))
+      setTimeout(() => of('message').forEach((f) => f(e)))
     },
+    /** Событие окна, например error или unhandledrejection. */
+    fire: (type: string, e: object) => of(type).forEach((f) => f(e as MessageEvent)),
   }
   return w
 }
@@ -109,6 +112,33 @@ describe('SDK против хоста кабинета', () => {
     await flush()
     expect(seen).toEqual([false])
     expect(wd.state.visible).toBe(true)
+  })
+
+  it('ошибки JS страницы уходят кабинету reportError: не чаще раза в секунду и не больше 20 за страницу', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const got: { message: string; stack?: string }[] = []
+      const { win } = framed({ reportError: async (p: never) => (got.push(p), null) }, ['reportError'])
+      await connect({ window: win })
+      const fw = win as unknown as ReturnType<typeof fakeWindow>
+      const boom = new Error('boom')
+      fw.fire('error', { message: 'Uncaught Error: boom', error: boom })
+      fw.fire('error', { message: 'second' })
+      await flush()
+      expect(got).toEqual([{ message: 'boom', stack: boom.stack!.slice(0, 2048) }])
+      vi.setSystemTime(Date.now() + 1_001)
+      fw.fire('unhandledrejection', { reason: 'x'.repeat(5_000) })
+      await flush()
+      expect(got[1]).toEqual({ message: 'x'.repeat(1024) })
+      for (let i = 0; i < 30; i++) {
+        vi.setSystemTime(Date.now() + 1_001)
+        fw.fire('error', { message: 'again ' + i })
+      }
+      await flush()
+      expect(got).toHaveLength(20)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('кабинет не знает версию протокола: отказ E7006 сразу, без ожидания', async () => {

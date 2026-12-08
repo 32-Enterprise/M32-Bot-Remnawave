@@ -77,7 +77,7 @@ export function endpoints(api: Api) {
     giftShow: (id: number) => api.post<GiftBuyResponse>('/gift/show', { id }),
     giftCancel: (id: number) => api.post<GiftCancelResponse>('/gift/cancel', { id }),
     giftClaim: (code: string) => api.post<GiftClaimResponse>('/gift/claim', { code }),
-    designLog: (reason: FallbackReason) => api.post<Record<string, never>>('/log', { reason }),
+    designLog: (reason: FallbackReason | 'error', message?: string) => api.post<Record<string, never>>('/log', message === undefined ? { reason } : { reason, message }),
   }
 }
 

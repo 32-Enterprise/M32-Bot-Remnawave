@@ -777,6 +777,7 @@ export interface ConsentView {
 
 export interface DesignLogRequest {
   reason: string;
+  message?: string;
 }
 
 export interface DesignView {

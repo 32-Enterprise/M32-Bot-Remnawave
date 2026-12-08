@@ -25,7 +25,7 @@ func TestDesignLog(t *testing.T) {
 			t.Fatalf("тело %s: %d %s", body, rec.Code, rec.Body)
 		}
 	}
-	if rec := e.as(tok, "POST", "/api/app/log", `{"reason":"`+strings.Repeat("x", 600)+`"}`); rec.Code != 413 {
+	if rec := e.as(tok, "POST", "/api/app/log", `{"reason":"`+strings.Repeat("x", designLogBody)+`"}`); rec.Code != 413 {
 		t.Fatalf("большое тело: %d %s", rec.Code, rec.Body)
 	}
 	if rec := e.req("POST", "/api/app/log", `{"reason":"load"}`); rec.Code != 401 {
@@ -51,5 +51,19 @@ func TestDesignLogRate(t *testing.T) {
 	// Другая сессия считается отдельно.
 	if rec := e.as(e.login(13), "POST", "/api/app/log", `{"reason":"load"}`); rec.Code != 200 {
 		t.Fatalf("другая сессия: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// Ошибка JS своего дизайна: причина error с текстом ошибки; текст только у неё, у error он обязателен.
+func TestDesignLogError(t *testing.T) {
+	e := newAppEnv(t)
+	tok := e.login(15)
+	if rec := e.as(tok, "POST", "/api/app/log", `{"reason":"error","message":"TypeError: x is undefined"}`); rec.Code != 200 {
+		t.Fatalf("ошибка: %d %s", rec.Code, rec.Body)
+	}
+	for _, body := range []string{`{"reason":"error"}`, `{"reason":"error","message":""}`, `{"reason":"timeout","message":"x"}`} {
+		if rec := e.as(tok, "POST", "/api/app/log", body); rec.Code != 400 {
+			t.Fatalf("тело %s: %d %s", body, rec.Code, rec.Body)
+		}
 	}
 }

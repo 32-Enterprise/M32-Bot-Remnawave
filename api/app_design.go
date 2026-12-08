@@ -13,13 +13,14 @@ import (
 const (
 	designLogMax    = 5
 	designLogWindow = time.Minute
-	designLogBody   = 256
+	designLogBody   = 8 << 10
 )
 
 // DesignLogRequest это сбой своего дизайна: timeout, дизайн не прислал hello за 15 секунд; load, фрейм не загрузился;
-// ready, hello пришёл, а ready нет за 15 секунд после init.
+// ready, hello пришёл, а ready нет за 15 секунд после init; error, ошибка JS в дизайне, её текст в Message.
 type DesignLogRequest struct {
-	Reason string `json:"reason"`
+	Reason  string `json:"reason"`
+	Message string `json:"message,omitempty"`
 }
 
 func (a *App) designRoutes() {
@@ -32,7 +33,16 @@ func (a *App) designRoutes() {
 		if err := DecodeMax(w, r, &in, designLogBody); err != nil {
 			return nil, err
 		}
-		if err := a.Core.DesignFailed(r.Context(), au.User.ID, au.Session.ID, in.Reason); err != nil {
+		var err error
+		switch {
+		case in.Reason == "error":
+			err = a.Core.DesignError(r.Context(), au.User.ID, au.Session.ID, in.Message)
+		case in.Message != "":
+			err = core.ErrInvalid
+		default:
+			err = a.Core.DesignFailed(r.Context(), au.User.ID, au.Session.ID, in.Reason)
+		}
+		if err != nil {
 			return nil, err
 		}
 		return struct{}{}, nil
