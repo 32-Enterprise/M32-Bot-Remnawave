@@ -383,6 +383,19 @@ version_at_least() {
   [ -n "$1" ] && [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" = "$2" ]
 }
 
+# have_sudo: на сервере есть sudo. Отдельной функцией, чтобы подменять в тестах.
+have_sudo() { command -v sudo >/dev/null 2>&1; }
+
+# run_as root|worker: начало команды в подсказках. На свежем Debian sudo часто нет: тогда root запускает сам,
+# а от пользователя worker через runuser.
+run_as() {
+  if have_sudo; then
+    if [ "$1" = root ]; then printf 'sudo '; else printf 'sudo -u worker '; fi
+  elif [ "$1" != root ]; then
+    printf 'runuser -u worker -- '
+  fi
+}
+
 require_root() {
   [ "$(id -u)" -eq 0 ] || die "Нужны права root." "Запустите так: curl -fsSL $SCRIPT_URL | sudo bash"
 }
@@ -446,7 +459,7 @@ latest_tag() {
       return 0
     fi
   done
-  die "не удалось узнать версию последнего релиза (шагов: $hop)" "Укажите версию сами: ... | sudo bash -s -- --version v1.2.3"
+  die "не удалось узнать версию последнего релиза (шагов: $hop)" "Укажите версию сами: ... | $(run_as root)bash -s -- --version v1.2.3"
 }
 
 # download_release DIR ARCH VERSION кладёт в DIR бинарник, SHA256SUMS и подпись.
@@ -1166,7 +1179,7 @@ set_owner_password() {
     fi
     [ "$i" -eq 3 ] || warn "Пароль не задан, попробуйте ещё раз."
   done
-  warn "Пароль не задан. Позже: sudo -u worker env WORKER_ENV_FILE=$ENV_FILE $BIN admin password"
+  warn "Пароль не задан. Позже: $(run_as worker)worker admin password"
 }
 
 # admin_link печатает ссылку на админку: без неё адрес админки отвечает 404, ворота прячут её от сканеров.
@@ -1283,8 +1296,8 @@ passport() {
 usage() {
   splash
   card "Как запускать"
-  cline "${A2}curl -fsSL $SCRIPT_URL | sudo bash$Z"
-  cnote "с ключами: ... | sudo bash -s -- --version v1.2.3"
+  cline "${A2}curl -fsSL $SCRIPT_URL | $(run_as root)bash$Z"
+  cnote "с ключами: ... | $(run_as root)bash -s -- --version v1.2.3"
   cend
   card "Ключи"
   crow "--version v1.2.3" "поставить эту версию вместо последней" 19
@@ -1313,7 +1326,7 @@ finale() {
     crow "админка" "$A2$ADMIN_URL$Z"
     crow "" "${M}пускает этот браузер на 30 дней, никому не пересылайте$Z"
   else
-    crow "админка" "Ссылку на админку покажет команда: sudo -u worker $BIN admin link или /admin в боте"
+    crow "админка" "Ссылку на админку покажет команда: $(run_as worker)worker admin link или /admin в боте"
   fi
   if [ "${HTTPS_DONE:-0}" -eq 1 ]; then
     crow "https" "Caddy выпустит сертификат сам за минуту"
@@ -1327,10 +1340,10 @@ finale() {
   cline "${A}3$Z  Настройте копию $DATA_DIR/backups на другой сервер"
   cend
   card "Обновление и команды" "$M"
-  crow "обновить" "${A2}sudo worker update$Z  ${M}бэкап до, откат при сбое$Z" 15
-  crow "ссылка админки" "sudo -u worker worker admin link" 15
+  crow "обновить" "${A2}$(run_as root)worker update$Z  ${M}бэкап до, откат при сбое$Z" 15
+  crow "ссылка админки" "$(run_as worker)worker admin link" 15
   crow "журнал" "journalctl -u worker -f" 15
-  crow "бэкап сейчас" "sudo -u worker worker backup" 15
+  crow "бэкап сейчас" "$(run_as worker)worker backup" 15
   crow "документация" "$REPO_URL" 15
   cend
   printf '\n'
@@ -1340,8 +1353,8 @@ finale() {
 already_installed() {
   card "M32 уже установлен"
   crow "версия" "$(installed_version)"
-  crow "обновить" "${A2}sudo worker update$Z  ${M}с бэкапом и откатом$Z"
-  crow "бинарник" "только заменить бинарник этим установщиком: ... | sudo bash -s -- --update-binary"
+  crow "обновить" "${A2}$(run_as root)worker update$Z  ${M}с бэкапом и откатом$Z"
+  crow "бинарник" "только заменить бинарник этим установщиком: ... | $(run_as root)bash -s -- --update-binary"
   cend
   printf '\n'
 }
@@ -1372,7 +1385,7 @@ main() {
         show_help=1
         shift
         ;;
-      *) die "неизвестный ключ $1" "Список ключей: ... | sudo bash -s -- --help" ;;
+      *) die "неизвестный ключ $1" "Список ключей: ... | $(run_as root)bash -s -- --help" ;;
     esac
   done
   if [ -n "$version" ]; then
@@ -1434,7 +1447,7 @@ main() {
     ok "бинарник $version на месте, служба перезапущена"
     banner "✓  БИНАРНИК ЗАМЕНЁН   ·   $version"
     card "Дальше"
-    crow "ссылка админки" "sudo -u worker $BIN admin link" 15
+    crow "ссылка админки" "$(run_as worker)worker admin link" 15
     crow "журнал" "journalctl -u worker -f" 15
     cend
     printf '\n'

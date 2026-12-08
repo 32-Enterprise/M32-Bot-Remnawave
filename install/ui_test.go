@@ -229,7 +229,7 @@ func TestUnexpectedFailureCard(t *testing.T) {
 
 // Итог: адрес бота, ссылка на админку, что дальше и как обновлять; без https полоса предупреждает.
 func TestFinale(t *testing.T) {
-	vars := `BOT_USERNAME=m32_bot; DOMAIN=bot.example.com; ADMIN_URL=https://bot.example.com/admin/g/abc; `
+	vars := `have_sudo() { return 0; }; BOT_USERNAME=m32_bot; DOMAIN=bot.example.com; ADMIN_URL=https://bot.example.com/admin/g/abc; `
 	out, err := bash(t, nil, vars+`HTTPS_DONE=1; finale`)
 	if err != nil {
 		t.Fatal(err)
@@ -289,5 +289,30 @@ task "делаю|сделано" f`)
 	}
 	if !strings.Contains(out, "строка дела") {
 		t.Errorf("в карточке нет хвоста журнала:\n%s", out)
+	}
+}
+
+// Команды в подсказках работают и там, где sudo нет (свежий Debian, вход root): без sudo root запускает сам,
+// от пользователя worker через runuser. Где sudo есть, подсказки прежние.
+func TestHintsWithoutSudo(t *testing.T) {
+	vars := `BOT_USERNAME=m32_bot; DOMAIN=bot.example.com; ADMIN_URL=; HTTPS_DONE=1; `
+	out, err := bash(t, nil, vars+`have_sudo() { return 1; }; finale; already_installed; usage`)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if strings.Contains(out, "sudo") {
+		t.Errorf("без sudo в подсказках sudo:\n%s", out)
+	}
+	for _, want := range []string{"worker update", "runuser -u worker -- worker admin link", "runuser -u worker -- worker backup",
+		"| bash -s -- --update-binary", "| bash -s -- --version v1.2.3"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("без sudo нет %q\n%s", want, out)
+		}
+	}
+	out, _ = bash(t, nil, vars+`have_sudo() { return 0; }; finale; already_installed`)
+	for _, want := range []string{"sudo worker update", "sudo -u worker worker admin link", "| sudo bash -s -- --update-binary"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("с sudo нет %q\n%s", want, out)
+		}
 	}
 }
