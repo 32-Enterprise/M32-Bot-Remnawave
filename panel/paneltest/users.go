@@ -44,6 +44,7 @@ func (p *Panel) view(u *User) map[string]any {
 		"activeInternalSquads": squads,
 		"description":          u.Description,
 		"createdAt":            u.CreatedAt.UTC().Format("2006-01-02T15:04:05.000Z"),
+		"userTraffic":          traffic(u),
 	}
 	if p.gen == V3 {
 		out["id"] = u.ID
@@ -51,6 +52,15 @@ func (p *Panel) view(u *User) map[string]any {
 		out["uuid"] = u.UUID
 	}
 	return out
+}
+
+// traffic это блок userTraffic, как его отдают 2.x и 3.x: первое подключение null, пока абонент не подключался.
+func traffic(u *User) map[string]any {
+	var first any
+	if !u.FirstConnectedAt.IsZero() {
+		first = u.FirstConnectedAt.UTC().Format("2006-01-02T15:04:05.000Z")
+	}
+	return map[string]any{"usedTrafficBytes": 0, "lifetimeUsedTrafficBytes": 0, "onlineAt": nil, "firstConnectedAt": first}
 }
 
 // find ищет абонента по идентификатору этого поколения.

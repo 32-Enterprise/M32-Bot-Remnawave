@@ -106,6 +106,11 @@ func newAdminEnvWith(t *testing.T, design Designer, photos core.PhotoUploader) *
 	if err := e.cfg.Set("summary.tz", "UTC"); err != nil {
 		t.Fatal(err)
 	}
+	// Проверка подключения после выдачи подписки здесь не нужна: её задача заняла бы номер в общем счётчике фейка
+	// и сдвинула номера абонентов и платежей в эталонах, на которые опираются тесты админки.
+	if err := e.cfg.Set("notify.connect_minutes", "0"); err != nil {
+		t.Fatal(err)
+	}
 	e.stars = stars.New(e.cfg)
 	e.rec = gatewaytest.NewFakeRecurrer("s")
 	e.sender = &coretest.Sender{}
