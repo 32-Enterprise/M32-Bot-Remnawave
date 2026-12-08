@@ -11,7 +11,8 @@
   import Icon from './Icon.svelte'
 
   // Кнопка «Ещё» с всплывающим списком редких действий. Закрывается выбором, щелчком мимо и Esc.
-  // text: кнопка с подписью и стрелкой вместо трёх точек. Пункт с href ведёт ссылкой.
+  // text: кнопка с подписью и стрелкой вместо трёх точек, до 640 точек только значком (имя кнопки остаётся
+  // в aria-label). Пункт с href ведёт ссылкой.
   let { items, label = 'Ещё', text = '' }: { items: MoreItem[]; label?: string; text?: string } = $props()
 
   let open = $state(false)
@@ -39,7 +40,9 @@
 {#if items.length}
   <span class="more" bind:this={box}>
     {#if text}
-      <button type="button" class="btn" aria-haspopup="menu" aria-expanded={open} onclick={() => (open = !open)}>{text}<Icon name="chevd" /></button>
+      <button type="button" class="btn named" aria-label={text} aria-haspopup="menu" aria-expanded={open} onclick={() => (open = !open)}
+        ><span class="txt">{text}</span><Icon name="chevd" cls="chev" /><Icon name="more" cls="dots" /></button
+      >
     {:else}
       <button type="button" class="btn icon" title={label} aria-label={label} aria-expanded={open} onclick={() => (open = !open)}
         ><Icon name="more" /></button
@@ -83,5 +86,21 @@
   }
   .menu button.danger {
     color: var(--danger-fg);
+  }
+  .named :global(svg.dots) {
+    display: none;
+  }
+  @media (max-width: 640px) {
+    .txt,
+    .named :global(svg.chev) {
+      display: none;
+    }
+    .named {
+      width: 32px;
+      padding: 0;
+    }
+    .named :global(svg.dots) {
+      display: block;
+    }
   }
 </style>

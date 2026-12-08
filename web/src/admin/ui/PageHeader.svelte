@@ -72,4 +72,11 @@
     align-items: center;
     gap: 8px;
   }
+  /* Телефон: действия занимают свою строку целиком, экран может растянуть их по ширине. */
+  @media (max-width: 640px) {
+    .ph-a {
+      flex: 1 1 auto;
+      justify-content: flex-end;
+    }
+  }
 </style>

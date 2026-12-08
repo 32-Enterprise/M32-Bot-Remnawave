@@ -65,12 +65,14 @@
 </script>
 
 <BarActions>
-  <div class="seg" role="group" aria-label="Период">
-    {#each PERIODS as p (p.id)}
-      <button type="button" aria-pressed={period === p.id} onclick={() => (period = p.id)}>{p.title}</button>
-    {/each}
+  <div class="acts">
+    <div class="seg period" role="group" aria-label="Период">
+      {#each PERIODS as p (p.id)}
+        <button type="button" aria-pressed={period === p.id} onclick={() => (period = p.id)}>{p.title}</button>
+      {/each}
+    </div>
+    <MoreMenu items={quick} text="Действия" />
   </div>
-  <MoreMenu items={quick} text="Действия" />
 </BarActions>
 
 {#if error}<Note tone="danger">{error}</Note>{/if}
@@ -106,6 +108,11 @@
 <LastPayments />
 
 <style>
+  .acts {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
   .stat-row {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -155,7 +162,17 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
+  /* Телефон: период растянут на строку, «Действия» значком рядом. */
   @media (max-width: 640px) {
+    .acts {
+      flex: 1 1 100%;
+    }
+    .period {
+      flex: 1;
+    }
+    .period button {
+      flex: 1;
+    }
     .stat-row {
       gap: 12px;
     }

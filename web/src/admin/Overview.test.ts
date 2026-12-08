@@ -3,6 +3,9 @@ import { golden } from '../lib/testing/golden'
 import type { AdminAttention, AdminMe, AdminMenu, AdminOverview, AdminPayment, AdminPaymentList } from '../lib/types.gen'
 import App from './App.svelte'
 import Overview from './Overview.svelte'
+import overviewSource from './Overview.svelte?raw'
+import moreSource from './ui/MoreMenu.svelte?raw'
+import headSource from './ui/PageHeader.svelte?raw'
 import { resetMenu } from './menuState.svelte'
 import { session } from './session.svelte'
 import { button, fakeServer, settle, showScreen, unmountScreen } from './testServer'
@@ -167,6 +170,23 @@ describe('быстрые действия в заголовке страницы
       ['Промокод', '#/sales/promos'],
       ['Рассылка', '#/sales/broadcasts'],
     ])
+  })
+
+  it('кнопка «Действия» названа подписью, на телефоне значком; период растянут в той же строке', async () => {
+    location.hash = '#/overview'
+    resetMenu()
+    server({ 'GET /me': golden<AdminMe>('admin_me_owner'), 'GET /menu': golden<AdminMenu>('admin_menu'), 'GET /confirms': { items: [] } })
+    const root = await showScreen(App)
+    await settle()
+    const b = root.querySelector<HTMLButtonElement>('.page-head button[aria-haspopup="menu"]')!
+    expect(b.getAttribute('aria-label')).toBe('Действия')
+    expect(b.querySelector('.txt')?.textContent).toBe('Действия')
+    expect(b.querySelector('svg.dots')).not.toBeNull()
+    const phone = (src: string) => src.slice(src.indexOf('@media (max-width: 640px)'))
+    expect(phone(moreSource)).toMatch(/\.txt,[^{]*svg\.chev\)\s*{\s*display:\s*none/)
+    expect(phone(headSource)).toMatch(/\.ph-a\s*{\s*flex:\s*1 1 auto/)
+    expect(phone(overviewSource)).toMatch(/\.acts\s*{\s*flex:\s*1 1 100%/)
+    expect(phone(overviewSource)).toMatch(/\.period\s*{\s*flex:\s*1/)
   })
 
   it('помощник без прав на выдачу, промокоды и рассылки их не видит', async () => {
