@@ -134,6 +134,8 @@ var base = []Def{
 		Desc: "Не принимать адреса сервисов одноразовой почты из встроенного списка"},
 	{Key: "mail.block_domains", Kind: KindString, Default: "", Group: "mail", Money: true,
 		Desc: "Свои запрещённые почтовые домены через запятую, например spam.example. Поддомены тоже закрыты"},
+	{Key: "trial.auto", Kind: KindBool, Default: "false", Group: "trial",
+		Desc: "Пробный период включается сам при первом /start: человек заходит в бота и в Mini App уже с пробным. Ссылка подарка пробный не включает"},
 	{Key: "trial.email", Kind: KindBool, Default: "false", Group: "trial",
 		Desc: "Выдавать ли пробный период абонентам без Telegram (вход по почте). Завести почту проще, чем Telegram, поэтому по умолчанию выключено. Если задан канал пробного периода, таким абонентам пробный не выдаётся: подписку на канал по почте не проверить"},
 	{Key: "trial.days", Kind: KindInt, Default: "3", Group: "trial",

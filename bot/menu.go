@@ -89,13 +89,29 @@ func (b *Bot) menu(ctx context.Context, r *req) (Screen, error) {
 // и строкой баланс, если на нём есть деньги. Без заголовка и таблицы: название сервиса уже на фото и на кнопке.
 // Свой текст bot.menu без {status} (так его правили, пока статус стоял таблицей) идёт под строкой о подписке.
 func (b *Bot) startText(r *req, sub core.Subscription, hasSub bool) string {
+	status := b.statusLines(r, sub, hasSub)
+	return withStatus(b.t(r, "bot.menu", map[string]string{"status": status, "balance": money(r.user.Balance)}), status)
+}
+
+// appText это текст экрана «Открыть» режима Mini App: приветствие bot.app со строкой о подписке.
+func (b *Bot) appText(r *req, sub core.Subscription, hasSub bool) string {
+	status := b.statusLines(r, sub, hasSub)
+	return withStatus(b.t(r, "bot.app", map[string]string{"app": b.setting(r, "app.name"), "status": status}), status)
+}
+
+// statusLines это строка о подписке и, если на балансе есть деньги, строка баланса.
+func (b *Bot) statusLines(r *req, sub core.Subscription, hasSub bool) string {
 	status := b.status(r, sub, hasSub)
 	if b.feature(r, core.FeatureBalance) && r.user.Balance != 0 {
 		status += "\n" + b.t(r, "status.balance", map[string]string{"balance": money(r.user.Balance)})
 	}
-	text := b.t(r, "bot.menu", map[string]string{"status": status, "balance": money(r.user.Balance)})
+	return status
+}
+
+// withStatus ставит строку о подписке над своим текстом владельца, если в нём нет {status}.
+func withStatus(text, status string) string {
 	if !strings.Contains(text, status) {
-		text = status + "\n\n" + text
+		return status + "\n\n" + text
 	}
 	return text
 }

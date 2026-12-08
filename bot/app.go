@@ -96,7 +96,7 @@ func (b *Bot) appScreen(ctx context.Context, r *req, sub core.Subscription, hasS
 	// Текст кнопки возвращает из HTML dress: экранированное t название не попадёт в кнопку с &lt; вместо <.
 	text := b.t(r, "btn.open_app", map[string]string{"app": name})
 	open := Button{Key: "btn.open_app", Text: text, WebApp: b.miniAppURL()}
-	s := Screen{Photo: "app", Text: b.startText(r, sub, hasSub), Rows: [][]Button{{open.as(styleMain)}}}
+	s := Screen{Photo: "app", Text: b.appText(r, sub, hasSub), Rows: [][]Button{{open.as(styleMain)}}}
 	if !b.feature(r, core.FeatureSupport) {
 		return s, nil
 	}

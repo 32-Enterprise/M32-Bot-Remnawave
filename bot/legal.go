@@ -52,7 +52,7 @@ func (b *Bot) onLegal(ctx context.Context, r *req, d Data) error {
 		}
 		return nil
 	}
-	return b.showMenu(ctx, r)
+	return b.startMenu(ctx, r)
 }
 
 // maxAfterLegal это предел памяти для начатого до согласия: промокод или подарок из ссылки.

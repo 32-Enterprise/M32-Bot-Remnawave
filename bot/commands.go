@@ -54,7 +54,7 @@ func (b *Bot) onStart(ctx context.Context, r *req, arg string) error {
 	case "g":
 		return b.claimGift(ctx, r, val)
 	}
-	return b.showMenu(ctx, r)
+	return b.startMenu(ctx, r)
 }
 
 // startArg разбирает параметр /start: ref_<код>, promo_<код>, g_<код подарка>, c_<код кампании>, paid_<число>,
