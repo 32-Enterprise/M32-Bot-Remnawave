@@ -64,7 +64,7 @@ describe('каркас', () => {
     ])
     expect([...root.querySelectorAll('.side .grp-t')].map((g) => g.textContent)).toEqual(['Деньги', 'Продажи и акции', 'Бот и оформление', 'Система'])
     expect(root.querySelector('.side a[aria-current="page"]')?.textContent).toBe('Платежи3')
-    expect(root.querySelector('.page-head .crumbs')?.textContent).toBe('Деньги/')
+    expect(root.querySelector('.page-head .crumbs')?.textContent).toBe('Деньги')
     expect(root.querySelector('.page-head h1')?.textContent).toBe('Платежи')
     expect(root.querySelector('.side .foot a[href="#/settings"]')?.textContent).toContain('Настройки')
   })

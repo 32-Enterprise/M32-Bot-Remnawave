@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
 
-  // Заголовок страницы: крошки (раздел), название, пояснение одной строкой и действия справа.
+  // Заголовок страницы: группа меню мелкой подписью над названием (разделитель только между частями пути, не
+  // после последней), название, пояснение одной строкой и действия справа.
   // На узком экране действия уходят под название.
   let {
     title,
@@ -15,9 +16,8 @@
   <div class="ph-t">
     {#if crumbs.length}
       <nav class="crumbs" aria-label="Путь">
-        {#each crumbs as c (c.title)}{#if c.href}<a href={c.href}>{c.title}</a>{:else}<span>{c.title}</span>{/if}<span class="sep" aria-hidden="true"
-            >/</span
-          >{/each}
+        {#each crumbs as c, i (c.title)}{#if i}<span class="sep" aria-hidden="true">/</span>{/if}{#if c.href}<a href={c.href}>{c.title}</a
+            >{:else}<span>{c.title}</span>{/if}{/each}
       </nav>
     {/if}
     <h1>{title}</h1>

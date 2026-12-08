@@ -127,10 +127,14 @@ describe('карточка, цифра, заголовок страницы', ()
 
   it('заголовок страницы: крошки, название, пояснение, действия', () => {
     const root = show(PageHeader, { title: 'Платежи', crumbs: [{ title: 'Деньги' }], description: 'За 30 дней', actions: html('<button>Выгрузить</button>') })
-    expect(root.querySelector('.crumbs')?.textContent).toBe('Деньги/')
+    // Группа подписью над заголовком, без висящего разделителя; разделитель только между частями пути.
+    expect(root.querySelector('.crumbs')?.textContent).toBe('Деньги')
+    expect(root.querySelector('.crumbs .sep')).toBeNull()
     expect(root.querySelector('h1')?.textContent).toBe('Платежи')
     expect(root.querySelector('.desc')?.textContent).toBe('За 30 дней')
     expect(root.querySelector('.ph-a button')).not.toBeNull()
+    const two = show(PageHeader, { title: 'Карточка', crumbs: [{ title: 'Абоненты', href: '#/users' }, { title: '@ivan' }] })
+    expect(two.querySelector('.crumbs')?.textContent).toBe('Абоненты/@ivan')
   })
 })
 
