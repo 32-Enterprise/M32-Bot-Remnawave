@@ -75,26 +75,51 @@ func TestAppModeSupport(t *testing.T) {
 	}
 }
 
-// Режим app: «Продлить» в напоминании открывает тарифы, «Назад» со сроков возвращает к ним же.
-func TestAppModeNoticeButtons(t *testing.T) {
+// Режим app: кнопка уведомления открывает свой экран Mini App сразу, без экрана бота. Действие без экрана в Mini App
+// (автоплатёж) остаётся кнопкой бота с меткой раздела. В текстовом режиме кнопки уведомлений прежние.
+func TestAppModeNoticeOpensMiniApp(t *testing.T) {
 	e := newEnv(t)
 	u := e.start(t)
+	notice := func(key string) string {
+		t.Helper()
+		if err := e.b.User(context.Background(), core.NotifyTask{UserID: u.ID, Key: key, Vars: map[string]string{"days": "3", "until": "01.02.2026", "amount": "10000"}}); err != nil {
+			t.Fatal(err)
+		}
+		return render(e.api.take())
+	}
+	e.set(t, "bot.mode", "app")
+	for _, c := range []struct{ key, want string }{
+		{"notify.remind", appBtn + "#/buy]"},
+		{"notify.bought", appBtn + "#/connect]"},
+		{"notify.autorenew_ok", appBtn + "#/sub]"},
+		{"notify.autorenew_fail", appBtn + "#/topup]"},
+		{"notify.topup", appBtn + "#/history]"},
+		{"notify.ref_bonus", appBtn + "#/ref]"},
+		{"notify.recurring_on", "→ rec]"},
+	} {
+		if got := notice(c.key); !strings.Contains(got, c.want) {
+			t.Errorf("%s: ждали %q:\n%s", c.key, c.want, got)
+		}
+	}
+	e.set(t, "bot.mode", "text")
+	if got := notice("notify.remind"); strings.Contains(got, appBtn) || !strings.Contains(got, "→ buy:n]") {
+		t.Errorf("текстовый режим:\n%s", got)
+	}
+}
+
+// Режим app: старая кнопка «Продлить» из уже отправленного напоминания открывает тарифы, «Назад» со сроков
+// возвращает к ним же.
+func TestAppModeNoticeButtons(t *testing.T) {
+	e := newEnv(t)
+	e.start(t)
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 10000})
 	e.set(t, "bot.mode", "app")
-	if err := e.b.User(context.Background(), core.NotifyTask{UserID: u.ID, Key: "notify.remind", Vars: map[string]string{"days": "3", "date": "01.02.2026"}}); err != nil {
-		t.Fatal(err)
-	}
-	got := render(e.api.take())
-	if !strings.Contains(got, "→ buy:n]") {
-		t.Fatalf("кнопка напоминания без метки:\n%s", got)
-	}
 	e.press(t, userTg, 5, "buy:n")
 	if got := render(e.api.take()); !strings.Contains(got, "Месяц") || strings.Contains(got, appBtn) {
 		t.Fatalf("«Продлить» в режиме app не открыл тарифы:\n%s", got)
 	}
 	e.press(t, userTg, 5, data("bt", tr.ID))
-	got = render(e.api.take())
-	if !strings.Contains(got, "→ buy:n]") {
+	if got := render(e.api.take()); !strings.Contains(got, "→ buy:n]") {
 		t.Fatalf("«Назад» со сроков ведёт мимо тарифов:\n%s", got)
 	}
 }

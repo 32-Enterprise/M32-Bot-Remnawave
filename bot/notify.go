@@ -78,11 +78,7 @@ func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 	}
 	s := Screen{Text: b.t(r, key, moneyFmt(n.Vars))}
 	if btn, ok := userButton[key]; ok {
-		act := btn[1]
-		if menuAct(act) {
-			act = data(act, noticeArg) // кнопка уведомления это действие: в режиме Mini App тоже открывает раздел
-		}
-		s.Rows = [][]Button{{b.btn(r, btn[0], act)}}
+		s.Rows = [][]Button{{b.noticeButton(r, btn[0], btn[1])}}
 	}
 	_, err = b.send(ctx, u.TgID, s)
 	var te *tg.Error
@@ -90,6 +86,30 @@ func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 		return b.core.MarkUnreachable(ctx, u.ID)
 	}
 	return err
+}
+
+// appRoute это экран Mini App для действия кнопки уведомления. В режиме app кнопка открывает его сразу, абонент
+// не проходит через экран бота. Действия без своего экрана в Mini App (автоплатёж) здесь не перечислены.
+var appRoute = map[string]string{
+	"buy": "/buy",
+	"con": "/connect",
+	"sub": "/sub",
+	"tp":  "/topup",
+	"bal": "/history",
+	"ref": "/ref",
+}
+
+// noticeButton это кнопка следующего шага под уведомлением. В режиме app раздел с экраном в Mini App открывается
+// кнопкой web_app на этот экран; остальное это действие бота, раздел меню с noticeArg, чтобы открылся сам раздел,
+// а не экран «Открыть приложение».
+func (b *Bot) noticeButton(r *req, key, act string) Button {
+	if route, ok := appRoute[act]; ok && b.appMode(r) {
+		return Button{Key: key, Text: b.t(r, key, nil), WebApp: b.miniAppURL() + "#" + route}
+	}
+	if menuAct(act) {
+		act = data(act, noticeArg)
+	}
+	return b.btn(r, key, act)
 }
 
 // moneyFmt переписывает копейки в рубли в подстановках.
