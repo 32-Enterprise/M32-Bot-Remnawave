@@ -40,7 +40,7 @@
       {#snippet children(d)}
         <Capacity used={d.devices.length} max={limit} />
         {#if d.devices.length === 0}
-          <Empty icon="devices" color="var(--w-sq-brand)" title={$t('app.wallet_devices_none')} text={$t('app.devices_empty')}>
+          <Empty icon="devices" color="var(--w-sq-brand)" title={$t('app.wallet_devices_none')} text={$t('app.wallet_devices_none_hint')}>
             <button class="w-btn w-tap" type="button" onclick={() => router.go('/connect')}><I name="plus" />{$t('app.wallet_device_add')}</button>
           </Empty>
         {:else}

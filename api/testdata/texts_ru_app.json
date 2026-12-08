@@ -279,6 +279,7 @@
     "app.wallet_devices_any": "Устройств без лимита",
     "app.wallet_devices_foot": "Удалите устройство, которым больше не пользуетесь, и место освободится сразу.",
     "app.wallet_devices_none": "Устройств пока нет",
+    "app.wallet_devices_none_hint": "Они появятся здесь, когда вы добавите подписку в приложение.",
     "app.wallet_docs": "Документы",
     "app.wallet_ending": "Скоро закончится",
     "app.wallet_expired": "Подписка закончилась",

@@ -279,6 +279,7 @@
     "app.wallet_devices_any": "Unlimited devices",
     "app.wallet_devices_foot": "Remove a device you no longer use and its place frees up at once.",
     "app.wallet_devices_none": "No devices yet",
+    "app.wallet_devices_none_hint": "They show up here once you add the subscription to an app.",
     "app.wallet_docs": "Documents",
     "app.wallet_ending": "Ending soon",
     "app.wallet_expired": "Subscription ended",

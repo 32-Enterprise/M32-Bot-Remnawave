@@ -93,4 +93,5 @@ var walletDefs = []Def{
 	{Key: "app.wallet_docs", Default: "Документы", En: "Documents"},
 	{Key: "app.wallet_logout_all_say", Default: "Вход закроется везде, где вы открывали кабинет. Войти снова можно в любой момент.", En: "You'll be signed out everywhere you opened your account. You can sign in again any time."},
 	{Key: "app.wallet_balance_gift", Default: "Хватит на подарок", En: "Enough for the gift"},
+	{Key: "app.wallet_devices_none_hint", Default: "Они появятся здесь, когда вы добавите подписку в приложение.", En: "They show up here once you add the subscription to an app."},
 }
