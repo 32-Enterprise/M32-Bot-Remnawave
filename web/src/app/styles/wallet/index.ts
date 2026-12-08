@@ -4,6 +4,7 @@ import type { Component } from 'svelte'
 import Home from './Home.svelte'
 import { OWN, type OwnPattern } from './routes'
 import WalletScreen from './WalletScreen.svelte'
+import './common.css'
 
 export { TABS } from './tabs'
 

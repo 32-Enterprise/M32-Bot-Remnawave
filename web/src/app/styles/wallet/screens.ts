@@ -6,6 +6,7 @@ import Connect from './Connect.svelte'
 import Devices from './Devices.svelte'
 import Gift from './Gift.svelte'
 import History from './History.svelte'
+import More from './More.svelte'
 import Pay from './Pay.svelte'
 import Promo from './Promo.svelte'
 import Ref from './Ref.svelte'
@@ -44,4 +45,5 @@ export const SCREENS: Record<OwnPattern, Screen> = {
   '/gift': gift,
   '/gift/:tariff': gift,
   '/gift/:tariff/:days': gift,
+  '/more': More as unknown as Screen,
 }

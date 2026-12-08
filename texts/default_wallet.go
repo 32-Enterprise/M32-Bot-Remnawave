@@ -88,4 +88,9 @@ var walletDefs = []Def{
 	{Key: "app.wallet_gift_pay", Params: []string{"price"}, Default: "Подарить за {price}", En: "Gift for {price}"},
 	{Key: "app.wallet_gift_say", Default: "Деньги спишутся с баланса, а другу уйдёт одноразовая ссылка. Если её не откроют вовремя, деньги вернутся.", En: "The money comes from your balance and your friend gets a one-time link. If it isn't opened in time, the money comes back."},
 	{Key: "app.wallet_claim_hint", Default: "Вставьте ссылку или код из сообщения друга", En: "Paste the link or code from your friend's message"},
+	{Key: "app.wallet_history_row", Default: "История платежей", En: "Payment history"},
+	{Key: "app.wallet_last_op", Params: []string{"date"}, Default: "Последняя {date}", En: "Last on {date}"},
+	{Key: "app.wallet_docs", Default: "Документы", En: "Documents"},
+	{Key: "app.wallet_logout_all_say", Default: "Вход закроется везде, где вы открывали кабинет. Войти снова можно в любой момент.", En: "You'll be signed out everywhere you opened your account. You can sign in again any time."},
+	{Key: "app.wallet_balance_gift", Default: "Хватит на подарок", En: "Enough for the gift"},
 }

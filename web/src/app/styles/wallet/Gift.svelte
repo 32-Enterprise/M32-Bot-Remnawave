@@ -72,7 +72,7 @@
               <span class="w-sq" style:--c="var(--w-sq-green)"><I name="wallet" /></span>
               <span class="w-t">
                 <b>{$t('app.home_balance')}</b>
-                <small>{short > 0 ? $t('app.wallet_balance_short', { amount: money($t, short, m.lang) }) : $t('app.wallet_balance_enough')}</small>
+                <small>{short > 0 ? $t('app.wallet_balance_short', { amount: money($t, short, m.lang) }) : $t('app.wallet_balance_gift')}</small>
               </span>
               <span class="w-v"><b class="w-num">{money($t, m.balance, m.lang)}</b></span>
             </div>
