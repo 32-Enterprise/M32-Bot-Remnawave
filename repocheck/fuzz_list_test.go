@@ -20,6 +20,7 @@ var requiredFuzz = []struct{ dir, name string }{
 	{"core", "FuzzNormalizeEmail"},
 	{"core", "FuzzParseUnsubToken"},
 	{"core", "FuzzParseSearch"},
+	{"core", "FuzzDesignArchive"},
 	{"migrate/pgdump", "FuzzParse"},
 	{"migrate/bedolaga", "FuzzEach"},
 	{"migrate/field", "FuzzSquads"},

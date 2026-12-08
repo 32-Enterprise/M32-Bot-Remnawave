@@ -33,6 +33,7 @@ type permFix struct {
 	session  string // сессия владельца
 	chatCode string // код привязки группы
 	icon     []byte
+	design   []byte // архив своего дизайна, уже загруженный владельцем
 }
 
 func newPermFix(t *testing.T) *permFix {
@@ -87,6 +88,9 @@ func newPermFix(t *testing.T) *permFix {
 	f.chatCode, err = f.c.NewChatCode(ctx, core.AsActor(owner))
 	must(err)
 	f.icon = permIcon(t)
+	f.design = designZip("index.html", designPage)
+	_, err = f.c.UploadDesign(ctx, core.AsActor(owner), f.design)
+	must(err)
 	must(f.c.LinkSupport(ctx, supportChat, supportMsg, f.user.ID))
 	return f
 }

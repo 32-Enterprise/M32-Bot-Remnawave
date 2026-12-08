@@ -157,7 +157,7 @@ func settingElsewhere(key string) error {
 	switch key {
 	case "bot.token":
 		return ErrTokenOnBotScreen
-	case setDesignSHA:
+	case "app.design_sha":
 		return ErrDesignShaElsewhere
 	}
 	return nil

@@ -87,6 +87,7 @@ type state struct {
 	devNames  devNames        // свои имена устройств
 	icon      *appIcon        // своя иконка кабинета
 	photos    photos          // фото экранов бота
+	designs   designs         // архивы своего дизайна
 	rec       recState        // автоплатёж
 	refUsed   map[int64]int64 // настоящие деньги абонента, уже ушедшие в счёт процента рефералки
 }
@@ -122,6 +123,7 @@ func (s *state) clone() *state {
 		devNames:  cloneDevNames(s.devNames),
 		icon:      s.icon,
 		photos:    maps.Clone(s.photos),
+		designs:   maps.Clone(s.designs),
 		rec:       s.rec.clone(),
 		refUsed:   maps.Clone(s.refUsed),
 		nextID:    s.nextID,

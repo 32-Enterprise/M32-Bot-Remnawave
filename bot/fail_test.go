@@ -20,7 +20,7 @@ var adminCodes = map[string]bool{
 	"E2002": true, "E2003": true, "E2050": true, "E4005": true, "E4050": true, "E4051": true, "E3060": true, "E5080": true,
 	"E6001": true, "E6003": true, "E6004": true, "E6005": true, "E6006": true, "E6007": true, "E6009": true, "E6010": true,
 	// Свой дизайн Mini App: настройки и архив правит владелец.
-	"E7050": true, "E7051": true, "E7052": true,
+	"E7050": true, "E7051": true, "E7052": true, "E7060": true, "E7061": true, "E7062": true, "E7063": true, "E7064": true,
 }
 
 func defOf(key string) texts.Def {
