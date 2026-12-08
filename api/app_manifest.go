@@ -24,11 +24,14 @@ const (
 	manifestAccent = "#1f6f5c"
 )
 
-// ManifestDeps это то, что нужно манифесту: название из настроек и своя иконка.
+// ManifestDeps это то, что нужно манифесту: название из настроек, своя иконка и палитра бренда.
 type ManifestDeps struct {
 	Name func() string
 	// Icon отдаёт свою иконку и когда её задали. Нет своей: core.ErrNotFound, тогда идёт иконка по умолчанию.
 	Icon func(ctx context.Context) ([]byte, time.Time, error)
+	// Palette отдаёт палитру бренда: иконку по умолчанию рисуют акцент и фон её светлой стороны. Без неё
+	// иконка в цветах набора forest, как манифест.
+	Palette func() core.Palette
 }
 
 // Manifest отдаёт манифест кабинета и его иконку, чтобы кабинет ставился на главный экран телефона.
@@ -57,13 +60,23 @@ func Manifest(d ManifestDeps) http.Handler {
 	})
 }
 
-// iconOf отдаёт свою иконку или ту, что по умолчанию, и время для ETag.
-func iconOf(ctx context.Context, d ManifestDeps) (png []byte, at time.Time, err error) {
+// iconOf отдаёт свою иконку или ту, что по умолчанию, и её ETag. У своей он из времени загрузки и размера,
+// у иконки по умолчанию из её цветов: смена палитры даёт новую иконку и новый ETag.
+func iconOf(ctx context.Context, d ManifestDeps) (png []byte, etag string, err error) {
 	data, at, err := d.Icon(ctx)
 	if errors.Is(err, core.ErrNotFound) {
-		return defaultIconPNG(), time.Time{}, nil
+		accent, paper := manifestAccent, manifestBg
+		if d.Palette != nil {
+			p := d.Palette()
+			accent, paper = p.Light.Accent, p.Light.Bg
+		}
+		key := strings.TrimPrefix(accent, "#") + "-" + strings.TrimPrefix(paper, "#")
+		return defaultIconPNG(key, accent, paper), `"default-` + key + `"`, nil
 	}
-	return data, at, err
+	if err != nil {
+		return nil, "", err
+	}
+	return data, `"` + strconv.FormatInt(at.Unix(), 36) + "-" + strconv.Itoa(len(data)) + `"`, nil
 }
 
 func serveManifest(w http.ResponseWriter, r *http.Request, d ManifestDeps) {
@@ -97,30 +110,43 @@ func serveManifest(w http.ResponseWriter, r *http.Request, d ManifestDeps) {
 }
 
 func serveIcon(w http.ResponseWriter, r *http.Request, d ManifestDeps) {
-	data, at, err := iconOf(r.Context(), d)
+	data, etag, err := iconOf(r.Context(), d)
 	if err != nil {
 		http.Error(w, "icon unavailable", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "image/png")
-	w.Header().Set("ETag", `"`+strconv.FormatInt(at.Unix(), 36)+"-"+strconv.Itoa(len(data))+`"`)
+	w.Header().Set("ETag", etag)
 	http.ServeContent(w, r, "icon.png", time.Time{}, bytes.NewReader(data))
 }
 
-// defaultIconPNG это иконка по умолчанию, собранная один раз.
-var defaultIconPNG = sync.OnceValue(func() []byte {
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, defaultIcon(512)); err != nil {
-		panic(err) // кодирование картинки в память не падает
-	}
-	return buf.Bytes()
-})
+// Иконка по умолчанию для последних цветов: палитра меняется редко, собирать PNG на каждый запрос незачем.
+var lastIcon struct {
+	sync.Mutex
+	key string
+	png []byte
+}
 
-// defaultIcon рисует кольцо цвета темы на светлом фоне: без текста и шрифтов, поэтому подходит любому названию.
-func defaultIcon(side int) image.Image {
+// defaultIconPNG отдаёт иконку по умолчанию в цветах accent и paper (#rrggbb), key это их отпечаток.
+func defaultIconPNG(key, accent, paper string) []byte {
+	lastIcon.Lock()
+	defer lastIcon.Unlock()
+	if lastIcon.key != key || lastIcon.png == nil {
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, defaultIcon(512, accent, paper)); err != nil {
+			panic(err) // кодирование картинки в память не падает
+		}
+		lastIcon.key, lastIcon.png = key, buf.Bytes()
+	}
+	return lastIcon.png
+}
+
+// defaultIcon рисует кольцо цвета фона на квадрате акцента (#rrggbb): без текста и шрифтов, поэтому подходит
+// любому названию. Негодный цвет заменяется цветом набора forest.
+func defaultIcon(side int, accentHex, paperHex string) image.Image {
 	img := image.NewRGBA(image.Rect(0, 0, side, side))
-	accent := color.RGBA{R: 0x1f, G: 0x6f, B: 0x5c, A: 0xff}
-	paper := color.RGBA{R: 0xf3, G: 0xf0, B: 0xea, A: 0xff}
+	accent := hexRGBA(accentHex, manifestAccent)
+	paper := hexRGBA(paperHex, manifestBg)
 	c := float64(side) / 2
 	outer, inner := c*0.62, c*0.34
 	for y := range side {
@@ -135,4 +161,13 @@ func defaultIcon(side int) image.Image {
 		}
 	}
 	return img
+}
+
+// hexRGBA разбирает цвет #rrggbb, негодный заменяет запасным (тоже #rrggbb).
+func hexRGBA(hex, fallback string) color.RGBA {
+	v, err := strconv.ParseUint(strings.TrimPrefix(hex, "#"), 16, 32)
+	if len(hex) != 7 || hex[0] != '#' || err != nil {
+		v, _ = strconv.ParseUint(fallback[1:], 16, 32)
+	}
+	return color.RGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: 0xff}
 }

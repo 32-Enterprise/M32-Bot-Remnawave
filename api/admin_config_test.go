@@ -122,7 +122,7 @@ func TestAdminAppIcon(t *testing.T) {
 		t.Fatalf("до загрузки: %+v", st)
 	}
 	var buf bytes.Buffer
-	if err := png.Encode(&buf, defaultIcon(512)); err != nil {
+	if err := png.Encode(&buf, defaultIcon(512, manifestAccent, manifestBg)); err != nil {
 		t.Fatal(err)
 	}
 	body := `{"png_base64":"` + base64.StdEncoding.EncodeToString(buf.Bytes()) + `"}`
