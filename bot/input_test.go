@@ -35,7 +35,7 @@ func TestPromoInputWaitsUntilSuccess(t *testing.T) {
 		t.Fatalf("длинный текст вместо кода: %s", got)
 	}
 	e.text(t, userTg, "bonus7")
-	if got := render(e.api.take()); !strings.Contains(got, "+7 ₽ на баланс") {
+	if got := render(e.api.take()); !strings.Contains(got, "на баланс зачислено 7 ₽") {
 		t.Fatalf("вторая попытка не стала промокодом: %s", got)
 	}
 	// После успеха ожидание снято: текст уходит в поддержку.

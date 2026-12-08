@@ -47,6 +47,12 @@ var styleExempt = map[string]map[string]string{
 	"words": {
 		"app.legal_privacy": "название документа «Политика обработки данных» юридическое, его задаёт владелец",
 	},
+	"ai": {
+		// Тексты видов «Карта» и «Аура» правятся в своих ветках вместе с видами: после их правки строки убрать.
+		"app.card_step_add_hint":      "текст вида «Карта», правится вместе с видом",
+		"app.aura_step_add_hint":      "текст вида «Аура», правится вместе с видом",
+		"app.aura_devices_empty_hint": "текст вида «Аура», правится вместе с видом",
+	},
 }
 
 func exempt(rule, key string) bool {
@@ -195,6 +201,51 @@ func TestStyleAutoChargeTerms(t *testing.T) {
 		}
 		if strings.Contains(ru, "автопродл") != strings.Contains(en, "auto-renewal") {
 			t.Errorf("%s: «автопродление» в Ru и auto-renewal в En должны стоять вместе: %q / %q", d.Key, d.Default, d.En)
+		}
+	}
+}
+
+// Обороты, по которым текст узнаётся как написанный по шаблону: обещания простоты вместо сути. Абоненту пишем,
+// что произойдёт, а не как это легко.
+var aiPhrases = []string{"одной кнопкой", "одним нажатием", "в одно нажатие", "в один клик", "в одном месте",
+	"быстро и просто", "просто нажмите", "легко и", "one tap", "one click", "in one place", "quick and easy", "just tap"}
+
+func TestStyleNoTemplatePhrases(t *testing.T) {
+	for _, d := range defs {
+		if !forSubscriber(d.Key) || exempt("ai", d.Key) {
+			continue
+		}
+		for _, s := range []string{d.Default, d.En} {
+			low := strings.ToLower(s)
+			for _, p := range aiPhrases {
+				if strings.Contains(low, p) {
+					t.Errorf("%s: шаблонный оборот «%s» в %q", d.Key, p, s)
+				}
+			}
+			if strings.Contains(s, "!") {
+				t.Errorf("%s: восклицание в %q, абоненту пишем ровно", d.Key, s)
+			}
+		}
+	}
+}
+
+// Уведомление абоненту это короткое письмо: суть первой строкой жирным, ниже строка подробностей, без пустых
+// строк. Ответ поддержки (notify.support_reply) пишет человек, его вид не задаётся.
+func TestNoticeIsShortLetter(t *testing.T) {
+	for _, d := range defs {
+		if !strings.HasPrefix(d.Key, "notify.") || d.Key == "notify.support_reply" {
+			continue
+		}
+		for _, s := range []string{d.Default, d.En} {
+			first, rest, ok := strings.Cut(s, "\n")
+			inner, bold := strings.CutPrefix(first, "<b>")
+			inner, closed := strings.CutSuffix(inner, "</b>")
+			switch {
+			case !ok || !bold || !closed || strings.Contains(inner, "<b>"):
+				t.Errorf("%s: первая строка не жирная целиком: %q", d.Key, s)
+			case strings.TrimSpace(rest) == "" || strings.Contains(s, "\n\n"):
+				t.Errorf("%s: нужна одна строка подробностей под сутью, без пустых строк: %q", d.Key, s)
+			}
 		}
 	}
 }

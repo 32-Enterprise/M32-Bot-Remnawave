@@ -22,18 +22,18 @@ func TestAppModeStart(t *testing.T) {
 	golden(t, "app_screen", calls)
 }
 
-// Без своего названия экран и кнопка «Открыть» берут имя бота, а пока Telegram его не сказал, нейтральное слово.
+// Без своего названия кнопка «Открыть» берёт имя бота, а пока Telegram его не сказал, нейтральное слово.
 func TestAppModeNameFallback(t *testing.T) {
 	e := newEnv(t)
 	e.set(t, "bot.mode", "app")
 	e.text(t, userTg, "/start")
 	word := e.tx.Raw("app.name_default", "ru")
-	if got := render(e.api.take()); !strings.Contains(got, "## "+word+"\n") || !strings.Contains(got, "Открыть "+word+" ▣") {
+	if got := render(e.api.take()); !strings.Contains(got, "Открыть "+word+" ▣") {
 		t.Errorf("без названия и имени бота ждали %q:\n%s", word, got)
 	}
 	e.c.SetBotTitle("Бот Севера")
 	e.text(t, userTg, "/start")
-	if got := render(e.api.take()); !strings.Contains(got, "## Бот Севера\n") || !strings.Contains(got, "Открыть Бот Севера ▣") {
+	if got := render(e.api.take()); !strings.Contains(got, "Открыть Бот Севера ▣") {
 		t.Errorf("без названия ждали имя бота:\n%s", got)
 	}
 }
@@ -45,7 +45,7 @@ func TestAppModeMenuScreens(t *testing.T) {
 	e.set(t, "bot.mode", "app", "bot.custom", `[{"id":1,"text":"Правила","title":"Правила","body":"Текст"}]`)
 	isApp := func(name, got string) {
 		t.Helper()
-		if !strings.Contains(got, appBtn) || strings.Contains(got, "Главное меню") {
+		if !strings.Contains(got, appBtn) || menuShown(got) {
 			t.Errorf("%s: не экран app:\n%s", name, got)
 		}
 	}
@@ -170,7 +170,7 @@ func TestAppModeNeedsFeature(t *testing.T) {
 	e := newEnv(t)
 	e.set(t, "bot.mode", "app", "feature.app", "false")
 	e.text(t, userTg, "/start")
-	if got := render(e.api.take()); strings.Contains(got, appBtn) || !strings.Contains(got, "Главное меню") {
+	if got := render(e.api.take()); strings.Contains(got, appBtn) || !menuShown(got) {
 		t.Errorf("при выключенном разделе:\n%s", got)
 	}
 }

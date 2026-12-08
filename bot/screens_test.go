@@ -101,11 +101,11 @@ func TestLangButtonAlwaysVisible(t *testing.T) {
 	}
 	e.press(t, userTg, 5, "ln:en")
 	got := render(e.api.take())
-	if !strings.Contains(got, "## Main menu") {
+	if !strings.Contains(got, "No subscription yet") || !menuShown(got) {
 		t.Fatalf("меню не на английском: %s", got)
 	}
 	e.press(t, userTg, 5, "ln:ru")
-	if got := render(e.api.take()); !strings.Contains(got, "## Главное меню") {
+	if got := render(e.api.take()); !strings.Contains(got, "Подписки пока нет") || !menuShown(got) {
 		t.Fatalf("меню не вернулось на русский: %s", got)
 	}
 }
@@ -129,7 +129,7 @@ func TestPromoLink(t *testing.T) {
 	}
 	e.text(t, userTg, "/start promo_SPRING26")
 	got := render(e.api.take())
-	if !strings.Contains(got, "+100 ₽ на баланс") || !strings.Contains(got, "| Баланс | 100 ₽ |") {
+	if !strings.Contains(got, "на баланс зачислено 100 ₽") || !strings.Contains(got, "На балансе 100 ₽") {
 		t.Fatalf("промокод ссылкой: %s", got)
 	}
 }
@@ -140,7 +140,7 @@ func TestStartGarbage(t *testing.T) {
 	for _, arg := range []string{"<script>", strings.Repeat("a", 70), "ref_", "paid_abc", "promo_a b"} {
 		e.clock.Add(time.Second) // не упираться в защиту от флуда
 		e.text(t, userTg, "/start "+arg)
-		if got := render(e.api.take()); !strings.Contains(got, "## Главное меню") {
+		if got := render(e.api.take()); !menuShown(got) {
 			t.Fatalf("%q: не меню: %s", arg, got)
 		}
 	}
@@ -292,7 +292,7 @@ func TestBalanceRefPromo(t *testing.T) {
 	}
 	e.press(t, userTg, 5, "promo")
 	e.text(t, userTg, "bonus7")
-	if got := render(e.api.take()); !strings.Contains(got, "+7 ₽ на баланс") {
+	if got := render(e.api.take()); !strings.Contains(got, "на баланс зачислено 7 ₽") {
 		t.Fatalf("промокод вводом: %s", got)
 	}
 }
@@ -422,7 +422,7 @@ func TestGraceStatus(t *testing.T) {
 	e.press(t, userTg, 5, "sub")
 	golden(t, "sub_grace", e.api.take())
 	e.press(t, userTg, 5, "m")
-	if got := render(e.api.take()); !strings.Contains(got, "ограниченный доступ") {
+	if got := render(e.api.take()); !strings.Contains(got, "ограниченном режиме") {
 		t.Fatalf("меню: %s", got)
 	}
 }
@@ -441,7 +441,7 @@ func TestDeviceRename(t *testing.T) {
 	e.panel.AddFullDevice(sub.PanelUUID, core.PanelDevice{HWID: "h1", Platform: "Android", Model: "Pixel 8",
 		UserAgent: "Happ/2.5.0", UpdatedAt: e.clock.Now().Add(-26 * time.Hour)})
 	e.press(t, userTg, 5, "dev")
-	if got := render(e.api.take()); !strings.Contains(got, "Android · Happ · вчера") {
+	if got := render(e.api.take()); !strings.Contains(got, "Android, Happ, вчера") {
 		t.Fatalf("подробности устройства: %s", got)
 	}
 

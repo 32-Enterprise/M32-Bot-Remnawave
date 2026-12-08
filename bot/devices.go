@@ -82,7 +82,7 @@ func deviceTitle(d core.PanelDevice) string {
 	return d.HWID
 }
 
-// deviceDetails это строка «платформа · приложение · когда подключалось»: что известно, то и пишем.
+// deviceDetails это строка «платформа, приложение, когда подключалось»: что известно, то и пишем.
 // Платформа не повторяется, если она уже стоит в заголовке.
 func (b *Bot) deviceDetails(r *req, d core.PanelDevice) string {
 	var parts []string
@@ -102,7 +102,7 @@ func (b *Bot) deviceDetails(r *req, d core.PanelDevice) string {
 			parts = append(parts, b.t(r, "devices.seen_days", map[string]string{"n": strconv.Itoa(days)}))
 		}
 	}
-	return strings.Join(parts, " · ")
+	return strings.Join(parts, ", ")
 }
 
 // deviceAt находит устройство по номеру из кнопки. Список перечитывается: если он изменился с показа,

@@ -36,7 +36,7 @@ func TestSupportCardOncePerHour(t *testing.T) {
 	if cards != 1 || copies != 3 {
 		t.Fatalf("три сообщения: карточек %d, копий %d\n%s", cards, copies, render(calls))
 	}
-	if !strings.Contains(render(calls), "Отправлено в поддержку") {
+	if !strings.Contains(render(calls), "Передали в поддержку") {
 		t.Fatal("абонент не видит, что сообщение ушло")
 	}
 }

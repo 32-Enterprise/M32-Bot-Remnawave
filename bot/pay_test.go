@@ -44,7 +44,7 @@ func TestOwnAmount(t *testing.T) {
 	}
 	e.press(t, userTg, 5, "tpown")
 	e.text(t, userTg, "350")
-	if got := render(e.api.take()); !strings.Contains(got, "Пополнение на <b>350 ₽</b>") {
+	if got := render(e.api.take()); !strings.Contains(got, "Как оплатить <b>350 ₽</b>") {
 		t.Fatalf("своя сумма: %s", got)
 	}
 }
@@ -126,7 +126,7 @@ func TestLinkGatewayAndCheck(t *testing.T) {
 		e.fake.Paid[k] = true
 	}
 	e.text(t, userTg, "/start paid_1")
-	if got := render(e.api.take()); !strings.Contains(got, "зачислен") || e.balance(t) != 30000 {
+	if got := render(e.api.take()); !strings.Contains(got, "деньги на балансе") || e.balance(t) != 30000 {
 		t.Fatalf("возврат из кассы: баланс %d, %s", e.balance(t), got)
 	}
 

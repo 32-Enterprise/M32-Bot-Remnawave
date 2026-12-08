@@ -32,7 +32,7 @@ func TestMenuButtonSync(t *testing.T) {
 	}{
 		{"первая сверка: команды", func() {}, []string{" "}},
 		{"без изменений", func() {}, nil},
-		{"включили app.miniapp", func() { e.set(t, "app.miniapp", "true") }, []string{"📲 Открыть приложение https://vpn.example/app/"}},
+		{"включили app.miniapp", func() { e.set(t, "app.miniapp", "true") }, []string{"Открыть приложение https://vpn.example/app/"}},
 		{"без изменений", func() {}, nil},
 		{"сменили текст", func() {
 			if err := e.tx.Set("btn.app", "ru", "Кабинет"); err != nil {

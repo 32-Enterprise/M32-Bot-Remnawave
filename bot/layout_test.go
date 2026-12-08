@@ -82,7 +82,7 @@ func TestMenuByLayout(t *testing.T) {
 	e.press(t, userTg, 5, "pg:2")
 	golden(t, "custom_page", e.api.take())
 	e.press(t, userTg, 5, "pg:9")
-	if got := render(e.api.take()); !strings.Contains(got, "## Главное меню") {
+	if got := render(e.api.take()); !menuShown(got) {
 		t.Fatalf("удалённая страница должна вести в меню: %s", got)
 	}
 	e.set(t, "trial.enabled", "false")

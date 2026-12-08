@@ -47,14 +47,14 @@ func TestNoticeButtons(t *testing.T) {
 		vars map[string]string
 		want string
 	}{
-		{"notify.after_trial_unavailable", map[string]string{"tariff": "Месяц"}, "[🛒 Выбрать тариф → buy:n]"},
-		{"notify.plan_dropped", map[string]string{"amount": "30000"}, "[💰 Баланс → bal:n]"},
-		{"notify.gift_refunded", map[string]string{"amount": "30000"}, "[💰 Баланс → bal:n]"},
-		{"notify.gift_plan_dropped", nil, "[🛒 Купить или продлить → buy:n]"},
-		{"notify.bought_queued", map[string]string{"days": "30", "from": "31.01.2026"}, "[📱 Моя подписка → sub:n]"},
-		{"notify.plan_started", map[string]string{"tariff": "Год", "until": "31.01.2027"}, "[📱 Моя подписка → sub:n]"},
-		{"notify.recurring_not_saved", nil, "[💳 Пополнить → tp]"},
-		{"notify.recurring_off_admin", nil, "[📱 Моя подписка → sub:n]"},
+		{"notify.after_trial_unavailable", map[string]string{"tariff": "Месяц"}, "[(success) Выбрать тариф → buy:n]"},
+		{"notify.plan_dropped", map[string]string{"amount": "30000"}, "[(primary) Баланс → bal:n]"},
+		{"notify.gift_refunded", map[string]string{"amount": "30000"}, "[(primary) Баланс → bal:n]"},
+		{"notify.gift_plan_dropped", nil, "[(success) Купить или продлить → buy:n]"},
+		{"notify.bought_queued", map[string]string{"days": "30", "from": "31.01.2026"}, "[(primary) Моя подписка → sub:n]"},
+		{"notify.plan_started", map[string]string{"tariff": "Год", "until": "31.01.2027"}, "[(primary) Моя подписка → sub:n]"},
+		{"notify.recurring_not_saved", nil, "[(success) Пополнить → tp]"},
+		{"notify.recurring_off_admin", nil, "[(primary) Моя подписка → sub:n]"},
 	} {
 		if err := e.b.User(context.Background(), core.NotifyTask{UserID: u.ID, Key: c.key, Vars: c.vars}); err != nil {
 			t.Fatal(err)

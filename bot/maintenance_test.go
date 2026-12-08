@@ -23,7 +23,7 @@ func TestMaintenanceEditsOneMessage(t *testing.T) {
 	}
 	e.set(t, "maintenance.on", "false")
 	e.press(t, userTg, 5, "bal")
-	if got := render(e.api.take()); !strings.Contains(got, "Баланс") {
+	if got := render(e.api.take()); !strings.Contains(got, "На балансе") {
 		t.Fatalf("после работ «Повторить» не открыл баланс: %s", got)
 	}
 }
@@ -33,7 +33,7 @@ func TestMaintenanceKeepsSupport(t *testing.T) {
 	e, _ := supportEnv(t)
 	e.set(t, "maintenance.on", "true")
 	e.text(t, userTg, "не проходит оплата")
-	if got := render(e.api.take()); !strings.Contains(got, "== copy chat=-100500") || !strings.Contains(got, "Отправлено в поддержку") {
+	if got := render(e.api.take()); !strings.Contains(got, "== copy chat=-100500") || !strings.Contains(got, "Передали в поддержку") {
 		t.Fatalf("вопрос во время техработ не ушёл в поддержку: %s", got)
 	}
 	for _, cmd := range []string{"/help", "/paysupport"} {

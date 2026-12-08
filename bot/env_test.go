@@ -335,6 +335,12 @@ func render(calls []call) string {
 	return sb.String()
 }
 
+// menuShown говорит, что в выводе главное меню текстового режима. Заголовка у меню нет, его узнают по кнопкам
+// «Моя подписка» и покупки: без них раскладку меню не сохранить (checkMenu).
+func menuShown(got string) bool {
+	return strings.Contains(got, "→ sub]") && strings.Contains(got, "→ buy]")
+}
+
 // golden сравнивает вызовы с эталоном testdata/<name>.golden. С флагом -update переписывает эталон.
 func golden(t *testing.T, name string, calls []call) {
 	t.Helper()
