@@ -108,8 +108,8 @@ func (c *Core) settingsProblems(cfg ConfigAdmin, values map[string]string) (map[
 		case !ok:
 			errs[key] = ErrNotFound
 			continue
-		case botTokenElsewhere(key) != nil:
-			errs[key] = botTokenElsewhere(key)
+		case settingElsewhere(key) != nil:
+			errs[key] = settingElsewhere(key)
 			continue
 		case def.Secret:
 			errs[key] = WithDetail(ErrInvalid, "секретная настройка меняется отдельно, через «Да» в Telegram")
