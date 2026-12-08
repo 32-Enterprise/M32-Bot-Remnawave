@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { golden } from '../../../lib/testing/golden'
 import { fakeApp, flushSync, render } from '../../../lib/testing/mountTexts'
 import type { ConnectResponse, DevicesResponse, HistoryResponse, MeResponse, SubView, TariffsResponse } from '../../../lib/types.gen'
-import { styleOf } from '..'
+import { loadStyle } from '..'
 import { HOME } from '.'
 import Home from './Home.svelte'
 
@@ -60,8 +60,8 @@ const click = (root: HTMLElement, label: string) => {
 }
 
 describe('главная «Кошелька»', () => {
-  it('вид wallet берёт свою главную', () => {
-    expect(styleOf('wallet').home).toBe(HOME)
+  it('вид wallet берёт свою главную', async () => {
+    expect((await loadStyle('wallet')).home).toBe(HOME)
     expect(HOME).toBe(Home)
   })
 

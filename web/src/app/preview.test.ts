@@ -5,7 +5,7 @@ import { golden } from '../lib/testing/golden'
 import type { MeResponse } from '../lib/types.gen'
 import { homeKind, type HomeKind } from './model/home'
 import { previewApp, previewData } from './preview'
-import { STYLE_NAMES, styleOf, type StyleName } from './styles'
+import { loadStyle, STYLE_NAMES, type StyleName } from './styles'
 
 const palette = golden<MeResponse>('me_with_sub').palette
 const t = readable((key: string) => key)
@@ -35,7 +35,7 @@ async function show(style: StyleName, state: HomeKind) {
   const p = previewApp({ style, t, palette, appName: 'Сеть', state, now })
   const target = document.createElement('div')
   document.body.append(target)
-  const app = mount(styleOf(style).home, { target, props: { params: {} }, context: p.context })
+  const app = mount((await loadStyle(style)).home, { target, props: { params: {} }, context: p.context })
   await settle()
   return {
     target,

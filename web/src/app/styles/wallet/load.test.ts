@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { golden } from '../../../lib/testing/golden'
 import { fakeApp, flushSync, render } from '../../../lib/testing/mountTexts'
 import type { MeResponse } from '../../../lib/types.gen'
-import { styleOf } from '..'
+import { loadStyle } from '..'
 import { SCREEN } from '.'
 import Buy from './Buy.svelte'
 import { loadedScreens, loadScreens, pick } from './load'
@@ -20,9 +20,9 @@ afterEach(() => {
 })
 
 describe('свои экраны «Кошелька»', () => {
-  it('реестр ведёт каждый свой маршрут на проводник', () => {
-    const s = styleOf('wallet')
-    for (const p of OWN) expect(s.screens?.[p], p).toBe(SCREEN)
+  it('реестр ведёт каждый свой маршрут на проводник', async () => {
+    const s = await loadStyle('wallet')
+    for (const p of OWN) expect(p in s.screens ? s.screens[p as keyof typeof s.screens] : s.buy, p).toBe(SCREEN)
   })
 
   it('кусок сборки грузится один раз, экран по адресу с параметрами', async () => {

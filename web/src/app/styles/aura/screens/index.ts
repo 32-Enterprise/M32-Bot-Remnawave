@@ -1,5 +1,7 @@
 // Экраны вида «Свет» кроме главной по образцу маршрута. Этот файл и всё, что он тянет, один кусок сборки
-// (load.ts): у других видов он не грузится.
+// (load.ts): у других видов он не грузится. Подарок и его получение общие (app/Gift.svelte, app/GiftClaim.svelte).
+import Gift from '../../../Gift.svelte'
+import GiftClaim from '../../../GiftClaim.svelte'
 import type { Screens } from '../load'
 import Buy from './Buy.svelte'
 import Connect from './Connect.svelte'
@@ -32,4 +34,8 @@ export const SCREENS: Screens = {
   '/trial': s(Trial),
   '/trial/:tariff': s(Trial),
   '/trial/:tariff/:days': s(Trial),
+  '/gift/claim': s(GiftClaim),
+  '/gift': s(Gift),
+  '/gift/:tariff': s(Gift),
+  '/gift/:tariff/:days': s(Gift),
 }

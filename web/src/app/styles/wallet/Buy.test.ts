@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { golden } from '../../../lib/testing/golden'
 import { fakeApp, flushSync, render } from '../../../lib/testing/mountTexts'
 import type { BuyResponse, MeResponse, QuoteResponse, TariffsResponse } from '../../../lib/types.gen'
-import { styleOf } from '..'
+import { loadStyle } from '..'
 import { SCREEN } from '.'
 import Buy from './Buy.svelte'
 
@@ -53,8 +53,8 @@ const button = (root: HTMLElement, text: string) => [...root.querySelectorAll('b
 const checked = (root: HTMLElement) => [...root.querySelectorAll('[aria-checked="true"]')].map((b) => b.textContent?.replace(/\s+/g, ' ').trim())
 
 describe('тарифы «Кошелька»', () => {
-  it('выбор тарифа у вида свой: проводник по своим экранам', () => {
-    expect(styleOf('wallet').buy).toBe(SCREEN)
+  it('выбор тарифа у вида свой: проводник по своим экранам', async () => {
+    expect((await loadStyle('wallet')).buy).toBe(SCREEN)
   })
 
   it('без выбора: первый тариф и его короткий срок, выгода и итог внизу', async () => {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { applyStyle, pageStyle, STYLE_NAMES, styleName, styleOf } from '.'
+import { applyStyle, BUY_ROUTES, loadStyle, pageStyle, SCREEN_ROUTES, STYLE_NAMES, styleName } from '.'
 import { HOME as auraHome, SCREEN as auraScreen } from './aura'
 
 const main = import.meta.glob<string>('../main.ts', { query: '?raw', import: 'default', eager: true })['../main.ts'] ?? ''
+const registry = import.meta.glob<string>('./index.ts', { query: '?raw', import: 'default', eager: true })['./index.ts'] ?? ''
 const readme = import.meta.glob<string>('./*/README.md', { query: '?raw', import: 'default', eager: true })
 
 function page(content: string | null): Document {
@@ -36,23 +37,37 @@ describe('виды кабинета', () => {
     expect(root.getAttribute('data-style')).toBe('wallet')
   })
 
-  it('главная и выбор тарифа есть у каждого вида', () => {
+  it('вид грузится по имени: главная, выбор тарифа и экран на каждый маршрут; неизвестное имя: «Карта»', async () => {
     for (const n of STYLE_NAMES) {
-      const s = styleOf(n)
+      const s = await loadStyle(n)
       expect(s.name).toBe(n)
       expect(s.home).toBeTypeOf('function')
       expect(s.buy).toBeTypeOf('function')
+      for (const p of SCREEN_ROUTES) expect(s.screens[p], `${n} ${p}`).toBeTypeOf('function')
     }
-    expect(styleOf('aura').home).toBe(auraHome)
-    expect(styleOf('aura').buy).toBe(auraScreen)
-    expect(styleOf('neon').name).toBe('card')
+    expect((await loadStyle('aura')).home).toBe(auraHome)
+    expect((await loadStyle('aura')).buy).toBe(auraScreen)
+    expect((await loadStyle('neon')).name).toBe('card')
+    expect((await loadStyle(undefined)).name).toBe('card')
   })
 
-  it('вкладки по виду: тарифы отдельной вкладкой только у кошелька', () => {
-    const tabs = (n: string) => styleOf(n).tabs.map((t) => t.to)
-    expect(tabs('card')).toEqual(['/', '/devices', '/more'])
-    expect(tabs('wallet')).toEqual(['/', '/buy', '/devices', '/more'])
-    expect(tabs('aura')).toEqual(['/', '/devices', '/more'])
+  it('маршруты видов: выбор тарифа и экраны без повторов, /gift/claim раньше /gift/:tariff', () => {
+    const all = [...BUY_ROUTES, ...SCREEN_ROUTES]
+    expect(new Set(all).size).toBe(all.length)
+    expect(SCREEN_ROUTES.indexOf('/gift/claim')).toBeLessThan(SCREEN_ROUTES.indexOf('/gift/:tariff'))
+  })
+
+  it('вкладки по виду: тарифы отдельной вкладкой только у кошелька', async () => {
+    const tabs = async (n: string) => (await loadStyle(n)).tabs.map((t) => t.to)
+    expect(await tabs('card')).toEqual(['/', '/devices', '/more'])
+    expect(await tabs('wallet')).toEqual(['/', '/buy', '/devices', '/more'])
+    expect(await tabs('aura')).toEqual(['/', '/devices', '/more'])
+  })
+
+  it('реестр не тянет виды в общий кусок: только динамический import', () => {
+    const src = registry
+    expect(src).not.toMatch(/^import\s+(?!type\b)[^\n]*from\s+'\.\/(card|wallet|aura)/m)
+    for (const n of STYLE_NAMES) expect(src).toContain(`import('./${n}')`)
   })
 
   it('вид ставится до Telegram и до первой отрисовки', () => {
@@ -62,8 +77,12 @@ describe('виды кабинета', () => {
       return i
     }
     const apply = at('applyStyle(root, style)')
-    expect(apply).toBeLessThan(at('await loadTelegram('))
+    expect(apply).toBeLessThan(at('loadStyle(style)'))
+    expect(at('loadStyle(style)')).toBeLessThan(at('await loadTelegram('))
     expect(apply).toBeLessThan(at('mount(App'))
+    // Кабинет монтируется, когда кусок вида уже загружен: первый кадр сразу в своём виде.
+    expect(at('await viewLoad')).toBeLessThan(at('mount(App'))
+    expect(at('props: { view }')).toBeGreaterThan(at('mount(App'))
   })
 
   it('у каждого вида папка с описанием', () => {
