@@ -1,24 +1,32 @@
 <script lang="ts">
-  import type { AdminSettingList, AdminSettingResult } from '../lib/types.gen'
+  import type { StyleName } from '../app/styles/names'
+  import type { AdminSettingList, AdminSettingResult, AdminTariffList } from '../lib/types.gen'
   import { api, errText } from './api'
   import AppIcon from './AppIcon.svelte'
   import AppPhoto from './AppPhoto.svelte'
   import { settingNote } from './configView'
-  import { appState, modeProblem, modeWords, type AppState, type Problem } from './miniappView'
-  import PhoneMock from './PhoneMock.svelte'
+  import { can, place } from './menu'
+  import { appState, modeProblem, readiness, type AppState, type Problem } from './miniappView'
+  import MiniMode from './MiniMode.svelte'
+  import MiniStage from './MiniStage.svelte'
+  import { paletteTitle } from './paletteView'
+  import { session } from './session.svelte'
+  import StylePick from './StylePick.svelte'
   import { trackPending } from './ui/confirms.svelte'
-  import Field from './ui/Field.svelte'
+  import Line from './ui/Line.svelte'
   import Note from './ui/Note.svelte'
   import ScreenHead from './ui/ScreenHead.svelte'
   import Toggle from './ui/Toggle.svelte'
 
-  // Раздел «Mini App»: режим бота одним переключателем (ядро включает раздел, кнопку меню и режим вместе),
-  // название, полный экран, кнопка меню, иконка и фото экрана app. Справа макет телефона по несохранённым правкам.
+  // Раздел «Mini App»: режим бота одной кнопкой (ядро включает раздел, кнопку меню и режим вместе), что изменится
+  // и готовность; ниже название и вид строками; справа телефон по несохранённым правкам.
   let st = $state<AppState | null>(null)
   let on = $state(false)
   let menu = $state(false)
   let fullscreen = $state(true)
   let name = $state('')
+  let saved = $state<StyleName>('card')
+  let picked = $state<StyleName>('card')
   let error = $state('')
   let modeErr = $state<Problem | null>(null)
   let modeNote = $state('')
@@ -27,8 +35,13 @@
   let busy = $state(false)
   let icon = $state(0)
   let photo = $state(0)
+  let customIcon = $state<boolean | null>(null)
+  let tariffs = $state<number | null>(null)
+  let stage = $state<HTMLElement | null>(null)
 
-  const words = $derived(modeWords(on))
+  const canSave = $derived(!!session.me && can(session.me, 'owner')) // /settings/set только владельцу
+  const checks = $derived(st ? readiness(st.name, customIcon, tariffs) : [])
+  const palette = $derived(session.me ? paletteTitle(session.me.palette.name) : '')
 
   async function load() {
     try {
@@ -38,13 +51,17 @@
       menu = s.menu
       fullscreen = s.fullscreen
       name = s.name
+      saved = picked = s.style
     } catch (e) {
       error = errText(e)
     }
+    // Готовность: без ответа проверки просто нет, раздел работает.
+    api<AdminTariffList>('GET', '/tariffs').then((r) => (tariffs = r.tariffs.filter((t) => t.active && t.periods.length > 0).length), () => {})
   }
 
-  async function switchMode(next: boolean) {
+  async function switchMode() {
     if (!st) return
+    const next = !on
     modeErr = null
     modeNote = ''
     busy = true
@@ -52,15 +69,13 @@
       const res = await api<Partial<AdminSettingResult>>('POST', '/miniapp/mode', { on: next })
       if (trackPending(res)) {
         modeNote = 'Подтвердите в Telegram: до «Да» бот работает как раньше'
-        on = st.on
         return
       }
-      st.on = next
+      st.on = on = next
       if (next) st.menu = menu = true
       modeNote = next ? 'Готово: бот открывает Mini App, кнопка меню появится в течение 15 секунд' : 'Готово: бот снова отвечает кнопками'
     } catch (e) {
       modeErr = modeProblem(e)
-      on = st.on
     } finally {
       busy = false
     }
@@ -108,174 +123,140 @@
   })
 </script>
 
-<ScreenHead title="Mini App" note="Как абонент открывает кабинет в Telegram: режим бота, название, иконка и вид." />
+<ScreenHead title="Mini App" />
 
 {#if error}<Note tone="danger">{error}</Note>{/if}
 
 {#if st}
-  <div class="layout">
-    <div class="controls">
-      <section class="mode" class:on>
-        <label class="mode-switch">
-          <span class="mode-text">
-            <span class="mode-label">Бот работает через Mini App</span>
-            <span class="mode-state" role="status">{words.title}</span>
-          </span>
-          <input type="checkbox" role="switch" bind:checked={on} disabled={busy} onchange={() => switchMode(on)} />
-          <span class="big-track" aria-hidden="true"></span>
-        </label>
-        <p class="mode-note">{words.note}</p>
-        {#if modeErr}
-          <Note tone="danger">{modeErr.text}{modeErr.hint ? `. ${modeErr.hint}` : ''}</Note>
-        {/if}
-        {#if modeNote}<p class="ok">{modeNote}</p>{/if}
-      </section>
+  <div class="wrap">
+    <div class="cfg">
+      <MiniMode {on} {busy} {checks} problem={modeErr} note={modeNote} onswitch={switchMode} />
 
-      <section class="box">
-        <h2>Название и вид</h2>
-        <form class="name-row" onsubmit={saveName}>
-          <Field label="Название" id="app-name" hint="В шапке Mini App, на кнопке «Открыть» и под иконкой на телефоне, до 45 знаков">
-            <input id="app-name" maxlength="45" autocomplete="off" bind:value={name} />
-          </Field>
-          <button class="primary" disabled={busy || name.trim() === st.name}>Сохранить</button>
+      <h2 class="h">Название и вид</h2>
+      <div class="rows">
+        <form onsubmit={saveName}>
+          <Line label="Название" hint="В шапке, на кнопке «Открыть» и под иконкой, до 45 знаков" id="app-name">
+            <span class="inp"><input id="app-name" maxlength="45" autocomplete="off" bind:value={name} /><span class="cnt">{name.length} / 45</span></span>
+            <button class="primary" disabled={busy || name.trim() === st.name}>Сохранить</button>
+          </Line>
         </form>
-        {#if nameErr}<p class="err">{nameErr}</p>{/if}
-        <Toggle
-          bind:checked={menu}
-          label="Кнопка меню бота открывает Mini App"
-          hint="Выключено: кнопка меню показывает список команд. Меняется в боте в течение 15 секунд"
-          onchange={(v) => setFlag('app.miniapp', v)}
-        />
-        <Toggle
-          bind:checked={fullscreen}
-          label="На весь экран на телефоне"
-          hint={st.hints['app.fullscreen'] ?? 'Нужен Telegram с Bot API 8.0. Выключено или компьютер: Mini App только разворачивается'}
-          onchange={(v) => setFlag('app.fullscreen', v)}
-        />
-        {#if note}<p class="ok">{note}</p>{/if}
-      </section>
-
-      <AppIcon name={name} bind:version={icon} />
-      <AppPhoto bind:version={photo} />
+        {#if nameErr}<p class="msg err">{nameErr}</p>{/if}
+        <StylePick bind:saved bind:picked {canSave} onpreview={() => stage?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+        <AppIcon bind:version={icon} bind:custom={customIcon} />
+        <AppPhoto bind:version={photo} />
+        <div class="flag">
+          <Toggle
+            bind:checked={fullscreen}
+            label="На весь экран"
+            hint={st.hints['app.fullscreen'] ?? 'На телефоне с Telegram 8.0 и новее'}
+            onchange={(v) => setFlag('app.fullscreen', v)}
+          />
+        </div>
+        <div class="flag">
+          <Toggle
+            bind:checked={menu}
+            label="Кнопка меню бота открывает Mini App"
+            hint="Выключено: кнопка меню показывает список команд. Меняется в боте в течение 15 секунд"
+            onchange={(v) => setFlag('app.miniapp', v)}
+          />
+        </div>
+        <Line label="Цвет бренда" hint="Общий для Mini App, кабинета и админки" href={place('palette')}>
+          <span class="sw" aria-hidden="true"></span>{palette}
+        </Line>
+        <Line label="Разделы кабинета" hint="Друзья, промокоды, баланс и другие" href={place('design')}>
+          {st.features.on} из {st.features.all} включены
+        </Line>
+      </div>
+      {#if note}<p class="msg ok" role="status">{note}</p>{/if}
     </div>
 
-    <aside class="preview">
-      <PhoneMock {name} {on} {menu} {icon} {photo} />
+    <aside class="stage" aria-label="Как увидит абонент" bind:this={stage}>
+      <MiniStage {on} {menu} {name} style={picked} {icon} {photo} />
     </aside>
   </div>
 {/if}
 
 <style>
-  .layout {
+  /* Лист без полей: настройки слева, колонка с телефоном справа во всю высоту листа. Сверху поле листа 28
+     и отступ пустой на компьютере шапки экрана 20. */
+  .wrap {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 492px);
-    gap: 28px;
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) 460px;
+    min-height: calc(100vh - 70px);
+    margin: -48px -32px -48px;
   }
-  .preview {
-    position: sticky;
-    top: 76px;
+  .cfg {
+    max-width: 728px;
+    padding: 36px 48px 48px;
   }
-  /* Главный переключатель: отдельный блок, во включённом режиме подложка цветом акцента. */
-  .mode {
-    margin-bottom: 16px;
-    padding: 22px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--surface);
-    transition:
-      background 0.2s ease,
-      border-color 0.2s ease;
+  .stage {
+    padding: 28px 0 32px;
+    border-left: 1px solid var(--rule-2);
+    background: var(--bg);
+    scroll-margin-top: 56px;
   }
-  .mode.on {
-    border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  .h {
+    margin: 36px 0 4px;
+    font-size: 14px;
+    font-weight: 600;
   }
-  .mode-switch {
+  .rows {
+    margin-top: 10px;
+    border-top: 1px solid var(--rule-2);
+  }
+  .flag {
+    padding: 4px 0;
+    border-bottom: 1px solid var(--rule-2);
+  }
+  .inp {
     position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    cursor: pointer;
+    flex: 1;
+    max-width: 300px;
   }
-  .mode-text {
-    display: grid;
-    gap: 4px;
+  .inp input {
+    width: 100%;
+    padding-right: 64px;
   }
-  .mode-label {
-    font-size: 18px;
-    font-weight: 650;
-    letter-spacing: -0.01em;
-  }
-  .mode-state {
-    color: var(--hint);
-    font-weight: 500;
-  }
-  .mode.on .mode-state {
-    color: var(--accent);
-  }
-  .mode-switch input {
+  .cnt {
     position: absolute;
-    width: 1px;
-    height: 1px;
-    opacity: 0;
+    top: 50%;
+    right: 10px;
+    color: var(--ink-3);
+    font: 400 12px var(--code);
+    transform: translateY(-50%);
   }
-  .big-track {
-    flex: none;
-    position: relative;
-    width: 60px;
-    height: 34px;
-    border-radius: 999px;
-    background: var(--line);
-    transition: background 0.2s ease;
-  }
-  .big-track::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    background: var(--surface);
-    box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 25%, transparent);
-    transition: transform 0.2s ease;
-  }
-  input:checked + .big-track {
+  .sw {
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
     background: var(--accent);
   }
-  input:checked + .big-track::after {
-    transform: translateX(26px);
-  }
-  input:focus-visible + .big-track {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  input:disabled + .big-track {
-    opacity: 0.6;
-  }
-  .mode-note {
-    max-width: 60ch;
-    margin: 14px 0 0;
-    color: var(--hint);
-  }
-  .name-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 12px;
-    align-items: start;
-    margin-bottom: 8px;
-  }
-  .name-row button {
-    margin-top: 27px;
+  .msg {
+    margin: 8px 0 0;
+    font-size: 12px;
   }
   @media (max-width: 1180px) {
-    .layout {
+    .wrap {
       grid-template-columns: minmax(0, 1fr);
     }
-    .preview {
-      position: static;
+    .stage {
+      border-top: 1px solid var(--rule-2);
+      border-left: 0;
+    }
+  }
+  @media (max-width: 760px) {
+    .wrap {
+      min-height: 0;
+      margin: 0 -16px -112px;
+    }
+    .cfg {
+      padding: 0 16px 32px;
+    }
+    .stage {
+      padding: 24px 0 112px;
+    }
+    .inp {
+      max-width: none;
     }
   }
 </style>

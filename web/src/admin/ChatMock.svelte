@@ -10,8 +10,7 @@
   ]
 </script>
 
-<div class="phone chat" data-mock="chat">
-  <div class="bar"><span>9:41</span></div>
+<div class="chat" data-mock="chat">
   <header class="chat-head">
     <img src={`/app/icon.png?v=${icon}`} alt="" width="28" height="28" />
     <span><b>{title}</b><small>бот</small></span>
@@ -52,6 +51,14 @@
 </div>
 
 <style>
+  .chat {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    font-size: 12px;
+    line-height: 1.35;
+  }
   .chat-head {
     display: flex;
     align-items: center;
@@ -167,10 +174,5 @@
   .compose {
     flex: 1;
     color: var(--hint);
-  }
-  .bar {
-    padding: 6px 16px 2px;
-    font-size: 10px;
-    font-weight: 600;
   }
 </style>
