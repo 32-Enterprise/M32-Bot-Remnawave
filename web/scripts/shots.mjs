@@ -12,6 +12,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { afterStyles, pickStyle, searchRun } from './shot-runs.mjs'
 
 const web = fileURLToPath(new URL('..', import.meta.url))
 const statePath = process.env.DEMO_STATE || join(web, '.demo', 'state.json')
@@ -25,19 +26,9 @@ const wanted = (name) => filters.length === 0 || filters.some((f) => name.includ
 
 const state = JSON.parse(readFileSync(statePath, 'utf8'))
 
-// Поиск по всей админке: окно открывается клавишами ⌘K, запрос набирается в поле.
-const searchRun = (q) => `(async () => {
-  dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))
-  await new Promise((r) => setTimeout(r, 50))
-  const input = document.querySelector('.cmdk input')
-  if (!input) return 'нет'
-  input.value = ${JSON.stringify(q)}
-  input.dispatchEvent(new Event('input', { bubbles: true }))
-  return 'ok'
-})()`
-
 // Экраны админки из таблицы экранов (screens.ts), карточка абонента, строка настройки в правке, сводка за год
-// (нажатием кнопки периода) и поиск. Старые имена экранов каркас сам переводит на новые адреса.
+// (нажатием кнопки периода) и поиск. Старые имена экранов каркас сам переводит на новые адреса. Mini App с каждым
+// видом в телефоне до сохранения и экраны после Mini App в той же вкладке (стили кабинета не протекли).
 function adminScreens() {
   const src = readFileSync(join(web, 'src/admin/screens.ts'), 'utf8')
   const body = src.slice(src.indexOf('export const screens'))
@@ -48,6 +39,10 @@ function adminScreens() {
     { id: `users/${state.card_user}`, name: 'users-card' },
     { id: 'settings/pay.presets', name: 'settings-edit' },
     { id: 'overview', name: 'search', run: searchRun('a') },
+    { id: 'miniapp', name: 'miniapp-card', run: pickStyle('Карта', 'card') },
+    { id: 'miniapp', name: 'miniapp-wallet', run: pickStyle('Кошелёк', 'wallet') },
+    { id: 'miniapp', name: 'miniapp-aura', run: pickStyle('Свет', 'aura') },
+    ...['overview', 'users', 'settings'].map((id) => ({ id: 'miniapp', name: `${id}-after-miniapp`, run: afterStyles(id) })),
   ]
 }
 
