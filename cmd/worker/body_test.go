@@ -12,7 +12,8 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
-// Тело запроса до 1 МБ, архиву своего дизайна до 5 МБ и только на его адрес и метод: дальше предела не читается.
+// Тело запроса до 1 МБ, архиву своего дизайна, бэкапу для переезда и фото экрана свой предел и только на их адрес
+// и метод: дальше предела не читается.
 func TestBodyLimit(t *testing.T) {
 	h := bodyLimit(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		n, err := io.Copy(io.Discard, r.Body)
@@ -34,6 +35,10 @@ func TestBodyLimit(t *testing.T) {
 		{"архив больше", "POST", api.DesignUploadPath, core.DesignMaxZip + 1, false},
 		{"другой метод на адрес архива", "PUT", api.DesignUploadPath, 3 << 20, false},
 		{"соседний адрес", "POST", api.DesignUploadPath + "/activate", 3 << 20, false},
+		{"бэкап для переезда 10 МБ", "POST", "/api/admin/migrate/preview", 10 << 20, true},
+		{"бэкап при применении 10 МБ", "POST", "/api/admin/migrate/apply", 10 << 20, true},
+		{"фото экрана 6 МБ в base64", "POST", "/api/admin/design/photo", 6 << 20, true},
+		{"фото больше своего предела", "POST", "/api/admin/design/photo", int(api.BodyMax("POST", "/api/admin/design/photo", 0)) + 1, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
