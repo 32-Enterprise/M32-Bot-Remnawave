@@ -133,7 +133,7 @@
 {#snippet topicTitle(t: Topic)}<span>{t.title}</span>{#if !t.created}<Pill tone="warn">не создана</Pill>{/if}{/snippet}
 {#snippet topicSwitch(t: Topic)}
   {#if t.canToggle}
-    <Toggle checked={t.enabled} label={t.enabled ? 'Включена' : 'Выключена'} disabled={busy} onchange={(on) => toggle(t.id, on)} />
+    <Toggle bare checked={t.enabled} label="Уведомления в теме «{t.title}»" disabled={busy} onchange={(on) => toggle(t.id, on)} />
   {:else}
     <span class="muted">всегда включена</span>
   {/if}
@@ -209,15 +209,17 @@
     key={(t) => t.id}
     cols={[
       { label: 'Тема', cell: topicTitle },
-      { label: 'Номер в группе', text: (t) => t.thread },
+      { label: 'Номер в группе', num: true, text: (t) => (t.created ? t.thread : '—') },
       { label: 'Уведомления', cell: topicSwitch },
-      { label: 'Проверка', cell: topicCheck },
+      { label: 'Проверка', act: true, cell: topicCheck },
     ]}
   />
 
   {#if extra.length}
-    <h2>Сводка и напоминания</h2>
-    {#each extra as s (s.key)}<SettingField {s} onsaved={load} />{/each}
+    <section class="box sets">
+      <h2>Сводка и напоминания</h2>
+      {#each extra as s (s.key)}<SettingField {s} onsaved={load} />{/each}
+    </section>
   {/if}
 
   {#if view.bound}
@@ -228,6 +230,10 @@
 {/if}
 
 <style>
+  .sets {
+    max-width: 760px;
+    margin-top: 24px;
+  }
   .steps {
     margin: 0;
     padding: 0;

@@ -126,7 +126,7 @@
     { label: 'Telegram ID', text: (m) => String(m.tg) },
     { label: 'Роль', text: (m) => m.role },
     { label: 'Права', text: (m) => m.perms },
-    { label: 'Действия', cell: removeBtn },
+    { label: 'Действия', act: true, cell: removeBtn },
   ]}
 />
 
@@ -140,7 +140,7 @@
     { label: 'IP', text: (s) => s.ip },
     { label: 'Браузер', text: (s) => s.agent },
     { label: 'Последний запрос', nowrap: true, text: (s) => s.seen },
-    { label: 'Действия', cell: closeBtn },
+    { label: 'Действия', act: true, cell: closeBtn },
   ]}
 />
 
