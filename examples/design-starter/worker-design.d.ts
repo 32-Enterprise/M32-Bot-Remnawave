@@ -196,6 +196,7 @@ export interface RefResponse {
     invited: number;
     bought: number;
     earned: number;
+    days: number;
 }
 export interface SubView {
     state: string;
