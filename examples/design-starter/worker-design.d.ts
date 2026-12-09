@@ -13,6 +13,7 @@ export interface AppView {
 export interface ConnectResponse {
     sub_url: string;
     apps: AppView[];
+    other?: LinkView | null;
 }
 export interface ConsentView {
     status: string;
@@ -87,6 +88,10 @@ export interface LegalView {
     version: string;
     accepted: boolean;
 }
+export interface LinkView {
+    text: string;
+    url: string;
+}
 export interface MeResponse {
     lang: string;
     username: string;
@@ -99,6 +104,8 @@ export interface MeResponse {
     topup_presets: number[];
     addons: AddonsView;
     bot_link: string;
+    support_url?: string;
+    links: LinkView[];
     email: string;
     has_telegram: boolean;
     email_on: boolean;
