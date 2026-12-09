@@ -87,6 +87,8 @@ func TestMethods(t *testing.T) {
 			func(c *Client) (any, error) {
 				return nil, c.SetMyCommands(ctx, []BotCommand{{Command: "start", Description: "Меню"}}, "ru")
 			}, nil},
+		{"deleteMyCommands", "deleteMyCommands", `{"ok":true,"result":true}`, `{"language_code":"uk"}`,
+			func(c *Client) (any, error) { return nil, c.DeleteMyCommands(ctx, "uk") }, nil},
 		{"setChatMenuButton web_app", "setChatMenuButton", `{"ok":true,"result":true}`,
 			`{"menu_button":{"type":"web_app","text":"Кабинет","web_app":{"url":"https://w"}}}`,
 			func(c *Client) (any, error) { return nil, c.SetChatMenuButton(ctx, 0, "Кабинет", "https://w") }, nil},

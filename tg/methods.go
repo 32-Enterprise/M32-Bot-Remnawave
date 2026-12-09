@@ -150,6 +150,15 @@ func (c *Client) SetMyCommands(ctx context.Context, commands []BotCommand, lang 
 	return c.call(ctx, "setMyCommands", req, nil)
 }
 
+// DeleteMyCommands снимает список команд языка lang (пустой: общий): абоненты этого языка видят общий список.
+func (c *Client) DeleteMyCommands(ctx context.Context, lang string) error {
+	req := map[string]any{}
+	if lang != "" {
+		req["language_code"] = lang
+	}
+	return c.call(ctx, "deleteMyCommands", req, nil)
+}
+
 // SetChatMenuButton ставит кнопку меню: мини-приложение, если задан webAppURL, иначе обычную.
 // chatID 0 значит кнопка по умолчанию для всех.
 func (c *Client) SetChatMenuButton(ctx context.Context, chatID int64, text, webAppURL string) error {

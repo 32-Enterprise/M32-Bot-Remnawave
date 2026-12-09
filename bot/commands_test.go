@@ -85,3 +85,51 @@ func TestKeepMenuButtonSetsCommands(t *testing.T) {
 		t.Errorf("списков команд %d, ждали %d: %q", len(got), len(e.tx.Langs()), got)
 	}
 }
+
+// Язык убран из текстов: его список команд снимается в Telegram, и абоненты этого языка видят список по умолчанию.
+// Язык по умолчанию сменился: отдельный список нового языка по умолчанию тоже снимается, его заменил общий. Ошибка
+// снятия повторяется на следующей сверке.
+func TestCommandsDropLang(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	steps := []struct {
+		name    string
+		do      func()
+		set     int    // сколько списков поставлено
+		deleted string // какие языки сняты
+	}{
+		{"первая сверка", func() {}, 2, ""},
+		{"добавили украинский", func() {
+			if err := e.tx.Set("cmd.buy", "uk", "Тарифи"); err != nil {
+				t.Fatal(err)
+			}
+		}, 3, ""},
+		{"Telegram не снял список", func() {
+			if err := e.tx.Reset("cmd.buy", "uk"); err != nil {
+				t.Fatal(err)
+			}
+			e.api.delCmdErr = errors.New("сеть")
+		}, 2, ""},
+		{"повтор после ошибки", func() { e.api.delCmdErr = nil }, 2, "uk"},
+		{"без изменений", func() {}, 0, ""},
+		{"сменили язык по умолчанию", func() { e.set(t, "lang.default", "en") }, 2, "en"},
+		{"без изменений", func() {}, 0, ""},
+	}
+	for _, s := range steps {
+		s.do()
+		e.b.syncCommands(ctx, false)
+		calls := e.api.take()
+		set, deleted := 0, []string{}
+		for _, c := range calls {
+			switch c.method {
+			case "commands":
+				set++
+			case "delete_commands":
+				deleted = append(deleted, c.text)
+			}
+		}
+		if set != s.set || strings.Join(deleted, ",") != s.deleted {
+			t.Fatalf("%s: поставлено %d, снято %q; ждали %d и %q", s.name, set, deleted, s.set, s.deleted)
+		}
+	}
+}

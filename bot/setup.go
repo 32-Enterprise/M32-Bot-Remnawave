@@ -14,10 +14,12 @@ type langCommands struct {
 	cmds []tg.BotCommand
 }
 
-// commandsState это отпечаток последних поставленных списков и поколение menuGen, для которого они поставлены.
+// commandsState это отпечаток последних поставленных списков, поколение menuGen, для которого они поставлены, и
+// языки, у которых в Telegram есть свой список (пустой код: общий).
 type commandsState struct {
-	mark string
-	gen  int64
+	mark  string
+	gen   int64
+	codes []string
 }
 
 // wantCommands считает списки команд на каждом языке бота из текстов cmd.* и их отпечаток: по нему сверка
@@ -53,7 +55,8 @@ func (b *Bot) wantCommands() ([]langCommands, string) {
 func (b *Bot) Setup(ctx context.Context) error { return b.syncCommands(ctx, true) }
 
 // syncCommands ставит списки команд, только если их отпечаток или поколение menuGen отличаются от поставленных
-// (force: всегда). Ошибка Telegram: списки не считаются поставленными и ставятся на следующей сверке.
+// (force: всегда). Язык, которого больше нет в текстах или который стал языком по умолчанию, теряет свой список:
+// его абоненты видят общий. Ошибка Telegram: списки не считаются поставленными, сверка повторится, снятие тоже.
 func (b *Bot) syncCommands(ctx context.Context, force bool) error {
 	want, mark := b.wantCommands()
 	gen := b.menuGen.Load()
@@ -62,12 +65,27 @@ func (b *Bot) syncCommands(ctx context.Context, force bool) error {
 	if !force && b.cmds.mark == mark && b.cmds.gen == gen {
 		return nil
 	}
-	b.cmds = commandsState{}
+	b.cmds.mark = ""
+	keep := map[string]bool{}
 	for _, l := range want {
 		if err := b.api.SetMyCommands(ctx, l.cmds, l.code); err != nil {
 			return err
 		}
+		keep[l.code] = true
 	}
-	b.cmds = commandsState{mark: mark, gen: gen}
+	var codes []string
+	for _, l := range want {
+		codes = append(codes, l.code)
+	}
+	for i, code := range b.cmds.codes {
+		if keep[code] {
+			continue
+		}
+		if err := b.api.DeleteMyCommands(ctx, code); err != nil {
+			b.cmds.codes = append(codes, b.cmds.codes[i:]...)
+			return err
+		}
+	}
+	b.cmds = commandsState{mark: mark, gen: gen, codes: codes}
 	return nil
 }
