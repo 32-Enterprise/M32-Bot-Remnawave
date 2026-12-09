@@ -628,6 +628,8 @@
     "err.session_gone": "You've been signed out. Please sign in again",
     "err.tariff_hidden": "This plan is no longer sold. Please choose another one",
     "err.telegram_down": "Telegram did not answer or refused. Check the bot's rights in the group and try again",
+    "err.telegram_refused": "Telegram did not accept the change",
+    "err.telegram_wait": "Telegram asks to wait before the next change",
     "err.token_on_bot_screen": "The bot token is changed in Settings, under dangerous actions in System, where Telegram checks it first",
     "err.too_long": "Too long. Shorten it and send again",
     "err.too_many_tries": "Too many attempts. Wait a while, up to an hour, and try again",

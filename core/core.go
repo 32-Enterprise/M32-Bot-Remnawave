@@ -230,6 +230,8 @@ type Deps struct {
 	Channels Channels
 	// Group спрашивает Telegram о группе уведомлений и шлёт в её темы. nil: админка видит группу только из базы.
 	Group GroupTelegram
+	// Profile читает и меняет профиль бота в Telegram. nil: профиль из админки не меняется.
+	Profile BotProfileAPI
 	// OwnerID это Telegram ID владельца из окружения. Изнутри системы он не меняется.
 	OwnerID int64
 	// BotTokenEnvMark это отпечаток BOT_TOKEN из окружения (settings.BotTokenMark). Смена токена на экране «Бот»
@@ -281,6 +283,7 @@ type Core struct {
 	botTitle atomic.Value // string: имя бота (first_name из getMe), запасное название сервиса
 	channels Channels
 	group    GroupTelegram
+	profile  BotProfileAPI
 	probes   probeLimit
 	owner    int64
 	giftKey  []byte
@@ -320,7 +323,7 @@ func New(d Deps) *Core {
 		mailer: d.Mailer, store: d.Store, clock: d.Clock, cfg: d.Config, panel: d.Panel,
 		notifier: d.Notifier, gateways: d.Gateways, telegram: d.Telegram, photos: d.Photos, channels: d.Channels, group: d.Group, owner: d.OwnerID, log: d.Log,
 		kick: make(chan struct{}, 1), actions: map[string]action{}, filter: d.Secrets, methods: d.Methods,
-		sender: d.Sender, texts: d.Texts, starSubs: d.StarSubs, backups: d.BotBackups,
+		sender: d.Sender, texts: d.Texts, starSubs: d.StarSubs, backups: d.BotBackups, profile: d.Profile,
 	}
 	c.giftKey, c.envMark = d.GiftKey, d.BotTokenEnvMark
 	if len(c.giftKey) == 0 {

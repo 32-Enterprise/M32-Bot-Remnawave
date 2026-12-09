@@ -28,6 +28,12 @@ var (
 	ErrAppModeOn      = newErr("E1062", "err.app_mode_on", "бот в режиме Mini App: сначала переключите его в текстовый режим")
 )
 
+// Отказы Telegram в действии владельца (профиль бота): причина и код ответа Telegram идут пояснением.
+var (
+	ErrTelegramRefused = newErr("E1063", "err.telegram_refused", "Telegram не принял изменение")
+	ErrTelegramWait    = newErr("E1064", "err.telegram_wait", "Telegram просит подождать перед следующей сменой")
+)
+
 // detailed это ошибка ядра с пояснением для админа: какой тег не разрешён, какие подстановки допустимы.
 type detailed struct {
 	base   *Error

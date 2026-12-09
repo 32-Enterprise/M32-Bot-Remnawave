@@ -46,7 +46,7 @@ func newPermFix(t *testing.T) *permFix {
 		}
 	}
 	f.c = core.New(core.Deps{Store: f.st, Clock: f.clock, Config: f.cfg, Panel: f.panel, Notifier: f.notes, OwnerID: owner,
-		Texts: f.tx, Telegram: &fakeTG{}, Photos: &fakePhotos{}, Sender: f.sender, Gateways: []core.Gateway{manual.New(f.cfg)}})
+		Texts: f.tx, Telegram: &fakeTG{}, Photos: &fakePhotos{}, Profile: newFakeProfile(), Sender: f.sender, Gateways: []core.Gateway{manual.New(f.cfg)}})
 	f.c.OnApproved("export", core.PermStats, func(context.Context, []byte) error { f.exported++; return nil })
 	var err error
 	must := func(e error) {

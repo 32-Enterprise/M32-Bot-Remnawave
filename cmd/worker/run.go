@@ -127,6 +127,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 		Telegram:        tokenAPI{t: t, base: env.TelegramURL, Tokens: bot.Tokens{BaseURL: env.TelegramURL, Hook: t.hook, Secret: func() string { return t.secret }}},
 		BotTokenEnvMark: settings.BotTokenMark(env.BotToken),
 		Channels:        bot.Channels{API: t.client},
+		Profile:         bot.Profile{API: t.client},
 		OwnerID:         env.OwnerID,
 		GiftKey:         gk,
 		Secrets:         secrets,
