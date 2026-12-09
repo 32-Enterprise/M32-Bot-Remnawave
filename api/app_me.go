@@ -110,7 +110,7 @@ func (a *App) subView(r *http.Request, s core.Subscription) (*SubView, error) {
 	case s.Imported:
 		v.TrafficBytes, v.Devices = core.Limits(s, core.Tariff{})
 	case s.Trial:
-		v.TrafficBytes, v.Devices = a.Config.Int("trial.traffic_gb")*gib, int(a.Config.Int("trial.devices"))
+		v.TrafficBytes, v.Devices = a.Core.TrialShown()
 	default:
 		t, err := a.Core.Tariff(r.Context(), s.TariffID)
 		if err != nil {

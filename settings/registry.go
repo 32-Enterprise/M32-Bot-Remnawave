@@ -142,6 +142,8 @@ var base = []Def{
 		Desc: "Сколько дней длится пробный период"},
 	{Key: "trial.traffic_gb", Kind: KindInt, Default: "5", Group: "trial",
 		Desc: "Лимит трафика пробного периода, ГБ"},
+	{Key: "trial.traffic_hidden", Kind: KindBool, Default: "false", Group: "trial",
+		Desc: "Абоненту пробный показывается без лимита трафика, а в панели стоит лимит trial.traffic_gb, чтобы пробный не выкачивали. Приложение VPN показывает лимит из панели"},
 	{Key: "trial.devices", Kind: KindInt, Default: "1", Group: "trial",
 		Desc: "Сколько устройств можно подключить в пробный период"},
 	{Key: "trial.squads", Kind: KindString, Default: "", Group: "trial",
