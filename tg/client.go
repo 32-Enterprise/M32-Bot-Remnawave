@@ -158,6 +158,15 @@ func (c *Client) call(ctx context.Context, method string, params, out any) error
 	return err
 }
 
+// callNoRetry шлёт запрос один раз: отказ 429 уходит наверх с retry_after. Для методов, где ждать нельзя: у профиля
+// бота ожидание считается часами, а запрос идёт из админки.
+func (c *Client) callNoRetry(ctx context.Context, method string, params, out any) error {
+	if err := c.throttle(ctx); err != nil {
+		return err
+	}
+	return c.once(ctx, method, params, out)
+}
+
 func (c *Client) once(ctx context.Context, method string, params, out any) error {
 	var body io.Reader = http.NoBody
 	ctype := "application/json"

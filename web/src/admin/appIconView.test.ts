@@ -3,8 +3,8 @@ import { iconProblem, iconStatus, maxIconBytes, toBase64 } from './appIconView'
 
 describe('иконка кабинета', () => {
   it('статус по состоянию', () => {
-    expect(iconStatus({ custom: false, updated_at: null })).toBe('Иконка по умолчанию')
-    expect(iconStatus({ custom: true, updated_at: '2026-03-01T00:00:00Z' })).toBe('Загружена своя иконка')
+    expect(iconStatus({ custom: false, updated_at: null, url: '/app/icon.png?v=default-1' })).toBe('Иконка по умолчанию')
+    expect(iconStatus({ custom: true, updated_at: '2026-03-01T00:00:00Z', url: '/app/icon.png?v=1-2' })).toBe('Загружена своя иконка')
   })
 
   it('файл: только PNG и до 64 КБ', () => {

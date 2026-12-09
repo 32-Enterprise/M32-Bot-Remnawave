@@ -50,7 +50,7 @@ func TestAdminAttentionGolden(t *testing.T) {
 	}
 	golden(t, "admin_attention", rec.Body.Bytes())
 	var at AdminAttention
-	if err := json.Unmarshal(rec.Body.Bytes(), &at); err != nil || len(at.Items) != 3 || at.Items[0].Count != 2 || at.Items[0].Amount != 40000 {
+	if err := json.Unmarshal(rec.Body.Bytes(), &at); err != nil || len(at.Items) != 4 || at.Items[0].Count != 2 || at.Items[0].Amount != 40000 {
 		t.Errorf("сигналы владельца: %s (%v)", rec.Body, err)
 	}
 

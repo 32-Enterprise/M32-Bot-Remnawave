@@ -88,7 +88,8 @@ type MeResponse struct {
 	Style string `json:"style"`
 	// Design есть при виде «Свой» с источником: кабинет открывает этот дизайн во фрейме.
 	Design *DesignView `json:"design,omitempty"`
-	// AppName это название сервиса (app.name): Mini App пишет его рядом с иконкой на главной.
+	// AppName это название сервиса на языке абонента (core.AppName: app.name, иначе имя бота): Mini App пишет его
+	// рядом с иконкой на главной.
 	AppName string `json:"app_name"`
 	// Legal есть, только если заданы ссылки на оферту или политику.
 	Legal *LegalView `json:"legal,omitempty"`

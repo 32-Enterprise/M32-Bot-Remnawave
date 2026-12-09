@@ -20,6 +20,7 @@ var appDefs = []Def{
 	{Key: "btn.link_no", Default: "Это не я", En: "Not me"},
 	{Key: "bot.web_login_no", Default: "🚫 Вход отклонён. Если это были не вы, ничего делать не нужно.",
 		En: "🚫 Login rejected. If it wasn't you, there's nothing to do."},
+	{Key: "app.name_default", Default: "VPN", En: "VPN"},
 	{Key: "app.legal_title", Default: "Оферта и политика", En: "Terms and privacy policy"},
 	{Key: "app.legal_text", Default: "Примите условия, чтобы покупать и пользоваться пробным периодом.", En: "Accept the terms to buy or start a trial."},
 	{Key: "app.legal_offer", Default: "Оферта", En: "Terms of service"},

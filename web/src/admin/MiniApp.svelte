@@ -7,7 +7,7 @@
   import CustomDesign from './CustomDesign.svelte'
   import type { PreviewTarget } from './customView'
   import { can, place } from './menu'
-  import { appState, modeProblem, readiness, type AdminStyle, type AppState, type Problem } from './miniappView'
+  import { appState, modeProblem, readiness, shownName, type AdminStyle, type AppState, type Problem } from './miniappView'
   import MiniMode from './MiniMode.svelte'
   import MiniStage from './MiniStage.svelte'
   import { paletteTitle } from './paletteView'
@@ -43,7 +43,7 @@
   let stage = $state<HTMLElement | null>(null)
 
   const canSave = $derived(!!session.me && can(session.me, 'owner')) // /settings/set только владельцу
-  const checks = $derived(st ? readiness(st.name, customIcon, tariffs) : [])
+  const checks = $derived(st ? readiness(st.name, session.me?.name_fallback ?? '', customIcon, tariffs) : [])
   const palette = $derived(session.me ? paletteTitle(session.me.palette.name) : '')
 
   async function load() {
@@ -112,8 +112,13 @@
     note = ''
     busy = true
     try {
-      note = await set('app.name', name.trim())
-      st.name = name.trim()
+      const v = name.trim()
+      const res = await api<AdminSettingResult>('POST', '/settings/set', { key: 'app.name', value: v })
+      const pending = trackPending(res)
+      note = settingNote(res)
+      st.name = v
+      // Меню и шапка админки показывают название, как абонент: без своего имя бота. Ждёт «Да»: прежнее.
+      if (!pending && session.me) session.me.name = shownName(v, session.me.name_fallback)
     } catch (e) {
       nameErr = errText(e)
     } finally {
@@ -138,7 +143,7 @@
       <h2 class="h">Название и вид</h2>
       <div class="rows">
         <form onsubmit={saveName}>
-          <Line label="Название" hint="В шапке, на кнопке «Открыть» и под иконкой, до 45 знаков" id="app-name">
+          <Line label="Название" hint="В шапке, на кнопке «Открыть», в письмах и под иконкой, до 45 знаков. Пусто: имя бота" id="app-name">
             <span class="inp"><input id="app-name" maxlength="45" autocomplete="off" bind:value={name} /><span class="cnt">{name.length} / 45</span></span>
             <button class="primary" disabled={busy || name.trim() === st.name}>Сохранить</button>
           </Line>

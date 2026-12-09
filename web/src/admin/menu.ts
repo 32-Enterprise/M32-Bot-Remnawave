@@ -54,6 +54,7 @@ const SECTIONS: Section[] = [
     icon: 'chat',
     items: [
       item('miniapp', 'look/miniapp', 'Mini App', 'owner', 'miniapp'),
+      item('profile', 'look/profile', 'Профиль бота', 'owner'),
       item('design', 'look/design', 'Меню и кнопки', 'owner'),
       item('palette', 'look/brand', 'Цвет бренда', 'owner'),
       item('texts', 'look/texts', 'Тексты', 'owner'),

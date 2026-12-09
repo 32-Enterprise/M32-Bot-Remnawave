@@ -1,0 +1,29 @@
+{
+  "langs": [
+    {
+      "lang": "",
+      "name": "Sever",
+      "short_description": "VPN без рекламы",
+      "description": "Подписка, оплата и устройства в одном боте"
+    },
+    {
+      "lang": "ru",
+      "name": "Север",
+      "short_description": "",
+      "description": ""
+    },
+    {
+      "lang": "en",
+      "name": "",
+      "short_description": "",
+      "description": ""
+    }
+  ],
+  "limits": {
+    "name": 64,
+    "short_description": 120,
+    "description": 512
+  },
+  "photo_max_bytes": 5242880,
+  "changed": 0
+}

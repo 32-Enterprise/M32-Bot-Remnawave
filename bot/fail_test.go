@@ -16,7 +16,7 @@ import (
 // adminCodes это ошибки админки и входа в неё: абонент их не видит (раздел 3 отчёта).
 var adminCodes = map[string]bool{
 	"E1051": true, "E1052": true, "E1053": true, "E1054": true, "E1055": true, "E1056": true, "E1057": true, "E1058": true, "E1059": true,
-	"E1060": true, "E1061": true, "E1062": true,
+	"E1060": true, "E1061": true, "E1062": true, "E1063": true, "E1064": true,
 	"E2002": true, "E2003": true, "E2050": true, "E4005": true, "E4050": true, "E4051": true, "E3060": true, "E5080": true,
 	"E6001": true, "E6003": true, "E6004": true, "E6005": true, "E6006": true, "E6007": true, "E6009": true, "E6010": true,
 	// Свой дизайн Mini App: настройки и архив правит владелец, превью смотрит он же.

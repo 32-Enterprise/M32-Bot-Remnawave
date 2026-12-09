@@ -30,7 +30,7 @@ func (r *tgRecorder) handler(w http.ResponseWriter, req *http.Request) {
 		if strings.Contains(req.URL.Path, "new") {
 			name = "newbot"
 		}
-		_, _ = w.Write([]byte(`{"ok":true,"result":{"id":1,"is_bot":true,"username":"` + name + `"}}`))
+		_, _ = w.Write([]byte(`{"ok":true,"result":{"id":1,"is_bot":true,"first_name":"Бот ` + name + `","username":"` + name + `"}}`))
 	case strings.HasSuffix(req.URL.Path, "/getUpdates"):
 		time.Sleep(20 * time.Millisecond)
 		_, _ = w.Write([]byte(`{"ok":true,"result":[]}`))
@@ -64,8 +64,13 @@ func newSwitchTelegram(t *testing.T, polling bool) (*telegram, *tgRecorder, *str
 // Смена токена в режиме вебхука: вебхук снят у старого бота, имя перечитано новым токеном.
 func TestTokenChangedWebhookMode(t *testing.T) {
 	tl, rec, token := newSwitchTelegram(t, false)
+	var title string
+	tl.title = func(s string) { title = s }
 	*token = "2:new"
 	tl.TokenChanged(context.Background(), "2:new")
+	if title != "Бот newbot" {
+		t.Errorf("имя бота для названия сервиса не перечитано: %q", title)
+	}
 	if !rec.has("/bot1:old/deleteWebhook") {
 		t.Errorf("вебхук у старого бота не снят: %v", rec.paths)
 	}

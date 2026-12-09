@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"strings"
 	"testing"
@@ -37,11 +38,12 @@ func TestPaletteTheme(t *testing.T) {
 	}
 }
 
-// Страница кабинета получает из настроек полный экран и вид Mini App, из ядра свой дизайн.
+// Страница кабинета получает из настроек полный экран и вид Mini App, из ядра свой дизайн, название и иконку.
 func TestPageThemeSettings(t *testing.T) {
 	cfg := mapConfig{"app.fullscreen": "false", "app.style": "aura"}
 	th := pageTheme(fakeTheme{}, cfg, "https://bot.example.com")
-	if th.Fullscreen || th.Style != "aura" || th.Design != (web.DesignSource{}) || th.Origin != "https://bot.example.com" {
+	if th.Fullscreen || th.Style != "aura" || th.Design != (web.DesignSource{}) || th.Origin != "https://bot.example.com" ||
+		th.Name != "Север" || th.Icon != "/app/icon.png?v=1" {
 		t.Errorf("полный экран %v, вид %q, дизайн %+v", th.Fullscreen, th.Style, th.Design)
 	}
 	d := core.DesignChoice{Source: "url", URL: "https://design.example.org/"}
@@ -59,6 +61,16 @@ func TestPageThemeSettings(t *testing.T) {
 type fakeTheme struct {
 	d  core.DesignChoice
 	ok bool
+}
+
+func (f fakeTheme) AppIconURL(context.Context) string { return "/app/icon.png?v=1" }
+
+// AppName отдаёт название только на языке по умолчанию: страница не знает языка абонента.
+func (f fakeTheme) AppName(lang string) string {
+	if lang != "" {
+		return "не тот язык"
+	}
+	return "Север"
 }
 
 func (f fakeTheme) Palette() core.Palette                   { return core.Palette{} }

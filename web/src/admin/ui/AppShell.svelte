@@ -42,7 +42,7 @@
 
   <header class="mtop">
     <button type="button" class="ib" aria-label="Меню" aria-expanded={shell.menu} onclick={() => (shell.menu = true)}><Icon name="menu" size={18} /></button>
-    <span class="mark"><img src="/app/icon.png" alt="" width="24" height="24" /></span>
+    <span class="mark"><img src={me.icon || '/app/icon.png'} alt="" width="24" height="24" /></span>
     <b>{me.name || 'Админка'}</b>
     <span class="sp"></span>
     <button type="button" class="ib" aria-label="Найти" onclick={openSearch}><Icon name="search" size={18} /></button>

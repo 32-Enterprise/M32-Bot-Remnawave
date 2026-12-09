@@ -21,6 +21,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/32-Enterprise/worker/api"
@@ -28,17 +29,29 @@ import (
 	"github.com/32-Enterprise/worker/tg"
 )
 
-// demoTelegram это фейковый Bot API витрины: всё как у recordingTelegram, а загрузка фото отвечает сообщением
-// с фото, как настоящий Telegram, чтобы «Оформление» могло сохранить фото экрана.
+// demoBotName это имя бота витрины: нейтральное, на снимках не видно имени продукта.
+const demoBotName = "sever_demo_bot"
+
+// demoTelegram это фейковый Bot API витрины: всё как у recordingTelegram, а getMe отдаёт нейтральное имя, загрузка фото отвечает сообщением
+// с фото, как настоящий Telegram, чтобы «Оформление» могло сохранить фото экрана, и профиль бота читается и меняется.
 type demoTelegram struct {
 	recordingTelegram
+	profMu sync.Mutex
+	prof   map[string]string // профиль бота: поле|язык
 }
 
 func (d *demoTelegram) handler(w http.ResponseWriter, req *http.Request) {
+	if strings.HasSuffix(req.URL.Path, "/getMe") {
+		_, _ = w.Write([]byte(`{"ok":true,"result":{"id":1,"is_bot":true,"first_name":"Север","username":"` + demoBotName + `"}}`))
+		return
+	}
 	if strings.HasSuffix(req.URL.Path, "/sendPhoto") {
 		_, _ = io.Copy(io.Discard, req.Body)
 		_, _ = w.Write([]byte(`{"ok":true,"result":{"message_id":9,"chat":{"id":1},` +
 			`"photo":[{"file_id":"demo-photo","file_unique_id":"demo-photo-u","width":1280,"height":640}]}}`))
+		return
+	}
+	if d.profile(w, req) {
 		return
 	}
 	d.recordingTelegram.handler(w, req)

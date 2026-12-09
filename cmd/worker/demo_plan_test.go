@@ -80,7 +80,7 @@ func (sd *seeder) plan() {
 	sd.at(9, "рассылка", func() error {
 		b, err := sd.c.CreateBroadcast(sd.ctx, sd.owner, core.Broadcast{Segment: core.SegAll,
 			Text: "<b>Новые серверы в Нидерландах</b>\nСкорость выше, пинг ниже. Обновите подписку в приложении.", ButtonText: "Открыть кабинет",
-			ButtonURL: "https://t.me/workerbot"})
+			ButtonURL: "https://t.me/" + demoBotName})
 		if err != nil {
 			return err
 		}

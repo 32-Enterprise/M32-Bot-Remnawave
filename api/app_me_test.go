@@ -273,3 +273,21 @@ func TestMeEnding(t *testing.T) {
 		t.Fatalf("осталось %+v", me.Sub)
 	}
 }
+
+// Название в кабинете идёт через ядро: своё название, иначе имя бота.
+func TestMeAppName(t *testing.T) {
+	e := newAppEnv(t)
+	tok := e.login(11)
+	var me MeResponse
+	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
+	if me.AppName != "Sever" {
+		t.Fatalf("без своего названия ждали имя бота: %q", me.AppName)
+	}
+	if err := e.cfg.Set("app.name", "Север VPN"); err != nil {
+		t.Fatal(err)
+	}
+	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
+	if me.AppName != "Север VPN" {
+		t.Fatalf("своё название: %q", me.AppName)
+	}
+}

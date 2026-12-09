@@ -99,11 +99,15 @@ func maxRunes(limit int, hint hintText) Check {
 	}
 }
 
-// checkAppName проверяет название кабинета: не пустое, до 45 знаков, без управляющих знаков.
+// checkAppName проверяет название сервиса: пусто (тогда показывается имя бота) или до 45 знаков без управляющих
+// знаков и не одни пробелы.
 func checkAppName(v string) *Hint {
+	if v == "" {
+		return nil
+	}
 	v = strings.TrimSpace(v)
 	if v == "" || utf8.RuneCountInString(v) > 45 || strings.IndexFunc(v, unicode.IsControl) >= 0 {
-		return Bad("название от 1 до 45 знаков без переводов строки")
+		return Bad("название до 45 знаков без переводов строки или пусто")
 	}
 	return nil
 }

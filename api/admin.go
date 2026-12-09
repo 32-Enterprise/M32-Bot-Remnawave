@@ -79,18 +79,23 @@ type AdminMe struct {
 	Perms []string `json:"perms"`
 	// Palette это палитра бренда: админка берёт из неё все цвета.
 	Palette PaletteView `json:"palette"`
-	// Name это название сервиса, Bot имя бота без @ (пусто, пока Telegram не ответил): шапка меню админки.
+	// Name это название сервиса, как его видит абонент на языке по умолчанию, Bot имя бота без @ (пусто, пока
+	// Telegram не ответил): шапка меню админки.
 	Name string `json:"name"`
 	Bot  string `json:"bot"`
+	// NameFallback это название, которое видит абонент, пока app.name пусто: имя бота или нейтральное слово.
+	NameFallback string `json:"name_fallback"`
+	// Icon это адрес иконки сервиса с версией (core.AppIconURL): знак в меню и шапке админки.
+	Icon string `json:"icon"`
 }
 
-func (a *adminAPI) me(_ http.ResponseWriter, _ *http.Request, ad adminCtx) (any, error) {
+func (a *adminAPI) me(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
 	perms := make([]string, 0, len(ad.Admin.Perms))
 	for _, p := range ad.Admin.Perms {
 		perms = append(perms, string(p))
 	}
 	me := AdminMe{TgID: ad.Admin.TgID, Owner: ad.Admin.Owner, Perms: perms, Palette: paletteView(a.d.Core.Palette()),
-		Name: a.d.Core.AppName()}
+		Name: a.d.Core.AppName(""), NameFallback: a.d.Core.AppNameOf("", ""), Icon: a.d.Core.AppIconURL(r.Context())}
 	if a.d.Bot != nil {
 		me.Bot = a.d.Bot()
 	}

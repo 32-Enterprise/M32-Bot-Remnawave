@@ -20,7 +20,7 @@ var embedded embed.FS
 
 const notBuilt = `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Worker</title></head>
+<title>Фронт не собран</title></head>
 <body><p>Фронт не собран: выполните make web</p></body></html>
 `
 
@@ -70,10 +70,12 @@ func newHandler(fsys fs.FS, theme func() Theme) http.Handler {
 		if name == section+"/index.html" && theme != nil {
 			t := theme()
 			csp := w.Header().Get("Content-Security-Policy")
+			data = withIcon(data, t)
 			if section == "app" {
-				data = withAppMeta(data, t)
+				data = withAppName(withAppMeta(data, t), t)
 				csp = withFrame(csp, t)
 			} else {
+				data = withAdminName(data, t)
 				csp = withAdminFrame(csp, t)
 			}
 			data, csp = withTheme(data, t, csp)

@@ -109,6 +109,19 @@ func TestAttention(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Без группы абонент видит контакт поддержки: с ним поддержка не тупик. Выключенная поддержка тоже не тупик.
+	withContact := func(t *testing.T, e *consoleEnv) {
+		unbind(t, e)
+		if err := e.cfg.Set("support.contact", "@help"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	supportOff := func(t *testing.T, e *consoleEnv) {
+		unbind(t, e)
+		if err := e.cfg.Set("feature.support", "false"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	all := func(t *testing.T, e *consoleEnv) {
 		for _, f := range []func(*testing.T, *consoleEnv){pendings, noKeys, stuck, unbind, maintenance, request} {
 			f(t, e)
@@ -119,6 +132,7 @@ func TestAttention(t *testing.T) {
 		wantNoKeys  = "gateway_no_keys>gateways paypalych «Pally» n=1"
 		wantStuck   = "stuck_tasks>users n=1 users=[1]"
 		wantNoChat  = "no_chat>notifications n=1"
+		wantNoSup   = "no_support>settings support.contact «» n=1"
 		wantMaint   = "maintenance>maintenance n=1"
 	)
 	cases := []struct {
@@ -133,10 +147,12 @@ func TestAttention(t *testing.T) {
 		{"касса без ключей", noKeys, owner, nil, wantNoKeys},
 		{"заявки ждут «Да»", request, owner, nil, "requests>team add_admin «» n=2 since=0s"},
 		{"зависшие задачи", stuck, owner, nil, wantStuck},
-		{"группа не привязана", unbind, owner, nil, wantNoChat},
+		{"группа не привязана, контакта нет: поддержка в тупике", unbind, owner, nil, wantNoChat + "; " + wantNoSup},
+		{"группа не привязана, контакт есть", withContact, owner, nil, wantNoChat},
+		{"группа не привязана, поддержка выключена", supportOff, owner, nil, wantNoChat},
 		{"техработы", maintenance, owner, nil, wantMaint},
 		{"всё сразу у владельца", all, owner, nil, strings.Join([]string{wantPending, wantNoKeys,
-			"requests>team add_admin «» n=2 since=1h0m0s", wantStuck, wantNoChat, wantMaint}, "; ")},
+			"requests>team add_admin «» n=2 since=1h0m0s", wantStuck, wantNoChat, wantNoSup, wantMaint}, "; ")},
 		{"помощник с правом абонентов", all, 50, []core.Perm{core.PermUsers}, wantStuck},
 		{"помощник с правом статистики", all, 50, []core.Perm{core.PermStats}, wantPending},
 		{"помощник со всеми правами", all, 50, core.HelperPerms, wantPending + "; " + wantStuck},

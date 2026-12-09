@@ -73,7 +73,7 @@
   },
   "fullscreen": true,
   "style": "card",
-  "app_name": "Worker",
+  "app_name": "Sever",
   "legal": {
     "offer_url": "https://example.com/offer",
     "privacy_url": "https://example.com/privacy",

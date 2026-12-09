@@ -13,13 +13,29 @@ const appBtn = "▣ https://vpn.example/app/"
 // Режим app: /start присылает одно Rich-сообщение с кнопкой Mini App, текстового меню нет.
 func TestAppModeStart(t *testing.T) {
 	e := newEnv(t)
-	e.set(t, "bot.mode", "app", "app.name", "Kivic <VPN>")
+	e.set(t, "bot.mode", "app", "app.name", "Север <VPN>")
 	e.text(t, userTg, "/start")
 	calls := e.api.take()
 	if len(calls) != 1 {
 		t.Fatalf("ждали одно сообщение, получили %d", len(calls))
 	}
 	golden(t, "app_screen", calls)
+}
+
+// Без своего названия экран и кнопка «Открыть» берут имя бота, а пока Telegram его не сказал, нейтральное слово.
+func TestAppModeNameFallback(t *testing.T) {
+	e := newEnv(t)
+	e.set(t, "bot.mode", "app")
+	e.text(t, userTg, "/start")
+	word := e.tx.Raw("app.name_default", "ru")
+	if got := render(e.api.take()); !strings.Contains(got, "## "+word+"\n") || !strings.Contains(got, "Открыть "+word+" ▣") {
+		t.Errorf("без названия и имени бота ждали %q:\n%s", word, got)
+	}
+	e.c.SetBotTitle("Бот Севера")
+	e.text(t, userTg, "/start")
+	if got := render(e.api.take()); !strings.Contains(got, "## Бот Севера\n") || !strings.Contains(got, "Открыть Бот Севера ▣") {
+		t.Errorf("без названия ждали имя бота:\n%s", got)
+	}
 }
 
 // Режим app: любой экран меню, старая кнопка раздела, команда раздела и «Меню» рисуют экран «Открыть приложение».

@@ -51,12 +51,20 @@ describe('пункты «Нужно внимание»', () => {
     expect(v.href).toBe('#/users/5')
   })
 
+  it('поддержка без группы и контакта ведёт к контакту в «Настройках»', () => {
+    const v = signalView(items[2]!, now)
+    expect(v.title).toBe('Поддержка ведёт в тупик')
+    expect(v.text).toContain('ни группы, ни контакта')
+    expect(v.action).toBe('Указать контакт')
+    expect(v.href).toBe('#/settings/support.contact')
+  })
+
   it('группа уведомлений и техработы ведут на свои экраны в «Системе»', () => {
     const chat = signalView(items[1]!, now)
     expect(chat.title).toBe('Группа уведомлений не привязана')
     expect(chat.href).toBe('#/system/notifications')
     expect(chat.warn).toBe(false)
-    const off = signalView(items[2]!, now)
+    const off = signalView(items[3]!, now)
     expect(off.title).toBe('Включены техработы')
     expect(off.href).toBe('#/system/maintenance')
   })

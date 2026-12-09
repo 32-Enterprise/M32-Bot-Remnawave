@@ -16,6 +16,8 @@ const maxIconBody = 96 << 10
 type AdminAppIcon struct {
 	Custom    bool       `json:"custom"`
 	UpdatedAt *time.Time `json:"updated_at"`
+	// URL это адрес иконки с версией: после загрузки и сброса новый, админка показывает новую без перезагрузки.
+	URL string `json:"url"`
 }
 
 // AdminAppIconSet это новая иконка: PNG в base64.
@@ -26,9 +28,12 @@ type AdminAppIconSet struct {
 func (a *adminAPI) appIconGet(_ http.ResponseWriter, r *http.Request, _ adminCtx) (any, error) {
 	_, at, err := a.d.Core.AppIcon(r.Context())
 	if errors.Is(err, core.ErrNotFound) {
-		return AdminAppIcon{}, nil
+		return AdminAppIcon{URL: a.d.Core.AppIconURL(r.Context())}, nil
 	}
-	return AdminAppIcon{Custom: err == nil, UpdatedAt: optTime(at)}, err
+	if err != nil {
+		return nil, err
+	}
+	return AdminAppIcon{Custom: true, UpdatedAt: optTime(at), URL: a.d.Core.AppIconURL(r.Context())}, nil
 }
 
 func (a *adminAPI) appIconSet(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {

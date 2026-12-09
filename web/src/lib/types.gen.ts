@@ -8,6 +8,7 @@ export interface AddonsView {
 export interface AdminAppIcon {
   custom: boolean;
   updated_at: string | null;
+  url: string;
 }
 
 export interface AdminAppIconSet {
@@ -55,6 +56,34 @@ export interface AdminBotImportReport {
   skipped: AdminBotSkip[];
   warnings: AdminBotWarning[];
   warning_count: number;
+}
+
+export interface AdminBotPhotoSet {
+  data_base64: string;
+}
+
+export interface AdminBotProfile {
+  langs: AdminBotProfileLang[];
+  limits: AdminBotProfileLimits;
+  photo_max_bytes: number;
+  changed: number;
+}
+
+export interface AdminBotProfileLang {
+  lang: string;
+  name: string;
+  short_description: string;
+  description: string;
+}
+
+export interface AdminBotProfileLimits {
+  name: number;
+  short_description: number;
+  description: number;
+}
+
+export interface AdminBotProfileSet {
+  langs: AdminBotProfileLang[];
 }
 
 export interface AdminBotSkip {
@@ -380,6 +409,8 @@ export interface AdminMe {
   palette: PaletteView;
   name: string;
   bot: string;
+  name_fallback: string;
+  icon: string;
 }
 
 export interface AdminMember {

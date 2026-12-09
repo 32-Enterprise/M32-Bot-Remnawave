@@ -74,18 +74,38 @@ func TestManifestFromSettings(t *testing.T) {
 	if mf.Name != "Мой VPN" || mf.ShortName != "Мой VPN" || mf.StartURL != "/app/" || mf.Scope != "/app/" || mf.Display != "standalone" {
 		t.Fatalf("манифест: %+v", mf)
 	}
-	if len(mf.Icons) == 0 || mf.Icons[0].Src != "/app/icon.png" || mf.Icons[0].Sizes != "512x512" || mf.Icons[0].Type != "image/png" {
-		t.Fatalf("иконки по умолчанию: %+v", mf.Icons)
+	// Адрес иконки с версией из её ETag: телефон не возьмёт старую из кэша.
+	etag := strings.Trim(m.get("/app/icon.png").Header().Get("ETag"), `"`)
+	if len(mf.Icons) == 0 || mf.Icons[0].Src != "/app/icon.png?v="+etag || etag == "" || mf.Icons[0].Sizes != "512x512" || mf.Icons[0].Type != "image/png" {
+		t.Fatalf("иконки по умолчанию: %+v, ETag %q", mf.Icons, etag)
 	}
 
-	// Название берётся из настроек при каждом запросе, длинное режется в short_name, чужие знаки остаются данными JSON.
+	// Название берётся из настроек при каждом запросе, длинное режется в short_name по слову, чужие знаки остаются
+	// данными JSON.
 	m.name = `Очень длинное название <b>кабинета</b> "VPN"`
 	decode(t, m.get("/app/manifest.webmanifest"), &mf)
-	if mf.Name != m.name || len([]rune(mf.ShortName)) != 12 {
+	if mf.Name != m.name || mf.ShortName != "Очень" {
 		t.Fatalf("название: %+v", mf)
 	}
 	if body := m.get("/app/manifest.webmanifest").Body.String(); strings.Contains(body, "<b>") {
 		t.Fatalf("угловые скобки не экранированы в JSON: %s", body)
+	}
+}
+
+// Подпись под иконкой (short_name) до 12 знаков режется по границе слова, одно длинное слово по знакам.
+func TestShortName(t *testing.T) {
+	for _, tc := range []struct{ name, want string }{
+		{"Мой VPN", "Мой VPN"},
+		{"Север ВПН Пр", "Север ВПН Пр"},
+		{"Север ВПН Про", "Север ВПН"},
+		{"Северный ветер", "Северный"},
+		{"Север   ветер плюс", "Север"},
+		{"Сверхдлинноеназвание", "Сверхдлинное"},
+		{"", ""},
+	} {
+		if got := shortName(tc.name); got != tc.want {
+			t.Errorf("%q: %q, ждали %q", tc.name, got, tc.want)
+		}
 	}
 }
 
@@ -116,8 +136,8 @@ func TestManifestIcon(t *testing.T) {
 	}
 	var mf manifestBody
 	decode(t, m.get("/app/manifest.webmanifest"), &mf)
-	if mf.Icons[0].Sizes != "256x256" {
-		t.Fatalf("размер своей иконки в манифесте: %+v", mf.Icons)
+	if mf.Icons[0].Sizes != "256x256" || mf.Icons[0].Src != "/app/icon.png?v="+core.IconVersion(m.icon, m.at) {
+		t.Fatalf("своя иконка в манифесте: %+v", mf.Icons)
 	}
 	// Повторный запрос с тем же ETag не качает файл заново.
 	rec = m.get("/app/icon.png")
@@ -183,6 +203,17 @@ func TestManifestOnlyGetAndKnownPaths(t *testing.T) {
 }
 
 // Цвета манифеста совпадают со светлой темой страницы: правка темы без правки манифеста ловится здесь.
+// Цвета манифеста идут из палитры бренда: фон светлой стороны, как у страницы кабинета до загрузки.
+func TestManifestColorsFollowPalette(t *testing.T) {
+	m := newManifestEnv()
+	m.palette, _ = core.PaletteSet("ocean")
+	var mf manifestBody
+	decode(t, m.get("/app/manifest.webmanifest"), &mf)
+	if mf.ThemeColor != m.palette.Light.Bg || mf.BackgroundColor != m.palette.Light.Bg || mf.ThemeColor == manifestBg {
+		t.Fatalf("цвета манифеста %+v, ждали %s", mf, m.palette.Light.Bg)
+	}
+}
+
 func TestManifestColorsMatchTheme(t *testing.T) {
 	css, err := os.ReadFile("../web/src/lib/theme.css")
 	if err != nil {

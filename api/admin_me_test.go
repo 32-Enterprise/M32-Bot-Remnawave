@@ -71,3 +71,22 @@ func TestAdminMePalette(t *testing.T) {
 		t.Errorf("палитра админки: %+v", me.Palette)
 	}
 }
+
+// Шапка админки берёт название как абонент, а запасное название (имя бота или нейтральное слово) нужно разделу
+// «Mini App»: что увидит абонент, если стереть своё название.
+func TestAdminMeName(t *testing.T) {
+	e := newAdminEnv(t)
+	e.c.SetBotTitle("Бот Севера")
+	var me AdminMe
+	decode(t, e.get(e.owner, "/api/admin/me"), &me)
+	if me.Name != "Бот Севера" || me.NameFallback != "Бот Севера" {
+		t.Fatalf("без своего названия: %+v", me)
+	}
+	if err := e.cfg.Set("app.name", "Север"); err != nil {
+		t.Fatal(err)
+	}
+	decode(t, e.get(e.owner, "/api/admin/me"), &me)
+	if me.Name != "Север" || me.NameFallback != "Бот Севера" {
+		t.Fatalf("своё название: %+v", me)
+	}
+}

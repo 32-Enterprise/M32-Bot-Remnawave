@@ -56,6 +56,8 @@ type fakeAPI struct {
 	rejectIcons bool
 	iconRejects int           // сколько запросов со значками Telegram отклонил
 	menuErr     error         // ответ на setChatMenuButton; неудачный вызов не записывается
+	cmdErr      error         // ответ на setMyCommands; неудачный вызов не записывается
+	delCmdErr   error         // ответ на deleteMyCommands; неудачный вызов не записывается
 	chat        tg.Chat       // ответ getChat
 	chatErr     error         // ошибка getChat
 	full        tg.ChatMember // ответ getChatMember с правами
@@ -162,7 +164,24 @@ func (f *fakeAPI) AnswerPreCheckoutQuery(_ context.Context, id string, ok bool, 
 }
 
 func (f *fakeAPI) SetMyCommands(_ context.Context, cmds []tg.BotCommand, lang string) error {
+	f.mu.Lock()
+	err := f.cmdErr
+	f.mu.Unlock()
+	if err != nil {
+		return err
+	}
 	f.add(call{method: "commands", text: fmt.Sprintf("%s %v", lang, cmds)})
+	return nil
+}
+
+func (f *fakeAPI) DeleteMyCommands(_ context.Context, lang string) error {
+	f.mu.Lock()
+	err := f.delCmdErr
+	f.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	f.add(call{method: "delete_commands", text: lang})
 	return nil
 }
 

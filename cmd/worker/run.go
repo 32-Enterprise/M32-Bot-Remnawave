@@ -109,7 +109,8 @@ func build(env Env, base slog.Handler) (*app, error) {
 	gws := gateways(cfg, t, env.PublicURL)
 	notes := &notifier{}
 	casts := &broadcaster{}
-	c := core.New(core.Deps{
+	var c *core.Core // письма берут название сервиса у ядра, ядро собирается ниже
+	c = core.New(core.Deps{
 		Store:    store.NewCoreStore(db),
 		Config:   cfg,
 		Panel:    panel.CoreAdapter{Client: panel.New(env.PanelURL, env.PanelToken, nil).WithCookie(env.PanelCookie)},
@@ -117,7 +118,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 		Notifier: notes,
 		Photos:   notes,
 		Group:    notes,
-		Mailer: &mail.Sender{Config: mail.FromSettings(cfg), Texts: tx, App: func() string { return cfg.String("app.name") },
+		Mailer: &mail.Sender{Config: mail.FromSettings(cfg), Texts: tx, App: func(lang string) string { return c.AppName(lang) },
 			Now: time.Now},
 		MailKey:         mk,
 		PublicURL:       env.PublicURL,
@@ -126,6 +127,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 		Telegram:        tokenAPI{t: t, base: env.TelegramURL, Tokens: bot.Tokens{BaseURL: env.TelegramURL, Hook: t.hook, Secret: func() string { return t.secret }}},
 		BotTokenEnvMark: settings.BotTokenMark(env.BotToken),
 		Channels:        bot.Channels{API: t.client},
+		Profile:         bot.Profile{API: t.client},
 		OwnerID:         env.OwnerID,
 		GiftKey:         gk,
 		Secrets:         secrets,
@@ -154,6 +156,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 			}
 		}
 	}
+	t.title = c.SetBotTitle
 	t.bot = bot.New(bot.Options{Core: c, Texts: tx, API: t.client, Config: cfg, Log: log, Name: "", URL: env.PublicURL,
 		Owner: env.OwnerID, DLKey: env.SecretKey})
 	notes.b = t.bot
@@ -171,7 +174,7 @@ func build(env Env, base slog.Handler) (*app, error) {
 	mux.Handle("/api/app/", appAPI(c, cfg, tx, t, env, botToken, log))
 	static := web.Handler(func() web.Theme { return pageTheme(c, cfg, siteOrigin(env.PublicURL)) })
 	unsub := api.Unsub(api.UnsubDeps{Core: c, Text: func(key, lang string) string { return tx.Render(key, lang, nil) }})
-	manifest := api.Manifest(api.ManifestDeps{Name: func() string { return cfg.String("app.name") }, Icon: c.AppIcon, Palette: c.Palette})
+	manifest := api.Manifest(api.ManifestDeps{Name: func() string { return c.AppName("") }, Icon: c.AppIcon, Palette: c.Palette})
 	mux.Handle("GET /app/manifest.webmanifest", manifest)
 	mux.Handle("GET /app/icon.png", manifest)
 	mux.Handle("GET /favicon.ico", manifest)

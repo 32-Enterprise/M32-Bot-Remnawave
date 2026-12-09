@@ -1,12 +1,22 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushSync } from 'svelte'
 import { golden } from '../lib/testing/golden'
-import type { AdminPalette, AdminPalettePreview } from '../lib/types.gen'
+import type { AdminMe, AdminPalette, AdminPalettePreview } from '../lib/types.gen'
 import Palette from './Palette.svelte'
-import { applyPalette, paletteDraft, paletteItems, paletteVars, previewProblem } from './paletteView'
+import { applyAccent, applyPalette, paletteDraft, paletteItems, paletteVars, previewProblem } from './paletteView'
 import { button, cleanup, fakeServer, settle, show, type } from './screenTesting'
+import { session } from './session.svelte'
+import { applyTheme } from './theme.svelte'
 
-afterEach(cleanup)
+// Имена переменных, поставленных элементу прямо в style.
+const inline = (el: HTMLElement) => Array.from({ length: el.style.length }, (_, i) => el.style.item(i)).sort()
+
+afterEach(() => {
+  cleanup()
+  session.me = null
+  document.documentElement.removeAttribute('style')
+  document.documentElement.dataset.theme = 'dark'
+})
 
 describe('экран «Палитра»: помощники', () => {
   it('переменные CSS из стороны палитры и перекраска элемента', () => {
@@ -18,6 +28,11 @@ describe('экран «Палитра»: помощники', () => {
     const el = document.createElement('div')
     applyPalette(el, side)
     expect(el.style.getPropertyValue('--accent')).toBe(side.accent)
+    // Админке только акцент: кнопки, ссылки и фокус, фоны и текст у неё свои.
+    const admin = document.createElement('div')
+    applyAccent(admin, side)
+    expect(inline(admin)).toEqual(['--accent', '--accent-text', '--link'])
+    expect(admin.style.getPropertyValue('--accent-text')).toBe(side.accent_text)
   })
 
   it('черновик и запись: свой цвет только с набором custom', () => {
@@ -45,6 +60,7 @@ describe('экран «Палитра»', () => {
       '/palette': () => ({ body: golden<AdminPalette>('admin_palette') }),
       '/palette/preview': (b) => ({ body: (b as { accent: string }).accent === '#777777' ? bad : good }),
       '/settings/set_many': () => ({ body: { pending: false, confirm_id: 0, expires_at: null } }),
+      '/app-icon': () => ({ body: { custom: false, updated_at: null, url: '/app/icon.png?v=default-c2410c-ffffff' } }),
     })
   }
 
@@ -61,6 +77,7 @@ describe('экран «Палитра»', () => {
   })
 
   it('свой цвет: живой пример в двух сторонах, после сохранения админка перекрашена', async () => {
+    session.me = golden<AdminMe>('admin_me_owner')
     const calls = palServer()
     const root = show(Palette)
     await settle()
@@ -79,9 +96,19 @@ describe('экран «Палитра»', () => {
         { key: 'brand.accent', value: '#c2410c' },
       ],
     })
-    expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#c2410c')
+    // Тёмная админка берёт акцент тёмной стороны, фоны и текст не трогаются; смена темы берёт акцент своей стороны.
+    const page = document.documentElement
+    const preview = golden<AdminPalettePreview>('admin_palette_preview').palette!
+    expect(inline(page)).toEqual(['--accent', '--accent-text', '--link'])
+    expect(page.style.getPropertyValue('--accent')).toBe(preview.dark.accent)
+    expect(page.style.getPropertyValue('--accent-text')).toBe(preview.dark.accent_text)
+    applyTheme(window, 'light')
+    expect(page.style.getPropertyValue('--accent')).toBe('#c2410c')
+    expect(page.style.getPropertyValue('--bg')).toBe('')
     await settle(300)
     expect(root.textContent).toContain('Сохранено')
+    // Иконка по умолчанию рисуется цветом бренда: меню и шапка берут её новый адрес без перезагрузки.
+    expect(session.me?.icon).toBe('/app/icon.png?v=default-c2410c-ffffff')
   })
 
   it('кнопки темнее своего цвета ради белого текста: после сохранения в поле свой цвет, правок нет', async () => {

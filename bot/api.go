@@ -18,6 +18,7 @@ type API interface {
 	CreateInvoiceLink(ctx context.Context, p tg.InvoiceParams) (string, error)
 	AnswerPreCheckoutQuery(ctx context.Context, id string, ok bool, errMsg string) error
 	SetMyCommands(ctx context.Context, cmds []tg.BotCommand, lang string) error
+	DeleteMyCommands(ctx context.Context, lang string) error
 	SetChatMenuButton(ctx context.Context, chatID int64, text, webAppURL string) error
 	CreateForumTopic(ctx context.Context, chat int64, name string) (int, error)
 	GetChatMember(ctx context.Context, chat string, user int64) (string, error)

@@ -49,6 +49,7 @@ type adminEnv struct {
 	backups string // каталог бэкапов переезда
 	tg      *adminTG
 	group   *adminGroup
+	profile *adminProfile
 }
 
 // adminGroup это Telegram для группы уведомлений: группа «Админы» с темами, бот в ней админ.
@@ -97,7 +98,8 @@ func newAdminEnv(t *testing.T) *adminEnv {
 func newAdminEnvWith(t *testing.T, design Designer, photos core.PhotoUploader) *adminEnv {
 	t.Helper()
 	e := &adminEnv{t: t, st: coretest.NewStore(), clock: coretest.NewClock(adminT0), cfg: coretest.NewConfig(t),
-		panel: coretest.NewPanel(), notes: &coretest.Notifier{}, tg: &adminTG{}, group: &adminGroup{gone: map[int64]bool{}}}
+		panel: coretest.NewPanel(), notes: &coretest.Notifier{}, tg: &adminTG{}, group: &adminGroup{gone: map[int64]bool{}},
+		profile: newAdminProfile()}
 	for k, v := range map[string]string{"manual.enabled": "true", "manual.details": "Карта 0000", "stars.enabled": "true", "fake.enabled": "true", "recurring.enabled": "true"} {
 		if err := e.cfg.Set(k, v); err != nil {
 			t.Fatal(err)
@@ -112,7 +114,8 @@ func newAdminEnvWith(t *testing.T, design Designer, photos core.PhotoUploader) *
 	e.backups = filepath.Join(t.TempDir(), "import")
 	e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: adminOwner, Sender: e.sender, Texts: coretest.NewTexts(t),
 		Gateways: []core.Gateway{manual.New(e.cfg), e.stars, e.rec}, Methods: e.cfg,
-		BotBackups: migrate.Files{Dir: e.backups, Max: core.MaxBotBackup}, Photos: photos, Telegram: e.tg, Group: e.group})
+		BotBackups: migrate.Files{Dir: e.backups, Max: core.MaxBotBackup}, Photos: photos, Telegram: e.tg, Group: e.group,
+		Profile: e.profile})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	// Часы лимита запросов идут вперёд сами: тесты шлют много запросов подряд, а часы ядра стоят на месте.
 	var tick atomic.Int64

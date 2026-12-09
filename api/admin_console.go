@@ -35,7 +35,8 @@ func (a *adminAPI) menuGet(_ http.ResponseWriter, r *http.Request, ad adminCtx) 
 }
 
 // AdminSignal это пункт «Нужно внимание». Kind: pending_payments, gateway_no_keys, requests, stuck_tasks, no_chat,
-// maintenance. Screen это раздел админки, где сигнал решается, Target что открыть на нём (касса или вид заявки).
+// no_support, maintenance. Screen это раздел админки, где сигнал решается, Target что открыть на нём (касса, вид
+// заявки или настройка).
 type AdminSignal struct {
 	Kind   string     `json:"kind"`
 	Screen string     `json:"screen"`

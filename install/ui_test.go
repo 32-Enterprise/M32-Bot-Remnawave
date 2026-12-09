@@ -236,7 +236,9 @@ func TestFinale(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"M32 РАБОТАЕТ", "https://t.me/m32_bot", "https://bot.example.com/admin/g/abc",
-		"https://bot.example.com/app", "Что дальше", "sudo worker update", "M32-Bot-Remnawave"} {
+		"https://bot.example.com/app", "Что дальше", "sudo worker update", "M32-Bot-Remnawave",
+		// Свежая установка без настроек: что сделать в админке, чтобы бот стал своим.
+		"Сделайте бот своим в админке", "название, иконка, цвет, поддержка, оферта и политика, профиль бота"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("в итоге нет %q\n%s", want, out)
 		}
@@ -244,6 +246,23 @@ func TestFinale(t *testing.T) {
 	out, _ = bash(t, nil, vars+`HTTPS_DONE=0; finale`)
 	if !strings.Contains(out, "ОСТАЛСЯ HTTPS") {
 		t.Errorf("без https нет предупреждения:\n%s", out)
+	}
+}
+
+// Продукт для владельца везде M32: в строках установщика и в описании службы нет другого имени. Имя службы
+// и бинарника worker не меняется.
+func TestOneProductName(t *testing.T) {
+	unitFile, err := os.ReadFile("worker.service")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{"install.sh": scriptText(t), "worker.service": string(unitFile)} {
+		if strings.Contains(text, "Worker") {
+			t.Errorf("в %s есть «Worker»: владелец видит M32", name)
+		}
+	}
+	if got := unit(t)["Description"]; len(got) != 1 || !strings.HasPrefix(got[0], "M32: ") {
+		t.Errorf("описание службы %q", got)
 	}
 }
 

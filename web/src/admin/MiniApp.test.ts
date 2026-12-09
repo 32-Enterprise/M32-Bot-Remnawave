@@ -80,21 +80,23 @@ describe('раздел «Mini App»: помощники', () => {
     expect(appState([]).fullscreen).toBe(true) // по умолчанию полный экран
     expect(modeWords(true)).toMatchObject({ title: 'Бот открывает Mini App', button: 'Выключить Mini App' })
     expect(modeWords(false)).toMatchObject({ title: 'Бот отвечает кнопками в чате', button: 'Включить Mini App' })
-    expect(shownName('  ')).toBe('Кабинет')
+    expect(shownName('  ', 'Бот Севера')).toBe('Бот Севера') // без названия абонент видит имя бота
+    expect(shownName(' Север ', 'Бот Севера')).toBe('Север')
     expect(STYLES.map((s) => s.title)).toEqual(['Карта', 'Кошелёк', 'Свет', 'Свой'])
     expect(styleTitle('aura')).toBe('Свет')
   })
 
   it('готовность: название, иконка, тарифы на витрине', () => {
-    expect(readiness('Север', true, 3).map((c) => [c.ok, c.text])).toEqual([
+    expect(readiness('Север', 'Бот Севера', true, 3).map((c) => [c.ok, c.text])).toEqual([
       [true, 'Название задано'],
       [true, 'Своя иконка'],
       [true, '3 тарифа на витрине'],
     ])
-    const bad = readiness(' ', false, 0)
+    const bad = readiness(' ', 'Бот Севера', false, 0)
     expect(bad.every((c) => !c.ok)).toBe(true)
+    expect(bad[0]?.text).toBe('Нет названия: абонент видит «Бот Севера»')
     expect(bad[2]?.href).toBe('#/sales/tariffs')
-    expect(readiness('Север', null, null)).toHaveLength(1) // ещё не знаем: проверки нет
+    expect(readiness('Север', '', null, null)).toHaveLength(1) // ещё не знаем: проверки нет
   })
 
   it('отказ без https по-человечески, остальное текстом сервера', () => {
@@ -155,6 +157,15 @@ describe('раздел «Mini App»: режим', () => {
     expect(ready).toContain('Название задано')
     expect(ready).toContain('Иконка по умолчанию')
     expect(ready).toMatch(/\d+ тариф/)
+  })
+
+  it('свежая установка без названия: готовность честная, телефон с запасным названием', async () => {
+    session.me = { ...golden<AdminMe>('admin_me_owner'), name_fallback: 'Бот Севера' }
+    server('app', { 'GET /settings': { items: items('app').map((s) => (s.key === 'app.name' ? { ...s, value: '' } : s)) } })
+    const root = await showScreen(MiniApp)
+    await settle()
+    expect(root.querySelector('.ready')?.textContent).toContain('Нет названия: абонент видит «Бот Севера»')
+    expect(root.querySelector('[data-mock="app"] .mock-title')?.textContent).toBe('Бот Севера')
   })
 })
 

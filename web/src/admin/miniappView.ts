@@ -73,7 +73,7 @@ export const STYLES: { name: AdminStyle; title: string; note: string }[] = [
   { name: 'card', title: 'Карта', note: 'Подписка картой бренда, под ней круглые действия и устройства' },
   { name: 'wallet', title: 'Кошелёк', note: 'Сцена цвета бренда со сроком, ниже группы строк' },
   { name: 'aura', title: 'Свет', note: 'Циферблат срока на сцене со светом, ниже плитки' },
-  { name: 'custom', title: 'Свой', note: 'Ваш дизайн архивом или со своего хостинга, данные через мост Worker' },
+  { name: 'custom', title: 'Свой', note: 'Ваш дизайн архивом или со своего хостинга, данные через мост дизайна' },
 ]
 
 /** Название вида. */
@@ -105,9 +105,10 @@ export interface Check {
   href?: string // где поправить
 }
 
-/** Готовность Mini App: название, своя иконка, тарифы на витрине. null: ещё не знаем. */
-export function readiness(name: string, customIcon: boolean | null, tariffs: number | null): Check[] {
-  const out: Check[] = [name.trim() ? { ok: true, text: 'Название задано' } : { ok: false, text: 'Нет названия: в шапке будет «Кабинет»' }]
+/** Готовность Mini App: название (fallback: что видит абонент без него), своя иконка, тарифы на витрине. null: ещё не знаем. */
+export function readiness(name: string, fallback: string, customIcon: boolean | null, tariffs: number | null): Check[] {
+  const none = fallback ? `Нет названия: абонент видит «${fallback}»` : 'Нет названия'
+  const out: Check[] = [name.trim() ? { ok: true, text: 'Название задано' } : { ok: false, text: none }]
   if (customIcon !== null) out.push(customIcon ? { ok: true, text: 'Своя иконка' } : { ok: false, text: 'Иконка по умолчанию' })
   if (tariffs !== null) {
     out.push(
@@ -136,7 +137,7 @@ export function modeProblem(e: unknown): Problem {
   return { text: errText(e), hint: '' }
 }
 
-/** Название для макета: пустое поле показывает, как будет без названия. */
-export function shownName(name: string): string {
-  return name.trim() || 'Кабинет'
+/** Название для макета: пустое поле показывает то, что абонент увидит без названия (имя бота от сервера). */
+export function shownName(name: string, fallback: string): string {
+  return name.trim() || fallback
 }

@@ -157,15 +157,6 @@ func TestPaletteFromSettings(t *testing.T) {
 	}
 }
 
-func TestAppName(t *testing.T) {
-	e := newEnv(t)
-	cfg := mapConfig{Config: e.cfg, over: map[string]string{"app.name": "Север VPN"}}
-	c := core.New(core.Deps{Store: e.st, Clock: e.clock, Config: cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner})
-	if got := c.AppName(); got != "Север VPN" {
-		t.Errorf("название %q", got)
-	}
-}
-
 // Превью черновика палитры ничего не пишет и выбирает набор той же логикой, что Palette() после записи:
 // у готового набора свой цвет не учитывается, нечитаемый свой цвет даёт проблему и пустую палитру.
 func TestPalettePreview(t *testing.T) {
