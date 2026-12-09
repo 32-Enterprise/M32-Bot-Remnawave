@@ -135,4 +135,14 @@ func TestRefShowsBonus(t *testing.T) {
 	if got := render(e.api.take()); !strings.Contains(got, "50 ₽") {
 		t.Fatalf("нет фиксированного бонуса за друга: %s", got)
 	}
+	e.set(t, "ref.days", "7")
+	e.press(t, userTg, 5, "ref")
+	if got := render(e.api.take()); !strings.Contains(got, "50 ₽") || !strings.Contains(got, "продлится на 7 дней") {
+		t.Fatalf("нет дней за друга рядом с деньгами: %s", got)
+	}
+	e.set(t, "ref.first_fixed", "0")
+	e.press(t, userTg, 5, "ref")
+	if got := render(e.api.take()); strings.Contains(got, "на баланс") || !strings.Contains(got, "продлится на 7 дней") {
+		t.Fatalf("только дни за друга: %s", got)
+	}
 }

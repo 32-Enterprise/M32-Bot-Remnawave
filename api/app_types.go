@@ -251,12 +251,14 @@ type HistoryItem struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// RefResponse это реферальная ссылка и цифры приглашений. Earned в копейках.
+// RefResponse это реферальная ссылка и цифры приглашений. Earned в копейках. Days это дни подписки пригласившему
+// за первую покупку друга, 0 значит дней нет: тогда подсказка приглашения говорит только о бонусе на баланс.
 type RefResponse struct {
 	Link    string `json:"link"`
 	Invited int    `json:"invited"`
 	Bought  int    `json:"bought"`
 	Earned  int64  `json:"earned"`
+	Days    int    `json:"days"`
 }
 
 // PromoRequest это введённый промокод.

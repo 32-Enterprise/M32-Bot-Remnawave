@@ -7,7 +7,7 @@
   import { money } from '../../../lib/texts'
   import { useApp } from '../../context'
   import { Copier, shortUrl } from '../../model/copy.svelte'
-  import { refLoader } from '../../model/data'
+  import { refHint, refLoader } from '../../model/data'
   import { langOf } from '../../model/fail'
   import { shareLink } from '../../model/gift.svelte'
   import Head from './Head.svelte'
@@ -19,6 +19,7 @@
   const me = app.me
   const ref = refLoader(app)
   const clip = new Copier(win, tg)
+  const loaded = $derived($ref.status === 'ready' ? $ref.data : null)
 
   function invite(link: string) {
     haptic(tg, 'light')
@@ -27,7 +28,7 @@
 </script>
 
 <main class="w-screen w-page">
-  <Head title={$t('app.ref_title')} hint={$t('app.ref_hint')} />
+  <Head title={$t('app.ref_title')} hint={refHint(loaded, $t)} />
   <Async view={$ref} retry={() => ref.reload()}>
     {#snippet loading()}<i class="w-sk wait" aria-hidden="true"></i>{/snippet}
     {#snippet children(r)}

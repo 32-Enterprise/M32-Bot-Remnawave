@@ -119,3 +119,17 @@ func TestReferralDaysSyncPanel(t *testing.T) {
 		t.Fatalf("задач синхронизации %d, ждали две: друга и пригласившего", n)
 	}
 }
+
+// RefDays отдаёт, сколько дней получит пригласивший за друга: подсказка приглашения говорит о днях, когда их больше нуля.
+func TestRefDays(t *testing.T) {
+	e := newEnv(t)
+	if n := e.c.RefDays(); n != 0 {
+		t.Fatalf("по умолчанию %d дней", n)
+	}
+	if err := e.cfg.Set("ref.days", "7"); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.c.RefDays(); n != 7 {
+		t.Fatalf("ref.days 7, а ядро отдаёт %d", n)
+	}
+}

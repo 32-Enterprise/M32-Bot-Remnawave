@@ -372,6 +372,7 @@
     "app.ref_bought": "Bought",
     "app.ref_earned": "Earned",
     "app.ref_hint": "When a friend buys a subscription with your link, you get a bonus on your balance.",
+    "app.ref_hint_days": "When a friend buys a subscription with your link, your subscription is extended by {days|day|days}.",
     "app.ref_invited": "Joined",
     "app.ref_share": "Share",
     "app.ref_title": "Invite friends",

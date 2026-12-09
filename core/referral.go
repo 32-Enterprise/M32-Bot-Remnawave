@@ -165,7 +165,7 @@ func (c *Core) referralBonus(tx Tx, buyer User, refType RefType, refID, price in
 // окончания, истёкшую от сегодня, панель узнаёт очередью. Без подписки дней нет. Выдача отмечается ref_days
 // с номером приглашённого и днями: по отметкам считается, сколько дней начислено.
 func (c *Core) refDays(tx Tx, buyer User, now time.Time) error {
-	days := int(c.cfg.Int("ref.days"))
+	days := c.RefDays()
 	if days <= 0 {
 		return nil
 	}
@@ -189,6 +189,10 @@ func (c *Core) refDays(tx Tx, buyer User, now time.Time) error {
 	return enqueueNotify(tx, NotifyTask{UserID: buyer.ReferrerID, Key: "notify.ref_days",
 		Vars: map[string]string{"days": strconv.Itoa(days), "until": sub.ExpiresAt.Format("02.01.2006")}}, now)
 }
+
+// RefDays это сколько дней подписки получит пригласивший за первую покупку друга (ref.days), 0 значит дней нет.
+// По нему подсказка приглашения в боте и Mini App говорит о днях.
+func (c *Core) RefDays() int { return int(c.cfg.Int("ref.days")) }
 
 // RefStats отдаёт цифры приглашений абонента: сколько пришло, сколько купили, сколько заработано.
 func (c *Core) RefStats(ctx context.Context, userID int64) (RefStats, error) {
