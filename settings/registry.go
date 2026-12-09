@@ -235,7 +235,7 @@ var base = []Def{
 	{Key: "promo.days_max_uses", Kind: KindInt, Default: "100", Group: "trial",
 		Desc: "Наибольшее число активаций промокода на дни. У такого промокода предел активаций обязателен, без него ставится 1"},
 	{Key: "http.addr", Kind: KindString, Default: "127.0.0.1:8080", Group: "http", Restart: true,
-		Desc: "Адрес, на котором Worker принимает вебхуки (за обратным прокси с https). Применяется после перезапуска"},
+		Desc: "Адрес, на котором сервис принимает вебхуки (за обратным прокси с https). Применяется после перезапуска"},
 	{Key: "http.trusted_proxies", Kind: KindString, Default: "127.0.0.1,::1", Group: "http",
 		Desc: "Адреса обратных прокси, которым верим в заголовках X-Real-IP и X-Forwarded-For: IP и сети через запятую. Пусто: заголовки не читаются. Меняется только через «Да» владельца"},
 	{Key: "backup.keep", Kind: KindInt, Default: "14", Group: "backup",

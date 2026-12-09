@@ -154,7 +154,7 @@ export function logEntry(id: number, at: Date, kind: LogKind, detail: string, mo
     case 'hello':
       return e('hello', detail ? `Дизайн подключился, SDK ${detail}` : 'Дизайн подключился', 'ok')
     case 'ready':
-      return e('ready', 'Дизайн готов, Worker показал его', 'ok')
+      return e('ready', 'Дизайн готов и показан', 'ok')
     case 'request':
       return e('запрос', detail, 'muted')
     case 'js':
