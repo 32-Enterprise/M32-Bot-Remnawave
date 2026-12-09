@@ -63,3 +63,25 @@ func TestAutoTrialDefaultOff(t *testing.T) {
 		t.Fatalf("по умолчанию пробный сам не включается: %v %v", started, err)
 	}
 }
+
+// Платящему /start не стоит запроса в Telegram: при канале пробного подписка на канал не проверяется, если пробный
+// ему всё равно не положен.
+func TestAutoTrialSkipsChannelForSubscriber(t *testing.T) {
+	ctx := context.Background()
+	ch := &fakeChannels{member: true}
+	e := channelEnv(t, ch)
+	if err := e.cfg.Set("trial.auto", "true"); err != nil {
+		t.Fatal(err)
+	}
+	e.bought(t)
+	u, err := e.c.UserByTg(ctx, 1001)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, started, err := e.c.AutoTrial(ctx, u); started || err != nil {
+		t.Fatalf("started %v, err %v", started, err)
+	}
+	if len(ch.asked) != 0 {
+		t.Fatalf("при подписке спросили канал: %v", ch.asked)
+	}
+}

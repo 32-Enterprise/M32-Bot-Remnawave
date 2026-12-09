@@ -52,6 +52,13 @@ var mailDefs = []Def{
 		En:      "Your subscription ends on {until}, {days|day|days} left. Renew so your VPN doesn't switch off."},
 	{Key: "mail.subject.expired", Params: []string{"app"}, Default: "Подписка {app} закончилась",
 		En: "Your {app} subscription has ended"},
+	// В письме нет кнопок бота: вместо «нажмите «Подключить»» письмо ведёт в кабинет (ссылка ниже, mail.cta).
+	{Key: "mail.bought.body", Params: []string{"days", "until"},
+		Default: "<b>Подписка оформлена</b>\nСпасибо за оплату, подписка на {days|день|дня|дней} уже работает. Если устройство ещё не подключено, откройте кабинет и подключите его там.\n\n<i>Действует до {until}</i>",
+		En:      "<b>Your subscription is active</b>\nThanks for your payment, your {days|day|days} subscription is already working. If your device isn't connected yet, open your account and connect it there.\n\n<i>Active until {until}</i>"},
+	{Key: "mail.not_connected.body",
+		Default: "<b>Получилось подключиться?</b>\nПодписка уже работает, а подключений с ваших устройств пока не видно. Откройте кабинет и пройдите шаги подключения ещё раз. Если что-то не выходит, напишите в поддержку, поможем настроить.",
+		En:      "<b>Did you manage to connect?</b>\nYour subscription is working, but we don't see any connections from your devices yet. Open your account and go through the connection steps again. If something doesn't work, message support and we'll help you set it up."},
 	{Key: "mail.subject.bought", Params: []string{"app"}, Default: "Подписка {app} оформлена",
 		En: "Your {app} subscription is active"},
 	{Key: "mail.subject.topup", Params: []string{"app"}, Default: "Баланс {app} пополнен",

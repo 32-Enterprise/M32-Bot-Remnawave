@@ -111,6 +111,32 @@ func TestSyncRestoresManualEdit(t *testing.T) {
 	}
 }
 
+// Подпись прежних версий «worker user N» в описании сверка стирает, а описание, которое админ написал в панели сам,
+// и подпись другого абонента остаются.
+func TestSyncClearsStaleDescription(t *testing.T) {
+	for _, g := range generations {
+		t.Run(g.name, func(t *testing.T) {
+			for _, c := range []struct{ was, want string }{
+				{"worker user 7", ""},
+				{"worker user 70", "worker user 70"},
+				{"VIP, не трогать", "VIP, не трогать"},
+				{"", ""},
+			} {
+				p := paneltest.New(t, g.gen)
+				state := sampleState()
+				state.StaleDescription = "worker user 7"
+				p.Add(paneltest.User{Username: state.Username, Status: "ACTIVE", ExpireAt: state.ExpireAt, Description: c.was})
+				if _, err := newClient(p).Sync(context.Background(), state); err != nil {
+					t.Fatal(err)
+				}
+				if got := p.Users()[0].Description; got != c.want {
+					t.Fatalf("было %q: описание %q, ждали %q", c.was, got, c.want)
+				}
+			}
+		})
+	}
+}
+
 func TestSyncDisablesUser(t *testing.T) {
 	p := paneltest.New(t, paneltest.V3)
 	state := sampleState()

@@ -94,11 +94,11 @@ func TestMeSupportURL(t *testing.T) {
 	if me.SupportURL != "" {
 		t.Fatalf("без контакта: %q", me.SupportURL)
 	}
-	if err := e.cfg.Set("support.contact", "@sever_help_bot"); err != nil {
+	if err := e.cfg.Set("support.contact", "@example_support"); err != nil {
 		t.Fatal(err)
 	}
 	decode(t, e.as(tok, "GET", "/api/app/me", ""), &me)
-	if me.SupportURL != "https://t.me/sever_help_bot" {
+	if me.SupportURL != "https://t.me/example_support" {
 		t.Fatalf("с контактом: %q", me.SupportURL)
 	}
 }

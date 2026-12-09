@@ -15,7 +15,7 @@ var _ core.Panel = CoreAdapter{}
 
 func toCore(r Result) core.PanelResult {
 	return core.PanelResult{Ref: r.PanelID, SubURL: r.SubscriptionURL, ExpireAt: r.ExpireAt, Enabled: r.Enabled, Devices: r.DeviceLimit, Squads: r.Squads,
-		FirstConnectedAt: r.FirstConnectedAt}
+		FirstConnectedAt: r.FirstConnectedAt, ConnectKnown: r.ConnectKnown}
 }
 
 // coreErr переводит «не найдено» панели в ошибку ядра, остальное отдаёт как есть.
@@ -30,7 +30,7 @@ func (a CoreAdapter) Sync(ctx context.Context, u core.PanelUser) (core.PanelResu
 	res, err := a.Client.Sync(ctx, State{
 		PanelID: u.Ref, Username: u.Username, TelegramID: u.TgID, ExpireAt: u.ExpireAt,
 		TrafficLimitBytes: u.TrafficBytes, Strategy: Strategy(u.Reset), DeviceLimit: u.Devices,
-		Squads: u.Squads, Enabled: u.Enabled, Description: u.Description,
+		Squads: u.Squads, Enabled: u.Enabled, Description: u.Description, StaleDescription: u.StaleDescription,
 	})
 	return toCore(res), coreErr(err)
 }

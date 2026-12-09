@@ -30,8 +30,13 @@ var botDefs = []Def{
 		En:      "<b>Hi, this is {app}</b>\n{status}\n\nSetup, payments and your devices are in the app, button below. If something doesn't work, message support and we'll help."},
 	// Первый экран режима Mini App сразу после того, как пробный включился сам при первом /start (trial.auto).
 	{Key: "bot.trial_started", Params: []string{"app", "days", "traffic", "devices", "until"},
-		Default: "<b>Привет, это {app}</b>\nПробный период уже включён: {days|день|дня|дней}, {traffic} трафика, {devices|устройство|устройства|устройств}. Работает до {until}.\n\nОткройте приложение и подключите устройство: там же оплата и ваши устройства. Если что-то не выйдет, напишите в поддержку, поможем.",
-		En:      "<b>Hi, this is {app}</b>\nYour free trial is already on: {days|day|days}, {traffic} of traffic, {devices|device|devices}. It works until {until}.\n\nOpen the app and connect your device: payments and your devices are there too. If something doesn't work, message support and we'll help."},
+		Default: "<b>Привет, это {app}</b>\nПробный период уже включён: {days|день|дня|дней}, {traffic}, {devices}. Работает до {until}.\n\nОткройте приложение и подключите устройство: там же оплата и ваши устройства. Если что-то не выйдет, напишите в поддержку, поможем.",
+		En:      "<b>Hi, this is {app}</b>\nYour free trial is already on: {days|day|days}, {traffic}, {devices}. It works until {until}.\n\nOpen the app and connect your device: payments and your devices are there too. If something doesn't work, message support and we'll help."},
+	// Лимиты пробного в приветствии: числом или «без лимита».
+	{Key: "bot.trial_traffic_gb", Params: []string{"gb"}, Default: "{gb} ГБ трафика", En: "{gb} GB of traffic"},
+	{Key: "bot.trial_traffic_any", Default: "без лимита трафика", En: "unlimited traffic"},
+	{Key: "bot.trial_devices_n", Params: []string{"n"}, Default: "{n|устройство|устройства|устройств}", En: "{n|device|devices}"},
+	{Key: "bot.trial_devices_any", Default: "без лимита устройств", En: "unlimited devices"},
 	{Key: "status.none", Default: "Подписки пока нет",
 		En: "No subscription yet"},
 	{Key: "status.none_trial", Params: []string{"days"}, Default: "Подписки пока нет, {days|день|дня|дней} можно попробовать бесплатно",

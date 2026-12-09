@@ -38,6 +38,9 @@ type State struct {
 	Squads      []string
 	Enabled     bool
 	Description string
+	// StaleDescription это служебная подпись прежних версий: если описание в панели ровно такое, а своего
+	// Description нет, сверка шлёт пустое описание. Чужое описание остаётся.
+	StaleDescription string
 }
 
 // Result это то, что панель знает об абоненте после синхронизации.
@@ -52,6 +55,9 @@ type Result struct {
 	Squads          []string // uuid сквадов абонента в панели
 	// FirstConnectedAt это первое подключение абонента к серверам. Нулевое время: ни разу не подключался.
 	FirstConnectedAt time.Time
+	// ConnectKnown говорит, что панель прислала поле первого подключения (время или null). Ложно, если поля нет
+	// или значение непонятно: тогда не известно, подключался ли абонент.
+	ConnectKnown bool
 	// Created истинно, если абонента создали при этом вызове.
 	Created bool
 }

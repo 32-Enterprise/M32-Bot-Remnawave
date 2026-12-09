@@ -45,7 +45,7 @@ func TestRemindLetterEndToEnd(t *testing.T) {
 		t.Fatalf("писем %d", len(msgs))
 	}
 	p := parse(t, msgs[0].Data)
-	for _, want := range []string{"04.03.2026", "https://vpn.example/app/", "Продлите"} {
+	for _, want := range []string{"4 марта", "https://vpn.example/app/", "Продлите"} {
 		if !strings.Contains(p.text, want) {
 			t.Errorf("в письме нет %q:\n%s", want, p.text)
 		}

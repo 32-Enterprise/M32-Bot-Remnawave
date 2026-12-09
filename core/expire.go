@@ -199,18 +199,20 @@ func (c *Core) RemindDue(ctx context.Context) (int, error) {
 }
 
 // remindSub ставит подписке напоминание с ближайшим порогом. Пробному без тарифа после него в последние hours часов
-// напоминание о конце пробного, дневные пороги ему в эти часы не шлются. true значит, что напоминание поставлено.
+// напоминание о конце пробного, дневные пороги ему в эти часы не шлются. Порог в часах не меньше срока пробного
+// пропускается: напоминание пришло бы сразу после выдачи. true значит, что напоминание поставлено.
 func remindSub(tx Tx, s Subscription, marks []int, hours int, now time.Time) (bool, error) {
 	left := s.ExpiresAt.Sub(now)
 	if left <= 0 || s.NextTariffID != 0 { // смена уже оплачена: продлевать нечего
 		return false, nil
 	}
-	if s.Trial && s.AfterTariffID == 0 && left <= time.Duration(hours)*time.Hour {
+	window, span := time.Duration(hours)*time.Hour, trialSpan(s)
+	if s.Trial && s.AfterTariffID == 0 && window < span && left <= window {
 		h := min(int(math.Ceil(left.Hours())), hours)
 		task := NotifyTask{UserID: s.UserID, Key: "notify.trial_ending", Vars: map[string]string{"hours": strconv.Itoa(h)}}
 		return notifyOnce(tx, "trial_ending", fmt.Sprintf("%d:%d", s.ID, s.ExpiresAt.Unix()), task, now)
 	}
-	mark, ok := dayMark(marks, s.PeriodDays, int(math.Ceil(left.Hours()/24)))
+	mark, ok := dayMark(marks, int(math.Ceil(span.Hours()/24)), int(math.Ceil(left.Hours()/24)))
 	if !ok {
 		return false, nil
 	}
@@ -242,12 +244,22 @@ func remindDays(raw string) []int {
 	return out
 }
 
-// dayMark берёт наименьший порог, который не меньше оставшихся дней. Порог не меньше срока подписки periodDays
-// пропускается: пробный на 1 день не слышит «закончится через 1 день» сразу после включения. Срок 0 (перенесённые
-// из панели) пороги не режет. false: подходящего порога нет. marks отсортированы.
-func dayMark(marks []int, periodDays, daysLeft int) (int, bool) {
+// trialSpan это длина пробного от выдачи до конца вместе с днями, добавленными потом. У платной подписки 0:
+// начало её последнего продления не хранится, а срок последней покупки (PeriodDays) с настоящей длиной
+// не совпадает после докупки и подарков.
+func trialSpan(s Subscription) time.Duration {
+	if !s.Trial || s.CreatedAt.IsZero() {
+		return 0
+	}
+	return s.ExpiresAt.Sub(s.CreatedAt)
+}
+
+// dayMark берёт наименьший порог, который не меньше оставшихся дней. Порог не меньше длины пробного spanDays
+// пропускается: пробный на 1 день не слышит «закончится через 1 день» сразу после включения. Длина 0 (платная
+// и перенесённая из панели подписка) пороги не режет. false: подходящего порога нет. marks отсортированы.
+func dayMark(marks []int, spanDays, daysLeft int) (int, bool) {
 	for _, m := range marks {
-		if periodDays > 0 && m >= periodDays {
+		if spanDays > 0 && m >= spanDays {
 			break
 		}
 		if m >= daysLeft {

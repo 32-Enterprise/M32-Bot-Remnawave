@@ -157,7 +157,7 @@ func TestConnectMinutesCheck(t *testing.T) {
 			t.Errorf("%q: %v", v, err)
 		}
 	}
-	if d, ok := find("notify.connect_minutes"); !ok || d.Kind != KindInt || d.Default != "15" || d.Screen != ScreenNotify || d.Money {
+	if d, ok := find("notify.connect_minutes"); !ok || d.Kind != KindInt || d.Default != "0" || d.Screen != ScreenNotify || d.Money {
 		t.Errorf("настройка в реестре: %+v", d)
 	}
 }
@@ -169,7 +169,7 @@ func TestTrialHoursCheck(t *testing.T) {
 			t.Errorf("%q: %v", v, err)
 		}
 	}
-	if d, ok := find("remind.trial_hours"); !ok || d.Kind != KindInt || d.Default != "3" || d.Group != "notify" || d.Screen != ScreenNotify || d.Money {
+	if d, ok := find("remind.trial_hours"); !ok || d.Kind != KindInt || d.Default != "0" || d.Group != "notify" || d.Screen != ScreenNotify || d.Money {
 		t.Errorf("настройка в реестре: %+v", d)
 	}
 }

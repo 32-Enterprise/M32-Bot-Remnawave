@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -31,4 +32,27 @@ func TestNoticeBlocks(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Уведомление с правкой владельца разбирается без паники при любом тексте: заголовок только первым блоком и один,
+// подпись только последним и одна, каждый блок собирается в JSON для Telegram.
+func FuzzNoticeBlocks(f *testing.F) {
+	for _, s := range []string{"", "<b>Итог</b>\nТекст\n\n<i>до 12 декабря</i>", "<b></b>", "<i>только подпись</i>", "\n\n<i>x</i>",
+		"<b>a<b>b</b></b>", "<b>Заголовок</b>\r\n\r\n<i>подпись</i>", "<i>a</i>\n\n<i>b</i>", "<b>x"} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, text string) {
+		blocks := noticeBlocks(text)
+		for i, b := range blocks {
+			if _, err := json.Marshal(b); err != nil {
+				t.Fatalf("блок %d не собирается: %v", i, err)
+			}
+			if h, ok := b.(tg.Heading); ok && (i != 0 || h.Size != noticeHeading) {
+				t.Fatalf("заголовок на месте %d размера %d", i, h.Size)
+			}
+			if tb, ok := b.(tg.TextBlock); ok && tb.Type == "footer" && i != len(blocks)-1 {
+				t.Fatalf("подпись на месте %d из %d", i, len(blocks))
+			}
+		}
+	})
 }

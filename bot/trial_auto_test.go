@@ -61,6 +61,24 @@ func TestAutoTrialTextStart(t *testing.T) {
 	}
 }
 
+// Пробный без лимита устройств и трафика: приветствие пишет «без лимита» словами, а не «0 устройств»,
+// и по-английски без «unlimited of traffic».
+func TestTrialGreetingUnlimited(t *testing.T) {
+	e := newEnv(t)
+	e.set(t, "bot.mode", "app", "trial.auto", "true", "trial.traffic_hidden", "true", "trial.devices", "0")
+	e.text(t, userTg, "/start")
+	if got := render(e.api.take()); !strings.Contains(got, "Пробный период уже включён: 3 дня, без лимита трафика, без лимита устройств.") {
+		t.Fatalf("приветствие:\n%s", got)
+	}
+	if tr, dv := e.b.trialLimits(&req{lang: "en"}); tr != "unlimited traffic" || dv != "unlimited devices" {
+		t.Fatalf("en: %q, %q", tr, dv)
+	}
+	e.set(t, "trial.traffic_hidden", "false", "trial.traffic_gb", "10", "trial.devices", "1")
+	if tr, dv := e.b.trialLimits(&req{lang: "en"}); tr != "10 GB of traffic" || dv != "1 device" {
+		t.Fatalf("en: %q, %q", tr, dv)
+	}
+}
+
 // trial.traffic_hidden: в приветствии и на экране подписки пробный без лимита трафика, устройства из настроек.
 // Без неё экран подписки показывает настоящий лимит пробного.
 func TestTrialHiddenTraffic(t *testing.T) {

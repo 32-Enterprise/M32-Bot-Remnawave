@@ -62,6 +62,7 @@ var userButton = map[string][2]string{
 	"notify.recurring_off_admin":     {"btn.sub", "sub"},
 	"notify.trial_ending":            {"btn.buy", "buy"},
 	"notify.trial_expired":           {"btn.buy", "buy"},
+	"notify.trial_traffic":           {"btn.buy", "buy"},
 }
 
 // noticeHelp это уведомления, под которыми рядом с кнопкой шага стоит «Поддержка»: абонент мог застрять на настройке.

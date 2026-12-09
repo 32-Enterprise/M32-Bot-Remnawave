@@ -24,14 +24,22 @@ func (f *flexInt) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// seenAt это время первого подключения абонента. Панель шлёт строку ISO или null; непонятное значение читается
-// как «не подключался»: из-за поля для напоминания синхронизация абонента падать не должна.
-type seenAt time.Time
+// seenAt это время первого подключения абонента. Панель шлёт строку ISO или null. known отличает null («не
+// подключался») от поля, которого нет. Непонятное значение не ошибка и не «не подключался», а неизвестно:
+// из-за поля для напоминания синхронизация абонента падать не должна.
+type seenAt struct {
+	at    time.Time
+	known bool
+}
 
 func (t *seenAt) UnmarshalJSON(b []byte) error {
+	if string(b) == "null" {
+		*t = seenAt{known: true}
+		return nil
+	}
 	var v time.Time
 	if json.Unmarshal(b, &v) == nil {
-		*t = seenAt(v.UTC())
+		*t = seenAt{at: v.UTC(), known: true}
 	}
 	return nil
 }
@@ -50,6 +58,7 @@ type wireUser struct {
 	Strategy        string          `json:"trafficLimitStrategy"`
 	DeviceLimit     flexInt         `json:"hwidDeviceLimit"`
 	Squads          json.RawMessage `json:"activeInternalSquads"`
+	Description     *string         `json:"description"`
 	// Первое подключение: в 2.x новее и 3.x внутри userTraffic, в старых 2.x на верхнем уровне.
 	FirstConnected seenAt `json:"firstConnectedAt"`
 	Traffic        struct {
@@ -70,16 +79,17 @@ func (c contract) result(u wireUser, created bool) Result {
 		DeviceLimit:      int(u.DeviceLimit),
 		Squads:           squads,
 		Created:          created,
-		FirstConnectedAt: u.firstConnected(),
+		FirstConnectedAt: u.firstConnected().at,
+		ConnectKnown:     u.firstConnected().known,
 	}
 }
 
 // firstConnected это первое подключение из userTraffic, а у старых 2.x с верхнего уровня.
-func (u wireUser) firstConnected() time.Time {
-	if t := time.Time(u.Traffic.FirstConnected); !t.IsZero() {
-		return t
+func (u wireUser) firstConnected() seenAt {
+	if !u.Traffic.FirstConnected.at.IsZero() || !u.FirstConnected.known {
+		return u.Traffic.FirstConnected
 	}
-	return time.Time(u.FirstConnected)
+	return u.FirstConnected
 }
 
 // payload собирает тело создания или обновления абонента из состояния.

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/texts"
 )
 
 // Texts отдаёт текст по ключу без подстановок. Неизвестный ключ отдаёт сам ключ. Реализует его пакет texts.
@@ -66,7 +67,9 @@ func (s *Sender) Send(ctx context.Context, m core.MailMessage) error {
 // текст уведомления бота с тем же ключом.
 func (s *Sender) compose(m core.MailMessage) content {
 	app := s.App(m.Lang)
-	vars := prepVars(m.Vars, app)
+	render := func(key string, v map[string]string) string { return texts.Fill(s.Texts.Raw(key, m.Lang), v) }
+	// Даты словами, как в боте: «до 31 января», а не «до 31.01.2027».
+	vars := texts.DatesInWords(prepVars(m.Vars, app), render, s.Now().Year())
 	name := m.Key
 	if i := strings.IndexByte(name, '.'); i >= 0 {
 		name = name[i+1:]

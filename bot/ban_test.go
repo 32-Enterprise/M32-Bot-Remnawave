@@ -19,7 +19,7 @@ func banned(t *testing.T, e *env) {
 // Сообщения заблокированного до поддержки не доходят, поэтому контакт поддержки стоит в тексте и кнопкой-ссылкой.
 func TestBanNoticeHasSupportContact(t *testing.T) {
 	e := newEnv(t)
-	e.set(t, "support.contact", "@m32_help")
+	e.set(t, "support.contact", "@example_support")
 	banned(t, e)
 	e.text(t, userTg, "почему?")
 	golden(t, "banned", e.api.take())

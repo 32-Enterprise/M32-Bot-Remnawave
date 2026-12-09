@@ -48,8 +48,10 @@ func (c *Core) ConnectOther() (AppLink, bool) {
 
 // parseAppLinks разбирает строки «Текст | ссылка», разделённые «;» или переносом, не больше limit. Ссылка https://
 // или t.me/ (её делает https://t.me/). Любая плохая строка отклоняет всю запись: владелец сразу видит ошибку.
+// Две строки с одной подписью или одной ссылкой тоже отклоняются: в «Ещё» вышли бы две одинаковые строки.
 func parseAppLinks(raw string, limit int) ([]AppLink, *settings.Hint) {
 	var out []AppLink
+	seen := map[string]bool{}
 	for _, line := range strings.FieldsFunc(raw, func(r rune) bool { return r == ';' || r == '\n' }) {
 		if strings.TrimSpace(line) == "" {
 			continue
@@ -69,6 +71,10 @@ func parseAppLinks(raw string, limit int) ([]AppLink, *settings.Hint) {
 		if err != nil || u.Scheme != "https" || u.Host == "" || len(link) > maxAppLinkURL || strings.ContainsAny(link, " \t<>\"") {
 			return nil, settings.Bad("ссылка вида https://example.com или t.me/канал")
 		}
+		if seen["t:"+text] || seen["u:"+link] {
+			return nil, settings.Bad("ссылки и подписи не повторяются")
+		}
+		seen["t:"+text], seen["u:"+link] = true, true
 		out = append(out, AppLink{Text: text, URL: link})
 	}
 	if len(out) > limit {

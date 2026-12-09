@@ -31,7 +31,9 @@ type Panel struct {
 	FailReset bool
 	// NoSquads это панель без адреса сквадов: Squads отвечает core.ErrNotFound, как адаптер на 404.
 	NoSquads bool
-	Calls    int
+	// NoSeen это панель, которая не отдаёт первое подключение абонента (поля нет в ответе).
+	NoSeen bool
+	Calls  int
 }
 
 // NewPanel возвращает пустую живую панель.
@@ -127,7 +129,7 @@ func (p *Panel) AddFullDevice(ref string, d core.PanelDevice) {
 func (p *Panel) result(ref string) core.PanelResult {
 	u := p.users[ref]
 	return core.PanelResult{Ref: ref, ExpireAt: u.ExpireAt, Enabled: u.Enabled, Devices: u.Devices, Squads: slices.Clone(u.Squads),
-		SubURL: fmt.Sprintf("https://sub.test/%s/%d", ref, p.links[ref]), FirstConnectedAt: p.seen[ref]}
+		SubURL: fmt.Sprintf("https://sub.test/%s/%d", ref, p.links[ref]), FirstConnectedAt: p.seen[ref], ConnectKnown: !p.NoSeen}
 }
 
 func (p *Panel) enter() error {

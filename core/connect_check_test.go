@@ -23,6 +23,14 @@ func (e *env) drain(t *testing.T) {
 	}
 }
 
+// connectOn включает напоминание «не подключился» через 15 минут: по умолчанию оно выключено.
+func (e *env) connectOn(t *testing.T) {
+	t.Helper()
+	if err := e.cfg.Set("notify.connect_minutes", "15"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // nudges считает напоминания «не подключился», ушедшие абоненту.
 func (e *env) nudges() int {
 	n := 0
@@ -52,7 +60,7 @@ func TestConnectNudge(t *testing.T) {
 	}
 	cases := []struct {
 		name    string
-		minutes string // notify.connect_minutes при выдаче подписки, пусто: по умолчанию 15
+		minutes string // notify.connect_minutes при выдаче подписки, пусто: 15
 		give    func(*testing.T, *env)
 		after   func(*testing.T, *env, core.Subscription) // между выдачей и проверкой
 		want    int
@@ -61,6 +69,9 @@ func TestConnectNudge(t *testing.T) {
 		{name: "первая покупка, не подключился", give: buy, want: 1},
 		{name: "подключился", give: trial, after: func(_ *testing.T, e *env, s core.Subscription) {
 			e.panel.Connect(s.PanelUUID, e.clock.Now())
+		}},
+		{name: "панель не сообщает подключений", give: trial, after: func(_ *testing.T, e *env, _ core.Subscription) {
+			e.panel.NoSeen = true
 		}},
 		{name: "настройка 0 при выдаче", minutes: "0", give: trial},
 		{name: "настройку выключили, пока задача ждала", give: trial, after: func(t *testing.T, e *env, _ core.Subscription) {
@@ -85,10 +96,12 @@ func TestConnectNudge(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			e := newEnv(t)
-			if c.minutes != "" {
-				if err := e.cfg.Set("notify.connect_minutes", c.minutes); err != nil {
-					t.Fatal(err)
-				}
+			minutes := c.minutes
+			if minutes == "" {
+				minutes = "15"
+			}
+			if err := e.cfg.Set("notify.connect_minutes", minutes); err != nil {
+				t.Fatal(err)
 			}
 			c.give(t, e)
 			e.drain(t)
@@ -130,6 +143,7 @@ func TestConnectNudge(t *testing.T) {
 func TestConnectNudgeSkipsImported(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
+	e.connectOn(t)
 	e.listed("r1", "old_one", 2001, 0)
 	if _, err := e.c.ImportPanel(ctx, core.AsActor(owner), true); err != nil {
 		t.Fatal(err)
@@ -147,6 +161,7 @@ func TestConnectNudgeSkipsImported(t *testing.T) {
 func TestConnectCheckOncePerSub(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
+	e.connectOn(t)
 	sub := e.bought(t)
 	tariffs, err := e.c.Tariffs(ctx)
 	if err != nil {
@@ -181,6 +196,7 @@ func TestConnectCheckOncePerSub(t *testing.T) {
 func TestConnectCheckPanelDown(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
+	e.connectOn(t)
 	if _, err := e.c.Trial(ctx, e.user.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -209,4 +225,16 @@ func checks(e *env) int {
 		}
 	}
 	return n
+}
+
+// У старых установок напоминание «не подключился» само не включается: по умолчанию проверка не ставится.
+func TestConnectCheckDefaultOff(t *testing.T) {
+	e := newEnv(t)
+	if _, err := e.c.Trial(context.Background(), e.user.ID); err != nil {
+		t.Fatal(err)
+	}
+	e.drain(t)
+	if n := checks(e); n != 0 {
+		t.Fatalf("по умолчанию поставлено проверок %d", n)
+	}
 }

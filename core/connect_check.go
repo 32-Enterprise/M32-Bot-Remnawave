@@ -36,7 +36,7 @@ func (c *Core) enqueueConnectCheck(tx Tx, subID int64, now time.Time) error {
 }
 
 // runConnectCheck напоминает абоненту, который так и не подключился: подписка ещё идёт, абонент не забанен, а панель
-// не знает его первого подключения. Напоминание одно на подписку. Ошибка панели возвращается: очередь повторит.
+// сообщает первые подключения и его подключения не знает. Напоминание одно на подписку. Ошибка панели возвращается: очередь повторит.
 func (c *Core) runConnectCheck(ctx context.Context, payload []byte) error {
 	var t ConnectCheckTask
 	if err := json.Unmarshal(payload, &t); err != nil {
@@ -56,8 +56,8 @@ func (c *Core) runConnectCheck(ctx context.Context, payload []byte) error {
 	if err != nil {
 		return err
 	}
-	if !got.FirstConnectedAt.IsZero() {
-		return nil
+	if !got.ConnectKnown || !got.FirstConnectedAt.IsZero() {
+		return nil // подключился, или панель не сообщает подключений: напоминать не о чем
 	}
 	return c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
