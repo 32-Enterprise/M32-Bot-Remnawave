@@ -48,7 +48,7 @@ func TestExpireDue(t *testing.T) {
 	}
 	expired := 0
 	for _, n := range notifyTasks(t, e) {
-		if n.Key == "notify.expired" {
+		if n.Key == "notify.trial_expired" {
 			expired++
 			if n.Vars["trial"] != "1" {
 				t.Fatalf("пробный не отмечен в уведомлении: %+v", n)
@@ -56,7 +56,7 @@ func TestExpireDue(t *testing.T) {
 		}
 	}
 	if expired != 1 {
-		t.Fatalf("уведомлений «подписка закончилась» %d, ждали 1", expired)
+		t.Fatalf("уведомлений «пробный период закончился» %d, ждали 1", expired)
 	}
 }
 

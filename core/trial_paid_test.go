@@ -186,7 +186,7 @@ func TestAfterTrialNoMoneyEnds(t *testing.T) {
 		t.Fatalf("подписка не закончилась: %d %v", n, err)
 	}
 	e.process(t)
-	if e.sub(t).Status != core.SubExpired || e.sent("notify.expired") != 1 || e.sent("notify.after_trial") != 0 {
-		t.Fatal("без денег подписка должна закончиться с напоминанием")
+	if e.sub(t).Status != core.SubExpired || e.sent("notify.trial_expired") != 1 || e.sent("notify.after_trial") != 0 {
+		t.Fatal("без денег подписка должна закончиться с сообщением о конце пробного")
 	}
 }

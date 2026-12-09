@@ -194,6 +194,8 @@ var base = []Def{
 		Desc: "Часовой пояс дней в сводке и итоге дня, например Europe/Moscow или UTC"},
 	{Key: "remind.days", Kind: KindString, Default: "3,1", Group: "notify", Screen: ScreenNotify,
 		Desc: "За сколько дней до окончания напоминать, через запятую"},
+	{Key: "remind.trial_hours", Kind: KindInt, Default: "3", Group: "notify", Screen: ScreenNotify,
+		Desc: "За сколько часов до конца пробного периода напомнить, от 0 до 72. 0 выключает напоминание"},
 	{Key: "notify.connect_minutes", Kind: KindInt, Default: "15", Group: "notify", Screen: ScreenNotify,
 		Desc: "Через сколько минут после выдачи подписки напомнить абоненту, если он ни разу не подключился, от 0 до 1440. 0 выключает напоминание"},
 	{Key: "addons.traffic", Kind: KindString, Default: "", Group: "pay", Money: true,
