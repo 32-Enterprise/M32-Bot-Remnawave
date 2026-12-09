@@ -22,12 +22,12 @@ func TestUserNotices(t *testing.T) {
 		"notify.autorenew_off": nil, "notify.recurring_failed": {"amount": "30000"}, "notify.traffic_limited": nil,
 		"notify.ref_bonus": {"amount": "2500"}, "notify.pay_expired": {"amount": "30000"}, "notify.pay_review": nil, "notify.refunded": {"amount": "30000"},
 		"notify.after_trial": {"tariff": "Месяц", "until": "03.02.2026"}, "notify.grace_started": {"until": "03.01.2026", "text": ""},
-		"notify.plan_started": {"tariff": "Год", "until": "31.01.2027"},
+		"notify.plan_started": {"tariff": "Год", "until": "31.01.2027"}, "notify.ref_days": {"days": "7", "until": "07.02.2026"},
 	}
 	var all []call
 	for _, k := range []string{"notify.remind", "notify.expired", "notify.bought", "notify.topup", "notify.autorenew_ok", "notify.autorenew_fail",
 		"notify.autorenew_off", "notify.recurring_failed", "notify.traffic_limited", "notify.ref_bonus", "notify.pay_expired", "notify.pay_review", "notify.refunded",
-		"notify.after_trial", "notify.grace_started", "notify.plan_started", "notify.not_connected", "notify.trial_traffic"} {
+		"notify.after_trial", "notify.grace_started", "notify.plan_started", "notify.not_connected", "notify.trial_traffic", "notify.ref_days"} {
 		if err := e.b.User(context.Background(), core.NotifyTask{UserID: u.ID, Key: k, Vars: keys[k]}); err != nil {
 			t.Fatal(err)
 		}

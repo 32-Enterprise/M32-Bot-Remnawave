@@ -190,6 +190,8 @@ var base = []Def{
 		Desc: "Бонус приглашённому после его первой оплаты, копейки"},
 	{Key: "ref.min_paid", Kind: KindMoney, Default: "0", Group: "referral", Money: true,
 		Desc: "Бонусы рефералки только после оплат приглашённого на эту сумму, копейки; порог не меньше бонуса приглашённому, при 0 он равен этому бонусу"},
+	{Key: "ref.days", Kind: KindInt, Default: "0", Group: "referral", Money: true,
+		Desc: "Дней подписки пригласившему за первую покупку приглашённого, от 0 до 90, 0 выключено; без подписки дни не выдаются"},
 	{Key: "summary.hour", Kind: KindInt, Default: "9", Group: "notify", Screen: ScreenNotify,
 		Desc: "В котором часу (0-23, по времени сервера) слать в тему «Сводка» итог вчерашнего дня"},
 	{Key: "summary.tz", Kind: KindString, Default: "Europe/Moscow", Group: "notify", Screen: ScreenNotify,
