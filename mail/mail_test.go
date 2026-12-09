@@ -116,6 +116,30 @@ func TestSendStartTLS(t *testing.T) {
 	}
 }
 
+// Имя отправителя: mail.from_name, а пустое заменяет название сервиса на языке письма, чтобы письмо не пришло
+// от голого адреса.
+func TestFromNameFallsBackToAppName(t *testing.T) {
+	for _, tc := range []struct{ fromName, want string }{
+		{"Поддержка Севера", "Поддержка Севера"},
+		{"", "Север en"},
+	} {
+		srv := newFakeSMTP(t, false, false)
+		s := newSender(srv, SecurityStartTLS)
+		cfg := s.Config()
+		cfg.FromName = tc.fromName
+		s.Config = func() Config { return cfg }
+		s.App = func(lang string) string { return "Север " + lang }
+		if err := s.Send(context.Background(), core.MailMessage{To: "a@example.com", Lang: "en", Key: "mail.code",
+			Vars: map[string]string{"code": "1", "minutes": "10"}}); err != nil {
+			t.Fatal(err)
+		}
+		from, err := netmail.ParseAddress(parse(t, srv.messages()[0].Data).h.Get("From"))
+		if err != nil || from.Name != tc.want || from.Address != "no-reply@vpn.example.com" {
+			t.Errorf("from_name %q: отправитель %+v (%v), ждали имя %q", tc.fromName, from, err, tc.want)
+		}
+	}
+}
+
 // Название сервиса в письме берётся на языке письма: без своего названия нейтральное слово зависит от языка.
 func TestComposeAppNameByLang(t *testing.T) {
 	s := &Sender{Texts: builtinTexts{}, App: func(lang string) string { return "Север " + lang }}

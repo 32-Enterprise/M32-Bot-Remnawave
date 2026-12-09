@@ -125,7 +125,7 @@ var base = []Def{
 	{Key: "mail.from", Kind: KindString, Default: "", Group: "mail", Money: true,
 		Desc: "Адрес отправителя, например no-reply@example.com. Для него нужны SPF и DKIM (docs/install.md)"},
 	{Key: "mail.from_name", Kind: KindString, Default: "", Group: "mail",
-		Desc: "Имя отправителя в письмах. Пусто: только адрес"},
+		Desc: "Имя отправителя в письмах. Пусто: название сервиса"},
 	{Key: "mail.fail_per_hour", Kind: KindInt, Default: "300", Group: "mail", Money: true,
 		Desc: "Сколько неверных кодов входа по всей базе за час терпит сервер. Выше: проверки кодов закрыты до конца часа, владельцу приходит тревога. 0: без потолка"},
 	{Key: "mail.per_minute", Kind: KindInt, Default: "30", Group: "mail", Money: true,

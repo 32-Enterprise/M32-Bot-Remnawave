@@ -50,7 +50,12 @@ func (s *Sender) Send(ctx context.Context, m core.MailMessage) error {
 		return err
 	}
 	c := s.compose(m)
-	msg, err := build(from, cfg.FromName, to, c, m.Unsubscribe, s.Now())
+	// Без своего имени отправителя письмо идёт от названия сервиса, а не от голого адреса.
+	name := strings.TrimSpace(cfg.FromName)
+	if name == "" {
+		name = s.App(m.Lang)
+	}
+	msg, err := build(from, name, to, c, m.Unsubscribe, s.Now())
 	if err != nil {
 		return err
 	}
