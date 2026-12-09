@@ -65,7 +65,8 @@
               <button class="au-row" type="button" onclick={() => openChat(tg, win, supportLink(m))}>
                 <span class="au-ico sm"><Icon name="chat" size={20} /></span>
                 <span class="txt"><span class="t">{$t('app.tile_support')}</span></span>
-                {#if place}<span class="val">{$t(place === 'bot' ? 'app.aura_in_chat' : 'app.aura_in_tg')}</span>{/if}
+                {#if place}<span class="val">{$t(place === 'bot' ? 'app.aura_in_chat' : 'app.aura_in_tg')}</span>
+                {:else}<span class="au-chev"><Icon name="ext" size={18} stroke={2} /></span>{/if}
               </button>
             </li>
           {/if}

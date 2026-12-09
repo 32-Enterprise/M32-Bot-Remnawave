@@ -251,6 +251,10 @@
   .other {
     margin-top: 8px;
   }
+  /* Каждая запасная строка своей карточкой: разделителя строк сверху не нужно. */
+  .au-group.other + .au-group.other::before {
+    content: none;
+  }
   .sheet-t {
     margin: 20px 0 16px;
     font-size: 22px;
