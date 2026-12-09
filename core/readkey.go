@@ -51,8 +51,11 @@ type ReadKeyTx interface {
 // Только чтение: запись (asAdmin) ключу закрыта при любом праве.
 var ReadKeyPerms = []Perm{PermStats, PermUsers}
 
+// ReadKeyPrefix это начало каждого ключа чтения: по нему API отличает ключ от чужого заголовка Authorization
+// (например Basic от прокси перед админкой), который к ключам отношения не имеет.
+const ReadKeyPrefix = "wk_"
+
 const (
-	readKeyPrefix  = "wk_"
 	maxReadKeyName = 40
 	// maxReadKey это предел длины ключа из заголовка: настоящий из 46 знаков, длинный до базы не доходит.
 	maxReadKey = 100
@@ -92,7 +95,7 @@ func (c *Core) RequestReadKey(ctx context.Context, actor Actor, name, ip string)
 	if err != nil {
 		return "", Pending{}, err
 	}
-	token := readKeyPrefix + randomToken()
+	token := ReadKeyPrefix + randomToken()
 	c.rememberSecret(token)
 	p, err := c.request(ctx, actor, PermOwner, "add_read_key", readKeyPayload{Name: name, IP: ip, Hash: hex.EncodeToString(sha(token))},
 		map[string]string{"name": name, "server_ip": ip}, "")
@@ -143,7 +146,7 @@ func readKeyTarget(id int64) string { return "read_key:" + itoa(id) }
 // liveReadKey находит включённый ключ. Чужой, отключённый, ещё не подтверждённый и не похожий на ключ: ErrSessionGone,
 // как без сессии.
 func (c *Core) liveReadKey(ctx context.Context, token string) (ReadKey, error) {
-	if !strings.HasPrefix(token, readKeyPrefix) || len(token) > maxReadKey {
+	if !strings.HasPrefix(token, ReadKeyPrefix) || len(token) > maxReadKey {
 		return ReadKey{}, ErrSessionGone
 	}
 	k, err := c.store.ReadKeyByHash(ctx, sha(token))
@@ -161,27 +164,29 @@ func (c *Core) ReadKeyPass(ctx context.Context, token string) bool {
 }
 
 // ReadKeyActor это вход своего сервиса владельца по ключу чтения: Actor владельца с пометкой ключа, которому
-// readAs открывает только ReadKeyPerms, а asAdmin не даёт ничего. Ключ чужой, отключённый или до «Да»: ErrSessionGone.
-// Запрос не с адреса ключа: ErrForbidden. Время запроса пишется не чаще раза в минуту, остальное идёт чтением.
-func (c *Core) ReadKeyActor(ctx context.Context, token, ip string) (Actor, error) {
+// readAs открывает только ReadKeyPerms, а asAdmin не даёт ничего, и сам ключ (номер для предела частоты).
+// Ключ чужой, отключённый или до «Да»: ErrSessionGone. Запрос не с адреса ключа: ErrForbidden. Время запроса
+// пишется не чаще раза в минуту, остальное идёт чтением.
+func (c *Core) ReadKeyActor(ctx context.Context, token, ip string) (Actor, ReadKey, error) {
 	k, err := c.liveReadKey(ctx, token)
 	if err != nil {
-		return Actor{}, err
+		return Actor{}, ReadKey{}, err
 	}
 	addr, err := netip.ParseAddr(ip)
 	if err != nil || addr.Unmap().String() != k.IP {
-		return Actor{}, ErrForbidden
+		return Actor{}, ReadKey{}, ErrForbidden
 	}
 	if now := c.clock.Now(); now.Sub(k.SeenAt) >= readKeySeen {
 		// После перезапуска ключа нет в фильтре журнала: он кладётся туда при первой записи времени.
 		c.rememberSecret(token)
 		if err := c.tx(ctx, func(tx Tx) error { return tx.TouchReadKey(k.ID, now) }); err != nil {
-			return Actor{}, err
+			return Actor{}, ReadKey{}, err
 		}
+		k.SeenAt = now
 	}
 	a := c.ownerActor()
 	a.key = k.ID
-	return a, nil
+	return a, k, nil
 }
 
 // readAsKey это readAs для ключа чтения: ключ ещё включён, право только из ReadKeyPerms. Отключённый ключ:

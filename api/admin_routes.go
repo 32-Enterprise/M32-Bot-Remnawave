@@ -84,6 +84,9 @@ func (a *adminAPI) routes() []adminRoute {
 		{"POST /api/admin/gate/rotate", core.PermOwner, a.gateRotate},
 		{"GET /api/admin/palette", core.PermOwner, a.paletteGet},
 		{"POST /api/admin/palette/preview", core.PermOwner, a.palettePreview},
+		{"GET /api/admin/keys", core.PermOwner, a.keysList},
+		{"POST /api/admin/keys", core.PermOwner, a.keyCreate},
+		{"POST /api/admin/keys/{id}/off", core.PermOwner, a.keyOff},
 		{"GET /api/admin/team", core.PermOwner, a.teamList},
 		{"POST /api/admin/team/add", core.PermOwner, a.teamAdd},
 		{"POST /api/admin/team/remove", core.PermOwner, a.teamRemove},
@@ -134,9 +137,13 @@ func AdminRoutes() []AdminRoute {
 	return out
 }
 
-// guarded оборачивает обработчик: сессия, право из таблицы (ядро), потом сам обработчик.
+// guarded оборачивает обработчик: сессия, право из таблицы (ядро), потом сам обработчик. Ключу чтения открыт
+// только GET: какие права у ключа, решает ядро, а изменяющий запрос до ядра не доходит вовсе.
 func (a *adminAPI) guarded(rt adminRoute) Handler {
 	return a.auth(func(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
+		if ad.ReadKey && r.Method != http.MethodGet {
+			return nil, core.ErrForbidden
+		}
 		if _, err := a.d.Core.Require(r.Context(), ad.Actor, rt.Perm, rt.Pattern); err != nil {
 			return nil, err
 		}

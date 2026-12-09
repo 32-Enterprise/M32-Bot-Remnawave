@@ -92,7 +92,7 @@ func TestReadKeyWorksAfterYes(t *testing.T) {
 			t.Errorf("ключ в очереди: %s", task.Kind)
 		}
 	}
-	if _, err := e.c.ReadKeyActor(ctx, token, keyIP); !errors.Is(err, core.ErrSessionGone) {
+	if _, _, err := e.c.ReadKeyActor(ctx, token, keyIP); !errors.Is(err, core.ErrSessionGone) {
 		t.Errorf("до «Да»: %v", err)
 	}
 	if e.c.ReadKeyPass(ctx, token) {
@@ -109,8 +109,8 @@ func TestReadKeyWorksAfterYes(t *testing.T) {
 		!list[0].SeenAt.IsZero() || !list[0].DisabledAt.IsZero() || list[0].ID == 0 {
 		t.Fatalf("список: %+v", list)
 	}
-	if _, err := e.c.ReadKeyActor(ctx, token, keyIP); err != nil {
-		t.Errorf("после «Да»: %v", err)
+	if _, k, err := e.c.ReadKeyActor(ctx, token, keyIP); err != nil || k.ID != list[0].ID || !k.SeenAt.Equal(e.clock.Now()) {
+		t.Errorf("после «Да»: %+v %v", k, err)
 	}
 	if !e.c.ReadKeyPass(ctx, token) {
 		t.Error("ворота не пустили живой ключ")
@@ -144,7 +144,7 @@ func TestReadKeyRejected(t *testing.T) {
 	if err := e.c.AnswerConfirm(ctx, p.ID, owner, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.ReadKeyActor(ctx, token, keyIP); !errors.Is(err, core.ErrSessionGone) {
+	if _, _, err := e.c.ReadKeyActor(ctx, token, keyIP); !errors.Is(err, core.ErrSessionGone) {
 		t.Errorf("после «Нет»: %v", err)
 	}
 	if len(e.keys(t)) != 0 {
@@ -217,7 +217,7 @@ func TestReadKeyActorChecks(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := e.c.ReadKeyActor(ctx, tc.token, tc.ip); !errors.Is(err, tc.want) && (tc.want != nil || err != nil) {
+			if _, _, err := e.c.ReadKeyActor(ctx, tc.token, tc.ip); !errors.Is(err, tc.want) && (tc.want != nil || err != nil) {
 				t.Errorf("ждали %v, получили %v", tc.want, err)
 			}
 		})
@@ -233,28 +233,28 @@ func TestReadKeySeenOncePerMinute(t *testing.T) {
 	e := newKeyEnv(t)
 	token := e.readKey(t, "Север", keyIP)
 	first := e.clock.Now()
-	if _, err := e.c.ReadKeyActor(ctx, token, keyIP); err != nil {
+	if _, _, err := e.c.ReadKeyActor(ctx, token, keyIP); err != nil {
 		t.Fatal(err)
 	}
 	e.clock.Add(30 * time.Second)
-	if _, err := e.c.ReadKeyActor(ctx, token, keyIP); err != nil {
+	if _, _, err := e.c.ReadKeyActor(ctx, token, keyIP); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.keys(t)[0].SeenAt; !got.Equal(first) {
 		t.Errorf("через 30 секунд: %v, ждали %v", got, first)
 	}
 	e.clock.Add(31 * time.Second)
-	if _, err := e.c.ReadKeyActor(ctx, token, keyIP); err != nil {
+	if _, _, err := e.c.ReadKeyActor(ctx, token, keyIP); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.keys(t)[0].SeenAt; !got.Equal(e.clock.Now()) {
 		t.Errorf("через минуту: %v, ждали %v", got, e.clock.Now())
 	}
-	if _, err := e.c.ReadKeyActor(ctx, token, "203.0.113.1"); !errors.Is(err, core.ErrForbidden) {
+	if _, _, err := e.c.ReadKeyActor(ctx, token, "203.0.113.1"); !errors.Is(err, core.ErrForbidden) {
 		t.Fatal(err)
 	}
 	e.clock.Add(2 * time.Minute)
-	if _, err := e.c.ReadKeyActor(ctx, token, "203.0.113.1"); !errors.Is(err, core.ErrForbidden) {
+	if _, _, err := e.c.ReadKeyActor(ctx, token, "203.0.113.1"); !errors.Is(err, core.ErrForbidden) {
 		t.Fatal(err)
 	}
 	if got := e.keys(t)[0].SeenAt; got.Equal(e.clock.Now()) {
@@ -268,7 +268,7 @@ func TestReadKeyDisable(t *testing.T) {
 	e := newKeyEnv(t)
 	token := e.readKey(t, "Север", keyIP)
 	other := e.readKey(t, "Юг", "203.0.113.20")
-	actor, err := e.c.ReadKeyActor(ctx, token, keyIP)
+	actor, _, err := e.c.ReadKeyActor(ctx, token, keyIP)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +276,7 @@ func TestReadKeyDisable(t *testing.T) {
 	if err := e.c.DisableReadKey(ctx, core.AsActor(owner), id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.ReadKeyActor(ctx, token, keyIP); !errors.Is(err, core.ErrSessionGone) {
+	if _, _, err := e.c.ReadKeyActor(ctx, token, keyIP); !errors.Is(err, core.ErrSessionGone) {
 		t.Errorf("отключённый ключ: %v", err)
 	}
 	if e.c.ReadKeyPass(ctx, token) {
@@ -285,7 +285,7 @@ func TestReadKeyDisable(t *testing.T) {
 	if _, err := e.c.Overview(ctx, actor, core.PeriodToday); !errors.Is(err, core.ErrSessionGone) {
 		t.Errorf("Actor отключённого ключа: %v", err)
 	}
-	if _, err := e.c.ReadKeyActor(ctx, other, "203.0.113.20"); err != nil {
+	if _, _, err := e.c.ReadKeyActor(ctx, other, "203.0.113.20"); err != nil {
 		t.Errorf("второй ключ: %v", err)
 	}
 	list := e.keys(t)
@@ -307,7 +307,7 @@ func TestReadKeyReadOnly(t *testing.T) {
 	ctx := context.Background()
 	e := newKeyEnv(t)
 	token := e.readKey(t, "Север", keyIP)
-	actor, err := e.c.ReadKeyActor(ctx, token, keyIP)
+	actor, _, err := e.c.ReadKeyActor(ctx, token, keyIP)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,7 +371,7 @@ func TestReadKeyPaymentsNoActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	token := e.readKey(t, "Север", keyIP)
-	actor, err := e.c.ReadKeyActor(ctx, token, keyIP)
+	actor, _, err := e.c.ReadKeyActor(ctx, token, keyIP)
 	if err != nil {
 		t.Fatal(err)
 	}
