@@ -4,10 +4,27 @@ import (
 	"bytes"
 	"html"
 	"net/url"
+	"regexp"
 )
 
 // iconPath это адрес иконки кабинета, его отдаёт сервер (api.Manifest).
 const iconPath = "/app/icon.png"
+
+// iconRe это адрес иконки с версией из core.AppIconURL: в атрибут идёт только он.
+var iconRe = regexp.MustCompile(`^/app/icon\.png\?v=[A-Za-z0-9_-]{1,64}$`)
+
+// iconOf это адрес иконки для страницы: с версией, если она той формы, иначе без неё.
+func iconOf(t Theme) string {
+	if iconRe.MatchString(t.Icon) {
+		return t.Icon
+	}
+	return iconPath
+}
+
+// withIcon ставит версию в ссылки на иконку (icon, apple-touch-icon): сборка ссылается на адрес без неё.
+func withIcon(page []byte, t Theme) []byte {
+	return bytes.ReplaceAll(page, []byte(`href="`+iconPath+`"`), []byte(`href="`+iconOf(t)+`"`))
+}
 
 // withAppName вшивает в кабинет название сервиса: заголовок вкладки, og:title и og:image для превью ссылки,
 // apple-mobile-web-app-title для подписи иконки на экране «Домой». Название экранируется. Пустое: страница прежняя.
@@ -18,7 +35,7 @@ func withAppName(page []byte, t Theme) []byte {
 	name := html.EscapeString(t.Name)
 	page = withTitle(page, name)
 	out, _ := beforeHead(page, `<meta property="og:title" content="`+name+`">`+
-		`<meta property="og:image" content="`+html.EscapeString(iconURL(t.Origin))+`">`+
+		`<meta property="og:image" content="`+html.EscapeString(iconURL(t.Origin, iconOf(t)))+`">`+
 		`<meta name="apple-mobile-web-app-title" content="`+name+`">`)
 	return out
 }
@@ -48,12 +65,12 @@ func themeColors(t Theme) string {
 	return out
 }
 
-// iconURL это полный адрес иконки для og:image. Адрес сервиса не https или с путём: путь от корня.
-func iconURL(origin string) string {
+// iconURL это полный адрес иконки icon для og:image. Адрес сервиса не https или с путём: путь от корня.
+func iconURL(origin, icon string) string {
 	if o, err := url.Parse(origin); err == nil && o.Scheme == "https" && hostPortRe.MatchString(o.Host) && o.Path == "" {
-		return "https://" + o.Host + iconPath
+		return "https://" + o.Host + icon
 	}
-	return iconPath
+	return icon
 }
 
 // withTitle меняет текст <title> на уже экранированный title. Заголовка нет: он ставится перед </head>.

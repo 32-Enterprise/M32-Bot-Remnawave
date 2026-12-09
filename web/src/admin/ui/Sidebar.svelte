@@ -33,7 +33,7 @@
 
 <aside class="side" class:drawer>
   <div class="ws">
-    <span class="mark"><img src="/app/icon.png" alt="" width="28" height="28" /></span>
+    <span class="mark"><img src={me.icon || '/app/icon.png'} alt="" width="28" height="28" /></span>
     <span class="ws-t"><b>{me.name || 'Админка'}</b><small>{me.bot ? '@' + me.bot : location.host}</small></span>
   </div>
   <button type="button" class="find" onclick={openSearch}

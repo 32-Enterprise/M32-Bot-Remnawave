@@ -153,6 +153,29 @@ describe('каркас', () => {
     expect([side(), top()]).toEqual(['Бот Севера', 'Бот Севера'])
   })
 
+  it('иконка в меню и шапке по адресу с версией, после сброса или загрузки новая без перезагрузки', async () => {
+    location.hash = '#/look/miniapp'
+    fakeServer({
+      'GET /me': { ...owner, icon: '/app/icon.png?v=own-1' },
+      'GET /menu': golden<AdminMenu>('admin_menu'),
+      'GET /confirms': { items: [] },
+      'GET /settings': { items: [setting('app.name', 'Север', { screen: 'miniapp' })] },
+      'GET /app-icon': { custom: true, updated_at: '2026-12-01T10:00:00Z', url: '/app/icon.png?v=own-1' },
+      'POST /app-icon/reset': { custom: false, updated_at: null, url: '/app/icon.png?v=default-2' },
+      'GET /tariffs': golden<AdminTariffList>('admin_tariffs'),
+      'GET /design': golden<AdminDesign>('admin_design'),
+      'GET /texts': golden<AdminTextList>('admin_texts'),
+    })
+    const root = await showScreen(App)
+    await settle()
+    await settle()
+    const icons = () => [root.querySelector('.side .mark img'), root.querySelector('.mtop .mark img')].map((i) => i?.getAttribute('src'))
+    expect(icons()).toEqual(['/app/icon.png?v=own-1', '/app/icon.png?v=own-1'])
+    button(root, 'Сбросить').click()
+    await settle()
+    expect(icons()).toEqual(['/app/icon.png?v=default-2', '/app/icon.png?v=default-2'])
+  })
+
   it('тема меняется в меню владельца и запоминается', async () => {
     const { root } = await open('#/users')
     ;(root.querySelector('.side .me .more') as HTMLButtonElement).click()

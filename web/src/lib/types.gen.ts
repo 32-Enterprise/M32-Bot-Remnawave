@@ -8,6 +8,7 @@ export interface AddonsView {
 export interface AdminAppIcon {
   custom: boolean;
   updated_at: string | null;
+  url: string;
 }
 
 export interface AdminAppIconSet {
@@ -381,6 +382,7 @@ export interface AdminMe {
   name: string;
   bot: string;
   name_fallback: string;
+  icon: string;
 }
 
 export interface AdminMember {

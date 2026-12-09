@@ -2,6 +2,7 @@
   import type { AdminAppIcon } from '../lib/types.gen'
   import { api, errText } from './api'
   import { iconProblem, iconStatus, toBase64 } from './appIconView'
+  import { session } from './session.svelte'
   import Line from './ui/Line.svelte'
 
   // Строка «Иконка» раздела «Mini App»: иконка кабинета на экране «Домой» телефона, замена и сброс. version
@@ -20,6 +21,12 @@
     }
   }
 
+  // Новая иконка: картинки раздела перечитываются, меню и шапка админки берут новый адрес с версией.
+  function changed(next: AdminAppIcon) {
+    version++
+    if (session.me) session.me.icon = next.url
+  }
+
   async function pick(ev: Event) {
     const input = ev.currentTarget as HTMLInputElement
     const file = input.files?.[0]
@@ -31,7 +38,7 @@
     try {
       const bytes = new Uint8Array(await file.arrayBuffer())
       st = await api<AdminAppIcon>('POST', '/app-icon', { png_base64: toBase64(bytes) })
-      version++
+      changed(st)
     } catch (e) {
       error = errText(e)
     } finally {
@@ -44,7 +51,7 @@
     error = ''
     try {
       st = await api<AdminAppIcon>('POST', '/app-icon/reset', {})
-      version++
+      changed(st)
     } catch (e) {
       error = errText(e)
     } finally {

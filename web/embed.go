@@ -70,6 +70,7 @@ func newHandler(fsys fs.FS, theme func() Theme) http.Handler {
 		if name == section+"/index.html" && theme != nil {
 			t := theme()
 			csp := w.Header().Get("Content-Security-Policy")
+			data = withIcon(data, t)
 			if section == "app" {
 				data = withAppName(withAppMeta(data, t), t)
 				csp = withFrame(csp, t)

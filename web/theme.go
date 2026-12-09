@@ -20,7 +20,10 @@ import (
 type Theme struct {
 	// Name это название сервиса (core.AppName): заголовок вкладки, og:title и подпись иконки. Пусто: заголовок
 	// из сборки.
-	Name        string
+	Name string
+	// Icon это адрес иконки с версией (core.AppIconURL): ссылки на иконку в страницах и og:image. Пусто или не той
+	// формы: адрес без версии.
+	Icon        string
 	Light, Dark []Var
 	Fullscreen  bool
 	Style       string

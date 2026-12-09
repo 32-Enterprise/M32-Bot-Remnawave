@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/web"
 )
@@ -13,6 +15,7 @@ type themeSource interface {
 	Palette() core.Palette
 	ActiveDesign() (core.DesignChoice, bool)
 	AppName(lang string) string
+	AppIconURL(ctx context.Context) string
 }
 
 // pageTheme это то, что сервер вшивает в страницу: палитра и для кабинета полный экран, вид Mini App и свой дизайн.
@@ -22,6 +25,7 @@ func pageTheme(src themeSource, cfg core.Config, origin string) web.Theme {
 	th := paletteTheme(src.Palette())
 	th.Origin = origin
 	th.Name = src.AppName("") // страница отдаётся до входа: язык по умолчанию
+	th.Icon = src.AppIconURL(context.Background())
 	th.Fullscreen = cfg.Bool("app.fullscreen")
 	th.Style = cfg.String("app.style")
 	th.Hosting = cfg.String("app.design_url")

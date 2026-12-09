@@ -61,27 +61,26 @@ func Manifest(d ManifestDeps) http.Handler {
 	})
 }
 
-// iconOf отдаёт свою иконку или ту, что по умолчанию, и её ETag. У своей он из времени загрузки и размера,
-// у иконки по умолчанию из её цветов: смена палитры даёт новую иконку и новый ETag.
-func iconOf(ctx context.Context, d ManifestDeps) (png []byte, etag string, err error) {
+// iconOf отдаёт свою иконку или ту, что по умолчанию, и её версию (core.IconVersion, core.DefaultIconVersion): из неё
+// ETag и адрес с ?v=. Смена палитры даёт новую иконку по умолчанию и новую версию.
+func iconOf(ctx context.Context, d ManifestDeps) (png []byte, version string, err error) {
 	data, at, err := d.Icon(ctx)
 	if errors.Is(err, core.ErrNotFound) {
-		accent, paper := manifestAccent, manifestBg
+		p := core.Palette{Light: core.PaletteSide{Accent: manifestAccent, Bg: manifestBg}}
 		if d.Palette != nil {
-			p := d.Palette()
-			accent, paper = p.Light.Accent, p.Light.Bg
+			p = d.Palette()
 		}
-		key := strings.TrimPrefix(accent, "#") + "-" + strings.TrimPrefix(paper, "#")
-		return defaultIconPNG(key, accent, paper), `"default-` + key + `"`, nil
+		v := core.DefaultIconVersion(p)
+		return defaultIconPNG(v, p.Light.Accent, p.Light.Bg), v, nil
 	}
 	if err != nil {
 		return nil, "", err
 	}
-	return data, `"` + strconv.FormatInt(at.Unix(), 36) + "-" + strconv.Itoa(len(data)) + `"`, nil
+	return data, core.IconVersion(data, at), nil
 }
 
 func serveManifest(w http.ResponseWriter, r *http.Request, d ManifestDeps) {
-	data, _, err := iconOf(r.Context(), d)
+	data, version, err := iconOf(r.Context(), d)
 	if err != nil {
 		http.Error(w, "icon unavailable", http.StatusInternalServerError)
 		return
@@ -100,7 +99,7 @@ func serveManifest(w http.ResponseWriter, r *http.Request, d ManifestDeps) {
 		"name": name, "short_name": shortName(name),
 		"start_url": "/app/", "scope": "/app/", "display": "standalone",
 		"background_color": bg, "theme_color": bg,
-		"icons": []map[string]string{{"src": "/app/icon.png", "sizes": strconv.Itoa(side) + "x" + strconv.Itoa(side),
+		"icons": []map[string]string{{"src": "/app/icon.png?v=" + version, "sizes": strconv.Itoa(side) + "x" + strconv.Itoa(side),
 			"type": "image/png", "purpose": "any"}},
 	})
 	if err != nil {
@@ -133,13 +132,13 @@ func shortName(name string) string {
 }
 
 func serveIcon(w http.ResponseWriter, r *http.Request, d ManifestDeps) {
-	data, etag, err := iconOf(r.Context(), d)
+	data, version, err := iconOf(r.Context(), d)
 	if err != nil {
 		http.Error(w, "icon unavailable", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "image/png")
-	w.Header().Set("ETag", etag)
+	w.Header().Set("ETag", `"`+version+`"`)
 	http.ServeContent(w, r, "icon.png", time.Time{}, bytes.NewReader(data))
 }
 

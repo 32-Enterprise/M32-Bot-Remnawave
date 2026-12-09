@@ -74,8 +74,10 @@ func TestManifestFromSettings(t *testing.T) {
 	if mf.Name != "Мой VPN" || mf.ShortName != "Мой VPN" || mf.StartURL != "/app/" || mf.Scope != "/app/" || mf.Display != "standalone" {
 		t.Fatalf("манифест: %+v", mf)
 	}
-	if len(mf.Icons) == 0 || mf.Icons[0].Src != "/app/icon.png" || mf.Icons[0].Sizes != "512x512" || mf.Icons[0].Type != "image/png" {
-		t.Fatalf("иконки по умолчанию: %+v", mf.Icons)
+	// Адрес иконки с версией из её ETag: телефон не возьмёт старую из кэша.
+	etag := strings.Trim(m.get("/app/icon.png").Header().Get("ETag"), `"`)
+	if len(mf.Icons) == 0 || mf.Icons[0].Src != "/app/icon.png?v="+etag || etag == "" || mf.Icons[0].Sizes != "512x512" || mf.Icons[0].Type != "image/png" {
+		t.Fatalf("иконки по умолчанию: %+v, ETag %q", mf.Icons, etag)
 	}
 
 	// Название берётся из настроек при каждом запросе, длинное режется в short_name по слову, чужие знаки остаются
@@ -134,8 +136,8 @@ func TestManifestIcon(t *testing.T) {
 	}
 	var mf manifestBody
 	decode(t, m.get("/app/manifest.webmanifest"), &mf)
-	if mf.Icons[0].Sizes != "256x256" {
-		t.Fatalf("размер своей иконки в манифесте: %+v", mf.Icons)
+	if mf.Icons[0].Sizes != "256x256" || mf.Icons[0].Src != "/app/icon.png?v="+core.IconVersion(m.icon, m.at) {
+		t.Fatalf("своя иконка в манифесте: %+v", mf.Icons)
 	}
 	// Повторный запрос с тем же ETag не качает файл заново.
 	rec = m.get("/app/icon.png")

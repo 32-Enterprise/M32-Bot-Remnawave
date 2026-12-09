@@ -44,5 +44,6 @@
   },
   "name": "VPN",
   "bot": "test_bot",
-  "name_fallback": "VPN"
+  "name_fallback": "VPN",
+  "icon": "/app/icon.png?v=default-1f6f5c-f3f0ea"
 }

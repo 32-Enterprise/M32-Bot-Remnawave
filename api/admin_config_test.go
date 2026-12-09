@@ -118,8 +118,15 @@ func TestAdminAppIcon(t *testing.T) {
 	e := newAdminEnv(t)
 	var st AdminAppIcon
 	decode(t, e.get(e.owner, "/api/admin/app-icon"), &st)
-	if st.Custom || st.UpdatedAt != nil {
+	if st.Custom || st.UpdatedAt != nil || !strings.HasPrefix(st.URL, "/app/icon.png?v=") {
 		t.Fatalf("до загрузки: %+v", st)
+	}
+	before := st.URL
+	// Меню и шапка админки берут иконку по адресу с версией из /me: после загрузки адрес новый.
+	var me AdminMe
+	decode(t, e.get(e.owner, "/api/admin/me"), &me)
+	if me.Icon != before {
+		t.Fatalf("иконка в /me %q, ждали %q", me.Icon, before)
 	}
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, defaultIcon(512, manifestAccent, manifestBg)); err != nil {
@@ -131,8 +138,11 @@ func TestAdminAppIcon(t *testing.T) {
 		t.Fatalf("загрузка: %d %s", rec.Code, rec.Body)
 	}
 	decode(t, rec, &st)
-	if !st.Custom || st.UpdatedAt == nil {
+	if !st.Custom || st.UpdatedAt == nil || st.URL == before || !strings.HasPrefix(st.URL, "/app/icon.png?v=") {
 		t.Fatalf("после загрузки: %+v", st)
+	}
+	if decode(t, e.get(e.owner, "/api/admin/me"), &me); me.Icon != st.URL {
+		t.Fatalf("иконка в /me после загрузки %q, ждали %q", me.Icon, st.URL)
 	}
 	// Мусор вместо картинки, битый base64 и слишком большое тело отвергаются, прежняя иконка остаётся.
 	for name, c := range map[string]struct {
@@ -155,7 +165,7 @@ func TestAdminAppIcon(t *testing.T) {
 		t.Fatalf("сброс: %d", rec.Code)
 	}
 	decode(t, e.get(e.owner, "/api/admin/app-icon"), &st)
-	if st.Custom {
+	if st.Custom || st.URL != before {
 		t.Fatalf("после сброса: %+v", st)
 	}
 }
