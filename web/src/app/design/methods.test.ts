@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, NetworkError } from '../../lib/api'
+import type { TgWebApp } from '../../lib/telegram'
 import { golden } from '../../lib/testing/golden'
 import type { DevicesResponse, MeResponse, QuoteResponse, TariffsResponse } from '../../lib/types.gen'
 import type { Endpoints } from '../endpoints'
@@ -13,8 +14,8 @@ import { designStorage, STORE_KEYS } from './storage'
 const me = golden<MeResponse>('me_en')
 const ALL = Object.keys(METHODS) as MethodName[]
 
-function setup(ep: Partial<Endpoints> = {}, over: Partial<BridgeDeps> = {}, win?: Window) {
-  const { d } = testDeps(ep, me, { 'err.bridge_offline': 'Нет связи с сервером', 'err.bridge_bad_params': 'Не по форме', 'err.bridge_preview': 'Превью' })
+function setup(ep: Partial<Endpoints> = {}, over: Partial<BridgeDeps> = {}, win?: Window, who: MeResponse = me) {
+  const { d } = testDeps(ep, who, { 'err.bridge_offline': 'Нет связи с сервером', 'err.bridge_bad_params': 'Не по форме', 'err.bridge_preview': 'Превью' })
   if (win) d.win = win
   let clock = 0
   const b: BridgeDeps = {
@@ -93,6 +94,19 @@ describe('методы моста зовут модель кабинета', () 
     await s.call('openLink', { url: 'https://example.com/help' })
     expect(open).toHaveBeenCalledWith('https://example.com/help', '_blank', 'noopener,noreferrer')
     expect(httpsUrl('https://example.com')).toBe(true)
+  })
+
+  it('в Telegram ссылка t.me открывается чатом, остальные браузером; поддержка ведёт на контакт из настроек', async () => {
+    const tg = { openLink: vi.fn(), openTelegramLink: vi.fn() }
+    const who = { ...me, support_url: 'https://t.me/example_support' }
+    const s = setup({}, {}, undefined, who)
+    s.b.app.tg = tg as unknown as TgWebApp
+    await s.call('openLink', { url: 'https://t.me/example_news' })
+    s.tick(1000)
+    await s.call('openLink', { url: 'https://example.com/help' })
+    await s.call('openSupport')
+    expect(tg.openTelegramLink.mock.calls).toEqual([['https://t.me/example_news'], ['https://t.me/example_support']])
+    expect(tg.openLink.mock.calls).toEqual([['https://example.com/help']])
   })
 
   it('превью: действия не выполняются, E7007', async () => {

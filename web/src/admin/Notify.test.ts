@@ -16,7 +16,10 @@ const group = golden<AdminNotify>('admin_notify_group')
 const unbound: AdminNotify = { ...group, bound: false, group: null, topics: group.topics.map((t) => ({ ...t, thread: 0 })) }
 const setting = (key: string, value: string): AdminSetting => ({ key, value, screen: 'notify', kind: 'int', group: 'notify', desc: 'Час сводки',
   default: '9', changed: false, secret: false, confirm: false, restart: false })
-const settings = { items: [setting('notify.payments', 'true'), setting('summary.hour', '9'), { ...setting('trial.days', '3'), screen: '' }] }
+const settings = {
+  items: [{ ...setting('notify.payments', 'true'), kind: 'bool' }, setting('summary.hour', '9'), setting('notify.connect_minutes', '15'),
+    { ...setting('trial.days', '3'), screen: '' }],
+}
 const link = 'https://t.me/test_bot?startgroup=abc&admin=manage_topics+delete_messages+pin_messages'
 
 describe('экран «Уведомления»: мастер группы', () => {
@@ -60,6 +63,8 @@ describe('экран «Уведомления»: состояние группы
     expect(root.textContent).toContain('Боту не хватает прав: закреп сообщений')
     expect(root.textContent).toContain('№ 11')
     expect(root.textContent).toContain('summary.hour')
+    expect(root.textContent).toContain('notify.connect_minutes')
+    expect(root.textContent).not.toContain('notify.payments')
     expect(root.textContent).not.toContain('trial.days')
     for (const td of root.querySelectorAll('td')) expect(td.hasAttribute('data-label')).toBe(true)
   })

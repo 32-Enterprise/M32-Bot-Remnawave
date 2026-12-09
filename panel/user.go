@@ -24,6 +24,26 @@ func (f *flexInt) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+// seenAt это время первого подключения абонента. Панель шлёт строку ISO или null. known отличает null («не
+// подключался») от поля, которого нет. Непонятное значение не ошибка и не «не подключался», а неизвестно:
+// из-за поля для напоминания синхронизация абонента падать не должна.
+type seenAt struct {
+	at    time.Time
+	known bool
+}
+
+func (t *seenAt) UnmarshalJSON(b []byte) error {
+	if string(b) == "null" {
+		*t = seenAt{known: true}
+		return nil
+	}
+	var v time.Time
+	if json.Unmarshal(b, &v) == nil {
+		*t = seenAt{at: v.UTC(), known: true}
+	}
+	return nil
+}
+
 // wireUser это абонент так, как его присылает панель (поля обеих версий).
 type wireUser struct {
 	UUID            string          `json:"uuid"`
@@ -38,6 +58,12 @@ type wireUser struct {
 	Strategy        string          `json:"trafficLimitStrategy"`
 	DeviceLimit     flexInt         `json:"hwidDeviceLimit"`
 	Squads          json.RawMessage `json:"activeInternalSquads"`
+	Description     *string         `json:"description"`
+	// Первое подключение: в 2.x новее и 3.x внутри userTraffic, в старых 2.x на верхнем уровне.
+	FirstConnected seenAt `json:"firstConnectedAt"`
+	Traffic        struct {
+		FirstConnected seenAt `json:"firstConnectedAt"`
+	} `json:"userTraffic"`
 }
 
 func (c contract) result(u wireUser, created bool) Result {
@@ -49,11 +75,21 @@ func (c contract) result(u wireUser, created bool) Result {
 		SubscriptionURL: u.SubscriptionURL,
 		ExpireAt:        u.ExpireAt.UTC(),
 		// LIMITED значит, что кончился трафик, а не что админ выключил: абонент включён, сверке трогать нечего.
-		Enabled:     u.Status == "ACTIVE" || u.Status == "LIMITED",
-		DeviceLimit: int(u.DeviceLimit),
-		Squads:      squads,
-		Created:     created,
+		Enabled:          u.Status == "ACTIVE" || u.Status == "LIMITED",
+		DeviceLimit:      int(u.DeviceLimit),
+		Squads:           squads,
+		Created:          created,
+		FirstConnectedAt: u.firstConnected().at,
+		ConnectKnown:     u.firstConnected().known,
 	}
+}
+
+// firstConnected это первое подключение из userTraffic, а у старых 2.x с верхнего уровня.
+func (u wireUser) firstConnected() seenAt {
+	if !u.Traffic.FirstConnected.at.IsZero() || !u.FirstConnected.known {
+		return u.Traffic.FirstConnected
+	}
+	return u.FirstConnected
 }
 
 // payload собирает тело создания или обновления абонента из состояния.

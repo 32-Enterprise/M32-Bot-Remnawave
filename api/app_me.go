@@ -36,6 +36,15 @@ func (a *App) me(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
 		out.UnlinkUntil = &until
 	}
 	out.Maintenance = errors.Is(a.Core.Serving(ctx, au.User.ID), core.ErrMaintenance)
+	support, err := a.Core.SupportLink(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out.SupportURL = support
+	out.Links = []LinkView{}
+	for _, l := range a.Core.AppLinks() {
+		out.Links = append(out.Links, LinkView{Text: l.Text, URL: l.URL})
+	}
 	for _, g := range a.Core.GatewaysFor(au.User) {
 		out.Gateways = append(out.Gateways, GatewayView{Name: g.Name, Title: g.Title})
 	}
@@ -105,7 +114,7 @@ func (a *App) subView(r *http.Request, s core.Subscription) (*SubView, error) {
 	case s.Imported:
 		v.TrafficBytes, v.Devices = core.Limits(s, core.Tariff{})
 	case s.Trial:
-		v.TrafficBytes, v.Devices = a.Config.Int("trial.traffic_gb")*gib, int(a.Config.Int("trial.devices"))
+		v.TrafficBytes, v.Devices = a.Core.TrialShown()
 	default:
 		t, err := a.Core.Tariff(r.Context(), s.TariffID)
 		if err != nil {

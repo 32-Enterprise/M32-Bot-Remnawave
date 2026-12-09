@@ -28,12 +28,15 @@ const dict = {
   'app.aura_from_cap': 'тарифы от',
   'app.home_price_from': 'от {price}',
   'app.money': '{amount} ₽',
-  'app.aura_of': 'из {max}',
+  'app.aura_of_devices': 'из {max|устройства|устройств|устройств}',
+  'app.aura_devices_count': '{n|устройство|устройства|устройств}',
+  'app.aura_traffic_unlim': 'Трафик без лимита',
+  'app.aura_for_term': 'за {term}',
+  'app.aura_months': '{n|месяц|месяца|месяцев}',
+  'app.aura_plans': 'Тарифы',
   'app.tile_ref': 'Пригласить друзей',
   'app.aura_ops': 'Операции',
   'app.aura_all': 'Все',
-  'app.aura_step_trial': 'Включите пробный период',
-  'app.aura_step_buy': 'Выберите тариф',
   'app.buy_days': '{days|день|дня|дней}',
 }
 
@@ -90,7 +93,21 @@ describe('главная «Свет»', () => {
     expect(orbs(root)).toEqual(['Подключить', 'Продлить', 'Пополнить', 'Подарить'])
     expect(root.querySelector('.act.lead')?.textContent?.trim()).toBe('Подключить')
     expect(root.querySelector('.bento')).not.toBeNull()
-    expect(text(root, '.count')).toBe('2из 3')
+    expect(text(root, '.count')).toBe('2 из 3 устройств')
+  })
+
+  it('плитки разные: устройства без подписи сверху, трафик фразой, продление ценой за срок', async () => {
+    const { root } = await show(golden<MeResponse>('me_with_sub'))
+    expect(root.querySelector('.bento .tall')?.firstElementChild?.classList.contains('count')).toBe(true)
+    expect(root.querySelector('.traffic .gb')).not.toBeNull()
+    expect(text(root, '.renew')).toMatch(/^Продлить .+ ₽ за 1 месяц$/)
+    stop?.()
+    const unlim = await show(withSub({ traffic_bytes: 0 }))
+    expect(text(unlim.root, '.traffic')).toBe('Трафик без лимита')
+    expect(unlim.root.querySelector('.traffic svg')).not.toBeNull()
+    stop?.()
+    const any = await show(withSub({ devices: 0 }))
+    expect(text(any.root, '.count')).toBe('2 устройства')
   })
 
   it('кнопки ведут куда нужно', async () => {
@@ -136,13 +153,14 @@ describe('главная «Свет»', () => {
     expect(text(root, '.au-group .au-row .t')).toBe('Месяц')
   })
 
-  it('нет подписки, пробный бесплатно: циферблат, кнопка пробного, шаги с пробным', async () => {
+  it('нет подписки, пробный бесплатно: циферблат, кнопка пробного, тарифы прайсом без шагов', async () => {
     const ep = eps()
     const { root } = await show(golden<MeResponse>('me_no_sub'), ep)
     expect(tone(root)).toBe('idle')
     expect(text(root, '.chip')).toBe('Подписки пока нет')
     expect(text(root, '.word')).toBe('Бесплатно')
-    expect(root.textContent).toContain('Включите пробный период')
+    expect(root.querySelector('ol')).toBeNull()
+    expect(text(root, '.au-group .au-row .end')).toBe('250 ₽за 1 месяц')
     expect(root.textContent).toContain('от 250 ₽')
     press(root, 'Попробовать бесплатно')
     expect(ep.trial).toHaveBeenCalledOnce()
@@ -153,7 +171,7 @@ describe('главная «Свет»', () => {
     const { root } = await show(me)
     expect(text(root, '.big')).toBe('7дней')
     expect(root.textContent).toContain('за 99 ₽')
-    expect(root.textContent).toContain('Выберите тариф')
+    expect(root.textContent).toContain('Выбрать тариф')
     press(root, 'Попробовать за 99 ₽')
     expect(window.location.hash).toBe('#/trial')
   })

@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Друзья вида «Карта»: приглашение картой бренда со ссылкой, три цифры (пришло, купили, заработано), условия
-  // словами и снизу «Пригласить друга» и копирование ссылки.
+  // Друзья вида «Карта»: приглашение картой бренда со ссылкой, три цифры колонками через линию (пришло, купили,
+  // заработано), условия словами и снизу «Пригласить друга» и копирование ссылки.
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
   import { openChat } from '../../../lib/telegram'
@@ -11,8 +11,8 @@
   import { shareLink } from '../../model/gift.svelte'
   import Bar from './Bar.svelte'
   import Card from './Card.svelte'
-  import { monogram } from './format'
   import Icon from './Icon.svelte'
+  import Mark from './Mark.svelte'
   import Page from './Page.svelte'
 
   const t = useT()
@@ -31,7 +31,7 @@
     {#snippet children(data)}
       <div class="solo">
         <Card material="brand" seed={7} class="deal d1" shine>
-          <span class="top"><span class="mark">{monogram(m?.app_name ?? '')}</span><span class="brand">{m?.app_name}</span><span class="tier">{$t('app.card_ref_card')}</span></span>
+          <span class="top"><Mark brand={m?.app_name ?? ''} /><span class="brand">{m?.app_name}</span><span class="tier">{$t('app.card_ref_card')}</span></span>
           <span></span>
           <span class="foot"><span class="until url">{shortUrl(data.link)}</span></span>
         </Card>
@@ -65,16 +65,16 @@
   .stats {
     display: grid;
     grid-template-columns: 1fr 1fr 1.6fr;
-    gap: 8px;
-    margin-top: 28px;
+    margin-top: 32px;
   }
   .stats p {
     display: grid;
     gap: 2px;
-    padding: 14px 16px;
-    border-radius: 16px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--hair);
+    min-width: 0;
+  }
+  .stats p + p {
+    padding-left: 16px;
+    box-shadow: inset 1px 0 0 var(--hair);
   }
   .stats b {
     overflow: hidden;
@@ -85,7 +85,7 @@
   }
   .stats span {
     color: var(--hint);
-    font: 400 13px/18px var(--font);
+    font: 400 14px/19px var(--font);
   }
   .two {
     display: flex;

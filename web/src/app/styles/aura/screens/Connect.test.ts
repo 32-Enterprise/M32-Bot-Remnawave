@@ -67,9 +67,16 @@ describe('подключение «Свет»', () => {
     flushSync()
     expect(sheet()).toBeNull()
     expect(root.textContent).toContain(`Поставьте ${second.name}`)
-    ;(root.querySelectorAll('.pair .au-tile')[1] as HTMLButtonElement).click()
+    ;(root.querySelector('.qr') as HTMLButtonElement).click()
     flushSync()
     expect(sheet()?.querySelector('svg, img, canvas')).not.toBeNull()
+  })
+
+  it('своя ссылка владельца строкой под запасными путями', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const { root } = await show(undefined, { ...golden<ConnectResponse>('connect'), other: { text: 'Инструкция', url: 'https://help.example/vpn' } })
+    press(root, 'Инструкция')
+    expect(open).toHaveBeenLastCalledWith('https://help.example/vpn', '_blank', expect.any(String))
   })
 
   it('без подписки: подсказка и «Купить»', async () => {

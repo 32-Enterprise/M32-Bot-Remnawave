@@ -5,8 +5,8 @@
 iOS
 2. <b>Pixel</b>
 Android
-[✏️ 1 → devren:1:2] | [✏️ 2 → devren:2:2]
-[🗑️ 1 → devdel:1:2] | [🗑️ 2 → devdel:2:2]
+[Назвать 1 → devren:1:2] | [Назвать 2 → devren:2:2]
+[Отвязать 1 → devdel:1:2] | [Отвязать 2 → devdel:2:2]
 [Отвязать все → devrst]
-[← Назад → sub]
+[Назад → sub]
 == answer chat=0 msg=0

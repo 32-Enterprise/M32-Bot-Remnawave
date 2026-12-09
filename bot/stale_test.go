@@ -46,7 +46,7 @@ func TestStaleButtons(t *testing.T) {
 					}
 				}
 				got := render(calls)
-				menu := c.buttons == "m" && strings.Contains(shown.text, "## Главное меню") && strings.Contains(buttons(shown), "buy")
+				menu := c.buttons == "m" && menuShown(render([]call{shown}))
 				step := c.buttons != "m" && strings.HasPrefix(buttons(shown), c.buttons+"|m")
 				if !strings.HasPrefix(shown.text, c.notice) || !menu && !step {
 					t.Fatalf("ждали %q и кнопку %q: %s", c.notice, c.buttons, got)

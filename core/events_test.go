@@ -33,6 +33,25 @@ func TestTrafficLimitedOncePerDay(t *testing.T) {
 	}
 }
 
+// Пробному о кончившемся трафике свой текст с выбором тарифа: трафик пробного не обновится, а при скрытом лимите
+// он о лимите и не знал.
+func TestTrafficLimitedTrial(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	if _, err := e.c.Trial(ctx, e.user.ID); err != nil {
+		t.Fatal(err)
+	}
+	e.process(t)
+	e.notes.ToUsers = nil
+	if err := e.c.HandlePanelEvent(ctx, core.PanelEvent{Scope: "user", Name: core.EventTrafficLimited, TgID: 1001}); err != nil {
+		t.Fatal(err)
+	}
+	e.process(t)
+	if len(e.notes.ToUsers) != 1 || e.notes.ToUsers[0].Key != "notify.trial_traffic" {
+		t.Fatalf("пробному ждали notify.trial_traffic, получили %+v", e.notes.ToUsers)
+	}
+}
+
 func TestPanelEventForeignUserIgnored(t *testing.T) {
 	e := newEnv(t)
 	for _, ev := range []core.PanelEvent{

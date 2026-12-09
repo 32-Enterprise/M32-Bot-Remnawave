@@ -15,7 +15,7 @@
 <Sheet label={$t('app.aura_qr')} {onclose}>
   <h2 class="t">{$t('app.aura_qr')}</h2>
   <div class="qr"><Qr value={url} label={$t('app.connect_qr_label')} /></div>
-  <p class="hint">{$t('app.connect_qr_hint')}</p>
+  <p class="hint">{$t('app.aura_qr_scan')}</p>
 </Sheet>
 
 <style>

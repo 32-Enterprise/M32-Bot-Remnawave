@@ -31,6 +31,9 @@ func (c *Client) Sync(ctx context.Context, s State) (Result, error) {
 	}
 	key, id := ct.identity(ct.refOf(existing))
 	body[key] = id
+	if s.Description == "" && s.StaleDescription != "" && existing.Description != nil && *existing.Description == s.StaleDescription {
+		body["description"] = "" // служебная подпись прежних версий, панель показала бы её в приложении
+	}
 	if err := c.do(ctx, http.MethodPatch, "/api/users", body, &u); err != nil {
 		return Result{}, err
 	}

@@ -154,10 +154,6 @@ dl.kv dd {
   font-variant-numeric: tabular-nums;
 }
 
-.delta svg.i {
-  stroke-width: 2;
-}
-
 .delta.up {
   color: var(--ok-fg);
 }

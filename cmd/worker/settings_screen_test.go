@@ -24,12 +24,12 @@ func TestSettingScreens(t *testing.T) {
 	named := map[string]string{
 		"bot.menu": settings.ScreenDesign, "bot.buttons": settings.ScreenDesign, "bot.custom": settings.ScreenDesign,
 		"bot.button_emoji": settings.ScreenDesign, "trial.enabled": settings.ScreenDesign, "gifts.enabled": settings.ScreenDesign,
-		"support.contact": settings.ScreenSettings, "connect.apps": settings.ScreenSettings, "bot.token": settings.ScreenSettings,
+		"support.contact": settings.ScreenSettings, "connect.apps": settings.ScreenSettings, "connect.other": settings.ScreenSettings, "more.links": settings.ScreenSettings, "bot.token": settings.ScreenSettings,
 		"bot.mode": settings.ScreenMiniApp, "app.miniapp": settings.ScreenMiniApp, "app.name": settings.ScreenMiniApp,
 		"app.fullscreen": settings.ScreenMiniApp,
 		"maintenance.on": settings.ScreenMaintenance,
 		"summary.hour":   settings.ScreenNotify, "summary.tz": settings.ScreenNotify, "remind.days": settings.ScreenNotify,
-		"trial.days": "", "bot.polling": "", "http.addr": "", "pay.presets": "",
+		"remind.trial_hours": settings.ScreenNotify, "trial.days": "", "bot.polling": "", "http.addr": "", "pay.presets": "",
 	}
 	prefixes := map[string]string{"notify.": settings.ScreenNotify, "feature.": settings.ScreenDesign, "app.": settings.ScreenMiniApp,
 		"brand.": settings.ScreenBrand}

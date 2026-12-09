@@ -34,6 +34,22 @@ func TestListAndCheck(t *testing.T) {
 	}
 }
 
+// Incy открывается своей ссылкой импорта и скачивается на всех трёх платформах.
+func TestIncy(t *testing.T) {
+	a, ok := Find("incy")
+	if !ok || a.Name != "Incy" {
+		t.Fatalf("Incy нет в списке: %+v", a)
+	}
+	if got := a.Open("https://sub.test/abc"); got != "incy://import/https://sub.test/abc" {
+		t.Fatalf("ссылка открытия %q", got)
+	}
+	for _, p := range Platforms {
+		if !strings.HasPrefix(a.Stores[p], "https://") {
+			t.Errorf("нет ссылки на скачивание для %s", p)
+		}
+	}
+}
+
 // Подсказка с известными приложениями написана константой: она совпадает со списком all.
 func TestKnownIDs(t *testing.T) {
 	var ids []string

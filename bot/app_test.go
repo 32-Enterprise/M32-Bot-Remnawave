@@ -22,18 +22,18 @@ func TestAppModeStart(t *testing.T) {
 	golden(t, "app_screen", calls)
 }
 
-// Без своего названия экран и кнопка «Открыть» берут имя бота, а пока Telegram его не сказал, нейтральное слово.
+// Без своего названия приветствие и кнопка «Открыть» берут имя бота, а пока Telegram его не сказал, нейтральное слово.
 func TestAppModeNameFallback(t *testing.T) {
 	e := newEnv(t)
 	e.set(t, "bot.mode", "app")
 	e.text(t, userTg, "/start")
 	word := e.tx.Raw("app.name_default", "ru")
-	if got := render(e.api.take()); !strings.Contains(got, "## "+word+"\n") || !strings.Contains(got, "Открыть "+word+" ▣") {
+	if got := render(e.api.take()); !strings.Contains(got, "## Привет, это "+word+"\n") || !strings.Contains(got, "Открыть "+word+" ▣") {
 		t.Errorf("без названия и имени бота ждали %q:\n%s", word, got)
 	}
 	e.c.SetBotTitle("Бот Севера")
 	e.text(t, userTg, "/start")
-	if got := render(e.api.take()); !strings.Contains(got, "## Бот Севера\n") || !strings.Contains(got, "Открыть Бот Севера ▣") {
+	if got := render(e.api.take()); !strings.Contains(got, "## Привет, это Бот Севера\n") || !strings.Contains(got, "Открыть Бот Севера ▣") {
 		t.Errorf("без названия ждали имя бота:\n%s", got)
 	}
 }
@@ -45,7 +45,7 @@ func TestAppModeMenuScreens(t *testing.T) {
 	e.set(t, "bot.mode", "app", "bot.custom", `[{"id":1,"text":"Правила","title":"Правила","body":"Текст"}]`)
 	isApp := func(name, got string) {
 		t.Helper()
-		if !strings.Contains(got, appBtn) || strings.Contains(got, "Главное меню") {
+		if !strings.Contains(got, appBtn) || menuShown(got) {
 			t.Errorf("%s: не экран app:\n%s", name, got)
 		}
 	}
@@ -75,26 +75,62 @@ func TestAppModeSupport(t *testing.T) {
 	}
 }
 
-// Режим app: «Продлить» в напоминании открывает тарифы, «Назад» со сроков возвращает к ним же.
-func TestAppModeNoticeButtons(t *testing.T) {
+// Режим app: контакт поддержки задан, а группы нет: «Поддержка» на экране «Открыть» сразу ведёт на контакт.
+func TestAppModeSupportContact(t *testing.T) {
+	e := newEnv(t)
+	e.start(t)
+	e.set(t, "bot.mode", "app", "support.contact", "@example_support")
+	e.text(t, userTg, "/start")
+	if got := render(e.api.take()); !strings.Contains(got, "↗ https://t.me/example_support]") || strings.Contains(got, "→ help") {
+		t.Errorf("поддержка не ведёт на контакт:\n%s", got)
+	}
+}
+
+// Режим app: кнопка уведомления открывает свой экран Mini App сразу, без экрана бота. Действие без экрана в Mini App
+// (автоплатёж) остаётся кнопкой бота с меткой раздела. В текстовом режиме кнопки уведомлений прежние.
+func TestAppModeNoticeOpensMiniApp(t *testing.T) {
 	e := newEnv(t)
 	u := e.start(t)
+	notice := func(key string) string {
+		t.Helper()
+		if err := e.b.User(context.Background(), core.NotifyTask{UserID: u.ID, Key: key, Vars: map[string]string{"days": "3", "until": "01.02.2026", "amount": "10000"}}); err != nil {
+			t.Fatal(err)
+		}
+		return render(e.api.take())
+	}
+	e.set(t, "bot.mode", "app")
+	for _, c := range []struct{ key, want string }{
+		{"notify.remind", appBtn + "#/buy]"},
+		{"notify.bought", appBtn + "#/connect]"},
+		{"notify.autorenew_ok", appBtn + "#/sub]"},
+		{"notify.autorenew_fail", appBtn + "#/topup]"},
+		{"notify.topup", appBtn + "#/history]"},
+		{"notify.ref_bonus", appBtn + "#/ref]"},
+		{"notify.recurring_on", "→ rec]"},
+	} {
+		if got := notice(c.key); !strings.Contains(got, c.want) {
+			t.Errorf("%s: ждали %q:\n%s", c.key, c.want, got)
+		}
+	}
+	e.set(t, "bot.mode", "text")
+	if got := notice("notify.remind"); strings.Contains(got, appBtn) || !strings.Contains(got, "→ buy:n]") {
+		t.Errorf("текстовый режим:\n%s", got)
+	}
+}
+
+// Режим app: старая кнопка «Продлить» из уже отправленного напоминания открывает тарифы, «Назад» со сроков
+// возвращает к ним же.
+func TestAppModeNoticeButtons(t *testing.T) {
+	e := newEnv(t)
+	e.start(t)
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 10000})
 	e.set(t, "bot.mode", "app")
-	if err := e.b.User(context.Background(), core.NotifyTask{UserID: u.ID, Key: "notify.remind", Vars: map[string]string{"days": "3", "date": "01.02.2026"}}); err != nil {
-		t.Fatal(err)
-	}
-	got := render(e.api.take())
-	if !strings.Contains(got, "→ buy:n]") {
-		t.Fatalf("кнопка напоминания без метки:\n%s", got)
-	}
 	e.press(t, userTg, 5, "buy:n")
 	if got := render(e.api.take()); !strings.Contains(got, "Месяц") || strings.Contains(got, appBtn) {
 		t.Fatalf("«Продлить» в режиме app не открыл тарифы:\n%s", got)
 	}
 	e.press(t, userTg, 5, data("bt", tr.ID))
-	got = render(e.api.take())
-	if !strings.Contains(got, "→ buy:n]") {
+	if got := render(e.api.take()); !strings.Contains(got, "→ buy:n]") {
 		t.Fatalf("«Назад» со сроков ведёт мимо тарифов:\n%s", got)
 	}
 }
@@ -145,7 +181,7 @@ func TestAppModeNeedsFeature(t *testing.T) {
 	e := newEnv(t)
 	e.set(t, "bot.mode", "app", "feature.app", "false")
 	e.text(t, userTg, "/start")
-	if got := render(e.api.take()); strings.Contains(got, appBtn) || !strings.Contains(got, "Главное меню") {
+	if got := render(e.api.take()); strings.Contains(got, appBtn) || !menuShown(got) {
 		t.Errorf("при выключенном разделе:\n%s", got)
 	}
 }

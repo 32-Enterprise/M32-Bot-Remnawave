@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -15,6 +16,14 @@ func TestSyncRightAfterBuy(t *testing.T) {
 	pu, ok := e.panel.User("u1001")
 	if !ok || !pu.Enabled || !pu.ExpireAt.Equal(sub.ExpiresAt) || len(pu.Squads) != 2 {
 		t.Fatalf("в панели не то: %+v (есть: %v)", pu, ok)
+	}
+	// Описание абонента панель может показать в приложении строкой объявления: служебной подписи там не место.
+	if pu.Description != "" {
+		t.Fatalf("описание в панели %q, ждали пустое", pu.Description)
+	}
+	// Подпись прежних версий сверка стирает: панель получает её, чтобы сравнить с описанием у себя.
+	if want := fmt.Sprintf("worker user %d", e.user.ID); pu.StaleDescription != want {
+		t.Fatalf("старая подпись %q, ждали %q", pu.StaleDescription, want)
 	}
 	if sub.PanelUUID == "" || sub.SubURL == "" {
 		t.Fatalf("ссылка и идентификатор панели не сохранены: %+v", sub)
@@ -163,6 +172,9 @@ func TestNotifyDelivered(t *testing.T) {
 func TestNoNotifierKeepsTasks(t *testing.T) {
 	e := newEnv(t)
 	c := core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, OwnerID: owner})
+	if err := e.cfg.Set("notify.connect_minutes", "0"); err != nil { // в очереди ждёт только напоминание о продлении
+		t.Fatal(err)
+	}
 	e.bought(t)
 	e.clock.Add(27 * 24 * time.Hour)
 	if _, err := c.RemindDue(context.Background()); err != nil {

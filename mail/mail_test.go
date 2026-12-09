@@ -142,7 +142,7 @@ func TestFromNameFallsBackToAppName(t *testing.T) {
 
 // Название сервиса в письме берётся на языке письма: без своего названия нейтральное слово зависит от языка.
 func TestComposeAppNameByLang(t *testing.T) {
-	s := &Sender{Texts: builtinTexts{}, App: func(lang string) string { return "Север " + lang }}
+	s := &Sender{Texts: builtinTexts{}, App: func(lang string) string { return "Север " + lang }, Now: func() time.Time { return fixed }}
 	for _, lang := range []string{"ru", "en"} {
 		c := s.compose(core.MailMessage{Lang: lang, Key: "mail.code", Vars: map[string]string{"code": "1", "minutes": "10"}})
 		if !strings.Contains(c.subject, "Север "+lang) || !strings.Contains(c.text, "Север "+lang) {
@@ -244,8 +244,32 @@ func TestUnsubscribeHeaders(t *testing.T) {
 	if p.h.Get("List-Unsubscribe") != "<https://vpn.example.com/app/unsub?t=abc>" || p.h.Get("List-Unsubscribe-Post") != "List-Unsubscribe=One-Click" {
 		t.Fatalf("заголовки отписки: %v", p.h)
 	}
-	if !strings.Contains(p.text, "07.03.2026") || !strings.Contains(p.text, "https://vpn.example.com/app/") || !strings.Contains(p.text, "unsub?t=abc") {
-		t.Fatalf("в письме нет даты, ссылки на продление или отписки:\n%s", p.text)
+	if !strings.Contains(p.text, "7 марта") || !strings.Contains(p.text, "https://vpn.example.com/app/") || !strings.Contains(p.text, "unsub?t=abc") {
+		t.Fatalf("в письме нет даты словами, ссылки на продление или отписки:\n%s", p.text)
+	}
+}
+
+// Письмо пишет даты словами, как бот, а другой год с годом. Письмо о подключении не просит нажать кнопку бота:
+// кнопок в письме нет, оно ведёт в кабинет.
+func TestMailDatesInWordsAndNoBotButtons(t *testing.T) {
+	srv := newFakeSMTP(t, false, false)
+	s := newSender(srv, SecurityStartTLS)
+	for _, m := range []core.MailMessage{
+		{To: "a@example.com", Lang: "ru", Key: "notify.bought", Vars: map[string]string{"days": "30", "until": "05.01.2027", "url": "https://vpn.example.com/app/"}},
+		{To: "a@example.com", Lang: "en", Key: "notify.not_connected", Vars: map[string]string{"url": "https://vpn.example.com/app/"}},
+	} {
+		if err := s.Send(context.Background(), m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bought, nudge := parse(t, srv.messages()[0].Data), parse(t, srv.messages()[1].Data)
+	if !strings.Contains(bought.text, "5 января 2027 года") || strings.Contains(bought.text, "05.01.2027") {
+		t.Fatalf("дата в письме не словами:\n%s", bought.text)
+	}
+	for _, p := range []parsed{bought, nudge} {
+		if strings.Contains(p.text, "«Подключить»") || strings.Contains(p.text, "“Connect”") || !strings.Contains(p.text, "https://vpn.example.com/app/") {
+			t.Fatalf("письмо просит нажать кнопку бота или без ссылки на кабинет:\n%s", p.text)
+		}
 	}
 }
 

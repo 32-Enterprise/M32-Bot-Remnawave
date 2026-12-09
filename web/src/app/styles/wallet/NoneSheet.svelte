@@ -5,7 +5,7 @@
   import { openChat } from '../../../lib/telegram'
   import type { MeResponse, TariffView } from '../../../lib/types.gen'
   import { useApp } from '../../context'
-  import { featureOn, supportOn } from '../../model/sections'
+  import { featureOn, supportLink, supportOn, supportPlace } from '../../model/sections'
   import I from './I.svelte'
   import TariffRows from './TariffRows.svelte'
 
@@ -54,10 +54,10 @@
       </button>
     {/if}
     {#if supportOn(me)}
-      <button class="w-row w-tap" type="button" onclick={() => openChat(app.tg, app.win, me.bot_link)}>
+      <button class="w-row w-tap" type="button" onclick={() => openChat(app.tg, app.win, supportLink(me))}>
         <span class="w-sq" style:--c="var(--w-sq-cyan)"><I name="chat" /></span>
         <span class="w-t"><b>{$t('app.tile_support')}</b></span>
-        <span class="w-v quiet"><b>{$t('app.wallet_in_tg')}</b></span>
+        {#if supportPlace(me)}<span class="w-v quiet"><b>{$t('app.wallet_in_tg')}</b></span>{/if}
         <I name="ext" chev />
       </button>
     {/if}

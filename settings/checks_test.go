@@ -149,3 +149,27 @@ func TestLegalSettings(t *testing.T) {
 		t.Errorf("ссылка по умолчанию %q", v)
 	}
 }
+
+func TestConnectMinutesCheck(t *testing.T) {
+	s, _ := newSettings(t)
+	for v, ok := range map[string]bool{"0": true, "15": true, "1440": true, "-1": false, "1441": false, "полчаса": false} {
+		if err := s.Validate("notify.connect_minutes", v); ok != (err == nil) {
+			t.Errorf("%q: %v", v, err)
+		}
+	}
+	if d, ok := find("notify.connect_minutes"); !ok || d.Kind != KindInt || d.Default != "0" || d.Screen != ScreenNotify || d.Money {
+		t.Errorf("настройка в реестре: %+v", d)
+	}
+}
+
+func TestTrialHoursCheck(t *testing.T) {
+	s, _ := newSettings(t)
+	for v, ok := range map[string]bool{"0": true, "3": true, "72": true, "-1": false, "73": false, "три": false} {
+		if err := s.Validate("remind.trial_hours", v); ok != (err == nil) {
+			t.Errorf("%q: %v", v, err)
+		}
+	}
+	if d, ok := find("remind.trial_hours"); !ok || d.Kind != KindInt || d.Default != "0" || d.Group != "notify" || d.Screen != ScreenNotify || d.Money {
+		t.Errorf("настройка в реестре: %+v", d)
+	}
+}

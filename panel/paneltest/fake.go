@@ -46,6 +46,8 @@ type User struct {
 	CreatedAt     time.Time
 	// TrafficResets считает обнуления счётчика трафика.
 	TrafficResets int
+	// FirstConnectedAt это первое подключение к серверам. Нулевое время: не подключался, панель отдаёт null.
+	FirstConnectedAt time.Time
 }
 
 // Panel это фейковая панель. Все методы безопасны для одновременного использования.

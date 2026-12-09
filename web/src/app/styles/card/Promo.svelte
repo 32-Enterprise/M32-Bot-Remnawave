@@ -62,29 +62,23 @@
     text-transform: none;
   }
   .error {
-    margin: 12px 4px 0;
+    margin: 12px 0 0;
     color: var(--danger);
     font: 400 14px/19px var(--font);
   }
+  /* Итог строкой под полем: галка и слова, без коробки. */
   .done {
     display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-top: 16px;
-    padding: 14px 16px;
-    border-radius: 20px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--hair);
-    font: 500 16px/21px var(--font);
+    align-items: flex-start;
+    gap: 10px;
+    margin: 16px 2px 0;
+    font: 500 16px/22px var(--font);
   }
   .ok {
-    display: grid;
     flex: none;
+    display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--ok) 16%, transparent);
+    height: 22px;
     color: var(--ok);
     --i-w: 2.2;
   }

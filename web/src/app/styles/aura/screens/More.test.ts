@@ -18,11 +18,12 @@ let stop: (() => void) | undefined
 afterEach(() => {
   stop?.()
   window.location.hash = ''
+  vi.restoreAllMocks()
 })
 
-async function show(me: MeResponse) {
+async function show(me: MeResponse, over: Record<string, unknown> = {}) {
   const ep = { ref: vi.fn(async () => ({ ...golden<RefResponse>('ref'), invited: 4, earned: 3490 })) }
-  const f = fakeApp(me, ep as never, { style: 'aura' })
+  const f = fakeApp(me, ep as never, { style: 'aura', ...over })
   await f.loader.reload()
   const r = render(More, {}, dict, f.extra)
   stop = r.unmount
@@ -38,6 +39,10 @@ function press(root: ParentNode, label: string) {
   b.click()
   flushSync()
 }
+
+const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+const row = (root: Element, label: string) => [...root.querySelectorAll('button')].find((b) => text(b).includes(label))
+const withSub = (over: Partial<MeResponse> = {}): MeResponse => ({ ...golden<MeResponse>('me_with_sub'), bot_link: 'https://t.me/bot', ...over })
 
 describe('«Ещё» «Свет»', () => {
   it('баланс, друзья с цифрами, разделы строками и поддержка', async () => {
@@ -62,5 +67,32 @@ describe('«Ещё» «Свет»', () => {
     expect(root.querySelector('.friends')).toBeNull()
     expect(ep.ref).not.toHaveBeenCalled()
     expect(root.textContent).not.toContain('Пригласить друзей')
+  })
+
+  it('поддержка на сайте прямой ссылкой без подписи «в чате бота»', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const { root } = await show(withSub({ support_url: 'https://help.example' }))
+    const r = row(root, 'Поддержка')
+    expect(text(r)).not.toContain('app.aura_in_chat')
+    r?.click()
+    expect(open).toHaveBeenCalledWith('https://help.example', '_blank', 'noopener,noreferrer')
+  })
+
+  it('поддержка в чате бота подписана, свои ссылки владельца строками', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const { root } = await show(withSub({ links: [{ text: 'Личный кабинет', url: 'https://cabinet.example' }] }))
+    expect(text(row(root, 'Поддержка'))).toContain('app.aura_in_chat')
+    row(root, 'Личный кабинет')?.click()
+    expect(open).toHaveBeenCalledWith('https://cabinet.example', '_blank', 'noopener,noreferrer')
+  })
+
+  it('фото профиля из Telegram, без него буква имени', async () => {
+    const tg = { initDataUnsafe: { user: { photo_url: 'https://t.me/i/userpic/1.jpg' } } }
+    const photo = await show(withSub(), { tg })
+    expect(photo.root.querySelector('img.ava')?.getAttribute('src')).toBe('https://t.me/i/userpic/1.jpg')
+    stop?.()
+    const plain = await show(withSub())
+    expect(plain.root.querySelector('img.ava')).toBeNull()
+    expect(text(plain.root.querySelector('span.ava'))).not.toBe('')
   })
 })

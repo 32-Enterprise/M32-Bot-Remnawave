@@ -36,6 +36,7 @@ var userButton = map[string][2]string{
 	"notify.recurring_failed":        {"btn.extend", "buy"},
 	"notify.autorenew_off":           {"btn.extend", "buy"},
 	"notify.bought":                  {"btn.connect", "con"},
+	"notify.not_connected":           {"btn.connect", "con"},
 	"notify.topup":                   {"btn.balance", "bal"},
 	"notify.refunded":                {"btn.balance", "bal"},
 	"notify.pay_review":              {"btn.balance", "bal"},
@@ -59,7 +60,13 @@ var userButton = map[string][2]string{
 	"notify.plan_started":            {"btn.sub", "sub"},
 	"notify.recurring_not_saved":     {"btn.topup", "tp"},
 	"notify.recurring_off_admin":     {"btn.sub", "sub"},
+	"notify.trial_ending":            {"btn.buy", "buy"},
+	"notify.trial_expired":           {"btn.buy", "buy"},
+	"notify.trial_traffic":           {"btn.buy", "buy"},
 }
+
+// noticeHelp это уведомления, под которыми рядом с кнопкой шага стоит «Поддержка»: абонент мог застрять на настройке.
+var noticeHelp = map[string]bool{"notify.not_connected": true}
 
 // User шлёт уведомление абоненту новым сообщением, экран не трогает. Абонент заблокировал бота:
 // отметка «недоступен», задача считается выполненной, чтобы очередь не повторяла её впустую.
@@ -76,13 +83,18 @@ func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 	if key == "notify.expired" && n.Vars["after_grace"] == "1" {
 		key = "notify.expired_grace"
 	}
-	s := Screen{Text: b.t(r, key, moneyFmt(n.Vars))}
+	// Уведомление это письмо: суть заголовком, что сделать абзацами, дата мелкой подписью внизу (noticeBlocks).
+	s := Screen{Blocks: noticeBlocks(b.t(r, key, b.datesFmt(r, moneyFmt(n.Vars))))}
 	if btn, ok := userButton[key]; ok {
-		act := btn[1]
-		if menuAct(act) {
-			act = data(act, noticeArg) // кнопка уведомления это действие: в режиме Mini App тоже открывает раздел
+		row := []Button{b.noticeButton(r, btn[0], btn[1])}
+		if noticeHelp[key] {
+			help, err := b.helpButton(ctx, r)
+			if err != nil {
+				return err
+			}
+			row = append(row, help)
 		}
-		s.Rows = [][]Button{{b.btn(r, btn[0], act)}}
+		s.Rows = [][]Button{row}
 	}
 	_, err = b.send(ctx, u.TgID, s)
 	var te *tg.Error
@@ -91,6 +103,37 @@ func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 	}
 	return err
 }
+
+// appRoute это экран Mini App для действия кнопки уведомления. В режиме app кнопка открывает его сразу, абонент
+// не проходит через экран бота. Действия без своего экрана в Mini App (автоплатёж) здесь не перечислены.
+var appRoute = map[string]string{
+	"buy": "/buy",
+	"con": "/connect",
+	"sub": "/sub",
+	"tp":  "/topup",
+	"bal": "/history",
+	"ref": "/ref",
+}
+
+// noticeButton это кнопка следующего шага под уведомлением, цветом по смыслу. В режиме app раздел с экраном в Mini App
+// открывается кнопкой web_app на этот экран; остальное это действие бота, раздел меню с noticeArg, чтобы открылся
+// сам раздел, а не экран «Открыть приложение».
+func (b *Bot) noticeButton(r *req, key, act string) Button {
+	style := styleMain
+	if payAct[act] {
+		style = stylePay
+	}
+	if route, ok := appRoute[act]; ok && b.appMode(r) {
+		return Button{Key: key, Text: b.t(r, key, nil), WebApp: b.miniAppURL() + "#" + route}.as(style)
+	}
+	if menuAct(act) {
+		act = data(act, noticeArg)
+	}
+	return b.btn(r, key, act).as(style)
+}
+
+// payAct это действия, которые ведут к оплате: кнопка следующего шага у них зелёная, у остальных синяя.
+var payAct = map[string]bool{"buy": true, "tp": true}
 
 // moneyFmt переписывает копейки в рубли в подстановках.
 func moneyFmt(vars map[string]string) map[string]string {

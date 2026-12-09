@@ -7,6 +7,7 @@
   import { money } from '../../../lib/texts'
   import { useApp } from '../../context'
   import { paymentLost, PaymentWatch } from '../../model/pay.svelte'
+  import { supportLink, supportOn } from '../../model/sections'
   import Bar from './Bar.svelte'
   import Icon from './Icon.svelte'
   import Page from './Page.svelte'
@@ -58,8 +59,8 @@
   <Bar><button class="btn wide" type="button" onclick={() => router.go('/')}>{$t('app.pay_home')}</button></Bar>
 {:else if phase === 'lost'}
   <Bar><button class="btn wide" type="button" onclick={() => router.go('/topup')}>{$t('app.pay_again')}</button></Bar>
-{:else if phase === 'gave' && m?.bot_link}
-  <Bar><button class="btn wide soft" type="button" onclick={() => openChat(tg, win, m.bot_link)}>{$t('app.tile_support')}</button></Bar>
+{:else if phase === 'gave' && m && supportOn(m)}
+  <Bar><button class="btn wide soft" type="button" onclick={() => openChat(tg, win, supportLink(m))}>{$t('app.tile_support')}</button></Bar>
 {/if}
 
 <style>

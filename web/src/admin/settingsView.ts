@@ -124,6 +124,8 @@ const BY_KEY: Record<string, string> = {
   'remind.days': 'remind',
   'support.contact': 'support',
   'connect.apps': 'support',
+  'connect.other': 'support',
+  'more.links': 'support',
   'lang.default': 'support',
   'bot.polling': 'panel',
 }

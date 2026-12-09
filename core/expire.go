@@ -91,15 +91,15 @@ func (c *Core) expireOne(tx Tx, s Subscription, now time.Time) (bool, error) {
 	if err := enqueueSync(tx, s.ID, now); err != nil {
 		return false, err
 	}
-	// Статус «истекла» ставится один раз за срок, поэтому и сообщение уходит один раз.
-	vars := map[string]string{"trial": "0"}
+	// Статус «истекла» ставится один раз за срок, поэтому и сообщение уходит один раз. Конец пробного своим текстом.
+	key, vars := "notify.expired", map[string]string{"trial": "0"}
 	if s.Trial {
-		vars["trial"] = "1"
+		key, vars["trial"] = "notify.trial_expired", "1"
 	}
 	if afterGrace {
 		vars["after_grace"] = "1"
 	}
-	return true, enqueueNotify(tx, NotifyTask{UserID: s.UserID, Key: "notify.expired", Vars: vars}, now)
+	return true, enqueueNotify(tx, NotifyTask{UserID: s.UserID, Key: key, Vars: vars}, now)
 }
 
 // expireFailed пишет в журнал, что подписка не истекла, и шлёт тревогу в тему «Ошибки»: один раз на подписку
@@ -157,12 +157,18 @@ func (c *Core) dropExtraTraffic(tx Tx, now time.Time) error {
 	return nil
 }
 
-// RemindDue напоминает об окончании подписки. Пороги в днях берутся из настройки remind.days (например «3,1»).
+// RemindDue напоминает об окончании подписки. Пороги в днях берутся из настройки remind.days (например «3,1»),
+// пробному ещё одно напоминание за remind.trial_hours часов до конца.
 // Тем, кто в мягком доступе, обычные напоминания не шлются: им одно напоминание за сутки до его конца.
 // Абонент получает напоминание с ближайшим порогом, не меньшим оставшихся дней, и только один раз на порог
 // и дату окончания: после продления напоминания начнутся заново.
 func (c *Core) RemindDue(ctx context.Context) (int, error) {
 	marks := remindDays(c.cfg.String("remind.days"))
+	hours := int(c.cfg.Int("remind.trial_hours"))
+	window := time.Duration(max(hours, 0)) * time.Hour
+	if len(marks) > 0 {
+		window = max(window, time.Duration(marks[len(marks)-1])*day)
+	}
 	n := 0
 	err := c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
@@ -171,36 +177,56 @@ func (c *Core) RemindDue(ctx context.Context) (int, error) {
 			return err
 		}
 		n += g
-		if len(marks) == 0 {
+		if window <= 0 {
 			return nil
 		}
-		subs, err := tx.ActiveSubsUntil(now.Add(time.Duration(marks[len(marks)-1]) * day))
+		subs, err := tx.ActiveSubsUntil(now.Add(window))
 		if err != nil {
 			return err
 		}
 		for _, s := range subs {
-			left := s.ExpiresAt.Sub(now)
-			if left <= 0 || s.NextTariffID != 0 { // смена уже оплачена: продлевать нечего
-				continue
-			}
-			mark := pickMark(marks, int(math.Ceil(left.Hours()/24)))
-			ref := fmt.Sprintf("%d:%d:%d", s.ID, s.ExpiresAt.Unix(), mark)
-			fresh, err := tx.AddNotice(s.UserID, "remind", ref, now)
+			sent, err := remindSub(tx, s, marks, hours, now)
 			if err != nil {
 				return err
 			}
-			if !fresh {
-				continue
+			if sent {
+				n++
 			}
-			task := NotifyTask{UserID: s.UserID, Key: "notify.remind", Vars: map[string]string{"days": strconv.Itoa(mark), "until": s.ExpiresAt.Format("02.01.2006")}}
-			if err := enqueueNotify(tx, task, now); err != nil {
-				return err
-			}
-			n++
 		}
 		return nil
 	})
 	return n, err
+}
+
+// remindSub ставит подписке напоминание с ближайшим порогом. Пробному без тарифа после него в последние hours часов
+// напоминание о конце пробного, дневные пороги ему в эти часы не шлются. Порог в часах не меньше срока пробного
+// пропускается: напоминание пришло бы сразу после выдачи. true значит, что напоминание поставлено.
+func remindSub(tx Tx, s Subscription, marks []int, hours int, now time.Time) (bool, error) {
+	left := s.ExpiresAt.Sub(now)
+	if left <= 0 || s.NextTariffID != 0 { // смена уже оплачена: продлевать нечего
+		return false, nil
+	}
+	window, span := time.Duration(hours)*time.Hour, trialSpan(s)
+	if s.Trial && s.AfterTariffID == 0 && window < span && left <= window {
+		h := min(int(math.Ceil(left.Hours())), hours)
+		task := NotifyTask{UserID: s.UserID, Key: "notify.trial_ending", Vars: map[string]string{"hours": strconv.Itoa(h)}}
+		return notifyOnce(tx, "trial_ending", fmt.Sprintf("%d:%d", s.ID, s.ExpiresAt.Unix()), task, now)
+	}
+	mark, ok := dayMark(marks, int(math.Ceil(span.Hours()/24)), int(math.Ceil(left.Hours()/24)))
+	if !ok {
+		return false, nil
+	}
+	task := NotifyTask{UserID: s.UserID, Key: "notify.remind", Vars: map[string]string{"days": strconv.Itoa(mark), "until": s.ExpiresAt.Format("02.01.2006")}}
+	return notifyOnce(tx, "remind", fmt.Sprintf("%d:%d:%d", s.ID, s.ExpiresAt.Unix(), mark), task, now)
+}
+
+// notifyOnce ставит уведомление, если отметки kind и ref у абонента ещё нет. true значит, что поставлено.
+func notifyOnce(tx Tx, kind, ref string, task NotifyTask, now time.Time) (bool, error) {
+	fresh, err := tx.AddNotice(task.UserID, kind, ref, now)
+	if err != nil || !fresh {
+		return false, err
+	}
+	return true, enqueueNotify(tx, task, now)
 }
 
 // remindDays разбирает «3,1» в отсортированный список [1 3]. Мусор и неположительные числа пропускаются.
@@ -218,12 +244,27 @@ func remindDays(raw string) []int {
 	return out
 }
 
-// pickMark берёт наименьший порог, который не меньше оставшихся дней. marks отсортированы.
-func pickMark(marks []int, daysLeft int) int {
+// trialSpan это длина пробного от выдачи до конца вместе с днями, добавленными потом. У платной подписки 0:
+// начало её последнего продления не хранится, а срок последней покупки (PeriodDays) с настоящей длиной
+// не совпадает после докупки и подарков.
+func trialSpan(s Subscription) time.Duration {
+	if !s.Trial || s.CreatedAt.IsZero() {
+		return 0
+	}
+	return s.ExpiresAt.Sub(s.CreatedAt)
+}
+
+// dayMark берёт наименьший порог, который не меньше оставшихся дней. Порог не меньше длины пробного spanDays
+// пропускается: пробный на 1 день не слышит «закончится через 1 день» сразу после включения. Длина 0 (платная
+// и перенесённая из панели подписка) пороги не режет. false: подходящего порога нет. marks отсортированы.
+func dayMark(marks []int, spanDays, daysLeft int) (int, bool) {
 	for _, m := range marks {
+		if spanDays > 0 && m >= spanDays {
+			break
+		}
 		if m >= daysLeft {
-			return m
+			return m, true
 		}
 	}
-	return marks[len(marks)-1]
+	return 0, false
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Друзья: как это работает, ссылка с «Поделиться» и копированием, сколько пришло, купило и заработано.
+  // Друзья: как это работает, ссылка с «Поделиться» и копированием, ниже сводкой сколько пришло, купило и заработано.
   import Async from '../../../../lib/Async.svelte'
   import { useT } from '../../../../lib/context'
   import { openChat } from '../../../../lib/telegram'
@@ -25,7 +25,6 @@
   <Async view={$loader} retry={() => loader.reload()}>
     {#snippet children(r)}
       <section class="card au-rise au-d1">
-        <span class="au-ico acc big" aria-hidden="true"><Icon name="users" size={26} /></span>
         <code class="link">{r.link}</code>
         <div class="acts">
           <button class="btn" type="button" onclick={() => openChat(tg, win, 'https://t.me/share/url?url=' + encodeURIComponent(r.link))}>
@@ -36,11 +35,11 @@
           </button>
         </div>
       </section>
-      <div class="stats au-rise au-d2">
-        <div class="au-tile"><span class="lbl">{$t('app.ref_invited')}</span><span class="val num">{r.invited}</span></div>
-        <div class="au-tile"><span class="lbl">{$t('app.ref_bought')}</span><span class="val num">{r.bought}</span></div>
-        <div class="au-tile wide"><span class="lbl">{$t('app.ref_earned')}</span><span class="val num">{money($t, r.earned, lang)}</span></div>
-      </div>
+      <dl class="stats au-rise au-d2">
+        <div><dt>{$t('app.ref_invited')}</dt><dd class="num">{r.invited}</dd></div>
+        <div><dt>{$t('app.ref_bought')}</dt><dd class="num">{r.bought}</dd></div>
+        <div class="earned"><dt>{$t('app.ref_earned')}</dt><dd class="num">{money($t, r.earned, lang)}</dd></div>
+      </dl>
     {/snippet}
   </Async>
 </Page>
@@ -48,19 +47,13 @@
 <style>
   .card {
     margin-top: 20px;
-    padding: 20px 16px 16px;
+    padding: 16px;
     border-radius: var(--au-r-card);
-    background: radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%), var(--surface);
+    background: var(--surface);
     box-shadow: var(--au-raise);
-  }
-  .big {
-    width: 52px;
-    height: 52px;
-    border-radius: 16px;
   }
   .link {
     display: block;
-    margin-top: 14px;
     padding: 12px 14px;
     border-radius: var(--au-r-ctl);
     background: var(--au-veil-1);
@@ -85,19 +78,37 @@
     border: 0;
     border-radius: var(--au-r-ctl);
     background: var(--au-tint);
-    color: var(--link);
+    color: var(--link-on-tone);
   }
+  /* Сводка строками: подпись слева, число справа, итог жирнее. */
   .stats {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    margin-top: 8px;
+    margin: 24px 4px 0;
   }
-  .stats .val {
-    font-size: 24px;
-    letter-spacing: -0.03em;
+  .stats div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--au-hair);
+    font-size: 16px;
   }
-  .wide {
-    grid-column: 1 / -1;
+  .stats dt {
+    color: var(--hint);
+  }
+  .stats dd {
+    margin: 0;
+    font-weight: 500;
+  }
+  .stats .earned {
+    border-bottom: 0;
+  }
+  .earned dt {
+    color: var(--text);
+    font-weight: 500;
+  }
+  .earned dd {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
 </style>

@@ -47,10 +47,30 @@ func (c *Core) HandlePanelEvent(ctx context.Context, ev PanelEvent) error {
 			if err != nil || !fresh {
 				return err
 			}
-			return enqueueNotify(tx, NotifyTask{UserID: u.ID, Key: "notify.traffic_limited"}, now)
+			key, err := trafficKey(tx, u.ID)
+			if err != nil {
+				return err
+			}
+			return enqueueNotify(tx, NotifyTask{UserID: u.ID, Key: key}, now)
 		})
 	}
 	return nil
+}
+
+// trafficKey это текст о кончившемся трафике. Пробному свой: трафик у него не обновится, «тариф побольше» ему
+// не о чем, а при trial.traffic_hidden он и лимита не видел. Остальным прежний.
+func trafficKey(tx Tx, userID int64) (string, error) {
+	s, err := tx.SubByUser(userID)
+	if errors.Is(err, ErrNotFound) {
+		return "notify.traffic_limited", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if s.Trial {
+		return "notify.trial_traffic", nil
+	}
+	return "notify.traffic_limited", nil
 }
 
 // eventUser находит абонента события: по Telegram ID, а если его нет, по имени вида u<Telegram ID>

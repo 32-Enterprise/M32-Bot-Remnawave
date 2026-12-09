@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Подписка вида «Карта»: сама карта, срок, трафик и места строками, подключить и продлить, автопродление
-  // переключателем, автоплатёж, ждущая смена тарифа, докупка, новая ссылка и выход. Опасное подтверждается
-  // шторкой. Действия в model/sub.svelte.ts.
+  // Подписка вида «Карта»: сама карта, срок, трафик и места реквизитами (название слева, значение справа),
+  // автопродление переключателем, подключить и продлить, автоплатёж, ждущая смена тарифа, докупка, новая ссылка
+  // и выход словами внизу. Опасное подтверждается шторкой. Действия в model/sub.svelte.ts.
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
   import { date, devices, money, traffic } from '../../../lib/texts'
@@ -34,11 +34,11 @@
         <div class="solo rise d1"><SubCard sub={s} brand={m.app_name} lang={m.lang} ending={homeKind(m) === 'ending'} /></div>
         <Block class="d2">
           <List>
-            <Row icon="clock" title={$t('app.sub_until')} value={date(untilOf(s), m.lang)} />
-            <Row icon="infinity" title={$t('app.sub_traffic')} value={traffic($t, s.traffic_bytes)} />
-            <Row icon="devices" title={$t('app.sub_devices')} value={devices($t, s.devices)} chev onclick={() => router.go('/devices')} />
+            <Row muted title={$t('app.sub_until')} value={date(untilOf(s), m.lang)} />
+            <Row muted title={$t('app.sub_traffic')} value={traffic($t, s.traffic_bytes)} />
+            <Row muted title={$t('app.sub_devices')} value={devices($t, s.devices)} />
             {#if !s.trial && !s.imported}
-              <Row icon="renew" title={$t('app.card_autorenew')} sub={$t('app.card_autorenew_hint')} label="{$t('app.card_autorenew')}: {$t(s.auto_renew ? 'app.card_on' : 'app.card_off_state')}" disabled={act.busy} onclick={() => act.autorenew(!s.auto_renew)}>
+              <Row title={$t('app.card_autorenew')} sub={$t('app.card_autorenew_hint')} label="{$t('app.card_autorenew')}: {$t(s.auto_renew ? 'app.card_on' : 'app.card_off_state')}" disabled={act.busy} onclick={() => act.autorenew(!s.auto_renew)}>
                 {#snippet right()}<span class="sw" class:on={s.auto_renew} aria-hidden="true"><i></i></span>{/snippet}
               </Row>
             {/if}
@@ -60,20 +60,20 @@
 
         <Block class="d5">
           <List>
-            <Row icon="key" tone="danger" title={$t('app.sub_revoke')} sub={$t('app.card_revoke_hint')} onclick={() => (act.asking = 'revoke')} />
+            <Row tone="danger" title={$t('app.sub_revoke')} sub={$t('app.card_revoke_hint')} onclick={() => (act.asking = 'revoke')} />
             {#if !tg}
-              <Row icon="out" title={$t('app.logout')} onclick={() => app.session.logout(false)} />
-              <Row icon="out" tone="danger" title={$t('app.logout_all')} onclick={() => (act.asking = 'all')} />
+              <Row title={$t('app.logout')} onclick={() => app.session.logout(false)} />
+              <Row tone="danger" title={$t('app.logout_all')} onclick={() => (act.asking = 'all')} />
             {/if}
           </List>
         </Block>
 
         {#if act.asking === 'revoke'}
-          <Ask icon="key" title={$t('app.sub_revoke_confirm')} hint={$t('app.sub_revoke_hint')} ok={$t('app.sub_revoke')} busy={act.busy} failure={act.failure} onok={() => act.revokeLink()} onclose={() => (act.asking = '')} />
+          <Ask title={$t('app.sub_revoke_confirm')} hint={$t('app.sub_revoke_hint')} ok={$t('app.sub_revoke')} busy={act.busy} failure={act.failure} onok={() => act.revokeLink()} onclose={() => (act.asking = '')} />
         {:else if act.asking === 'all'}
-          <Ask icon="out" title={$t('app.logout_all_confirm')} ok={$t('app.logout_all')} onok={() => app.session.logout(true)} onclose={() => (act.asking = '')} />
+          <Ask title={$t('app.logout_all_confirm')} ok={$t('app.logout_all')} onok={() => app.session.logout(true)} onclose={() => (act.asking = '')} />
         {:else if act.asking === 'cancel' && s.next}
-          <Ask icon="clock" title={$t('app.sub_cancel_confirm')} ok={$t('app.sub_cancel')} busy={act.busy} failure={act.failure} onok={() => act.cancelPlan()} onclose={() => (act.asking = '')} />
+          <Ask title={$t('app.sub_cancel_confirm')} ok={$t('app.sub_cancel')} busy={act.busy} failure={act.failure} onok={() => act.cancelPlan()} onclose={() => (act.asking = '')} />
         {/if}
       {/if}
     {/snippet}
@@ -82,7 +82,7 @@
 
 <style>
   .lead {
-    margin: 8px 4px 24px;
+    margin: 8px 0 24px;
     color: var(--hint);
     font: 400 17px/22px var(--font);
   }
@@ -125,7 +125,7 @@
     transform: translateX(20px);
   }
   .error {
-    margin: 16px 4px 8px;
+    margin: 16px 0 8px;
     color: var(--danger);
     font: 400 14px/19px var(--font);
   }

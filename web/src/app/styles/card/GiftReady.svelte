@@ -11,8 +11,8 @@
   import { shareLink } from '../../model/gift.svelte'
   import Bar from './Bar.svelte'
   import Card from './Card.svelte'
-  import { monogram } from './format'
   import Icon from './Icon.svelte'
+  import Mark from './Mark.svelte'
   import Page from './Page.svelte'
 
   interface Props {
@@ -27,10 +27,10 @@
   const shown = $derived(bought.link || bought.code)
 </script>
 
-<Page title={$t('app.gift_ready')} back flow scene="brand">
+<Page title={$t('app.gift_ready')} back flow>
   <div class="solo">
     <Card material="black" seed={9} class="deal d1" shine>
-      <span class="top"><span class="mark">{monogram(brand)}</span><span class="brand">{brand}</span><span class="tier">{$t('app.card_gift_card')}</span></span>
+      <span class="top"><Mark brand={brand} /><span class="brand">{brand}</span><span class="tier">{$t('app.card_gift_card')}</span></span>
       <span></span>
       <span class="foot"><span class="gift"><Icon name="gift" size={34} /></span></span>
     </Card>

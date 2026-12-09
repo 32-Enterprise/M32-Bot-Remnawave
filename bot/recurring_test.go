@@ -56,7 +56,7 @@ func TestAutopayScreensAndConsent(t *testing.T) {
 	e.sync(t)
 	e.api.take()
 	e.press(t, userTg, 5, "auto")
-	if got := render(e.api.take()); !strings.Contains(got, "[🔁 Автоплатёж → rec]") {
+	if got := render(e.api.take()); !strings.Contains(got, "[Автоплатёж → rec]") {
 		t.Fatalf("в автопродлении нет автоплатежа: %s", got)
 	}
 	e.press(t, userTg, 5, "rec")
@@ -76,7 +76,7 @@ func TestAutopayRowsOnlyWithChoice(t *testing.T) {
 	}
 	e.set(t, "recurring.enabled", "false")
 	e.press(t, userTg, 5, "tpc:fake:25000")
-	if got := render(e.api.take()); !strings.Contains(got, "Код E1001") || strings.Contains(got, "Нажимая «Согласен»") {
+	if got := render(e.api.take()); !strings.Contains(got, "Код E1001") || strings.Contains(got, "Нажимая «Согласен") {
 		t.Fatalf("условия показаны при выключенном автоплатеже: %s", got)
 	}
 }
@@ -99,7 +99,7 @@ func TestAutopayPausedConfirm(t *testing.T) {
 	}
 	e.sync(t)
 	got := render(e.api.take())
-	if !strings.Contains(got, "Цена тарифа «Месяц» изменилась: теперь 300 ₽") || !strings.Contains(got, "Подтвердить автоплатёж → rec") {
+	if !strings.Contains(got, "Цена тарифа «Месяц» теперь 300 ₽") || !strings.Contains(got, "Подтвердить автоплатёж → rec") {
 		t.Fatalf("уведомление о новой цене: %s", got)
 	}
 	e.press(t, userTg, 5, "rec")

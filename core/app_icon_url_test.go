@@ -12,12 +12,13 @@ import (
 )
 
 // Адрес иконки несёт версию: иконка по умолчанию меняет её со сменой палитры, своя с каждой загрузкой. Так
-// страницы, манифест и админка не берут старую картинку из кэша браузера и телефона.
+// страницы, манифест и админка не берут старую картинку из кэша браузера и телефона. Версия иконки по умолчанию
+// начинается с default-: по ней «Карта» рисует букву названия вместо картинки.
 func TestAppIconURL(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 	forest := e.c.AppIconURL(ctx)
-	if !strings.HasPrefix(forest, "/app/icon.png?v=") || forest != "/app/icon.png?v="+core.DefaultIconVersion(e.c.Palette()) {
+	if !strings.HasPrefix(forest, "/app/icon.png?v=default-") || forest != "/app/icon.png?v="+core.DefaultIconVersion(e.c.Palette()) {
 		t.Fatalf("иконка по умолчанию: %q", forest)
 	}
 	if err := e.cfg.Set("brand.palette", "ocean"); err != nil {
@@ -32,7 +33,7 @@ func TestAppIconURL(t *testing.T) {
 	}
 	first := e.c.AppIconURL(ctx)
 	data, at, _ := e.c.AppIcon(ctx)
-	if first != "/app/icon.png?v="+core.IconVersion(data, at) || first == ocean {
+	if first != "/app/icon.png?v="+core.IconVersion(data, at) || first == ocean || strings.Contains(first, "v=default-") {
 		t.Fatalf("своя иконка: %q", first)
 	}
 	e.clock.Add(time.Minute)

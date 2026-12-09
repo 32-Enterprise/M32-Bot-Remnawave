@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Главная по состоянию подписки (model/home.ts). Идёт или скоро кончится: колода, действия, строка внимания,
-  // устройства и движения баланса. Кончилась: та же колода заготовкой и «Продлить». Нет: пробный и тарифы.
+  // Главная по состоянию подписки (model/home.ts). Идёт или скоро кончится: колода, под ней строка внимания,
+  // действия, устройства и выписка баланса. Кончилась: та же колода заготовкой и «Продлить» первым. Нет: пробный
+  // и тарифы.
   // Выключенный владельцем раздел (баланс, устройства, подарки) пропадает целиком.
   import { onMount } from 'svelte'
   import { useT } from '../../../lib/context'
@@ -44,17 +45,16 @@
     loadScreens().catch(() => {})
   })
   const kind = $derived(homeKind(me))
-  const scene = $derived(kind === 'ending' ? 'warn' : kind === 'expired' ? 'danger' : kind === 'none' ? 'calm' : 'brand')
   const used = $derived($devices.status === 'ready' ? $devices.data.devices.length : null)
 </script>
 
-<Page class="home" {scene}>
+<Page class="home">
   {#if !me.sub}
     <HomeStart {me} {trial} tariffs={$tariffs} />
   {:else}
     <HomeDeck {me} sub={me.sub} {kind} />
-    <HomeActs {me} />
     {#if kind !== 'active'}<HomeAttn sub={me.sub} {kind} devices={showDevices ? used : null} />{/if}
+    <HomeActs {me} urgent={kind !== 'active'} />
     {#if showDevices && kind !== 'expired'}<HomeDevices sub={me.sub} list={devices} />{/if}
     {#if featureOn(me.features, 'balance')}<HomePays lang={me.lang} />{/if}
   {/if}

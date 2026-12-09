@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Промокод: поле и «Применить», результат (деньги или дни) плиткой с галкой или ошибка с кодом
+  // Промокод: поле и «Применить», результат (деньги или дни) строкой с галкой или ошибка с кодом
   // (model/promo.svelte.ts).
   import { useT } from '../../../../lib/context'
   import { money } from '../../../../lib/texts'
@@ -29,14 +29,10 @@
     {#if flow.failure}<p class="error" role="alert">{flow.failure}</p>{/if}
   </form>
   {#if flow.result}
-    <div class="au-group au-row done au-rise" role="status">
-      <span class="au-ico ok"><Icon name="check" size={22} stroke={2} /></span>
-      <span class="txt">
-        <span class="t">
-          {#if flow.result.kind === 'money'}{$t('app.promo_money', { amount: money($t, flow.result.value, lang) })}{:else}{$t('app.promo_days', { days: flow.result.value })}{/if}
-        </span>
-      </span>
-    </div>
+    <p class="done au-rise" role="status">
+      <Icon name="check" size={20} stroke={2.2} />
+      {#if flow.result.kind === 'money'}{$t('app.aura_promo_money', { amount: money($t, flow.result.value, lang) })}{:else}{$t('app.aura_promo_days', { days: flow.result.value })}{/if}
+    </p>
   {/if}
 </Page>
 
@@ -56,9 +52,15 @@
     font-variant-numeric: tabular-nums;
   }
   .done {
-    margin-top: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 16px 4px 0;
+    color: var(--ok-on-tone);
+    font-size: 16px;
+    font-weight: 500;
   }
-  .done .t {
-    white-space: normal;
+  .done :global(.au-i) {
+    flex: none;
   }
 </style>

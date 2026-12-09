@@ -5,10 +5,10 @@ import (
 	"errors"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/32-Enterprise/worker/core"
-	"github.com/32-Enterprise/worker/tg"
 )
 
 // register связывает действия кнопок с обработчиками. Короткие имена экономят 64 байта данных кнопки.
@@ -80,24 +80,40 @@ func (b *Bot) menu(ctx context.Context, r *req) (Screen, error) {
 		return Screen{}, err
 	}
 	if b.appMode(r) {
-		return b.appScreen(r, sub, hasSub), nil
+		return b.appScreen(ctx, r, sub, hasSub)
 	}
-	s := Screen{Photo: "menu", Blocks: []tg.RichBlock{
-		tg.NewHeading(b.tr(r, "menu.title", nil), 2),
-		table(b.menuStatus(r, sub, hasSub)),
-	}}
-	s.Blocks = append(s.Blocks, tg.HTMLParagraphs(b.t(r, "bot.menu", map[string]string{"status": b.status(r, sub, hasSub), "balance": money(r.user.Balance)}))...)
-	s.Rows = b.menuRows(r, hasSub)
-	return s, nil
+	return Screen{Photo: "menu", Text: b.startText(r, sub, hasSub), Rows: b.menuRows(r, hasSub)}, nil
 }
 
-// menuStatus это таблица статуса главного меню: подписка и баланс, если раздел баланса включён.
-func (b *Bot) menuStatus(r *req, sub core.Subscription, hasSub bool) [][]tg.TableCell {
-	rows := b.statusRows(r, sub, hasSub)
-	if b.feature(r, core.FeatureBalance) {
-		rows = append(rows, b.row(r, "row.balance", money(r.user.Balance)))
+// startText это текст первого экрана (меню и экран «Открыть» в режиме Mini App): обычной фразой, что с подпиской,
+// и строкой баланс, если на нём есть деньги. Без заголовка и таблицы: название сервиса уже на фото и на кнопке.
+// Свой текст bot.menu без {status} (так его правили, пока статус стоял таблицей) идёт под строкой о подписке.
+func (b *Bot) startText(r *req, sub core.Subscription, hasSub bool) string {
+	status := b.statusLines(r, sub, hasSub)
+	return withStatus(b.t(r, "bot.menu", map[string]string{"status": status, "balance": money(r.user.Balance)}), status)
+}
+
+// appText это текст экрана «Открыть» режима Mini App: приветствие bot.app со строкой о подписке.
+func (b *Bot) appText(r *req, sub core.Subscription, hasSub bool) string {
+	status := b.statusLines(r, sub, hasSub)
+	return withStatus(b.t(r, "bot.app", map[string]string{"app": b.appName(r), "status": status}), status)
+}
+
+// statusLines это строка о подписке и, если на балансе есть деньги, строка баланса.
+func (b *Bot) statusLines(r *req, sub core.Subscription, hasSub bool) string {
+	status := b.status(r, sub, hasSub)
+	if b.feature(r, core.FeatureBalance) && r.user.Balance != 0 {
+		status += "\n" + b.t(r, "status.balance", map[string]string{"balance": money(r.user.Balance)})
 	}
-	return rows
+	return status
+}
+
+// withStatus ставит строку о подписке над своим текстом владельца, если в нём нет {status}.
+func withStatus(text, status string) string {
+	if !strings.Contains(text, status) {
+		return status + "\n\n" + text
+	}
+	return text
 }
 
 // sub берёт подписку абонента. hasSub=false, если её никогда не было.
@@ -114,20 +130,35 @@ func (b *Bot) trialOpen(r *req, hasSub bool) bool {
 	return b.core.TrialOpen(r.user, hasSub)
 }
 
-// status пишет строку о подписке: активна, пробная, закончилась или нет.
+// status пишет строку о подписке: активна, пробная, закончилась или нет. Подписки не было, а пробный открыт:
+// строка говорит, сколько дней можно попробовать и за сколько.
 func (b *Bot) status(r *req, s core.Subscription, hasSub bool) string {
 	now := b.now()
 	switch {
 	case !hasSub:
-		return b.t(r, "status.none", nil)
+		return b.noSubStatus(r)
 	case s.InGrace(now):
-		return b.t(r, "status.grace", map[string]string{"date": date(s.GraceUntil)})
+		return b.t(r, "status.grace", map[string]string{"date": b.day(r, s.GraceUntil)})
 	case s.Status != core.SubActive || !s.ExpiresAt.After(now):
-		return b.t(r, "status.expired", map[string]string{"date": date(s.ExpiresAt)})
+		return b.t(r, "status.expired", map[string]string{"date": b.day(r, s.ExpiresAt)})
 	case s.Trial:
-		return b.t(r, "status.trial", map[string]string{"date": date(s.ExpiresAt), "days": daysLeft(s.ExpiresAt, now)})
+		return b.t(r, "status.trial", map[string]string{"date": b.day(r, s.ExpiresAt), "days": daysLeft(s.ExpiresAt, now)})
 	}
-	return b.t(r, "status.active", map[string]string{"date": date(s.ExpiresAt), "days": daysLeft(s.ExpiresAt, now)})
+	return b.t(r, "status.active", map[string]string{"date": b.day(r, s.ExpiresAt), "days": daysLeft(s.ExpiresAt, now)})
+}
+
+// noSubStatus это строка для того, у кого подписки не было: с пробным, если его можно взять.
+func (b *Bot) noSubStatus(r *req) string {
+	if !b.trialOpen(r, false) || !b.feature(r, core.FeatureTrial) {
+		return b.t(r, "status.none", nil)
+	}
+	if b.core.FreeTrialOn() {
+		return b.t(r, "status.none_trial", map[string]string{"days": strconv.FormatInt(b.cfg.Int("trial.days"), 10)})
+	}
+	if offer, ok := b.core.PaidTrial(); ok {
+		return b.t(r, "status.none_trial_paid", map[string]string{"days": strconv.Itoa(offer.Days), "price": money(offer.Price)})
+	}
+	return b.t(r, "status.none", nil)
 }
 
 // btn это кнопка с текстом по ключу и данными действия.

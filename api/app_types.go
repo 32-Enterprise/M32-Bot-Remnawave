@@ -69,6 +69,10 @@ type MeResponse struct {
 	TopupPresets   []int64       `json:"topup_presets"` // готовые суммы пополнения, копейки
 	Addons         AddonsView    `json:"addons"`
 	BotLink        string        `json:"bot_link"` // чат бота: поддержка и вход
+	// SupportURL это контакт поддержки из настроек, если вопросы не уходят в группу: «Поддержка» ведёт туда, а не в бота.
+	SupportURL string `json:"support_url,omitempty"`
+	// Links это свои ссылки владельца для раздела «Ещё» (more.links).
+	Links []LinkView `json:"links"`
 	// Email это почта аккаунта; пусто, если не привязана. HasTelegram: у аккаунта есть Telegram. EmailOn: вход по почте
 	// и привязка почты включены.
 	Email       string `json:"email"`
@@ -288,6 +292,14 @@ type AutoRenewRequest struct {
 type ConnectResponse struct {
 	SubURL string    `json:"sub_url"`
 	Apps   []AppView `json:"apps"`
+	// Other это ссылка под списком приложений (connect.other), например на другие протоколы.
+	Other *LinkView `json:"other,omitempty"`
+}
+
+// LinkView это своя ссылка владельца: подпись и адрес https.
+type LinkView struct {
+	Text string `json:"text"`
+	URL  string `json:"url"`
 }
 
 // AppView это приложение: ссылки на магазины по платформам (ios, android, desktop) и переход, который добавляет подписку.

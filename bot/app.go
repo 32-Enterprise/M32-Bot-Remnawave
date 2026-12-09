@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/32-Enterprise/worker/core"
-	"github.com/32-Enterprise/worker/tg"
 )
 
 // Экран меню и действие в режиме Mini App различаются в одном месте: разделы главного меню (menuItems и свои
@@ -89,17 +88,25 @@ func markAct(bt Button) Button {
 	return bt
 }
 
-// appScreen это экран режима Mini App: фото экрана app или баннер, название, статус как в меню, кнопка Mini App
-// и поддержка, если раздел включён.
-func (b *Bot) appScreen(r *req, sub core.Subscription, hasSub bool) Screen {
-	name := b.core.AppNameOf(b.setting(r, "app.name"), r.lang)
+// appName это название сервиса для абонента: своё из app.name, иначе имя бота, иначе нейтральное слово (core.AppNameOf).
+func (b *Bot) appName(r *req) string { return b.core.AppNameOf(b.setting(r, "app.name"), r.lang) }
+
+// appScreen это экран режима Mini App: фото экрана app или баннер, приветствие с названием сервиса и строкой
+// о подписке, кнопка Mini App с названием и поддержка, если раздел включён.
+// Поддержка ведёт прямо на контакт из настроек, если вопросы не уходят в группу, иначе на экран поддержки бота.
+func (b *Bot) appScreen(ctx context.Context, r *req, sub core.Subscription, hasSub bool) (Screen, error) {
+	name := b.appName(r)
 	// Текст кнопки возвращает из HTML dress: экранированное t название не попадёт в кнопку с &lt; вместо <.
 	text := b.t(r, "btn.open_app", map[string]string{"app": name})
 	open := Button{Key: "btn.open_app", Text: text, WebApp: b.miniAppURL()}
-	s := Screen{Photo: "app", Blocks: []tg.RichBlock{tg.NewHeading(name, 2), table(b.menuStatus(r, sub, hasSub))},
-		Rows: [][]Button{{open.as(styleMain)}}}
-	if b.feature(r, core.FeatureSupport) {
-		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.support", "help")})
+	s := Screen{Photo: "app", Text: b.appText(r, sub, hasSub), Rows: [][]Button{{open.as(styleMain)}}}
+	if !b.feature(r, core.FeatureSupport) {
+		return s, nil
 	}
-	return s
+	help, err := b.helpButton(ctx, r)
+	if err != nil {
+		return Screen{}, err
+	}
+	s.Rows = append(s.Rows, []Button{help})
+	return s, nil
 }

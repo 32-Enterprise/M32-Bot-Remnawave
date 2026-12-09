@@ -1,6 +1,7 @@
 <script lang="ts">
   // Ряд круглых действий под колодой. Подписка идёт: подключить, продлить, пополнить, подарить. Кончилась: продлить
-  // первым. Выключенный раздел (баланс, подарки) пропадает из ряда.
+  // первым. Скоро кончится или кончилась: круг продления залит цветом бренда. Выключенный раздел (баланс, подарки)
+  // пропадает из ряда.
   import { useT } from '../../../lib/context'
   import { haptic } from '../../../lib/telegram'
   import type { MeResponse } from '../../../lib/types.gen'
@@ -12,8 +13,10 @@
 
   interface Props {
     me: MeResponse
+    /** Продление сейчас главное: его круг выделен. */
+    urgent?: boolean
   }
-  let { me }: Props = $props()
+  let { me, urgent = false }: Props = $props()
   const t = useT()
   const { router, tg } = useApp()
 
@@ -41,7 +44,7 @@
 <nav class="actions">
   {#each acts as a, i (a.key)}
     <button class="act rise {i < 2 ? 'd2' : 'd3'}" type="button" onclick={() => go(a.to)}>
-      <span class="disc"><Icon name={a.icon} /></span>
+      <span class="disc" class:hot={urgent && a.icon === 'renew'}><Icon name={a.icon} /></span>
       {$t(a.key)}
     </button>
   {/each}
@@ -82,6 +85,11 @@
     transition:
       transform 0.16s var(--ease),
       background-color 0.2s;
+  }
+  .disc.hot {
+    background: var(--accent);
+    color: var(--accent-text);
+    box-shadow: none;
   }
   .act:active .disc {
     transform: scale(0.9);

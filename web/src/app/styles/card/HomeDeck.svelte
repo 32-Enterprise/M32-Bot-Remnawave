@@ -63,8 +63,7 @@
       inset 0 -1px 0 rgb(0 0 0 / 0.22),
       0 -6px 14px -6px rgb(0 0 0 / 0.45),
       0 1px 2px rgb(0 0 0 / 0.24),
-      0 28px 48px -20px var(--c-glow),
-      0 40px 70px -36px rgb(0 0 0 / 0.55);
+      0 22px 40px -20px var(--c-glow);
   }
   .peek {
     display: flex;

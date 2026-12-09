@@ -1,14 +1,12 @@
 <script lang="ts">
-  // Пополнение: суммы плитками или своя, дальше способ оплаты строками на выбор, согласие на автоплатёж и внизу
-  // «Оплатить». Ручная касса показывает реквизиты. Логика в model/topup.svelte.ts.
+  // Пополнение: готовые суммы одной полосой или своя, дальше способ оплаты списком на выбор, согласие на автоплатёж
+  // и внизу «Оплатить». Ручная касса показывает реквизиты. Логика в model/topup.svelte.ts.
   import Async from '../../../../lib/Async.svelte'
   import { useT } from '../../../../lib/context'
   import { money } from '../../../../lib/texts'
   import type { MeResponse } from '../../../../lib/types.gen'
   import { useApp } from '../../../context'
   import { autopayChoice, MAX_RUB, ownAmount, TopupFlow, visibleGateways } from '../../../model/topup.svelte'
-  import Icon from '../ui/Icon.svelte'
-  import type { AuraIcon } from '../ui/icons'
   import Page from '../ui/Page.svelte'
 
   interface Props {
@@ -30,7 +28,6 @@
   const gw = $derived(list.some((g) => g.name === chosen) ? chosen : (list[0]?.name ?? ''))
   $effect(() => flow.loadTerms(pending))
 
-  const icon = (name: string): AuraIcon => (name === 'stars' ? 'send' : name === 'manual' ? 'doc' : 'card')
   const bad = $derived(own !== '' && ownAmount(own) === 0)
   const off = (data: MeResponse) => !gw || flow.gatewayOff(data, gw)
 </script>
@@ -58,7 +55,7 @@
         <h2 class="au-sec small">{$t('app.topup_amount')}</h2>
         <div class="presets au-rise au-d1">
           {#each data.topup_presets as p (p)}
-            <button class="preset au-press num" type="button" onclick={() => router.go(`/topup/${p}`)}>{money($t, p, data.lang)}</button>
+            <button class="preset num" type="button" onclick={() => router.go(`/topup/${p}`)}>{money($t, p, data.lang)}</button>
           {/each}
         </div>
         <h2 class="au-sec small"><label for="own">{$t('app.topup_own')}</label></h2>
@@ -72,10 +69,9 @@
       {:else}
         {#if pending}
           <h2 class="au-sec small">{$t('app.autopay_title')}</h2>
-          <button class="au-group au-row compact au-press" type="button" role="switch" aria-checked={flow.agree} disabled={flow.termsAmount === 0} onclick={() => (flow.agree = !flow.agree)}>
-            <span class="au-ico sm acc"><Icon name="renew" size={20} /></span>
+          <button class="au-group au-row compact" type="button" role="switch" aria-checked={flow.agree} disabled={flow.termsAmount === 0} onclick={() => (flow.agree = !flow.agree)}>
             <span class="txt"><span class="t">{$t('app.autopay_label')}</span></span>
-            <i class="switch" class:on={flow.agree} aria-hidden="true"></i>
+            <i class="au-switch" class:on={flow.agree} aria-hidden="true"></i>
           </button>
           {#if flow.agree}<p class="au-note terms">{flow.terms}</p>{/if}
         {/if}
@@ -83,10 +79,9 @@
         <div class="au-group compact au-rise au-d1" role="radiogroup" aria-label={$t('app.aura_pay_method')}>
           {#each list as g (g.name)}
             {@const no = flow.agree && !data.recurring.gateways.includes(g.name)}
-            <button class="au-row" class:off={no} type="button" role="radio" aria-checked={g.name === gw} disabled={no} onclick={() => (chosen = g.name)}>
-              <span class="au-ico sm"><Icon name={icon(g.name)} size={20} /></span>
+            <button class="au-row gw" class:off={no} type="button" role="radio" aria-checked={g.name === gw} disabled={no} onclick={() => (chosen = g.name)}>
+              <i class="au-radio" class:on={g.name === gw} aria-hidden="true"></i>
               <span class="txt"><span class="t">{g.title}</span></span>
-              <i class="radio" class:on={g.name === gw} aria-hidden="true"></i>
             </button>
           {/each}
         </div>
@@ -96,26 +91,32 @@
 </Page>
 
 <style>
+  /* Готовые суммы полосой (много сумм: в две строки, последняя тянется): нажатие сразу ведёт к способу оплаты. */
   .presets {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+    overflow: hidden;
+    border-radius: var(--au-r-ctl);
+    background: var(--au-hair);
+    box-shadow: 0 0 0 1px var(--au-hair);
   }
   .preset {
     appearance: none;
-    min-height: 64px;
-    padding: 0 16px;
+    flex: 1 1 80px;
+    height: 56px;
+    padding: 0 4px;
     border: 0;
-    border-radius: var(--au-r-card);
     background: var(--surface);
-    box-shadow: var(--au-raise);
     color: var(--text);
-    font: 600 20px/1 var(--font);
-    letter-spacing: -0.015em;
-    text-align: left;
+    font: 600 16px/1 var(--font);
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
   }
   .preset:active {
-    background: color-mix(in oklab, var(--surface), var(--surface-2) 60%);
+    background: var(--au-tint);
   }
   .own {
     display: flex;
@@ -151,42 +152,7 @@
   .off .t {
     opacity: 0.5;
   }
-  .radio {
-    width: 22px;
-    height: 22px;
-    flex: none;
-    border-radius: 50%;
-    box-shadow: inset 0 0 0 1.75px color-mix(in srgb, var(--hint) 55%, transparent);
-  }
-  .radio.on {
-    background: var(--surface);
-    box-shadow: inset 0 0 0 6.5px var(--au-fill);
-  }
-  .switch {
-    position: relative;
-    width: 44px;
-    height: 26px;
-    flex: none;
-    border-radius: 13px;
-    background: color-mix(in srgb, var(--text) 16%, transparent);
-    transition: background-color 160ms var(--au-ease);
-  }
-  .switch::after {
-    content: '';
-    position: absolute;
-    left: 2px;
-    top: 2px;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    background: white;
-    box-shadow: 0 1px 3px color-mix(in srgb, black 30%, transparent);
-    transition: transform 160ms var(--au-ease);
-  }
-  .switch.on {
-    background: var(--au-fill);
-  }
-  .switch.on::after {
-    transform: translateX(18px);
+  .gw + .gw::before {
+    left: 50px;
   }
 </style>

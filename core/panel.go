@@ -21,6 +21,9 @@ type PanelUser struct {
 	Squads       []string
 	Enabled      bool
 	Description  string
+	// StaleDescription это служебная подпись, которую писали прежние версии («worker user <id>»): найденную в панели
+	// ровно такой сверка стирает, чужое описание не трогает.
+	StaleDescription string
 }
 
 // PanelResult это то, что панель знает об абоненте.
@@ -31,6 +34,11 @@ type PanelResult struct {
 	Enabled  bool
 	Devices  int      // лимит устройств в панели, 0 без лимита
 	Squads   []string // сквады абонента в панели
+	// FirstConnectedAt это первое подключение абонента к серверам. Нулевое время: ни разу не подключался.
+	FirstConnectedAt time.Time
+	// ConnectKnown говорит, что панель сообщает первое подключение. Ложно у панели без этого поля: о том,
+	// подключался ли абонент, судить не по чему.
+	ConnectKnown bool
 }
 
 // PanelDevice это устройство абонента в панели.
@@ -66,18 +74,19 @@ const gib = 1 << 30
 
 // panelUser собирает состояние абонента в панели из подписки. Пробный период берёт лимиты из настроек,
 // перенесённая из панели подписка свой снимок, платная лимиты тарифа. Имя из панели остаётся навсегда,
-// чтобы сверка не переименовывала перенесённых пользователей.
+// чтобы сверка не переименовывала перенесённых пользователей. Описание не пишется: панель может показать его
+// абоненту в приложении строкой объявления, а служебная подпись там не нужна. Подпись прежних версий стирается.
 func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelUser {
 	p := PanelUser{
-		Ref:         s.PanelUUID,
-		Username:    panelName(u),
-		TgID:        u.TgID,
-		ExpireAt:    s.EndsAt(),
-		Enabled:     s.Live(now) && u.BannedAt.IsZero(),
-		Description: fmt.Sprintf("worker user %d", u.ID),
+		Ref:              s.PanelUUID,
+		Username:         panelName(u),
+		TgID:             u.TgID,
+		ExpireAt:         s.EndsAt(),
+		Enabled:          s.Live(now) && u.BannedAt.IsZero(),
+		StaleDescription: fmt.Sprintf("worker user %d", u.ID),
 	}
-	if s.Own.Username != "" { // перенесён из панели: имя и описание там остаются свои
-		p.Username, p.Description = s.Own.Username, ""
+	if s.Own.Username != "" { // перенесён из панели: имя там остаётся своё
+		p.Username = s.Own.Username
 	}
 	if s.InGrace(now) {
 		return c.graceUser(p, s, t)
@@ -219,9 +228,12 @@ func (c *Core) syncSub(ctx context.Context, subID int64) error {
 		if err != nil {
 			return err
 		}
+		first := s.PanelUUID == "" // абонент впервые в панели: позже проверить, подключился ли он
 		s.PanelUUID, s.SubURL = res.Ref, res.SubURL
-		_, err = tx.SaveSub(s)
-		return err
+		if _, err = tx.SaveSub(s); err != nil || !first {
+			return err
+		}
+		return c.enqueueConnectCheck(tx, subID, c.clock.Now())
 	})
 }
 

@@ -1,11 +1,10 @@
 <script lang="ts">
-  // Рамка вложенного экрана вида «Свет»: мягкий свет сверху, в браузере кнопка «Назад» (в Telegram её рисует
-  // Telegram), крупный заголовок с подписью, содержимое и по желанию нижняя панель с итогом и кнопкой.
+  // Рамка вложенного экрана вида «Свет»: в браузере кнопка «Назад» (в Telegram её рисует Telegram), крупный
+  // заголовок с подписью, содержимое и по желанию нижняя панель с итогом и кнопкой. Света здесь нет, он только на главной.
   import type { Snippet } from 'svelte'
   import { useT } from '../../../../lib/context'
   import { useApp } from '../../../context'
   import Icon from './Icon.svelte'
-  import Light from './Light.svelte'
 
   interface Props {
     title: string
@@ -23,7 +22,6 @@
 </script>
 
 <main class="page" class:docked={!!dock}>
-  <Light />
   {#if !tg}
     <button class="au-icon-btn au-press back" type="button" aria-label={$t('app.back')} onclick={() => router.back()}>
       <Icon name="chev-left" size={22} />
@@ -46,8 +44,6 @@
 
 <style>
   .page {
-    position: relative;
-    isolation: isolate;
     max-width: 480px;
     min-height: 100dvh;
     margin: 0 auto;

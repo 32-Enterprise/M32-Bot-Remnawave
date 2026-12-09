@@ -1,7 +1,8 @@
 <script lang="ts">
-  // Плитки разного веса под действиями: устройства высокой плиткой со стопкой мест тарифа (занятые с именем
-  // устройства, свободные пустой рамкой), трафик и продление. Устройства догружаются отдельно; выключенного раздела
-  // нет, тогда две плитки рядом.
+  // Плитки под действиями, каждая своего веса. Устройства высокой плиткой: крупно сколько из скольких и стопка мест
+  // тарифа (занятые с именем, свободные пустой рамкой). Трафик знаком бесконечности или объёмом. Продление
+  // фразой: когда и сколько спишем, а без автоплатежа залитая плитка с ценой. Устройства догружаются отдельно;
+  // выключенного раздела нет, тогда две плитки рядом.
   import { untrack } from 'svelte'
   import { useT } from '../../../../lib/context'
   import { money, traffic } from '../../../../lib/texts'
@@ -10,11 +11,11 @@
   import { devicesLoader } from '../../../model/data'
   import { deviceTitle } from '../../../model/devices.svelte'
   import { untilOf } from '../../../model/home'
-  import { renewNote, renewOffer } from '../../../model/renew'
+  import { renewOffer } from '../../../model/renew'
   import { featureOn } from '../../../model/sections'
   import Icon from '../ui/Icon.svelte'
   import { deviceIcon } from '../devices/platform'
-  import { dayMonth, renewTile } from '../view'
+  import { countParts, dayMonth, renewTile, termText } from '../view'
 
   interface Props {
     me: MeResponse
@@ -36,15 +37,18 @@
   const price = $derived(offer.period ? money($t, offer.period.price, me.lang) : '')
   const kind = $derived(renewTile(me))
   const consent = $derived(me.recurring.consent)
-
+  const unlim = $derived(sub.traffic_bytes <= 0)
 </script>
 
 <section class="bento" class:pair={!showDevices} aria-label={$t('app.tile_sub')}>
   {#if showDevices}
-    <button class="au-tile tall au-press au-rise au-d6" type="button" onclick={() => router.go('/devices')}>
-      <span class="lbl">{$t('app.sub_devices')}<Icon name="chev" size={20} /></span>
+    <button class="au-tile tall au-press au-rise au-d6" type="button" aria-label={$t('app.sub_devices')} onclick={() => router.go('/devices')}>
       {#if devs}
-        <span class="count num"><b>{devs.length}</b>{#if sub.devices > 0}<span>{$t('app.aura_of', { max: sub.devices })}</span>{/if}</span>
+        {@const c = sub.devices > 0 ? { value: String(devs.length), unit: $t('app.aura_of_devices', { max: sub.devices }) } : countParts($t, 'app.aura_devices_count', devs.length)}
+        <span class="count num">
+          {#if c.value}<b>{c.value}</b>{/if}
+          <span>{c.unit}</span>
+        </span>
         <span class="slots" aria-hidden="true">
           {#each { length: slots }, i (i)}
             {@const d = devs[i]}
@@ -61,41 +65,38 @@
     </button>
   {/if}
 
-  <button class="au-tile au-press au-rise au-d6" type="button" onclick={() => router.go('/sub')}>
-    <span class="lbl">{$t('app.sub_traffic')}</span>
-    {#if sub.traffic_bytes <= 0}
+  <button class="au-tile traffic au-press au-rise au-d6" type="button" onclick={() => router.go('/sub')}>
+    {#if unlim}
       <svg class="inf" viewBox="0 0 36 18" aria-hidden="true">
         <path class="base" d="M18 9c-3-3.9-5.2-5.6-8.2-5.6a5.6 5.6 0 0 0 0 11.2c3 0 5.2-1.7 8.2-5.6s5.2-5.6 8.2-5.6a5.6 5.6 0 0 1 0 11.2c-3 0-5.2-1.7-8.2-5.6z" pathLength="100" />
         <path class="run" d="M18 9c-3-3.9-5.2-5.6-8.2-5.6a5.6 5.6 0 0 0 0 11.2c3 0 5.2-1.7 8.2-5.6s5.2-5.6 8.2-5.6a5.6 5.6 0 0 1 0 11.2c-3 0-5.2-1.7-8.2-5.6z" pathLength="100" />
       </svg>
+      <span class="say">{$t('app.aura_traffic_unlim')}</span>
+    {:else}
+      <span class="gb num">{traffic($t, sub.traffic_bytes)}</span>
+      <span class="say quiet">{$t('app.aura_traffic_cap')}</span>
     {/if}
-    <span class="val">{traffic($t, sub.traffic_bytes)}</span>
-    <span class="mini">{sub.traffic_bytes <= 0 ? $t('app.aura_all_devices') : $t('app.aura_by_tariff', { tariff: sub.tariff })}</span>
   </button>
 
-  {#if kind === 'autopay' && consent}
-    <button class="au-tile au-press au-rise au-d7" type="button" onclick={() => router.go('/sub')}>
-      <span class="lbl">{$t('app.autopay_title')}</span>
-      <i class="switch on" aria-hidden="true"></i>
-      <span class="val">{until}</span>
-      <span class="mini num">{$t('app.aura_will_charge', { amount: money($t, consent.amount, me.lang) })}</span>
-    </button>
-  {:else if kind === 'autorenew'}
-    <button class="au-tile au-press au-rise au-d7" type="button" onclick={() => router.go('/sub')}>
-      <span class="lbl">{$t('app.aura_autorenew')}</span>
-      <i class="switch on" aria-hidden="true"></i>
-      <span class="val">{until}</span>
-      {#if price}<span class="mini num">{$t('app.aura_from_balance', { amount: price })}</span>{/if}
+  {#if (kind === 'autopay' && consent) || kind === 'autorenew'}
+    {@const sum = kind === 'autopay' && consent ? money($t, consent.amount, me.lang) : price}
+    <button class="au-tile auto au-press au-rise au-d7" type="button" onclick={() => router.go('/sub')}>
+      <span class="head">{$t(kind === 'autopay' ? 'app.autopay_title' : 'app.aura_autorenew')}<i class="au-switch on" aria-hidden="true"></i></span>
+      {#if sum}
+        <span class="when">{$t(kind === 'autopay' ? 'app.aura_autopay_next' : 'app.aura_autorenew_next', { date: until, amount: sum })}</span>
+      {:else}
+        <span class="when">{until}</span>
+      {/if}
     </button>
   {:else}
-    <button class="au-tile au-press au-rise au-d7" type="button" onclick={() => router.go(offer.to)}>
-      <span class="lbl">{$t(kind === 'buy' ? 'app.home_buy' : 'app.home_renew')}<Icon name="chev" size={20} /></span>
+    <button class="au-tile renew au-press au-rise au-d7" type="button" onclick={() => router.go(offer.to)}>
+      <span class="act">{$t(kind === 'buy' ? 'app.home_buy' : 'app.home_renew')}</span>
       {#if offer.period}
-        <span class="val num">{offer.from ? $t('app.home_price_from', { price }) : price}</span>
+        <span class="price num">{offer.from ? $t('app.home_price_from', { price }) : price}</span>
+        {#if !offer.from}<span class="term">{$t('app.aura_for_term', { term: termText($t, offer.period.days) })}</span>{/if}
       {:else}
         <span class="au-sk val-sk"></span>
       {/if}
-      <span class="mini">{renewNote(offer, sub, $t)}</span>
     </button>
   {/if}
 </section>
@@ -104,9 +105,9 @@
   .bento {
     display: grid;
     grid-template-columns: 1.12fr 1fr;
-    grid-template-rows: auto auto;
+    grid-template-rows: auto 1fr;
     gap: 8px;
-    margin-top: 24px;
+    margin-top: 28px;
   }
   .pair {
     grid-template-columns: 1fr 1fr;
@@ -116,80 +117,86 @@
     grid-row: span 2;
     display: flex;
     flex-direction: column;
+    padding: 16px 14px 14px;
   }
-  .lbl :global(.au-i) {
-    margin-right: -4px;
-  }
+  /* Сколько из скольких: цифра крупно, подпись рядом, никакой подписи сверху. */
   .count {
     display: flex;
     align-items: baseline;
     gap: 6px;
-    margin-top: 4px;
+    padding: 0 2px;
   }
   .count b {
-    font-size: 32px;
-    line-height: 1;
+    font-size: 40px;
+    line-height: 0.9;
     font-weight: 560;
-    letter-spacing: -0.045em;
+    letter-spacing: -0.05em;
   }
   .count span {
-    font-size: 16px;
+    font-size: 15px;
+    line-height: 1.2;
     color: var(--hint);
+  }
+  .count-sk {
+    width: 96px;
+    height: 34px;
+    border-radius: 10px;
   }
   .val-sk {
     width: 72px;
-    height: 18px;
-    margin: 7px 0 3px;
-  }
-  .count-sk {
-    width: 64px;
-    height: 30px;
+    height: 22px;
     margin-top: 6px;
-    border-radius: 10px;
   }
   /* Стопка мест тарифа: высота плитки занята делом. */
   .slots {
     display: grid;
-    gap: 3px;
+    gap: 4px;
     margin-top: auto;
-    padding-top: 10px;
+    padding-top: 14px;
   }
   .slot {
-    height: 20px;
+    height: 24px;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
     padding: 0 8px;
-    border-radius: 6px;
+    border-radius: 7px;
     background: var(--surface-2);
     color: var(--text);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 500;
     font-style: normal;
     white-space: nowrap;
     overflow: hidden;
   }
+  .slot :global(.au-i) {
+    flex: none;
+    color: var(--hint);
+  }
   .free {
     background: transparent;
-    border: 1px dashed color-mix(in srgb, var(--hint) 40%, transparent);
+    border: 1px dashed color-mix(in srgb, var(--hint) 34%, transparent);
   }
-  /* Бесконечность для трафика без лимита: по петле бежит свет. */
+  /* Трафик: сам знак и есть значение, по петле бежит свет. */
+  .traffic {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+  }
   .inf {
-    position: absolute;
-    right: 14px;
-    top: 14px;
-    width: 36px;
-    height: 18px;
+    width: 52px;
+    height: 26px;
     fill: none;
     stroke-linecap: round;
   }
   .base {
     stroke: color-mix(in srgb, var(--text) 14%, transparent);
-    stroke-width: 2.2;
+    stroke-width: 2.4;
   }
   .run {
     stroke: var(--link);
-    stroke-width: 2.2;
+    stroke-width: 2.4;
     stroke-dasharray: 14 86;
     animation: run 2.6s linear infinite;
   }
@@ -198,30 +205,75 @@
       stroke-dashoffset: -100;
     }
   }
-  .switch {
-    position: absolute;
-    right: 14px;
-    top: 12px;
-    width: 38px;
-    height: 22px;
-    border-radius: 11px;
-    background: color-mix(in srgb, var(--text) 16%, transparent);
+  .say {
+    font-size: 15px;
+    font-weight: 550;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
   }
-  .switch::after {
-    content: '';
-    position: absolute;
-    left: 2px;
-    top: 2px;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: white;
-    box-shadow: 0 1px 3px color-mix(in srgb, black 30%, transparent);
+  .gb {
+    font-size: 26px;
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: -0.03em;
   }
-  .switch.on {
-    background: var(--au-fill);
+  .quiet {
+    margin-top: -6px;
+    color: var(--hint);
+    font-weight: 450;
   }
-  .switch.on::after {
-    left: 18px;
+  /* Автоплатёж: переключатель в строке с названием, ниже одной фразой когда и сколько. */
+  .auto {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 14px 16px 16px;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 550;
+  }
+  .head .au-switch {
+    transform: scale(0.86);
+    transform-origin: right center;
+  }
+  .when {
+    font-size: 14px;
+    line-height: 1.35;
+    color: var(--hint);
+    text-wrap: pretty;
+  }
+  /* Продление без автоплатежа: действие, поэтому плитка залита тоном бренда. */
+  .renew {
+    display: flex;
+    flex-direction: column;
+    padding: 14px 16px 16px;
+    background: var(--au-tint);
+    box-shadow: none;
+  }
+  button.renew:active {
+    background: var(--au-tint-2);
+  }
+  .act {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--link-on-tone);
+  }
+  .price {
+    margin-top: 10px;
+    font-size: 24px;
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+  .term {
+    margin-top: 4px;
+    font-size: 13px;
+    color: var(--hint-on-tone);
   }
 </style>

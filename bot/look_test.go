@@ -65,7 +65,7 @@ func TestOldEmojiFallback(t *testing.T) {
 	e.start(t)
 	e.press(t, userTg, 5, "m")
 	got := render(e.api.take())
-	if !strings.Contains(got, "{77} (success) 🛒") || !strings.Contains(got, "{66} (success) 🆓") {
+	if !strings.Contains(got, "{77} (success) Купить") || !strings.Contains(got, "{66} (success) Попробовать") {
 		t.Errorf("значки:\n%s", got)
 	}
 }

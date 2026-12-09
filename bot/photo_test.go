@@ -38,7 +38,7 @@ func TestScreenPhotos(t *testing.T) {
 	}
 	menuID := "photo" + itoa(int64(up[0].msg))
 	e.press(t, userTg, 5, "m")
-	if got := render(e.api.take()); !strings.Contains(got, "rich\n[фото "+menuID+"]\n\n## Главное меню") {
+	if got := render(e.api.take()); !strings.Contains(got, "rich\n[фото "+menuID+"]\n\nПодписки пока нет") || !menuShown(got) {
 		t.Fatalf("меню без своего фото первым блоком: %s", got)
 	}
 	e.press(t, userTg, 5, "bal")
@@ -71,7 +71,7 @@ func TestScreenPhotos(t *testing.T) {
 	e.api.badFiles[fresh] = true
 	e.api.photoErr = &tg.Error{Code: 400, Description: "Bad Request: PHOTO_INVALID"}
 	e.press(t, userTg, 5, "m")
-	if got := render(e.api.take()); !strings.Contains(got, "## Главное меню") || strings.Contains(got, "[фото") {
+	if got := render(e.api.take()); !menuShown(got) || strings.Contains(got, "[фото") {
 		t.Fatalf("экран без фото не показан: %s", got)
 	}
 }

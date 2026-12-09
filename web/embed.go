@@ -89,12 +89,13 @@ func newHandler(fsys fs.FS, theme func() Theme) http.Handler {
 	})
 }
 
-// Политики безопасности страниц. Кабинету нужен скрипт Telegram и показ во фрейме Telegram Web,
-// админке ни то ни другое: её нельзя встроить никуда. Админке нужны картинки data: для превью фото экрана
-// в «Оформлении» (фото приходит в JSON); картинка скрипт не запускает. Фрейм админке нужен только для превью
-// своего дизайна: frame-src со своим хостингом ставит withAdminFrame при отдаче страницы.
+// Политики безопасности страниц. Кабинету нужен скрипт Telegram, показ во фрейме Telegram Web и фото профиля
+// абонента с t.me (оттуда оно может уйти на telesco.pe), админке ни то ни другое: её нельзя встроить никуда.
+// Админке нужны картинки data: для превью фото экрана в «Оформлении» (фото приходит в JSON); картинка скрипт
+// не запускает. Фрейм админке нужен только для превью своего дизайна: frame-src со своим хостингом ставит
+// withAdminFrame при отдаче страницы.
 const (
-	appCSP   = "default-src 'self'; script-src 'self' https://telegram.org; frame-ancestors https://web.telegram.org"
+	appCSP   = "default-src 'self'; script-src 'self' https://telegram.org; img-src 'self' https://t.me https://*.telesco.pe; frame-ancestors https://web.telegram.org"
 	adminCSP = "default-src 'self'; script-src 'self'; img-src 'self' data:; frame-ancestors 'none'"
 )
 

@@ -1,12 +1,12 @@
 <script lang="ts">
   // «Ещё» в виде «Кошелёк»: кошелёк с пополнением и историей, друзья, разделы группами строк с цветным значком,
-  // поддержка в чате бота, документы шторкой; в браузере выход. Какие разделы видны, решает модель
+  // поддержка, документы шторкой; в браузере выход. Какие разделы видны, решает модель
   // (model/sections.ts): выключенный владельцем раздел пропадает.
   import { useT } from '../../../lib/context'
   import { openChat, openExternal } from '../../../lib/telegram'
   import type { LegalView } from '../../../lib/types.gen'
   import { useApp } from '../../context'
-  import { featureOn, MORE_ACCOUNT, MORE_MONEY, supportOn, visibleSections, type Section } from '../../model/sections'
+  import { featureOn, MORE_ACCOUNT, MORE_MONEY, supportLink, supportOn, supportPlace, visibleSections, type Section } from '../../model/sections'
   import Ask from './Ask.svelte'
   import Drawer from './Drawer.svelte'
   import Head from './Head.svelte'
@@ -48,12 +48,21 @@
           </button>
         {/each}
         {#if i === 1 && supportOn(m)}
-          <button class="w-row w-tap" type="button" onclick={() => openChat(tg, win, m.bot_link)}>
+          <button class="w-row w-tap" type="button" onclick={() => openChat(tg, win, supportLink(m))}>
             <span class="w-sq" style:--c="var(--w-sq-cyan)"><I name="chat" /></span>
             <span class="w-t"><b>{$t('app.tile_support')}</b></span>
-            <span class="w-v quiet"><b>{$t('app.wallet_in_tg')}</b></span>
+            {#if supportPlace(m)}<span class="w-v quiet"><b>{$t('app.wallet_in_tg')}</b></span>{/if}
             <I name="ext" chev />
           </button>
+        {/if}
+        {#if i === 1}
+          {#each m.links ?? [] as l, k (k)}
+            <button class="w-row w-tap" type="button" onclick={() => openChat(tg, win, l.url)}>
+              <span class="w-sq" style:--c="var(--w-sq-gray)"><I name="link" /></span>
+              <span class="w-t"><b>{l.text}</b></span>
+              <I name="ext" chev />
+            </button>
+          {/each}
         {/if}
         {#if i === 1 && (m.legal?.offer_url || m.legal?.privacy_url)}
           <button class="w-row w-tap" type="button" onclick={() => (docs = true)}>

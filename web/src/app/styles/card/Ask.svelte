@@ -1,14 +1,11 @@
 <script lang="ts">
-  // Шторка подтверждения: значок, вопрос, что будет, опасная кнопка и «Отмена». Удаление устройства, сброс,
+  // Шторка подтверждения: вопрос крупно, что будет, опасная кнопка и «Отмена». Удаление устройства, сброс,
   // отмена смены тарифа, новая ссылка, выход везде.
   import type { Snippet } from 'svelte'
   import { useT } from '../../../lib/context'
-  import type { CardIcon } from './icons'
-  import Icon from './Icon.svelte'
   import Sheet from './Sheet.svelte'
 
   interface Props {
-    icon: CardIcon
     /** Вопрос строкой или своей разметкой (с выделенным именем). */
     title?: string
     head?: Snippet
@@ -19,13 +16,12 @@
     onok: () => void
     onclose: () => void
   }
-  let { icon, title = '', head, hint = '', ok, busy = false, failure = '', onok, onclose }: Props = $props()
+  let { title = '', head, hint = '', ok, busy = false, failure = '', onok, onclose }: Props = $props()
   const t = useT()
 </script>
 
 <Sheet label={ok} {onclose}>
   <div class="confirm">
-    <span class="big"><Icon name={icon} size={30} /></span>
     <h2 class="h">{#if head}{@render head()}{:else}{title}{/if}</h2>
     {#if hint}<p class="p">{hint}</p>{/if}
   </div>
@@ -38,23 +34,10 @@
 
 <style>
   .confirm {
-    display: grid;
-    justify-items: center;
-    padding: 8px 8px 0;
-    text-align: center;
-  }
-  .big {
-    display: grid;
-    place-items: center;
-    width: 64px;
-    height: 64px;
-    margin-bottom: 16px;
-    border-radius: 20px;
-    background: var(--surface-2);
-    --i-w: 1.6;
+    padding: 4px 4px 0;
   }
   .h {
-    font: 500 22px/28px var(--font);
+    font: 600 22px/28px var(--font);
     letter-spacing: -0.02em;
     text-wrap: balance;
   }
@@ -62,11 +45,10 @@
     font-weight: 650;
   }
   .p {
-    max-width: 310px;
     margin-top: 8px;
     color: var(--hint);
-    font: 400 15px/20px var(--font);
-    text-wrap: balance;
+    font: 400 15px/21px var(--font);
+    text-wrap: pretty;
   }
   .btns {
     display: grid;
@@ -74,9 +56,8 @@
     margin-top: 24px;
   }
   .error {
-    margin-top: 12px;
+    margin: 12px 0 0;
     color: var(--danger);
     font: 400 14px/19px var(--font);
-    text-align: center;
   }
 </style>

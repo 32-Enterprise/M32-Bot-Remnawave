@@ -2,7 +2,6 @@ package bot
 
 import (
 	"context"
-	"strings"
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
@@ -16,7 +15,7 @@ func TestStartCampaignLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.text(t, userTg, "/start c_blog1")
-	if got := render(e.api.take()); !strings.Contains(got, "## Главное меню") {
+	if got := render(e.api.take()); !menuShown(got) {
 		t.Fatalf("вход по ссылке кампании: %s", got)
 	}
 	u, err := e.c.UserByTg(ctx, userTg)
@@ -39,7 +38,7 @@ func TestStartCampaignLink(t *testing.T) {
 	_ = u
 	// Неизвестный код не мешает входу.
 	e.text(t, friendTg, "/start c_unknown")
-	if got := render(e.api.take()); !strings.Contains(got, "## Главное меню") {
+	if got := render(e.api.take()); !menuShown(got) {
 		t.Fatalf("неизвестная кампания: %s", got)
 	}
 }

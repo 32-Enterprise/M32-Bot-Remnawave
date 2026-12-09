@@ -33,7 +33,7 @@
 
 {#if next}
   <Block class="d4">
-    <div class="box next">
+    <div class="box">
       <p class="p">{$t(next.gift ? 'app.sub_next_gift' : 'app.sub_next', { date: date(next.starts_at, m.lang), tariff: next.tariff })}</p>
       {#if !next.gift}
         <button class="btn soft wide" type="button" onclick={() => (act.asking = 'cancel')}>{$t('app.sub_cancel')}</button>
@@ -46,10 +46,10 @@
   <Block title={$t('app.sub_addons')} class="d4">
     <List>
       {#each m.addons.traffic as p (p.gb)}
-        <Row icon="download" title={$t('app.sub_add_traffic', { gb: p.gb })} value={money($t, p.price, m.lang)} disabled={act.busy} onclick={() => act.buyTraffic(p.gb)} />
+        <Row title={$t('app.sub_add_traffic', { gb: p.gb })} value={money($t, p.price, m.lang)} disabled={act.busy} onclick={() => act.buyTraffic(p.gb)} />
       {/each}
       {#if m.addons.device_price > 0}
-        <Row icon="plus" title={$t('app.sub_add_device')} value={money($t, m.addons.device_price, m.lang)} disabled={act.busy} onclick={() => act.buyDevice()} />
+        <Row title={$t('app.sub_add_device')} value={money($t, m.addons.device_price, m.lang)} disabled={act.busy} onclick={() => act.buyDevice()} />
       {/if}
     </List>
     <p class="note">{$t('app.sub_addons_hint')}</p>
@@ -60,21 +60,15 @@
   .box {
     display: grid;
     gap: 8px;
-    padding: 16px;
-    border-radius: 20px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--hair);
-  }
-  .next {
-    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent);
+    padding-top: 4px;
   }
   .p {
-    margin: 0 0 8px;
-    font: 400 15px/20px var(--font);
+    margin: 0 2px 8px;
+    font: 400 16px/22px var(--font);
     text-wrap: pretty;
   }
   .note {
-    margin: 12px 4px 0;
+    margin: 12px 0 0;
     color: var(--hint);
     font: 400 13px/18px var(--font);
     text-wrap: pretty;

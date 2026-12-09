@@ -38,11 +38,11 @@ afterEach(() => {
 
 const ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)'
 
-async function connect(me = golden<MeResponse>('me_with_sub')) {
+async function connect(me = golden<MeResponse>('me_with_sub'), userAgent = ios, con = golden<ConnectResponse>('connect')) {
   const open = vi.fn()
   const writeText = vi.fn(async () => {})
-  const win = { navigator: { userAgent: ios, clipboard: { writeText } }, open } as unknown as Window
-  const load = vi.fn(async () => golden<ConnectResponse>('connect'))
+  const win = { navigator: { userAgent, clipboard: { writeText } }, open } as unknown as Window
+  const load = vi.fn(async () => con)
   const f = fakeApp(me, { connect: load } as never, { win })
   await f.loader.reload()
   const r = render(Connect, {}, dict, f.extra)
@@ -82,6 +82,15 @@ describe('подключение вида «Карта»', () => {
     expect(open).toHaveBeenCalledWith('https://w.test/dl/happ/TOKEN', '_blank', 'noopener,noreferrer')
   })
 
+  it('на компьютере сначала открыт компьютер, на Android открыт Android, как в других видах', async () => {
+    const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36'
+    const desk = await connect(undefined, mac)
+    expect(desk.root.querySelector('[role=radio][aria-checked=true]')?.textContent).toContain('Компьютер')
+    stop?.()
+    const droid = await connect(undefined, 'Mozilla/5.0 (Linux; Android 14; Pixel 8)')
+    expect(droid.root.querySelector('[role=radio][aria-checked=true]')?.textContent).toContain('Android')
+  })
+
   it('другое приложение выбирается шторкой и меняет шаги и кнопку, кнопка открывает его', async () => {
     const { root, open } = await connect()
     press(root, 'Другое приложение')
@@ -92,6 +101,18 @@ describe('подключение вида «Карта»', () => {
     expect(button(root, 'Добавить подписку в v2RayTun')).toBeDefined()
     press(root, 'Добавить подписку в v2RayTun')
     expect(open).toHaveBeenLastCalledWith('https://w.test/dl/v2raytun/TOKEN', '_blank', 'noopener,noreferrer')
+  })
+
+  it('ссылка владельца под приложениями открывается, и при одном приложении тоже', async () => {
+    const other = { text: 'Другие протоколы', url: 'https://cabinet.example' }
+    const { root, open } = await connect(undefined, ios, { ...golden<ConnectResponse>('connect'), other })
+    press(root, 'Другие протоколы')
+    expect(open).toHaveBeenLastCalledWith('https://cabinet.example', '_blank', 'noopener,noreferrer')
+    stop?.()
+    const one = golden<ConnectResponse>('connect')
+    const single = await connect(undefined, ios, { ...one, apps: one.apps.slice(0, 1), other })
+    const titles = [...single.root.querySelectorAll('.alt')].map((x) => x.textContent?.trim())
+    expect(titles).toEqual(['Другие протоколы'])
   })
 
   it('ссылка копируется плиткой, QR открывается шторкой', async () => {

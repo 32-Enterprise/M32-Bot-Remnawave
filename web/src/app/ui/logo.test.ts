@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushSync, mount, unmount } from 'svelte'
 import Logo from './Logo.svelte'
-import { iconSrc } from './logo'
+import { customIcon, iconSrc } from './logo'
 
 function setIcon(href: string | null) {
   document.head.querySelectorAll('link[rel="icon"]').forEach((l) => l.remove())
@@ -28,6 +28,20 @@ describe('логотип кабинета', () => {
     for (const [name, href, want] of cases) {
       setIcon(href)
       expect(iconSrc(document), name).toBe(want)
+    }
+  })
+
+  it('своя иконка владельца отличается от иконки по умолчанию по версии', () => {
+    const cases: [string | null, boolean][] = [
+      ['/app/icon.png?v=t5x2k0-1234', true],
+      ['/app/icon.png?v=default-2f6feb-ffffff', false],
+      ['/app/icon.png', false],
+      [null, false],
+      ['https://example.com/x.png', false],
+    ]
+    for (const [href, want] of cases) {
+      setIcon(href)
+      expect(customIcon(document), String(href)).toBe(want)
     }
   })
 

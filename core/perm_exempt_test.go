@@ -36,7 +36,7 @@ var permExempt = map[string]string{
 	"MyGifts": whyUser, "MyPayment": whyUser, "PendingChoice": whyUser, "Quote": whyUser, "RefStats": whyUser,
 	"RememberBuy": whyUser, "RenameDevice": whyUser, "ResetDevices": whyUser, "RevokeLink": whyUser,
 	"SetAutoRenew": whyUser, "SetLang": whyUser, "SetMailSubscription": whyUser, "SetNotifyMail": whyUser,
-	"SetScreen": whyUser, "Sub": whyUser, "Trial": whyUser, "UnlinkTelegram": whyUser, "Serving": whyUser,
+	"SetScreen": whyUser, "Sub": whyUser, "Trial": whyUser, "AutoTrial": whyUser, "UnlinkTelegram": whyUser, "Serving": whyUser,
 	"Feature": whyRead, "Features": whyRead, "Need": whyRead, "ScreenPhotoFor": whyRead, "AppMode": whyRead, "Palette": whyRead, "AppName": whyRead, "AppNameOf": whyRead, "EndingSoon": whyRead,
 	"RefreshScreenPhoto": whyJob,
 	"User":               whyUser, "UserByTg": whyUser, "TgUnlinkUntil": whyUser, "LegalNeeded": whyUser, "TrialOpen": whyUser,
@@ -71,7 +71,8 @@ var permExempt = map[string]string{
 	"AdminChat": whyRead, "AppIcon": whyRead, "AppIconURL": whyRead, "EmailOn": whyRead, "FreeTrialOn": whyRead, "Gateways": whyRead,
 	"GiftTTLDays": whyRead, "Lang": whyRead, "LegalTerms": whyRead, "Location": whyRead, "DayEnd": whyRead, "DayOf": whyRead, "Maintenance": whyRead,
 	"PaidTrial": whyRead, "RecurringGateways": whyRead, "RecurringOn": whyRead, "StarsFor30": whyRead,
-	"Tariff": whyRead, "Tariffs": whyRead, "TopupPresets": whyRead, "ActiveDesign": whyRead,
+	"Tariff": whyRead, "Tariffs": whyRead, "TopupPresets": whyRead, "ActiveDesign": whyRead, "SupportInChat": whyRead,
+	"SupportLink": whyRead, "TrialShown": whyRead, "AppLinks": whyRead, "ConnectOther": whyRead,
 
 	"StaffActor": whyActor, "GroupActor": whyActor, "ConsoleActor": whyActor,
 

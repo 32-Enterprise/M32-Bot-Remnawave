@@ -100,7 +100,7 @@ func TestSupportScreen(t *testing.T) {
 	e.press(t, userTg, 5, "help")
 	golden(t, "support", e.api.take())
 	e.text(t, userTg, "/help")
-	if got := render(e.api.take()); strings.Contains(got, "/start") || !strings.Contains(got, "ответим здесь же") {
+	if got := render(e.api.take()); strings.Contains(got, "/start") || !strings.Contains(got, "ответим в этом же чате") {
 		t.Fatalf("/help не ведёт в поддержку: %s", got)
 	}
 

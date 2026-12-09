@@ -6,7 +6,8 @@
   import type { SubView } from '../../../lib/types.gen'
   import { isLive, termShare, untilOf } from '../../model/home'
   import Card from './Card.svelte'
-  import { around, dayMonth, MARK, monogram } from './format'
+  import { around, dayMonth, MARK } from './format'
+  import Mark from './Mark.svelte'
 
   interface Props {
     sub: SubView
@@ -25,7 +26,7 @@
 
 <Card material={live ? 'brand' : 'blank'} seed={3} class={cls} tone={ending ? 'warn' : ''} term={live ? termShare(sub.days_left) : undefined} shine>
   <span class="top">
-    <span class="mark">{monogram(brand)}</span>
+    <Mark brand={brand} />
     <span class="brand">{brand}</span>
     <span class="tier">{tier}</span>
   </span>

@@ -24,12 +24,15 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.buy", "buy").as(stylePay)}, b.up(r, "sub"))
 		return b.show(ctx, r, s)
 	}
-	name, traffic, devices := b.t(r, "sub.trial_name", nil), b.t(r, "sub.unlimited", nil), b.t(r, "sub.unlimited", nil)
+	var name, traffic, devices string
 	switch {
 	case sub.Imported:
 		tb, dv := core.Limits(sub, core.Tariff{})
 		name, traffic, devices = b.t(r, "sub.imported_name", nil), b.gb(r, tb), b.devicesMax(r, dv)
-	case !sub.Trial:
+	case sub.Trial:
+		tb, dv := b.core.TrialShown()
+		name, traffic, devices = b.t(r, "sub.trial_name", nil), b.gb(r, tb), b.devicesMax(r, dv)
+	default:
 		t, err := b.core.Tariff(ctx, sub.TariffID)
 		if err != nil {
 			return err
@@ -62,7 +65,7 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 			key = "sub.next_gift" // подарок отменить нельзя, кнопки отмены нет
 		}
 		if t, err := b.core.Tariff(ctx, sub.NextTariffID); err == nil {
-			s.Blocks = append(s.Blocks, tg.HTMLParagraphs(b.t(r, key, map[string]string{"tariff": t.Name, "date": date(sub.ExpiresAt)}))...)
+			s.Blocks = append(s.Blocks, tg.HTMLParagraphs(b.t(r, key, map[string]string{"tariff": t.Name, "date": b.day(r, sub.ExpiresAt)}))...)
 		}
 		if !sub.NextGift {
 			s.Rows = append(s.Rows, []Button{b.btn(r, "btn.cancel_plan", "pcan")})

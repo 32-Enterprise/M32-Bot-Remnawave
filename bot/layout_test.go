@@ -44,7 +44,7 @@ func TestCheckCustom(t *testing.T) {
 		ok      bool
 	}{
 		{"пусто", "", true},
-		{"ссылка и страница", `[{"id":1,"text":"Канал","url":"https://t.me/kivic"},{"id":2,"text":"Правила","emoji":"📜","title":"Правила","body":"<b>1.</b> Не делиться"}]`, true},
+		{"ссылка и страница", `[{"id":1,"text":"Канал","url":"https://t.me/example_news"},{"id":2,"text":"Правила","emoji":"📜","title":"Правила","body":"<b>1.</b> Не делиться"}]`, true},
 		{"http", `[{"id":1,"text":"Сайт","url":"http://example.com"}]`, false},
 		{"ссылка с пробелом", `[{"id":1,"text":"Сайт","url":"https://a b"}]`, false},
 		{"и ссылка, и страница", `[{"id":1,"text":"x","url":"https://a","title":"t","body":"b"}]`, false},
@@ -74,7 +74,7 @@ func TestCheckCustom(t *testing.T) {
 // Меню по раскладке владельца: свои ряды, свои ссылки и страницы, неположенное пропущено, пустой ряд пропал.
 func TestMenuByLayout(t *testing.T) {
 	e := newEnv(t)
-	e.set(t, "bot.custom", `[{"id":1,"text":"Канал","emoji":"📣","url":"https://t.me/kivic"},{"id":2,"text":"Правила","style":"primary","title":"Правила сервиса","body":"<b>Коротко</b>\n\nНе делитесь ссылкой"}]`,
+	e.set(t, "bot.custom", `[{"id":1,"text":"Канал","emoji":"📣","url":"https://t.me/example_news"},{"id":2,"text":"Правила","style":"primary","title":"Правила сервиса","body":"<b>Коротко</b>\n\nНе делитесь ссылкой"}]`,
 		"bot.menu", `[["buy","sub"],["trial"],["c:1","c:2","c:9"],["ref"]]`, "feature.referrals", "false")
 	e.start(t)
 	e.press(t, userTg, 5, "m")
@@ -82,7 +82,7 @@ func TestMenuByLayout(t *testing.T) {
 	e.press(t, userTg, 5, "pg:2")
 	golden(t, "custom_page", e.api.take())
 	e.press(t, userTg, 5, "pg:9")
-	if got := render(e.api.take()); !strings.Contains(got, "## Главное меню") {
+	if got := render(e.api.take()); !menuShown(got) {
 		t.Fatalf("удалённая страница должна вести в меню: %s", got)
 	}
 	e.set(t, "trial.enabled", "false")

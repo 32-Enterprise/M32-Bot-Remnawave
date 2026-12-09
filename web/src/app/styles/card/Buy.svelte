@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Покупка вида «Карта»: «Себе / В подарок», лента карт-тарифов, сетка срока, оплата с баланса и нижняя кнопка.
+  // Покупка вида «Карта»: «Себе / В подарок», лента карт-тарифов, срок прейскурантом, оплата с баланса и нижняя кнопка.
   // Выбор живёт на экране (адрес задаёт только начальный). Расчёт и оплата в model/buy.svelte.ts: не хватает денег,
   // кнопка «Пополнить на разницу» ведёт на пополнение, выбор запоминает сервер.
   import Async from '../../../lib/Async.svelte'
@@ -7,14 +7,13 @@
   import { date, money, traffic } from '../../../lib/texts'
   import { useApp } from '../../context'
   import { BuyFlow } from '../../model/buy.svelte'
-  import { bestSaving, buyChoice } from '../../model/choice'
+  import { buyChoice } from '../../model/choice'
   import { tariffsLoader } from '../../model/data'
   import { isLive, untilOf } from '../../model/home'
   import { featureOn } from '../../model/sections'
   import Bar from './Bar.svelte'
   import Block from './Block.svelte'
   import { around, dayMonth, MARK, termText } from './format'
-  import Icon from './Icon.svelte'
   import List from './List.svelte'
   import Page from './Page.svelte'
   import Rail from './Rail.svelte'
@@ -53,7 +52,7 @@
 
 <Page title={$t('app.card_plans_title')} back flow>
   {#if m && featureOn(m.features, 'gifts')}
-    <Seg items={[{ key: 'me', text: $t('app.card_for_me') }, { key: 'gift', text: $t('app.card_as_gift') }]} value="me" label={$t('app.card_whom')} onpick={() => router.go('/gift')} />
+    <Seg class="rise d1" items={[{ key: 'me', text: $t('app.card_for_me') }, { key: 'gift', text: $t('app.card_as_gift') }]} value="me" label={$t('app.card_whom')} onpick={() => router.go('/gift')} />
   {/if}
   {#if live && now}
     <p class="lead rise d1">
@@ -65,18 +64,17 @@
   <Async view={$tariffs} retry={() => tariffs.reload()} isEmpty={(d) => d.tariffs.length === 0} emptyKey="app.buy_empty">
     {#snippet children(data)}
       {#if pick && m}
-        {@const best = bestSaving(pick.tariff)}
         <Rail tariffs={data.tariffs} value={pick.tariff.id} current={live?.tariff_id} brand={m.app_name} {lang} label={$t('app.buy_title')} onpick={(id) => (tariff = id)} />
-        <p class="perks rise d2"><Icon name="infinity" size={16} />{$t('app.card_traffic', { traffic: traffic($t, pick.tariff.traffic_bytes) })}</p>
+        <p class="perks rise d2">{$t('app.card_traffic', { traffic: traffic($t, pick.tariff.traffic_bytes) })}</p>
 
-        <Block title={$t('app.buy_period_title')} note={best > 0 ? $t('app.card_save_upto', { n: best }) : ''} class="d3">
+        <Block title={$t('app.buy_period_title')} class="d3">
           <Terms periods={pick.tariff.periods} value={pick.period.days} {lang} label={$t('app.buy_period_title')} onpick={(d) => (days = d)} />
         </Block>
 
         <Block title={$t('app.pay_title')} class="d4">
           {#if q}
             <List>
-              <Row icon="wallet" title={$t('app.card_from_balance')} sub={$t('app.card_on_balance', { amount: money($t, q.balance, lang) })} subWarn={q.missing > 0 ? $t('app.card_short', { amount: money($t, q.missing, lang) }) : ''} />
+              <Row title={$t('app.card_from_balance')} sub={$t('app.card_on_balance', { amount: money($t, q.balance, lang) })} subWarn={q.missing > 0 ? $t('app.card_short', { amount: money($t, q.missing, lang) }) : ''} />
             </List>
             {#if q.missing > 0}<p class="note">{$t('app.card_topup_next')}</p>{/if}
           {:else if flow.quote.view === 'error'}
@@ -86,7 +84,7 @@
             <SkRows n={1} />
           {/if}
           {#if featureOn(m.features, 'promo')}
-            <button class="row-link" type="button" onclick={() => router.go('/promo')}><Icon name="ticket" size={20} />{$t('app.card_promo_row')}</button>
+            <button class="row-link" type="button" onclick={() => router.go('/promo')}>{$t('app.card_promo_row')}</button>
           {/if}
         </Block>
       {/if}
@@ -119,26 +117,20 @@
     font-weight: 600;
   }
   .perks {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 6px;
-    margin-top: -18px;
+    margin-top: -20px;
     color: var(--hint);
-    font: 500 13px/18px var(--font);
+    font: 400 14px/19px var(--font);
+    text-align: center;
   }
   .note {
-    margin: 8px 4px 0;
+    margin: 8px 0 0;
     color: var(--hint);
     font: 400 13px/18px var(--font);
   }
   .row-link {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 48px;
-    margin-top: 4px;
-    padding: 0 4px;
+    min-height: 44px;
+    margin-top: 8px;
+    padding: 0;
     border: 0;
     background: none;
     color: var(--link);
@@ -150,7 +142,7 @@
     justify-content: space-between;
     align-items: baseline;
     gap: 12px;
-    margin: 0 4px 4px;
+    margin: 0 0 4px;
     color: var(--hint);
     font: 400 13px/18px var(--font);
   }

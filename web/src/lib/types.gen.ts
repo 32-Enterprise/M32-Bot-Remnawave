@@ -791,6 +791,7 @@ export interface ConfirmRequest {
 export interface ConnectResponse {
   sub_url: string;
   apps: AppView[];
+  other?: LinkView | null;
 }
 
 export interface ConsentView {
@@ -906,6 +907,11 @@ export interface LinkTgResponse {
   expires_at: string;
 }
 
+export interface LinkView {
+  text: string;
+  url: string;
+}
+
 export interface LoginMethodsResponse {
   email: boolean;
 }
@@ -933,6 +939,8 @@ export interface MeResponse {
   topup_presets: number[];
   addons: AddonsView;
   bot_link: string;
+  support_url?: string;
+  links: LinkView[];
   email: string;
   has_telegram: boolean;
   email_on: boolean;

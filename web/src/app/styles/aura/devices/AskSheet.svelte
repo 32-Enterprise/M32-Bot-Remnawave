@@ -3,9 +3,7 @@
   import { useT } from '../../../../lib/context'
   import type { DeviceView } from '../../../../lib/types.gen'
   import { deviceTitle, type DevicesFlow } from '../../../model/devices.svelte'
-  import Icon from '../ui/Icon.svelte'
   import Sheet from '../ui/Sheet.svelte'
-  import { deviceIcon } from './platform'
 
   interface Props {
     flow: DevicesFlow
@@ -18,10 +16,6 @@
 </script>
 
 <Sheet label={title} onclose={() => (flow.asking = '')}>
-  <div class="art" aria-hidden="true">
-    <span class="au-ico sq big"><Icon name={dev ? deviceIcon(dev.platform) : 'grid'} size={34} stroke={1.5} /></span>
-    <span class="badge"><Icon name="x" size={14} stroke={2.6} /></span>
-  </div>
   <h2>{title}</h2>
   <p>{$t(dev ? 'app.aura_delete_hint' : 'app.aura_reset_hint')}</p>
   {#if flow.failure}<p class="error" role="alert">{flow.failure}</p>{/if}
@@ -34,31 +28,8 @@
 </Sheet>
 
 <style>
-  .art {
-    position: relative;
-    width: 72px;
-    margin: 20px auto 0;
-  }
-  .big {
-    width: 72px;
-    height: 72px;
-    border-radius: 22px;
-  }
-  .badge {
-    position: absolute;
-    right: -6px;
-    bottom: -6px;
-    width: 28px;
-    height: 28px;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--au-danger-fill);
-    box-shadow: 0 0 0 3px var(--surface);
-    color: var(--au-on-danger);
-  }
   h2 {
-    margin-top: 20px;
+    margin: 28px 32px 0;
     font-size: 22px;
     font-weight: 600;
     letter-spacing: -0.025em;

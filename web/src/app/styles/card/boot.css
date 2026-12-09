@@ -33,7 +33,7 @@
 [data-style='card'] div.skeleton.home i.strip {
   display: none;
 }
-/* Лист скелета: четыре круга действий с подписями (кнопка, пара, первая строка) и блок строк с заголовком. */
+/* Лист скелета: четыре круга действий с подписями (кнопка, пара, первая строка) и под заголовком строки на линиях. */
 [data-style='card'] div.skeleton.home .sheet {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -71,11 +71,11 @@
   position: relative;
   grid-column: 1 / -1;
   width: 100%;
-  height: 192px;
+  height: 180px;
   margin-top: 64px;
-  border-radius: 20px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--hair);
+  border-radius: 0;
+  background: repeating-linear-gradient(to bottom, transparent 0 59px, var(--hair) 59px 60px);
+  animation-name: none;
 }
 [data-style='card'] div.skeleton.home i.line.short::before {
   content: '';

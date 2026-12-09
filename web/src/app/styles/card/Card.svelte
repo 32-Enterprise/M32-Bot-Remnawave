@@ -71,7 +71,8 @@
     --c-ink: #fff;
     --c-ink-2: rgb(255 255 255 / 0.74);
     --c-line: rgb(255 255 255 / 0.13);
-    --c-glow: color-mix(in srgb, var(--c-mid) 70%, transparent);
+    /* Тень предмета ровная, без свечения цветом бренда. */
+    --c-glow: rgb(0 0 0 / 0.28);
     position: relative;
     display: block;
     width: 100%;
@@ -90,8 +91,7 @@
       inset 0 0 0 1px rgb(255 255 255 / 0.07),
       inset 0 -1px 0 rgb(0 0 0 / 0.22),
       0 1px 2px rgb(0 0 0 / 0.24),
-      0 28px 48px -20px var(--c-glow),
-      0 40px 70px -36px rgb(0 0 0 / 0.55);
+      0 22px 40px -20px var(--c-glow);
     transform: translateZ(0);
     -webkit-tap-highlight-color: transparent;
   }
@@ -151,8 +151,8 @@
   .g-r {
     stroke-width: 0.5;
   }
-  .plate.warn {
-    --c-glow: color-mix(in srgb, var(--warn) 55%, transparent);
+  :global([data-theme='dark']) .plate {
+    --c-glow: rgb(0 0 0 / 0.55);
   }
 
   @supports (color: oklch(from white l c h)) {
@@ -160,10 +160,6 @@
       --c-hi: oklch(from var(--accent) 0.5 min(c, 0.16) h);
       --c-mid: oklch(from var(--accent) 0.39 min(c, 0.15) h);
       --c-lo: oklch(from var(--accent) 0.26 min(c, 0.09) h);
-      --c-glow: oklch(from var(--accent) 0.42 min(c, 0.16) h / 0.6);
-    }
-    .plate.warn {
-      --c-glow: oklch(from var(--warn) 0.6 min(c, 0.16) h / 0.55);
     }
     /* Светлая карта бренда, тёмный текст. */
     .light {
@@ -173,7 +169,6 @@
       --c-ink: oklch(from var(--accent) 0.22 calc(min(c, 0.18) * 0.4) h);
       --c-ink-2: oklch(from var(--accent) 0.22 calc(min(c, 0.18) * 0.4) h / 0.62);
       --c-line: oklch(from var(--accent) 0.35 calc(min(c, 0.18) * 0.8) h / 0.16);
-      --c-glow: oklch(from var(--accent) 0.5 calc(min(c, 0.18) * 0.6) h / 0.45);
     }
     /* Чёрная карта, гильош цветом бренда, как металлическая печать. */
     .black {
@@ -181,7 +176,6 @@
       --c-mid: oklch(from var(--accent) 0.22 calc(min(c, 0.18) * 0.2) h);
       --c-lo: oklch(from var(--accent) 0.13 calc(min(c, 0.18) * 0.16) h);
       --c-line: oklch(from var(--accent) 0.78 min(c, 0.16) h / 0.3);
-      --c-glow: oklch(from var(--accent) 0.1 0.02 h / 0.8);
     }
     /* Баланс: шлифованный металл. В светлой теме алюминий, в тёмной графит: задняя карта тише передней. */
     .graphite {
@@ -190,7 +184,6 @@
       --c-lo: oklch(from var(--accent) 0.76 0.016 h);
       --c-ink: oklch(from var(--accent) 0.22 0.02 h);
       --c-ink-2: oklch(from var(--accent) 0.22 0.02 h / 0.62);
-      --c-glow: rgb(0 0 0 / 0.16);
     }
     :global([data-theme='dark']) .graphite {
       --c-hi: oklch(from var(--accent) 0.38 0.01 h);
@@ -198,7 +191,6 @@
       --c-lo: oklch(from var(--accent) 0.24 0.01 h);
       --c-ink: #fff;
       --c-ink-2: rgb(255 255 255 / 0.66);
-      --c-glow: rgb(0 0 0 / 0.5);
     }
     /* Заготовка: та же карта без цвета. */
     .blank {
@@ -206,7 +198,6 @@
       --c-mid: oklch(from var(--accent) 0.36 0.01 h);
       --c-lo: oklch(from var(--accent) 0.25 0.01 h);
       --c-line: oklch(from var(--accent) 0.8 min(c, 0.14) h / 0.22);
-      --c-glow: rgb(0 0 0 / 0.45);
     }
   }
 
