@@ -2,6 +2,8 @@ package coretest
 
 import (
 	"context"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -101,4 +103,57 @@ func (s *Store) RefStats(_ context.Context, userID int64) (core.RefStats, error)
 		}
 	}
 	return st, nil
+}
+
+// RefLeaders считает, как запрос store: пришло по users.referrer_id, купили по строкам buy приглашённых, деньги
+// по строкам referral за покупки и подарки, дни по отметкам ref_days «номер приглашённого:дни».
+func (s *Store) RefLeaders(_ context.Context, limit int) ([]core.RefLeader, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rows := map[int64]*core.RefLeader{}
+	buyers := map[int64]map[int64]bool{}
+	for _, u := range s.st.users {
+		if u.ReferrerID == 0 {
+			continue
+		}
+		r, ok := s.st.users[u.ReferrerID]
+		if !ok {
+			continue
+		}
+		if rows[r.ID] == nil {
+			rows[r.ID] = &core.RefLeader{UserID: r.ID, TgID: r.TgID, Username: r.Username, Email: r.Email}
+			buyers[r.ID] = map[int64]bool{}
+		}
+		rows[r.ID].Invited++
+	}
+	for _, e := range s.st.ledger {
+		if f, ok := s.st.users[e.UserID]; ok && e.Reason == core.ReasonBuy && rows[f.ReferrerID] != nil {
+			buyers[f.ReferrerID][f.ID] = true
+		}
+		if r := rows[e.UserID]; r != nil && e.Reason == core.ReasonReferral && (e.RefType == core.RefRefBuy || e.RefType == core.RefRefGift) {
+			r.Earned += e.Amount
+		}
+	}
+	for key := range s.st.notices {
+		user, rest, _ := strings.Cut(key, "|")
+		kind, ref, _ := strings.Cut(rest, "|")
+		id, err := strconv.ParseInt(user, 10, 64)
+		if r := rows[id]; err == nil && r != nil && kind == "ref_days" {
+			_, days, _ := strings.Cut(ref, ":")
+			n, _ := strconv.Atoi(days)
+			r.Days += n
+		}
+	}
+	var out []core.RefLeader
+	for id, r := range rows {
+		r.Bought = len(buyers[id])
+		out = append(out, *r)
+	}
+	slices.SortFunc(out, func(a, b core.RefLeader) int {
+		if a.Invited != b.Invited {
+			return b.Invited - a.Invited
+		}
+		return int(a.UserID - b.UserID)
+	})
+	return out[:min(limit, len(out))], nil
 }

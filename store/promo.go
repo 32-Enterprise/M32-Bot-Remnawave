@@ -114,3 +114,37 @@ func (s *CoreStore) RefStats(ctx context.Context, userID int64) (core.RefStats, 
 		userID).Scan(&st.Invited, &st.Bought, &st.Earned)
 	return st, err
 }
+
+// RefLeaders считает пригласивших с наибольшим числом пришедших по ссылке, до limit строк. Купившие это приглашённые
+// со строкой покупки, деньги это бонусы за покупки и подарки приглашённых (без бонуса, который пригласивший получил
+// сам как приглашённый), дни это сумма отметок ref_days «номер приглашённого:дни». Покупки считаются одним проходом
+// по журналу денег, а не запросом на каждую строку: индекса по пригласившему нет.
+func (s *CoreStore) RefLeaders(ctx context.Context, limit int) ([]core.RefLeader, error) {
+	rows, err := s.db.R.QueryContext(ctx, `
+		WITH top AS (
+			SELECT referrer_id AS id, COUNT(*) AS invited FROM users WHERE referrer_id IS NOT NULL
+			GROUP BY referrer_id ORDER BY invited DESC, referrer_id LIMIT ?1),
+		bought AS (
+			SELECT f.referrer_id AS id, COUNT(DISTINCT l.user_id) AS n FROM ledger l JOIN users f ON f.id = l.user_id
+			WHERE l.reason = 'buy' AND f.referrer_id IN (SELECT id FROM top) GROUP BY f.referrer_id)
+		SELECT u.id, COALESCE(u.tg_id, 0), u.username, COALESCE(u.email, ''), top.invited, COALESCE(bought.n, 0),
+			(SELECT COALESCE(SUM(amount), 0) FROM ledger
+			 WHERE user_id = u.id AND reason = 'referral' AND ref_type IN ('ref_buy', 'ref_gift')),
+			(SELECT COALESCE(SUM(CAST(substr(ref, instr(ref, ':') + 1) AS INTEGER)), 0) FROM notices
+			 WHERE user_id = u.id AND kind = 'ref_days')
+		FROM top JOIN users u ON u.id = top.id LEFT JOIN bought ON bought.id = u.id
+		ORDER BY top.invited DESC, u.id`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []core.RefLeader
+	for rows.Next() {
+		var r core.RefLeader
+		if err := rows.Scan(&r.UserID, &r.TgID, &r.Username, &r.Email, &r.Invited, &r.Bought, &r.Earned, &r.Days); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}

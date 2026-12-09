@@ -34,7 +34,7 @@ function api(over: Record<string, unknown> = {}) {
     devices: vi.fn(async () => golden<DevicesResponse>('devices')),
     connect: vi.fn(async () => golden<ConnectResponse>('connect')),
     history: vi.fn(async () => golden<HistoryResponse>('history')),
-    ref: vi.fn(async () => ({ link: 'https://t.me/x', invited: 4, bought: 2, earned: 28000 })),
+    ref: vi.fn(async () => ({ link: 'https://t.me/x', invited: 4, bought: 2, earned: 28000, days: 0 })),
     trial: vi.fn(async () => golden<SubView>('trial')),
     ...over,
   }

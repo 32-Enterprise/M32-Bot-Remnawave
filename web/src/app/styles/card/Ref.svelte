@@ -7,7 +7,7 @@
   import { money } from '../../../lib/texts'
   import { useApp } from '../../context'
   import { Copier, shortUrl } from '../../model/copy.svelte'
-  import { refLoader } from '../../model/data'
+  import { refHint, refLoader } from '../../model/data'
   import { shareLink } from '../../model/gift.svelte'
   import Bar from './Bar.svelte'
   import Card from './Card.svelte'
@@ -25,8 +25,9 @@
   const r = $derived($loader.status === 'ready' ? $loader.data : null)
 </script>
 
-<Page title={$t('app.ref_title')} back flow>
-  {#snippet lead()}{$t('app.ref_hint')}{/snippet}
+{#snippet lead()}{refHint(r, $t)}{/snippet}
+
+<Page title={$t('app.ref_title')} back flow lead={r ? lead : undefined}>
   <Async view={$loader} retry={() => loader.reload()}>
     {#snippet children(data)}
       <div class="solo">

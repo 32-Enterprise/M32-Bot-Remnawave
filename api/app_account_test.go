@@ -54,6 +54,14 @@ func TestRef(t *testing.T) {
 	if !strings.HasSuffix(out.Link, "?start=ref_"+u.RefCode) {
 		t.Fatalf("ссылка: %s", out.Link)
 	}
+	// Дни за друга: подсказка приглашения говорит о них, когда их больше нуля.
+	if err := e.cfg.Set("ref.days", "7"); err != nil {
+		t.Fatal(err)
+	}
+	decode(t, e.as(tok, "GET", "/api/app/ref", ""), &out)
+	if out.Days != 7 {
+		t.Fatalf("дней за друга %d, ждали 7", out.Days)
+	}
 }
 
 func TestPromo(t *testing.T) {
