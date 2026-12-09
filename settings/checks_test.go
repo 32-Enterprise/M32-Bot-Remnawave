@@ -172,3 +172,15 @@ func TestTrialHoursCheck(t *testing.T) {
 		t.Errorf("настройка в реестре: %+v", d)
 	}
 }
+
+func TestRefDaysCheck(t *testing.T) {
+	s, _ := newSettings(t)
+	for v, ok := range map[string]bool{"0": true, "7": true, "90": true, "-1": false, "91": false, "неделя": false} {
+		if err := s.Validate("ref.days", v); ok != (err == nil) {
+			t.Errorf("%q: %v", v, err)
+		}
+	}
+	if d, ok := find("ref.days"); !ok || d.Kind != KindInt || d.Default != "0" || d.Group != "referral" || !d.Money {
+		t.Errorf("настройка в реестре: %+v", d)
+	}
+}

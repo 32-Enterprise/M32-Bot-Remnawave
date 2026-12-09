@@ -121,6 +121,7 @@ func (c *Core) welcomeBonus(tx Tx, userID int64, now time.Time) error {
 
 // referralBonus начисляет пригласившему бонус за покупку приглашённого. За первую покупку действуют
 // ref.first_percent и ref.first_fixed, за следующие ref.each_percent. Бонус уникален для каждой покупки.
+// За первую покупку ещё и дни ref.days (refDays), они не зависят от денежного бонуса.
 // Бонус идёт только за абонента, который заплатил настоящими деньгами не меньше порога (paidEnough), а процент
 // считается от той части цены, что оплачена настоящими деньгами (realPart): деньги админа, промокода и подарков
 // процента не дают.
@@ -142,6 +143,9 @@ func (c *Core) referralBonus(tx Tx, buyer User, refType RefType, refID, price in
 	}
 	var bonus int64
 	if first {
+		if err := c.refDays(tx, buyer, now); err != nil {
+			return err
+		}
 		bonus = c.cfg.Int("ref.first_fixed") + part*c.cfg.Int("ref.first_percent")/100
 	} else {
 		bonus = part * c.cfg.Int("ref.each_percent") / 100
@@ -155,6 +159,35 @@ func (c *Core) referralBonus(tx Tx, buyer User, refType RefType, refID, price in
 	}
 	return enqueueNotify(tx, NotifyTask{UserID: buyer.ReferrerID, Key: "notify.ref_bonus",
 		Vars: map[string]string{"amount": itoa(bonus)}}, now)
+}
+
+// refDays продлевает подписку пригласившего на ref.days дней за первую покупку приглашённого: живую от даты
+// окончания, истёкшую от сегодня, панель узнаёт очередью. Без подписки дней нет. Выдача отмечается ref_days
+// с номером приглашённого и днями: по отметкам считается, сколько дней начислено.
+func (c *Core) refDays(tx Tx, buyer User, now time.Time) error {
+	days := int(c.cfg.Int("ref.days"))
+	if days <= 0 {
+		return nil
+	}
+	sub, err := tx.SubByUser(buyer.ReferrerID)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	fromGrace := sub.addFreeDays(days, now)
+	if _, err := tx.SaveSub(sub); err != nil {
+		return err
+	}
+	if err := syncRenewed(tx, sub, fromGrace, now); err != nil {
+		return err
+	}
+	if _, err := tx.AddNotice(buyer.ReferrerID, "ref_days", itoa(buyer.ID)+":"+strconv.Itoa(days), now); err != nil {
+		return err
+	}
+	return enqueueNotify(tx, NotifyTask{UserID: buyer.ReferrerID, Key: "notify.ref_days",
+		Vars: map[string]string{"days": strconv.Itoa(days), "until": sub.ExpiresAt.Format("02.01.2006")}}, now)
 }
 
 // RefStats отдаёт цифры приглашений абонента: сколько пришло, сколько купили, сколько заработано.
