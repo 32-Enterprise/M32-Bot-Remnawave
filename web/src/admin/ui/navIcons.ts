@@ -11,6 +11,7 @@ const NAV_ICONS: Record<string, IconName> = {
   campaigns: 'link',
   broadcasts: 'send',
   miniapp: 'phone',
+  profile: 'idcard',
   design: 'layout',
   palette: 'drop',
   texts: 'doc',

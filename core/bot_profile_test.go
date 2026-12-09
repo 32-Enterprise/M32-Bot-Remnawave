@@ -151,6 +151,7 @@ func TestSetBotProfileChecks(t *testing.T) {
 		{"имя из 32 смайликов", core.BotProfileText{Lang: "ru", Name: strings.Repeat(smile, 32)}, nil},
 		{"имя из 33 смайликов", core.BotProfileText{Lang: "ru", Name: strings.Repeat(smile, 33)}, core.ErrTooLong},
 		{"имя в две строки", core.BotProfileText{Lang: "ru", Name: "Север\nплюс"}, core.ErrInvalid},
+		{"имя с разделителем строк", core.BotProfileText{Lang: "ru", Name: "Север\u2028плюс"}, core.ErrInvalid},
 		{"короткое 121", core.BotProfileText{Lang: "en", Short: strings.Repeat("a", 121)}, core.ErrTooLong},
 		{"описание 512 в строках", core.BotProfileText{Lang: "en", About: strings.Repeat("ab\n", 170) + "ab"}, nil},
 		{"описание 513", core.BotProfileText{Lang: "en", About: strings.Repeat("a", 513)}, core.ErrTooLong},
@@ -166,6 +167,11 @@ func TestSetBotProfileChecks(t *testing.T) {
 		if c.want != nil && len(p.sets) != 0 {
 			t.Errorf("%s: отказ, а Telegram вызван: %v", c.name, p.sets)
 		}
+	}
+	var d interface{ Detail() string }
+	_, err := e.c.SetBotProfile(ctx, core.AsActor(owner), []core.BotProfileText{{Lang: "", Short: strings.Repeat("a", 121)}})
+	if !errors.As(err, &d) || d.Detail() != "короткое описание, по умолчанию: до 120 знаков" {
+		t.Fatalf("пояснение: %v", err)
 	}
 	twice := []core.BotProfileText{{Lang: "ru", Name: "А"}, {Lang: "ru", Name: "Б"}}
 	if _, err := e.c.SetBotProfile(ctx, core.AsActor(owner), twice); !errors.Is(err, core.ErrInvalid) {

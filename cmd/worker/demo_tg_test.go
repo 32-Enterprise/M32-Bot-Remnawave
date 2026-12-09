@@ -21,6 +21,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/32-Enterprise/worker/api"
@@ -29,9 +30,11 @@ import (
 )
 
 // demoTelegram это фейковый Bot API витрины: всё как у recordingTelegram, а загрузка фото отвечает сообщением
-// с фото, как настоящий Telegram, чтобы «Оформление» могло сохранить фото экрана.
+// с фото, как настоящий Telegram, чтобы «Оформление» могло сохранить фото экрана, и профиль бота читается и меняется.
 type demoTelegram struct {
 	recordingTelegram
+	profMu sync.Mutex
+	prof   map[string]string // профиль бота: поле|язык
 }
 
 func (d *demoTelegram) handler(w http.ResponseWriter, req *http.Request) {
@@ -39,6 +42,9 @@ func (d *demoTelegram) handler(w http.ResponseWriter, req *http.Request) {
 		_, _ = io.Copy(io.Discard, req.Body)
 		_, _ = w.Write([]byte(`{"ok":true,"result":{"message_id":9,"chat":{"id":1},` +
 			`"photo":[{"file_id":"demo-photo","file_unique_id":"demo-photo-u","width":1280,"height":640}]}}`))
+		return
+	}
+	if d.profile(w, req) {
 		return
 	}
 	d.recordingTelegram.handler(w, req)

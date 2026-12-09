@@ -155,16 +155,25 @@ func checkProfile(want []BotProfileText) ([]BotProfileText, error) {
 		for _, f := range profileOrder {
 			v := strings.TrimSpace(strings.ReplaceAll(w.get(f), "\r\n", "\n"))
 			if utf16Len(v) > profileLimits[f] {
-				return nil, WithDetail(ErrTooLong, profileLabel(f, w.Lang)+": до "+itoa(int64(profileLimits[f]))+" знаков")
+				return nil, WithDetail(ErrTooLong, profileTitle(f, w.Lang)+": до "+itoa(int64(profileLimits[f]))+" знаков")
 			}
-			if strings.ContainsFunc(v, func(r rune) bool { return unicode.IsControl(r) && (r != '\n' || f == ProfileName) }) {
-				return nil, WithDetail(ErrInvalid, profileLabel(f, w.Lang)+": без служебных знаков, имя в одну строку")
+			if strings.ContainsFunc(v, func(r rune) bool { return badProfileRune(f, r) }) {
+				return nil, WithDetail(ErrInvalid, profileTitle(f, w.Lang)+": без служебных знаков, имя в одну строку")
 			}
 			w.set(f, v)
 		}
 		out = append(out, w)
 	}
 	return out, nil
+}
+
+// badProfileRune это знак, которого не должно быть в поле: служебный, кроме перевода строки в описаниях; в имени
+// ещё и разделители строк и абзацев.
+func badProfileRune(f ProfileField, r rune) bool {
+	if f == ProfileName {
+		return unicode.IsControl(r) || unicode.In(r, unicode.Zl, unicode.Zp)
+	}
+	return unicode.IsControl(r) && r != '\n'
 }
 
 // utf16Len считает знаки, как Telegram и строка в браузере: знак вне BMP (смайлик) идёт за два.
@@ -182,4 +191,12 @@ func profileLabel(f ProfileField, lang string) string {
 		return string(f)
 	}
 	return string(f) + ":" + lang
+}
+
+// profileTitle это поле и язык для ошибки владельцу: «имя, ru», «описание, по умолчанию».
+func profileTitle(f ProfileField, lang string) string {
+	if lang == "" {
+		lang = "по умолчанию"
+	}
+	return map[ProfileField]string{ProfileName: "имя", ProfileShort: "короткое описание", ProfileAbout: "описание"}[f] + ", " + lang
 }

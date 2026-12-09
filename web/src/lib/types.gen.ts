@@ -58,6 +58,34 @@ export interface AdminBotImportReport {
   warning_count: number;
 }
 
+export interface AdminBotPhotoSet {
+  data_base64: string;
+}
+
+export interface AdminBotProfile {
+  langs: AdminBotProfileLang[];
+  limits: AdminBotProfileLimits;
+  photo_max_bytes: number;
+  changed: number;
+}
+
+export interface AdminBotProfileLang {
+  lang: string;
+  name: string;
+  short_description: string;
+  description: string;
+}
+
+export interface AdminBotProfileLimits {
+  name: number;
+  short_description: number;
+  description: number;
+}
+
+export interface AdminBotProfileSet {
+  langs: AdminBotProfileLang[];
+}
+
 export interface AdminBotSkip {
   ref: number;
   promo: boolean;
