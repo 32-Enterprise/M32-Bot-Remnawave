@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "key": "ref.days",
+      "kind": "int",
+      "group": "referral",
+      "desc": "Дни подписки пригласившему за первую покупку друга. От 0 до 90, 0 выключено. Продлевают его подписку, без подписки не начисляются",
+      "default": "0",
+      "value": "0",
+      "changed": false,
+      "secret": false,
+      "confirm": true,
+      "restart": false,
+      "screen": "",
+      "when": "ref.reward=days"
+    }
+  ]
+}

@@ -185,3 +185,46 @@ func TestRefDaysCheck(t *testing.T) {
 		t.Errorf("настройка в реестре: %+v", d)
 	}
 }
+
+// ref.reward это выбор режима бонуса за друга: деньги (умолчание, как раньше) или дни. Ключи приглашений
+// показываются в админке только в своём режиме (When).
+func TestRefRewardChoice(t *testing.T) {
+	s, _ := newSettings(t)
+	for v, ok := range map[string]bool{"money": true, "days": true, "": false, "Days": false, "both": false} {
+		err := s.Validate("ref.reward", v)
+		if ok != (err == nil) {
+			t.Errorf("%q: %v", v, err)
+		}
+		if err != nil && !strings.Contains(err.Error(), "money, days") {
+			t.Errorf("в отказе нет вариантов: %v", err)
+		}
+	}
+	d, ok := find("ref.reward")
+	if !ok || d.Kind != KindString || d.Default != "money" || d.Group != "referral" || !d.Money || len(d.Choices) != 2 {
+		t.Fatalf("настройка в реестре: %+v", d)
+	}
+	when := map[string]string{"ref.first_percent": "ref.reward=money", "ref.first_fixed": "ref.reward=money",
+		"ref.each_percent": "ref.reward=money", "ref.welcome_bonus": "ref.reward=money", "ref.min_paid": "ref.reward=money",
+		"ref.days": "ref.reward=days", "ref.reward": ""}
+	for key, want := range when {
+		if d, _ := find(key); d.When != want {
+			t.Errorf("%s показывается при %q, ждали %q", key, d.When, want)
+		}
+	}
+}
+
+// У настройки-выбора умолчание входит в варианты, а условие показа ссылается на выбор с таким вариантом.
+func TestChoicesAndWhenConsistent(t *testing.T) {
+	for _, d := range Registry() {
+		if len(d.Choices) > 0 && !d.hasChoice(d.Default) {
+			t.Errorf("%s: умолчание %q не из вариантов", d.Key, d.Default)
+		}
+		if d.When == "" {
+			continue
+		}
+		key, val, _ := strings.Cut(d.When, "=")
+		if c, ok := find(key); !ok || !c.hasChoice(val) {
+			t.Errorf("%s: условие %q не про вариант настройки-выбора", d.Key, d.When)
+		}
+	}
+}

@@ -102,7 +102,7 @@ func realPart(tx Tx, userID, price int64) (int64, error) {
 // иначе пачка новых аккаунтов по своей ссылке давала бы бесплатные деньги. Бонус уникален для абонента.
 func (c *Core) welcomeBonus(tx Tx, userID int64, now time.Time) error {
 	bonus := c.cfg.Int("ref.welcome_bonus")
-	if bonus <= 0 || !c.Feature(FeatureReferrals) {
+	if bonus <= 0 || !c.Feature(FeatureReferrals) || c.RefReward() != RefRewardMoney {
 		return nil
 	}
 	u, err := tx.User(userID)
@@ -119,12 +119,11 @@ func (c *Core) welcomeBonus(tx Tx, userID int64, now time.Time) error {
 	return err
 }
 
-// referralBonus начисляет пригласившему бонус за покупку приглашённого. За первую покупку действуют
-// ref.first_percent и ref.first_fixed, за следующие ref.each_percent. Бонус уникален для каждой покупки.
-// За первую покупку ещё и дни ref.days (refDays), они не зависят от денежного бонуса.
-// Бонус идёт только за абонента, который заплатил настоящими деньгами не меньше порога (paidEnough), а процент
-// считается от той части цены, что оплачена настоящими деньгами (realPart): деньги админа, промокода и подарков
-// процента не дают.
+// referralBonus начисляет пригласившему бонус за покупку приглашённого по режиму ref.reward. В режиме дней
+// это дни за первую покупку (daysBonus). В режиме денег за первую покупку действуют ref.first_percent
+// и ref.first_fixed, за следующие ref.each_percent, бонус уникален для каждой покупки. Деньги идут только
+// за абонента, который заплатил настоящими деньгами не меньше порога (paidEnough), а процент считается от той
+// части цены, что оплачена настоящими деньгами (realPart): деньги админа, промокода и подарков процента не дают.
 func (c *Core) referralBonus(tx Tx, buyer User, refType RefType, refID, price int64, now time.Time) error {
 	if buyer.ReferrerID == 0 || buyer.ReferrerID == buyer.ID || price <= 0 || !c.Feature(FeatureReferrals) {
 		return nil
@@ -133,6 +132,9 @@ func (c *Core) referralBonus(tx Tx, buyer User, refType RefType, refID, price in
 	part, err := realPart(tx, buyer.ID, price)
 	if err != nil {
 		return err
+	}
+	if c.RefReward() == RefRewardDays {
+		return c.daysBonus(tx, buyer, now)
 	}
 	if ok, err := c.paidEnough(tx, buyer.ID); err != nil || !ok {
 		return err
@@ -143,9 +145,6 @@ func (c *Core) referralBonus(tx Tx, buyer User, refType RefType, refID, price in
 	}
 	var bonus int64
 	if first {
-		if err := c.refDays(tx, buyer, now); err != nil {
-			return err
-		}
 		bonus = c.cfg.Int("ref.first_fixed") + part*c.cfg.Int("ref.first_percent")/100
 	} else {
 		bonus = part * c.cfg.Int("ref.each_percent") / 100
@@ -160,39 +159,6 @@ func (c *Core) referralBonus(tx Tx, buyer User, refType RefType, refID, price in
 	return enqueueNotify(tx, NotifyTask{UserID: buyer.ReferrerID, Key: "notify.ref_bonus",
 		Vars: map[string]string{"amount": itoa(bonus)}}, now)
 }
-
-// refDays продлевает подписку пригласившего на ref.days дней за первую покупку приглашённого: живую от даты
-// окончания, истёкшую от сегодня, панель узнаёт очередью. Без подписки дней нет. Выдача отмечается ref_days
-// с номером приглашённого и днями: по отметкам список «Кто сколько привёл» считает, сколько дней начислено.
-func (c *Core) refDays(tx Tx, buyer User, now time.Time) error {
-	days := c.RefDays()
-	if days <= 0 {
-		return nil
-	}
-	sub, err := tx.SubByUser(buyer.ReferrerID)
-	if errors.Is(err, ErrNotFound) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	fromGrace := sub.addFreeDays(days, now)
-	if _, err := tx.SaveSub(sub); err != nil {
-		return err
-	}
-	if err := syncRenewed(tx, sub, fromGrace, now); err != nil {
-		return err
-	}
-	if _, err := tx.AddNotice(buyer.ReferrerID, "ref_days", itoa(buyer.ID)+":"+strconv.Itoa(days), now); err != nil {
-		return err
-	}
-	return enqueueNotify(tx, NotifyTask{UserID: buyer.ReferrerID, Key: "notify.ref_days",
-		Vars: map[string]string{"days": strconv.Itoa(days), "until": sub.ExpiresAt.Format("02.01.2006")}}, now)
-}
-
-// RefDays это сколько дней подписки получит пригласивший за первую покупку друга (ref.days), 0 значит дней нет.
-// По нему подсказка приглашения в боте и Mini App говорит о днях.
-func (c *Core) RefDays() int { return int(c.cfg.Int("ref.days")) }
 
 // refLeadersLimit это сколько строк в списке «Кто сколько привёл».
 const refLeadersLimit = 100

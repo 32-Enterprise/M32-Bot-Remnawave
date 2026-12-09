@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import Settings from './Settings.svelte'
-import { botSettings } from './screenTesting'
+import type { AdminSetting } from '../lib/types.gen'
+import { botSettings, setting } from './screenTesting'
 import { button, fakeServer, settle, showScreen, type, unmountScreen } from './testServer'
 
 afterEach(unmountScreen)
@@ -66,6 +67,36 @@ describe('экран «Настройки»', () => {
     save(root).click()
     await settle()
     expect(calls.filter((c) => c.path === '/settings/set').map((c) => c.body)).toEqual([{ key: 'support.contact', value: '@vpn_help' }])
+  })
+
+  it('режим приглашений выбирается из списка, поля другого режима скрыты', async () => {
+    const ref = (key: string, value: string, over: Partial<AdminSetting> = {}) =>
+      setting(key, value, { group: 'referral', screen: '', kind: 'int', confirm: true, ...over })
+    const items = [
+      ref('ref.reward', 'money', {
+        kind: 'string',
+        desc: 'Чем награждать за друга. Работает только выбранное',
+        choices: [
+          { value: 'money', label: 'Деньги на баланс' },
+          { value: 'days', label: 'Дни подписки' },
+        ],
+      }),
+      ref('ref.first_percent', '10', { when: 'ref.reward=money' }),
+      ref('ref.days', '7', { when: 'ref.reward=days' }),
+    ]
+    const calls = fakeServer({ 'GET /settings': { items }, 'POST /settings/set': { ...done, pending: true, confirm_id: 3 } })
+    const root = await showScreen(Settings)
+    expect(rowKeys(root)).toEqual(['ref.reward', 'ref.first_percent'])
+    expect(row(root, 'ref.reward').textContent).toContain('Деньги на баланс')
+
+    ;(row(root, 'ref.reward').querySelector('button.main') as HTMLButtonElement).click()
+    await settle()
+    const pick = root.querySelector('select[id="set-ref.reward"]') as HTMLSelectElement
+    expect([...pick.options].map((o) => o.textContent)).toEqual(['Деньги на баланс', 'Дни подписки'])
+    type(pick, 'days')
+    save(root).click()
+    await settle()
+    expect(calls.filter((c) => c.path === '/settings/set').map((c) => c.body)).toEqual([{ key: 'ref.reward', value: 'days' }])
   })
 
   it('адрес ключа открывает его строку', async () => {

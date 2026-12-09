@@ -9,32 +9,29 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
-// ref.days: за первую покупку приглашённого, оплатившего настоящими деньгами, подписка пригласившего длиннее
-// на ref.days дней и приходит notify.ref_days с новой датой. Живая подписка продлевается от даты окончания,
-// истёкшая от сегодня, без подписки дней нет. Вторая покупка друга и деньги админа дней не дают, денежный бонус
-// идёт как раньше и не нужен для дней.
+// Режим «дни» (ref.reward=days): за первую покупку приглашённого, оплатившего настоящими деньгами, подписка
+// пригласившего длиннее на ref.days дней и приходит notify.ref_days с новой датой. Живая подписка продлевается
+// от даты окончания, истёкшая от сегодня, без подписки дней нет. Вторая покупка друга и деньги админа дней
+// не дают, денежного бонуса в этом режиме нет, даже если проценты заданы.
 func TestReferralDays(t *testing.T) {
 	day := 24 * time.Hour
 	cases := []struct {
 		name    string
-		percent string // ref.first_percent
-		sub     bool   // у пригласившего есть подписка на 30 дней
-		expired bool   // подписка пригласившего закончилась до покупки друга
-		paid    bool   // друг платит настоящими деньгами, иначе деньги от админа
-		days    int    // на сколько дней длиннее подписка пригласившего
-		bonus   int64  // денежный бонус пригласившему
+		sub     bool // у пригласившего есть подписка на 30 дней
+		expired bool // подписка пригласившего закончилась до покупки друга
+		paid    bool // друг платит настоящими деньгами, иначе деньги от админа
+		days    int  // на сколько дней длиннее подписка пригласившего
 	}{
-		{name: "друг оплатил", percent: "10", sub: true, paid: true, days: 7, bonus: 1500},
-		{name: "без денежного бонуса", percent: "0", sub: true, paid: true, days: 7},
-		{name: "истёкшая от сегодня", percent: "10", sub: true, expired: true, paid: true, days: 7, bonus: 1500},
-		{name: "без подписки", percent: "10", paid: true, bonus: 1500},
-		{name: "деньги админа", percent: "10", sub: true},
+		{name: "друг оплатил", sub: true, paid: true, days: 7},
+		{name: "истёкшая от сегодня", sub: true, expired: true, paid: true, days: 7},
+		{name: "без подписки", paid: true},
+		{name: "деньги админа", sub: true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			e := newEnv(t)
 			ctx := context.Background()
-			for k, v := range map[string]string{"ref.days": "7", "ref.first_percent": c.percent} {
+			for k, v := range map[string]string{"ref.reward": "days", "ref.days": "7", "ref.first_percent": "10"} {
 				if err := e.cfg.Set(k, v); err != nil {
 					t.Fatal(err)
 				}
@@ -62,8 +59,8 @@ func TestReferralDays(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if got := balance(t, e.st, e.user.ID) - bal; got != c.bonus {
-				t.Errorf("денежный бонус %d, ждали %d", got, c.bonus)
+			if got := balance(t, e.st, e.user.ID) - bal; got != 0 {
+				t.Errorf("денежный бонус %d в режиме дней", got)
 			}
 			sub, err := e.c.Sub(ctx, e.user.ID)
 			if !c.sub {
@@ -104,9 +101,7 @@ func TestReferralDays(t *testing.T) {
 func TestReferralDaysSyncPanel(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
-	if err := e.cfg.Set("ref.days", "7"); err != nil {
-		t.Fatal(err)
-	}
+	refDaysMode(t, e, "7")
 	e.bought(t)
 	tr := e.tariff(t, "Год", core.Period{Days: 365, Price: 15000})
 	friend, _ := e.c.RegisterRef(ctx, 2002, "petr", "ru", e.user.RefCode)
@@ -120,16 +115,31 @@ func TestReferralDaysSyncPanel(t *testing.T) {
 	}
 }
 
-// RefDays отдаёт, сколько дней получит пригласивший за друга: подсказка приглашения говорит о днях, когда их больше нуля.
+// RefReward и RefDays отдают режим и сколько дней получит пригласивший за друга: по умолчанию деньги, и в режиме
+// денег дней нет, даже если ref.days задан.
 func TestRefDays(t *testing.T) {
 	e := newEnv(t)
-	if n := e.c.RefDays(); n != 0 {
-		t.Fatalf("по умолчанию %d дней", n)
+	if r, n := e.c.RefReward(), e.c.RefDays(); r != core.RefRewardMoney || n != 0 {
+		t.Fatalf("по умолчанию режим %q и %d дней", r, n)
 	}
 	if err := e.cfg.Set("ref.days", "7"); err != nil {
 		t.Fatal(err)
 	}
-	if n := e.c.RefDays(); n != 7 {
-		t.Fatalf("ref.days 7, а ядро отдаёт %d", n)
+	if n := e.c.RefDays(); n != 0 {
+		t.Fatalf("в режиме денег ядро отдаёт %d дней", n)
+	}
+	refDaysMode(t, e, "7")
+	if r, n := e.c.RefReward(), e.c.RefDays(); r != core.RefRewardDays || n != 7 {
+		t.Fatalf("режим дней: %q и %d дней, ждали days и 7", r, n)
+	}
+}
+
+// refDaysMode включает режим «дни» с days днями за друга.
+func refDaysMode(t *testing.T, e *env, days string) {
+	t.Helper()
+	for k, v := range map[string]string{"ref.reward": "days", "ref.days": days} {
+		if err := e.cfg.Set(k, v); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

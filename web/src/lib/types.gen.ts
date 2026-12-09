@@ -150,6 +150,11 @@ export interface AdminChatCode {
   link: string;
 }
 
+export interface AdminChoice {
+  value: string;
+  label: string;
+}
+
 export interface AdminConfirm {
   id: number;
   kind: string;
@@ -610,6 +615,8 @@ export interface AdminSetting {
   confirm: boolean;
   restart: boolean;
   screen: string;
+  choices?: AdminChoice[];
+  when?: string;
 }
 
 export interface AdminSettingList {

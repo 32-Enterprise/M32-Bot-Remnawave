@@ -50,27 +50,30 @@ func (b *Bot) showRef(ctx context.Context, r *req) error {
 	return b.show(ctx, r, s)
 }
 
-// refBonus это строки о том, что получит пригласивший за первую оплату друга, с пустой строкой перед ними:
-// деньги из настроек ref.first_fixed и ref.first_percent, дни подписки из ядра (RefDays). Ничего нет: строк нет.
+// refBonus это строка о том, что получит пригласивший за первую оплату друга, с пустой строкой перед ней, по режиму
+// бонуса: в режиме дней дни подписки из ядра (RefDays), иначе деньги из ref.first_fixed и ref.first_percent.
+// Ничего нет: строки нет.
 func (b *Bot) refBonus(r *req) string {
-	fixed, pct := b.cfg.Int("ref.first_fixed"), b.cfg.Int("ref.first_percent")
-	vars := map[string]string{"amount": money(fixed), "percent": strconv.FormatInt(pct, 10)}
-	var lines []string
-	switch {
-	case fixed > 0 && pct > 0:
-		lines = append(lines, b.t(r, "ref.bonus_both", vars))
-	case fixed > 0:
-		lines = append(lines, b.t(r, "ref.bonus_fixed", vars))
-	case pct > 0:
-		lines = append(lines, b.t(r, "ref.bonus_percent", vars))
-	}
-	if days := b.core.RefDays(); days > 0 {
-		lines = append(lines, b.t(r, "ref.bonus_days", map[string]string{"days": strconv.Itoa(days)}))
-	}
-	if len(lines) == 0 {
+	if b.core.RefReward() == core.RefRewardDays {
+		if days := b.core.RefDays(); days > 0 {
+			return "\n\n" + b.t(r, "ref.bonus_days", map[string]string{"days": strconv.Itoa(days)})
+		}
 		return ""
 	}
-	return "\n\n" + strings.Join(lines, "\n")
+	fixed, pct := b.cfg.Int("ref.first_fixed"), b.cfg.Int("ref.first_percent")
+	vars := map[string]string{"amount": money(fixed), "percent": strconv.FormatInt(pct, 10)}
+	key := ""
+	switch {
+	case fixed > 0 && pct > 0:
+		key = "ref.bonus_both"
+	case fixed > 0:
+		key = "ref.bonus_fixed"
+	case pct > 0:
+		key = "ref.bonus_percent"
+	default:
+		return ""
+	}
+	return "\n\n" + b.t(r, key, vars)
 }
 
 func (b *Bot) onPromoAsk(ctx context.Context, r *req, _ Data) error {

@@ -105,6 +105,18 @@ describe('экран «Настройки»', () => {
     expect(shownValue(row({ value: '' }))).toEqual({ text: 'пусто', empty: true })
   })
 
+  it('режим приглашений: значение выбора подписью варианта, ключи другого режима не показываются', () => {
+    const reward = golden<AdminSettingList>('admin_settings_choice').items[0]!
+    const days = golden<AdminSettingList>('admin_settings_when').items[0]!
+    const percent = row({ key: 'ref.first_percent', group: 'referral', kind: 'int', value: '10', when: 'ref.reward=money' })
+    const refKeys = (list: AdminSetting[]) => task('sales', settingsPage(list)).subs.flatMap((s) => s.rows.map((r) => r.s.key))
+    expect(shownValue(reward).text).toBe('Деньги на баланс')
+    expect(settingView(reward).choices.map((c) => c.value)).toEqual(['money', 'days'])
+    expect(refKeys([reward, percent, days])).toEqual(['ref.reward', 'ref.first_percent'])
+    expect(refKeys([{ ...reward, value: 'days' }, percent, days])).toEqual(['ref.reward', 'ref.days'])
+    expect(settingsPage([reward, percent, days]).counts.all).toBe(settingsPage([reward, percent]).counts.all)
+  })
+
   it('адрес: группа, опасные действия или ключ', () => {
     expect(targetOf('look')).toEqual({ task: 'look' })
     expect(targetOf('danger')).toEqual({ danger: true })

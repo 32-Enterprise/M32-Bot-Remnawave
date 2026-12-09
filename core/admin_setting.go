@@ -235,9 +235,11 @@ type SettingInfo struct {
 	Value   string // у секрета маска: ••••1a2b
 	Changed bool
 	Secret  bool
-	Confirm bool   // меняется только через «Да» владельца
-	Restart bool   // новое значение действует после перезапуска службы
-	Screen  string // экран админки, где настройку правят; пусто: общие «Настройки»
+	Confirm bool              // меняется только через «Да» владельца
+	Restart bool              // новое значение действует после перезапуска службы
+	Screen  string            // экран админки, где настройку правят; пусто: общие «Настройки»
+	Choices []settings.Choice // варианты настройки-выбора
+	When    string            // «ключ=значение»: настройка действует только при таком значении выбора
 }
 
 // maskText показывает секрет маской: четыре точки и последние 4 символа длинного секрета.
@@ -264,7 +266,8 @@ func (c *Core) SettingList(ctx context.Context, actor Actor) ([]SettingInfo, err
 			v = maskText(cfg.Masked(d.Key))
 		}
 		out = append(out, SettingInfo{Key: d.Key, Kind: d.Kind.String(), Group: d.Group, Desc: d.Desc, Default: d.Default,
-			Value: v, Changed: changed, Secret: d.Secret, Confirm: settings.NeedsConfirm(d.Key), Restart: d.Restart, Screen: d.Screen})
+			Value: v, Changed: changed, Secret: d.Secret, Confirm: settings.NeedsConfirm(d.Key), Restart: d.Restart, Screen: d.Screen,
+			Choices: d.Choices, When: d.When})
 	}
 	return out, nil
 }

@@ -1,0 +1,27 @@
+{
+  "items": [
+    {
+      "key": "ref.reward",
+      "kind": "string",
+      "group": "referral",
+      "desc": "Чем награждать за друга. Деньги на баланс по настройкам ниже или дни подписки пригласившему, работает только выбранное",
+      "default": "money",
+      "value": "money",
+      "changed": false,
+      "secret": false,
+      "confirm": true,
+      "restart": false,
+      "screen": "",
+      "choices": [
+        {
+          "value": "money",
+          "label": "Деньги на баланс"
+        },
+        {
+          "value": "days",
+          "label": "Дни подписки"
+        }
+      ]
+    }
+  ]
+}

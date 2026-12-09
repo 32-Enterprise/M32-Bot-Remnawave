@@ -54,6 +54,9 @@ func TestAdminSettingsGoldenAndMask(t *testing.T) {
 	// читается при старте: у него перезапуск.
 	golden(t, "admin_settings_screen", e.get(e.owner, "/api/admin/settings?q=app.miniapp").Body.Bytes())
 	golden(t, "admin_settings_restart", e.get(e.owner, "/api/admin/settings?q=bot.polling").Body.Bytes())
+	// Выбор режима бонуса за друга с вариантами, ключи дней и денег с условием показа.
+	golden(t, "admin_settings_choice", e.get(e.owner, "/api/admin/settings?q=ref.reward").Body.Bytes())
+	golden(t, "admin_settings_when", e.get(e.owner, "/api/admin/settings?q=ref.days").Body.Bytes())
 	if rec = e.post(e.owner, "/api/admin/settings/set", `{"key":"trial.days","value":"много"}`); rec.Code != 400 || errCode(t, rec) != core.ErrBadSetting.Code {
 		t.Errorf("неверный тип: %d %s", rec.Code, rec.Body)
 	}

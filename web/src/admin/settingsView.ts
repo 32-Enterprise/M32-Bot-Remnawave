@@ -181,9 +181,11 @@ export function fold(s: string): string {
   return out
 }
 
-/** Значение строки для показа: деньги в рублях, секрет без значения, пустое словом. */
+/** Значение строки для показа: деньги в рублях, выбор подписью варианта, секрет без значения, пустое словом. */
 export function shownValue(s: AdminSetting): { text: string; empty: boolean } {
   if (s.secret) return { text: s.value ? 'задан' : 'не задан', empty: !s.value }
+  const choice = s.choices?.find((c) => c.value === s.value)
+  if (choice) return { text: choice.label, empty: false }
   if (s.kind === 'bool') return { text: s.value === 'true' ? 'вкл' : 'выкл', empty: false }
   if (s.value === '') return { text: 'пусто', empty: true }
   if (s.kind === 'money') return { text: rub(Number(s.value)).replace(',00 ₽', ' ₽'), empty: false }
@@ -226,13 +228,20 @@ export interface SettingsPage {
 
 const titleOf = (id: string) => menuItems.find((i) => i.id === id)?.title ?? id
 
+// Настройка с условием «ключ=значение» действует только при таком значении выбора: в другом режиме её не видно.
+function active(s: AdminSetting, values: Map<string, string>): boolean {
+  if (!s.when) return true
+  const [key, value] = s.when.split('=')
+  return values.get(key!) === value
+}
+
 const flagged = (s: AdminSetting, f: Filter) => (f === 'changed' ? s.changed : f === 'confirm' ? s.confirm : f === 'restart' ? s.restart : true)
 
 const DANGER_WORDS = fold('опасные действия токен бота bot.token ссылка входа в админку ворота')
 
 /**
  * Экран «Настройки» под поиск (по подписи, описанию и ключу) и отметку (изменённые, через «Да», после перезапуска).
- * С отметкой видны только строки, ссылки на экраны нет. Служебные ключи не показываются.
+ * С отметкой видны только строки, ссылки на экраны нет. Служебные ключи и ключи другого режима не показываются.
  */
 export function settingsPage(items: AdminSetting[], query = '', filter: Filter = ''): SettingsPage {
   const q = fold(query.trim())
@@ -241,8 +250,9 @@ export function settingsPage(items: AdminSetting[], query = '', filter: Filter =
   const owned = new Map<string, AdminSetting[]>()
   const counts = { all: 0, changed: 0, confirm: 0, restart: 0 }
   let token: AdminSetting | null = null
+  const values = new Map(items.map((s) => [s.key, s.value]))
   for (const s of items) {
-    if (s.group === 'internal') continue
+    if (s.group === 'internal' || !active(s, values)) continue
     if (s.key === TOKEN_KEY) {
       token = s
       continue

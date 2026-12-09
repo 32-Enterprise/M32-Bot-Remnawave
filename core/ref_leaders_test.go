@@ -9,7 +9,8 @@ import (
 )
 
 // Кто сколько привёл: пригласившие по числу пришедших, сколько из них купили, сколько денег и дней начислено.
-// Бонус, который пригласивший сам получил как приглашённый, в его начисленное не входит.
+// Бонус, который пригласивший сам получил как приглашённый, в его начисленное не входит. Владелец сменил режим
+// с денег на дни: начисленное до смены остаётся в списке.
 func TestRefLeaders(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
@@ -35,22 +36,28 @@ func TestRefLeaders(t *testing.T) {
 	for i := range 5 {
 		friends = append(friends, reg(int64(2000+i), "", e.user.RefCode))
 	}
-	for _, f := range friends[:2] {
+	buy := func(f core.User) {
+		t.Helper()
 		e.pay(t, f.ID, 15000)
 		if _, err := e.c.Buy(ctx, f.ID, tr.ID, 30); err != nil {
 			t.Fatal(err)
 		}
 	}
+	buy(friends[0])
 	// Анна пришла от Ивана, заплатила и получила бонус приглашённого, сама привела одного.
 	anna := reg(3001, "anna", e.user.RefCode)
 	e.pay(t, anna.ID, 15000)
 	reg(3002, "", anna.RefCode)
+	if err := e.cfg.Set("ref.reward", "days"); err != nil {
+		t.Fatal(err)
+	}
+	buy(friends[1])
 	list, err := e.c.RefLeaders(ctx, core.AsActor(owner))
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []core.RefLeader{
-		{UserID: e.user.ID, TgID: 1001, Username: "ivan", Invited: 6, Bought: 2, Earned: 3000, Days: 14},
+		{UserID: e.user.ID, TgID: 1001, Username: "ivan", Invited: 6, Bought: 2, Earned: 1500, Days: 7},
 		{UserID: anna.ID, TgID: 3001, Username: "anna", Invited: 1},
 	}
 	if !reflect.DeepEqual(list, want) {

@@ -35,7 +35,7 @@ func TestMoneySettingsNeedYes(t *testing.T) {
 		}
 	}
 	for _, key := range []string{"manual.details", "stars.rate", "ref.first_percent", "ref.first_fixed", "ref.each_percent",
-		"ref.welcome_bonus", "ref.min_paid", "ref.days", "addons.traffic", "addons.device_month", "yookassa.return_url", "wata.return_url",
+		"ref.welcome_bonus", "ref.min_paid", "ref.days", "ref.reward", "addons.traffic", "addons.device_month", "yookassa.return_url", "wata.return_url",
 		"platega.return_url", "yoomoney.return_url", "yookassa.secret_key", "panel.webhook_secret", "admin.allow_ips"} {
 		if !settings.NeedsConfirm(key) {
 			t.Errorf("%s меняется без «Да»", key)

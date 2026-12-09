@@ -25,16 +25,26 @@ func TestAdminRefLeadersGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.RegisterRef(contextBG, 4102, "", "ru", ivan.RefCode); err != nil {
+	olga, err := e.c.RegisterRef(contextBG, 4102, "", "ru", ivan.RefCode)
+	if err != nil {
 		t.Fatal(err)
 	}
-	p := e.payment(4101, "manual", 100000)
-	if err := e.c.ConfirmPayment(contextBG, e.c.ConsoleActor(), p.ID); err != nil {
+	// Петр купил при бонусе деньгами, Ольга после смены режима на дни: в списке и деньги, и дни.
+	buy := func(tg, id int64) {
+		t.Helper()
+		p := e.payment(tg, "manual", 100000)
+		if err := e.c.ConfirmPayment(contextBG, e.c.ConsoleActor(), p.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := coretest.Buy(contextBG, e.c, id, tr.ID, 365); err != nil {
+			t.Fatal(err)
+		}
+	}
+	buy(4101, petr.ID)
+	if err := e.cfg.Set("ref.reward", "days"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := coretest.Buy(contextBG, e.c, petr.ID, tr.ID, 365); err != nil {
-		t.Fatal(err)
-	}
+	buy(4102, olga.ID)
 	if _, err := e.c.RegisterRef(contextBG, 4103, "", "ru", petr.RefCode); err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +58,7 @@ func TestAdminRefLeadersGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []AdminRefLeader{
-		{UserID: ivan.ID, TgID: 4001, Username: "ivan", Invited: 2, Bought: 1, Earned: 10000, Days: 7},
+		{UserID: ivan.ID, TgID: 4001, Username: "ivan", Invited: 2, Bought: 2, Earned: 10000, Days: 7},
 		{UserID: petr.ID, TgID: 4101, Username: "petr", Invited: 1},
 	}
 	if len(out.Items) != 2 || out.Items[0] != want[0] || out.Items[1] != want[1] {
