@@ -17,4 +17,8 @@ func TestAppPageLinksManifest(t *testing.T) {
 			t.Errorf("в app/index.html нет %s", want)
 		}
 	}
+	// theme-color вшивает сервер из палитры: свой в сборке встал бы первым, и браузер взял бы его.
+	if strings.Contains(string(page), "theme-color") {
+		t.Error("в app/index.html зашит theme-color")
+	}
 }

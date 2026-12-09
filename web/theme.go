@@ -88,11 +88,11 @@ func withTheme(page []byte, t Theme, csp string) ([]byte, string) {
 	return out, csp + "; style-src 'self' 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
 }
 
-// withAppMeta вшивает в кабинет метатеги app.fullscreen, app.style и своего дизайна. Полный экран только true
+// withAppMeta вшивает в кабинет theme-color палитры, метатеги app.fullscreen, app.style и своего дизайна. Полный экран только true
 // или false, вид только из строчных латинских букв, иначе его метатега нет и кабинет берёт вид по умолчанию.
 // CSP метатеги не касается.
 func withAppMeta(page []byte, t Theme) []byte {
-	meta := `<meta name="worker-fullscreen" content="` + strconv.FormatBool(t.Fullscreen) + `">`
+	meta := themeColors(t) + `<meta name="worker-fullscreen" content="` + strconv.FormatBool(t.Fullscreen) + `">`
 	if styleRe.MatchString(t.Style) {
 		meta += `<meta name="worker-style" content="` + t.Style + `">`
 	}

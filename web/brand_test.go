@@ -54,3 +54,26 @@ func TestEmptyNameKeepsTitle(t *testing.T) {
 		t.Errorf("без названия:\n%s", body)
 	}
 }
+
+// Цвет строки браузера и шапки телефона (theme-color) кабинет берёт из фона палитры бренда, светлой и тёмной
+// стороны. Чужое значение не вшивается. Админке он не нужен.
+func TestThemeColorMeta(t *testing.T) {
+	th := goodTheme()
+	body := get(newHandler(page(), func() Theme { return th }), "GET", "/app/").Body.String()
+	for _, want := range []string{
+		`<meta name="theme-color" content="#f3f0ea" media="(prefers-color-scheme: light)">`,
+		`<meta name="theme-color" content="#121413" media="(prefers-color-scheme: dark)">`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("нет %s:\n%s", want, body)
+		}
+	}
+	if admin := get(newHandler(page(), func() Theme { return th }), "GET", "/admin/").Body.String(); strings.Contains(admin, "theme-color") {
+		t.Errorf("theme-color в админке:\n%s", admin)
+	}
+	th.Dark = []Var{{"bg", `#000"><script>`}}
+	body = get(newHandler(page(), func() Theme { return th }), "GET", "/app/").Body.String()
+	if strings.Contains(body, "script") || strings.Contains(body, "prefers-color-scheme: dark") {
+		t.Errorf("чужой цвет вшит:\n%s", body)
+	}
+}

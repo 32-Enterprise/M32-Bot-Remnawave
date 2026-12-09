@@ -18,8 +18,8 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
-// Цвета манифеста взяты из светлой темы страницы (web/src/lib/theme.css): манифест не знает о тёмной.
-// Тест сверяет их с файлом темы.
+// Цвета набора forest из светлой темы страницы (web/src/lib/theme.css): ими манифест и иконка по умолчанию
+// обходятся без палитры. Тест сверяет их с файлом темы.
 const (
 	manifestBg     = "#f3f0ea"
 	manifestAccent = "#1f6f5c"
@@ -91,10 +91,15 @@ func serveManifest(w http.ResponseWriter, r *http.Request, d ManifestDeps) {
 		side = cfg.Width
 	}
 	name := strings.TrimSpace(d.Name())
+	// Фон светлой стороны палитры, как у страницы кабинета: манифест не знает о тёмной.
+	bg := manifestBg
+	if d.Palette != nil {
+		bg = d.Palette().Light.Bg
+	}
 	body, err := json.Marshal(map[string]any{
 		"name": name, "short_name": shortName(name),
 		"start_url": "/app/", "scope": "/app/", "display": "standalone",
-		"background_color": manifestBg, "theme_color": manifestBg,
+		"background_color": bg, "theme_color": bg,
 		"icons": []map[string]string{{"src": "/app/icon.png", "sizes": strconv.Itoa(side) + "x" + strconv.Itoa(side),
 			"type": "image/png", "purpose": "any"}},
 	})

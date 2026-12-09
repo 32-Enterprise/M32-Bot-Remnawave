@@ -201,6 +201,17 @@ func TestManifestOnlyGetAndKnownPaths(t *testing.T) {
 }
 
 // Цвета манифеста совпадают со светлой темой страницы: правка темы без правки манифеста ловится здесь.
+// Цвета манифеста идут из палитры бренда: фон светлой стороны, как у страницы кабинета до загрузки.
+func TestManifestColorsFollowPalette(t *testing.T) {
+	m := newManifestEnv()
+	m.palette, _ = core.PaletteSet("ocean")
+	var mf manifestBody
+	decode(t, m.get("/app/manifest.webmanifest"), &mf)
+	if mf.ThemeColor != m.palette.Light.Bg || mf.BackgroundColor != m.palette.Light.Bg || mf.ThemeColor == manifestBg {
+		t.Fatalf("цвета манифеста %+v, ждали %s", mf, m.palette.Light.Bg)
+	}
+}
+
 func TestManifestColorsMatchTheme(t *testing.T) {
 	css, err := os.ReadFile("../web/src/lib/theme.css")
 	if err != nil {

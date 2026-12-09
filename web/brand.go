@@ -31,6 +31,23 @@ func withAdminName(page []byte, t Theme) []byte {
 	return withTitle(page, html.EscapeString(t.Name)+": админка")
 }
 
+// themeColors это метатеги theme-color кабинета: фон светлой и тёмной стороны палитры. Сторона без фона или
+// с чужим значением не даёт метатега, и браузер красит строку сам.
+func themeColors(t Theme) string {
+	out := ""
+	for _, side := range []struct {
+		vars   []Var
+		scheme string
+	}{{t.Light, "light"}, {t.Dark, "dark"}} {
+		for _, v := range side.vars {
+			if v.Name == "bg" && varColor.MatchString(v.Hex) {
+				out += `<meta name="theme-color" content="` + v.Hex + `" media="(prefers-color-scheme: ` + side.scheme + `)">`
+			}
+		}
+	}
+	return out
+}
+
 // iconURL это полный адрес иконки для og:image. Адрес сервиса не https или с путём: путь от корня.
 func iconURL(origin string) string {
 	if o, err := url.Parse(origin); err == nil && o.Scheme == "https" && hostPortRe.MatchString(o.Host) && o.Path == "" {
