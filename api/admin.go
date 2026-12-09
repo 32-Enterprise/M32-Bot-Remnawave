@@ -38,10 +38,21 @@ type adminAPI struct {
 // RegisterAdmin заводит адреса /api/admin/*: вход без сессии и таблицу прав со всем остальным.
 func RegisterAdmin(s *Server, d AdminDeps) {
 	a := &adminAPI{s: s, d: d, keys: &guard.Limiter{Max: keyRate, Window: time.Minute, Now: d.Now}}
-	s.Handle("POST /api/admin/login", a.login)
-	s.Handle("POST /api/admin/login/poll", a.loginPoll)
+	s.Handle("POST /api/admin/login", noKey(a.login))
+	s.Handle("POST /api/admin/login/poll", noKey(a.loginPoll))
 	for _, rt := range a.routes() {
 		s.Handle(rt.Pattern, a.guarded(rt))
+	}
+}
+
+// noKey закрывает ключу чтения вход в админку: ворота пускают ключ к любому адресу API, а ключу открыта только
+// таблица прав (guarded).
+func noKey(h Handler) Handler {
+	return func(w http.ResponseWriter, r *http.Request) (any, error) {
+		if _, ok := readKeyToken(r); ok {
+			return nil, core.ErrForbidden
+		}
+		return h(w, r)
 	}
 }
 
