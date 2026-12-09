@@ -36,9 +36,13 @@ describe('друзья и история «Свет»', () => {
     expect(root.querySelector('.copy')?.getAttribute('aria-label')).toBeTruthy()
   })
 
-  it('друзья: подсказка о днях, когда за друга положены дни', async () => {
-    const { root } = await show(Ref, { ref: vi.fn(async () => ({ ...golden<RefResponse>('ref'), days: 7 })) })
+  it('друзья в режиме дней: подсказка о днях и полученные дни вместо денег', async () => {
+    const ref = { ...golden<RefResponse>('ref'), reward: 'days', days: 7, earned_days: 21 }
+    const { root } = await show(Ref, { ref: vi.fn(async () => ref) })
     expect(root.textContent).toContain('app.ref_hint_days')
+    expect(root.textContent).not.toContain('app.ref_hint ')
+    expect(root.querySelector('.earned dt')?.textContent).toBe('app.ref_earned_days')
+    expect(root.querySelector('.earned dd')?.textContent).toBe('21')
   })
 
   it('друзья: кнопка копирования кладёт свою ссылку в буфер', async () => {

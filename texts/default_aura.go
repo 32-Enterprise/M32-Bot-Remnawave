@@ -24,6 +24,8 @@ var auraDefs = []Def{
 	{Key: "app.aura_autorenew_next", Params: []string{"date", "amount"}, Default: "{date} продлим за {amount} с баланса", En: "Renews on {date} for {amount} from balance"},
 	{Key: "app.aura_for_term", Params: []string{"term"}, Default: "за {term}", En: "for {term}"},
 	{Key: "app.aura_ref_hint", Default: "Бонус на баланс, когда друг купит подписку", En: "A balance bonus when a friend buys a plan"},
+	{Key: "app.aura_ref_hint_days", Params: []string{"days"}, Default: "+{days|день|дня|дней} подписки за каждого купившего друга",
+		En: "+{days|day|days} of subscription for every friend who subscribes"},
 	{Key: "app.aura_ops", Default: "Операции", En: "Transactions"},
 	{Key: "app.aura_all", Default: "Все", En: "All"},
 	{Key: "app.aura_plans", Default: "Тарифы", En: "Plans"},

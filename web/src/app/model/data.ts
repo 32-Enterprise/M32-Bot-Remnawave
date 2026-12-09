@@ -1,7 +1,7 @@
 // Чтение для экранов видов: тарифы, устройства, ссылка подписки, история, друзья, подарки. Вид не зовёт API сам,
 // а берёт загрузчик отсюда. on=false: раздел выключен или данных быть не может, запроса нет, ответ пустой.
 // auto=false: загрузчик ждёт первого reload (экран сам решает, когда список нужен).
-import type { Translate } from '../../lib/texts'
+import { money, type Translate } from '../../lib/texts'
 import type { ConnectResponse, DevicesResponse, GiftsResponse, HistoryResponse, RefResponse, TariffsResponse } from '../../lib/types.gen'
 import { createLoader, type Loader } from '../../lib/view'
 import type { ModelDeps } from './deps'
@@ -19,12 +19,23 @@ export const connectLoader = (d: Deps, on = true, opts: Opts = {}): Loader<Conne
 
 export const historyLoader = (d: Deps, on = true, opts: Opts = {}): Loader<HistoryResponse> => quiet(on, () => d.ep.history(), { items: [] }, opts)
 
-export const refLoader = (d: Deps, on = true, opts: Opts = {}): Loader<RefResponse> => quiet(on, () => d.ep.ref(), { link: '', invited: 0, bought: 0, earned: 0, days: 0 }, opts)
+export const refLoader = (d: Deps, on = true, opts: Opts = {}): Loader<RefResponse> => quiet(on, () => d.ep.ref(), { link: '', invited: 0, bought: 0, earned: 0, reward: 'money', days: 0, earned_days: 0 }, opts)
 
-/** Подсказка приглашения: о днях подписки, когда за друга они положены (days > 0), иначе о бонусе на баланс. Пока друзья не загрузились, пусто. */
-export function refHint(r: RefResponse | null, t: Translate): string {
+/** Текст по режиму бонуса за друга: в режиме дней ключ days с числом дней (дней ноль: пусто), иначе ключ money.
+ * Режимы не смешиваются. Пока друзья не загрузились, пусто. */
+export function refTile(r: RefResponse | null, t: Translate, money: string, days: string): string {
   if (!r) return ''
-  return r.days > 0 ? t('app.ref_hint_days', { days: r.days }) : t('app.ref_hint')
+  if (r.reward === 'days') return r.days > 0 ? t(days, { days: r.days }) : ''
+  return t(money)
+}
+
+/** Подсказка приглашения: о днях подписки в режиме дней, о бонусе на баланс в режиме денег. */
+export const refHint = (r: RefResponse | null, t: Translate): string => refTile(r, t, 'app.ref_hint', 'app.ref_hint_days')
+
+/** Сколько получено за друзей по режиму бонуса: дни подписки или деньги на баланс, с подписью цифры. */
+export function refGot(r: RefResponse, t: Translate, lang: string): { value: string; label: string } {
+  if (r.reward === 'days') return { value: String(r.earned_days), label: t('app.ref_earned_days') }
+  return { value: money(t, r.earned, lang), label: t('app.ref_earned') }
 }
 
 export const giftsLoader = (d: Deps, on = true, opts: Opts = {}): Loader<GiftsResponse> => quiet(on, () => d.ep.gifts(), { gifts: [] }, opts)

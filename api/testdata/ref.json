@@ -3,5 +3,7 @@
   "invited": 0,
   "bought": 0,
   "earned": 0,
-  "days": 0
+  "reward": "money",
+  "days": 0,
+  "earned_days": 0
 }

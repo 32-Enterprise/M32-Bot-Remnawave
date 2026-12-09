@@ -143,7 +143,8 @@ func TestRefShowsBonus(t *testing.T) {
 	}
 	e.set(t, "ref.reward", "days")
 	e.press(t, userTg, 5, "ref")
-	if got := render(e.api.take()); strings.Contains(got, "на баланс") || !strings.Contains(got, "продлится на 7 дней") {
+	if got := render(e.api.take()); strings.Contains(got, "на баланс") || !strings.Contains(got, "продлится на 7 дней") ||
+		strings.Contains(got, "Заработано") || !strings.Contains(got, "| Получено дней | 0 |") {
 		t.Fatalf("в режиме дней: %s", got)
 	}
 }

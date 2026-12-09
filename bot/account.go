@@ -35,7 +35,7 @@ func (b *Bot) showBalance(ctx context.Context, r *req) error {
 	return b.show(ctx, r, s)
 }
 
-// showRef показывает реферальную ссылку и цифры приглашений.
+// showRef показывает реферальную ссылку и цифры приглашений: в режиме дней вместо заработанных денег полученные дни.
 func (b *Bot) showRef(ctx context.Context, r *req) error {
 	st, err := b.core.RefStats(ctx, r.user.ID)
 	if err != nil {
@@ -45,8 +45,12 @@ func (b *Bot) showRef(ctx context.Context, r *req) error {
 	s := Screen{Photo: "ref", Blocks: textBlocks(b.t(r, "ref.show", map[string]string{"link": link, "bonus": b.refBonus(r),
 		"invited": strconv.Itoa(st.Invited), "bought": strconv.Itoa(st.Bought), "earned": money(st.Earned)})),
 		Rows: [][]Button{{Button{Key: "btn.copy_ref", Text: b.t(r, "btn.copy_ref", nil), Copy: link}.as(styleMain)}, b.up(r, "ref")}}
+	got := b.row(r, "row.earned", money(st.Earned))
+	if b.core.RefReward() == core.RefRewardDays {
+		got = b.row(r, "row.earned_days", strconv.Itoa(st.Days))
+	}
 	s.Blocks = append(s.Blocks, table([][]tg.TableCell{b.row(r, "row.invited", strconv.Itoa(st.Invited)),
-		b.row(r, "row.bought", strconv.Itoa(st.Bought)), b.row(r, "row.earned", money(st.Earned))}))
+		b.row(r, "row.bought", strconv.Itoa(st.Bought)), got}))
 	return b.show(ctx, r, s)
 }
 

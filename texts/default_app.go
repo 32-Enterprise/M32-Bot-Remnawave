@@ -210,6 +210,7 @@ var appDefs = []Def{
 	{Key: "app.ref_invited", Default: "Пришло", En: "Joined"},
 	{Key: "app.ref_bought", Default: "Купили", En: "Bought"},
 	{Key: "app.ref_earned", Default: "Заработано", En: "Earned"},
+	{Key: "app.ref_earned_days", Default: "Получено дней", En: "Days earned"},
 	{Key: "app.promo_title", Default: "Промокод", En: "Promo code"},
 	{Key: "app.promo_label", Default: "Введите код", En: "Enter the code"},
 	{Key: "app.promo_apply", Default: "Применить", En: "Apply"},

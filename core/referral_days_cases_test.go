@@ -185,6 +185,9 @@ func TestReferralDaysOnce(t *testing.T) {
 		}
 	}
 	wantRefDays(t, e, before, 7, "три покупки")
+	if st, err := e.c.RefStats(ctx, e.user.ID); err != nil || st.Days != 7 || st.Earned != 0 {
+		t.Fatalf("цифры приглашений %+v %v, ждали 7 дней и 0 денег", st, err)
+	}
 	n := 0
 	for _, k := range notifyKeys(t, e) {
 		if k == "notify.ref_days" {

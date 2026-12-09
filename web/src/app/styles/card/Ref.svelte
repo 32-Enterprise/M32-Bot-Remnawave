@@ -1,13 +1,12 @@
 <script lang="ts">
   // Друзья вида «Карта»: приглашение картой бренда со ссылкой, три цифры колонками через линию (пришло, купили,
-  // заработано), условия словами и снизу «Пригласить друга» и копирование ссылки.
+  // заработано деньгами или днями по режиму бонуса), условия словами и снизу «Пригласить друга» и копирование ссылки.
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
   import { openChat } from '../../../lib/telegram'
-  import { money } from '../../../lib/texts'
   import { useApp } from '../../context'
   import { Copier, shortUrl } from '../../model/copy.svelte'
-  import { refHint, refLoader } from '../../model/data'
+  import { refGot, refHint, refLoader } from '../../model/data'
   import { shareLink } from '../../model/gift.svelte'
   import Bar from './Bar.svelte'
   import Card from './Card.svelte'
@@ -30,6 +29,7 @@
 <Page title={$t('app.ref_title')} back flow lead={r ? lead : undefined}>
   <Async view={$loader} retry={() => loader.reload()}>
     {#snippet children(data)}
+      {@const got = refGot(data, $t, m?.lang ?? 'ru')}
       <div class="solo">
         <Card material="brand" seed={7} class="deal d1" shine>
           <span class="top"><Mark brand={m?.app_name ?? ''} /><span class="brand">{m?.app_name}</span><span class="tier">{$t('app.card_ref_card')}</span></span>
@@ -40,7 +40,7 @@
       <div class="stats rise d2">
         <p><b class="num">{data.invited}</b><span>{$t('app.ref_invited')}</span></p>
         <p><b class="num">{data.bought}</b><span>{$t('app.ref_bought')}</span></p>
-        <p><b class="num">{money($t, data.earned, m?.lang ?? 'ru')}</b><span>{$t('app.ref_earned')}</span></p>
+        <p><b class="num">{got.value}</b><span>{got.label}</span></p>
       </div>
     {/snippet}
   </Async>

@@ -21,11 +21,14 @@ async function show(ref: RefResponse) {
   return r
 }
 
+const money: RefResponse = { link: 'https://t.me/bot?start=ref_A', invited: 0, bought: 0, earned: 0, reward: 'money', days: 0, earned_days: 0 }
+
 describe('друзья «Кошелька»', () => {
   it('три числа, своя ссылка и «Пригласить друга» отправляет ссылку через Telegram', async () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null)
-    const { root } = await show({ link: 'https://t.me/bot?start=ref_A', invited: 4, bought: 2, earned: 30000, days: 0 })
+    const { root } = await show({ ...money, invited: 4, bought: 2, earned: 30000 })
     expect(root.querySelector('header p')?.textContent).toBe('app.ref_hint')
+    expect(root.querySelector('.head small')?.textContent).toBe('app.wallet_ref_hint')
     const dd = [...root.querySelectorAll('dd')].map((d) => d.textContent)
     expect(dd).toEqual(['4', '2', '300 ₽'])
     expect(root.textContent).toContain('t.me/bot?start=ref_A')
@@ -33,8 +36,11 @@ describe('друзья «Кошелька»', () => {
     expect(open).toHaveBeenCalledWith('https://t.me/share/url?url=' + encodeURIComponent('https://t.me/bot?start=ref_A'), '_blank', 'noopener,noreferrer')
   })
 
-  it('за друга положены дни: подсказка о днях', async () => {
-    const { root } = await show({ link: 'https://t.me/bot?start=ref_A', invited: 0, bought: 0, earned: 0, days: 7 })
+  it('режим дней: подсказка и плитка о днях, полученные дни вместо денег', async () => {
+    const { root } = await show({ ...money, invited: 2, bought: 1, reward: 'days', days: 7, earned_days: 7 })
     expect(root.querySelector('header p')?.textContent).toBe('app.ref_hint_days')
+    expect(root.querySelector('.head small')?.textContent).toBe('app.wallet_ref_hint_days')
+    expect([...root.querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['app.ref_invited', 'app.ref_bought', 'app.ref_earned_days'])
+    expect([...root.querySelectorAll('dd')].map((d) => d.textContent)).toEqual(['2', '1', '7'])
   })
 })

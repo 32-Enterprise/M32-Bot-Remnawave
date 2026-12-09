@@ -1,12 +1,11 @@
 <script lang="ts">
-  // Друзья в «Ещё»: две цифры колонками (пришло, заработано), условия словами, «Пригласить друга» и копирование
+  // Друзья в «Ещё»: две цифры колонками (пришло, заработано деньгами или днями по режиму бонуса), условия словами, «Пригласить друга» и копирование
   // ссылки. Ничего не пришло с сервера: блока нет.
   import { useT } from '../../../lib/context'
   import { openChat } from '../../../lib/telegram'
-  import { money } from '../../../lib/texts'
   import { useApp } from '../../context'
   import { Copier } from '../../model/copy.svelte'
-  import { refHint, refLoader } from '../../model/data'
+  import { refGot, refHint, refLoader } from '../../model/data'
   import { shareLink } from '../../model/gift.svelte'
   import Block from './Block.svelte'
   import Icon from './Icon.svelte'
@@ -24,11 +23,12 @@
 
 {#if $ref.status === 'ready'}
   {@const r = $ref.data}
+  {@const got = refGot(r, $t, lang)}
   <Block title={$t('app.card_friends')} link={{ text: $t('app.card_more_link'), go: () => router.go('/ref') }} class="d3">
     <div class="friends">
       <div class="stats">
         <p><b class="num">{r.invited}</b><span>{$t('app.ref_invited')}</span></p>
-        <p><b class="num">{money($t, r.earned, lang)}</b><span>{$t('app.ref_earned')}</span></p>
+        <p><b class="num">{got.value}</b><span>{got.label}</span></p>
       </div>
       <p class="p">{refHint(r, $t)}</p>
       <div class="btns">

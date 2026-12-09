@@ -2,7 +2,7 @@ import { get, type Readable } from 'svelte/store'
 import { describe, expect, it, vi } from 'vitest'
 import type { Loader, View } from '../../lib/view'
 import type { Endpoints } from '../endpoints'
-import { connectLoader, devicesLoader, giftsLoader, historyLoader, refHint, refLoader, tariffsLoader } from './data'
+import { connectLoader, devicesLoader, giftsLoader, historyLoader, refGot, refHint, refLoader, refTile, tariffsLoader } from './data'
 
 const settle = () => new Promise((r) => setTimeout(r, 0))
 
@@ -12,7 +12,7 @@ function api() {
     devices: vi.fn(async () => ({ devices: [{ hwid: 'a' }] })),
     connect: vi.fn(async () => ({ sub_url: 'https://x/sub', apps: [] })),
     history: vi.fn(async () => ({ items: [{ amount: 1, reason: 'topup', created_at: '' }] })),
-    ref: vi.fn(async () => ({ link: 'l', invited: 2, bought: 1, earned: 100, days: 0 })),
+    ref: vi.fn(async () => ({ link: 'l', invited: 2, bought: 1, earned: 100, reward: 'money', days: 0, earned_days: 0 })),
     gifts: vi.fn(async () => ({ gifts: [] })),
   }
 }
@@ -38,7 +38,7 @@ describe('чтение для видов', () => {
       { status: 'ready', data: { devices: [] } },
       { status: 'ready', data: { sub_url: '', apps: [] } },
       { status: 'ready', data: { items: [] } },
-      { status: 'ready', data: { link: '', invited: 0, bought: 0, earned: 0, days: 0 } },
+      { status: 'ready', data: { link: '', invited: 0, bought: 0, earned: 0, reward: 'money', days: 0, earned_days: 0 } },
       { status: 'ready', data: { gifts: [] } },
     ])
   })
@@ -55,11 +55,28 @@ describe('чтение для видов', () => {
     for (const l of lazy) expect(get(l).status).toBe('ready')
   })
 
-  it('подсказка приглашения: о днях, когда за друга есть дни, иначе о бонусе; пока не загрузилось, пусто', () => {
-    const t = (k: string, v?: Record<string, unknown>) => (v ? `${k}:${JSON.stringify(v)}` : k)
-    const ref = { link: 'l', invited: 0, bought: 0, earned: 0, days: 0 }
+  // Режимы не смешиваются: в режиме денег ни слова о днях, в режиме дней ни слова о бонусе на баланс.
+  const t = (k: string, v?: Record<string, unknown>) => (v ? `${k}:${JSON.stringify(v)}` : k)
+  const ref = { link: 'l', invited: 0, bought: 0, earned: 1500, reward: 'money', days: 0, earned_days: 0 }
+  const days = { ...ref, earned: 0, reward: 'days', days: 7, earned_days: 14 }
+
+  it('подсказка приглашения по режиму бонуса; дней ноль или не загрузилось: пусто', () => {
     expect(refHint(ref, t)).toBe('app.ref_hint')
-    expect(refHint({ ...ref, days: 7 }, t)).toBe('app.ref_hint_days:{"days":7}')
+    expect(refHint(days, t)).toBe('app.ref_hint_days:{"days":7}')
+    expect(refHint({ ...days, days: 0 }, t)).toBe('')
     expect(refHint(null, t)).toBe('')
+  })
+
+  it('короткая подпись плитки «Друзья» по режиму бонуса', () => {
+    expect(refTile(ref, t, 'app.wallet_ref_hint', 'app.wallet_ref_hint_days')).toBe('app.wallet_ref_hint')
+    expect(refTile(days, t, 'app.wallet_ref_hint', 'app.wallet_ref_hint_days')).toBe('app.wallet_ref_hint_days:{"days":7}')
+    expect(refTile({ ...days, days: 0 }, t, 'app.wallet_ref_hint', 'app.wallet_ref_hint_days')).toBe('')
+    expect(refTile(null, t, 'app.wallet_ref_hint', 'app.wallet_ref_hint_days')).toBe('')
+  })
+
+  it('сколько получено за друзей: деньги или дни подписки с подписью', () => {
+    const tm = (k: string, v?: Record<string, unknown>) => (k === 'app.money' ? `${v?.amount} ₽` : k)
+    expect(refGot(ref, tm, 'ru')).toEqual({ value: '15 ₽', label: 'app.ref_earned' })
+    expect(refGot(days, tm, 'ru')).toEqual({ value: '14', label: 'app.ref_earned_days' })
   })
 })

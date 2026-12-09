@@ -72,6 +72,7 @@ type RefStats struct {
 	Invited int
 	Bought  int
 	Earned  int64 // копейки
+	Days    int   // дней подписки начислено за друзей (отметки ref_days)
 }
 
 // RefLeader это строка списка «Кто сколько привёл»: пригласивший, сколько пришло по его ссылке, сколько из них

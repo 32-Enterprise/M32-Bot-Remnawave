@@ -5,7 +5,7 @@
   import { useT } from '../../../../lib/context'
   import type { MeResponse } from '../../../../lib/types.gen'
   import { useApp } from '../../../context'
-  import { historyLoader } from '../../../model/data'
+  import { historyLoader, refLoader, refTile } from '../../../model/data'
   import { featureOn } from '../../../model/sections'
   import OpRow from '../ui/OpRow.svelte'
   import { dayMonth } from '../view'
@@ -20,13 +20,15 @@
 
   const ref = $derived(featureOn(me.features, 'referrals'))
   const history = historyLoader(app, untrack(() => featureOn(me.features, 'balance')))
+  // Подпись строки про друзей по режиму бонуса: деньги на баланс или дни подписки.
+  const friends = refLoader(app, untrack(() => featureOn(me.features, 'referrals')))
   const items = $derived($history.status === 'ready' ? $history.data.items.slice(0, 3) : [])
 </script>
 
 {#if ref}
   <button class="invite au-press" type="button" onclick={() => router.go('/ref')}>
     <span class="t">{$t('app.tile_ref')}</span>
-    <span class="s">{$t('app.aura_ref_hint')}</span>
+    <span class="s">{refTile($friends.status === 'ready' ? $friends.data : null, $t, 'app.aura_ref_hint', 'app.aura_ref_hint_days')}</span>
   </button>
 {/if}
 

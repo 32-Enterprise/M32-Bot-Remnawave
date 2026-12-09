@@ -102,7 +102,25 @@ func (s *Store) RefStats(_ context.Context, userID int64) (core.RefStats, error)
 			st.Bought++
 		}
 	}
+	st.Days = s.refDays()[userID]
 	return st, nil
+}
+
+// refDays суммирует дни из отметок ref_days «номер приглашённого:дни» по пригласившим, как запрос store.
+func (s *Store) refDays() map[int64]int {
+	out := map[int64]int{}
+	for key := range s.st.notices {
+		user, rest, _ := strings.Cut(key, "|")
+		kind, ref, _ := strings.Cut(rest, "|")
+		id, err := strconv.ParseInt(user, 10, 64)
+		if err != nil || kind != "ref_days" {
+			continue
+		}
+		_, days, _ := strings.Cut(ref, ":")
+		n, _ := strconv.Atoi(days)
+		out[id] += n
+	}
+	return out
 }
 
 // RefLeaders считает, как запрос store: пришло по users.referrer_id, купили по строкам buy приглашённых, деньги
@@ -134,14 +152,9 @@ func (s *Store) RefLeaders(_ context.Context, limit int) ([]core.RefLeader, erro
 			r.Earned += e.Amount
 		}
 	}
-	for key := range s.st.notices {
-		user, rest, _ := strings.Cut(key, "|")
-		kind, ref, _ := strings.Cut(rest, "|")
-		id, err := strconv.ParseInt(user, 10, 64)
-		if r := rows[id]; err == nil && r != nil && kind == "ref_days" {
-			_, days, _ := strings.Cut(ref, ":")
-			n, _ := strconv.Atoi(days)
-			r.Days += n
+	for id, n := range s.refDays() {
+		if r := rows[id]; r != nil {
+			r.Days = n
 		}
 	}
 	var out []core.RefLeader

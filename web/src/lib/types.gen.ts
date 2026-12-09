@@ -1080,7 +1080,9 @@ export interface RefResponse {
   invited: number;
   bought: number;
   earned: number;
+  reward: string;
   days: number;
+  earned_days: number;
 }
 
 export interface SessionResponse {

@@ -59,15 +59,15 @@ func TestRef(t *testing.T) {
 		t.Fatal(err)
 	}
 	decode(t, e.as(tok, "GET", "/api/app/ref", ""), &out)
-	if out.Days != 0 {
-		t.Fatalf("в режиме денег дней за друга %d", out.Days)
+	if out.Days != 0 || out.Reward != core.RefRewardMoney {
+		t.Fatalf("в режиме денег %q и %d дней за друга", out.Reward, out.Days)
 	}
 	if err := e.cfg.Set("ref.reward", "days"); err != nil {
 		t.Fatal(err)
 	}
 	decode(t, e.as(tok, "GET", "/api/app/ref", ""), &out)
-	if out.Days != 7 {
-		t.Fatalf("дней за друга %d, ждали 7", out.Days)
+	if out.Days != 7 || out.Reward != core.RefRewardDays {
+		t.Fatalf("режим %q и %d дней за друга, ждали days и 7", out.Reward, out.Days)
 	}
 }
 

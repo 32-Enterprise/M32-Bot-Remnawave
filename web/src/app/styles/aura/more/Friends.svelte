@@ -1,10 +1,10 @@
 <script lang="ts">
-  // Друзья: сколько пришло и сколько заработано, «Пригласить» и копирование ссылки. Цифры догружаются отдельно.
+  // Друзья: сколько пришло и сколько заработано (деньги или дни по режиму бонуса), «Пригласить» и копирование ссылки.
+  // Цифры догружаются отдельно.
   import { useT } from '../../../../lib/context'
-  import { money } from '../../../../lib/texts'
   import { useApp } from '../../../context'
   import { Copier } from '../../../model/copy.svelte'
-  import { refLoader } from '../../../model/data'
+  import { refGot, refLoader } from '../../../model/data'
   import Icon from '../ui/Icon.svelte'
 
   interface Props {
@@ -17,13 +17,14 @@
   const ref = refLoader(app)
   const clip = new Copier(win, tg, 'light')
   const r = $derived($ref.status === 'ready' ? $ref.data : null)
+  const got = $derived(r ? refGot(r, $t, lang) : null)
 </script>
 
 <section class="friends au-rise au-d2" aria-label={$t('app.tile_ref')}>
   <p class="t">{$t('app.tile_ref')}</p>
   <div class="stats num">
     <p><b>{r ? r.invited : ''}</b><span>{$t('app.ref_invited')}</span></p>
-    <p><b>{r ? money($t, r.earned, lang) : ''}</b><span>{$t('app.ref_earned')}</span></p>
+    <p><b>{got ? got.value : ''}</b><span>{got ? got.label : '\u00a0'}</span></p>
   </div>
   <div class="acts">
     <button class="btn soft au-sm invite" type="button" onclick={() => router.go('/ref')}><Icon name="send" size={20} />{$t('app.aura_invite')}</button>

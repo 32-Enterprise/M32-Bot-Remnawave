@@ -102,7 +102,8 @@ func (t *coreTx) SetLimit(key string, count int, until time.Time) error {
 	return err
 }
 
-// RefStats считает приглашённых, купивших из них и заработанные бонусы.
+// RefStats считает приглашённых, купивших из них, заработанные бонусы и начисленные дни (отметки ref_days
+// «номер приглашённого:дни»).
 func (s *CoreStore) RefStats(ctx context.Context, userID int64) (core.RefStats, error) {
 	var st core.RefStats
 	err := s.db.R.QueryRowContext(ctx, `
@@ -110,8 +111,10 @@ func (s *CoreStore) RefStats(ctx context.Context, userID int64) (core.RefStats, 
 			(SELECT COUNT(*) FROM users WHERE referrer_id = ?1),
 			(SELECT COUNT(DISTINCT l.user_id) FROM ledger l JOIN users u ON u.id = l.user_id
 			 WHERE u.referrer_id = ?1 AND l.reason = 'buy'),
-			(SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE user_id = ?1 AND reason = 'referral' AND ref_type = 'ref_buy')`,
-		userID).Scan(&st.Invited, &st.Bought, &st.Earned)
+			(SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE user_id = ?1 AND reason = 'referral' AND ref_type = 'ref_buy'),
+			(SELECT COALESCE(SUM(CAST(substr(ref, instr(ref, ':') + 1) AS INTEGER)), 0) FROM notices
+			 WHERE user_id = ?1 AND kind = 'ref_days')`,
+		userID).Scan(&st.Invited, &st.Bought, &st.Earned, &st.Days)
 	return st, err
 }
 
