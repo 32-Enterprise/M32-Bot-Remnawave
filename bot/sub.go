@@ -24,12 +24,15 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.buy", "buy").as(stylePay)}, b.up(r, "sub"))
 		return b.show(ctx, r, s)
 	}
-	name, traffic, devices := b.t(r, "sub.trial_name", nil), b.t(r, "sub.unlimited", nil), b.t(r, "sub.unlimited", nil)
+	var name, traffic, devices string
 	switch {
 	case sub.Imported:
 		tb, dv := core.Limits(sub, core.Tariff{})
 		name, traffic, devices = b.t(r, "sub.imported_name", nil), b.gb(r, tb), b.devicesMax(r, dv)
-	case !sub.Trial:
+	case sub.Trial:
+		tb, dv := b.core.TrialShown()
+		name, traffic, devices = b.t(r, "sub.trial_name", nil), b.gb(r, tb), b.devicesMax(r, dv)
+	default:
 		t, err := b.core.Tariff(ctx, sub.TariffID)
 		if err != nil {
 			return err

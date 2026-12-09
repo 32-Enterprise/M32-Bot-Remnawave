@@ -60,3 +60,24 @@ func TestAutoTrialTextStart(t *testing.T) {
 		t.Fatalf("текстовый режим после пробного:\n%s", got)
 	}
 }
+
+// trial.traffic_hidden: в приветствии и на экране подписки пробный без лимита трафика, устройства из настроек.
+// Без неё экран подписки показывает настоящий лимит пробного.
+func TestTrialHiddenTraffic(t *testing.T) {
+	for _, c := range []struct{ hidden, greet, row string }{
+		{"true", "3 дня, без лимита трафика, 2 устройства", "| Трафик | без лимита |"},
+		{"false", "3 дня, 10 ГБ трафика, 2 устройства", "| Трафик | 10 ГБ |"},
+	} {
+		e := newEnv(t)
+		e.set(t, "bot.mode", "app", "trial.auto", "true", "trial.traffic_gb", "10", "trial.devices", "2", "trial.traffic_hidden", c.hidden)
+		e.text(t, userTg, "/start")
+		if got := render(e.api.take()); !strings.Contains(got, "Пробный период уже включён: "+c.greet) {
+			t.Fatalf("скрыт %s, приветствие:\n%s", c.hidden, got)
+		}
+		e.set(t, "bot.mode", "text")
+		e.press(t, userTg, 5, "sub")
+		if got := render(e.api.take()); !strings.Contains(got, c.row) || !strings.Contains(got, "| Устройства | до 2 |") {
+			t.Fatalf("скрыт %s, экран подписки:\n%s", c.hidden, got)
+		}
+	}
+}

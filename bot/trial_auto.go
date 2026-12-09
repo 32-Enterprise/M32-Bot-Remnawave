@@ -24,11 +24,12 @@ func (b *Bot) startMenu(ctx context.Context, r *req) error {
 	if err != nil {
 		return err
 	}
+	traffic, devices := b.core.TrialShown()
 	s.Text = b.t(r, "bot.trial_started", map[string]string{
 		"app":     b.setting(r, "app.name"),
 		"days":    strconv.Itoa(sub.PeriodDays),
-		"traffic": b.gb(r, b.cfg.Int("trial.traffic_gb")<<30),
-		"devices": strconv.FormatInt(b.cfg.Int("trial.devices"), 10),
+		"traffic": b.gb(r, traffic),
+		"devices": strconv.Itoa(devices),
 		"until":   b.day(r, sub.ExpiresAt),
 	})
 	return b.show(ctx, r, s)
