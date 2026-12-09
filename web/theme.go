@@ -18,6 +18,9 @@ import (
 // кабинета пускает во фрейм только его. Origin это адрес сервиса https://<домен> для frame-src архива. Hosting это
 // адрес своего хостинга из app.design_url при любом виде: CSP админки пускает его во фрейм превью карточки «Свой».
 type Theme struct {
+	// Name это название сервиса (core.AppName): заголовок вкладки, og:title и подпись иконки. Пусто: заголовок
+	// из сборки.
+	Name        string
 	Light, Dark []Var
 	Fullscreen  bool
 	Style       string

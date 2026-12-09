@@ -8,10 +8,11 @@ import (
 // cssVar это имя CSS-переменной страницы для токена палитры ядра (web/src/lib/theme.css).
 var cssVar = map[string]string{"surface2": "surface-2", "accentText": "accent-text"}
 
-// themeSource это ядро для страницы: палитра и свой дизайн.
+// themeSource это ядро для страницы: палитра, свой дизайн и название сервиса.
 type themeSource interface {
 	Palette() core.Palette
 	ActiveDesign() (core.DesignChoice, bool)
+	AppName(lang string) string
 }
 
 // pageTheme это то, что сервер вшивает в страницу: палитра и для кабинета полный экран, вид Mini App и свой дизайн.
@@ -20,6 +21,7 @@ type themeSource interface {
 func pageTheme(src themeSource, cfg core.Config, origin string) web.Theme {
 	th := paletteTheme(src.Palette())
 	th.Origin = origin
+	th.Name = src.AppName("") // страница отдаётся до входа: язык по умолчанию
 	th.Fullscreen = cfg.Bool("app.fullscreen")
 	th.Style = cfg.String("app.style")
 	th.Hosting = cfg.String("app.design_url")

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -90,12 +91,8 @@ func serveManifest(w http.ResponseWriter, r *http.Request, d ManifestDeps) {
 		side = cfg.Width
 	}
 	name := strings.TrimSpace(d.Name())
-	short := []rune(name)
-	if len(short) > 12 {
-		short = short[:12]
-	}
 	body, err := json.Marshal(map[string]any{
-		"name": name, "short_name": string(short),
+		"name": name, "short_name": shortName(name),
 		"start_url": "/app/", "scope": "/app/", "display": "standalone",
 		"background_color": manifestBg, "theme_color": manifestBg,
 		"icons": []map[string]string{{"src": "/app/icon.png", "sizes": strconv.Itoa(side) + "x" + strconv.Itoa(side),
@@ -107,6 +104,27 @@ func serveManifest(w http.ResponseWriter, r *http.Request, d ManifestDeps) {
 	}
 	w.Header().Set("Content-Type", "application/manifest+json")
 	_, _ = w.Write(body) // ошибка записи значит, что клиент ушёл
+}
+
+// maxShortName это предел подписи под иконкой на экране телефона: длиннее телефон обрезает сам многоточием.
+const maxShortName = 12
+
+// shortName это подпись под иконкой: название до 12 знаков, длинное режется по границе слова, одно слово длиннее
+// предела режется по знакам.
+func shortName(name string) string {
+	r := []rune(name)
+	if len(r) <= maxShortName {
+		return name
+	}
+	// Пробел сразу за пределом значит, что слово кончилось ровно на нём.
+	for i := maxShortName; i > 0; i-- {
+		if unicode.IsSpace(r[i]) {
+			if s := strings.TrimSpace(string(r[:i])); s != "" {
+				return s
+			}
+		}
+	}
+	return string(r[:maxShortName])
 }
 
 func serveIcon(w http.ResponseWriter, r *http.Request, d ManifestDeps) {

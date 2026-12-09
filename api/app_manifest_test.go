@@ -78,14 +78,32 @@ func TestManifestFromSettings(t *testing.T) {
 		t.Fatalf("иконки по умолчанию: %+v", mf.Icons)
 	}
 
-	// Название берётся из настроек при каждом запросе, длинное режется в short_name, чужие знаки остаются данными JSON.
+	// Название берётся из настроек при каждом запросе, длинное режется в short_name по слову, чужие знаки остаются
+	// данными JSON.
 	m.name = `Очень длинное название <b>кабинета</b> "VPN"`
 	decode(t, m.get("/app/manifest.webmanifest"), &mf)
-	if mf.Name != m.name || len([]rune(mf.ShortName)) != 12 {
+	if mf.Name != m.name || mf.ShortName != "Очень" {
 		t.Fatalf("название: %+v", mf)
 	}
 	if body := m.get("/app/manifest.webmanifest").Body.String(); strings.Contains(body, "<b>") {
 		t.Fatalf("угловые скобки не экранированы в JSON: %s", body)
+	}
+}
+
+// Подпись под иконкой (short_name) до 12 знаков режется по границе слова, одно длинное слово по знакам.
+func TestShortName(t *testing.T) {
+	for _, tc := range []struct{ name, want string }{
+		{"Мой VPN", "Мой VPN"},
+		{"Север ВПН Пр", "Север ВПН Пр"},
+		{"Север ВПН Про", "Север ВПН"},
+		{"Северный ветер", "Северный"},
+		{"Север   ветер плюс", "Север"},
+		{"Сверхдлинноеназвание", "Сверхдлинное"},
+		{"", ""},
+	} {
+		if got := shortName(tc.name); got != tc.want {
+			t.Errorf("%q: %q, ждали %q", tc.name, got, tc.want)
+		}
 	}
 }
 
