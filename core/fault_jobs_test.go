@@ -120,6 +120,14 @@ func TestFaultJobs(t *testing.T) {
 			e.clock.Add(28 * 24 * time.Hour)
 			return e.st, func() error { _, err := e.c.RemindDue(ctxBg); return err }
 		}},
+		{name: "напоминание конца пробного", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newEnv(t)
+			if _, err := e.c.Trial(ctxBg, e.user.ID); err != nil {
+				t.Fatal(err)
+			}
+			e.clock.Add(3*24*time.Hour - 2*time.Hour)
+			return e.st, func() error { _, err := e.c.RemindDue(ctxBg); return err }
+		}},
 		{name: "автопродление с баланса", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newEnv(t)
 			e.bought(t)

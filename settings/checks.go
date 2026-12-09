@@ -17,6 +17,7 @@ func init() {
 	SetCheck("grace.traffic_gb", intRange("в гигабайтах, от 1 до 1000: 0 в панели значил бы «без лимита»", 1, 1000))
 	SetCheck("grace.text", maxRunes(500, "не длиннее 500 знаков"))
 	SetCheck("notify.connect_minutes", intRange("в минутах, от 0 до 1440: 0 выключает напоминание", 0, 1440))
+	SetCheck("remind.trial_hours", intRange("в часах, от 0 до 72: 0 выключает напоминание", 0, 72))
 	SetCheck("app.name", checkAppName)
 	SetCheck("http.trusted_proxies", checkAllowIPs)
 	SetCheck("legal.offer_url", checkHTTPSLink)

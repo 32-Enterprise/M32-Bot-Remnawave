@@ -29,7 +29,7 @@ func TestSettingScreens(t *testing.T) {
 		"app.fullscreen": settings.ScreenMiniApp,
 		"maintenance.on": settings.ScreenMaintenance,
 		"summary.hour":   settings.ScreenNotify, "summary.tz": settings.ScreenNotify, "remind.days": settings.ScreenNotify,
-		"trial.days": "", "bot.polling": "", "http.addr": "", "pay.presets": "",
+		"remind.trial_hours": settings.ScreenNotify, "trial.days": "", "bot.polling": "", "http.addr": "", "pay.presets": "",
 	}
 	prefixes := map[string]string{"notify.": settings.ScreenNotify, "feature.": settings.ScreenDesign, "app.": settings.ScreenMiniApp,
 		"brand.": settings.ScreenBrand}
