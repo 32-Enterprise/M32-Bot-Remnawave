@@ -79,9 +79,9 @@ func TestAppModeSupport(t *testing.T) {
 func TestAppModeSupportContact(t *testing.T) {
 	e := newEnv(t)
 	e.start(t)
-	e.set(t, "bot.mode", "app", "support.contact", "@kivic_contact_bot")
+	e.set(t, "bot.mode", "app", "support.contact", "@sever_help_bot")
 	e.text(t, userTg, "/start")
-	if got := render(e.api.take()); !strings.Contains(got, "↗ https://t.me/kivic_contact_bot]") || strings.Contains(got, "→ help") {
+	if got := render(e.api.take()); !strings.Contains(got, "↗ https://t.me/sever_help_bot]") || strings.Contains(got, "→ help") {
 		t.Errorf("поддержка не ведёт на контакт:\n%s", got)
 	}
 }

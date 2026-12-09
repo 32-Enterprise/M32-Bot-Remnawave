@@ -13,10 +13,10 @@ import (
 // какого числа. Повторный /start второго пробного не даёт и показывает строку о подписке.
 func TestAutoTrialAppStart(t *testing.T) {
 	e := newEnv(t)
-	e.set(t, "bot.mode", "app", "trial.auto", "true", "trial.days", "1", "trial.traffic_gb", "10", "app.name", "Kivic VPN")
+	e.set(t, "bot.mode", "app", "trial.auto", "true", "trial.days", "1", "trial.traffic_gb", "10", "app.name", "Север VPN")
 	e.text(t, userTg, "/start")
 	got := render(e.api.take())
-	for _, want := range []string{"Привет, это Kivic VPN", "Пробный период уже включён: 1 день, 10 ГБ трафика, 1 устройство", appBtn} {
+	for _, want := range []string{"Привет, это Север VPN", "Пробный период уже включён: 1 день, 10 ГБ трафика, 1 устройство", appBtn} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("нет %q на первом экране:\n%s", want, got)
 		}

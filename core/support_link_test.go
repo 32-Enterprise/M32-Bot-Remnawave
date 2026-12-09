@@ -18,13 +18,13 @@ func TestSupportLink(t *testing.T) {
 		topic   string
 		want    string
 	}{
-		{"контакт @имя", "@kivic_contact_bot", "true", false, "true", "https://t.me/kivic_contact_bot"},
+		{"контакт @имя", "@sever_help_bot", "true", false, "true", "https://t.me/sever_help_bot"},
 		{"ссылка как есть", "https://example.test/help", "true", false, "true", "https://example.test/help"},
 		{"почта ссылки не даёт", "help@example.test", "true", false, "true", ""},
 		{"контакта нет", "", "true", false, "true", ""},
-		{"раздел выключен", "@kivic_contact_bot", "false", false, "true", ""},
-		{"вопросы уходят в группу", "@kivic_contact_bot", "true", true, "true", ""},
-		{"тема поддержки выключена", "@kivic_contact_bot", "true", true, "false", "https://t.me/kivic_contact_bot"},
+		{"раздел выключен", "@sever_help_bot", "false", false, "true", ""},
+		{"вопросы уходят в группу", "@sever_help_bot", "true", true, "true", ""},
+		{"тема поддержки выключена", "@sever_help_bot", "true", true, "false", "https://t.me/sever_help_bot"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -53,7 +53,7 @@ func TestSupportLink(t *testing.T) {
 
 func TestContactLink(t *testing.T) {
 	for in, want := range map[string]string{
-		"@kivic_contact_bot": "https://t.me/kivic_contact_bot",
+		"@sever_help_bot":    "https://t.me/sever_help_bot",
 		" @abcd ":            "https://t.me/abcd",
 		"@abc":               "",
 		"@имя":               "",

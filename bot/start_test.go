@@ -71,14 +71,14 @@ func TestStartOwnMenuText(t *testing.T) {
 // кнопка «Открыть» и поддержка. Таблицы нет.
 func TestAppScreenGreeting(t *testing.T) {
 	e := newEnv(t)
-	e.set(t, "bot.mode", "app", "app.name", "Kivic")
+	e.set(t, "bot.mode", "app", "app.name", "Север")
 	e.text(t, userTg, "/start")
 	got := render(e.api.take())
 	if strings.Contains(got, "| ") {
 		t.Errorf("на экране app таблица:\n%s", got)
 	}
-	want := "## Привет, это Kivic\n\nПодписки пока нет, 3 дня можно попробовать бесплатно\n\nПодключение, оплата и ваши устройства в приложении"
-	if !strings.Contains(got, want) || !strings.Contains(got, "[(primary) Открыть Kivic ▣") {
+	want := "## Привет, это Север\n\nПодписки пока нет, 3 дня можно попробовать бесплатно\n\nПодключение, оплата и ваши устройства в приложении"
+	if !strings.Contains(got, want) || !strings.Contains(got, "[(primary) Открыть Север ▣") {
 		t.Fatalf("нет приветствия, строки о подписке или кнопки:\n%s", got)
 	}
 }
