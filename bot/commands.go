@@ -30,9 +30,9 @@ func (b *Bot) onCommand(ctx context.Context, r *req, cmd, arg string) error {
 // onStart это вход в бота, в том числе по ссылке. Реферальный код и код кампании уже учтены при входе.
 func (b *Bot) onStart(ctx context.Context, r *req, arg string) error {
 	kind, val := startArg(arg)
-	// Первый вход и каждый вход, пока абонент не согласился с текущей версией условий. Ссылка с рефералом уже учтена
-	// при входе, ссылка с промокодом или подарком запоминается и срабатывает после согласия.
-	if (kind == "" || kind == "ref" || kind == "promo" || kind == "g") && b.core.LegalNeeded(r.user) {
+	// Первый вход и каждый вход, пока абонент не согласился с текущей версией условий. Ссылка с рефералом или
+	// кампанией уже учтена при входе, ссылка с промокодом или подарком запоминается и срабатывает после согласия.
+	if (kind == "" || kind == "ref" || kind == "c" || kind == "promo" || kind == "g") && b.core.LegalNeeded(r.user) {
 		if kind == "promo" || kind == "g" {
 			b.rememberAfterLegal(r.from.ID, startLink{kind: kind, code: val})
 		}

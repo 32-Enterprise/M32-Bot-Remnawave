@@ -129,3 +129,32 @@ func TestApplyPromoNeedsLegal(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+// Вход по ссылке кампании тоже идёт через согласие: с автопробным пробный включается только после него.
+// Кампания засчитывает нового абонента сразу при входе.
+func TestLegalThenCampaignFromStartLink(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	e.step = 10 * time.Second
+	camp, err := e.c.SaveCampaign(ctx, e.c.ConsoleActor(), core.Campaign{Code: "blog1", Name: "Блог", Active: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.set(t, "trial.auto", "true", "legal.offer_url", "https://example.com/offer", "legal.version", "2026-12")
+	e.text(t, userTg, "/start c_blog1")
+	if got := render(e.api.take()); !strings.Contains(got, "tos:2026-12") {
+		t.Fatalf("согласие не показано: %s", got)
+	}
+	if u, _ := e.c.UserByTg(ctx, userTg); u.TrialUsed {
+		t.Fatal("пробный включён без согласия")
+	}
+	from := t0.AddDate(0, 0, -1)
+	if rep, err := e.c.CampaignReport(ctx, e.c.ConsoleActor(), camp.ID, from, from.AddDate(0, 0, 3)); err != nil || rep.New != 1 {
+		t.Fatalf("кампания не засчитала нового: %+v %v", rep, err)
+	}
+	e.press(t, userTg, 101, "tos:2026-12")
+	e.api.take()
+	if u, _ := e.c.UserByTg(ctx, userTg); !u.TrialUsed {
+		t.Fatal("после согласия пробный не включился")
+	}
+}
