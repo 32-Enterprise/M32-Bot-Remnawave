@@ -19,6 +19,7 @@ var actorEntries = map[string]string{
 	"Core.StaffActor":   "кнопка или код в Telegram от того, кого ядро сейчас признаёт админом",
 	"Core.GroupActor":   "сообщение в привязанной группе админов, автора подтверждает Telegram",
 	"Core.ConsoleActor": "команда на сервере: владелец из OWNER_TG_ID",
+	"Core.ReadKeyActor": "ключ чтения, который владелец подтвердил «Да», с адреса ключа: только чтение stats и users",
 }
 
 // actorMakers это кто зовёт actorOf, и откуда у него число.

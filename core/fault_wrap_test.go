@@ -226,6 +226,27 @@ func (s faultStore) PromoList(a0 context.Context, a1 int64, a2 int) (_ []core.Pr
 	return
 }
 
+func (s faultStore) ReadKeyByHash(a0 context.Context, a1 []byte) (_ core.ReadKey, err error) {
+	if err = s.f.hit("Store.ReadKeyByHash"); err == nil {
+		return s.Inspect.ReadKeyByHash(a0, a1)
+	}
+	return
+}
+
+func (s faultStore) ReadKeyByID(a0 context.Context, a1 int64) (_ core.ReadKey, err error) {
+	if err = s.f.hit("Store.ReadKeyByID"); err == nil {
+		return s.Inspect.ReadKeyByID(a0, a1)
+	}
+	return
+}
+
+func (s faultStore) ReadKeys(a0 context.Context) (_ []core.ReadKey, err error) {
+	if err = s.f.hit("Store.ReadKeys"); err == nil {
+		return s.Inspect.ReadKeys(a0)
+	}
+	return
+}
+
 func (s faultStore) RefLeaders(a0 context.Context, a1 int) (_ []core.RefLeader, err error) {
 	if err = s.f.hit("Store.RefLeaders"); err == nil {
 		return s.Inspect.RefLeaders(a0, a1)
@@ -667,6 +688,13 @@ func (s faultTx) CreatePayment(a0 core.Payment) (_ int64, err error) {
 	return
 }
 
+func (s faultTx) CreateReadKey(a0 []byte, a1 core.ReadKey) (_ int64, err error) {
+	if err = s.f.hit("Tx.CreateReadKey"); err == nil {
+		return s.Tx.CreateReadKey(a0, a1)
+	}
+	return
+}
+
 func (s faultTx) CreateSession(a0 []byte, a1 core.Session) (err error) {
 	if err = s.f.hit("Tx.CreateSession"); err == nil {
 		return s.Tx.CreateSession(a0, a1)
@@ -761,6 +789,13 @@ func (s faultTx) DeleteText(a0 string, a1 string) (err error) {
 func (s faultTx) DeviceNames(a0 int64) (_ map[string]string, err error) {
 	if err = s.f.hit("Tx.DeviceNames"); err == nil {
 		return s.Tx.DeviceNames(a0)
+	}
+	return
+}
+
+func (s faultTx) DisableReadKey(a0 int64, a1 time.Time) (err error) {
+	if err = s.f.hit("Tx.DisableReadKey"); err == nil {
+		return s.Tx.DisableReadKey(a0, a1)
 	}
 	return
 }
@@ -1006,6 +1041,13 @@ func (s faultTx) PruneCabinet(a0 time.Time) (err error) {
 func (s faultTx) PruneLimits(a0 string, a1 time.Time) (err error) {
 	if err = s.f.hit("Tx.PruneLimits"); err == nil {
 		return s.Tx.PruneLimits(a0, a1)
+	}
+	return
+}
+
+func (s faultTx) ReadKey(a0 int64) (_ core.ReadKey, err error) {
+	if err = s.f.hit("Tx.ReadKey"); err == nil {
+		return s.Tx.ReadKey(a0)
 	}
 	return
 }
@@ -1370,6 +1412,13 @@ func (s faultTx) TgLink(a0 int64) (_ core.TgLink, err error) {
 func (s faultTx) TgLinkByNonce(a0 []byte) (_ core.TgLink, err error) {
 	if err = s.f.hit("Tx.TgLinkByNonce"); err == nil {
 		return s.Tx.TgLinkByNonce(a0)
+	}
+	return
+}
+
+func (s faultTx) TouchReadKey(a0 int64, a1 time.Time) (err error) {
+	if err = s.f.hit("Tx.TouchReadKey"); err == nil {
+		return s.Tx.TouchReadKey(a0, a1)
 	}
 	return
 }

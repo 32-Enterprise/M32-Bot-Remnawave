@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"reflect"
 	"slices"
@@ -35,7 +36,11 @@ type permFix struct {
 	icon     []byte
 	design   []byte // архив своего дизайна, уже загруженный владельцем
 	withdraw int64  // открытая заявка абонента на вывод денег за друзей
+	readKey  int64  // ключ чтения permKey с адреса keyIP
 }
+
+// permKey это ключ чтения таблицы прав. Не настоящий: заведён прямо в хранилище по хэшу.
+const permKey = "wk_permtable0000000000000000000000000000000000"
 
 func newPermFix(t *testing.T) *permFix {
 	t.Helper()
@@ -96,9 +101,49 @@ func newPermFix(t *testing.T) *permFix {
 	must(f.st.Tx(ctx, func(tx core.Tx) error {
 		f.withdraw, err = tx.CreateWithdrawal(core.Withdrawal{UserID: f.user.ID, Amount: 500, Details: "Карта 0000 0000 0000 1234",
 			CreatedAt: now})
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256([]byte(permKey))
+		f.readKey, err = tx.CreateReadKey(sum[:], core.ReadKey{Name: "Север", IP: keyIP, CreatedAt: now})
 		return err
 	}))
 	return f
+}
+
+// keyReads это функции админа, которые открыты ключу чтения: чтение с правом stats или users.
+var keyReads = map[string]bool{"FindUsers": true, "UserCard": true, "Campaigns": true, "CampaignReport": true,
+	"RefLeaders": true, "Stats": true, "Overview": true, "Payments": true, "Require": true}
+
+// keyActor отдаёт Actor ключа чтения таблицы прав. Первый вход пишет время запроса: звать до снимка состояния.
+func (f *permFix) keyActor(t *testing.T) core.Actor {
+	t.Helper()
+	a, err := f.c.ReadKeyActor(context.Background(), permKey, keyIP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+// checkKey проверяет функцию админа под ключом чтения: из keyReads проходит, остальные ErrForbidden с записью
+// denied:* с номером ключа (тихие функции без записи) и без изменений.
+func (f *permFix) checkKey(ctx context.Context, t *testing.T, name string, pc permCase, key core.Actor) {
+	t.Helper()
+	n := len(f.st.Audit())
+	err := pc.call(ctx, f, key)
+	if keyReads[name] {
+		if refused(err) {
+			t.Errorf("ключ чтения: отказ в чтении: %v", err)
+		}
+		return
+	}
+	if !errors.Is(err, core.ErrForbidden) {
+		t.Errorf("ключ чтения: ждали ErrForbidden, получили %v", err)
+	}
+	log := f.st.Audit()[n:]
+	if pc.quiet == "" && (len(log) != 1 || !strings.HasPrefix(log[0].Action, "denied:") || log[0].Target != "read_key:"+itoa(int(f.readKey))) {
+		t.Errorf("ключ чтения: отказ в журнале %+v", log)
+	}
 }
 
 // permIcon это иконка кабинета для таблицы прав. Она одна на все тесты: картинка собирается долго, а тесты сбоев
@@ -199,6 +244,7 @@ func TestPermTable(t *testing.T) {
 			}
 			f.helperAs(t, 60, core.HelperPerms, true)
 			actors = append(actors, actor{"отключённый помощник", 60}, actor{"абонент", f.user.TgID}, actor{"нулевой Actor", 0})
+			key := f.keyActor(t)
 			before := f.state()
 			for _, a := range actors {
 				n := f.denials(a.tg)
@@ -217,6 +263,11 @@ func TestPermTable(t *testing.T) {
 			}
 			if after := f.state(); after != before {
 				t.Errorf("отказ поменял состояние:\n%s", firstDiff(before, after))
+			}
+			// Чтение под ключом может спросить панель (устройства в карточке), отказ ключу не меняет ничего.
+			f.checkKey(ctx, t, name, pc, key)
+			if after := f.state(); !keyReads[name] && after != before {
+				t.Errorf("отказ ключу чтения поменял состояние:\n%s", firstDiff(before, after))
 			}
 			ok := int64(owner)
 			if !ownerOnly && len(pc.perms) > 0 {

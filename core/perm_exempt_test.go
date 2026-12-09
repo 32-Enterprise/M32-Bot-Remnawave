@@ -74,7 +74,9 @@ var permExempt = map[string]string{
 	"Tariff": whyRead, "Tariffs": whyRead, "TopupPresets": whyRead, "ActiveDesign": whyRead, "SupportInChat": whyRead,
 	"SupportLink": whyRead, "TrialShown": whyRead, "AppLinks": whyRead, "ConnectOther": whyRead,
 
-	"StaffActor": whyActor, "GroupActor": whyActor, "ConsoleActor": whyActor,
+	"StaffActor": whyActor, "GroupActor": whyActor, "ConsoleActor": whyActor, "ReadKeyActor": whyActor,
+	// Ворота админки для ключа чтения: ключ и есть проверка, адрес и права проверяет ReadKeyActor.
+	"ReadKeyPass": whyLogin,
 
 	"SupportCard": whySupport, "LinkSupport": whySupport,
 
