@@ -2,6 +2,9 @@
 // следует prefers-color-scheme. Первый кадр красит web/public/admin/theme.js той же логикой до загрузки скриптов
 // страницы, здесь тема ставится заново и меняется по выбору.
 
+import type { PaletteView } from '../lib/types.gen'
+import { applyAccent } from './paletteView'
+
 export type ThemeChoice = 'dark' | 'light' | 'system'
 
 export const THEME_KEY = 'admin.theme'
@@ -33,6 +36,21 @@ export const theme = $state<{ choice: ThemeChoice }>({ choice: 'dark' })
 
 let stop: (() => void) | undefined
 
+// brand это палитра, сохранённая в «Цвет бренда» после загрузки страницы. До этого акцент вшит сервером в стиль
+// страницы для обеих сторон, после ставится на корень по стороне темы.
+let brand: PaletteView | null = null
+
+/** Перекрашивает админку новой палитрой без перезагрузки: акцент стороны текущей темы, при смене темы акцент
+ * другой стороны. */
+export function paintBrand(win: Window, p: PaletteView): void {
+  brand = p
+  accentOf(win.document.documentElement)
+}
+
+function accentOf(root: HTMLElement) {
+  if (brand) applyAccent(root, brand[root.dataset.theme === 'light' ? 'light' : 'dark'])
+}
+
 /** Ставит тему на корень страницы и при «как в системе» следит за сменой системы. */
 export function applyTheme(win: Window, choice: ThemeChoice): void {
   stop?.()
@@ -40,7 +58,10 @@ export function applyTheme(win: Window, choice: ThemeChoice): void {
   theme.choice = choice
   const root = win.document.documentElement
   const mq = win.matchMedia('(prefers-color-scheme: dark)')
-  const set = () => (root.dataset.theme = sideOf(choice, mq.matches))
+  const set = () => {
+    root.dataset.theme = sideOf(choice, mq.matches)
+    accentOf(root)
+  }
   set()
   if (choice === 'system') {
     mq.addEventListener('change', set)

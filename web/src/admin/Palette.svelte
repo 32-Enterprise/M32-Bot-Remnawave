@@ -1,9 +1,10 @@
 <script lang="ts">
   import type { AdminPalette, AdminPalettePreview, AdminSettingResult, PaletteView } from '../lib/types.gen'
   import { api, errText } from './api'
-  import { applyPalette, CUSTOM, paletteDraft, paletteItems, paletteTitle, previewProblem } from './paletteView'
+  import { CUSTOM, paletteDraft, paletteItems, paletteTitle, previewProblem } from './paletteView'
   import PaletteSample from './PaletteSample.svelte'
   import { session } from './session.svelte'
+  import { paintBrand } from './theme.svelte'
   import Note from './ui/Note.svelte'
   import ScreenHead from './ui/ScreenHead.svelte'
   import { trackPending } from './ui/confirms.svelte'
@@ -78,8 +79,8 @@
         note = 'Подтвердите в боте: до «Да» остаются прежние цвета'
         return
       }
-      // Админка всегда светлая: перекрашивается светлой стороной новой палитры сразу, без перезагрузки.
-      applyPalette(document.documentElement, preview.light)
+      // Админка перекрашивается сразу, без перезагрузки: только акцент стороны своей темы, фоны у неё свои.
+      paintBrand(window, preview)
       if (session.me) session.me.palette = preview
       // В поле остаётся свой цвет: кнопки могут быть чуть темнее его ради белого текста.
       data = { ...data!, name, accent: name === CUSTOM ? accent.trim().toLowerCase() : preview.light.accent, current: preview }

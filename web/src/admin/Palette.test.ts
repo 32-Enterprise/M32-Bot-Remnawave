@@ -3,10 +3,18 @@ import { flushSync } from 'svelte'
 import { golden } from '../lib/testing/golden'
 import type { AdminPalette, AdminPalettePreview } from '../lib/types.gen'
 import Palette from './Palette.svelte'
-import { applyPalette, paletteDraft, paletteItems, paletteVars, previewProblem } from './paletteView'
+import { applyAccent, applyPalette, paletteDraft, paletteItems, paletteVars, previewProblem } from './paletteView'
 import { button, cleanup, fakeServer, settle, show, type } from './screenTesting'
+import { applyTheme } from './theme.svelte'
 
-afterEach(cleanup)
+// Имена переменных, поставленных элементу прямо в style.
+const inline = (el: HTMLElement) => Array.from({ length: el.style.length }, (_, i) => el.style.item(i)).sort()
+
+afterEach(() => {
+  cleanup()
+  document.documentElement.removeAttribute('style')
+  document.documentElement.dataset.theme = 'dark'
+})
 
 describe('экран «Палитра»: помощники', () => {
   it('переменные CSS из стороны палитры и перекраска элемента', () => {
@@ -18,6 +26,11 @@ describe('экран «Палитра»: помощники', () => {
     const el = document.createElement('div')
     applyPalette(el, side)
     expect(el.style.getPropertyValue('--accent')).toBe(side.accent)
+    // Админке только акцент: кнопки, ссылки и фокус, фоны и текст у неё свои.
+    const admin = document.createElement('div')
+    applyAccent(admin, side)
+    expect(inline(admin)).toEqual(['--accent', '--accent-text', '--link'])
+    expect(admin.style.getPropertyValue('--accent-text')).toBe(side.accent_text)
   })
 
   it('черновик и запись: свой цвет только с набором custom', () => {
@@ -79,7 +92,15 @@ describe('экран «Палитра»', () => {
         { key: 'brand.accent', value: '#c2410c' },
       ],
     })
-    expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#c2410c')
+    // Тёмная админка берёт акцент тёмной стороны, фоны и текст не трогаются; смена темы берёт акцент своей стороны.
+    const page = document.documentElement
+    const preview = golden<AdminPalettePreview>('admin_palette_preview').palette!
+    expect(inline(page)).toEqual(['--accent', '--accent-text', '--link'])
+    expect(page.style.getPropertyValue('--accent')).toBe(preview.dark.accent)
+    expect(page.style.getPropertyValue('--accent-text')).toBe(preview.dark.accent_text)
+    applyTheme(window, 'light')
+    expect(page.style.getPropertyValue('--accent')).toBe('#c2410c')
+    expect(page.style.getPropertyValue('--bg')).toBe('')
     await settle(300)
     expect(root.textContent).toContain('Сохранено')
   })

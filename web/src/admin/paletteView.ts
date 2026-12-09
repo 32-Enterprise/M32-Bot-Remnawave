@@ -43,6 +43,15 @@ export function applyPalette(el: HTMLElement, side: PaletteSideView): void {
   for (const [name, value] of paletteVars(side)) el.style.setProperty(name, value)
 }
 
+// Цвета палитры, которые берёт админка: главная кнопка, переключатель, ссылки и фокус (--focus идёт от --link).
+// Фоны, текст и линии у админки свои (tokens.css), чужая сторона палитры их бы сломала.
+const ACCENT = new Set(['--accent', '--accent-text', '--link'])
+
+/** Перекрашивает админку акцентом стороны палитры: только переменные ACCENT. */
+export function applyAccent(el: HTMLElement, side: PaletteSideView): void {
+  for (const [name, value] of paletteVars(side)) if (ACCENT.has(name)) el.style.setProperty(name, value)
+}
+
 /** Черновик для превью: свой цвет уходит только с набором custom. */
 export function paletteDraft(name: string, accent: string): { palette: string; accent: string } {
   return { palette: name, accent: name === CUSTOM ? accent.trim() : '' }
