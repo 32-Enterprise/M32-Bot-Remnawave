@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { golden } from '../lib/testing/golden'
-import type { AdminMe, AdminMenu } from '../lib/types.gen'
+import type { AdminDesign, AdminMe, AdminMenu, AdminTariffList, AdminTextList } from '../lib/types.gen'
 import App from './App.svelte'
 import { resetMenu } from './menuState.svelte'
 import { session } from './session.svelte'
-import { fakeServer, settle, showScreen, unmountScreen } from './testServer'
+import { setting } from './screenTesting'
+import { button, fakeServer, settle, showScreen, type, unmountScreen } from './testServer'
 import { THEME_KEY } from './theme.svelte'
 import { shell } from './ui/shell.svelte'
 
@@ -119,6 +120,37 @@ describe('каркас', () => {
     shell.search = false
     ;(root.querySelector('.side .find') as HTMLButtonElement).click()
     expect(shell.search).toBe(true)
+  })
+
+  it('название из «Mini App» сразу в меню и шапке, пустое показывает то, что видит абонент', async () => {
+    location.hash = '#/look/miniapp'
+    fakeServer({
+      'GET /me': { ...owner, name: 'Север', name_fallback: 'Бот Севера' },
+      'GET /menu': golden<AdminMenu>('admin_menu'),
+      'GET /confirms': { items: [] },
+      'GET /settings': { items: [setting('app.name', 'Север', { screen: 'miniapp' })] },
+      'GET /app-icon': { custom: false, updated_at: null },
+      'GET /tariffs': golden<AdminTariffList>('admin_tariffs'),
+      'GET /design': golden<AdminDesign>('admin_design'),
+      'GET /texts': golden<AdminTextList>('admin_texts'),
+      'POST /settings/set': { pending: false, confirm_id: 0, expires_at: null },
+    })
+    const root = await showScreen(App)
+    await settle()
+    await settle()
+    const side = () => root.querySelector('.side .ws-t b')?.textContent
+    const top = () => root.querySelector('.mtop b')?.textContent
+    expect([side(), top()]).toEqual(['Север', 'Север'])
+    const input = root.querySelector('#app-name') as HTMLInputElement
+    type(input, 'Тундра')
+    expect(side()).toBe('Север') // до сохранения прежнее
+    button(root, 'Сохранить').click()
+    await settle()
+    expect([side(), top()]).toEqual(['Тундра', 'Тундра'])
+    type(input, '')
+    button(root, 'Сохранить').click()
+    await settle()
+    expect([side(), top()]).toEqual(['Бот Севера', 'Бот Севера'])
   })
 
   it('тема меняется в меню владельца и запоминается', async () => {

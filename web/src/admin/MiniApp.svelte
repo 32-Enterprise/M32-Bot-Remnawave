@@ -7,7 +7,7 @@
   import CustomDesign from './CustomDesign.svelte'
   import type { PreviewTarget } from './customView'
   import { can, place } from './menu'
-  import { appState, modeProblem, readiness, type AdminStyle, type AppState, type Problem } from './miniappView'
+  import { appState, modeProblem, readiness, shownName, type AdminStyle, type AppState, type Problem } from './miniappView'
   import MiniMode from './MiniMode.svelte'
   import MiniStage from './MiniStage.svelte'
   import { paletteTitle } from './paletteView'
@@ -112,8 +112,13 @@
     note = ''
     busy = true
     try {
-      note = await set('app.name', name.trim())
-      st.name = name.trim()
+      const v = name.trim()
+      const res = await api<AdminSettingResult>('POST', '/settings/set', { key: 'app.name', value: v })
+      const pending = trackPending(res)
+      note = settingNote(res)
+      st.name = v
+      // Меню и шапка админки показывают название, как абонент: без своего имя бота. Ждёт «Да»: прежнее.
+      if (!pending && session.me) session.me.name = shownName(v, session.me.name_fallback)
     } catch (e) {
       nameErr = errText(e)
     } finally {
