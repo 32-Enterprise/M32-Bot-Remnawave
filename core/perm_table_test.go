@@ -108,7 +108,7 @@ var keyReads = map[string]bool{"FindUsers": true, "UserCard": true, "Campaigns":
 // keyActor отдаёт Actor ключа чтения таблицы прав. Первый вход пишет время запроса: звать до снимка состояния.
 func (f *permFix) keyActor(t *testing.T) core.Actor {
 	t.Helper()
-	a, err := f.c.ReadKeyActor(context.Background(), permKey, keyIP)
+	a, _, err := f.c.ReadKeyActor(context.Background(), permKey, keyIP)
 	if err != nil {
 		t.Fatal(err)
 	}

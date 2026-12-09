@@ -32,11 +32,12 @@ type adminAPI struct {
 	s     *Server
 	d     AdminDeps
 	sends sendLimit
+	keys  *guard.Limiter // предел запросов по каждому ключу чтения
 }
 
 // RegisterAdmin заводит адреса /api/admin/*: вход без сессии и таблицу прав со всем остальным.
 func RegisterAdmin(s *Server, d AdminDeps) {
-	a := &adminAPI{s: s, d: d}
+	a := &adminAPI{s: s, d: d, keys: &guard.Limiter{Max: keyRate, Window: time.Minute, Now: d.Now}}
 	s.Handle("POST /api/admin/login", a.login)
 	s.Handle("POST /api/admin/login/poll", a.loginPoll)
 	for _, rt := range a.routes() {
@@ -45,24 +46,32 @@ func RegisterAdmin(s *Server, d AdminDeps) {
 }
 
 // adminCtx это то, что обработчик получает про вошедшего админа: Actor от ядра для функций админа,
-// права на момент запроса и сессию.
+// права на момент запроса и сессию. ReadKey: вошёл свой сервис владельца по ключу чтения, без админа и сессии.
 type adminCtx struct {
 	Actor   core.Actor
 	Admin   core.Admin
 	Session core.Session
+	ReadKey bool
 }
 
 type adminHandler func(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error)
 
-// auth проверяет сессию админки на каждом запросе. Только cookie админки: сессия кабинета сюда не подходит.
-// Адрес запроса идёт в контекст, чтобы журнал знал, откуда пришло действие.
+// auth проверяет вход на каждом запросе: cookie сессии админки или ключ чтения своего сервиса владельца
+// в заголовке Authorization: Bearer (keyAuth). Сессия кабинета сюда не подходит. Cookie админки вместе с ключом
+// это 401: чей запрос, не угадываем. Адрес запроса идёт в контекст, чтобы журнал знал, откуда пришло действие.
 func (a *adminAPI) auth(h adminHandler) Handler {
 	return func(w http.ResponseWriter, r *http.Request) (any, error) {
+		info := clientInfo(r)
 		c, err := r.Cookie(AdminCookie)
+		if token, ok := readKeyToken(r); ok {
+			if err == nil {
+				return nil, core.ErrSessionGone
+			}
+			return a.keyAuth(w, r, token, info, h)
+		}
 		if err != nil || c.Value == "" {
 			return nil, core.ErrSessionGone
 		}
-		info := clientInfo(r)
 		actor, adm, sess, err := a.d.Core.SessionAdmin(r.Context(), c.Value, info)
 		if err != nil {
 			return nil, err
