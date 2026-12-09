@@ -1,0 +1,24 @@
+{
+  "items": [
+    {
+      "user_id": 7,
+      "tg_id": 4001,
+      "username": "ivan",
+      "email": "",
+      "invited": 2,
+      "bought": 1,
+      "earned": 10000,
+      "days": 7
+    },
+    {
+      "user_id": 15,
+      "tg_id": 4101,
+      "username": "petr",
+      "email": "",
+      "invited": 1,
+      "bought": 0,
+      "earned": 0,
+      "days": 0
+    }
+  ]
+}

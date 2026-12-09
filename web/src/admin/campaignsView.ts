@@ -1,6 +1,8 @@
-import type { AdminCampaign, AdminCampaignReport } from '../lib/types.gen'
+import type { AdminCampaign, AdminCampaignReport, AdminRefLeader } from '../lib/types.gen'
 import { dt, rub } from './format'
+import { place } from './menu'
 import type { Stat } from './ui/Stats.svelte'
+import { initialOf, nameOf } from './usersView'
 
 export interface CampaignForm {
   code: string
@@ -44,5 +46,21 @@ export function reportView(r: AdminCampaignReport) {
       { label: 'Выручка', value: rub(r.revenue) },
       { label: `Доля партнёра ${r.campaign.partner_percent} %`, value: rub(r.partner_share) },
     ] satisfies Stat[],
+  }
+}
+
+// refLeaderView это строка «Кто сколько привёл»: абонент ником, Telegram ID или почтой со ссылкой на карточку,
+// сколько пришло и купили, сколько денег и дней подписки ему начислено.
+export function refLeaderView(r: AdminRefLeader) {
+  const name = nameOf({ id: r.user_id, username: r.username, tg_id: r.tg_id, email: r.email })
+  return {
+    id: r.user_id,
+    name,
+    initial: initialOf(name, r.user_id),
+    href: place('users', String(r.user_id)),
+    invited: String(r.invited),
+    bought: String(r.bought),
+    earned: rub(r.earned),
+    days: String(r.days),
   }
 }

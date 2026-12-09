@@ -74,6 +74,19 @@ type RefStats struct {
 	Earned  int64 // копейки
 }
 
+// RefLeader это строка списка «Кто сколько привёл»: пригласивший, сколько пришло по его ссылке, сколько из них
+// купили, сколько денег за покупки и подарки приглашённых и сколько дней подписки (ref.days) ему начислено.
+type RefLeader struct {
+	UserID   int64
+	TgID     int64
+	Username string
+	Email    string
+	Invited  int
+	Bought   int
+	Earned   int64 // копейки
+	Days     int
+}
+
 // Period это срок тарифа и его цена.
 type Period struct {
 	Days  int

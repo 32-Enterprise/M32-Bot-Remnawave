@@ -547,6 +547,21 @@ export interface AdminPromoList {
   next: number;
 }
 
+export interface AdminRefLeader {
+  user_id: number;
+  tg_id: number;
+  username: string;
+  email: string;
+  invited: number;
+  bought: number;
+  earned: number;
+  days: number;
+}
+
+export interface AdminRefLeaders {
+  items: AdminRefLeader[];
+}
+
 export interface AdminScreenPhoto {
   mime: string;
   size: number;

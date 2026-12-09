@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { AdminCampaignList, AdminCampaignReport } from '../lib/types.gen'
+import type { AdminCampaignList, AdminCampaignReport, AdminRefLeaders } from '../lib/types.gen'
 import { golden } from '../lib/testing/golden'
-import { campaignView, emptyCampaign, formToCampaign, reportView } from './campaignsView'
+import { campaignView, emptyCampaign, formToCampaign, refLeaderView, reportView } from './campaignsView'
 
 describe('кампании на эталоне API', () => {
   it('строка списка: доля, ссылка и статус', () => {
@@ -24,6 +24,22 @@ describe('кампании на эталоне API', () => {
       Выручка: '10 000,00 ₽',
       'Доля партнёра 20 %': '2 000,00 ₽',
     })
+  })
+})
+
+describe('кто сколько привёл на эталоне API', () => {
+  it('строка: абонент ником со ссылкой на карточку, пришло, купили, деньги и дни', () => {
+    const [ivan, petr] = golden<AdminRefLeaders>('admin_referrals').items.map(refLeaderView)
+    expect(ivan).toMatchObject({ name: '@ivan', href: '#/users/7', invited: '2', bought: '1', days: '7' })
+    expect(ivan?.initial.letter).toBe('i')
+    expect(ivan?.earned.replace(/\s/g, ' ')).toBe('100,00 ₽')
+    expect(petr).toMatchObject({ name: '@petr', invited: '1', bought: '0', days: '0' })
+  })
+
+  it('без ника: Telegram ID, без Telegram: почта', () => {
+    const row = golden<AdminRefLeaders>('admin_referrals').items[0]!
+    expect(refLeaderView({ ...row, username: '' }).name).toBe('id4001')
+    expect(refLeaderView({ ...row, username: '', tg_id: 0, email: 'a@b.ru' }).name).toBe('a@b.ru')
   })
 })
 

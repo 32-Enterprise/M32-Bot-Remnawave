@@ -1,8 +1,8 @@
 <script lang="ts">
   import Pill from './ui/Pill.svelte'
-  import type { AdminCampaign, AdminCampaignList, AdminCampaignReport } from '../lib/types.gen'
+  import type { AdminCampaign, AdminCampaignList, AdminCampaignReport, AdminRefLeaders } from '../lib/types.gen'
   import { api, errText, qs } from './api'
-  import { campaignView, emptyCampaign, formToCampaign, reportView } from './campaignsView'
+  import { campaignView, emptyCampaign, formToCampaign, refLeaderView, reportView } from './campaignsView'
   import { can } from './menu'
   import { session } from './session.svelte'
   import Field from './ui/Field.svelte'
@@ -14,8 +14,10 @@
   import Table from './ui/Table.svelte'
 
   type Row = ReturnType<typeof campaignView>
+  type Leader = ReturnType<typeof refLeaderView>
 
   let rows = $state<Row[]>([])
+  let leaders = $state<Leader[]>([])
   let error = $state('')
   let note = $state('')
   let form = $state<ReturnType<typeof emptyCampaign> | null>(null)
@@ -30,6 +32,15 @@
   async function load() {
     try {
       rows = (await api<AdminCampaignList>('GET', '/campaigns')).items.map(campaignView)
+    } catch (e) {
+      error = errText(e)
+    }
+  }
+
+  // Кто сколько привёл по личным ссылкам: список считает сервер, до 100 строк по числу пришедших.
+  async function loadLeaders() {
+    try {
+      leaders = (await api<AdminRefLeaders>('GET', '/referrals')).items.map(refLeaderView)
     } catch (e) {
       error = errText(e)
     }
@@ -95,6 +106,7 @@
 
   $effect(() => {
     void load()
+    void loadLeaders()
   })
 </script>
 
@@ -159,6 +171,26 @@
   ]}
 />
 
+{#snippet who(r: Leader)}<a class="who" href={r.href}><span class="av" aria-hidden="true">{r.initial.letter}</span>{r.name}</a>{/snippet}
+<section class="refs" aria-labelledby="refs-h">
+  <div class="sec-h">
+    <h2 id="refs-h">Кто сколько привёл</h2>
+    <span class="c">по личным ссылкам абонентов, первые 100</span>
+  </div>
+  <Table
+    rows={leaders}
+    key={(r) => r.id}
+    empty="По личным ссылкам пока никто не пришёл"
+    cols={[
+      { label: 'Абонент', cell: who },
+      { label: 'Пришло', num: true, text: (r) => r.invited },
+      { label: 'Купили', num: true, text: (r) => r.bought },
+      { label: 'Начислено', num: true, nowrap: true, text: (r) => r.earned },
+      { label: 'Дней', num: true, text: (r) => r.days },
+    ]}
+  />
+</section>
+
 {#if openId}
   <!-- Отчёт кампании панелью справа, без затемнения: список слева живой, «Отчёт» другой строки меняет панель. -->
   <Sheet label="Отчёт кампании" modal={false} onclose={closeReport}>
@@ -185,6 +217,16 @@
 {/if}
 
 <style>
+  .refs {
+    margin-top: 32px;
+  }
+  .refs h2 {
+    font-size: 15px;
+  }
+  .refs .who {
+    color: inherit;
+    text-decoration: none;
+  }
   .lnk {
     display: inline-flex;
     align-items: center;
