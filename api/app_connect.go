@@ -27,6 +27,9 @@ func (a *App) connect(_ http.ResponseWriter, r *http.Request, au Auth) (any, err
 		return nil, err
 	}
 	out := ConnectResponse{SubURL: sub.SubURL, Apps: []AppView{}}
+	if l, ok := a.Core.ConnectOther(); ok {
+		out.Other = &LinkView{Text: l.Text, URL: l.URL}
+	}
 	if sub.SubURL == "" {
 		return out, nil
 	}

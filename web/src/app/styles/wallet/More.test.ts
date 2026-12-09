@@ -65,6 +65,13 @@ describe('«Ещё» в «Кошельке»', () => {
     expect(open).toHaveBeenCalledWith('https://x.test/offer', '_blank', 'noopener,noreferrer')
   })
 
+  it('свои ссылки владельца открываются из списка', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const { root } = await show(me({ links: [{ text: 'Личный кабинет', url: 'https://cabinet.example' }] }))
+    button(root, 'Личный кабинет')?.click()
+    expect(open).toHaveBeenCalledWith('https://cabinet.example', '_blank', 'noopener,noreferrer')
+  })
+
   it('выключенные разделы пропадают и не грузятся', async () => {
     const { root, ep } = await show(me({ features: ['app'], bot_link: '' }))
     expect(ep.history).not.toHaveBeenCalled()

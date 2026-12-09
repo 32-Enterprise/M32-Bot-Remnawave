@@ -5,7 +5,7 @@
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
   import Qr from '../../../lib/Qr.svelte'
-  import { haptic, openExternal } from '../../../lib/telegram'
+  import { haptic, openChat, openExternal } from '../../../lib/telegram'
   import { useApp } from '../../context'
   import { pickApp } from '../../model/connect'
   import { Copier } from '../../model/copy.svelte'
@@ -84,10 +84,16 @@
                 <Row step={2} title={$t('app.card_step_add')} sub={$t('app.card_add_hint', { app: a.name })} />
                 <Row step={3} title={$t('app.card_turn_on', { app: a.name })} sub={$t('app.card_turn_on_hint', { app: a.name })} />
               </List>
-              {#if data.apps.length > 1}
+              {#if data.apps.length > 1 || data.other}
                 <div class="other">
                   <List>
-                    <Row icon="grid" title={$t('app.card_other_app')} sub={data.apps.filter((x) => x.id !== a.id).map((x) => x.name).join(', ')} chev onclick={() => (sheet = 'apps')} />
+                    {#if data.apps.length > 1}
+                      <Row icon="grid" title={$t('app.card_other_app')} sub={data.apps.filter((x) => x.id !== a.id).map((x) => x.name).join(', ')} chev onclick={() => (sheet = 'apps')} />
+                    {/if}
+                    {#if data.other}
+                      {@const other = data.other}
+                      <Row icon="link" title={other.text} chev onclick={() => openChat(tg, win, other.url)} />
+                    {/if}
                   </List>
                 </div>
               {/if}

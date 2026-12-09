@@ -5,7 +5,7 @@
   import { untrack } from 'svelte'
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
-  import { haptic, openExternal } from '../../../lib/telegram'
+  import { haptic, openChat, openExternal } from '../../../lib/telegram'
   import type { AppView } from '../../../lib/types.gen'
   import { useApp } from '../../context'
   import { pickApp } from '../../model/connect'
@@ -85,6 +85,16 @@
                   <I name="chev" chev />
                 </button>
               {/each}
+            </section>
+          {/if}
+          {#if c.other}
+            {@const other = c.other}
+            <section class="w-group w-gap">
+              <button class="w-row w-tap" type="button" onclick={() => openChat(tg, win, other.url)}>
+                <span class="w-sq" style:--c="var(--w-sq-gray)"><I name="link" /></span>
+                <span class="w-t"><b>{other.text}</b></span>
+                <I name="ext" chev />
+              </button>
             </section>
           {/if}
           {#if a}

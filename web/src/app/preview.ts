@@ -105,6 +105,7 @@ export function previewData(o: PreviewOptions): PreviewData {
     topup_presets: [10_000, 25_000, 50_000],
     addons: { traffic: [], device_price: 0 },
     bot_link: 'https://t.me/example_bot',
+    links: [],
     email: '',
     has_telegram: true,
     email_on: false,

@@ -33,6 +33,7 @@
     "device_price": 0
   },
   "bot_link": "https://t.me/worker_bot",
+  "links": [],
   "email": "mail@example.com",
   "has_telegram": true,
   "email_on": true,

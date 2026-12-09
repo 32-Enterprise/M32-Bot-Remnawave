@@ -55,6 +55,15 @@
             <I name="ext" chev />
           </button>
         {/if}
+        {#if i === 1}
+          {#each m.links ?? [] as l (l.url + l.text)}
+            <button class="w-row w-tap" type="button" onclick={() => openChat(tg, win, l.url)}>
+              <span class="w-sq" style:--c="var(--w-sq-gray)"><I name="link" /></span>
+              <span class="w-t"><b>{l.text}</b></span>
+              <I name="ext" chev />
+            </button>
+          {/each}
+        {/if}
         {#if i === 1 && (m.legal?.offer_url || m.legal?.privacy_url)}
           <button class="w-row w-tap" type="button" onclick={() => (docs = true)}>
             <span class="w-sq" style:--c="var(--w-sq-gray)"><I name="doc" /></span>

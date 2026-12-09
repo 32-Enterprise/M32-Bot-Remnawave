@@ -63,6 +63,9 @@
           {#if supportOn(m)}
             <Row icon="chat" title={$t('app.tile_support')} sub={$t('app.card_support_hint')} chev onclick={() => openChat(tg, win, supportLink(m))} />
           {/if}
+          {#each m.links ?? [] as l (l.url + l.text)}
+            <Row icon="link" title={l.text} chev onclick={() => openChat(tg, win, l.url)} />
+          {/each}
           <Row icon="key" title={$t('app.tile_link')} sub={$t('app.card_link_hint')} chev onclick={() => router.go('/link')} />
           {#if m.legal && (m.legal.offer_url || m.legal.privacy_url)}
             <Row icon="doc" title={$t('app.card_docs')} sub={$t('app.card_docs_hint')} chev onclick={() => (docs = true)} />

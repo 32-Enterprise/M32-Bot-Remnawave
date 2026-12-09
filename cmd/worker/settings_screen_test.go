@@ -24,7 +24,7 @@ func TestSettingScreens(t *testing.T) {
 	named := map[string]string{
 		"bot.menu": settings.ScreenDesign, "bot.buttons": settings.ScreenDesign, "bot.custom": settings.ScreenDesign,
 		"bot.button_emoji": settings.ScreenDesign, "trial.enabled": settings.ScreenDesign, "gifts.enabled": settings.ScreenDesign,
-		"support.contact": settings.ScreenSettings, "connect.apps": settings.ScreenSettings, "bot.token": settings.ScreenSettings,
+		"support.contact": settings.ScreenSettings, "connect.apps": settings.ScreenSettings, "connect.other": settings.ScreenSettings, "more.links": settings.ScreenSettings, "bot.token": settings.ScreenSettings,
 		"bot.mode": settings.ScreenMiniApp, "app.miniapp": settings.ScreenMiniApp, "app.name": settings.ScreenMiniApp,
 		"app.fullscreen": settings.ScreenMiniApp,
 		"maintenance.on": settings.ScreenMaintenance,

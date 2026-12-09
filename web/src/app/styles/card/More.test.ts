@@ -103,6 +103,17 @@ describe('«Ещё» вида «Карта»', () => {
     expect(plain.open).toHaveBeenCalledWith(me().bot_link, '_blank', 'noopener,noreferrer')
   })
 
+  it('свои ссылки владельца строками после поддержки, открываются по нажатию', async () => {
+    const links = [
+      { text: 'Личный кабинет', url: 'https://cabinet.example' },
+      { text: 'Канал', url: 'https://t.me/kivic' },
+    ]
+    const { root, open } = await more(me({ links }))
+    expect(rows(root)).toEqual(['Подписка', 'Подарить подписку', 'Промокод', 'История', 'Поддержка', 'Личный кабинет', 'Канал', 'Вход и привязка'])
+    press(root, 'Личный кабинет')
+    expect(open).toHaveBeenCalledWith('https://cabinet.example', '_blank', 'noopener,noreferrer')
+  })
+
   it('выключенные разделы пропадают вместе со строками и картой баланса', async () => {
     const { root, ref } = await more(me({ features: ['app', 'devices'] }))
     expect(root.querySelector('.wallet')).toBeNull()
