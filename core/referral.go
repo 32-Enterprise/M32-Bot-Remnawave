@@ -163,7 +163,7 @@ func (c *Core) referralBonus(tx Tx, buyer User, refType RefType, refID, price in
 
 // refDays продлевает подписку пригласившего на ref.days дней за первую покупку приглашённого: живую от даты
 // окончания, истёкшую от сегодня, панель узнаёт очередью. Без подписки дней нет. Выдача отмечается ref_days
-// с номером приглашённого и днями: по отметкам считается, сколько дней начислено.
+// с номером приглашённого и днями: по отметкам список «Кто сколько привёл» считает, сколько дней начислено.
 func (c *Core) refDays(tx Tx, buyer User, now time.Time) error {
 	days := c.RefDays()
 	if days <= 0 {
@@ -193,6 +193,18 @@ func (c *Core) refDays(tx Tx, buyer User, now time.Time) error {
 // RefDays это сколько дней подписки получит пригласивший за первую покупку друга (ref.days), 0 значит дней нет.
 // По нему подсказка приглашения в боте и Mini App говорит о днях.
 func (c *Core) RefDays() int { return int(c.cfg.Int("ref.days")) }
+
+// refLeadersLimit это сколько строк в списке «Кто сколько привёл».
+const refLeadersLimit = 100
+
+// RefLeaders отдаёт список «Кто сколько привёл»: до 100 пригласивших, у кого больше всех пришло по ссылке, сколько
+// из них купили, сколько денег и дней подписки начислено. Нужно право stats.
+func (c *Core) RefLeaders(ctx context.Context, actor Actor) ([]RefLeader, error) {
+	if _, err := c.readAs(ctx, actor, PermStats, "ref.leaders"); err != nil {
+		return nil, err
+	}
+	return c.store.RefLeaders(ctx, refLeadersLimit)
+}
 
 // RefStats отдаёт цифры приглашений абонента: сколько пришло, сколько купили, сколько заработано.
 func (c *Core) RefStats(ctx context.Context, userID int64) (RefStats, error) {

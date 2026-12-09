@@ -205,6 +205,13 @@ func (s faultStore) PromoList(a0 context.Context, a1 int64, a2 int) (_ []core.Pr
 	return
 }
 
+func (s faultStore) RefLeaders(a0 context.Context, a1 int) (_ []core.RefLeader, err error) {
+	if err = s.f.hit("Store.RefLeaders"); err == nil {
+		return s.Inspect.RefLeaders(a0, a1)
+	}
+	return
+}
+
 func (s faultStore) RefStats(a0 context.Context, a1 int64) (_ core.RefStats, err error) {
 	if err = s.f.hit("Store.RefStats"); err == nil {
 		return s.Inspect.RefStats(a0, a1)

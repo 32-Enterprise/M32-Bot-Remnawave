@@ -92,6 +92,9 @@ var permTable = map[string]permCase{
 	"CampaignReport": {need(core.PermStats), "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.CampaignReport(ctx, a, f.campaign, janDay(1), janDay(2)))
 	}},
+	"RefLeaders": {need(core.PermStats), "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.RefLeaders(ctx, a))
+	}},
 
 	// Тарифы.
 	"SaveTariff": {need(core.PermTariffs), "", func(ctx context.Context, f *permFix, a core.Actor) error {
