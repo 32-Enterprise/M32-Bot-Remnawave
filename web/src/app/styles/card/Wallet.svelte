@@ -35,6 +35,8 @@
   }
   .wallet :global(.mark) {
     margin: 0 -4px 0 auto;
+  }
+  .wallet :global(.mark:not(.pic)) {
     opacity: 0.7;
   }
   .l {

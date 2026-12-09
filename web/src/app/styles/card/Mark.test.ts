@@ -24,7 +24,7 @@ describe('знак бренда на карте', () => {
   it('своя иконка владельца картинкой с версией', () => {
     setIcon('/app/icon.png?v=t5x2k0-1234')
     const { target, stop } = show()
-    expect(target.querySelector('.mark img')?.getAttribute('src')).toBe('/app/icon.png?v=t5x2k0-1234')
+    expect(target.querySelector('.mark.pic img')?.getAttribute('src')).toBe('/app/icon.png?v=t5x2k0-1234')
     expect(target.textContent?.trim()).toBe('')
     stop()
   })
@@ -34,6 +34,7 @@ describe('знак бренда на карте', () => {
       setIcon(href)
       const { target, stop } = show()
       expect(target.querySelector('img'), String(href)).toBeNull()
+      expect(target.querySelector('.mark.pic')).toBeNull()
       expect(target.querySelector('.mark')?.textContent?.trim()).toBe('С')
       stop()
     }

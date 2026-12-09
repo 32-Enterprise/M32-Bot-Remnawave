@@ -1,6 +1,7 @@
 <script lang="ts">
   // Знак бренда на карте: своя иконка владельца, у иконки по умолчанию первая буква названия. Иконка не
-  // загрузилась: тоже буква. Размер знака задаёт шрифт места (.mark), картинка квадратом в 1em.
+  // загрузилась: тоже буква. Размер знака задаёт шрифт места (.mark), картинка квадратом в 1em; у картинки класс pic,
+  // приглушают только букву.
   import { customIcon, iconSrc } from '../../ui/logo'
   import { monogram } from './format'
 
@@ -12,7 +13,7 @@
   let failed = $state(false)
 </script>
 
-<span class="mark">
+<span class="mark" class:pic={src && !failed}>
   {#if src && !failed}
     <img {src} alt="" onerror={() => (failed = true)} />
   {:else}
