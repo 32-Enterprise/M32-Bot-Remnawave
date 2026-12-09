@@ -6,7 +6,7 @@
   import { money } from '../../../../lib/texts'
   import type { MeResponse } from '../../../../lib/types.gen'
   import { useApp } from '../../../context'
-  import { featureOn, supportOn } from '../../../model/sections'
+  import { featureOn, supportLink, supportOn } from '../../../model/sections'
   import Logo from '../../../ui/Logo.svelte'
   import Icon from '../ui/Icon.svelte'
 
@@ -26,7 +26,7 @@
 <header class="bar au-rise">
   <div class="brand"><Logo size={30} /><span class="name">{me.app_name}</span></div>
   {#if showSupport}
-    <button class="au-icon-btn au-press" type="button" aria-label={$t('app.tile_support')} onclick={() => openChat(app.tg, app.win, me.bot_link)}>
+    <button class="au-icon-btn au-press" type="button" aria-label={$t('app.tile_support')} onclick={() => openChat(app.tg, app.win, supportLink(me))}>
       <Icon name="chat" size={20} />
     </button>
   {:else if balance}

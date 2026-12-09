@@ -3,6 +3,7 @@
   import { runLogin } from './loginFlow'
   import { loadMe } from './session.svelte'
   import Field from './ui/Field.svelte'
+  import Icon from './ui/Icon.svelte'
   import Note from './ui/Note.svelte'
 
   // Вход: Telegram ID и пароль, потом подтверждение кнопкой с кодом в Telegram. Карточка по центру, как у
@@ -41,7 +42,7 @@
 <main>
   <section class="card">
     <header>
-      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M7 11V8a5 5 0 0 1 10 0v3" /><rect x="5" y="11" width="14" height="10" rx="2" /></svg></span>
+      <span class="mark" aria-hidden="true"><Icon name="lock" size={18} /></span>
       <h1>Вход в админку</h1>
       <p>Telegram ID и пароль. Вход подтверждается кнопкой в Telegram.</p>
     </header>
@@ -88,13 +89,6 @@
     border-radius: var(--r-s);
     background: var(--n3);
     color: var(--ink-2);
-  }
-  .mark svg {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
   h1 {
     margin: 0;

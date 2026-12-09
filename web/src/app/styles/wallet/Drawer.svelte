@@ -104,7 +104,4 @@
     position: absolute;
     inset: -7px;
   }
-  .close :global(.w-i) {
-    stroke-width: 2.6;
-  }
 </style>

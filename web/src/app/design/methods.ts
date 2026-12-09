@@ -11,7 +11,7 @@ import type { ModelDeps } from '../model/deps'
 import { DevicesFlow } from '../model/devices.svelte'
 import { GiftFlow, shareLink } from '../model/gift.svelte'
 import { PromoFlow } from '../model/promo.svelte'
-import { featureOn, supportOn } from '../model/sections'
+import { featureOn, supportLink, supportOn } from '../model/sections'
 import { SubActions } from '../model/sub.svelte'
 import { FreeTrial } from '../model/trial.svelte'
 import { BuyFlow } from '../model/buy.svelte'
@@ -136,7 +136,7 @@ export function bridgeMethods(b: BridgeDeps): Methods {
     openLink: async (p: MethodParams['openLink']) => {
       if (!httpsUrl(p.url)) throw fail('E7002')
       if (!links.take()) throw fail('E7008')
-      openExternal(d.tg, d.win, p.url)
+      openChat(d.tg, d.win, p.url) // ссылка t.me открывается в Telegram, остальные браузером
       return null
     },
     openApp: async (p: MethodParams['openApp']) => {
@@ -148,7 +148,7 @@ export function bridgeMethods(b: BridgeDeps): Methods {
     openSupport: async () => {
       const me = await meNow()
       if (!supportOn(me)) throw fail('E7004')
-      openChat(d.tg, d.win, me.bot_link)
+      openChat(d.tg, d.win, supportLink(me))
       return null
     },
     openBot: async () => {

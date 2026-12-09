@@ -82,11 +82,10 @@ describe('подключение вида «Карта»', () => {
     expect(open).toHaveBeenCalledWith('https://w.test/dl/happ/TOKEN', '_blank', 'noopener,noreferrer')
   })
 
-  it('на компьютере сначала открыт iPhone, на Android открыт Android', async () => {
+  it('на компьютере сначала открыт компьютер, на Android открыт Android, как в других видах', async () => {
     const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36'
     const desk = await connect(undefined, mac)
-    expect(desk.root.querySelector('[role=radio][aria-checked=true]')?.textContent).toContain('iPhone')
-    expect(desk.root.querySelector<HTMLElement>('.chips')?.scrollLeft).toBe(0)
+    expect(desk.root.querySelector('[role=radio][aria-checked=true]')?.textContent).toContain('Компьютер')
     stop?.()
     const droid = await connect(undefined, 'Mozilla/5.0 (Linux; Android 14; Pixel 8)')
     expect(droid.root.querySelector('[role=radio][aria-checked=true]')?.textContent).toContain('Android')

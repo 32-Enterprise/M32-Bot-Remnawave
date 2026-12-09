@@ -88,6 +88,7 @@ var auraDefs = []Def{
 	{Key: "app.aura_reset_hint", Default: "Все устройства отключатся от подписки. На каждом её нужно будет добавить заново", En: "All devices are disconnected from the subscription. You will need to add it again on each one"},
 	{Key: "app.aura_delete_device", Default: "Удалить устройство", En: "Remove device"},
 	{Key: "app.aura_in_chat", Default: "в чате бота", En: "in the bot chat"},
+	{Key: "app.aura_in_tg", Default: "в Telegram", En: "in Telegram"},
 	{Key: "app.aura_invite", Default: "Пригласить", En: "Invite"},
 	{Key: "app.aura_sub_link", Default: "Ссылка подписки", En: "Subscription link"},
 }

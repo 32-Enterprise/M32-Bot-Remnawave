@@ -3,6 +3,7 @@
 import { amount, type Translate } from '../../../lib/texts'
 import type { MeResponse } from '../../../lib/types.gen'
 import { homeKind, termShare } from '../../model/home'
+import { supportOn } from '../../model/sections'
 
 /** Тон состояния: ok подписка идёт, warn скоро кончится или мягкий доступ, danger кончилась, idle подписки нет. */
 export type Tone = 'ok' | 'warn' | 'danger' | 'idle'
@@ -80,7 +81,7 @@ export function orbsOf(me: MeResponse, main: { kind: string; to: string; key: st
   add({ kind: 'connect', key: 'app.home_connect', to: '/connect', lead: false }, live)
   add({ kind: 'topup', key: 'app.home_topup', to: '/topup', lead: false }, on('balance'))
   add({ kind: 'gift', key: 'app.aura_gift', to: '/gift', lead: false }, on('gifts'))
-  add({ kind: 'support', key: 'app.tile_support', to: '', lead: false }, !live && !!me.bot_link && on('support'))
+  add({ kind: 'support', key: 'app.tile_support', to: '', lead: false }, !live && supportOn(me))
   return out.slice(0, 4)
 }
 

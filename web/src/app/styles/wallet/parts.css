@@ -39,26 +39,21 @@
   width: 24px;
   height: 24px;
   flex: none;
-  fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .w-i.s16 {
   width: 16px;
   height: 16px;
-  stroke-width: 2.2;
 }
 .w-i.s18 {
   width: 18px;
   height: 18px;
-  stroke-width: 2;
 }
 .w-i.s20 {
   width: 20px;
   height: 20px;
-  stroke-width: 2;
 }
 .w-num {
   font-variant-numeric: tabular-nums lining-nums;
@@ -219,7 +214,6 @@
 .w-sq .w-i {
   width: 18px;
   height: 18px;
-  stroke-width: 2.1;
 }
 .w-sq.lg {
   width: 40px;
@@ -229,7 +223,6 @@
 .w-sq.lg .w-i {
   width: 22px;
   height: 22px;
-  stroke-width: 2;
 }
 .w-sq.add {
   background: var(--w-tint);
@@ -249,7 +242,6 @@
 .w-op .w-i {
   width: 20px;
   height: 20px;
-  stroke-width: 2;
 }
 .w-t {
   flex: 1;

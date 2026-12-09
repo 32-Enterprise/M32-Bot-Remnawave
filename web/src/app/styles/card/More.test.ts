@@ -94,9 +94,9 @@ describe('«Ещё» вида «Карта»', () => {
   })
 
   it('«Поддержка» ведёт на контакт поддержки, без него в чат бота', async () => {
-    const withContact = await more(me({ support_url: 'https://t.me/sever_help_bot' }))
+    const withContact = await more(me({ support_url: 'https://t.me/example_support' }))
     press(withContact.root, 'Поддержка')
-    expect(withContact.open).toHaveBeenCalledWith('https://t.me/sever_help_bot', '_blank', 'noopener,noreferrer')
+    expect(withContact.open).toHaveBeenCalledWith('https://t.me/example_support', '_blank', 'noopener,noreferrer')
     stop?.()
     const plain = await more(me())
     press(plain.root, 'Поддержка')
@@ -106,7 +106,7 @@ describe('«Ещё» вида «Карта»', () => {
   it('свои ссылки владельца строками после поддержки, открываются по нажатию', async () => {
     const links = [
       { text: 'Личный кабинет', url: 'https://cabinet.example' },
-      { text: 'Канал', url: 'https://t.me/sever_news' },
+      { text: 'Канал', url: 'https://t.me/example_news' },
     ]
     const { root, open } = await more(me({ links }))
     expect(rows(root)).toEqual(['Подписка', 'Подарить подписку', 'Промокод', 'История', 'Поддержка', 'Личный кабинет', 'Канал', 'Вход и привязка'])

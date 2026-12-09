@@ -8,7 +8,7 @@
   import { useApp } from '../../context'
   import { langOf } from '../../model/fail'
   import { paymentLost, PaymentWatch } from '../../model/pay.svelte'
-  import { featureOn } from '../../model/sections'
+  import { featureOn, supportLink, supportOn } from '../../model/sections'
   import I from './I.svelte'
 
   interface Props {
@@ -56,8 +56,8 @@
   {:else if phase === 'late'}
     <h1>{$t('app.wallet_pay_late')}</h1>
     <p class="say">{$t('app.pay_gave_up')}</p>
-    {#if m?.bot_link}
-      {@const link = m.bot_link}
+    {#if m && supportOn(m)}
+      {@const link = supportLink(m)}
       <button class="w-btn soft w-tap" type="button" onclick={() => openChat(tg, win, link)}>{$t('app.tile_support')}</button>
     {/if}
   {:else}
@@ -93,14 +93,10 @@
   .disc :global(.w-i) {
     width: 44px;
     height: 44px;
-    stroke-width: 2;
   }
   .paid .disc {
     background: var(--w-sq-green);
     color: var(--w-on-sq);
-  }
-  .paid .disc :global(.w-i) {
-    stroke-width: 2.6;
   }
   .lost .disc,
   .fail .disc {

@@ -1,11 +1,12 @@
 <script lang="ts">
-  // «Ещё»: кто вошёл, баланс с «Пополнить», друзья с приглашением, разделы строками, поддержка и документы.
+  // «Ещё»: кто вошёл (фото из Telegram или буква), баланс с «Пополнить», друзья с приглашением, разделы строками,
+  // поддержка, свои ссылки владельца (more.links) и документы.
   // Выключенных разделов нет (model/sections.ts).
   import Async from '../../../../lib/Async.svelte'
   import { useT } from '../../../../lib/context'
-  import { openChat, openExternal } from '../../../../lib/telegram'
+  import { openChat, openExternal, tgPhoto } from '../../../../lib/telegram'
   import { useApp } from '../../../context'
-  import { featureOn, MORE_ACCOUNT, MORE_MONEY, supportOn, visibleSections } from '../../../model/sections'
+  import { featureOn, MORE_ACCOUNT, MORE_MONEY, supportLink, supportOn, supportPlace, visibleSections } from '../../../model/sections'
   import Logo from '../../../ui/Logo.svelte'
   import Friends from '../more/Friends.svelte'
   import Purse from '../more/Purse.svelte'
@@ -21,6 +22,8 @@
   const ICON: Record<string, AuraIcon> = { '/sub': 'shield', '/history': 'history', '/promo': 'ticket', '/gift': 'gift', '/link': 'in' }
   // Друзья своей карточкой выше, строкой они не повторяются.
   const rows = (features: string[]) => [...visibleSections(MORE_MONEY, features), ...visibleSections(MORE_ACCOUNT, features).filter((s) => s.to !== '/ref')]
+  // Фото профиля из Telegram; не загрузилось: остаётся буква имени.
+  let photo = $state(tgPhoto(tg))
 </script>
 
 <main class="more">
@@ -30,7 +33,11 @@
       {@const name = m.telegram_name || m.username || m.email}
       {@const sub = m.username && m.username !== name ? `@${m.username}` : m.email !== name ? m.email : ''}
       <header class="profile au-rise">
-        <span class="ava" aria-hidden="true">{initial(name)}</span>
+        {#if photo}
+          <img class="ava" src={photo} alt="" referrerpolicy="no-referrer" onerror={() => (photo = '')} />
+        {:else}
+          <span class="ava" aria-hidden="true">{initial(name)}</span>
+        {/if}
         <div class="who">
           <h1 class="name">{name}</h1>
           {#if sub}<p class="s">{sub}</p>{/if}
@@ -50,17 +57,27 @@
           </li>
         {/each}
       </ul>
-      {#if supportOn(m) || m.legal?.offer_url || m.legal?.privacy_url}
+      {#if supportOn(m) || (m.links ?? []).length > 0 || m.legal?.offer_url || m.legal?.privacy_url}
         <ul class="au-group compact au-rise au-d4 second">
           {#if supportOn(m)}
+            {@const place = supportPlace(m)}
             <li>
-              <button class="au-row" type="button" onclick={() => openChat(tg, win, m.bot_link)}>
+              <button class="au-row" type="button" onclick={() => openChat(tg, win, supportLink(m))}>
                 <span class="au-ico sm"><Icon name="chat" size={20} /></span>
                 <span class="txt"><span class="t">{$t('app.tile_support')}</span></span>
-                <span class="val">{$t('app.aura_in_chat')}</span>
+                {#if place}<span class="val">{$t(place === 'bot' ? 'app.aura_in_chat' : 'app.aura_in_tg')}</span>{/if}
               </button>
             </li>
           {/if}
+          {#each m.links ?? [] as l, k (k)}
+            <li>
+              <button class="au-row" type="button" onclick={() => openChat(tg, win, l.url)}>
+                <span class="au-ico sm"><Icon name="link" size={20} /></span>
+                <span class="txt"><span class="t">{l.text}</span></span>
+                <span class="au-chev"><Icon name="ext" size={18} stroke={2} /></span>
+              </button>
+            </li>
+          {/each}
           {#if m.legal?.offer_url}
             {@const url = m.legal.offer_url}
             <li>
@@ -114,6 +131,7 @@
     color: var(--link-on-tone);
     font-size: 22px;
     font-weight: 600;
+    object-fit: cover;
   }
   .who {
     min-width: 0;

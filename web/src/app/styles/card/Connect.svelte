@@ -31,8 +31,9 @@
   const clip = new Copier(win, tg, 'light')
   const ICON: Record<Platform, CardIcon> = { ios: 'phone', android: 'android', desktop: 'monitor' }
 
-  // Сначала открыт iPhone: с компьютера чаще подключают телефон. Android узнаём по браузеру.
-  let platform = $state<Platform>(detectPlatform(win.navigator?.userAgent ?? '') === 'android' ? 'android' : 'ios')
+  // Сначала открыто устройство, с которого смотрят, как в других видах: кнопка «Добавить подписку» открывает
+  // приложение здесь же. Телефон с компьютера подключают QR-кодом или выбором устройства.
+  let platform = $state<Platform>(detectPlatform(win.navigator?.userAgent ?? ''))
   let chosen = $state('')
   let sheet = $state<'' | 'apps' | 'qr'>('')
   const m = $derived($me.status === 'ready' ? $me.data : null)

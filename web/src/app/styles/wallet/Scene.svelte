@@ -8,7 +8,7 @@
   import type { MeResponse } from '../../../lib/types.gen'
   import { useApp } from '../../context'
   import type { HomeAction } from '../../model/home'
-  import { supportOn } from '../../model/sections'
+  import { supportLink, supportOn } from '../../model/sections'
   import { FreeTrial } from '../../model/trial.svelte'
   import Logo from '../../ui/Logo.svelte'
   import { count } from './count'
@@ -49,7 +49,7 @@
   <div class="bar w-rise">
     <span class="brand"><Logo size={32} /><span class="name">{me.app_name}</span></span>
     {#if supportOn(me)}
-      <button class="w-round w-tap" type="button" aria-label={$t('app.tile_support')} onclick={() => openChat(tg, app.win, me.bot_link)}>
+      <button class="w-round w-tap" type="button" aria-label={$t('app.tile_support')} onclick={() => openChat(tg, app.win, supportLink(me))}>
         <I name="chat" />
       </button>
     {/if}
@@ -230,9 +230,6 @@
     border-radius: 50%;
     background: color-mix(in srgb, var(--w-on-hero) 15%, transparent);
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--w-on-hero) 18%, transparent);
-  }
-  .disc :global(.w-i) {
-    stroke-width: 2;
   }
   .main .disc {
     background: var(--w-on-hero);

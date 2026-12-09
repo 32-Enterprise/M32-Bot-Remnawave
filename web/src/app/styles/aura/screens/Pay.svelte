@@ -8,6 +8,7 @@
   import { useApp } from '../../../context'
   import { langOf } from '../../../model/fail'
   import { paymentLost, PaymentWatch } from '../../../model/pay.svelte'
+  import { supportLink, supportOn } from '../../../model/sections'
   import Dial from '../ui/Dial.svelte'
   import Icon from '../ui/Icon.svelte'
   import Page from '../ui/Page.svelte'
@@ -29,7 +30,7 @@
   onDestroy(() => watch.stop())
 
   const lang = $derived(langOf($me))
-  const botLink = $derived($me.status === 'ready' ? $me.data.bot_link : '')
+  const help = $derived($me.status === 'ready' && supportOn($me.data) ? supportLink($me.data) : '')
   const paid = $derived(watch.payment?.status === 'paid')
   const lost = $derived(!!watch.failure || paymentLost(watch.payment))
   const tone = $derived(paid ? 'ok' : lost ? 'danger' : 'wait')
@@ -51,7 +52,7 @@
       <button class="btn wide" type="button" onclick={() => router.go('/topup')}>{$t('app.pay_again')}</button>
     {:else if watch.gaveUp}
       <p class="title">{$t('app.pay_gave_up')}</p>
-      {#if botLink}<button class="btn wide soft" type="button" onclick={() => openChat(tg, win, botLink)}>{$t('app.tile_support')}</button>{/if}
+      {#if help}<button class="btn wide soft" type="button" onclick={() => openChat(tg, win, help)}>{$t('app.tile_support')}</button>{/if}
     {:else}
       <p class="title">{$t('app.pay_waiting')}</p>
       <p class="hint">{$t(watch.offline ? 'app.offline' : 'app.pay_waiting_hint')}</p>

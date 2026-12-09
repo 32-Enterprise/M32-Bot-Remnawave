@@ -10,7 +10,7 @@ import { failText, langOf } from './fail'
 import { GiftFlow, shareLink } from './gift.svelte'
 import { PromoFlow } from './promo.svelte'
 import { renewNote, renewOffer } from './renew'
-import { HOME_ROWS, MORE_MONEY, supportOn, visibleSections } from './sections'
+import { HOME_ROWS, MORE_MONEY, supportLink, supportOn, supportPlace, visibleSections } from './sections'
 import { SubActions } from './sub.svelte'
 import { testDeps } from './testDeps'
 
@@ -32,6 +32,19 @@ describe('общее', () => {
     expect(supportOn({ ...me, bot_link: 'https://t.me/bot', features: ['support'] })).toBe(true)
     expect(supportOn({ ...me, bot_link: '', features: ['support'] })).toBe(false)
     expect(supportOn({ ...me, bot_link: 'https://t.me/bot', features: [] })).toBe(false)
+  })
+
+  it('поддержка: контакт из настроек, иначе бот; подпись места только у ссылок в Telegram', () => {
+    const bot = 'https://t.me/example_bot'
+    const on = { ...me, bot_link: bot, features: ['support'] }
+    expect(supportLink({ ...on, support_url: 'https://t.me/example_support' })).toBe('https://t.me/example_support')
+    expect(supportLink(on)).toBe(bot)
+    expect(supportOn({ ...on, bot_link: '', support_url: 'https://help.example' })).toBe(true)
+    expect(supportOn({ ...on, bot_link: '', support_url: '' })).toBe(false)
+    expect(supportPlace(on)).toBe('bot')
+    expect(supportPlace({ ...on, support_url: 'https://t.me/example_support' })).toBe('tg')
+    expect(supportPlace({ ...on, support_url: 'https://help.example' })).toBe('')
+    expect(supportPlace({ ...on, bot_link: '', support_url: '' })).toBe('')
   })
 
   it('приложение для подключения: выбранное, с магазином для устройства, первое', () => {

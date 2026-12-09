@@ -8,6 +8,7 @@
   import { useApp } from '../../../context'
   import { lowestPrice } from '../../../model/buy.svelte'
   import { homeActions, type HomeAction } from '../../../model/home'
+  import { supportLink } from '../../../model/sections'
   import type { FreeTrial } from '../../../model/trial.svelte'
   import Icon from '../ui/Icon.svelte'
   import type { AuraIcon } from '../ui/icons'
@@ -36,7 +37,7 @@
 
   function orb(o: Orb) {
     haptic(app.tg, 'light')
-    if (o.kind === 'support') openChat(app.tg, app.win, me.bot_link)
+    if (o.kind === 'support') openChat(app.tg, app.win, supportLink(me))
     else app.router.go(o.to)
   }
 </script>

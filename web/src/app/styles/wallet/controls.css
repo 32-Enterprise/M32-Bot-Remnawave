@@ -20,7 +20,6 @@
 .w-round .w-i {
   width: 20px;
   height: 20px;
-  stroke-width: 2;
 }
 .w-round.soft {
   background: var(--w-fill);
@@ -58,7 +57,6 @@
 .w-btn .w-i {
   width: 22px;
   height: 22px;
-  stroke-width: 2.1;
 }
 .w-btn.soft {
   background: var(--w-tint);
@@ -152,7 +150,6 @@
 .w-seg .w-i {
   width: 18px;
   height: 18px;
-  stroke-width: 2;
 }
 .w-radio {
   width: 22px;
@@ -171,7 +168,6 @@
 .w-radio .w-i {
   width: 14px;
   height: 14px;
-  stroke-width: 3;
 }
 .w-opts {
   display: grid;

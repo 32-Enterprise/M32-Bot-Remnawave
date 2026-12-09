@@ -37,12 +37,20 @@ export function visibleSections(list: Section[], features: string[]): Section[] 
   return list.filter((s) => featureOn(features, s.feature))
 }
 
-/** Строка поддержки: есть чат бота и раздел включён. */
 /** Куда ведёт «Поддержка»: на контакт поддержки, если он задан вместо группы, иначе в чат бота. */
 export function supportLink(me: MeResponse): string {
   return me.support_url || me.bot_link
 }
 
+/** Строка и кнопка поддержки: раздел включён и есть куда вести. */
 export function supportOn(me: MeResponse): boolean {
-  return !!me.bot_link && featureOn(me.features, 'support')
+  return !!supportLink(me) && featureOn(me.features, 'support')
+}
+
+/** Где ответит поддержка: 'bot' в чате бота, 'tg' в другом чате Telegram, '' на сайте. Подписи «в Telegram»
+ * и «в чате бота» стоят только у ссылок, которые правда ведут туда. */
+export function supportPlace(me: MeResponse): 'bot' | 'tg' | '' {
+  const link = supportLink(me)
+  if (link !== '' && link === me.bot_link) return 'bot'
+  return link.startsWith('https://t.me/') ? 'tg' : ''
 }

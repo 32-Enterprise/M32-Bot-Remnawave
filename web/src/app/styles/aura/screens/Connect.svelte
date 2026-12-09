@@ -1,10 +1,11 @@
 <script lang="ts">
   // Подключение тремя шагами на одной карточке: поставить приложение, добавить подписку одной кнопкой, включить VPN
-  // в приложении. Устройство выбирается плиткой, ниже запасные пути: ссылка и QR-код (шторкой), другое приложение.
+  // в приложении. Устройство выбирается плиткой, ниже запасные пути: ссылка и QR-код (шторкой), другое приложение
+  // и своя ссылка владельца (connect.other).
   import { untrack } from 'svelte'
   import Async from '../../../../lib/Async.svelte'
   import { useT } from '../../../../lib/context'
-  import { haptic, openExternal } from '../../../../lib/telegram'
+  import { haptic, openChat, openExternal } from '../../../../lib/telegram'
   import { useApp } from '../../../context'
   import { pickApp } from '../../../model/connect'
   import { Copier } from '../../../model/copy.svelte'
@@ -109,6 +110,14 @@
               <span class="au-ico sm"><Icon name="grid" size={20} /></span>
               <span class="txt"><span class="t">{$t('app.aura_other_app')}</span><span class="s">{c.apps.filter((x) => x.id !== a?.id).map((x) => x.name).join(', ')}</span></span>
               <span class="au-chev"><Icon name="chev" size={18} stroke={2} /></span>
+            </button>
+          {/if}
+          {#if c.other}
+            {@const other = c.other}
+            <button class="au-group au-row compact au-press other" type="button" onclick={() => openChat(tg, win, other.url)}>
+              <span class="au-ico sm"><Icon name="link" size={20} /></span>
+              <span class="txt"><span class="t">{other.text}</span></span>
+              <span class="au-chev"><Icon name="ext" size={18} stroke={2} /></span>
             </button>
           {/if}
           {#if open === 'qr'}

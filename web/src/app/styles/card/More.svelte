@@ -5,7 +5,7 @@
   import { useT } from '../../../lib/context'
   import { openChat, openExternal, tgPhoto } from '../../../lib/telegram'
   import { useApp } from '../../context'
-  import { featureOn, supportLink, supportOn } from '../../model/sections'
+  import { featureOn, supportLink, supportOn, supportPlace } from '../../model/sections'
   import Block from './Block.svelte'
   import Friends from './Friends.svelte'
   import List from './List.svelte'
@@ -61,9 +61,9 @@
       <Block class="d5">
         <List>
           {#if supportOn(m)}
-            <Row icon="chat" title={$t('app.tile_support')} sub={$t('app.card_support_hint')} chev onclick={() => openChat(tg, win, supportLink(m))} />
+            <Row icon="chat" title={$t('app.tile_support')} sub={supportPlace(m) ? $t('app.card_support_hint') : ''} chev onclick={() => openChat(tg, win, supportLink(m))} />
           {/if}
-          {#each m.links ?? [] as l (l.url + l.text)}
+          {#each m.links ?? [] as l, k (k)}
             <Row icon="link" title={l.text} chev onclick={() => openChat(tg, win, l.url)} />
           {/each}
           <Row icon="key" title={$t('app.tile_link')} sub={$t('app.card_link_hint')} chev onclick={() => router.go('/link')} />

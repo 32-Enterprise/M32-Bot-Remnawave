@@ -9,7 +9,7 @@
   import { useApp } from '../../context'
   import { lowestPrice } from '../../model/buy.svelte'
   import { homeActions } from '../../model/home'
-  import { featureOn, supportLink, supportOn } from '../../model/sections'
+  import { featureOn, supportLink, supportOn, supportPlace } from '../../model/sections'
   import type { FreeTrial } from '../../model/trial.svelte'
   import Block from './Block.svelte'
   import Card from './Card.svelte'
@@ -91,7 +91,7 @@
       <Row icon="ticket" round title={$t('app.card_promo_row')} sub={$t('app.card_promo_hint')} chev onclick={() => router.go('/promo')} />
     {/if}
     {#if supportOn(me)}
-      <Row icon="chat" round title={$t('app.tile_support')} sub={$t('app.card_support_hint')} chev onclick={() => openChat(app.tg, app.win, supportLink(me))} />
+      <Row icon="chat" round title={$t('app.tile_support')} sub={supportPlace(me) ? $t('app.card_support_hint') : ''} chev onclick={() => openChat(app.tg, app.win, supportLink(me))} />
     {/if}
   </List>
 </Block>
