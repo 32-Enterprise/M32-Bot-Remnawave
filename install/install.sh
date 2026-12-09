@@ -620,7 +620,7 @@ setup_user_dirs() {
 install_unit() {
   cat >"$UNIT_FILE" <<'UNIT'
 [Unit]
-Description=Worker: бот продажи VPN поверх Remnawave
+Description=M32: бот продажи VPN поверх Remnawave
 Documentation=https://github.com/32-Enterprise/M32-Bot-Remnawave
 After=network-online.target
 Wants=network-online.target
@@ -1454,8 +1454,10 @@ finale() {
   cend
   card "Что дальше"
   cline "${A}1$Z  Откройте админку: тарифы, кассы и тексты меняются там, без перезапуска"
-  cline "${A}2$Z  Напишите боту /start и пройдите покупку как абонент"
-  cline "${A}3$Z  Настройте копию $DATA_DIR/backups на другой сервер"
+  cline "${A}2$Z  Сделайте бот своим в админке:"
+  cwrap "   название, иконка, цвет, поддержка, оферта и политика, профиль бота"
+  cline "${A}3$Z  Напишите боту /start и пройдите покупку как абонент"
+  cline "${A}4$Z  Настройте копию $DATA_DIR/backups на другой сервер"
   cend
   card "Обновление и команды" "$M"
   crow "обновить" "${A2}$(run_as root)worker update$Z  ${M}бэкап до, откат при сбое$Z" 15
