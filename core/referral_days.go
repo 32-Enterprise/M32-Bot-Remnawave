@@ -47,6 +47,20 @@ func (c *Core) daysBonus(tx Tx, buyer User, now time.Time) error {
 	return c.refDays(tx, buyer, now)
 }
 
+// trialBonus это бонус пригласившему за платный пробный друга. В режиме денег пробный как обычная покупка.
+// В режиме дней пробный не первая покупка: дни ждут покупки тарифа, право на них не сгорает. Настоящие деньги
+// пробного всё равно учитываются (realPart): после смены режима на деньги они не дадут процента второй раз.
+func (c *Core) trialBonus(tx Tx, buyer User, buyID, price int64, now time.Time) error {
+	if c.RefReward() != RefRewardDays {
+		return c.referralBonus(tx, buyer, RefRefBuy, buyID, price, now)
+	}
+	if buyer.ReferrerID == 0 || buyer.ReferrerID == buyer.ID || !c.Feature(FeatureReferrals) {
+		return nil
+	}
+	_, err := realPart(tx, buyer.ID, price)
+	return err
+}
+
 // refDays продлевает подписку пригласившего на ref.days дней за первую покупку приглашённого: живую от даты
 // окончания, истёкшую от сегодня, панель узнаёт очередью. Без подписки дней нет. Выдача отмечается ref_days
 // с номером приглашённого и днями: по отметкам список «Кто сколько привёл» считает, сколько дней начислено.
