@@ -128,6 +128,15 @@ func TestAdminReadKeyRoutes(t *testing.T) {
 	if rec := e.bearer(token, "HEAD", "/api/admin/users", serviceIP); rec.Code != 403 {
 		t.Errorf("HEAD: %d", rec.Code)
 	}
+	// Вход в админку лежит вне таблицы прав, а ключ проходит ворота к любому адресу API: вход ключ не открывает
+	// ни со своего адреса, ни с чужого.
+	for _, path := range []string{"/api/admin/login", "/api/admin/login/poll"} {
+		for _, ip := range []string{serviceIP, "203.0.113.50"} {
+			if rec := e.bearer(token, "POST", path, ip); rec.Code != 403 {
+				t.Errorf("%s с %s: %d %s", path, ip, rec.Code, rec.Body)
+			}
+		}
+	}
 }
 
 func TestAdminReadKeyRefusals(t *testing.T) {
