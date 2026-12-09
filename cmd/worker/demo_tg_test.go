@@ -30,7 +30,7 @@ import (
 )
 
 // demoBotName это имя бота витрины: нейтральное, на снимках не видно имени продукта.
-const demoBotName = "sever_demo_bot"
+const demoBotName = "example_demo_bot"
 
 // demoTelegram это фейковый Bot API витрины: всё как у recordingTelegram, а getMe отдаёт нейтральное имя, загрузка фото отвечает сообщением
 // с фото, как настоящий Telegram, чтобы «Оформление» могло сохранить фото экрана, и профиль бота читается и меняется.
