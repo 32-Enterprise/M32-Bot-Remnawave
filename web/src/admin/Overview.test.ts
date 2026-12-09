@@ -100,19 +100,21 @@ describe('экран «Сводка»', () => {
     const root = await showScreen(Overview)
     const attn = root.querySelector('.attn')!
     expect(text(attn.querySelector('h2'))).toBe('Нужно внимание')
-    expect(text(attn.querySelector('.n'))).toBe('3')
+    expect(text(attn.querySelector('.n'))).toBe('4')
     expect([...attn.querySelectorAll('.att b')].map((b) => b.textContent)).toEqual([
       '2 платежа ждут ответа кассы',
       'Группа уведомлений не привязана',
+      'Поддержка ведёт в тупик',
       'Включены техработы',
     ])
     const go = [...attn.querySelectorAll<HTMLAnchorElement>('.go a')]
     expect(go.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Проверить', '#/money/payments/pending'],
       ['Привязать', '#/system/notifications'],
+      ['Указать контакт', '#/settings/support.contact'],
       ['Открыть', '#/system/maintenance'],
     ])
-    expect(go.map((a) => a.classList.contains('primary'))).toEqual([true, false, false])
+    expect(go.map((a) => a.classList.contains('primary'))).toEqual([true, false, false, false])
   })
 
   it('сигналов нет: одна строка «Всё в порядке», без счётчика', async () => {

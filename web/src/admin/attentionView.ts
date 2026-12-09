@@ -80,6 +80,15 @@ export function signalView(s: AdminSignal, now: Date): Signal {
         text: 'Уведомления о платежах и заявках никуда не приходят.',
         action: 'Привязать',
       }
+    case 'no_support':
+      return {
+        ...base,
+        icon: 'alert',
+        title: 'Поддержка ведёт в тупик',
+        text: 'Раздел включён, но нет ни группы, ни контакта: вопрос абонента никуда не уйдёт.',
+        action: 'Указать контакт',
+        href: place(s.screen, s.target),
+      }
     case 'maintenance':
       return {
         ...base,
