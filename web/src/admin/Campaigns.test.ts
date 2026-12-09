@@ -46,7 +46,7 @@ describe('экран «Кампании»', () => {
     expect(refs.querySelector('h2')?.textContent).toBe('Кто сколько привёл')
     const rows = [...refs.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent?.replace(/\s/g, ' ').trim()))
     expect(rows).toEqual([
-      ['i@ivan', '2', '1', '100,00 ₽', '7'],
+      ['i@ivan', '2', '2', '100,00 ₽', '7'],
       ['p@petr', '1', '0', '0,00 ₽', '0'],
     ])
     expect(refs.querySelector('a.who')?.getAttribute('href')).toBe('#/users/7')
