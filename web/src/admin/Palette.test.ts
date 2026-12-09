@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushSync } from 'svelte'
 import { golden } from '../lib/testing/golden'
-import type { AdminPalette, AdminPalettePreview } from '../lib/types.gen'
+import type { AdminMe, AdminPalette, AdminPalettePreview } from '../lib/types.gen'
 import Palette from './Palette.svelte'
 import { applyAccent, applyPalette, paletteDraft, paletteItems, paletteVars, previewProblem } from './paletteView'
 import { button, cleanup, fakeServer, settle, show, type } from './screenTesting'
+import { session } from './session.svelte'
 import { applyTheme } from './theme.svelte'
 
 // Имена переменных, поставленных элементу прямо в style.
@@ -12,6 +13,7 @@ const inline = (el: HTMLElement) => Array.from({ length: el.style.length }, (_, 
 
 afterEach(() => {
   cleanup()
+  session.me = null
   document.documentElement.removeAttribute('style')
   document.documentElement.dataset.theme = 'dark'
 })
@@ -58,6 +60,7 @@ describe('экран «Палитра»', () => {
       '/palette': () => ({ body: golden<AdminPalette>('admin_palette') }),
       '/palette/preview': (b) => ({ body: (b as { accent: string }).accent === '#777777' ? bad : good }),
       '/settings/set_many': () => ({ body: { pending: false, confirm_id: 0, expires_at: null } }),
+      '/app-icon': () => ({ body: { custom: false, updated_at: null, url: '/app/icon.png?v=default-c2410c-ffffff' } }),
     })
   }
 
@@ -74,6 +77,7 @@ describe('экран «Палитра»', () => {
   })
 
   it('свой цвет: живой пример в двух сторонах, после сохранения админка перекрашена', async () => {
+    session.me = golden<AdminMe>('admin_me_owner')
     const calls = palServer()
     const root = show(Palette)
     await settle()
@@ -103,6 +107,8 @@ describe('экран «Палитра»', () => {
     expect(page.style.getPropertyValue('--bg')).toBe('')
     await settle(300)
     expect(root.textContent).toContain('Сохранено')
+    // Иконка по умолчанию рисуется цветом бренда: меню и шапка берут её новый адрес без перезагрузки.
+    expect(session.me?.icon).toBe('/app/icon.png?v=default-c2410c-ffffff')
   })
 
   it('кнопки темнее своего цвета ради белого текста: после сохранения в поле свой цвет, правок нет', async () => {

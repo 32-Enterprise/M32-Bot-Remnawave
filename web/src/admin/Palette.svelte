@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { AdminPalette, AdminPalettePreview, AdminSettingResult, PaletteView } from '../lib/types.gen'
+  import type { AdminAppIcon, AdminPalette, AdminPalettePreview, AdminSettingResult, PaletteView } from '../lib/types.gen'
   import { api, errText } from './api'
   import { CUSTOM, paletteDraft, paletteItems, paletteTitle, previewProblem } from './paletteView'
   import PaletteSample from './PaletteSample.svelte'
@@ -82,6 +82,8 @@
       // Админка перекрашивается сразу, без перезагрузки: только акцент стороны своей темы, фоны у неё свои.
       paintBrand(window, preview)
       if (session.me) session.me.palette = preview
+      // Иконку по умолчанию рисует цвет бренда: меню и шапка берут её новый адрес. Не ответил сервер: прежняя.
+      api<AdminAppIcon>('GET', '/app-icon').then((r) => session.me && (session.me.icon = r.url), () => {})
       // В поле остаётся свой цвет: кнопки могут быть чуть темнее его ради белого текста.
       data = { ...data!, name, accent: name === CUSTOM ? accent.trim().toLowerCase() : preview.light.accent, current: preview }
       note = 'Сохранено. Кабинет и Mini App возьмут новые цвета при следующем открытии'
