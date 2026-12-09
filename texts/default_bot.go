@@ -151,6 +151,8 @@ var botDefs = []Def{
 		En: "When a friend makes their first payment via your link, you get {amount} on your balance."},
 	{Key: "ref.bonus_both", Params: []string{"amount", "percent"}, Default: "За первую оплату друга по вашей ссылке вам придёт на баланс {amount} и {percent}% от неё.",
 		En: "When a friend makes their first payment via your link, you get {amount} plus {percent}% of it on your balance."},
+	{Key: "ref.bonus_days", Params: []string{"days"}, Default: "За первую оплату друга по вашей ссылке ваша подписка продлится на {days|день|дня|дней}.",
+		En: "When a friend makes their first payment via your link, your subscription is extended by {days|day|days}."},
 	{Key: "btn.copy_ref", Default: "Скопировать ссылку",
 		En: "Copy link"},
 	{Key: "promo.ask", Default: "Пришлите промокод сообщением.",

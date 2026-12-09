@@ -6,7 +6,7 @@
   import { money } from '../../../../lib/texts'
   import { useApp } from '../../../context'
   import { Copier } from '../../../model/copy.svelte'
-  import { refLoader } from '../../../model/data'
+  import { refHint, refLoader } from '../../../model/data'
   import { langOf } from '../../../model/fail'
   import Icon from '../ui/Icon.svelte'
   import Page from '../ui/Page.svelte'
@@ -18,10 +18,12 @@
   const loader = refLoader(app)
   const clip = new Copier(win, tg, 'light')
   const lang = $derived(langOf($me))
+  const loaded = $derived($loader.status === 'ready' ? $loader.data : null)
 </script>
 
-<Page title={$t('app.ref_title')}>
-  {#snippet hint()}{$t('app.ref_hint')}{/snippet}
+{#snippet hint()}{refHint(loaded, $t)}{/snippet}
+
+<Page title={$t('app.ref_title')} hint={loaded ? hint : undefined}>
   <Async view={$loader} retry={() => loader.reload()}>
     {#snippet children(r)}
       <section class="card au-rise au-d1">

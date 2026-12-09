@@ -40,7 +40,7 @@ func (a *App) ref(_ http.ResponseWriter, r *http.Request, au Auth) (any, error) 
 	if b := a.botLink(); b != "" {
 		link = b + "?start=ref_" + au.User.RefCode
 	}
-	return RefResponse{Link: link, Invited: st.Invited, Bought: st.Bought, Earned: st.Earned}, nil
+	return RefResponse{Link: link, Invited: st.Invited, Bought: st.Bought, Earned: st.Earned, Days: a.Core.RefDays()}, nil
 }
 
 func (a *App) promo(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {

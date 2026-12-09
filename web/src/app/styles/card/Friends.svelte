@@ -6,7 +6,7 @@
   import { money } from '../../../lib/texts'
   import { useApp } from '../../context'
   import { Copier } from '../../model/copy.svelte'
-  import { refLoader } from '../../model/data'
+  import { refHint, refLoader } from '../../model/data'
   import { shareLink } from '../../model/gift.svelte'
   import Block from './Block.svelte'
   import Icon from './Icon.svelte'
@@ -30,7 +30,7 @@
         <p><b class="num">{r.invited}</b><span>{$t('app.ref_invited')}</span></p>
         <p><b class="num">{money($t, r.earned, lang)}</b><span>{$t('app.ref_earned')}</span></p>
       </div>
-      <p class="p">{$t('app.ref_hint')}</p>
+      <p class="p">{refHint(r, $t)}</p>
       <div class="btns">
         <button class="btn grow" type="button" onclick={() => openChat(tg, win, shareLink(r.link))}><Icon name="users" size={20} />{$t('app.card_invite')}</button>
         <button class="btn soft sq" type="button" aria-label={clip.copied ? $t('app.connect_copied') : $t('app.connect_copy')} onclick={() => clip.copy(r.link)}><Icon name={clip.copied ? 'check' : 'copy'} size={20} /></button>

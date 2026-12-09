@@ -36,6 +36,11 @@ describe('друзья и история «Свет»', () => {
     expect(root.querySelector('.copy')?.getAttribute('aria-label')).toBeTruthy()
   })
 
+  it('друзья: подсказка о днях, когда за друга положены дни', async () => {
+    const { root } = await show(Ref, { ref: vi.fn(async () => ({ ...golden<RefResponse>('ref'), days: 7 })) })
+    expect(root.textContent).toContain('app.ref_hint_days')
+  })
+
   it('друзья: кнопка копирования кладёт свою ссылку в буфер', async () => {
     const writeText = vi.fn(async () => {})
     vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue({ writeText } as unknown as Clipboard)
