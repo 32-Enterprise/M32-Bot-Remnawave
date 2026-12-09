@@ -72,7 +72,7 @@ var permExempt = map[string]string{
 	"GiftTTLDays": whyRead, "Lang": whyRead, "LegalTerms": whyRead, "Location": whyRead, "DayEnd": whyRead, "DayOf": whyRead, "Maintenance": whyRead,
 	"PaidTrial": whyRead, "RecurringGateways": whyRead, "RecurringOn": whyRead, "StarsFor30": whyRead,
 	"Tariff": whyRead, "Tariffs": whyRead, "TopupPresets": whyRead, "ActiveDesign": whyRead, "SupportInChat": whyRead,
-	"SupportLink": whyRead, "TrialShown": whyRead,
+	"SupportLink": whyRead, "TrialShown": whyRead, "AppLinks": whyRead, "ConnectOther": whyRead,
 
 	"StaffActor": whyActor, "GroupActor": whyActor, "ConsoleActor": whyActor,
 

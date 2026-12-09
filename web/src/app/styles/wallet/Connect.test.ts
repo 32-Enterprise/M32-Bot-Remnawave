@@ -59,6 +59,14 @@ describe('подключение «Кошелька»', () => {
     expect(text(root)).toContain('app.connect_no_store')
   })
 
+  it('ссылка владельца под приложениями открывается', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const other = { text: 'Другие протоколы', url: 'https://cabinet.example' }
+    const { root } = await show(golden<MeResponse>('me_with_sub'), { ...golden<ConnectResponse>('connect'), other })
+    button(root, 'Другие протоколы')?.click()
+    expect(open).toHaveBeenCalledWith('https://cabinet.example', '_blank', 'noopener,noreferrer')
+  })
+
   it('QR-код и копирование ссылки подписки', async () => {
     const writeText = vi.fn(async () => {})
     Object.defineProperty(window.navigator, 'clipboard', { value: { writeText }, configurable: true })

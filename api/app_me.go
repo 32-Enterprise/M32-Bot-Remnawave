@@ -41,6 +41,10 @@ func (a *App) me(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
 		return nil, err
 	}
 	out.SupportURL = support
+	out.Links = []LinkView{}
+	for _, l := range a.Core.AppLinks() {
+		out.Links = append(out.Links, LinkView{Text: l.Text, URL: l.URL})
+	}
 	for _, g := range a.Core.GatewaysFor(au.User) {
 		out.Gateways = append(out.Gateways, GatewayView{Name: g.Name, Title: g.Title})
 	}
