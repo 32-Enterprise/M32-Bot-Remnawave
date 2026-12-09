@@ -95,7 +95,7 @@
   },
   "fullscreen": true,
   "style": "card",
-  "app_name": "Worker",
+  "app_name": "Sever",
   "recurring": {
     "enabled": false,
     "gateways": [],

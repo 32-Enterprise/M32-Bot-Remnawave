@@ -42,6 +42,7 @@
       "warn": "#e0a85a"
     }
   },
-  "name": "Worker",
-  "bot": "test_bot"
+  "name": "VPN",
+  "bot": "test_bot",
+  "name_fallback": "VPN"
 }

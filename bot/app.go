@@ -92,7 +92,7 @@ func markAct(bt Button) Button {
 // appScreen это экран режима Mini App: фото экрана app или баннер, название, статус как в меню, кнопка Mini App
 // и поддержка, если раздел включён.
 func (b *Bot) appScreen(r *req, sub core.Subscription, hasSub bool) Screen {
-	name := b.setting(r, "app.name")
+	name := b.core.AppNameOf(b.setting(r, "app.name"), r.lang)
 	// Текст кнопки возвращает из HTML dress: экранированное t название не попадёт в кнопку с &lt; вместо <.
 	text := b.t(r, "btn.open_app", map[string]string{"app": name})
 	open := Button{Key: "btn.open_app", Text: text, WebApp: b.miniAppURL()}

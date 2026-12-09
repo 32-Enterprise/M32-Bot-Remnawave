@@ -22,7 +22,7 @@ type Texts interface {
 type Sender struct {
 	Config func() Config // настройки читаются при каждой отправке: админ меняет их без перезапуска
 	Texts  Texts
-	App    func() string // название сервиса для писем
+	App    func(lang string) string // название сервиса для писем на языке письма (core.AppName)
 	Now    func() time.Time
 	// TLS это основа настроек TLS; пусто: настройки по умолчанию. Тесты кладут сюда свой корневой сертификат.
 	TLS *tls.Config
@@ -60,7 +60,7 @@ func (s *Sender) Send(ctx context.Context, m core.MailMessage) error {
 // compose выбирает тексты письма по ключу: тема mail.subject.<имя>, тело mail.<имя>.body, а если такого тела нет,
 // текст уведомления бота с тем же ключом.
 func (s *Sender) compose(m core.MailMessage) content {
-	app := s.App()
+	app := s.App(m.Lang)
 	vars := prepVars(m.Vars, app)
 	name := m.Key
 	if i := strings.IndexByte(name, '.'); i >= 0 {

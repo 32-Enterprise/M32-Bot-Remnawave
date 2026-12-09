@@ -75,6 +75,7 @@ func newAppEnv(t *testing.T) *appEnv {
 	e.fake = e.rec.Fake
 	e.c = core.New(core.Deps{Store: store.NewCoreStore(db), Clock: e.clock, Config: e.cfg, Panel: e.panel,
 		Gateways: []core.Gateway{manual.New(e.cfg), e.rec, stars.New(e.cfg)}, OwnerID: testOwner, Methods: e.cfg, Mailer: e.mail, PublicURL: "https://w.test"})
+	e.c.SetBotTitle("Sever") // имя бота из getMe: им кабинет называется, пока app.name пусто
 	e.s = New(Deps{Text: fakeTexts, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: e.clock.Now})
 	RegisterApp(e.s, AppDeps{Core: e.c, Config: e.cfg, BotToken: func() string { return testBotToken },
 		BotName: func() string { return "worker_bot" }, Texts: fakeTextMap, PublicURL: "https://w.test", StarsInvoice: e.starsInvoice, DLKey: []byte(strings.Repeat("k", 32))})

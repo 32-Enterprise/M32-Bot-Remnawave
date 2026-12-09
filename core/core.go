@@ -278,6 +278,7 @@ type Core struct {
 	importMu sync.Mutex
 	importAt atomic.Value // time.Time: когда был последний пробный прогон импорта
 	bcNext   atomic.Value // time.Time: раньше этого момента пачка рассылки не уходит
+	botTitle atomic.Value // string: имя бота (first_name из getMe), запасное название сервиса
 	channels Channels
 	group    GroupTelegram
 	probes   probeLimit

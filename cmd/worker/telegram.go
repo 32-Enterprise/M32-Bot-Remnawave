@@ -22,6 +22,8 @@ type telegram struct {
 	updates chan tg.Update
 	secret  string
 	name    atomic.Value // имя бота без @, узнаём у Telegram при старте
+	// title получает имя бота (first_name): им сервис называется у абонента, пока app.name пусто. Может быть nil.
+	title   func(string)
 	polling func() bool
 	hook    string
 	// publicURL и source нужны, чтобы вернуть из кассы в кабинет, если платёж создан в браузере.
@@ -74,8 +76,7 @@ func (t *telegram) start(ctx context.Context, run func(func())) {
 		t.retry(ctx, "getMe", func() error {
 			me, err := t.client.GetMe(ctx)
 			if err == nil {
-				t.name.Store(me.Username)
-				t.bot.SetName(me.Username)
+				t.learn(me)
 			}
 			return err
 		})
@@ -88,6 +89,17 @@ func (t *telegram) start(ctx context.Context, run func(func())) {
 		}
 		t.retry(ctx, "setMyCommands", func() error { return t.bot.Setup(ctx) })
 	})
+}
+
+// learn запоминает ответ getMe: имя бота для ссылок и имя для показа вместо пустого названия сервиса.
+func (t *telegram) learn(me tg.User) {
+	t.name.Store(me.Username)
+	if t.bot != nil {
+		t.bot.SetName(me.Username)
+	}
+	if t.title != nil {
+		t.title(me.FirstName)
+	}
 }
 
 // startPoll запускает цикл опроса, остановив прежний.
@@ -121,10 +133,7 @@ func (t *telegram) TokenChanged(ctx context.Context, token string) {
 		}
 	}
 	if me, err := t.client.GetMe(ctx); err == nil {
-		t.name.Store(me.Username)
-		if t.bot != nil {
-			t.bot.SetName(me.Username)
-		}
+		t.learn(me)
 	} else {
 		t.log.Warn("имя бота после смены токена не узнано", "err", err)
 	}

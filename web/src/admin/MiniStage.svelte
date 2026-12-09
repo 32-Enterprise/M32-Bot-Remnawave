@@ -35,7 +35,7 @@
   let fail = $state<PreviewFail | null>(null)
   let run = $state(0)
   let seq = 0
-  const title = $derived(shownName(name))
+  const title = $derived(shownName(name, session.me?.name_fallback ?? ''))
   const custom = $derived(style === 'custom' && !chat)
   const side = $derived(session.me?.palette[scheme])
 
@@ -91,9 +91,9 @@
         </div>
         <div class="slot">
           {#if !custom}
-            <KabPhone style={style === 'custom' ? DEFAULT_STYLE : style} {name} />
+            <KabPhone style={style === 'custom' ? DEFAULT_STYLE : style} name={title} />
           {:else if fail && fail !== 'csp'}
-            <KabPhone style={DEFAULT_STYLE} {name} />
+            <KabPhone style={DEFAULT_STYLE} name={title} />
           {:else if fail === 'csp'}
             <div class="msg-in">
               <p>{FAIL_TEXT.csp}</p>
@@ -101,7 +101,7 @@
             </div>
           {:else if design}
             {#key `${design.url} ${run}`}
-              <DesignFrame target={design} {kind} {scheme} {width} {name} onlog={(k: PreviewLogKind, d: string, m?: LogMore) => add(k, d, m)} onfail={failed} />
+              <DesignFrame target={design} {kind} {scheme} {width} name={title} onlog={(k: PreviewLogKind, d: string, m?: LogMore) => add(k, d, m)} onfail={failed} />
             {/key}
           {:else}
             <div class="msg-in"><p>Загрузите архив или сохраните адрес своего хостинга: дизайн появится здесь</p></div>

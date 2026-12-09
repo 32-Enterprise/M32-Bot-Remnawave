@@ -380,6 +380,7 @@ export interface AdminMe {
   palette: PaletteView;
   name: string;
   bot: string;
+  name_fallback: string;
 }
 
 export interface AdminMember {

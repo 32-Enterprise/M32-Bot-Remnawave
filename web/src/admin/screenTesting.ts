@@ -23,7 +23,7 @@ export const setting = (key: string, value: string, over: Partial<AdminSetting> 
 export const botSettings: AdminSetting[] = [
   setting('bot.mode', 'text', { screen: 'miniapp' }),
   setting('app.miniapp', 'false', { kind: 'bool', screen: 'miniapp' }),
-  setting('app.name', 'Kivic', { screen: 'miniapp' }),
+  setting('app.name', 'Север', { screen: 'miniapp' }),
   setting('support.contact', '@help', { desc: 'Контакт поддержки: @имя или ссылка. Его видят заблокированные абоненты' }),
   setting('connect.apps', 'happ', { desc: 'Приложения на экране подключения через запятую' }),
   setting('bot.token', '', { secret: true }),

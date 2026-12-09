@@ -43,7 +43,7 @@
   let stage = $state<HTMLElement | null>(null)
 
   const canSave = $derived(!!session.me && can(session.me, 'owner')) // /settings/set только владельцу
-  const checks = $derived(st ? readiness(st.name, customIcon, tariffs) : [])
+  const checks = $derived(st ? readiness(st.name, session.me?.name_fallback ?? '', customIcon, tariffs) : [])
   const palette = $derived(session.me ? paletteTitle(session.me.palette.name) : '')
 
   async function load() {
@@ -138,7 +138,7 @@
       <h2 class="h">Название и вид</h2>
       <div class="rows">
         <form onsubmit={saveName}>
-          <Line label="Название" hint="В шапке, на кнопке «Открыть» и под иконкой, до 45 знаков" id="app-name">
+          <Line label="Название" hint="В шапке, на кнопке «Открыть», в письмах и под иконкой, до 45 знаков. Пусто: имя бота" id="app-name">
             <span class="inp"><input id="app-name" maxlength="45" autocomplete="off" bind:value={name} /><span class="cnt">{name.length} / 45</span></span>
             <button class="primary" disabled={busy || name.trim() === st.name}>Сохранить</button>
           </Line>

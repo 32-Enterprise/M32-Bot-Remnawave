@@ -111,9 +111,6 @@ func (c *Core) Palette() Palette {
 	return paletteOf(c.cfg.String("brand.palette"), c.cfg.String("brand.accent"))
 }
 
-// AppName это название сервиса (app.name): абонент видит его в Mini App, админка в шапке меню.
-func (c *Core) AppName() string { return c.cfg.String("app.name") }
-
 // paletteOf выбирает палитру по значениям brand.palette и brand.accent: свой цвет только у набора custom,
 // негодное значение даёт forest. Одна логика для страниц и для превью черновика в админке.
 func paletteOf(name, accent string) Palette {

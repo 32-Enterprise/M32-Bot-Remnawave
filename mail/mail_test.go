@@ -39,7 +39,7 @@ func newSender(s *fakeSMTP, security string) *Sender {
 			return Config{Enabled: true, Host: s.host(), Port: s.port(), Security: security, User: s.user, Password: s.pass,
 				From: "no-reply@vpn.example.com", FromName: "Мой VPN"}
 		},
-		Texts: builtinTexts{}, App: func() string { return "Мой VPN" }, Now: func() time.Time { return fixed },
+		Texts: builtinTexts{}, App: func(string) string { return "Мой VPN" }, Now: func() time.Time { return fixed },
 		TLS: (&tlsCfg{pool: s.pool}).config(),
 	}
 }
@@ -116,6 +116,17 @@ func TestSendStartTLS(t *testing.T) {
 	}
 }
 
+// Название сервиса в письме берётся на языке письма: без своего названия нейтральное слово зависит от языка.
+func TestComposeAppNameByLang(t *testing.T) {
+	s := &Sender{Texts: builtinTexts{}, App: func(lang string) string { return "Север " + lang }}
+	for _, lang := range []string{"ru", "en"} {
+		c := s.compose(core.MailMessage{Lang: lang, Key: "mail.code", Vars: map[string]string{"code": "1", "minutes": "10"}})
+		if !strings.Contains(c.subject, "Север "+lang) || !strings.Contains(c.text, "Север "+lang) {
+			t.Errorf("%s: название не на языке письма: %q\n%s", lang, c.subject, c.text)
+		}
+	}
+}
+
 func TestSendImplicitTLS(t *testing.T) {
 	srv := newFakeSMTP(t, true, false)
 	if err := newSender(srv, SecurityTLS).Send(context.Background(), core.MailMessage{To: "a@example.com", Lang: "en", Key: "mail.code",
@@ -175,7 +186,7 @@ func TestMailOff(t *testing.T) {
 func TestEscapingAndHeaderInjection(t *testing.T) {
 	srv := newFakeSMTP(t, false, false)
 	s := newSender(srv, SecurityStartTLS)
-	s.App = func() string { return "VPN\r\nBcc: evil@example.com" }
+	s.App = func(string) string { return "VPN\r\nBcc: evil@example.com" }
 	err := s.Send(context.Background(), core.MailMessage{To: "a@example.com", Lang: "ru", Key: "notify.plan_started",
 		Vars: map[string]string{"tariff": `<script>alert(1)</script>&"x"`, "until": "01.02.2027", "url": "https://vpn.example.com/app/"}})
 	if err != nil {
