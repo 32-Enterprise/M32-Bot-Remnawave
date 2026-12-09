@@ -181,4 +181,11 @@ var notifyDefs = []Def{
 		En: "That code didn't work. Get a new one in the admin panel."},
 	{Key: "chat.probe", Params: []string{"topic"}, Default: "✅ Проверка из админки: события темы «{topic}» приходят сюда.",
 		En: "✅ Check from the admin panel: {topic} events arrive here."},
+
+	{Key: "notify.trial_ending", Params: []string{"hours"},
+		Default: "<b>Пробный период закончится через {hours|час|часа|часов}</b>\nПосле этого VPN отключится. Чтобы он работал дальше, выберите тариф: приложение и настройки на устройстве останутся те же.",
+		En:      "<b>Your trial ends in {hours|hour|hours}</b>\nAfter that the VPN turns off. To keep it working, choose a plan: the app and settings on your device stay the same."},
+	{Key: "notify.trial_expired",
+		Default: "<b>Пробный период закончился</b>\nVPN на ваших устройствах отключён. Выберите тариф, и он заработает сам, настраивать заново ничего не нужно.",
+		En:      "<b>Your trial has ended</b>\nThe VPN on your devices is off. Choose a plan and it starts working again by itself, no setup needed."},
 }
