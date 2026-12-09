@@ -50,6 +50,11 @@ var all = []App{
 	{ID: "streisand", Name: "Streisand", Scheme: "streisand://import/{url}", Stores: map[Platform]string{
 		IOS: "https://apps.apple.com/app/streisand/id6450534064",
 	}},
+	{ID: "incy", Name: "Incy", Scheme: "incy://import/{url}", Stores: map[Platform]string{
+		IOS:     "https://apps.apple.com/app/incy/id6756943388",
+		Android: "https://play.google.com/store/apps/details?id=llc.itdev.incy",
+		Desktop: "https://github.com/INCY-DEV/incy-platforms/releases/latest",
+	}},
 }
 
 func init() { settings.SetCheck("connect.apps", Check) }
@@ -76,7 +81,7 @@ func List(setting string) []App {
 }
 
 // knownIDs это id известных приложений для подсказки админу: подсказка пишется константой, тест сверяет её с all.
-const knownIDs = "happ, v2raytun, hiddify, streisand"
+const knownIDs = "happ, v2raytun, hiddify, streisand, incy"
 
 // Check проверяет настройку connect.apps: хотя бы одно приложение, все id известны.
 func Check(setting string) *settings.Hint {
