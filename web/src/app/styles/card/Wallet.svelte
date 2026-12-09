@@ -4,8 +4,9 @@
   import { amount, money } from '../../../lib/texts'
   import { useApp } from '../../context'
   import Card from './Card.svelte'
-  import { around, MARK, monogram } from './format'
+  import { around, MARK } from './format'
   import Icon from './Icon.svelte'
+  import Mark from './Mark.svelte'
 
   interface Props {
     balance: number
@@ -20,7 +21,7 @@
 
 <div class="wallet deal d1">
   <Card material="graphite" label="{$t('app.home_balance')} {money($t, balance, lang)}">
-    <span class="top"><span class="l">{$t('app.home_balance')}</span><span class="mark">{monogram(brand)}</span></span>
+    <span class="top"><span class="l">{$t('app.home_balance')}</span><Mark brand={brand} /></span>
     <span class="sum num">{sum[0]}{amount(balance, lang)}<small>{sum[1]}</small></span>
     <span class="btns">
       <button class="on-card" type="button" onclick={() => router.go('/topup')}><Icon name="plus" size={20} />{$t('app.home_topup')}</button>

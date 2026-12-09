@@ -14,8 +14,8 @@
   import type { FreeTrial } from '../../model/trial.svelte'
   import Block from './Block.svelte'
   import Card from './Card.svelte'
-  import { monogram } from './format'
   import List from './List.svelte'
+  import Mark from './Mark.svelte'
   import Row from './Row.svelte'
 
   interface Props {
@@ -39,7 +39,7 @@
 <div class="solo">
   <Card material={free || paid ? 'brand' : 'blank'} seed={5} class="deal" shine>
     <span class="top">
-      <span class="mark">{monogram(me.app_name)}</span>
+      <Mark brand={me.app_name} />
       <span class="brand">{me.app_name}</span>
       {#if free || paid}<span class="tier">{$t('app.sub_trial')}</span>{/if}
     </span>

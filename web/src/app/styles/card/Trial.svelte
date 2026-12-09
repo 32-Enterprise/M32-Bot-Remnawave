@@ -11,7 +11,7 @@
   import Bar from './Bar.svelte'
   import Block from './Block.svelte'
   import Card from './Card.svelte'
-  import { monogram } from './format'
+  import Mark from './Mark.svelte'
   import Page from './Page.svelte'
   import Rail from './Rail.svelte'
   import Terms from './Terms.svelte'
@@ -39,7 +39,7 @@
   {#if m && offer}
     <div class="solo rise d1">
       <Card material="brand" seed={5} class="deal" shine>
-        <span class="top"><span class="mark">{monogram(m.app_name)}</span><span class="brand">{m.app_name}</span><span class="tier">{$t('app.sub_trial')}</span></span>
+        <span class="top"><Mark brand={m.app_name} /><span class="brand">{m.app_name}</span><span class="tier">{$t('app.sub_trial')}</span></span>
         <span></span>
         <span class="foot">
           <span>

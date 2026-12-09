@@ -16,7 +16,8 @@ func IconVersion(data []byte, at time.Time) string {
 	return strconv.FormatInt(at.Unix(), 36) + "-" + strconv.Itoa(len(data))
 }
 
-// DefaultIconVersion это версия иконки по умолчанию: её рисуют акцент и фон светлой стороны палитры.
+// DefaultIconVersion это версия иконки по умолчанию: её рисуют акцент и фон светлой стороны палитры. По приставке
+// default- кабинет отличает её от своей иконки владельца (web/src/app/ui/logo.ts, customIcon).
 func DefaultIconVersion(p Palette) string {
 	return "default-" + strings.TrimPrefix(p.Light.Accent, "#") + "-" + strings.TrimPrefix(p.Light.Bg, "#")
 }

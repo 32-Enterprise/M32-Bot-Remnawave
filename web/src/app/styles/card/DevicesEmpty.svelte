@@ -3,8 +3,8 @@
   import { useT } from '../../../lib/context'
   import { useApp } from '../../context'
   import Card from './Card.svelte'
-  import { monogram } from './format'
   import Icon from './Icon.svelte'
+  import Mark from './Mark.svelte'
 
   interface Props {
     brand: string
@@ -17,7 +17,7 @@
 <section class="empty rise d2">
   <div class="art" aria-hidden="true">
     <span class="phone"></span>
-    <span class="slot"><Card material="brand" seed={3}><span class="mark">{monogram(brand)}</span></Card></span>
+    <span class="slot"><Card material="brand" seed={3}><Mark brand={brand} /></Card></span>
   </div>
   <h2 class="h">{$t('app.card_devices_empty')}</h2>
   <p class="p">{$t('app.card_devices_empty_hint')}</p>

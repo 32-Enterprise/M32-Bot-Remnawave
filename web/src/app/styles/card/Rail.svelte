@@ -9,7 +9,7 @@
   import { useApp } from '../../context'
   import { shortestPeriod } from '../../model/choice'
   import Card, { type Material } from './Card.svelte'
-  import { monogram } from './format'
+  import Mark from './Mark.svelte'
 
   interface Props {
     tariffs: TariffView[]
@@ -80,7 +80,7 @@
     <div class="slot" class:on={x.id === value} data-id={x.id}>
       <Card material={material(i, tariffs.length)} seed={i * 2 + 1} radio checked={x.id === value} shine={x.id === value} class="pick" onclick={() => pick(x.id)}>
         <span class="top">
-          <span class="mark">{monogram(brand)}</span>
+          <Mark brand={brand} />
           {#if x.id === current}<span class="tier">{$t('app.card_yours')}</span>{/if}
         </span>
         <span></span>

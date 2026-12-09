@@ -11,8 +11,8 @@
   import { shareLink } from '../../model/gift.svelte'
   import Bar from './Bar.svelte'
   import Card from './Card.svelte'
-  import { monogram } from './format'
   import Icon from './Icon.svelte'
+  import Mark from './Mark.svelte'
   import Page from './Page.svelte'
 
   const t = useT()
@@ -31,7 +31,7 @@
     {#snippet children(data)}
       <div class="solo">
         <Card material="brand" seed={7} class="deal d1" shine>
-          <span class="top"><span class="mark">{monogram(m?.app_name ?? '')}</span><span class="brand">{m?.app_name}</span><span class="tier">{$t('app.card_ref_card')}</span></span>
+          <span class="top"><Mark brand={m?.app_name ?? ''} /><span class="brand">{m?.app_name}</span><span class="tier">{$t('app.card_ref_card')}</span></span>
           <span></span>
           <span class="foot"><span class="until url">{shortUrl(data.link)}</span></span>
         </Card>

@@ -7,3 +7,10 @@ export function iconSrc(doc: Document): string {
   const href = doc.querySelector('link[rel="icon"]')?.getAttribute('href') ?? ''
   return VERSIONED.test(href) ? href : ICON
 }
+
+/** Владелец загрузил свою иконку: у адреса версия, и она не иконки по умолчанию (core.DefaultIconVersion
+ * начинается с default-). Без версии неизвестно, считаем иконкой по умолчанию. */
+export function customIcon(doc: Document): boolean {
+  const src = iconSrc(doc)
+  return src !== ICON && !src.startsWith(`${ICON}?v=default-`)
+}

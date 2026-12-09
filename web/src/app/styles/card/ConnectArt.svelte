@@ -2,6 +2,7 @@
   // Связь «подписка в приложение»: та же карта подписки в миниатюре уходит пунктиром в значок приложения.
   import Card from './Card.svelte'
   import { monogram } from './format'
+  import Mark from './Mark.svelte'
 
   interface Props {
     brand: string
@@ -12,7 +13,7 @@
 
 <div class="handoff rise d3" aria-hidden="true">
   <div class="hand">
-    <span class="mini"><Card material="brand" seed={3}><span class="mark">{monogram(brand)}</span></Card></span>
+    <span class="mini"><Card material="brand" seed={3}><Mark brand={brand} /></Card></span>
     <span class="label">{brand}</span>
   </div>
   <svg class="wire" viewBox="0 0 96 12"><path d="M2 6h86" /><path d="m84 1.5 6 4.5-6 4.5" /></svg>
