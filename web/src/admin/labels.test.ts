@@ -29,6 +29,8 @@ describe('подписи журнала', () => {
     expect(detailsText({ amount: '-15000', comment: 'возврат', active: 'true' })).toBe('включён да, сумма −150,00 ₽, комментарий возврат')
     expect(detailsText({})).toBe('')
     expect(targetText('bot.menu')).toBe('bot.menu')
+    expect(targetText('read_key:3')).toBe('ключ сервиса 3')
+    expect(detailsText({ name: 'Север', server_ip: '198.51.100.7' })).toBe('название Север, адрес сервиса 198.51.100.7')
   })
 
   it('JSON в подробностях раскрыт, разметка Telegram убрана, длинное обрезано', () => {

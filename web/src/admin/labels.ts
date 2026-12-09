@@ -29,6 +29,7 @@ export const ledgerReason: Record<string, string> = {
 // Виды заявок «Да»: по ним журнал пишет request:, approve: и reject:.
 export const confirmKinds: Record<string, string> = {
   add_admin: 'новый помощник',
+  add_read_key: 'новый ключ для своего сервиса',
   bot_token: 'токен бота',
   broadcast_start: 'запуск рассылки',
   import: 'импорт из панели',
@@ -76,6 +77,7 @@ export const actionTitles: Record<string, string> = {
   'payment.confirm': 'подтверждён платёж',
   'payment.refund': 'возврат платежа',
   'promo.save': 'промокод сохранён',
+  'read_key.off': 'ключ сервиса отключён',
   'recurring.disable': 'отключение автоплатежа',
   'secret.set': 'секрет изменён',
   'session.close': 'закрыта сессия',
@@ -125,6 +127,7 @@ const targets: Record<string, string> = {
   session: 'сессия',
   text: 'текст',
   screen: 'экран',
+  read_key: 'ключ сервиса',
 }
 
 // targetText подписывает, над чем действие: «user:7» это «абонент 7». Ключи настроек остаются как есть.
