@@ -3,7 +3,7 @@
   import { api, errText } from './api'
   import BotAvatar from './BotAvatar.svelte'
   import BotPreview from './BotPreview.svelte'
-  import { changes, changesIn, draftOf, FIELDS, langHint, langTitle, overLimit, savedNote, shown } from './botProfileView'
+  import { changes, changesIn, draftOf, FIELDS, langHint, langTitle, overLimit, previewCaption, savedNote, shown } from './botProfileView'
   import Note from './ui/Note.svelte'
   import ScreenHead from './ui/ScreenHead.svelte'
   import Tabs from './ui/Tabs.svelte'
@@ -109,7 +109,7 @@
         short={shown(draft, lang, 'short_description')}
         about={shown(draft, lang, 'description')}
         {photo}
-        lang={langTitle(lang)}
+        caption={previewCaption(lang)}
       />
     </aside>
   </div>

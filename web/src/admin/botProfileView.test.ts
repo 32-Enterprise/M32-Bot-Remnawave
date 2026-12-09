@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AdminBotProfile } from '../lib/types.gen'
 import { golden } from '../lib/testing/golden'
-import { changes, changesIn, draftOf, langHint, langTitle, overLimit, photoProblem, savedNote, shown } from './botProfileView'
+import { changes, changesIn, draftOf, langHint, langTitle, previewCaption, overLimit, photoProblem, savedNote, shown } from './botProfileView'
 
 const st = golden<AdminBotProfile>('admin_bot_profile')
 
@@ -9,6 +9,11 @@ describe('профиль бота', () => {
   it('языки по порядку сервера, у каждого своя подпись', () => {
     expect(st.langs.map((l) => langTitle(l.lang))).toEqual(['По умолчанию', 'Русский', 'English'])
     expect(st.langs.every((l) => langHint(l.lang) !== '')).toBe(true)
+    expect(st.langs.map((l) => previewCaption(l.lang))).toEqual([
+      'Так увидят в Telegram',
+      'Так увидят в Telegram на русском',
+      'Так увидят в Telegram на английском',
+    ])
   })
 
   it('правки считаются по полям без пробелов по краям, как на сервере', () => {

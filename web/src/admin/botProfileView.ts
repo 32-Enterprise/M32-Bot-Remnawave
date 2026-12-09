@@ -19,6 +19,13 @@ const LANG_HINTS: Record<string, string> = {
   en: 'Для Telegram на английском. Пустое поле: текст «По умолчанию»',
 }
 
+const PREVIEW_CAPTIONS: Record<string, string> = { ru: 'Так увидят в Telegram на русском', en: 'Так увидят в Telegram на английском' }
+
+/** Подпись превью: на каком языке его видят. */
+export function previewCaption(lang: string): string {
+  return PREVIEW_CAPTIONS[lang] ?? 'Так увидят в Telegram'
+}
+
 /** Кто видит тексты языка. */
 export function langHint(lang: string): string {
   return LANG_HINTS[lang] ?? ''

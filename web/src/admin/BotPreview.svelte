@@ -1,13 +1,13 @@
 <script lang="ts">
   // Превью профиля бота по черновику: шапка профиля с именем и коротким описанием и пустой чат с описанием.
   // Цвета нейтральные: это набросок Telegram, а не его тема.
-  let { name, short, about, photo, lang }: { name: string; short: string; about: string; photo: string; lang: string } = $props()
+  let { name, short, about, photo, caption }: { name: string; short: string; about: string; photo: string; caption: string } = $props()
 
   const initial = $derived((name.trim()[0] ?? '?').toUpperCase())
 </script>
 
 <figure class="pv">
-  <figcaption>Так увидят в Telegram, {lang}</figcaption>
+  <figcaption>{caption}</figcaption>
   <div class="prof">
     <span class="av" aria-hidden="true">{#if photo}<img src={photo} alt="" />{:else}{initial}{/if}</span>
     <b class="nm">{name || 'Имя не задано'}</b>
