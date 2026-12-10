@@ -12,10 +12,10 @@ import (
 // refEarned говорит, что строка истории заработана на друзьях: правило ядра core.RefEarnTypes, как запрос store.
 func refEarned(e core.LedgerEntry) bool { return slices.Contains(core.RefEarnTypes, e.RefType) }
 
-func (s *Store) RefMoney(_ context.Context, userID int64) (core.RefMoney, error) {
+func (s *Store) RefMoney(_ context.Context, userID int64, heldAfter time.Time) (core.RefMoney, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return (&tx{st: s.st}).RefMoney(userID)
+	return (&tx{st: s.st}).RefMoney(userID, heldAfter)
 }
 
 func (s *Store) UserWithdrawals(_ context.Context, userID int64, limit int) ([]core.Withdrawal, error) {
@@ -31,15 +31,22 @@ func (s *Store) UserWithdrawals(_ context.Context, userID int64, limit int) ([]c
 	return out[:min(limit, len(out))], nil
 }
 
-func (t *tx) RefMoney(userID int64) (core.RefMoney, error) {
+func (t *tx) RefMoney(userID int64, heldAfter time.Time) (core.RefMoney, error) {
 	u, ok := t.st.users[userID]
 	if !ok {
 		return core.RefMoney{}, core.ErrNotFound
 	}
-	m := core.RefMoney{Balance: u.Balance}
+	m := core.RefMoney{Balance: u.Balance, Earned: t.st.refEarnedBy(userID)}
 	for _, e := range t.st.ledger {
-		if e.UserID == userID && refEarned(e) {
-			m.Earned += e.Amount
+		// Граница по целым секундам, как created_at в базе.
+		if e.UserID != userID || !refEarned(e) || e.CreatedAt.Unix() <= heldAfter.Unix() {
+			continue
+		}
+		if net := e.Amount - t.st.refBackOfRow(e.ID); net > 0 {
+			m.Held += net
+			if m.HeldFrom.IsZero() || e.CreatedAt.Before(m.HeldFrom) {
+				m.HeldFrom = e.CreatedAt
+			}
 		}
 	}
 	for _, w := range t.st.wd {

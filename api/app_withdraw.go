@@ -8,11 +8,14 @@ import (
 )
 
 // RefWithdraw это вывод денег за друзей в «Друзьях». On: можно оставить заявку. Вывод выключили, а заявка
-// осталась открытой: блок есть с On=false, заявку можно отменить. Суммы в копейках.
+// осталась открытой: блок есть с On=false, заявку можно отменить. Суммы в копейках. Later это бонусы, которые ещё
+// на удержании (ref.withdraw_hold_days): станут доступны к выводу позже, первые в LaterAt; нет таких: 0 и null.
 type RefWithdraw struct {
 	On        bool           `json:"on"`
 	Min       int64          `json:"min"`
 	Available int64          `json:"available"`
+	Later     int64          `json:"later"`
+	LaterAt   *time.Time     `json:"later_at"`
 	Paid      int64          `json:"paid"`
 	Open      *WithdrawView  `json:"open"`
 	History   []WithdrawView `json:"history"`
@@ -77,7 +80,11 @@ func (a *App) refWithdraw(r *http.Request, userID int64) (*RefWithdraw, error) {
 	if err != nil || !v.Show() {
 		return nil, err
 	}
-	out := &RefWithdraw{On: v.On, Min: v.Min, Available: v.Money.Available, Paid: v.Money.Paid, History: make([]WithdrawView, 0, len(v.History))}
+	out := &RefWithdraw{On: v.On, Min: v.Min, Available: v.Money.Available, Later: v.Money.Later, Paid: v.Money.Paid,
+		History: make([]WithdrawView, 0, len(v.History))}
+	if at := v.Money.LaterAt; v.Money.Later > 0 && !at.IsZero() {
+		out.LaterAt = &at
+	}
 	for _, x := range v.History {
 		view := withdrawView(x)
 		if x.Status == core.WithdrawOpen {

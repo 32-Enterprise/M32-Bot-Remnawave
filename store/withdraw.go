@@ -20,28 +20,38 @@ var refEarnedSQL = func() string {
 	return "ref_type IN (" + strings.Join(q, ", ") + ")"
 }()
 
-// refMoneySQL считает баланс, заработанное на друзьях, выплаченное и замороженное в открытой заявке.
+// refMoneySQL считает баланс, заработанное на друзьях, выплаченное, замороженное в открытой заявке и удержанное:
+// бонусы, начисленные позже границы ?2, без снятых долей, и время самого раннего из них.
 var refMoneySQL = `
-	SELECT u.balance,
-		(SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE user_id = u.id AND ` + refEarnedSQL + `),
+	WITH held AS (
+		SELECT l.created_at AS at, ` + refNetSQL + ` AS net
+		FROM ledger l WHERE l.user_id = ?1 AND ` + refEarnedSQL + ` AND l.created_at > ?2)
+	SELECT u.balance, ` + refEarnedOf("u.id") + `,
 		(SELECT COALESCE(SUM(amount), 0) FROM withdrawals WHERE user_id = u.id AND status = 'paid'),
-		(SELECT COALESCE(SUM(amount), 0) FROM withdrawals WHERE user_id = u.id AND status = 'open')
-	FROM users u WHERE u.id = ?`
+		(SELECT COALESCE(SUM(amount), 0) FROM withdrawals WHERE user_id = u.id AND status = 'open'),
+		(SELECT COALESCE(SUM(net), 0) FROM held WHERE net > 0),
+		(SELECT MIN(at) FROM held WHERE net > 0)
+	FROM users u WHERE u.id = ?1`
 
-func refMoney(ctx context.Context, q querier, userID int64) (core.RefMoney, error) {
+func refMoney(ctx context.Context, q querier, userID int64, heldAfter time.Time) (core.RefMoney, error) {
 	var m core.RefMoney
-	err := q.QueryRowContext(ctx, refMoneySQL, userID).Scan(&m.Balance, &m.Earned, &m.Paid, &m.Pending)
+	var from sql.NullInt64
+	err := q.QueryRowContext(ctx, refMoneySQL, userID, heldAfter.Unix()).
+		Scan(&m.Balance, &m.Earned, &m.Paid, &m.Pending, &m.Held, &from)
 	if errors.Is(err, sql.ErrNoRows) {
 		return m, core.ErrNotFound
 	}
+	m.HeldFrom = unix(from)
 	return m, err
 }
 
-func (s *CoreStore) RefMoney(ctx context.Context, userID int64) (core.RefMoney, error) {
-	return refMoney(ctx, s.db.R, userID)
+func (s *CoreStore) RefMoney(ctx context.Context, userID int64, heldAfter time.Time) (core.RefMoney, error) {
+	return refMoney(ctx, s.db.R, userID, heldAfter)
 }
 
-func (t *coreTx) RefMoney(userID int64) (core.RefMoney, error) { return refMoney(t.ctx, t.q, userID) }
+func (t *coreTx) RefMoney(userID int64, heldAfter time.Time) (core.RefMoney, error) {
+	return refMoney(t.ctx, t.q, userID, heldAfter)
+}
 
 const withdrawCols = `id, user_id, amount, details, status, reason, admin_tg_id, created_at, decided_at`
 

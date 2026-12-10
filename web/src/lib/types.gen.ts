@@ -1124,6 +1124,8 @@ export interface RefWithdraw {
   on: boolean;
   min: number;
   available: number;
+  later: number;
+  later_at: string | null;
   paid: number;
   open: WithdrawView | null;
   history: WithdrawView[];

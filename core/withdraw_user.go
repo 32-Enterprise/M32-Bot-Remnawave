@@ -61,11 +61,11 @@ func (c *Core) RequestWithdraw(ctx context.Context, userID, amount int64, detail
 		} else if !errors.Is(err, ErrNotFound) {
 			return false, err
 		}
-		m, err := tx.RefMoney(userID)
+		m, err := c.refMoneyTx(tx, userID, now)
 		if err != nil {
 			return false, err
 		}
-		if amount > m.withAvailable().Available {
+		if amount > m.Available {
 			return false, ErrWithdrawTooMuch
 		}
 		out = Withdrawal{UserID: userID, Amount: amount, Details: details, Status: WithdrawOpen, CreatedAt: now}
@@ -110,11 +110,11 @@ func (c *Core) UserWithdraw(ctx context.Context, userID int64) (UserWithdraw, er
 		return UserWithdraw{}, err
 	}
 	out := UserWithdraw{On: c.WithdrawOn(), Min: c.WithdrawMin()}
-	m, err := c.store.RefMoney(ctx, userID)
+	m, err := c.refMoney(ctx, userID)
 	if err != nil {
 		return out, err
 	}
-	out.Money = m.withAvailable()
+	out.Money = m
 	if out.History, err = c.store.UserWithdrawals(ctx, userID, WithdrawHistory); err != nil {
 		return out, err
 	}

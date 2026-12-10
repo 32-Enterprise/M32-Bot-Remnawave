@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Вывод денег за друзей вида «Карта» под цифрами «Друзей»: сколько можно вывести и «Вывести», открытая заявка
+  // Вывод денег за друзей вида «Карта» под цифрами «Друзей»: сколько можно вывести, что станет доступно позже
+  // (бонусы на удержании) и «Вывести», открытая заявка
   // с «Отменить заявку», короткая история. Шторка: сумма и реквизиты, потом проверка заявки. Логика
   // в model/withdraw.svelte.ts, решает всё сервер.
   import { useT } from '../../../lib/context'
@@ -28,6 +29,7 @@
 
 <section class="wd rise d3">
   <p class="avail"><span>{$t('app.withdraw_available')}</span><b class="num">{sum(w.available)}</b></p>
+  {#if w.later && w.later_at}<p class="p later">{$t('app.withdraw_later', { amount: sum(w.later), date: date(w.later_at, lang) })}</p>{/if}
   {#if w.open}
     <div class="open">
       <b>{$t('app.withdraw_open', { amount: sum(w.open.amount) })}</b>
@@ -101,6 +103,9 @@
     color: var(--text);
     font: 620 22px/28px var(--font);
     letter-spacing: -0.02em;
+  }
+  .later {
+    margin: -6px 0 14px;
   }
   .open {
     display: grid;

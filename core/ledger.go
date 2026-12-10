@@ -29,6 +29,8 @@ const (
 	// RefID у обоих заявка, поэтому деньги заявки уходят и возвращаются по одному разу.
 	RefWithdraw     RefType = "withdraw"
 	RefWithdrawBack RefType = "withdraw_back"
+	// Возврат платежа друга снимает с пригласившего бонус за этот платёж, RefID платёж друга.
+	RefRefBack RefType = "ref_back"
 )
 
 // repeatBy это чем у вида движения держится «ровно один раз».
@@ -69,6 +71,7 @@ var moneyRules = map[RefType]moneyRule{
 
 	RefWithdraw:     {reason: ReasonWithdraw, debit: true, repeat: byRef},
 	RefWithdrawBack: {reason: ReasonRefund, credit: true, repeat: byRef},
+	RefRefBack:      {reason: ReasonRefBack, debit: true, repeat: byRef},
 }
 
 // Ключи повтора видов без номера события. Ключ живёт у абонента: у разных абонентов он может совпадать.

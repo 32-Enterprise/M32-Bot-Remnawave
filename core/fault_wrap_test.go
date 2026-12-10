@@ -233,9 +233,9 @@ func (s faultStore) RefLeaders(a0 context.Context, a1 int) (_ []core.RefLeader, 
 	return
 }
 
-func (s faultStore) RefMoney(a0 context.Context, a1 int64) (_ core.RefMoney, err error) {
+func (s faultStore) RefMoney(a0 context.Context, a1 int64, a2 time.Time) (_ core.RefMoney, err error) {
 	if err = s.f.hit("Store.RefMoney"); err == nil {
-		return s.Inspect.RefMoney(a0, a1)
+		return s.Inspect.RefMoney(a0, a1, a2)
 	}
 	return
 }
@@ -474,6 +474,13 @@ func (s faultTx) AddNotice(a0 int64, a1 string, a2 string, a3 time.Time) (_ bool
 func (s faultTx) AddRefRealUsed(a0 int64, a1 int64) (err error) {
 	if err = s.f.hit("Tx.AddRefRealUsed"); err == nil {
 		return s.Tx.AddRefRealUsed(a0, a1)
+	}
+	return
+}
+
+func (s faultTx) AddRefShare(a0 core.RefShare) (err error) {
+	if err = s.f.hit("Tx.AddRefShare"); err == nil {
+		return s.Tx.AddRefShare(a0)
 	}
 	return
 }
@@ -926,6 +933,13 @@ func (s faultTx) OpenWithdrawal(a0 int64) (_ core.Withdrawal, err error) {
 	return
 }
 
+func (s faultTx) PaidPayments(a0 int64) (_ []core.Payment, err error) {
+	if err = s.f.hit("Tx.PaidPayments"); err == nil {
+		return s.Tx.PaidPayments(a0)
+	}
+	return
+}
+
 func (s faultTx) PaidSum(a0 int64) (_ int64, err error) {
 	if err = s.f.hit("Tx.PaidSum"); err == nil {
 		return s.Tx.PaidSum(a0)
@@ -996,9 +1010,9 @@ func (s faultTx) PruneLimits(a0 string, a1 time.Time) (err error) {
 	return
 }
 
-func (s faultTx) RefMoney(a0 int64) (_ core.RefMoney, err error) {
+func (s faultTx) RefMoney(a0 int64, a1 time.Time) (_ core.RefMoney, err error) {
 	if err = s.f.hit("Tx.RefMoney"); err == nil {
-		return s.Tx.RefMoney(a0)
+		return s.Tx.RefMoney(a0, a1)
 	}
 	return
 }
@@ -1006,6 +1020,13 @@ func (s faultTx) RefMoney(a0 int64) (_ core.RefMoney, err error) {
 func (s faultTx) RefRealUsed(a0 int64) (_ int64, err error) {
 	if err = s.f.hit("Tx.RefRealUsed"); err == nil {
 		return s.Tx.RefRealUsed(a0)
+	}
+	return
+}
+
+func (s faultTx) RefShares(a0 int64) (_ []core.RefShareOf, err error) {
+	if err = s.f.hit("Tx.RefShares"); err == nil {
+		return s.Tx.RefShares(a0)
 	}
 	return
 }

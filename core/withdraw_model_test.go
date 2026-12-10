@@ -105,6 +105,7 @@ func TestRefMoneyAvailable(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			e := newEnv(t)
 			ctx := context.Background()
+			setCfg(t, e, "ref.withdraw_hold_days", "0")
 			tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
 			friendBuys(t, e, 2001, tr, 15000)
 			u, err := e.st.User(ctx, e.user.ID)

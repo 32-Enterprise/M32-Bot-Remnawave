@@ -7,7 +7,7 @@ import { amountText, canWithdraw, cleanDetails, decided, MAX_DETAILS, parseAmoun
 
 const me = golden<MeResponse>('me_with_sub')
 const ref = golden<RefResponse>('ref_withdraw')
-const w: RefWithdraw = { on: true, min: 50000, available: 150000, paid: 0, open: null, history: [] }
+const w: RefWithdraw = { on: true, min: 50000, available: 150000, later: 0, later_at: null, paid: 0, open: null, history: [] }
 
 describe('вывод за друзей', () => {
   it('сумма: рубли, копейки через запятую или точку, без знаков и пробелов внутри', () => {

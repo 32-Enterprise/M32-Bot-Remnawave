@@ -93,10 +93,8 @@ func (s *Store) RefStats(_ context.Context, userID int64) (core.RefStats, error)
 		if _, ok := buyers[e.UserID]; ok && e.Reason == core.ReasonBuy {
 			buyers[e.UserID] = true
 		}
-		if e.UserID == userID && refEarned(e) {
-			st.Earned += e.Amount
-		}
 	}
+	st.Earned = s.st.refEarnedBy(userID)
 	for _, bought := range buyers {
 		if bought {
 			st.Bought++
@@ -148,9 +146,9 @@ func (s *Store) RefLeaders(_ context.Context, limit int) ([]core.RefLeader, erro
 		if f, ok := s.st.users[e.UserID]; ok && e.Reason == core.ReasonBuy && rows[f.ReferrerID] != nil {
 			buyers[f.ReferrerID][f.ID] = true
 		}
-		if r := rows[e.UserID]; r != nil && refEarned(e) {
-			r.Earned += e.Amount
-		}
+	}
+	for id, r := range rows {
+		r.Earned = s.st.refEarnedBy(id)
 	}
 	for id, n := range s.refDays() {
 		if r := rows[id]; r != nil {

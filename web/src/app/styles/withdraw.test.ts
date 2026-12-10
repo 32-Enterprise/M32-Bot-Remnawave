@@ -17,7 +17,7 @@ afterEach(() => {
 })
 
 const base = golden<RefResponse>('ref')
-const on: RefWithdraw = { on: true, min: 50000, available: 150000, paid: 0, open: null, history: [] }
+const on: RefWithdraw = { on: true, min: 50000, available: 150000, later: 0, later_at: null, paid: 0, open: null, history: [] }
 const views = [
   ['card', CardRef],
   ['wallet', WalletRef],
@@ -87,6 +87,14 @@ describe.each(views)('вывод за друзей, вид %s', (style, comp) =>
     expect(withdrawCancel).toHaveBeenCalledWith(3)
     expect(root.textContent).toContain('app.withdraw_min')
     expect(button('app.withdraw_cancel')).toBeUndefined()
+  })
+
+  it('бонус на удержании: сколько станет доступно позже и с какого дня, кнопки нет', async () => {
+    const held = { ...on, available: 0, later: 150000, later_at: '2026-03-24T12:00:00Z' }
+    const { root } = await show(style, comp, { ref: vi.fn(async () => ({ ...base, withdraw: held })) })
+    const text = root.textContent ?? ''
+    expect(text).toMatch(style === 'wallet' ? /app\.withdraw_later_title.*app\.withdraw_later_from/ : /app\.withdraw_later\b/)
+    expect(button('app.withdraw_btn')).toBeUndefined()
   })
 
   it('вывод выключен: блока нет', async () => {

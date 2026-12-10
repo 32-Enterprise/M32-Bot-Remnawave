@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Вывод денег за друзей «Света» под сводкой «Друзей»: сколько можно вывести, открытая заявка с «Отменить заявку»
+  // Вывод денег за друзей «Света» под сводкой «Друзей»: сколько можно вывести, что станет доступно позже (бонусы
+  // на удержании), открытая заявка с «Отменить заявку»
   // или «Вывести», короткая история строками. Шторка: сумма и реквизиты, потом проверка заявки. Логика
   // в model/withdraw.svelte.ts, решает всё сервер.
   import { useT } from '../../../../lib/context'
@@ -28,6 +29,7 @@
 
 <section class="card au-rise au-d3">
   <p class="avail"><span>{$t('app.withdraw_available')}</span><b class="num">{sum(w.available)}</b></p>
+  {#if w.later && w.later_at}<p class="hint">{$t('app.withdraw_later', { amount: sum(w.later), date: date(w.later_at, lang) })}</p>{/if}
   {#if w.open}
     <p class="open"><b>{$t('app.withdraw_open', { amount: sum(w.open.amount) })}</b>{$t('app.withdraw_open_hint')}</p>
     <button class="btn wide ghost" type="button" disabled={flow.busy} onclick={() => w.open && flow.cancel(w.open.id)}>{$t('app.withdraw_cancel')}</button>

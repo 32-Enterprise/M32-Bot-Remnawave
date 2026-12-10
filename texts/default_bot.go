@@ -141,6 +141,8 @@ var botDefs = []Def{
 		En: "moved from the previous bot"},
 	{Key: "reason.withdraw", Default: "заявка на вывод",
 		En: "withdrawal request"},
+	{Key: "reason.ref_back", Default: "бонус за друга снят: друг вернул платёж",
+		En: "referral bonus taken back: your friend's payment was refunded"},
 	{Key: "btn.topup", Default: "Пополнить",
 		En: "Top up"},
 
@@ -165,6 +167,8 @@ var botDefs = []Def{
 		En: "You can withdraw money earned on friends from {min}."},
 	{Key: "ref.withdraw_open", Params: []string{"amount", "date"}, Default: "Заявка на вывод {amount} от {date} ждёт решения. Пока она ждёт, её можно отменить.",
 		En: "Your request to withdraw {amount} from {date} is waiting for a decision. You can cancel it while it waits."},
+	{Key: "ref.withdraw_later", Params: []string{"amount", "date"}, Default: "{amount}, начиная с {date}",
+		En: "{amount}, starting {date}"},
 	{Key: "ref.withdraw_history", Default: "Заявки на вывод",
 		En: "Withdrawal requests"},
 	{Key: "withdraw.paid", Default: "выплачено",

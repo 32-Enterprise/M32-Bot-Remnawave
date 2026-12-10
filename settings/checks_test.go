@@ -202,6 +202,22 @@ func TestRefWithdrawSettings(t *testing.T) {
 	}
 }
 
+// Удержание бонуса перед выводом: по умолчанию 14 дней, от 0 до 90, меняется через «Да» владельца и видно только
+// в режиме денег с включённым выводом.
+func TestRefWithdrawHoldSetting(t *testing.T) {
+	s, _ := newSettings(t)
+	for v, ok := range map[string]bool{"0": true, "14": true, "90": true, "91": false, "-1": false, "две недели": false} {
+		if err := s.Validate("ref.withdraw_hold_days", v); ok != (err == nil) {
+			t.Errorf("%q: %v", v, err)
+		}
+	}
+	d, ok := find("ref.withdraw_hold_days")
+	if !ok || d.Kind != KindInt || d.Default != "14" || d.Group != "referral" || !d.Money ||
+		d.When != "ref.reward=money&ref.withdraw=true" {
+		t.Errorf("настройка в реестре: %+v", d)
+	}
+}
+
 // ref.reward это выбор режима бонуса за друга: деньги (умолчание, как раньше) или дни. Ключи приглашений
 // показываются в админке только в своём режиме (When).
 func TestRefRewardChoice(t *testing.T) {
@@ -229,7 +245,8 @@ func TestRefRewardChoice(t *testing.T) {
 	}
 }
 
-// У настройки-выбора умолчание входит в варианты, а условие показа ссылается на выбор с таким вариантом.
+// У настройки-выбора умолчание входит в варианты, а каждое условие показа ссылается на выбор с таким вариантом
+// или на флаг со значением true.
 func TestChoicesAndWhenConsistent(t *testing.T) {
 	for _, d := range Registry() {
 		if len(d.Choices) > 0 && !d.hasChoice(d.Default) {
@@ -238,9 +255,12 @@ func TestChoicesAndWhenConsistent(t *testing.T) {
 		if d.When == "" {
 			continue
 		}
-		key, val, _ := strings.Cut(d.When, "=")
-		if c, ok := find(key); !ok || !c.hasChoice(val) {
-			t.Errorf("%s: условие %q не про вариант настройки-выбора", d.Key, d.When)
+		for _, cond := range strings.Split(d.When, "&") {
+			key, val, _ := strings.Cut(cond, "=")
+			c, ok := find(key)
+			if !ok || !(c.hasChoice(val) || c.Kind == KindBool && val == "true") {
+				t.Errorf("%s: условие %q не про вариант настройки-выбора или флаг", d.Key, cond)
+			}
 		}
 	}
 }

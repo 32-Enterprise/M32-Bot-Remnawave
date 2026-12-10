@@ -18,12 +18,13 @@ import (
 const wdDetails = "Карта 0000 0000 0000 1234"
 
 // withdrawEnv это кабинет абонента 41 с выводом за друзей: друг 42 купил по его ссылке, бонус 1500 ₽, вывод
-// от 500 ₽.
+// от 500 ₽ без удержания (его проверяет свой тест).
 func withdrawEnv(t *testing.T) (*appEnv, string) {
 	t.Helper()
 	e := newAppEnv(t)
 	tok := e.login(41)
-	e.setCfg(map[string]string{"ref.first_fixed": "150000", "ref.first_percent": "0", "ref.withdraw": "true", "ref.withdraw_min": "50000"})
+	e.setCfg(map[string]string{"ref.first_fixed": "150000", "ref.first_percent": "0", "ref.withdraw": "true", "ref.withdraw_min": "50000",
+		"ref.withdraw_hold_days": "0"})
 	u, _ := e.c.UserByTg(t.Context(), 41)
 	friend, err := e.c.RegisterRef(t.Context(), 42, "petr", "ru", u.RefCode)
 	if err != nil {
@@ -100,6 +101,25 @@ func TestAppWithdraw(t *testing.T) {
 	}
 	if me, _ := e.c.UserByTg(t.Context(), 41); me.Balance != 150000 {
 		t.Fatalf("баланс после отмены %d", me.Balance)
+	}
+}
+
+// Бонус на удержании: к выводу пока 0, «станет доступно позже» вся сумма с датой через ref.withdraw_hold_days.
+func TestAppWithdrawHold(t *testing.T) {
+	e, tok := withdrawEnv(t)
+	e.setCfg(map[string]string{"ref.withdraw_hold_days": "14"})
+	var out RefResponse
+	decode(t, e.as(tok, "GET", "/api/app/ref", ""), &out)
+	w := out.Withdraw
+	if w == nil || w.Available != 0 || w.Later != 150000 || w.LaterAt == nil || !w.LaterAt.Equal(e.clock.Now().Add(14*24*time.Hour)) {
+		t.Fatalf("на удержании %+v", w)
+	}
+	e.clock.Add(14 * 24 * time.Hour)
+	tok = e.login(41) // сессия за две недели истекла
+	out = RefResponse{}
+	decode(t, e.as(tok, "GET", "/api/app/ref", ""), &out)
+	if w := out.Withdraw; w == nil || w.Available != 150000 || w.Later != 0 || w.LaterAt != nil {
+		t.Fatalf("после удержания %+v", w)
 	}
 }
 

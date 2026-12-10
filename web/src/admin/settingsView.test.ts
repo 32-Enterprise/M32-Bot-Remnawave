@@ -117,6 +117,16 @@ describe('экран «Настройки»', () => {
     expect(settingsPage([reward, percent, days]).counts.all).toBe(settingsPage([reward, percent]).counts.all)
   })
 
+  it('условие из двух частей: удержание видно только в режиме денег с включённым выводом', () => {
+    const reward = golden<AdminSettingList>('admin_settings_choice').items[0]!
+    const on = row({ key: 'ref.withdraw', group: 'referral', kind: 'bool', value: 'true', when: 'ref.reward=money' })
+    const hold = row({ key: 'ref.withdraw_hold_days', group: 'referral', kind: 'int', value: '14', when: 'ref.reward=money&ref.withdraw=true' })
+    const refKeys = (list: AdminSetting[]) => task('sales', settingsPage(list)).subs.flatMap((s) => s.rows.map((r) => r.s.key))
+    expect(refKeys([reward, on, hold])).toEqual(['ref.reward', 'ref.withdraw', 'ref.withdraw_hold_days'])
+    expect(refKeys([reward, { ...on, value: 'false' }, hold])).toEqual(['ref.reward', 'ref.withdraw'])
+    expect(refKeys([{ ...reward, value: 'days' }, on, hold])).toEqual(['ref.reward'])
+  })
+
   it('адрес: группа, опасные действия или ключ', () => {
     expect(targetOf('look')).toEqual({ task: 'look' })
     expect(targetOf('danger')).toEqual({ danger: true })

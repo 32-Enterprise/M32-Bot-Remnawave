@@ -102,8 +102,7 @@ func (c *Core) WithdrawalCard(ctx context.Context, actor Actor, id int64) (Withd
 		return card, ErrNotFound
 	}
 	card.Row = rows[0]
-	m, err := c.store.RefMoney(ctx, card.Row.Withdrawal.UserID)
-	card.Money = m.withAvailable()
+	card.Money, err = c.refMoney(ctx, card.Row.Withdrawal.UserID)
 	return card, err
 }
 

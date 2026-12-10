@@ -1,0 +1,83 @@
+package coretest
+
+import (
+	"cmp"
+	"slices"
+
+	"github.com/32-Enterprise/worker/core"
+)
+
+func (t *tx) PaidPayments(userID int64) ([]core.Payment, error) {
+	var out []core.Payment
+	for _, p := range t.st.pays {
+		if p.UserID == userID && p.Status == core.PayPaid {
+			out = append(out, p)
+		}
+	}
+	// Как ORDER BY paid_at, id: время оплаты в базе целыми секундами.
+	slices.SortFunc(out, func(a, b core.Payment) int {
+		return cmp.Or(cmp.Compare(a.PaidAt.Unix(), b.PaidAt.Unix()), cmp.Compare(a.ID, b.ID))
+	})
+	return out, nil
+}
+
+// AddRefShare держит ограничения таблицы ref_bonus_pays: доля больше нуля, строка бонуса и платёж есть, пара
+// (строка, платёж) одна.
+func (t *tx) AddRefShare(s core.RefShare) error {
+	if s.Bonus <= 0 {
+		return core.ErrInvalid
+	}
+	if _, ok := t.st.pays[s.PaymentID]; !ok || t.st.ledgerRow(s.LedgerID).ID == 0 {
+		return core.ErrNotFound
+	}
+	for _, x := range t.st.shares {
+		if x.LedgerID == s.LedgerID && x.PaymentID == s.PaymentID {
+			return core.ErrDuplicate
+		}
+	}
+	t.st.shares = append(t.st.shares, s)
+	return nil
+}
+
+func (t *tx) RefShares(paymentID int64) ([]core.RefShareOf, error) {
+	var out []core.RefShareOf
+	for _, s := range t.st.shares {
+		if s.PaymentID == paymentID {
+			out = append(out, core.RefShareOf{RefShare: s, UserID: t.st.ledgerRow(s.LedgerID).UserID})
+		}
+	}
+	slices.SortFunc(out, func(a, b core.RefShareOf) int { return cmp.Compare(a.LedgerID, b.LedgerID) })
+	return out, nil
+}
+
+func (st *state) ledgerRow(id int64) core.LedgerEntry {
+	for _, e := range st.ledger {
+		if e.ID == id {
+			return e
+		}
+	}
+	return core.LedgerEntry{}
+}
+
+// refBackOfRow это снятое с бонуса строки id: доли за платежи, которые потом вернули.
+func (st *state) refBackOfRow(id int64) int64 {
+	var sum int64
+	for _, s := range st.shares {
+		if s.LedgerID == id && st.pays[s.PaymentID].Status == core.PayRefunded {
+			sum += s.Bonus
+		}
+	}
+	return sum
+}
+
+// refEarnedBy это заработанное на друзьях абонентом, как refEarnedOf в store: бонусы по правилу core.RefEarnTypes
+// без долей за возвращённые платежи друзей.
+func (st *state) refEarnedBy(userID int64) int64 {
+	var sum int64
+	for _, e := range st.ledger {
+		if e.UserID == userID && refEarned(e) {
+			sum += e.Amount - st.refBackOfRow(e.ID)
+		}
+	}
+	return sum
+}

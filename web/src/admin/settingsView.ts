@@ -229,10 +229,13 @@ export interface SettingsPage {
 const titleOf = (id: string) => menuItems.find((i) => i.id === id)?.title ?? id
 
 // Настройка с условием «ключ=значение» действует только при таком значении выбора: в другом режиме её не видно.
+// Несколько условий через «&» должны выполняться все.
 function active(s: AdminSetting, values: Map<string, string>): boolean {
   if (!s.when) return true
-  const [key, value] = s.when.split('=')
-  return values.get(key!) === value
+  return s.when.split('&').every((cond) => {
+    const [key, value] = cond.split('=')
+    return values.get(key!) === value
+  })
 }
 
 const flagged = (s: AdminSetting, f: Filter) => (f === 'changed' ? s.changed : f === 'confirm' ? s.confirm : f === 'restart' ? s.restart : true)

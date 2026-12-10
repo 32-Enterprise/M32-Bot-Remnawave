@@ -35,27 +35,42 @@ type Withdrawal struct {
 }
 
 // RefMoney это деньги абонента за друзей: баланс, сколько заработано на друзьях, сколько выплачено, сколько
-// заморожено в открытой заявке и сколько можно вывести.
+// заморожено в открытой заявке и сколько можно вывести. Бонус за покупку друга становится доступным к выводу
+// через ref.withdraw_hold_days после начисления (тратить его на подписку можно сразу): до этого он в Held
+// и показывается абоненту как Later, «станет доступно позже», с ближайшей датой LaterAt.
 type RefMoney struct {
-	Balance   int64
-	Earned    int64
-	Paid      int64
-	Pending   int64
+	Balance  int64
+	Earned   int64 // бонусы за друзей без снятого за возвращённые платежи друзей
+	Paid     int64
+	Pending  int64
+	Held     int64     // из заработанного начислено позже границы удержания
+	HeldFrom time.Time // когда начислен самый ранний удержанный бонус; нулевое время, если удержанных нет
+
 	Available int64
+	Later     int64     // станет доступно к выводу, когда пройдёт удержание
+	LaterAt   time.Time // когда станет доступна первая часть Later; нулевое время, если Later нет
 }
 
-// withAvailable считает, сколько можно вывести: заработанное без выплаченного и замороженного, но не больше
-// баланса и не меньше нуля. Деньги заявки уже списаны с баланса, второй раз их вычитать не надо.
-func (m RefMoney) withAvailable() RefMoney {
-	m.Available = max(0, min(m.Balance, m.Earned-m.Paid-m.Pending))
+// withAvailable считает, сколько можно вывести: заработанное без выплаченного, замороженного и удержанного, но
+// не больше баланса и не меньше нуля. Деньги заявки уже списаны с баланса, второй раз их вычитать не надо.
+// Later это сколько добавится к Available, когда удержание пройдёт, при нынешнем балансе.
+func (m RefMoney) withAvailable(hold time.Duration) RefMoney {
+	free := m.Earned - m.Paid - m.Pending
+	m.Available = max(0, min(m.Balance, free-m.Held))
+	m.Later = max(0, min(m.Balance, free)-m.Available)
+	if m.Later > 0 && !m.HeldFrom.IsZero() {
+		m.LaterAt = m.HeldFrom.Add(hold)
+	}
 	return m
 }
 
 // WithdrawStore это чтение денег за друзей и заявок на вывод вне транзакции.
 type WithdrawStore interface {
-	// RefMoney отдаёт баланс абонента, заработанное на друзьях (строки истории видов RefEarnTypes), выплаченное
-	// и замороженное в открытой заявке. Сколько можно вывести, считает ядро. Нет абонента: ErrNotFound.
-	RefMoney(ctx context.Context, userID int64) (RefMoney, error)
+	// RefMoney отдаёт баланс абонента, заработанное на друзьях (строки истории видов RefEarnTypes без долей
+	// возвращённых платежей друзей, RefShare), выплаченное и замороженное в открытой заявке. Held и HeldFrom это
+	// заработанное строками позже heldAfter (без снятых долей) и время самой ранней из них. Сколько можно вывести,
+	// считает ядро. Нет абонента: ErrNotFound.
+	RefMoney(ctx context.Context, userID int64, heldAfter time.Time) (RefMoney, error)
 	// UserWithdrawals отдаёт до limit заявок абонента, новые первыми.
 	UserWithdrawals(ctx context.Context, userID int64, limit int) ([]Withdrawal, error)
 	// Withdrawals отдаёт до limit заявок с абонентами по фильтру, новые первыми. Реквизиты целиком: маску ставит ядро.
@@ -67,7 +82,7 @@ type WithdrawStore interface {
 // WithdrawTx это записи заявок на вывод внутри транзакции.
 type WithdrawTx interface {
 	// RefMoney то же, что WithdrawStore.RefMoney, внутри транзакции.
-	RefMoney(userID int64) (RefMoney, error)
+	RefMoney(userID int64, heldAfter time.Time) (RefMoney, error)
 	// CreateWithdrawal записывает открытую заявку и отдаёт её номер. Вторая открытая у абонента: ErrDuplicate.
 	CreateWithdrawal(w Withdrawal) (int64, error)
 	// Withdrawal отдаёт заявку. Нет такой: ErrNotFound.
@@ -84,6 +99,27 @@ func (c *Core) RefMoney(ctx context.Context, userID int64) (RefMoney, error) {
 	if err := c.Need(FeatureReferrals); err != nil {
 		return RefMoney{}, err
 	}
-	m, err := c.store.RefMoney(ctx, userID)
-	return m.withAvailable(), err
+	return c.refMoney(ctx, userID)
+}
+
+// MaxWithdrawHold это предел удержания бонуса перед выводом, дней.
+const MaxWithdrawHold = 90
+
+// withdrawHold это сколько бонус за покупку друга ждёт, прежде чем его можно вывести (ref.withdraw_hold_days).
+func (c *Core) withdrawHold() time.Duration {
+	return time.Duration(min(max(c.cfg.Int("ref.withdraw_hold_days"), 0), MaxWithdrawHold)) * 24 * time.Hour
+}
+
+// refMoney читает деньги за друзей вне транзакции и считает, сколько можно вывести сейчас.
+func (c *Core) refMoney(ctx context.Context, userID int64) (RefMoney, error) {
+	hold := c.withdrawHold()
+	m, err := c.store.RefMoney(ctx, userID, c.clock.Now().Add(-hold))
+	return m.withAvailable(hold), err
+}
+
+// refMoneyTx то же внутри транзакции на момент now.
+func (c *Core) refMoneyTx(tx Tx, userID int64, now time.Time) (RefMoney, error) {
+	hold := c.withdrawHold()
+	m, err := tx.RefMoney(userID, now.Add(-hold))
+	return m.withAvailable(hold), err
 }

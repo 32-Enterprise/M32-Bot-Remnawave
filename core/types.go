@@ -198,6 +198,7 @@ const (
 	ReasonRefund   Reason = "refund"
 	ReasonImport   Reason = "import"   // баланс, перенесённый из чужого бота при переезде
 	ReasonWithdraw Reason = "withdraw" // заявка на вывод денег за друзей: сумма заморожена или выплачена
+	ReasonRefBack  Reason = "ref_back" // бонус за друга снят: друг вернул платёж, за который он начислен
 )
 
 // LedgerEntry это одна строка истории денег. Сумма со знаком: плюс зачисление, минус списание.

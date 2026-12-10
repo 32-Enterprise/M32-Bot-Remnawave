@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Вывод денег за друзей «Кошелька» группой строк: сколько можно вывести, открытая заявка с «Отменить заявку»
+  // Вывод денег за друзей «Кошелька» группой строк: сколько можно вывести, что станет доступно позже (бонусы
+  // на удержании), открытая заявка с «Отменить заявку»
   // или «Вывести», короткая история. Шторка: сумма и реквизиты, потом проверка заявки. Логика
   // в model/withdraw.svelte.ts, решает всё сервер.
   import { useT } from '../../../lib/context'
@@ -34,6 +35,13 @@
     <span class="w-t"><b>{$t('app.withdraw_available')}</b>{#if w.on && !w.open && !canWithdraw(w)}<small>{$t('app.withdraw_min', { min: sum(w.min) })}</small>{/if}</span>
     <span class="w-v"><b class="w-num">{sum(w.available)}</b></span>
   </div>
+  {#if w.later && w.later_at}
+    <div class="w-row">
+      <span class="w-sq lg" style:--c="var(--w-sq-gray)"><I name="clock" /></span>
+      <span class="w-t"><b>{$t('app.withdraw_later_title')}</b><small>{$t('app.withdraw_later_from', { date: date(w.later_at, lang) })}</small></span>
+      <span class="w-v"><b class="w-num">{sum(w.later)}</b></span>
+    </div>
+  {/if}
   {#if w.open}
     <div class="w-row">
       <span class="w-sq lg" style:--c="var(--w-sq-orange)"><I name="clock" /></span>

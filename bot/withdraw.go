@@ -28,7 +28,8 @@ type withdrawDraft struct {
 	until   time.Time
 }
 
-// withdrawFriends дописывает в «Друзья» вывод: строку «Можно вывести», открытую заявку с «Отменить заявку» или
+// withdrawFriends дописывает в «Друзья» вывод: строки «Можно вывести» и «Станет доступно позже» (бонусы на удержании
+// с ближайшей датой), открытую заявку с «Отменить заявку» или
 // «Вывести», последние решённые заявки. Вывод выключен и открытой заявки нет: ничего.
 func (b *Bot) withdrawFriends(ctx context.Context, r *req, s *Screen, rows *[][]tg.TableCell) error {
 	v, err := b.core.UserWithdraw(ctx, r.user.ID)
@@ -36,6 +37,10 @@ func (b *Bot) withdrawFriends(ctx context.Context, r *req, s *Screen, rows *[][]
 		return err
 	}
 	*rows = append(*rows, b.row(r, "row.withdraw_available", tg.RichText(money(v.Money.Available))))
+	if m := v.Money; m.Later > 0 && !m.LaterAt.IsZero() {
+		later := map[string]string{"amount": money(m.Later), "date": date(m.LaterAt)}
+		*rows = append(*rows, b.row(r, "row.withdraw_later", b.tr(r, "ref.withdraw_later", later)))
+	}
 	up := s.Rows[len(s.Rows)-1]
 	s.Rows = s.Rows[:len(s.Rows)-1]
 	var line string

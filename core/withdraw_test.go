@@ -17,13 +17,13 @@ import (
 const details = "Карта 0000 0000 0000 1234"
 
 // withdrawEnv это абонент e.user, который заработал 1500 на друге (10% с покупки за 150 ₽). Вывод включён,
-// порог 10 ₽.
+// порог 10 ₽, удержания нет (его проверяют тесты удержания).
 func withdrawEnv(t *testing.T) *env {
 	t.Helper()
 	e := newEnv(t)
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
 	friendBuys(t, e, 2001, tr, 15000)
-	setCfg(t, e, "ref.withdraw", "true", "ref.withdraw_min", "1000")
+	setCfg(t, e, "ref.withdraw", "true", "ref.withdraw_min", "1000", "ref.withdraw_hold_days", "0")
 	e.st.DropTasks()
 	return e
 }

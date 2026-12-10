@@ -10,6 +10,8 @@
     "on": true,
     "min": 50000,
     "available": 50000,
+    "later": 0,
+    "later_at": null,
     "paid": 0,
     "open": {
       "id": 1,

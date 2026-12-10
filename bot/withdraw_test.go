@@ -38,12 +38,13 @@ func noRefCode(calls []call, code string) []call {
 	return calls
 }
 
-// withdrawBotEnv это абонент с выводом за друзей: заработано 1500 ₽, вывод от 500 ₽.
+// withdrawBotEnv это абонент с выводом за друзей: заработано 1500 ₽, вывод от 500 ₽ без удержания (его проверяет
+// свой тест).
 func withdrawBotEnv(t *testing.T) (*env, core.User) {
 	t.Helper()
 	e := newEnv(t)
 	u := e.start(t)
-	e.set(t, "ref.withdraw", "true", "ref.withdraw_min", "50000")
+	e.set(t, "ref.withdraw", "true", "ref.withdraw_min", "50000", "ref.withdraw_hold_days", "0")
 	// Бонус за друга строкой истории: как он заработан, проверяют тесты ядра.
 	err := store.NewCoreStore(e.db).Tx(context.Background(), func(tx core.Tx) error {
 		_, err := tx.AddLedger(core.LedgerEntry{UserID: u.ID, Amount: 150000, Reason: core.ReasonReferral, RefType: core.RefRefBuy,
@@ -132,6 +133,18 @@ func TestWithdrawOffAndLow(t *testing.T) {
 	e.press(t, userTg, 5, "wd")
 	if got := plain(e.api.take()); !strings.Contains(got, "E5090") {
 		t.Fatalf("старая кнопка: %s", got)
+	}
+}
+
+// Бонус на удержании: «Можно вывести» 0, строка «Станет доступно позже» с суммой и датой, кнопки «Вывести» нет.
+func TestWithdrawHoldRow(t *testing.T) {
+	e, u := withdrawBotEnv(t)
+	e.set(t, "ref.withdraw_hold_days", "14")
+	e.press(t, userTg, 5, "ref")
+	got := noRefCode(e.api.take(), u.RefCode)
+	golden(t, "ref_withdraw_hold", got)
+	if p := plain(got); strings.Contains(p, "→ wd]") {
+		t.Fatalf("кнопка вывода при удержании: %s", p)
 	}
 }
 
