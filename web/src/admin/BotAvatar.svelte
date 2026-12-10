@@ -6,6 +6,7 @@
 
   // Строка «Аватар» профиля бота: новый файл сразу уходит в Telegram, «Убрать» снимает аватар. Telegram не отдаёт
   // текущий аватар сюда, поэтому photo это только что загруженный файл для превью, пусто: превью с буквой имени.
+  // Превью адресом data:, его пускает политика картинок админки (img-src 'self' data:), а blob: нет.
   let { max, photo = $bindable('') }: { max: number; photo?: string } = $props()
 
   let error = $state('')
@@ -22,9 +23,9 @@
     if (error) return
     busy = true
     try {
-      await api('POST', '/bot-profile/photo', { data_base64: toBase64(new Uint8Array(await file.arrayBuffer())) })
-      if (photo) URL.revokeObjectURL(photo)
-      photo = URL.createObjectURL(file)
+      const data = toBase64(new Uint8Array(await file.arrayBuffer()))
+      await api('POST', '/bot-profile/photo', { data_base64: data })
+      photo = `data:${file.type};base64,${data}`
       note = 'Аватар поставлен'
     } catch (e) {
       error = errText(e)
@@ -39,7 +40,6 @@
     busy = true
     try {
       await api('POST', '/bot-profile/photo/remove', {})
-      if (photo) URL.revokeObjectURL(photo)
       photo = ''
       note = 'Аватар убран'
     } catch (e) {

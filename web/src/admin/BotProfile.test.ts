@@ -90,9 +90,12 @@ describe('профиль бота', () => {
     await settle(10)
     expect(posts(calls, '/bot-profile/photo')[0]!.body).toEqual({ data_base64: '/9j/AQ==' })
     expect(root.textContent).toContain('Аватар поставлен')
+    // Превью адресом data:, политика картинок админки blob: не пускает.
+    expect(root.querySelector('.av img')?.getAttribute('src')).toBe('data:image/jpeg;base64,/9j/AQ==')
     button(root, 'Убрать').click()
     await settle()
     expect(posts(calls, '/bot-profile/photo/remove')).toHaveLength(1)
     expect(root.textContent).toContain('Аватар убран')
+    expect(root.querySelector('.av img')).toBeNull()
   })
 })
