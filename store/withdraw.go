@@ -90,3 +90,21 @@ func (t *coreTx) CloseWithdrawal(w core.Withdrawal) (bool, error) {
 	n, err := res.RowsAffected()
 	return n == 1, err
 }
+
+func (s *CoreStore) UserWithdrawals(ctx context.Context, userID int64, limit int) ([]core.Withdrawal, error) {
+	rows, err := s.db.R.QueryContext(ctx, "SELECT "+withdrawCols+" FROM withdrawals WHERE user_id = ? ORDER BY id DESC LIMIT ?",
+		userID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []core.Withdrawal
+	for rows.Next() {
+		w, err := scanWithdrawal(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, w)
+	}
+	return out, rows.Err()
+}

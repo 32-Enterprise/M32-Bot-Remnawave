@@ -380,6 +380,13 @@ func (s faultStore) UserSession(a0 context.Context, a1 []byte) (_ core.UserSessi
 	return
 }
 
+func (s faultStore) UserWithdrawals(a0 context.Context, a1 int64, a2 int) (_ []core.Withdrawal, err error) {
+	if err = s.f.hit("Store.UserWithdrawals"); err == nil {
+		return s.Inspect.UserWithdrawals(a0, a1, a2)
+	}
+	return
+}
+
 func (s faultStore) WaitingRequests(a0 context.Context, a1 time.Time) (_ []core.Confirm, err error) {
 	if err = s.f.hit("Store.WaitingRequests"); err == nil {
 		return s.Inspect.WaitingRequests(a0, a1)

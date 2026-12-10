@@ -56,6 +56,8 @@ type WithdrawStore interface {
 	// RefMoney отдаёт баланс абонента, заработанное на друзьях (строки истории видов RefEarnTypes), выплаченное
 	// и замороженное в открытой заявке. Сколько можно вывести, считает ядро. Нет абонента: ErrNotFound.
 	RefMoney(ctx context.Context, userID int64) (RefMoney, error)
+	// UserWithdrawals отдаёт до limit заявок абонента, новые первыми.
+	UserWithdrawals(ctx context.Context, userID int64, limit int) ([]Withdrawal, error)
 }
 
 // WithdrawTx это записи заявок на вывод внутри транзакции.

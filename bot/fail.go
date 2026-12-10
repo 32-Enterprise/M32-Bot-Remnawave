@@ -40,6 +40,7 @@ var errNext = map[string]string{
 	"E4001": "topup", "E4002": nextRetry, "E4003": nextOK, "E4004": "topup",
 	"E5001": nextOK, "E5002": nextOK, "E5003": nextOK, "E5004": nextOK, "E5005": nextOK, "E5006": "buy", "E5007": nextOK,
 	"E5070": nextMenu, "E5071": "sub", "E5072": nextOK, "E5073": nextOK, "E5074": nextOK, "E5075": nextOK,
+	"E5090": nextMenu, "E5091": nextOK, "E5092": nextOK, "E5093": nextOK, "E5094": nextMenu, "E5095": nextOK,
 	"E6002": nextOK, "E6008": nextOK, "E6040": nextOK, "E6041": nextOK, "E6042": nextOK,
 	"E6050": nextOK, "E6051": nextOK, "E6052": nextOK, "E6053": nextOK, "E6054": "support", "E6055": nextOK,
 	"E6056": nextOK, "E6057": "support", "E6058": nextOK, "E6059": "support",

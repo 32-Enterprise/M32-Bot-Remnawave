@@ -181,8 +181,24 @@ func TestRefDaysCheck(t *testing.T) {
 			t.Errorf("%q: %v", v, err)
 		}
 	}
-	if d, ok := find("ref.days"); !ok || d.Kind != KindInt || d.Default != "0" || d.Group != "referral" || !d.Money {
+	if d, ok := find("ref.days"); !ok || d.Kind != KindInt || d.Default != "7" || d.Group != "referral" || !d.Money {
 		t.Errorf("настройка в реестре: %+v", d)
+	}
+}
+
+// Вывод денег за друзей выключен по умолчанию, порог 500 ₽ и не меньше 1 ₽. Оба ключа меняют деньги (через «Да»
+// владельца) и показываются только в режиме денег.
+func TestRefWithdrawSettings(t *testing.T) {
+	s, _ := newSettings(t)
+	for v, ok := range map[string]bool{"100": true, "50000": true, "99": false, "0": false, "-1": false, "пятьсот": false} {
+		if err := s.Validate("ref.withdraw_min", v); ok != (err == nil) {
+			t.Errorf("%q: %v", v, err)
+		}
+	}
+	for key, def := range map[string]string{"ref.withdraw": "false", "ref.withdraw_min": "50000"} {
+		if d, ok := find(key); !ok || d.Default != def || d.Group != "referral" || !d.Money || d.When != "ref.reward=money" {
+			t.Errorf("настройка в реестре: %+v", d)
+		}
 	}
 }
 
@@ -205,7 +221,7 @@ func TestRefRewardChoice(t *testing.T) {
 	}
 	when := map[string]string{"ref.first_percent": "ref.reward=money", "ref.first_fixed": "ref.reward=money",
 		"ref.each_percent": "ref.reward=money", "ref.welcome_bonus": "ref.reward=money", "ref.min_paid": "ref.reward=money",
-		"ref.days": "ref.reward=days", "ref.reward": ""}
+		"ref.days": "ref.reward=days", "ref.reward": "", "ref.withdraw": "ref.reward=money", "ref.withdraw_min": "ref.reward=money"}
 	for key, want := range when {
 		if d, _ := find(key); d.When != want {
 			t.Errorf("%s показывается при %q, ждали %q", key, d.When, want)

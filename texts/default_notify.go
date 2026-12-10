@@ -61,6 +61,10 @@ var notifyDefs = []Def{
 		Default: "<b>Платёж на {amount} возвращён</b>\nДеньги вернутся тем же способом, которым вы платили. Обычно это занимает до нескольких дней, срок зависит от банка.",
 		En:      "<b>The {amount} payment is refunded</b>\nThe money goes back the same way you paid. It usually takes up to a few days, depending on your bank."},
 
+	{Key: "admin.withdraw_new", Params: []string{"user", "amount", "id", "user_id"}, Default: "📤 {user} просит вывести <b>{amount}</b> за друзей, заявка №{id}. Реквизиты и решение в админке, раздел «Выводы»",
+		En: "📤 {user} asks to withdraw <b>{amount}</b> earned from friends, request #{id}. Payment details and decision in the admin panel, “Withdrawals”"},
+	{Key: "admin.withdraw_canceled", Params: []string{"user", "amount", "id", "user_id"}, Default: "↩️ {user} отменил заявку на вывод №{id} на {amount}, деньги вернулись на его баланс. Если вы ещё не перевели, переводить не нужно",
+		En: "↩️ {user} cancelled withdrawal request #{id} for {amount}, the money is back on their balance. If you haven't sent it yet, don't"},
 	{Key: "admin.payment", Params: []string{"user", "amount", "gateway", "user_id"}, Default: "💰 {user} пополнил на <b>{amount}</b> ({gateway})",
 		En: "💰 {user} topped up <b>{amount}</b> ({gateway})"},
 	{Key: "admin.payment_recurring", Params: []string{"user", "amount", "stars", "user_id"}, Default: "⭐ {user}: автоплатёж звёздами, {stars|звезда|звезды|звёзд} = {amount}",

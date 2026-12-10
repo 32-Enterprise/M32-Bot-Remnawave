@@ -17,6 +17,19 @@ func (s *Store) RefMoney(_ context.Context, userID int64) (core.RefMoney, error)
 	return (&tx{st: s.st}).RefMoney(userID)
 }
 
+func (s *Store) UserWithdrawals(_ context.Context, userID int64, limit int) ([]core.Withdrawal, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []core.Withdrawal
+	for _, w := range s.st.wd {
+		if w.UserID == userID {
+			out = append(out, w)
+		}
+	}
+	slices.SortFunc(out, func(a, b core.Withdrawal) int { return int(b.ID - a.ID) })
+	return out[:min(limit, len(out))], nil
+}
+
 func (t *tx) RefMoney(userID int64) (core.RefMoney, error) {
 	u, ok := t.st.users[userID]
 	if !ok {

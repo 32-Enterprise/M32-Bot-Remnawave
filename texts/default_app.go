@@ -225,6 +225,9 @@ var appDefs = []Def{
 	{Key: "app.reason_admin", Default: "Корректировка", En: "Adjustment"},
 	{Key: "app.reason_refund", Default: "Возврат", En: "Refund"},
 	{Key: "app.reason_import", Default: "Перенос из прошлого бота", En: "Moved from the previous bot"},
+	{Key: "app.reason_withdraw", Default: "Заявка на вывод", En: "Withdrawal request"},
+	{Key: "app.withdraw_details_hint", Default: "Номер карты и банк или номер телефона для перевода. Они нужны только для выплаты",
+		En: "Card number and bank, or a phone number for a transfer. This is used only to pay you"},
 
 	// Подписка: смена тарифа, докупка, выход.
 	{Key: "app.sub_title", Default: "Подписка", En: "Subscription"},

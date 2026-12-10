@@ -19,6 +19,7 @@ func init() {
 	SetCheck("notify.connect_minutes", intRange("в минутах, от 0 до 1440: 0 выключает напоминание", 0, 1440))
 	SetCheck("remind.trial_hours", intRange("в часах, от 0 до 72: 0 выключает напоминание", 0, 72))
 	SetCheck("ref.days", intRange("в днях, от 0 до 90: 0 выключает дни за приглашённого", 0, 90))
+	SetCheck("ref.withdraw_min", intRange("не меньше 1 ₽", 100, maxMoney))
 	SetCheck("app.name", checkAppName)
 	SetCheck("http.trusted_proxies", checkAllowIPs)
 	SetCheck("legal.offer_url", checkHTTPSLink)

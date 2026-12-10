@@ -342,6 +342,7 @@
     "app.reason_referral": "Friend bonus",
     "app.reason_refund": "Refund",
     "app.reason_topup": "Top-up",
+    "app.reason_withdraw": "Withdrawal request",
     "app.ref_bought": "Bought",
     "app.ref_earned": "Earned",
     "app.ref_earned_days": "Days earned",
@@ -505,6 +506,7 @@
     "app.wd_cancel": "Cancel",
     "app.wd_close": "Close",
     "app.wd_ok": "OK",
+    "app.withdraw_details_hint": "Card number and bank, or a phone number for a transfer. This is used only to pay you",
     "err.addon_off": "Extra traffic and devices aren't available right now",
     "err.already_paid": "The payment is already credited",
     "err.amount_limits": "This amount doesn't fit the chosen payment method. Choose another amount or method",
@@ -616,6 +618,13 @@
     "err.unlink_late": "Linking Telegram can only be cancelled in the first ten minutes. Please contact support",
     "err.unreachable": "The user blocked the bot, the message will not be delivered",
     "err.weak_password": "Password is shorter than 10 characters",
+    "err.withdraw_decided": "This request has already been decided. Open Friends to see its status",
+    "err.withdraw_details": "Send where to transfer the money, up to 200 characters",
+    "err.withdraw_min": "The amount is below the minimum withdrawal. Send a larger amount",
+    "err.withdraw_no_reason": "Write the reason for the refusal, up to 500 characters",
+    "err.withdraw_off": "Withdrawals aren't available right now",
+    "err.withdraw_open": "You already have a withdrawal request. Wait for a decision or cancel it",
+    "err.withdraw_too_much": "You can't withdraw that much: only money earned from friends, and no more than your balance. Send a smaller amount",
     "err.zero_amount": "Amount can't be zero"
   }
 }

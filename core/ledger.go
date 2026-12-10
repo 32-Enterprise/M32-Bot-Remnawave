@@ -25,6 +25,10 @@ const (
 	RefPlanCancel RefType = "plan_cancel" // возврат за отменённую смену тарифа
 	RefAdmin      RefType = ""            // ручная правка админа: так она записана в истории с самого начала
 	RefImport     RefType = "import"      // баланс из чужого бота при переезде, ключ bot:<бот>:<исходный id>
+	// Заявка на вывод денег за друзей списывает сумму с баланса (заморозка), отмена или отказ возвращают её.
+	// RefID у обоих заявка, поэтому деньги заявки уходят и возвращаются по одному разу.
+	RefWithdraw     RefType = "withdraw"
+	RefWithdrawBack RefType = "withdraw_back"
 )
 
 // repeatBy это чем у вида движения держится «ровно один раз».
@@ -62,6 +66,9 @@ var moneyRules = map[RefType]moneyRule{
 	RefPlanCancel: {reason: ReasonRefund, credit: true, repeat: byKey},
 	RefAdmin:      {reason: ReasonAdmin, credit: true, debit: true, repeat: byKey},
 	RefImport:     {reason: ReasonImport, credit: true, repeat: byKey},
+
+	RefWithdraw:     {reason: ReasonWithdraw, debit: true, repeat: byRef},
+	RefWithdrawBack: {reason: ReasonRefund, credit: true, repeat: byRef},
 }
 
 // Ключи повтора видов без номера события. Ключ живёт у абонента: у разных абонентов он может совпадать.
