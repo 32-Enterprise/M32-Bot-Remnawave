@@ -103,6 +103,15 @@
   background: linear-gradient(color-mix(in srgb, var(--bg) 0%, transparent), var(--bg));
   pointer-events: none;
 }
+/* От кнопки до низа экрана тоже фон: панель вкладок плавает с зазором, и в нём не видно прокрученного содержимого. */
+.w-mainbar::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto 0;
+  height: calc(var(--w-tabs) + var(--safe-bottom));
+  background: var(--bg);
+  pointer-events: none;
+}
 .w-mainbar .note {
   display: flex;
   justify-content: space-between;

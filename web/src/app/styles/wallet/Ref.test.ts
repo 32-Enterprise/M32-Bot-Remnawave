@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { golden } from '../../../lib/testing/golden'
 import { fakeApp, flushSync, render } from '../../../lib/testing/mountTexts'
 import type { MeResponse, RefResponse } from '../../../lib/types.gen'
+import controls from './controls.css?raw'
 import Ref from './Ref.svelte'
 
 let stop: (() => void) | undefined
@@ -42,5 +43,10 @@ describe('друзья «Кошелька»', () => {
     expect(root.querySelector('.head small')?.textContent).toBe('app.wallet_ref_hint_days')
     expect([...root.querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['app.ref_invited', 'app.ref_bought', 'app.ref_earned_days'])
     expect([...root.querySelectorAll('dd')].map((d) => d.textContent)).toEqual(['2', '1', '7'])
+  })
+
+  // Вёрстку happy-dom не раскладывает: правило держит текст стилей, вид проверяется снимком витрины.
+  it('под «Пригласить друга» до низа экрана фон: в зазоре над вкладками не видно прокрученного', () => {
+    expect(controls).toMatch(/\.w-mainbar::after\s*{[^}]*inset:\s*100% 0 auto 0;[^}]*height:\s*calc\(var\(--w-tabs\) \+ var\(--safe-bottom\)\);[^}]*background:\s*var\(--bg\)/)
   })
 })
