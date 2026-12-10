@@ -92,6 +92,7 @@ type state struct {
 	refUsed   map[int64]int64           // настоящие деньги абонента, уже ушедшие в счёт процента рефералки
 	wd        map[int64]core.Withdrawal // заявки на вывод денег за друзей
 	shares    []core.RefShare           // доли бонусов за друга по платежам друга
+	readKeys  map[int64]readKeyRow      // ключи чтения своих сервисов владельца
 }
 
 func (s *state) clone() *state {
@@ -130,6 +131,7 @@ func (s *state) clone() *state {
 		refUsed:   maps.Clone(s.refUsed),
 		wd:        maps.Clone(s.wd),
 		shares:    slices.Clone(s.shares),
+		readKeys:  maps.Clone(s.readKeys),
 		nextID:    s.nextID,
 	}
 }

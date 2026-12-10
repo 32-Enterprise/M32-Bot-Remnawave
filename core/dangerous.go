@@ -334,6 +334,8 @@ func (c *Core) execute(ctx context.Context, cf Confirm, now time.Time) error {
 			return err
 		}
 		return c.tx(ctx, func(tx Tx) error { return c.changeAdmin(tx, cf.Kind, p, now) })
+	case "add_read_key":
+		return c.addReadKey(ctx, cf, now)
 	}
 	act, ok := c.actions[cf.Kind]
 	if !ok {

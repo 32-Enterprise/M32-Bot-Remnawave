@@ -12,7 +12,7 @@ var auditBase = []string{
 	"broadcast.start", "campaign.save", "chat.bind", "chat.check", "chat.code", "chat.topics", "chat.unbind", "design.activate", "design.photo_reset", "design.photo_set", "design.upload",
 	"devices.reset", "devices.reset.request", "import.bot", "import.panel", "link.revoke", "link.revoke.request",
 	"login", "maintenance.off", "maintenance.on", "maintenance.text", "owner.password", "payment.confirm",
-	"payment.refund", "promo.save", "recurring.disable", "secret.set", "session.close", "setting.set",
+	"payment.refund", "promo.save", "read_key.off", "recurring.disable", "secret.set", "session.close", "setting.set",
 	"sub.grant_days", "tariff.save", "text.reset", "text.set", "user.ban", "user.message", "user.unban", "withdraw.paid",
 	"withdraw.reject",
 }
@@ -20,7 +20,7 @@ var auditBase = []string{
 // confirmKinds это виды заявок «Да», которые создаёт ядро. По ним пишутся request:<вид>, approve:<вид> и
 // reject:<вид>. Вход (login) запрашивается и подтверждается своими записями, в журнал идёт только его «Нет».
 var confirmKinds = []string{
-	"add_admin", "bot_token", "broadcast_start", "import", "import_bot", "maintenance_text", "remove_admin", "secret",
+	"add_admin", "add_read_key", "bot_token", "broadcast_start", "import", "import_bot", "maintenance_text", "remove_admin", "secret",
 	"setting", "tariff_save", "text_set",
 }
 

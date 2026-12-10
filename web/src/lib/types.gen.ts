@@ -553,6 +553,26 @@ export interface AdminPromoList {
   next: number;
 }
 
+export interface AdminReadKey {
+  id: number;
+  name: string;
+  ip: string;
+  created_at: string;
+  seen_at: string | null;
+  disabled: boolean;
+}
+
+export interface AdminReadKeyList {
+  items: AdminReadKey[];
+}
+
+export interface AdminReadKeyNew {
+  pending: boolean;
+  confirm_id: number;
+  expires_at: string | null;
+  token: string;
+}
+
 export interface AdminRefLeader {
   user_id: number;
   tg_id: number;

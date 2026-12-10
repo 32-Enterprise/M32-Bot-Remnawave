@@ -66,6 +66,7 @@ describe('ожидание «Да» общей плашкой, без своих
     const calls = fakeServer({
       'GET /team': golden<AdminTeam>('admin_team'),
       'GET /sessions': { items: [] },
+      'GET /keys': { items: [] },
       'POST /team/add': pending,
     })
     const root = await showScreen(Team)

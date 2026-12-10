@@ -184,6 +184,15 @@ var permTable = map[string]permCase{
 	"RequestRemoveHelper": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.RequestRemoveHelper(ctx, a, 60))
 	}},
+	"RequestReadKey": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return err2(f.c.RequestReadKey(ctx, a, "Юг", "203.0.113.20"))
+	}},
+	"ReadKeys": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return errOf(f.c.ReadKeys(ctx, a))
+	}},
+	"DisableReadKey": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return f.c.DisableReadKey(ctx, a, f.readKey)
+	}},
 	"RequestSecret": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.RequestSecret(ctx, a, "yookassa.secret_key", "live_0123456789abcdef"))
 	}},
