@@ -71,7 +71,7 @@ async function set(values) {
 const brands = [
   { caption: 'Набор «Океан»', name: 'Север VPN', palette: 'ocean', icon: 'needle' },
   { caption: 'Набор «Янтарь»', name: 'Ясень', palette: 'amber', icon: 'pine' },
-  { caption: 'Свой цвет', name: 'Гранит', palette: 'custom', accent: '#5b45b8', icon: 'cube' },
+  { caption: 'Свой цвет', name: 'Малахит', palette: 'custom', accent: '#2f7a57', icon: 'cube' },
 ]
 
 // look ставит бренд: настройки и иконку, нарисованную на canvas во вкладке drawTab. Иконка грузится, только если
