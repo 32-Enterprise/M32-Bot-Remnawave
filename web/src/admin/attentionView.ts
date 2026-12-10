@@ -43,6 +43,14 @@ export function signalView(s: AdminSignal, now: Date): Signal {
         action: 'Проверить',
         href: place(s.screen, 'pending'),
       }
+    case 'withdrawals':
+      return {
+        ...base,
+        icon: 'out',
+        title: `${n(s.count, ['заявка на вывод ждёт', 'заявки на вывод ждут', 'заявок на вывод ждут'])} решения`,
+        text: `На ${rubles(s.amount)} ₽. Самая старая ждёт ${age(s.since, now)}.`,
+        action: 'Открыть',
+      }
     case 'gateway_no_keys':
       return {
         ...base,

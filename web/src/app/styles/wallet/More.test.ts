@@ -12,10 +12,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const ref: RefResponse = { link: 'https://t.me/bot?start=ref_A', invited: 4, bought: 2, earned: 30000 }
+const ref: RefResponse = { link: 'https://t.me/bot?start=ref_A', invited: 4, bought: 2, earned: 30000, reward: 'money', days: 0, earned_days: 0, withdraw: null }
 
-async function show(m: MeResponse, over: Record<string, unknown> = {}) {
-  const ep = { history: vi.fn(async () => golden<HistoryResponse>('history')), ref: vi.fn(async () => ref) }
+async function show(m: MeResponse, over: Record<string, unknown> = {}, friends = ref) {
+  const ep = { history: vi.fn(async () => golden<HistoryResponse>('history')), ref: vi.fn(async () => friends) }
   const logout = vi.fn(async () => {})
   const f = fakeApp(m, ep as never, { style: 'wallet', session: { logout } as never, ...over })
   await f.loader.reload()
@@ -31,6 +31,13 @@ const button = (root: Element, label: string) => [...root.querySelectorAll('butt
 const me = (over: Partial<MeResponse> = {}): MeResponse => ({ ...golden<MeResponse>('me_with_sub'), bot_link: 'https://t.me/bot', ...over })
 
 describe('«Ещё» в «Кошельке»', () => {
+  it('друзья в режиме дней: подпись о днях подписки и полученные дни вместо денег', async () => {
+    const { root } = await show(me(), {}, { ...ref, earned: 0, reward: 'days', days: 7, earned_days: 14 })
+    expect(text(root.querySelector('.head small'))).toBe('app.wallet_ref_hint_days')
+    expect([...root.querySelectorAll('.stats dt')].map((d) => d.textContent)).toEqual(['app.ref_invited', 'app.ref_earned_days'])
+    expect([...root.querySelectorAll('.stats dd')].map((d) => d.textContent)).toEqual(['4', '14'])
+  })
+
   it('кошелёк с пополнением и историей, друзья с числами, разделы ведут куда надо', async () => {
     const { root } = await show(me())
     button(root, 'app.home_topup')?.click()

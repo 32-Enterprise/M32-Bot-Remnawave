@@ -94,6 +94,16 @@ var (
 	ErrTooManyTries   = newErr("E5007", "err.too_many_tries", "слишком много попыток, попробуйте позже")
 )
 
+// Вывод денег за друзей. Номера с отступом (E5090 и дальше), чтобы не пересекаться с подарками и кампаниями.
+var (
+	ErrWithdrawOff     = newErr("E5090", "err.withdraw_off", "вывод денег за друзей выключен")
+	ErrWithdrawMin     = newErr("E5091", "err.withdraw_min", "сумма меньше наименьшей суммы вывода")
+	ErrWithdrawTooMuch = newErr("E5092", "err.withdraw_too_much", "сумма больше, чем можно вывести")
+	ErrWithdrawOpen    = newErr("E5093", "err.withdraw_open", "заявка на вывод уже есть")
+	ErrWithdrawDecided = newErr("E5094", "err.withdraw_decided", "по заявке уже есть решение")
+	ErrWithdrawDetails = newErr("E5095", "err.withdraw_details", "реквизиты пустые, длиннее 200 знаков или с управляющими знаками")
+)
+
 // Безопасность
 var (
 	ErrBadLogin       = newErr("E6001", "err.bad_login", "неверный логин или пароль")

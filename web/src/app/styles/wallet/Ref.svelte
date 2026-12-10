@@ -1,17 +1,18 @@
 <script lang="ts">
-  // Друзья «Кошелька»: за что бонус, сколько пришло, купило и заработано тремя числами, своя ссылка с
-  // копированием, внизу «Пригласить друга» (отправка ссылки через Telegram).
+  // Друзья «Кошелька»: за что бонус, сколько пришло, купило и заработано (деньги или дни по режиму) тремя числами,
+  // вывод денег за друзей, если владелец его включил, своя ссылка с копированием, внизу «Пригласить друга»
+  // (отправка ссылки через Telegram).
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
   import { haptic, openChat } from '../../../lib/telegram'
-  import { money } from '../../../lib/texts'
   import { useApp } from '../../context'
   import { Copier, shortUrl } from '../../model/copy.svelte'
-  import { refLoader } from '../../model/data'
+  import { refGot, refHint, refLoader, refTile } from '../../model/data'
   import { langOf } from '../../model/fail'
   import { shareLink } from '../../model/gift.svelte'
   import Head from './Head.svelte'
   import I from './I.svelte'
+  import RefWithdraw from './RefWithdraw.svelte'
 
   const t = useT()
   const app = useApp()
@@ -19,6 +20,7 @@
   const me = app.me
   const ref = refLoader(app)
   const clip = new Copier(win, tg)
+  const loaded = $derived($ref.status === 'ready' ? $ref.data : null)
 
   function invite(link: string) {
     haptic(tg, 'light')
@@ -27,21 +29,23 @@
 </script>
 
 <main class="w-screen w-page">
-  <Head title={$t('app.ref_title')} hint={$t('app.ref_hint')} />
+  <Head title={$t('app.ref_title')} hint={refHint(loaded, $t)} />
   <Async view={$ref} retry={() => ref.reload()}>
     {#snippet loading()}<i class="w-sk wait" aria-hidden="true"></i>{/snippet}
     {#snippet children(r)}
+      {@const got = refGot(r, $t, langOf($me))}
       <section class="w-group w-rise d1">
         <div class="head">
           <span class="w-sq lg" style:--c="var(--w-sq-pink)"><I name="users" /></span>
-          <span class="w-t"><b>{$t('app.wallet_friends')}</b><small>{$t('app.wallet_ref_hint')}</small></span>
+          <span class="w-t"><b>{$t('app.wallet_friends')}</b><small>{refTile(r, $t, 'app.wallet_ref_hint')}</small></span>
         </div>
         <dl class="stats">
           <div><dt>{$t('app.ref_invited')}</dt><dd class="w-num">{r.invited}</dd></div>
           <div><dt>{$t('app.ref_bought')}</dt><dd class="w-num">{r.bought}</dd></div>
-          <div><dt>{$t('app.ref_earned')}</dt><dd class="w-num">{money($t, r.earned, langOf($me))}</dd></div>
+          <div><dt>{got.label}</dt><dd class="w-num">{got.value}</dd></div>
         </dl>
       </section>
+      {#if r.withdraw}<RefWithdraw w={r.withdraw} lang={langOf($me)} onchange={() => ref.refresh()} />{/if}
       <h2 class="w-q">{$t('app.wallet_ref_link')}</h2>
       <section class="w-group w-rise d2">
         <div class="w-row big">

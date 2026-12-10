@@ -4,6 +4,7 @@ import type { IconName } from './icons'
 const NAV_ICONS: Record<string, IconName> = {
   overview: 'pulse',
   payments: 'rub',
+  withdrawals: 'out',
   gateways: 'card',
   users: 'users',
   tariffs: 'tag',

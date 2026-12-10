@@ -84,12 +84,14 @@ type state struct {
 	mail      emailState
 	link      linkState
 	grow      growState
-	devNames  devNames        // свои имена устройств
-	icon      *appIcon        // своя иконка кабинета
-	photos    photos          // фото экранов бота
-	designs   designs         // архивы своего дизайна
-	rec       recState        // автоплатёж
-	refUsed   map[int64]int64 // настоящие деньги абонента, уже ушедшие в счёт процента рефералки
+	devNames  devNames                  // свои имена устройств
+	icon      *appIcon                  // своя иконка кабинета
+	photos    photos                    // фото экранов бота
+	designs   designs                   // архивы своего дизайна
+	rec       recState                  // автоплатёж
+	refUsed   map[int64]int64           // настоящие деньги абонента, уже ушедшие в счёт процента рефералки
+	wd        map[int64]core.Withdrawal // заявки на вывод денег за друзей
+	shares    []core.RefShare           // доли бонусов за друга по платежам друга
 }
 
 func (s *state) clone() *state {
@@ -126,6 +128,8 @@ func (s *state) clone() *state {
 		designs:   maps.Clone(s.designs),
 		rec:       s.rec.clone(),
 		refUsed:   maps.Clone(s.refUsed),
+		wd:        maps.Clone(s.wd),
+		shares:    slices.Clone(s.shares),
 		nextID:    s.nextID,
 	}
 }

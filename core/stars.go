@@ -164,8 +164,15 @@ func (c *Core) RefundStars(ctx context.Context, actor Actor, paymentID int64) er
 // undoPayment отменяет зачисление платежа после возврата.
 // Абонент получает сообщение «платёж возвращён» один раз: статус меняется из «оплачен» только однажды.
 func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
+	spent, err := refSpent(tx, p)
+	if err != nil {
+		return err
+	}
 	ok, err := tx.MarkRefunded(p.ID, now)
 	if err != nil || !ok {
+		return err
+	}
+	if err := c.unwindRef(tx, p, spent, now); err != nil {
 		return err
 	}
 	vars := map[string]string{"amount": itoa(p.Amount), "gateway": p.Gateway, "payment_id": itoa(p.ID)}

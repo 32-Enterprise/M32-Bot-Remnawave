@@ -38,6 +38,16 @@ type AdminSetting struct {
 	Confirm bool   `json:"confirm"` // меняется только через «Да» владельца в Telegram
 	Restart bool   `json:"restart"` // новое значение действует после перезапуска службы
 	Screen  string `json:"screen"`  // экран админки, где настройку правят; пусто: общие «Настройки»
+	// Choices это варианты настройки-выбора: админка показывает список вместо поля.
+	Choices []AdminChoice `json:"choices,omitempty"`
+	// When это условие «ключ=значение»: настройка действует только при таком значении выбора, иначе не показывается.
+	When string `json:"when,omitempty"`
+}
+
+// AdminChoice это вариант настройки-выбора: значение и подпись.
+type AdminChoice struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
 }
 
 // AdminSettingList это настройки, подходящие под поиск.
@@ -120,8 +130,12 @@ func (a *adminAPI) textReset(w http.ResponseWriter, r *http.Request, ad adminCtx
 }
 
 func settingDTO(s core.SettingInfo) AdminSetting {
-	return AdminSetting{Key: s.Key, Kind: s.Kind, Group: s.Group, Desc: s.Desc, Default: s.Default, Value: s.Value,
-		Changed: s.Changed, Secret: s.Secret, Confirm: s.Confirm, Restart: s.Restart, Screen: s.Screen}
+	out := AdminSetting{Key: s.Key, Kind: s.Kind, Group: s.Group, Desc: s.Desc, Default: s.Default, Value: s.Value,
+		Changed: s.Changed, Secret: s.Secret, Confirm: s.Confirm, Restart: s.Restart, Screen: s.Screen, When: s.When}
+	for _, c := range s.Choices {
+		out.Choices = append(out.Choices, AdminChoice{Value: c.Value, Label: c.Label})
+	}
+	return out
 }
 
 func (a *adminAPI) settingsList(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {

@@ -72,6 +72,20 @@ type RefStats struct {
 	Invited int
 	Bought  int
 	Earned  int64 // копейки
+	Days    int   // дней подписки начислено за друзей (отметки ref_days)
+}
+
+// RefLeader это строка списка «Кто сколько привёл»: пригласивший, сколько пришло по его ссылке, сколько из них
+// купили, сколько денег за покупки и подарки приглашённых и сколько дней подписки (ref.days) ему начислено.
+type RefLeader struct {
+	UserID   int64
+	TgID     int64
+	Username string
+	Email    string
+	Invited  int
+	Bought   int
+	Earned   int64 // копейки
+	Days     int
 }
 
 // Period это срок тарифа и его цена.
@@ -182,7 +196,9 @@ const (
 	ReasonReferral Reason = "referral"
 	ReasonAdmin    Reason = "admin"
 	ReasonRefund   Reason = "refund"
-	ReasonImport   Reason = "import" // баланс, перенесённый из чужого бота при переезде
+	ReasonImport   Reason = "import"   // баланс, перенесённый из чужого бота при переезде
+	ReasonWithdraw Reason = "withdraw" // заявка на вывод денег за друзей: сумма заморожена или выплачена
+	ReasonRefBack  Reason = "ref_back" // бонус за друга снят: друг вернул платёж, за который он начислен
 )
 
 // LedgerEntry это одна строка истории денег. Сумма со знаком: плюс зачисление, минус списание.

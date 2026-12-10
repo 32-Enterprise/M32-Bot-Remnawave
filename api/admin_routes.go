@@ -58,6 +58,7 @@ func (a *adminAPI) routes() []adminRoute {
 		{"POST /api/admin/campaigns", core.PermPromo, a.campaignSave},
 		{"POST /api/admin/campaigns/{id}", core.PermPromo, a.campaignSave},
 		{"GET /api/admin/campaigns/{id}/report", core.PermStats, a.campaignReport},
+		{"GET /api/admin/referrals", core.PermStats, a.refLeaders},
 
 		{"GET /api/admin/broadcasts", core.PermBroadcast, a.broadcastsList},
 		{"GET /api/admin/broadcasts/segment", core.PermBroadcast, a.broadcastSegment},
@@ -117,6 +118,10 @@ func (a *adminAPI) routes() []adminRoute {
 		{"GET /api/admin/payments", core.PermStats, a.paymentsList},
 		{"POST /api/admin/payments/{id}/confirm", core.PermGrant, a.paymentConfirm},
 		{"POST /api/admin/payments/{id}/refund", core.PermOwner, a.paymentRefund},
+		{"GET /api/admin/withdrawals", core.PermGrant, a.withdrawalsList},
+		{"GET /api/admin/withdrawals/{id}", core.PermGrant, a.withdrawalCard},
+		{"POST /api/admin/withdrawals/{id}/paid", core.PermGrant, a.withdrawalPaid},
+		{"POST /api/admin/withdrawals/{id}/reject", core.PermGrant, a.withdrawalReject},
 	}
 }
 

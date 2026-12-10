@@ -61,6 +61,8 @@ type MenuState struct {
 	Broadcast   *bool       // Рассылки: идёт рассылка, право broadcast
 	MiniApp     *bool       // Mini App: бот в режиме Mini App, только владелец
 	Maintenance *bool       // Техработы: включены, только владелец
+	// OpenWithdrawals это Выводы: открытые заявки на вывод денег за друзей, право grant.
+	OpenWithdrawals *int
 }
 
 // MenuState отдаёт состояние пунктов меню одним вызовом. Любой вошедший админ: каждое число считается, только если
@@ -78,6 +80,13 @@ func (c *Core) MenuState(ctx context.Context, actor Actor) (MenuState, error) {
 			return m, err
 		}
 		m.PendingPays = &p.Count
+	}
+	if allowed(a, PermGrant) {
+		w, err := c.store.OpenWithdrawals(ctx)
+		if err != nil {
+			return m, err
+		}
+		m.OpenWithdrawals = &w.Count
 	}
 	if allowed(a, PermUsers) {
 		n, err := c.store.ActiveSubs(ctx, now)

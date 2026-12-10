@@ -18,6 +18,7 @@ var parents = map[string]string{
 	"bought":         "m",
 	"balance":        "m",
 	"ref":            "m",
+	"withdraw_done":  "ref",
 	"langs":          "m",
 	"support":        "m",
 	"paysupport":     "m",

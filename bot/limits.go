@@ -66,6 +66,9 @@ const (
 	waitAmount waitKind = "amount"
 	// waitDevName ждёт имя устройства: HWID лежит в wait.arg.
 	waitDevName waitKind = "devname"
+	// waitWdAmount ждёт сумму вывода за друзей, waitWdDetails реквизиты: сумма в копейках лежит в wait.arg.
+	waitWdAmount  waitKind = "wdamount"
+	waitWdDetails waitKind = "wddetails"
 )
 
 // waitTTL это сколько бот ждёт текст после нажатия кнопки.

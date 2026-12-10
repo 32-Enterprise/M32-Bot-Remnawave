@@ -54,7 +54,7 @@ func TestMaintenance(t *testing.T) {
 	for _, c := range [][3]string{
 		{"POST", "/api/app/trial", "{}"}, {"GET", "/api/app/tariffs", ""}, {"POST", "/api/app/quote", `{"tariff_id":1,"days":30}`},
 		{"POST", "/api/app/buy", `{"tariff_id":1,"days":30}`}, {"POST", "/api/app/topup", `{"gateway":"fake","amount":30000}`},
-		{"GET", "/api/app/history", ""}, {"GET", "/api/app/ref", ""}, {"POST", "/api/app/promo", `{"code":"ABCDEF"}`},
+		{"GET", "/api/app/history", ""}, {"GET", "/api/app/ref", ""}, {"POST", "/api/app/promo", `{"code":"ABCDEF"}`}, {"POST", "/api/app/withdraw/cancel", `{"id":1}`},
 		{"POST", "/api/app/autorenew", `{"on":true}`}, {"GET", "/api/app/connect", ""}, {"GET", "/api/app/devices", ""},
 		{"DELETE", "/api/app/devices/x", ""}, {"POST", "/api/app/devices/x/name", `{"name":"a"}`}, {"POST", "/api/app/devices/reset", "{}"}, {"POST", "/api/app/link/revoke", "{}"},
 	} {

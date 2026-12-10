@@ -16,6 +16,7 @@ import (
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/panel"
 	"github.com/32-Enterprise/worker/panel/paneltest"
+	"github.com/32-Enterprise/worker/settings"
 	"github.com/32-Enterprise/worker/store"
 )
 
@@ -41,13 +42,14 @@ func (c *demoClock) set(t time.Time) {
 	c.mu.Unlock()
 }
 
-// demoConfig это настройки процесса, в которых фейковые кассы наполнения включены.
+// demoConfig это настройки процесса, в которых фейковые кассы наполнения включены. Правка настроек идёт в те же
+// настройки процесса: наполнение меняет их, как владелец в админке.
 type demoConfig struct {
-	core.Config
+	*settings.Settings
 	on map[string]bool
 }
 
-func (d demoConfig) Bool(key string) bool { return d.on[key] || d.Config.Bool(key) }
+func (d demoConfig) Bool(key string) bool { return d.on[key] || d.Settings.Bool(key) }
 
 // demoGateway это касса наполнения: счёт создаётся всегда, кроме случая, когда наполнение просит сбой.
 type demoGateway struct {
@@ -104,7 +106,7 @@ func newSeeder(ctx context.Context, a *app, panelURL string) *seeder {
 		gws = append(gws, g)
 		on[name+".enabled"] = true
 	}
-	sd.c = core.New(core.Deps{Store: store.NewCoreStore(a.db), Clock: sd.clock, Config: demoConfig{Config: a.cfg, on: on},
+	sd.c = core.New(core.Deps{Store: store.NewCoreStore(a.db), Clock: sd.clock, Config: demoConfig{Settings: a.cfg, on: on},
 		Panel:    panel.CoreAdapter{Client: panel.New(panelURL, paneltest.Token, nil)},
 		Gateways: gws, OwnerID: demoOwner, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	sd.owner = sd.c.ConsoleActor()
@@ -184,6 +186,15 @@ func (sd *seeder) buy(tgID int64, gw string, tariff, days int) error {
 	out, err := sd.c.BuyOrRemember(sd.ctx, sd.user(tgID), t.ID, days, q.Price, sd.nextKey("buy"))
 	if err == nil && out.Short != nil {
 		err = fmt.Errorf("не хватило %d коп.", out.Short.Missing)
+	}
+	return err
+}
+
+// setting меняет настройку от владельца и отвечает «Да», если она денежная.
+func (sd *seeder) setting(key, value string) error {
+	res, err := sd.c.SetSetting(sd.ctx, sd.owner, key, value)
+	if err == nil && res.Pending {
+		err = sd.c.AnswerConfirm(sd.ctx, res.ConfirmID, demoOwner, true)
 	}
 	return err
 }

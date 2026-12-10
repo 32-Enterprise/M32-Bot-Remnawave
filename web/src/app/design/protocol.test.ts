@@ -103,6 +103,8 @@ describe('parseMessage: запрос дизайна по порту', () => {
     expect(ok({ id: 1, m: 'ui', p: { main: null } }).p).toEqual({ main: null })
     expect(ok({ id: 1, m: 'storage.set', p: { key: 'tab', value: null } }).p).toEqual({ key: 'tab', value: null })
     expect(ok({ id: 1, m: 'topup', p: { amount: 50000 } }).p).toEqual({ amount: 50000 })
+    expect(ok({ id: 1, m: 'withdraw', p: { amount: 100050, details: 'Карта 0000 0000 0000 1234' } }).p).toEqual({ amount: 100050, details: 'Карта 0000 0000 0000 1234' })
+    expect(ok({ id: 1, m: 'withdrawCancel', p: { id: 3 } }).p).toEqual({ id: 3 })
   })
 
   it('не по схеме: E7002 с номером запроса', () => {
@@ -121,6 +123,13 @@ describe('parseMessage: запрос дизайна по порту', () => {
       { id: 1, m: 'ui', p: { main: { text: 'x', color: '#fff' } } },
       { id: 1, m: 'storage.get', p: { key: 'a b' } },
       { id: 1, m: 'autorenew', p: { on: 'yes' } },
+      { id: 1, m: 'withdraw', p: { amount: 0, details: 'x' } },
+      { id: 1, m: 'withdraw', p: { amount: 1.5, details: 'x' } },
+      { id: 1, m: 'withdraw', p: { amount: 1_000_000_001, details: 'x' } },
+      { id: 1, m: 'withdraw', p: { amount: 100, details: '' } },
+      { id: 1, m: 'withdraw', p: { amount: 100, details: 'x'.repeat(201) } },
+      { id: 1, m: 'withdraw', p: { amount: 100, details: 'x', key: 'k' } },
+      { id: 1, m: 'withdrawCancel', p: { id: 0 } },
       { id: 1, m: 'buy', p: [1, 30] },
       { id: 1, m: 'buy', p: null },
     ]
@@ -251,6 +260,25 @@ describe('fuzz parseMessage и parseHello', () => {
       for (const key of Object.keys(req.p ?? {})) expect(Object.keys(METHODS[req.m])).toContain(key)
       // Принятое принимается снова тем же: проверка не зависит от того, откуда пришло значение.
       expect(parseMessage(structuredClone(req))).toEqual(res)
+    }
+    expect(accepted).toBeGreaterThan(500)
+  })
+})
+
+describe('fuzz параметров заявки на вывод', () => {
+  it('5 000 случайных сумм и реквизитов: принято только целое от 1 до 10^9 и строка 1..200', () => {
+    const r = rng(20261210)
+    const amounts: unknown[] = [0, 1, -1, 1.5, 1e9, 1e9 + 1, Number.NaN, Infinity, '100', null, 2 ** 53]
+    const chars = ['a', 'я', ' ', '\n', '\u202e', '\u0000', '😀', '<', '"']
+    let accepted = 0
+    for (let i = 0; i < 5000; i++) {
+      const amount = r.int(3) === 0 ? r.pick(amounts) : r.int(2_000_000_000) - 1000
+      const details = r.int(10) === 0 ? r.pick([null, 7, undefined]) : Array.from({ length: r.int(260) }, () => r.pick(chars)).join('')
+      const p: Record<string, unknown> = { amount, details }
+      const res = parseMessage({ id: 1, m: 'withdraw', p })
+      const want = typeof amount === 'number' && Number.isInteger(amount) && amount >= 1 && amount <= 1e9 && typeof details === 'string' && details.length >= 1 && details.length <= 200
+      expect(res.ok, JSON.stringify(p)).toBe(want)
+      if (res.ok) accepted++
     }
     expect(accepted).toBeGreaterThan(500)
   })

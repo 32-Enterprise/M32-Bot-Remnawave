@@ -21,6 +21,7 @@ export function settingView(s: AdminSetting) {
     isMoney: s.kind === 'money',
     restart: s.restart,
     screen: s.screen,
+    choices: s.choices ?? [],
   }
 }
 

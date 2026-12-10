@@ -196,6 +196,20 @@ export interface RefResponse {
     invited: number;
     bought: number;
     earned: number;
+    reward: string;
+    days: number;
+    earned_days: number;
+    withdraw: RefWithdraw | null;
+}
+export interface RefWithdraw {
+    on: boolean;
+    min: number;
+    available: number;
+    later: number;
+    later_at: string | null;
+    paid: number;
+    open: WithdrawView | null;
+    history: WithdrawView[];
 }
 export interface SubView {
     state: string;
@@ -223,6 +237,15 @@ export interface TariffView {
 }
 export interface TariffsResponse {
     tariffs: TariffView[];
+}
+export interface WithdrawView {
+    id: number;
+    amount: number;
+    details: string;
+    status: string;
+    reason: string;
+    created_at: string;
+    decided_at: string | null;
 }
 // src/app/design/wire.ts
 export type HapticKind = 'light' | 'success' | 'error' | 'warning';
@@ -278,6 +301,14 @@ export interface MethodParams {
     };
     giftClaim: {
         code: string;
+    };
+    /** Заявка на вывод денег за друзей: сумма в копейках и реквизиты до 200 знаков. */
+    withdraw: {
+        amount: number;
+        details: string;
+    };
+    withdrawCancel: {
+        id: number;
     };
     ready: void;
     ui: {
@@ -360,6 +391,8 @@ export interface MethodResults {
     giftShow: GiftBuyResponse;
     giftCancel: GiftCancelResponse;
     giftClaim: GiftClaimResponse;
+    withdraw: RefResponse;
+    withdrawCancel: RefResponse;
     ready: null;
     ui: null;
     haptic: null;

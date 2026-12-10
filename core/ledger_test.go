@@ -28,10 +28,14 @@ var moneyWant = map[core.RefType]core.MoneyRule{
 	core.RefPlanCancel: {Reason: core.ReasonRefund, Credit: true, Repeat: core.RepeatKey},
 	core.RefAdmin:      {Reason: core.ReasonAdmin, Credit: true, Debit: true, Repeat: core.RepeatKey},
 	core.RefImport:     {Reason: core.ReasonImport, Credit: true, Repeat: core.RepeatKey},
+
+	core.RefWithdraw:     {Reason: core.ReasonWithdraw, Debit: true, Repeat: core.RepeatRef},
+	core.RefWithdrawBack: {Reason: core.ReasonRefund, Credit: true, Repeat: core.RepeatRef},
+	core.RefRefBack:      {Reason: core.ReasonRefBack, Debit: true, Repeat: core.RepeatRef},
 }
 
 var allReasons = []core.Reason{core.ReasonTopup, core.ReasonBuy, core.ReasonPromo, core.ReasonReferral,
-	core.ReasonAdmin, core.ReasonRefund, core.ReasonImport}
+	core.ReasonAdmin, core.ReasonRefund, core.ReasonImport, core.ReasonWithdraw}
 
 func TestMoneyRulesTable(t *testing.T) {
 	if got := core.MoneyRules(); !maps.Equal(got, moneyWant) {

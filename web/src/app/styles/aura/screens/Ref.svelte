@@ -1,13 +1,14 @@
 <script lang="ts">
-  // Друзья: как это работает, ссылка с «Поделиться» и копированием, ниже сводкой сколько пришло, купило и заработано.
+  // Друзья: как это работает, ссылка с «Поделиться» и копированием, ниже сводкой сколько пришло, купило и заработано
+  // (деньги или дни по режиму бонуса) и вывод денег за друзей, если владелец его включил.
   import Async from '../../../../lib/Async.svelte'
   import { useT } from '../../../../lib/context'
   import { openChat } from '../../../../lib/telegram'
-  import { money } from '../../../../lib/texts'
   import { useApp } from '../../../context'
   import { Copier } from '../../../model/copy.svelte'
-  import { refLoader } from '../../../model/data'
+  import { refGot, refHint, refLoader } from '../../../model/data'
   import { langOf } from '../../../model/fail'
+  import Withdraw from '../more/Withdraw.svelte'
   import Icon from '../ui/Icon.svelte'
   import Page from '../ui/Page.svelte'
 
@@ -18,12 +19,15 @@
   const loader = refLoader(app)
   const clip = new Copier(win, tg, 'light')
   const lang = $derived(langOf($me))
+  const loaded = $derived($loader.status === 'ready' ? $loader.data : null)
 </script>
 
-<Page title={$t('app.ref_title')}>
-  {#snippet hint()}{$t('app.ref_hint')}{/snippet}
+{#snippet hint()}{refHint(loaded, $t)}{/snippet}
+
+<Page title={$t('app.ref_title')} hint={loaded ? hint : undefined}>
   <Async view={$loader} retry={() => loader.reload()}>
     {#snippet children(r)}
+      {@const got = refGot(r, $t, lang)}
       <section class="card au-rise au-d1">
         <code class="link">{r.link}</code>
         <div class="acts">
@@ -38,8 +42,9 @@
       <dl class="stats au-rise au-d2">
         <div><dt>{$t('app.ref_invited')}</dt><dd class="num">{r.invited}</dd></div>
         <div><dt>{$t('app.ref_bought')}</dt><dd class="num">{r.bought}</dd></div>
-        <div class="earned"><dt>{$t('app.ref_earned')}</dt><dd class="num">{money($t, r.earned, lang)}</dd></div>
+        <div class="earned"><dt>{got.label}</dt><dd class="num">{got.value}</dd></div>
       </dl>
+      {#if r.withdraw}<Withdraw w={r.withdraw} {lang} onchange={() => loader.refresh()} />{/if}
     {/snippet}
   </Async>
 </Page>

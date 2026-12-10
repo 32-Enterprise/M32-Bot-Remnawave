@@ -13,6 +13,7 @@ type AdminMenu struct {
 	BroadcastRunning *bool            `json:"broadcast_running"`
 	MiniApp          *bool            `json:"miniapp"` // бот в режиме Mini App
 	Maintenance      *bool            `json:"maintenance"`
+	OpenWithdrawals  *int             `json:"open_withdrawals"` // Выводы: заявки на вывод денег за друзей ждут решения
 }
 
 // AdminGatewaysOn это сколько касс включено из всех подключённых.
@@ -27,15 +28,15 @@ func (a *adminAPI) menuGet(_ http.ResponseWriter, r *http.Request, ad adminCtx) 
 		return nil, err
 	}
 	out := AdminMenu{PendingPayments: m.PendingPays, ActiveSubs: m.ActiveSubs, BroadcastRunning: m.Broadcast, MiniApp: m.MiniApp,
-		Maintenance: m.Maintenance}
+		Maintenance: m.Maintenance, OpenWithdrawals: m.OpenWithdrawals}
 	if g := m.Gateways; g != nil {
 		out.Gateways = &AdminGatewaysOn{On: g.On, All: g.All}
 	}
 	return out, nil
 }
 
-// AdminSignal это пункт «Нужно внимание». Kind: pending_payments, gateway_no_keys, requests, stuck_tasks, no_chat,
-// no_support, maintenance. Screen это раздел админки, где сигнал решается, Target что открыть на нём (касса, вид
+// AdminSignal это пункт «Нужно внимание». Kind: pending_payments, withdrawals, gateway_no_keys, requests, stuck_tasks,
+// no_chat, no_support, maintenance. Screen это раздел админки, где сигнал решается, Target что открыть на нём (касса, вид
 // заявки или настройка).
 type AdminSignal struct {
 	Kind   string     `json:"kind"`
@@ -43,7 +44,7 @@ type AdminSignal struct {
 	Target string     `json:"target"`
 	Title  string     `json:"title"` // название кассы
 	Count  int        `json:"count"`
-	Amount int64      `json:"amount"` // сумма ждущих платежей, копейки
+	Amount int64      `json:"amount"` // сумма ждущих платежей или заявок на вывод, копейки
 	Since  *time.Time `json:"since"`  // самый старый ждущий платёж или заявка
 	Users  []int64    `json:"users"`  // абоненты зависших задач, не больше 20
 }

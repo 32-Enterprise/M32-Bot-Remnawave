@@ -99,7 +99,7 @@ func (c *Core) buyTrialTx(tx Tx, userID, afterTariffID int64, afterDays int, now
 	if err != nil {
 		return Subscription{}, needMoney(tx, userID, offer.Price, err)
 	}
-	if err := c.referralBonus(tx, u, RefRefBuy, buy.ID, offer.Price, now); err != nil {
+	if err := c.trialBonus(tx, u, buy.ID, offer.Price, now); err != nil {
 		return Subscription{}, err
 	}
 	sub := newTrialSub(userID, offer.Days, now)

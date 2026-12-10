@@ -76,6 +76,13 @@ var statuses = map[*core.Error]int{
 	core.ErrBackupTooBig:   http.StatusRequestEntityTooLarge,
 	core.ErrImportBusy:     http.StatusConflict,
 
+	// Вывод денег за друзей: неверный ввод 400, выключенный вывод 403, остальное (заявка уже есть, уже решена,
+	// больше доступного) 409.
+	core.ErrWithdrawMin:      http.StatusBadRequest,
+	core.ErrWithdrawDetails:  http.StatusBadRequest,
+	core.ErrWithdrawNoReason: http.StatusBadRequest,
+	core.ErrWithdrawOff:      http.StatusForbidden,
+
 	// Свой дизайн Mini App.
 	core.ErrDesignOwnDomain: http.StatusBadRequest,
 	core.ErrDesignTooBig:    http.StatusRequestEntityTooLarge,

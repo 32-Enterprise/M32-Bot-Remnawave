@@ -5,7 +5,7 @@ import type { IconName } from './ui/icons'
 // Сайт лишь прячет пункты без права: каждый адрес всё равно проверяет сервер.
 
 /** Живое состояние пункта из /api/admin/menu: что показывать справа от названия. */
-export type StateKey = 'pending' | 'gateways' | 'active' | 'broadcast' | 'miniapp' | 'maintenance'
+export type StateKey = 'pending' | 'withdrawals' | 'gateways' | 'active' | 'broadcast' | 'miniapp' | 'maintenance'
 
 /** Экран в меню. id это ключ экрана в screens.ts, path это адрес без «#/». 'owner' только владельцу. */
 export interface Item {
@@ -34,7 +34,11 @@ const SECTIONS: Section[] = [
     title: 'Деньги',
     icon: 'rub',
     state: 'pending',
-    items: [item('payments', 'money/payments', 'Платежи', 'stats', 'pending'), item('gateways', 'money/gateways', 'Кассы', 'owner', 'gateways')],
+    items: [
+      item('payments', 'money/payments', 'Платежи', 'stats', 'pending'),
+      item('withdrawals', 'money/withdrawals', 'Выводы', 'grant', 'withdrawals'),
+      item('gateways', 'money/gateways', 'Кассы', 'owner', 'gateways'),
+    ],
   },
   { id: 'users', title: 'Абоненты', icon: 'users', items: [item('users', 'users', 'Абоненты', 'users', 'active')] },
   {

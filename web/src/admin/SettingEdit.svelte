@@ -3,7 +3,7 @@
   import Icon from './ui/Icon.svelte'
   import { rubField } from './ui/money'
 
-  // Правка строки «Настроек» под строкой: поле по типу (рубли, число, текст, секрет) и полоса с тем, когда значение
+  // Правка строки «Настроек» под строкой: поле по типу (рубли, число, текст, секрет, список вариантов) и полоса с тем, когда значение
   // начнёт действовать, «По умолчанию», «Отмена» и «Сохранить». Enter и ⌘↵ сохраняют, Esc закрывает.
   let {
     s,
@@ -31,7 +31,7 @@
     if (dirty && value !== null) onsave(value)
   }
 
-  function keys(e: KeyboardEvent & { currentTarget: HTMLInputElement }) {
+  function keys(e: KeyboardEvent & { currentTarget: HTMLInputElement | HTMLSelectElement }) {
     if (e.key === 'Escape') {
       e.preventDefault()
       onclose()
@@ -44,19 +44,26 @@
 
 <form class="editor" onsubmit={save}>
   <div class="input" class:rub={s.isMoney}>
-    <!-- svelte-ignore a11y_autofocus -->
-    <input
-      id={'set-' + s.key}
-      autofocus
-      type={s.isMoney ? 'text' : s.inputType}
-      inputmode={s.isMoney ? 'decimal' : undefined}
-      placeholder={s.placeholder}
-      autocomplete="off"
-      aria-label={s.label}
-      aria-invalid={value === null}
-      bind:value={text}
-      onkeydown={keys}
-    />
+    {#if s.choices.length}
+      <!-- svelte-ignore a11y_autofocus -->
+      <select id={'set-' + s.key} autofocus aria-label={s.label} value={text} onchange={(e) => (text = e.currentTarget.value)} onkeydown={keys}>
+        {#each s.choices as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
+      </select>
+    {:else}
+      <!-- svelte-ignore a11y_autofocus -->
+      <input
+        id={'set-' + s.key}
+        autofocus
+        type={s.isMoney ? 'text' : s.inputType}
+        inputmode={s.isMoney ? 'decimal' : undefined}
+        placeholder={s.placeholder}
+        autocomplete="off"
+        aria-label={s.label}
+        aria-invalid={value === null}
+        bind:value={text}
+        onkeydown={keys}
+      />
+    {/if}
     {#if s.isMoney}<span class="unit" aria-hidden="true">₽</span>{/if}
   </div>
   {#if s.isMoney && value === null}<p class="err">Сумма в рублях, например 199 или 199,50</p>{/if}
@@ -78,7 +85,8 @@
     position: relative;
     max-width: 520px;
   }
-  .input input {
+  .input input,
+  .input select {
     width: 100%;
   }
   .input.rub input {

@@ -41,6 +41,9 @@ export interface MethodParams {
   giftShow: { id: number }
   giftCancel: { id: number }
   giftClaim: { code: string }
+  /** Заявка на вывод денег за друзей: сумма в копейках и реквизиты до 200 знаков. */
+  withdraw: { amount: number; details: string }
+  withdrawCancel: { id: number }
   ready: void
   ui: { back?: boolean; swipeClose?: boolean; main?: { text: string; active?: boolean; progress?: boolean } | null }
   haptic: { kind: HapticKind }
@@ -94,6 +97,8 @@ export interface MethodResults {
   giftShow: GiftBuyResponse
   giftCancel: GiftCancelResponse
   giftClaim: GiftClaimResponse
+  withdraw: RefResponse
+  withdrawCancel: RefResponse
   ready: null
   ui: null
   haptic: null

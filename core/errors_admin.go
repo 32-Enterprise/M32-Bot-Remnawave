@@ -34,6 +34,9 @@ var (
 	ErrTelegramWait    = newErr("E1064", "err.telegram_wait", "Telegram просит подождать перед следующей сменой")
 )
 
+// ErrWithdrawNoReason это отказ по заявке на вывод без причины или с причиной длиннее предела: абонент увидит её.
+var ErrWithdrawNoReason = newErr("E1065", "err.withdraw_no_reason", "в отказе нужна причина до 500 знаков")
+
 // detailed это ошибка ядра с пояснением для админа: какой тег не разрешён, какие подстановки допустимы.
 type detailed struct {
 	base   *Error

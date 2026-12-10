@@ -23,6 +23,7 @@ const OPS: Record<string, WIcon> = {
   promo: 'ticket',
   referral: 'users',
   refund: 'wallet',
+  withdraw: 'coin',
   admin: 'wallet',
   import: 'history',
 }

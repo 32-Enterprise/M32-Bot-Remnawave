@@ -66,6 +66,7 @@ func RegisterApp(s *Server, d AppDeps) *App {
 	a.payRoutes()
 	a.recurringRoutes()
 	a.accountRoutes()
+	a.withdrawRoutes()
 	a.connectRoutes()
 	a.planRoutes()
 	a.giftRoutes()

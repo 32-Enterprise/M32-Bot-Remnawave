@@ -49,6 +49,11 @@ type Def struct {
 	Restart bool
 	// Screen это экран админки, на котором настройку правят (Screen*). Пусто: правят в общих «Настройках».
 	Screen string
+	// Choices это варианты настройки-выбора: другие значения не принимаются, админка показывает список.
+	Choices []Choice
+	// When это условие «ключ=значение»: настройка действует только при таком значении выбора (или флага true),
+	// в другом админка её не показывает. Несколько условий через «&» действуют все сразу. Пусто: действует всегда.
+	When string
 }
 
 // Экраны админки, у которых есть свои настройки. ScreenSettings это сами «Настройки»: так помечены ключи,
@@ -180,16 +185,26 @@ var base = []Def{
 		Desc: "Что доступно в мягком доступе: добавляется к сообщению о его начале, до 500 знаков"},
 	{Key: "autorenew.days_before", Kind: KindInt, Default: "1", Group: "notify",
 		Desc: "За сколько дней до окончания продлевать подписку с баланса"},
-	{Key: "ref.first_percent", Kind: KindInt, Default: "10", Group: "referral", Money: true,
+	{Key: "ref.reward", Kind: KindString, Default: refMoneyValue, Group: "referral", Money: true, Choices: refRewards,
+		Desc: "Чем награждать за друга. Деньги на баланс по настройкам ниже или дни подписки пригласившему, работает только выбранное"},
+	{Key: "ref.first_percent", Kind: KindInt, Default: "10", Group: "referral", Money: true, When: refMoney,
 		Desc: "Процент пригласившему с первой покупки приглашённого, от части цены, оплаченной настоящими деньгами"},
-	{Key: "ref.first_fixed", Kind: KindMoney, Default: "0", Group: "referral", Money: true,
+	{Key: "ref.first_fixed", Kind: KindMoney, Default: "0", Group: "referral", Money: true, When: refMoney,
 		Desc: "Фиксированный бонус пригласившему за первую покупку приглашённого, копейки"},
-	{Key: "ref.each_percent", Kind: KindInt, Default: "0", Group: "referral", Money: true,
+	{Key: "ref.each_percent", Kind: KindInt, Default: "0", Group: "referral", Money: true, When: refMoney,
 		Desc: "Процент пригласившему с каждой следующей покупки приглашённого, от настоящих денег, 0 выключено"},
-	{Key: "ref.welcome_bonus", Kind: KindMoney, Default: "0", Group: "referral", Money: true,
+	{Key: "ref.welcome_bonus", Kind: KindMoney, Default: "0", Group: "referral", Money: true, When: refMoney,
 		Desc: "Бонус приглашённому после его первой оплаты, копейки"},
-	{Key: "ref.min_paid", Kind: KindMoney, Default: "0", Group: "referral", Money: true,
+	{Key: "ref.min_paid", Kind: KindMoney, Default: "0", Group: "referral", Money: true, When: refMoney,
 		Desc: "Бонусы рефералки только после оплат приглашённого на эту сумму, копейки; порог не меньше бонуса приглашённому, при 0 он равен этому бонусу"},
+	{Key: "ref.days", Kind: KindInt, Default: "7", Group: "referral", Money: true, When: "ref.reward=days",
+		Desc: "Дни подписки пригласившему за первую покупку друга. От 0 до 90, 0 выключено. Продлевают его подписку, даже закончившуюся; если подписки не было, не начисляются"},
+	{Key: "ref.withdraw", Kind: KindBool, Default: "false", Group: "referral", Money: true, When: refMoney,
+		Desc: "Абоненты могут выводить деньги, заработанные на друзьях: оставляют заявку с реквизитами, сумма замораживается на балансе. Вы переводите сами вне бота и отмечаете заявку в разделе «Выводы»"},
+	{Key: "ref.withdraw_min", Kind: KindMoney, Default: "50000", Group: "referral", Money: true, When: refMoney,
+		Desc: "Наименьшая сумма вывода, копейки, не меньше 1 ₽"},
+	{Key: "ref.withdraw_hold_days", Kind: KindInt, Default: "14", Group: "referral", Money: true, When: refMoney + "&ref.withdraw=true",
+		Desc: "Через сколько дней после начисления бонус за друга можно вывести, от 0 до 90. Тратить его на подписку можно сразу. Пока платёж друга можно вернуть, деньги за него не уйдут"},
 	{Key: "summary.hour", Kind: KindInt, Default: "9", Group: "notify", Screen: ScreenNotify,
 		Desc: "В котором часу (0-23, по времени сервера) слать в тему «Сводка» итог вчерашнего дня"},
 	{Key: "summary.tz", Kind: KindString, Default: "Europe/Moscow", Group: "notify", Screen: ScreenNotify,

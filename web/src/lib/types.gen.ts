@@ -150,6 +150,11 @@ export interface AdminChatCode {
   link: string;
 }
 
+export interface AdminChoice {
+  value: string;
+  label: string;
+}
+
 export interface AdminConfirm {
   id: number;
   kind: string;
@@ -427,6 +432,7 @@ export interface AdminMenu {
   broadcast_running: boolean | null;
   miniapp: boolean | null;
   maintenance: boolean | null;
+  open_withdrawals: number | null;
 }
 
 export interface AdminNotify {
@@ -547,6 +553,21 @@ export interface AdminPromoList {
   next: number;
 }
 
+export interface AdminRefLeader {
+  user_id: number;
+  tg_id: number;
+  username: string;
+  email: string;
+  invited: number;
+  bought: number;
+  earned: number;
+  days: number;
+}
+
+export interface AdminRefLeaders {
+  items: AdminRefLeader[];
+}
+
 export interface AdminScreenPhoto {
   mime: string;
   size: number;
@@ -595,6 +616,8 @@ export interface AdminSetting {
   confirm: boolean;
   restart: boolean;
   screen: string;
+  choices?: AdminChoice[];
+  when?: string;
 }
 
 export interface AdminSettingList {
@@ -769,6 +792,39 @@ export interface AdminUserRow {
   balance: number;
   expires_at: string | null;
   created_at: string;
+}
+
+export interface AdminWithdrawReject {
+  reason: string;
+}
+
+export interface AdminWithdrawal {
+  id: number;
+  user_id: number;
+  tg_id: number;
+  username: string;
+  email: string;
+  amount: number;
+  details: string;
+  status: string;
+  reason: string;
+  admin_tg: number;
+  created_at: string;
+  decided_at: string | null;
+}
+
+export interface AdminWithdrawalCard {
+  item: AdminWithdrawal;
+  earned: number;
+  paid: number;
+  pending: number;
+  available: number;
+  balance: number;
+}
+
+export interface AdminWithdrawalList {
+  items: AdminWithdrawal[];
+  next: number;
 }
 
 export interface AppView {
@@ -1058,6 +1114,21 @@ export interface RefResponse {
   invited: number;
   bought: number;
   earned: number;
+  reward: string;
+  days: number;
+  earned_days: number;
+  withdraw: RefWithdraw | null;
+}
+
+export interface RefWithdraw {
+  on: boolean;
+  min: number;
+  available: number;
+  later: number;
+  later_at: string | null;
+  paid: number;
+  open: WithdrawView | null;
+  history: WithdrawView[];
 }
 
 export interface SessionResponse {
@@ -1119,4 +1190,24 @@ export interface TopupResponse {
 export interface TrafficRequest {
   gb: number;
   key: string;
+}
+
+export interface WithdrawCancelRequest {
+  id: number;
+}
+
+export interface WithdrawRequest {
+  amount: number;
+  details: string;
+  key: string;
+}
+
+export interface WithdrawView {
+  id: number;
+  amount: number;
+  details: string;
+  status: string;
+  reason: string;
+  created_at: string;
+  decided_at: string | null;
 }

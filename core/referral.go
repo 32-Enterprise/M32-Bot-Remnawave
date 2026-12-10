@@ -81,28 +81,36 @@ func (c *Core) paidEnough(tx Tx, userID int64) (bool, error) {
 }
 
 // realPart отдаёт, сколько из цены покупки оплачено настоящими деньгами, и списывает это из остатка: оплаты кассой
-// минус то, что уже пошло в счёт прошлых покупок. Деньги админа и промокода в остаток не входят.
-func realPart(tx Tx, userID, price int64) (int64, error) {
-	paid, err := tx.PaidSum(userID)
+// минус то, что уже пошло в счёт прошлых покупок. Деньги админа и промокода в остаток не входят. Ещё отдаёт, из каких
+// оплаченных платежей взяты эти деньги (по очереди оплат): по ним возврат платежа снимает бонус за него.
+func realPart(tx Tx, userID, price int64) (realMoney, error) {
+	pays, err := tx.PaidPayments(userID)
 	if err != nil {
-		return 0, err
+		return realMoney{}, err
 	}
 	used, err := tx.RefRealUsed(userID)
 	if err != nil {
-		return 0, err
+		return realMoney{}, err
 	}
-	part := min(price, max(paid-used, 0))
-	if part <= 0 {
-		return 0, nil
+	var m realMoney
+	var paid int64
+	for _, p := range pays {
+		paid += p.Amount
+		m.last = p.ID
 	}
-	return part, tx.AddRefRealUsed(userID, part)
+	m.part = min(price, max(paid-used, 0))
+	if m.part <= 0 {
+		return m, nil
+	}
+	m.slices = paidSlices(pays, used, m.part)
+	return m, tx.AddRefRealUsed(userID, m.part)
 }
 
 // welcomeBonus начисляет приглашённому бонус, когда его настоящие оплаты дошли до ref.min_paid, а не при входе:
 // иначе пачка новых аккаунтов по своей ссылке давала бы бесплатные деньги. Бонус уникален для абонента.
 func (c *Core) welcomeBonus(tx Tx, userID int64, now time.Time) error {
 	bonus := c.cfg.Int("ref.welcome_bonus")
-	if bonus <= 0 || !c.Feature(FeatureReferrals) {
+	if bonus <= 0 || !c.Feature(FeatureReferrals) || c.RefReward() != RefRewardMoney {
 		return nil
 	}
 	u, err := tx.User(userID)
@@ -119,19 +127,22 @@ func (c *Core) welcomeBonus(tx Tx, userID int64, now time.Time) error {
 	return err
 }
 
-// referralBonus начисляет пригласившему бонус за покупку приглашённого. За первую покупку действуют
-// ref.first_percent и ref.first_fixed, за следующие ref.each_percent. Бонус уникален для каждой покупки.
-// Бонус идёт только за абонента, который заплатил настоящими деньгами не меньше порога (paidEnough), а процент
-// считается от той части цены, что оплачена настоящими деньгами (realPart): деньги админа, промокода и подарков
-// процента не дают.
+// referralBonus начисляет пригласившему бонус за покупку приглашённого по режиму ref.reward. В режиме дней
+// это дни за первую покупку (daysBonus). В режиме денег за первую покупку действуют ref.first_percent
+// и ref.first_fixed, за следующие ref.each_percent, бонус уникален для каждой покупки. Деньги идут только
+// за абонента, который заплатил настоящими деньгами не меньше порога (paidEnough), а процент считается от той
+// части цены, что оплачена настоящими деньгами (realPart): деньги админа, промокода и подарков процента не дают.
 func (c *Core) referralBonus(tx Tx, buyer User, refType RefType, refID, price int64, now time.Time) error {
 	if buyer.ReferrerID == 0 || buyer.ReferrerID == buyer.ID || price <= 0 || !c.Feature(FeatureReferrals) {
 		return nil
 	}
 	// Настоящие деньги покупки учитываются и до порога: потом они не превратятся в процент с денег админа.
-	part, err := realPart(tx, buyer.ID, price)
+	cash, err := realPart(tx, buyer.ID, price)
 	if err != nil {
 		return err
+	}
+	if c.RefReward() == RefRewardDays {
+		return c.daysBonus(tx, buyer, now)
 	}
 	if ok, err := c.paidEnough(tx, buyer.ID); err != nil || !ok {
 		return err
@@ -142,19 +153,34 @@ func (c *Core) referralBonus(tx Tx, buyer User, refType RefType, refID, price in
 	}
 	var bonus int64
 	if first {
-		bonus = c.cfg.Int("ref.first_fixed") + part*c.cfg.Int("ref.first_percent")/100
+		bonus = c.cfg.Int("ref.first_fixed") + cash.part*c.cfg.Int("ref.first_percent")/100
 	} else {
-		bonus = part * c.cfg.Int("ref.each_percent") / 100
+		bonus = cash.part * c.cfg.Int("ref.each_percent") / 100
 	}
 	if bonus <= 0 {
 		return nil
 	}
-	if _, err := credit(tx, now, entry{UserID: buyer.ReferrerID, Amount: bonus, Reason: ReasonReferral,
-		Ref: refType, RefID: refID}); err != nil {
+	l, err := credit(tx, now, entry{UserID: buyer.ReferrerID, Amount: bonus, Reason: ReasonReferral, Ref: refType, RefID: refID})
+	if err != nil {
+		return err
+	}
+	if err := addRefShares(tx, l, cash); err != nil {
 		return err
 	}
 	return enqueueNotify(tx, NotifyTask{UserID: buyer.ReferrerID, Key: "notify.ref_bonus",
 		Vars: map[string]string{"amount": itoa(bonus)}}, now)
+}
+
+// refLeadersLimit это сколько строк в списке «Кто сколько привёл».
+const refLeadersLimit = 100
+
+// RefLeaders отдаёт список «Кто сколько привёл»: до 100 пригласивших, у кого больше всех пришло по ссылке, сколько
+// из них купили, сколько денег и дней подписки начислено. Нужно право stats.
+func (c *Core) RefLeaders(ctx context.Context, actor Actor) ([]RefLeader, error) {
+	if _, err := c.readAs(ctx, actor, PermStats, "ref.leaders"); err != nil {
+		return nil, err
+	}
+	return c.store.RefLeaders(ctx, refLeadersLimit)
 }
 
 // RefStats отдаёт цифры приглашений абонента: сколько пришло, сколько купили, сколько заработано.

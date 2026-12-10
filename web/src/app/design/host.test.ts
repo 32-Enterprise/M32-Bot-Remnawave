@@ -216,12 +216,15 @@ describe('хост моста: запросы', () => {
     expect(await g.next()).toEqual({ id: 5, ok: false, e: { code: 'E7002', text: 'текст E7002' } })
   })
 
-  it('денежное действие одно за раз', async () => {
-    const s = setup()
+  it('денежное действие одно за раз, заявка на вывод тоже идёт листом', async () => {
+    const pending = () => new Promise(() => {})
+    const s = setup({ methods: { buy: pending, topup: pending, withdraw: pending }, caps: () => ['buy', 'topup', 'withdraw'] as MethodName[] })
     const h = (await s.hello())!
     h.port.postMessage({ id: 1, m: 'buy', p: { tariff_id: 1, days: 30 } })
     h.port.postMessage({ id: 2, m: 'topup', p: { amount: 10000 } })
     expect(await h.next()).toEqual({ id: 2, ok: false, e: { code: 'E7003', text: 'текст E7003' } })
+    h.port.postMessage({ id: 3, m: 'withdraw', p: { amount: 10000, details: 'Карта 0000 0000 0000 1234' } })
+    expect(await h.next()).toEqual({ id: 3, ok: false, e: { code: 'E7003', text: 'текст E7003' } })
   })
 })
 

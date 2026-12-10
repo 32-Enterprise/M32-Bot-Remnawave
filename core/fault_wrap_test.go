@@ -177,6 +177,13 @@ func (s faultStore) Ledger(a0 context.Context, a1 int64, a2 int) (_ []core.Ledge
 	return
 }
 
+func (s faultStore) OpenWithdrawals(a0 context.Context) (_ core.PendingPays, err error) {
+	if err = s.f.hit("Store.OpenWithdrawals"); err == nil {
+		return s.Inspect.OpenWithdrawals(a0)
+	}
+	return
+}
+
 func (s faultStore) PayFunnel(a0 context.Context, a1 time.Time, a2 time.Time, a3 time.Time) (_ core.PayFunnel, err error) {
 	if err = s.f.hit("Store.PayFunnel"); err == nil {
 		return s.Inspect.PayFunnel(a0, a1, a2, a3)
@@ -215,6 +222,20 @@ func (s faultStore) PromoByID(a0 context.Context, a1 int64) (_ core.Promo, err e
 func (s faultStore) PromoList(a0 context.Context, a1 int64, a2 int) (_ []core.Promo, err error) {
 	if err = s.f.hit("Store.PromoList"); err == nil {
 		return s.Inspect.PromoList(a0, a1, a2)
+	}
+	return
+}
+
+func (s faultStore) RefLeaders(a0 context.Context, a1 int) (_ []core.RefLeader, err error) {
+	if err = s.f.hit("Store.RefLeaders"); err == nil {
+		return s.Inspect.RefLeaders(a0, a1)
+	}
+	return
+}
+
+func (s faultStore) RefMoney(a0 context.Context, a1 int64, a2 time.Time) (_ core.RefMoney, err error) {
+	if err = s.f.hit("Store.RefMoney"); err == nil {
+		return s.Inspect.RefMoney(a0, a1, a2)
 	}
 	return
 }
@@ -366,9 +387,23 @@ func (s faultStore) UserSession(a0 context.Context, a1 []byte) (_ core.UserSessi
 	return
 }
 
+func (s faultStore) UserWithdrawals(a0 context.Context, a1 int64, a2 int) (_ []core.Withdrawal, err error) {
+	if err = s.f.hit("Store.UserWithdrawals"); err == nil {
+		return s.Inspect.UserWithdrawals(a0, a1, a2)
+	}
+	return
+}
+
 func (s faultStore) WaitingRequests(a0 context.Context, a1 time.Time) (_ []core.Confirm, err error) {
 	if err = s.f.hit("Store.WaitingRequests"); err == nil {
 		return s.Inspect.WaitingRequests(a0, a1)
+	}
+	return
+}
+
+func (s faultStore) Withdrawals(a0 context.Context, a1 core.WithdrawFilter, a2 int) (_ []core.WithdrawRow, err error) {
+	if err = s.f.hit("Store.Withdrawals"); err == nil {
+		return s.Inspect.Withdrawals(a0, a1, a2)
 	}
 	return
 }
@@ -439,6 +474,13 @@ func (s faultTx) AddNotice(a0 int64, a1 string, a2 string, a3 time.Time) (_ bool
 func (s faultTx) AddRefRealUsed(a0 int64, a1 int64) (err error) {
 	if err = s.f.hit("Tx.AddRefRealUsed"); err == nil {
 		return s.Tx.AddRefRealUsed(a0, a1)
+	}
+	return
+}
+
+func (s faultTx) AddRefShare(a0 core.RefShare) (err error) {
+	if err = s.f.hit("Tx.AddRefShare"); err == nil {
+		return s.Tx.AddRefShare(a0)
 	}
 	return
 }
@@ -555,6 +597,13 @@ func (s faultTx) CloseUserSessions(a0 int64, a1 time.Time) (err error) {
 	return
 }
 
+func (s faultTx) CloseWithdrawal(a0 core.Withdrawal) (_ bool, err error) {
+	if err = s.f.hit("Tx.CloseWithdrawal"); err == nil {
+		return s.Tx.CloseWithdrawal(a0)
+	}
+	return
+}
+
 func (s faultTx) Confirm(a0 int64) (_ core.Confirm, err error) {
 	if err = s.f.hit("Tx.Confirm"); err == nil {
 		return s.Tx.Confirm(a0)
@@ -649,6 +698,13 @@ func (s faultTx) CreateUserLogin(a0 core.UserLogin) (_ int64, err error) {
 func (s faultTx) CreateUserSession(a0 []byte, a1 core.UserSession) (err error) {
 	if err = s.f.hit("Tx.CreateUserSession"); err == nil {
 		return s.Tx.CreateUserSession(a0, a1)
+	}
+	return
+}
+
+func (s faultTx) CreateWithdrawal(a0 core.Withdrawal) (_ int64, err error) {
+	if err = s.f.hit("Tx.CreateWithdrawal"); err == nil {
+		return s.Tx.CreateWithdrawal(a0)
 	}
 	return
 }
@@ -870,6 +926,20 @@ func (s faultTx) OpenGifts(a0 int64) (_ []core.Gift, err error) {
 	return
 }
 
+func (s faultTx) OpenWithdrawal(a0 int64) (_ core.Withdrawal, err error) {
+	if err = s.f.hit("Tx.OpenWithdrawal"); err == nil {
+		return s.Tx.OpenWithdrawal(a0)
+	}
+	return
+}
+
+func (s faultTx) PaidPayments(a0 int64) (_ []core.Payment, err error) {
+	if err = s.f.hit("Tx.PaidPayments"); err == nil {
+		return s.Tx.PaidPayments(a0)
+	}
+	return
+}
+
 func (s faultTx) PaidSum(a0 int64) (_ int64, err error) {
 	if err = s.f.hit("Tx.PaidSum"); err == nil {
 		return s.Tx.PaidSum(a0)
@@ -940,9 +1010,23 @@ func (s faultTx) PruneLimits(a0 string, a1 time.Time) (err error) {
 	return
 }
 
+func (s faultTx) RefMoney(a0 int64, a1 time.Time) (_ core.RefMoney, err error) {
+	if err = s.f.hit("Tx.RefMoney"); err == nil {
+		return s.Tx.RefMoney(a0, a1)
+	}
+	return
+}
+
 func (s faultTx) RefRealUsed(a0 int64) (_ int64, err error) {
 	if err = s.f.hit("Tx.RefRealUsed"); err == nil {
 		return s.Tx.RefRealUsed(a0)
+	}
+	return
+}
+
+func (s faultTx) RefShares(a0 int64) (_ []core.RefShareOf, err error) {
+	if err = s.f.hit("Tx.RefShares"); err == nil {
+		return s.Tx.RefShares(a0)
 	}
 	return
 }
@@ -1377,6 +1461,13 @@ func (s faultTx) UserLoginByNonce(a0 []byte) (_ core.UserLogin, err error) {
 func (s faultTx) UserSession(a0 []byte) (_ core.UserSession, err error) {
 	if err = s.f.hit("Tx.UserSession"); err == nil {
 		return s.Tx.UserSession(a0)
+	}
+	return
+}
+
+func (s faultTx) Withdrawal(a0 int64) (_ core.Withdrawal, err error) {
+	if err = s.f.hit("Tx.Withdrawal"); err == nil {
+		return s.Tx.Withdrawal(a0)
 	}
 	return
 }

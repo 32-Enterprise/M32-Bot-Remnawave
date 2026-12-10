@@ -1,0 +1,37 @@
+{
+  "link": "https://t.me/worker_bot?start=ref_REFCODE",
+  "invited": 1,
+  "bought": 1,
+  "earned": 150000,
+  "reward": "money",
+  "days": 0,
+  "earned_days": 0,
+  "withdraw": {
+    "on": true,
+    "min": 50000,
+    "available": 50000,
+    "later": 0,
+    "later_at": null,
+    "paid": 0,
+    "open": {
+      "id": 1,
+      "amount": 100000,
+      "details": "•••• 1234",
+      "status": "open",
+      "reason": "",
+      "created_at": "2026-03-10T12:00:01Z",
+      "decided_at": null
+    },
+    "history": [
+      {
+        "id": 1,
+        "amount": 100000,
+        "details": "•••• 1234",
+        "status": "open",
+        "reason": "",
+        "created_at": "2026-03-10T12:00:01Z",
+        "decided_at": null
+      }
+    ]
+  }
+}

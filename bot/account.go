@@ -2,6 +2,7 @@ package bot
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -35,7 +36,7 @@ func (b *Bot) showBalance(ctx context.Context, r *req) error {
 	return b.show(ctx, r, s)
 }
 
-// showRef показывает реферальную ссылку и цифры приглашений.
+// showRef показывает реферальную ссылку и цифры приглашений: в режиме дней вместо заработанных денег полученные дни.
 func (b *Bot) showRef(ctx context.Context, r *req) error {
 	st, err := b.core.RefStats(ctx, r.user.ID)
 	if err != nil {
@@ -45,14 +46,29 @@ func (b *Bot) showRef(ctx context.Context, r *req) error {
 	s := Screen{Photo: "ref", Blocks: textBlocks(b.t(r, "ref.show", map[string]string{"link": link, "bonus": b.refBonus(r),
 		"invited": strconv.Itoa(st.Invited), "bought": strconv.Itoa(st.Bought), "earned": money(st.Earned)})),
 		Rows: [][]Button{{Button{Key: "btn.copy_ref", Text: b.t(r, "btn.copy_ref", nil), Copy: link}.as(styleMain)}, b.up(r, "ref")}}
-	s.Blocks = append(s.Blocks, table([][]tg.TableCell{b.row(r, "row.invited", strconv.Itoa(st.Invited)),
-		b.row(r, "row.bought", strconv.Itoa(st.Bought)), b.row(r, "row.earned", money(st.Earned))}))
+	got := b.row(r, "row.earned", money(st.Earned))
+	if b.core.RefReward() == core.RefRewardDays {
+		got = b.row(r, "row.earned_days", strconv.Itoa(st.Days))
+	}
+	rows := [][]tg.TableCell{b.row(r, "row.invited", strconv.Itoa(st.Invited)), b.row(r, "row.bought", strconv.Itoa(st.Bought)), got}
+	at := len(s.Blocks)
+	if err := b.withdrawFriends(ctx, r, &s, &rows); err != nil {
+		return err
+	}
+	s.Blocks = slices.Insert(s.Blocks, at, tg.RichBlock(table(rows)))
 	return b.show(ctx, r, s)
 }
 
-// refBonus это строка о том, что получит пригласивший за первую оплату друга, с пустой строкой перед ней.
-// Бонус из настроек ref.first_fixed и ref.first_percent; бонуса нет: строки нет.
+// refBonus это строка о том, что получит пригласивший за первую оплату друга, с пустой строкой перед ней, по режиму
+// бонуса: в режиме дней дни подписки из ядра (RefDays), иначе деньги из ref.first_fixed и ref.first_percent, а при
+// включённом выводе ещё и что их можно вывести. Ничего нет: строки нет.
 func (b *Bot) refBonus(r *req) string {
+	if b.core.RefReward() == core.RefRewardDays {
+		if days := b.core.RefDays(); days > 0 {
+			return "\n\n" + b.t(r, "ref.bonus_days", map[string]string{"days": strconv.Itoa(days)})
+		}
+		return ""
+	}
 	fixed, pct := b.cfg.Int("ref.first_fixed"), b.cfg.Int("ref.first_percent")
 	vars := map[string]string{"amount": money(fixed), "percent": strconv.FormatInt(pct, 10)}
 	key := ""
@@ -66,7 +82,11 @@ func (b *Bot) refBonus(r *req) string {
 	default:
 		return ""
 	}
-	return "\n\n" + b.t(r, key, vars)
+	text := "\n\n" + b.t(r, key, vars)
+	if b.core.WithdrawOn() {
+		text += " " + b.t(r, "ref.bonus_withdraw", nil)
+	}
+	return text
 }
 
 func (b *Bot) onPromoAsk(ctx context.Context, r *req, _ Data) error {

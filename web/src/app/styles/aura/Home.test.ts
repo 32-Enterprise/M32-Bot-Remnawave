@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { golden } from '../../../lib/testing/golden'
 import { fakeApp, flushSync, render } from '../../../lib/testing/mountTexts'
-import type { DevicesResponse, HistoryResponse, MeResponse, SubView, TariffsResponse } from '../../../lib/types.gen'
+import type { DevicesResponse, HistoryResponse, MeResponse, RefResponse, SubView, TariffsResponse } from '../../../lib/types.gen'
 import { createLoader } from '../../../lib/view'
 import Home from './Home.svelte'
 
@@ -52,6 +52,7 @@ function eps(over: Record<string, unknown> = {}) {
     tariffs: vi.fn(async () => golden<TariffsResponse>('tariffs')),
     devices: vi.fn(async () => golden<DevicesResponse>('devices')),
     history: vi.fn(async () => golden<HistoryResponse>('history')),
+    ref: vi.fn(async () => golden<RefResponse>('ref')),
     trial: vi.fn(async () => ({})),
     ...over,
   }
@@ -196,6 +197,16 @@ describe('главная «Свет»', () => {
     expect(root.textContent).not.toContain('Операции')
     expect(ep.devices).not.toHaveBeenCalled()
     expect(ep.history).not.toHaveBeenCalled()
+    expect(ep.ref).not.toHaveBeenCalled()
+  })
+
+  it('строка про друзей говорит о выбранном бонусе: деньги на баланс или дни подписки', async () => {
+    const money = await show(golden<MeResponse>('me_with_sub'))
+    expect(text(money.root, '.invite .s')).toBe('app.aura_ref_hint')
+    stop?.()
+    const ref = { ...golden<RefResponse>('ref'), reward: 'days', days: 7 }
+    const days = await show(golden<MeResponse>('me_with_sub'), eps({ ref: vi.fn(async () => ref) }))
+    expect(text(days.root, '.invite .s')).toBe('app.aura_ref_hint_days')
   })
 
   it('пока абонент грузится: скелет в форме главной', () => {

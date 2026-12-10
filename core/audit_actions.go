@@ -13,7 +13,8 @@ var auditBase = []string{
 	"devices.reset", "devices.reset.request", "import.bot", "import.panel", "link.revoke", "link.revoke.request",
 	"login", "maintenance.off", "maintenance.on", "maintenance.text", "owner.password", "payment.confirm",
 	"payment.refund", "promo.save", "recurring.disable", "secret.set", "session.close", "setting.set",
-	"sub.grant_days", "tariff.save", "text.reset", "text.set", "user.ban", "user.message", "user.unban",
+	"sub.grant_days", "tariff.save", "text.reset", "text.set", "user.ban", "user.message", "user.unban", "withdraw.paid",
+	"withdraw.reject",
 }
 
 // confirmKinds это виды заявок «Да», которые создаёт ядро. По ним пишутся request:<вид>, approve:<вид> и

@@ -21,8 +21,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function show(me: MeResponse, over: Record<string, unknown> = {}) {
-  const ep = { ref: vi.fn(async () => ({ ...golden<RefResponse>('ref'), invited: 4, earned: 3490 })) }
+async function show(me: MeResponse, over: Record<string, unknown> = {}, mode: Partial<RefResponse> = {}) {
+  const ep = { ref: vi.fn(async () => ({ ...golden<RefResponse>('ref'), invited: 4, earned: 3490, ...mode })) }
   const f = fakeApp(me, ep as never, { style: 'aura', ...over })
   await f.loader.reload()
   const r = render(More, {}, dict, f.extra)
@@ -45,6 +45,11 @@ const row = (root: Element, label: string) => [...root.querySelectorAll('button'
 const withSub = (over: Partial<MeResponse> = {}): MeResponse => ({ ...golden<MeResponse>('me_with_sub'), bot_link: 'https://t.me/bot', ...over })
 
 describe('«Ещё» «Свет»', () => {
+  it('друзья в режиме дней: полученные дни вместо денег', async () => {
+    const { root } = await show(withSub(), {}, { earned: 0, reward: 'days', days: 7, earned_days: 21 })
+    expect(text(root.querySelector('.friends .stats p:last-child'))).toBe('21app.ref_earned_days')
+  })
+
   it('баланс, друзья с цифрами, разделы строками и поддержка', async () => {
     const me = golden<MeResponse>('me_with_sub')
     const { root } = await show(me)

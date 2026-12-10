@@ -34,10 +34,11 @@ afterEach(() => {
 
 const me = (over: Partial<MeResponse> = {}): MeResponse => ({ ...golden<MeResponse>('me_with_sub'), app_name: 'Север VPN', ...over })
 
-async function more(m: MeResponse, tg: TgWebApp | null = null) {
+async function more(m: MeResponse, tg: TgWebApp | null = null, days = 0) {
   const open = vi.fn()
   const win = { navigator: { userAgent: '' }, open } as unknown as Window
-  const ref = vi.fn(async () => ({ ...golden<RefResponse>('ref'), invited: 4, earned: 60000 }))
+  const mode = days > 0 ? { reward: 'days', days, earned_days: 14 } : {}
+  const ref = vi.fn(async () => ({ ...golden<RefResponse>('ref'), invited: 4, earned: 60000, ...mode }))
   const f = fakeApp(m, { ref } as never, { win, tg })
   await f.loader.reload()
   const r = render(More, {}, dict, f.extra)
@@ -61,9 +62,17 @@ describe('«Ещё» вида «Карта»', () => {
     expect(root.querySelector('.wallet')?.textContent).toMatch(/750/)
     await vi.waitFor(() => expect(root.querySelector('.friends')?.textContent).toContain('4'))
     expect(root.querySelector('.friends')?.textContent).toMatch(/600\s₽/)
+    expect(root.querySelector('.friends .p')?.textContent).toBe('app.ref_hint')
     expect(rows(root)).toEqual(['Подписка', 'Подарить подписку', 'Промокод', 'История', 'Поддержка', 'Вход и привязка', 'Документы'])
     press(root, 'Пополнить')
     expect(window.location.hash).toBe('#/topup')
+  })
+
+  it('друзья в режиме дней: подсказка о днях и полученные дни вместо денег', async () => {
+    const { root } = await more(me(), null, 7)
+    await vi.waitFor(() => expect(root.querySelector('.friends .p')?.textContent).toBe('app.ref_hint_days'))
+    expect([...root.querySelectorAll('.friends .stats span')].map((s) => s.textContent)).toEqual(['app.ref_invited', 'app.ref_earned_days'])
+    expect(root.querySelector('.friends .stats p:last-child b')?.textContent).toBe('14')
   })
 
   it('документы шторкой открывают ссылки', async () => {

@@ -42,6 +42,9 @@ func (e *BadValue) Unwrap() error { return ErrBadValue }
 
 // check проверяет нормализованное значение своей проверкой ключа.
 func check(def Def, norm string) error {
+	if err := checkChoice(def, norm); err != nil {
+		return err
+	}
 	fn := checks[def.Key]
 	if fn == nil {
 		return nil

@@ -34,6 +34,7 @@ type permFix struct {
 	chatCode string // код привязки группы
 	icon     []byte
 	design   []byte // архив своего дизайна, уже загруженный владельцем
+	withdraw int64  // открытая заявка абонента на вывод денег за друзей
 }
 
 func newPermFix(t *testing.T) *permFix {
@@ -92,6 +93,11 @@ func newPermFix(t *testing.T) *permFix {
 	_, err = f.c.UploadDesign(ctx, core.AsActor(owner), f.design)
 	must(err)
 	must(f.c.LinkSupport(ctx, supportChat, supportMsg, f.user.ID))
+	must(f.st.Tx(ctx, func(tx core.Tx) error {
+		f.withdraw, err = tx.CreateWithdrawal(core.Withdrawal{UserID: f.user.ID, Amount: 500, Details: "Карта 0000 0000 0000 1234",
+			CreatedAt: now})
+		return err
+	}))
 	return f
 }
 

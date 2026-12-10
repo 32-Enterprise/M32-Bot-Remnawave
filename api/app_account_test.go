@@ -54,6 +54,21 @@ func TestRef(t *testing.T) {
 	if !strings.HasSuffix(out.Link, "?start=ref_"+u.RefCode) {
 		t.Fatalf("ссылка: %s", out.Link)
 	}
+	// Дни за друга только в режиме дней: подсказка приглашения говорит о них, когда их больше нуля.
+	if err := e.cfg.Set("ref.days", "7"); err != nil {
+		t.Fatal(err)
+	}
+	decode(t, e.as(tok, "GET", "/api/app/ref", ""), &out)
+	if out.Days != 0 || out.Reward != core.RefRewardMoney {
+		t.Fatalf("в режиме денег %q и %d дней за друга", out.Reward, out.Days)
+	}
+	if err := e.cfg.Set("ref.reward", "days"); err != nil {
+		t.Fatal(err)
+	}
+	decode(t, e.as(tok, "GET", "/api/app/ref", ""), &out)
+	if out.Days != 7 || out.Reward != core.RefRewardDays {
+		t.Fatalf("режим %q и %d дней за друга, ждали days и 7", out.Reward, out.Days)
+	}
 }
 
 func TestPromo(t *testing.T) {

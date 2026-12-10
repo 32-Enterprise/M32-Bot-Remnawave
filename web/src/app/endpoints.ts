@@ -62,6 +62,8 @@ export function endpoints(api: Api) {
     ref: () => api.get<RefResponse>('/ref'),
     legalAccept: (version: string) => api.post<Record<string, never>>('/legal/accept', { version }),
     promo: (code: string) => api.post<PromoResponse>('/promo', { code }),
+    withdraw: (amount: number, details: string, key: string) => api.post<RefResponse>('/withdraw', { amount, details, key }),
+    withdrawCancel: (id: number) => api.post<RefResponse>('/withdraw/cancel', { id }),
     autorenew: (on: boolean) => api.post<SubView>('/autorenew', { on }),
     connect: () => api.get<ConnectResponse>('/connect'),
     devices: () => api.get<DevicesResponse>('/devices'),

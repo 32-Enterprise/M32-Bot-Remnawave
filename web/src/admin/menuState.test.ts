@@ -20,6 +20,13 @@ describe('живое состояние пунктов', () => {
     expect(metaOf('pending', { ...state, pending_payments: 0 })).toBeNull()
   })
 
+  it('заявки на вывод: число у пункта «Выводы» цветом проблемы, без заявок пусто', () => {
+    expect(metaOf('withdrawals', { ...state, open_withdrawals: 2 }, true)).toEqual({ text: '2', warn: true })
+    expect(metaOf('withdrawals', { ...state, open_withdrawals: 2 })).toEqual({ text: '2 ждут', warn: true })
+    expect(metaOf('withdrawals', { ...state, open_withdrawals: 0 })).toBeNull()
+    expect(metaOf('withdrawals', helper)).toBeNull()
+  })
+
   it('кассы: только сколько включено', () => {
     expect(metaOf('gateways', { ...state, gateways: { on: 4, all: 31 } })).toEqual({ text: '4 вкл', warn: false })
   })

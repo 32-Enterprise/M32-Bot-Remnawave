@@ -1,7 +1,8 @@
 <script lang="ts">
   // Свой дизайн владельца: фрейм-песочница во всё окно и хост моста. Вход, блокировку, техработы, оферту, оплату,
-  // получение подарка, лист денег и окна alert и confirm рисует Worker поверх фрейма, дизайн получает visible. Деньги идут через лист Worker с ценой
-  // от сервера (money.svelte.ts), итог дизайн получает событием pay. Дизайн не прислал hello или ready за 15 секунд
+  // получение подарка, лист денег, лист заявки на вывод и окна alert и confirm рисует Worker поверх фрейма, дизайн
+  // получает visible. Деньги идут через лист Worker с ценой от сервера (money.svelte.ts), итог дизайн получает
+  // событием pay; заявку на вывод абонент подтверждает в листе Worker (withdraw.svelte.ts). Дизайн не прислал hello или ready за 15 секунд
   // или фрейм не загрузился: откат на встроенный вид, сервер пишет сбой в журнал. Ошибку JS дизайна сервер пишет
   // в журнал одной записью за сессию.
   import { onDestroy, onMount } from 'svelte'
@@ -22,6 +23,8 @@
   import { bridgeMethods, capsFor } from './methods'
   import PaySheet from './PaySheet.svelte'
   import { MoneySheet, type MoneyAsk } from './money.svelte'
+  import WithdrawPanel from './WithdrawPanel.svelte'
+  import { WithdrawSheet } from './withdraw.svelte'
   import { METHODS, type Insets, type MethodName, type Scheme } from './protocol'
   import { designStorage } from './storage'
   import { telegramUi } from './tgui'
@@ -56,9 +59,10 @@
 
   const tgUi = telegramUi(tg, (ev) => host?.emit(ev, null))
   const sheet = new MoneySheet(deps, (r) => host?.emit('pay', r))
+  const wsheet = new WithdrawSheet(deps)
   const lang = $derived($me.status === 'ready' ? $me.data.lang : 'ru')
-  /** Дизайн закрыт экраном Worker: заставкой входа и другими по маршруту, листом денег или окном alert, confirm. */
-  const hidden = $derived(covered || !!sheet.ask || !!dialog)
+  /** Дизайн закрыт экраном Worker: заставкой входа и другими по маршруту, листом денег или вывода, окном alert, confirm. */
+  const hidden = $derived(covered || !!sheet.ask || !!wsheet.ask || !!dialog)
   const storage = designStorage(localStore(), storeName())
 
   /** Ключ хранилища: свой у каждого архива и хостинга. */
@@ -100,7 +104,7 @@
 
   const money = (action: MoneyAsk['action'], p: Record<string, unknown>) => sheet.open({ ...p, action } as MoneyAsk)
   const logError = designErrors(deps)
-  const methods = bridgeMethods({ app: deps, mode: 'live', now: () => Date.now(), ready: () => (shown = true), ui: (p) => tgUi.set(p), ask, money, storage, report: (e) => logError(e.message) })
+  const methods = bridgeMethods({ app: deps, mode: 'live', now: () => Date.now(), ready: () => (shown = true), ui: (p) => tgUi.set(p), ask, money, withdraw: (p) => wsheet.open(p), storage, report: (e) => logError(e.message) })
   const offs: (() => void)[] = []
 
   onMount(() => {
@@ -151,12 +155,13 @@
   })
   // Лист Worker тоже закрывает кнопки дизайна: «Назад» закрывает лист.
   $effect(() => {
-    const back = overlay ? () => router.back() : sheet.ask ? () => sheet.close() : dialog ? () => dialog?.done(false) : null
+    const back = overlay ? () => router.back() : sheet.ask ? () => sheet.close() : wsheet.ask ? () => wsheet.close() : dialog ? () => dialog?.done(false) : null
     tgUi.cover(hidden, back)
   })
 
   onDestroy(() => {
     sheet.stop()
+    wsheet.stop()
     host?.stop()
     tgUi.stop()
     for (const off of offs) off()
@@ -193,6 +198,7 @@
 
 {#if dialog}<Dialog kind={dialog.kind} text={dialog.text} done={dialog.done} />{/if}
 <PaySheet {sheet} {lang} />
+<WithdrawPanel sheet={wsheet} {lang} />
 
 <style>
   .wd-frame {

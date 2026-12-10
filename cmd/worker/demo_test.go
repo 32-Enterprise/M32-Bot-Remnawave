@@ -27,6 +27,8 @@ import (
 //
 // DEMO_ADDR это адрес (по умолчанию 127.0.0.1:8099), DEMO_STATE это файл с куками админки и initData для Mini App
 // (по умолчанию web/.demo/state.json), его читает web/scripts/shots.mjs.
+// DEMO_YES=1: витрина сама нажимает «Да» владельца на подтверждения в Telegram, и денежные настройки из админки
+// применяются, как после его ответа (режимы приглашений на снимках).
 
 const (
 	demoOwner    = 1
@@ -74,6 +76,9 @@ func TestDemo(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() { done <- a.serve(ctx, ln) }()
+	if os.Getenv("DEMO_YES") == "1" {
+		go demoYes(ctx, a, tgFake)
+	}
 
 	if err := demoReady(ctx, a, tgFake, pn, base, statePath, sd); err != nil {
 		t.Error(err)

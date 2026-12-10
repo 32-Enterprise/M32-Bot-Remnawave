@@ -173,3 +173,94 @@ func TestTrialHoursCheck(t *testing.T) {
 		t.Errorf("настройка в реестре: %+v", d)
 	}
 }
+
+func TestRefDaysCheck(t *testing.T) {
+	s, _ := newSettings(t)
+	for v, ok := range map[string]bool{"0": true, "7": true, "90": true, "-1": false, "91": false, "неделя": false} {
+		if err := s.Validate("ref.days", v); ok != (err == nil) {
+			t.Errorf("%q: %v", v, err)
+		}
+	}
+	if d, ok := find("ref.days"); !ok || d.Kind != KindInt || d.Default != "7" || d.Group != "referral" || !d.Money {
+		t.Errorf("настройка в реестре: %+v", d)
+	}
+}
+
+// Вывод денег за друзей выключен по умолчанию, порог 500 ₽ и не меньше 1 ₽. Оба ключа меняют деньги (через «Да»
+// владельца) и показываются только в режиме денег.
+func TestRefWithdrawSettings(t *testing.T) {
+	s, _ := newSettings(t)
+	for v, ok := range map[string]bool{"100": true, "50000": true, "99": false, "0": false, "-1": false, "пятьсот": false} {
+		if err := s.Validate("ref.withdraw_min", v); ok != (err == nil) {
+			t.Errorf("%q: %v", v, err)
+		}
+	}
+	for key, def := range map[string]string{"ref.withdraw": "false", "ref.withdraw_min": "50000"} {
+		if d, ok := find(key); !ok || d.Default != def || d.Group != "referral" || !d.Money || d.When != "ref.reward=money" {
+			t.Errorf("настройка в реестре: %+v", d)
+		}
+	}
+}
+
+// Удержание бонуса перед выводом: по умолчанию 14 дней, от 0 до 90, меняется через «Да» владельца и видно только
+// в режиме денег с включённым выводом.
+func TestRefWithdrawHoldSetting(t *testing.T) {
+	s, _ := newSettings(t)
+	for v, ok := range map[string]bool{"0": true, "14": true, "90": true, "91": false, "-1": false, "две недели": false} {
+		if err := s.Validate("ref.withdraw_hold_days", v); ok != (err == nil) {
+			t.Errorf("%q: %v", v, err)
+		}
+	}
+	d, ok := find("ref.withdraw_hold_days")
+	if !ok || d.Kind != KindInt || d.Default != "14" || d.Group != "referral" || !d.Money ||
+		d.When != "ref.reward=money&ref.withdraw=true" {
+		t.Errorf("настройка в реестре: %+v", d)
+	}
+}
+
+// ref.reward это выбор режима бонуса за друга: деньги (умолчание, как раньше) или дни. Ключи приглашений
+// показываются в админке только в своём режиме (When).
+func TestRefRewardChoice(t *testing.T) {
+	s, _ := newSettings(t)
+	for v, ok := range map[string]bool{"money": true, "days": true, "": false, "Days": false, "both": false} {
+		err := s.Validate("ref.reward", v)
+		if ok != (err == nil) {
+			t.Errorf("%q: %v", v, err)
+		}
+		if err != nil && !strings.Contains(err.Error(), "money, days") {
+			t.Errorf("в отказе нет вариантов: %v", err)
+		}
+	}
+	d, ok := find("ref.reward")
+	if !ok || d.Kind != KindString || d.Default != "money" || d.Group != "referral" || !d.Money || len(d.Choices) != 2 {
+		t.Fatalf("настройка в реестре: %+v", d)
+	}
+	when := map[string]string{"ref.first_percent": "ref.reward=money", "ref.first_fixed": "ref.reward=money",
+		"ref.each_percent": "ref.reward=money", "ref.welcome_bonus": "ref.reward=money", "ref.min_paid": "ref.reward=money",
+		"ref.days": "ref.reward=days", "ref.reward": "", "ref.withdraw": "ref.reward=money", "ref.withdraw_min": "ref.reward=money"}
+	for key, want := range when {
+		if d, _ := find(key); d.When != want {
+			t.Errorf("%s показывается при %q, ждали %q", key, d.When, want)
+		}
+	}
+}
+
+// У настройки-выбора умолчание входит в варианты, а каждое условие показа ссылается на выбор с таким вариантом
+// или на флаг со значением true.
+func TestChoicesAndWhenConsistent(t *testing.T) {
+	for _, d := range Registry() {
+		if len(d.Choices) > 0 && !d.hasChoice(d.Default) {
+			t.Errorf("%s: умолчание %q не из вариантов", d.Key, d.Default)
+		}
+		if d.When == "" {
+			continue
+		}
+		for _, cond := range strings.Split(d.When, "&") {
+			key, val, _ := strings.Cut(cond, "=")
+			c, ok := find(key)
+			if !ok || !(c.hasChoice(val) || c.Kind == KindBool && val == "true") {
+				t.Errorf("%s: условие %q не про вариант настройки-выбора или флаг", d.Key, cond)
+			}
+		}
+	}
+}

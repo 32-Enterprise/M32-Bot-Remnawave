@@ -17,6 +17,9 @@ type GrowthStore interface {
 	CampaignCounts(ctx context.Context, q CampaignQuery) (CampaignCounts, error)
 	// PayFunnel считает показатели оплат за период [from, to) на момент now: недостача моложе суток ещё не неудача.
 	PayFunnel(ctx context.Context, from, to, now time.Time) (PayFunnel, error)
+	// RefLeaders отдаёт до limit пригласивших, у кого больше всех пришло по ссылке, при равенстве раньше заведённых:
+	// пришло, купили, начислено денег за покупки и подарки приглашённых, дней по отметкам ref_days.
+	RefLeaders(ctx context.Context, limit int) ([]RefLeader, error)
 }
 
 // GrowthTx это записи подарков и кампаний внутри транзакции.

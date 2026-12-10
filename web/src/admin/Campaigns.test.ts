@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { golden } from '../lib/testing/golden'
-import type { AdminCampaignList, AdminCampaignReport, AdminMe } from '../lib/types.gen'
+import type { AdminCampaignList, AdminCampaignReport, AdminMe, AdminRefLeaders } from '../lib/types.gen'
 import Campaigns from './Campaigns.svelte'
 import { session } from './session.svelte'
 import { button, fakeServer, settle, showScreen, unmountScreen } from './testServer'
@@ -13,6 +13,7 @@ function server() {
   const id = list.items[0]!.id
   const calls = fakeServer({
     'GET /campaigns': list,
+    'GET /referrals': golden<AdminRefLeaders>('admin_referrals'),
     [`GET /campaigns/${id}/report`]: (_: unknown, path: string) => {
       const q = new URLSearchParams(path.split('?')[1] ?? '')
       return { ...report, from: q.get('from') ?? '2025-12-26', to: q.get('to') ?? '2026-01-01' }
@@ -34,6 +35,21 @@ describe('экран «Кампании»', () => {
     button(root, 'Показать').click()
     await settle()
     expect(calls.at(-1)?.path).toBe(`/campaigns/${id}/report?from=2025-12-26&to=2026-01-01`)
+  })
+
+  it('кто сколько привёл: отдельный раздел под кампаниями, абонент ведёт в карточку', async () => {
+    session.me = golden<AdminMe>('admin_me_owner')
+    const { calls } = server()
+    const root = await showScreen(Campaigns)
+    expect(calls.map((c) => c.path)).toContain('/referrals')
+    const refs = root.querySelector('section.refs')!
+    expect(refs.querySelector('h2')?.textContent).toBe('Кто сколько привёл')
+    const rows = [...refs.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent?.replace(/\s/g, ' ').trim()))
+    expect(rows).toEqual([
+      ['i@ivan', '2', '2', '100,00 ₽', '7'],
+      ['p@petr', '1', '0', '0,00 ₽', '0'],
+    ])
+    expect(refs.querySelector('a.who')?.getAttribute('href')).toBe('#/users/7')
   })
 
   it('без права promo нет кнопок создания и выключения', async () => {
