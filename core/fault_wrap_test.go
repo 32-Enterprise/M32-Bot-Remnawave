@@ -506,6 +506,13 @@ func (s faultTx) AdminChat() (_ core.AdminChat, err error) {
 	return
 }
 
+func (s faultTx) AmountByRef(a0 core.RefType, a1 int64) (_ int64, err error) {
+	if err = s.f.hit("Tx.AmountByRef"); err == nil {
+		return s.Tx.AmountByRef(a0, a1)
+	}
+	return
+}
+
 func (s faultTx) AnswerConfirm(a0 int64, a1 string, a2 time.Time) (_ bool, err error) {
 	if err = s.f.hit("Tx.AnswerConfirm"); err == nil {
 		return s.Tx.AnswerConfirm(a0, a1, a2)
@@ -761,6 +768,20 @@ func (s faultTx) DeleteText(a0 string, a1 string) (err error) {
 func (s faultTx) DeviceNames(a0 int64) (_ map[string]string, err error) {
 	if err = s.f.hit("Tx.DeviceNames"); err == nil {
 		return s.Tx.DeviceNames(a0)
+	}
+	return
+}
+
+func (s faultTx) DropNotice(a0 int64, a1 string, a2 string) (_ bool, err error) {
+	if err = s.f.hit("Tx.DropNotice"); err == nil {
+		return s.Tx.DropNotice(a0, a1, a2)
+	}
+	return
+}
+
+func (s faultTx) DropRefDays(a0 int64, a1 int64) (_ int, err error) {
+	if err = s.f.hit("Tx.DropRefDays"); err == nil {
+		return s.Tx.DropRefDays(a0, a1)
 	}
 	return
 }
