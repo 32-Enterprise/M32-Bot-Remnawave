@@ -1,5 +1,6 @@
 // Методы моста: чтение и действия через модель кабинета, ту же, что у встроенных видов, интерфейс через Telegram
-// и окно страницы. Деньги (buy, topup, trialPaid, giftBuy) ведёт лист Worker: его даёт хост страницы (money).
+// и окно страницы. Деньги (buy, topup, trialPaid, giftBuy) и заявку на вывод ведёт лист Worker: его даёт хост
+// страницы (money и withdraw).
 import { get } from 'svelte/store'
 import { haptic, openChat, openExternal } from '../../lib/telegram'
 import type { MeResponse } from '../../lib/types.gen'
@@ -18,7 +19,7 @@ import { BuyFlow } from '../model/buy.svelte'
 import { WithdrawFlow } from '../model/withdraw.svelte'
 import type { Methods } from './host'
 import { bucket } from './limits'
-import { httpsUrl, MONEY, type MethodName, type MethodParams, type PayResult } from './protocol'
+import { httpsUrl, MONEY, SHEET, type MethodName, type MethodParams, type PayResult } from './protocol'
 import type { KeyStore } from './storage'
 
 /** Данные кабинета старше этого перечитываются при запросе дизайна, мс. Свежее отдаются из кэша. */
@@ -35,6 +36,8 @@ export interface BridgeDeps {
   ask(kind: 'alert' | 'confirm', text: string): Promise<boolean>
   /** Лист Worker с ценой от сервера. Нет листа: денежных методов нет в caps. */
   money?: (action: PayResult['action'], p: Record<string, unknown>) => Promise<PayResult>
+  /** Лист Worker «Вывести N на •••• 1234?»: заявка уходит из нажатия в нём. Закрыт без заявки: отказ E7005. */
+  withdraw?: (p: MethodParams['withdraw']) => Promise<void>
   storage: KeyStore
   /** Ошибка JS дизайна: у абонента одна запись в журнал сервера за сессию, в превью журнал превью. */
   report(e: MethodParams['reportError']): void
@@ -50,13 +53,13 @@ const TG_ONLY: MethodName[] = ['haptic', 'close']
 /** Действия на сервере: в превью не выполняются. */
 const ACTIONS: MethodName[] = ['trial', 'trialPaid', 'buy', 'topup', 'promo', 'autorenew', 'deviceDelete', 'deviceRename', 'devicesReset', 'giftBuy', 'giftShow', 'giftCancel', 'giftClaim', 'withdraw', 'withdrawCancel']
 
-/** Методы, доступные дизайну сейчас: раздел включён, Telegram есть там, где он нужен, деньги только с листом. */
-export function capsFor(all: MethodName[], me: MeResponse, inTg: boolean, withMoney: boolean): MethodName[] {
+/** Методы, доступные дизайну сейчас: раздел включён, Telegram есть там, где он нужен, деньги и вывод только с листом. */
+export function capsFor(all: MethodName[], me: MeResponse, inTg: boolean, withSheet: boolean): MethodName[] {
   return all.filter((m) => {
     const f = FEATURE[m]
     if (f && !featureOn(me.features, f)) return false
     if (!inTg && TG_ONLY.includes(m)) return false
-    return withMoney || !(MONEY as readonly string[]).includes(m)
+    return withSheet || !(SHEET as readonly string[]).includes(m)
   })
 }
 
@@ -129,7 +132,12 @@ export function bridgeMethods(b: BridgeDeps): Methods {
     giftShow: (p: MethodParams['giftShow']) => act((w) => new GiftFlow(w, lists.gifts), (f) => f.again(p.id), (f) => f.bought),
     giftCancel: (p: MethodParams['giftCancel']) => act((w) => new GiftFlow(w, lists.gifts), (f) => f.giveBack(p.id), (f) => ({ refunded: f.refunded })),
     giftClaim: (p: MethodParams['giftClaim']) => act((w) => new ClaimFlow(w), (f) => ((f.code = p.code), f.claim()), (f) => f.result),
-    withdraw: (p: MethodParams['withdraw']) => act((w) => new WithdrawFlow(w, () => lists.ref.refresh()), (f) => f.request(p.amount, p.details), () => read.ref()),
+    withdraw: async (p: MethodParams['withdraw']) => {
+      if (!b.withdraw) throw fail('E7001')
+      await b.withdraw(p)
+      await lists.ref.refresh()
+      return read.ref()
+    },
     withdrawCancel: (p: MethodParams['withdrawCancel']) => act((w) => new WithdrawFlow(w, () => lists.ref.refresh()), (f) => f.cancel(p.id), () => read.ref()),
     ready: async () => (b.ready(), null),
     ui: async (p: MethodParams['ui']) => (b.ui(p), null),

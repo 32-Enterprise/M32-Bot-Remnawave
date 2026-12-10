@@ -89,6 +89,8 @@ export const METHODS = {
 export const READS = ['me', 'tariffs', 'quote', 'devices', 'connect', 'history', 'ref', 'gifts'] as const satisfies readonly MethodName[]
 /** Деньги: лист Worker с ценой от сервера, одно действие за раз. */
 export const MONEY = ['buy', 'topup', 'trialPaid', 'giftBuy'] as const satisfies readonly MethodName[]
+/** Лист Worker: деньги и заявка на вывод. Без листа этих методов нет, одновременно идёт одно. */
+export const SHEET = [...MONEY, 'withdraw'] as const satisfies readonly MethodName[]
 
 /** Разбор входящего запроса: принят или код отказа с номером запроса, если номер читается. */
 export type Parsed = { ok: true; req: Request } | { ok: false; id: number | null; code: 'E7001' | 'E7002' }

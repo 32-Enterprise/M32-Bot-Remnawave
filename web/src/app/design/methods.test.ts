@@ -8,7 +8,7 @@ import { BridgeFail } from '../model/bridge'
 import { testDeps } from '../model/testDeps'
 import type { Method } from './host'
 import { bridgeMethods, capsFor, READ_TTL, type BridgeDeps } from './methods'
-import { httpsUrl, METHODS, MONEY, type MethodName } from './protocol'
+import { httpsUrl, METHODS, SHEET, type MethodName } from './protocol'
 import { designStorage, STORE_KEYS } from './storage'
 
 const me = golden<MeResponse>('me_en')
@@ -84,13 +84,17 @@ describe('методы моста зовут модель кабинета', () 
     expect(deleteDevice).toHaveBeenCalledWith('h-1')
   })
 
-  it('withdraw: тот же запрос, что во встроенном виде, в ответ «Друзья» заново; отказ сервера кодом', async () => {
+  it('withdraw: через лист Worker, в ответ «Друзья» заново; без листа метода нет; отказ сервера кодом', async () => {
     const after = golden<RefResponse>('ref_withdraw')
     const withdraw = vi.fn(async () => after)
     const ref = vi.fn(async () => after)
-    const s = setup({ withdraw, ref })
+    const sheet = vi.fn(async () => {})
+    const s = setup({ withdraw, ref }, { withdraw: sheet })
     expect(await s.call('withdraw', { amount: 100000, details: 'Карта 0000 0000 0000 1234' })).toEqual(after)
-    expect(withdraw).toHaveBeenCalledWith(100000, 'Карта 0000 0000 0000 1234', expect.any(String))
+    expect(sheet).toHaveBeenCalledWith({ amount: 100000, details: 'Карта 0000 0000 0000 1234' })
+    expect(ref).toHaveBeenCalled()
+    expect((await failOf(setup({ withdraw }).call('withdraw', { amount: 1, details: 'x' }))).code).toBe('E7001')
+    expect(withdraw).not.toHaveBeenCalled()
     const refused = setup({ withdrawCancel: vi.fn(async () => Promise.reject(new ApiError(409, { code: 'E5094', text: 'Уже решена' }))) })
     expect(await failOf(refused.call('withdrawCancel', { id: 1 }))).toEqual({ code: 'E5094', text: 'Уже решена' })
     const preview = setup({ withdraw }, { mode: 'preview' })
@@ -170,7 +174,7 @@ describe('capsFor: возможности по разделам, Telegram и л�
     const caps = capsFor(ALL, me, false, false)
     expect(caps).not.toContain('haptic')
     expect(caps).not.toContain('close')
-    for (const m of MONEY) expect(caps).not.toContain(m)
+    for (const m of SHEET) expect(caps).not.toContain(m)
     expect(caps).toContain('me')
   })
 })

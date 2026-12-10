@@ -1,13 +1,16 @@
 import { flushSync, mount, unmount } from 'svelte'
 import { readable, writable } from 'svelte/store'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../lib/api'
 import { TEXTS } from '../../lib/context'
 import { golden } from '../../lib/testing/golden'
 import { fakeApp, fakeTexts } from '../../lib/testing/mountTexts'
-import type { MeResponse } from '../../lib/types.gen'
+import type { MeResponse, RefResponse } from '../../lib/types.gen'
 import type { SessionState } from '../session'
 import { loadStyle, type DesignPage } from '../styles'
 import type { HostOptions } from './host'
+import { capsFor } from './methods'
+import { METHODS, type MethodName } from './protocol'
 import Shell from './Shell.svelte'
 
 // Настоящий хост, но с записью опций и событий дизайну: так видно, что уходит во фрейм.
@@ -34,10 +37,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-async function show(page: DesignPage, phase: SessionState = 'ready') {
+async function show(page: DesignPage, phase: SessionState = 'ready', ep: Record<string, unknown> = {}, dict: Record<string, string> = {}) {
   const me = golden<MeResponse>('me_en')
   const designLog = vi.fn(async () => ({}))
-  const f = fakeApp(me, { designLog })
+  const f = fakeApp(me, { designLog, ...ep })
   await f.loader.reload()
   const session = { state: writable<SessionState>(phase), revision: readable(0), failure: readable({ status: 'loading' }), me: f.loader }
   f.ctx.session = session as never
@@ -45,7 +48,7 @@ async function show(page: DesignPage, phase: SessionState = 'ready') {
   // Корень вне документа: happy-dom не грузит страницы фреймов и пишет об этом в консоль, а страница дизайна
   // здесь и не нужна, проверяются атрибуты фрейма и хост.
   const root = document.createElement('div')
-  const texts = fakeTexts({ 'app.login_title': 'Вход' })
+  const texts = fakeTexts({ 'app.login_title': 'Вход', ...dict })
   const app = mount(Shell, { target: root, props: { view: await loadStyle('card'), page, texts, onFallback }, context: new Map<unknown, unknown>([[TEXTS, texts.t], ...f.extra]) })
   flushSync()
   stop = () => void unmount(app)
@@ -97,6 +100,46 @@ describe('оболочка своего дизайна', () => {
     flushSync()
     expect(await alerted).toBeNull()
     expect(visible()).toEqual({ visible: true })
+  })
+
+  it('дизайн просит вывод: Worker показывает лист с суммой и маской, заявка только из нажатия «Вывести», отмена E7005', async () => {
+    const ref = golden<RefResponse>('ref_withdraw')
+    const withdraw = vi.fn(async () => ref)
+    const dict = { 'app.money': '{amount} ₽', 'app.wd_withdraw_ask': 'Вывести {amount} на {details}?' }
+    const { root } = await show(archive, 'ready', { withdraw, ref: vi.fn(async () => ref) }, dict)
+    const h = hosts.at(-1)!
+    const button = (text: string) => [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!
+    const details = 'Карта 0000 0000 0000 1234'
+    expect(capsFor(Object.keys(METHODS) as MethodName[], golden<MeResponse>('me_en'), false, true)).toContain('withdraw')
+
+    const done = h.o.methods.withdraw!({ amount: 100_050, details } as never)
+    flushSync()
+    const sheet = root.querySelector('[role="dialog"]')!
+    expect(sheet.textContent).toContain('Вывести 1,000.50 ₽ на •••• 1234?') // язык абонента английский
+    expect(sheet.textContent).not.toContain('0000 0000')
+    expect(withdraw).not.toHaveBeenCalled()
+    button('app.withdraw_btn').click()
+    expect(await done).toEqual(ref)
+    expect(withdraw).toHaveBeenCalledWith(100_050, details, expect.any(String))
+    flushSync()
+    expect(root.querySelector('[role="dialog"]')).toBeNull()
+
+    const canceled = h.o.methods.withdraw!({ amount: 100_050, details } as never).catch((e: unknown) => e)
+    flushSync()
+    button('app.wd_cancel').click()
+    expect(await canceled).toMatchObject({ e: { code: 'E7005' } })
+    expect(withdraw).toHaveBeenCalledTimes(1)
+
+    // Отказ сервера остаётся в листе текстом, а закрытый лист отдаёт дизайну этот отказ.
+    withdraw.mockRejectedValueOnce(new ApiError(409, { code: 'E5092', text: 'Столько вывести нельзя' }))
+    const refused = h.o.methods.withdraw!({ amount: 100_050, details } as never).catch((e: unknown) => e)
+    flushSync()
+    button('app.withdraw_btn').click()
+    await new Promise((r) => setTimeout(r, 0))
+    flushSync()
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('E5092')
+    button('app.wd_cancel').click()
+    expect(await refused).toMatchObject({ e: { code: 'E5092' } })
   })
 
   it('ошибка JS дизайна: одна запись в журнал сервера за сессию', async () => {

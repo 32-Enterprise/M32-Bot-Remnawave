@@ -42,6 +42,12 @@ export function cleanDetails(s: string): string {
   return n >= 1 && n <= MAX_DETAILS && !HIDDEN.test(v.replaceAll('\n', '')) ? v : ''
 }
 
+/** Реквизиты маской из последних 4 знаков, как их показывает сервер (core.maskDetails): «•••• 1234». */
+export function maskDetails(s: string): string {
+  const r = [...s.trim()]
+  return r.length <= 4 ? '••••' : '•••• ' + r.slice(-4).join('')
+}
+
 /** Решённые заявки для короткой истории, новые первыми. */
 export function decided(w: RefWithdraw, limit = 3): WithdrawView[] {
   return w.history.filter((x) => x.status !== 'open').slice(0, limit)

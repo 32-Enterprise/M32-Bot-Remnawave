@@ -3,7 +3,7 @@
 // метод зовёт модель кабинета через methods. Нет hello за 15 секунд, нет ready за 15 секунд после init
 // или фрейм не загрузился: откат на «Карту».
 import { bucket, HANDSHAKES, MAX_PENDING, RATE, windowed } from './limits'
-import { MONEY, parseHello, parseMessage, VERSION, type BridgeError, type EventData, type EventName, type Init, type MethodName, type Refuse } from './protocol'
+import { parseHello, parseMessage, SHEET, VERSION, type BridgeError, type EventData, type EventName, type Init, type MethodName, type Refuse } from './protocol'
 
 /** Метод моста: параметры уже проверены по схеме. */
 export type Method = (p: never) => Promise<unknown>
@@ -161,7 +161,7 @@ export function createHost(o: HostOptions): Host {
     if (pending.has(id)) return refuse(p, id, 'E7002', m)
     const call = o.methods[m]
     if (!call || !o.caps().includes(m)) return refuse(p, id, 'E7001', m)
-    const isMoney = (MONEY as readonly string[]).includes(m)
+    const isMoney = (SHEET as readonly string[]).includes(m)
     if (isMoney && money) return refuse(p, id, 'E7003', m)
     if (m !== 'ready') log('request', m)
     pending.add(id)

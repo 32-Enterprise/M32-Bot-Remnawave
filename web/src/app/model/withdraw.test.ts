@@ -3,7 +3,7 @@ import { ApiError, NetworkError } from '../../lib/api'
 import { golden } from '../../lib/testing/golden'
 import type { ErrorBody, MeResponse, RefResponse, RefWithdraw } from '../../lib/types.gen'
 import { testDeps } from './testDeps'
-import { amountText, canWithdraw, cleanDetails, decided, MAX_DETAILS, parseAmount, WithdrawFlow } from './withdraw.svelte'
+import { amountText, canWithdraw, cleanDetails, decided, maskDetails, MAX_DETAILS, parseAmount, WithdrawFlow } from './withdraw.svelte'
 
 const me = golden<MeResponse>('me_with_sub')
 const ref = golden<RefResponse>('ref_withdraw')
@@ -32,6 +32,13 @@ describe('вывод за друзей', () => {
     expect(cleanDetails('  Карта 0000 0000 0000 1234\r\nБанк  ')).toBe('Карта 0000 0000 0000 1234\nБанк')
     expect(cleanDetails('я'.repeat(MAX_DETAILS))).toHaveLength(MAX_DETAILS)
     for (const s of ['', '   ', 'я'.repeat(MAX_DETAILS + 1), 'карта‮1234', 'a\u0000b', 'a​b']) expect(cleanDetails(s), s).toBe('')
+  })
+
+  it('маска реквизитов как у сервера: последние 4 знака, короткие целиком скрыты', () => {
+    expect(maskDetails(' Карта 0000 0000 0000 1234 ')).toBe('•••• 1234')
+    expect(maskDetails('Банк +7 900 000-00-01')).toBe('•••• 0-01')
+    expect(maskDetails('1234')).toBe('••••')
+    expect(maskDetails('😀😀😀😀😀')).toBe('•••• 😀😀😀😀')
   })
 
   it('кнопка «Вывести» только при включённом выводе, без открытой заявки и от порога; история без открытой', () => {

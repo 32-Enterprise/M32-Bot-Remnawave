@@ -507,6 +507,7 @@
     "app.wd_cancel": "Отмена",
     "app.wd_close": "Закрыть",
     "app.wd_ok": "Хорошо",
+    "app.wd_withdraw_ask": "Вывести {amount} на {details}?",
     "app.withdraw_amount": "Сумма, ₽",
     "app.withdraw_amount_hint": "От {min} до {available}",
     "app.withdraw_available": "Можно вывести",
