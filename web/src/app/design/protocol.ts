@@ -66,6 +66,8 @@ export const METHODS = {
   giftShow: { id: ID },
   giftCancel: { id: ID },
   giftClaim: { code: str(1, 200) },
+  withdraw: { amount: int(1, 1_000_000_000), details: str(1, 200) },
+  withdrawCancel: { id: ID },
   ready: {},
   ui: { back: bool, swipeClose: bool, main: { t: 'obj', opt: true, nullable: true, of: { text: str(1, 64), active: bool, progress: bool } } },
   haptic: { kind: { t: 'enum', of: ['light', 'success', 'error', 'warning'] } },

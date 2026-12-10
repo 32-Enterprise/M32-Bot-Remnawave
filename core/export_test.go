@@ -14,9 +14,6 @@ var (
 	Debit  = debit
 )
 
-// CleanDetails открывает проверку реквизитов заявки на вывод для fuzz-теста.
-var CleanDetails = cleanDetails
-
 // Entry это движение денег для Credit и Debit.
 type Entry = entry
 

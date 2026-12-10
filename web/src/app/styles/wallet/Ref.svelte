@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Друзья «Кошелька»: за что бонус, сколько пришло, купило и заработано (деньги или дни по режиму) тремя числами, своя ссылка с
-  // копированием, внизу «Пригласить друга» (отправка ссылки через Telegram).
+  // Друзья «Кошелька»: за что бонус, сколько пришло, купило и заработано (деньги или дни по режиму) тремя числами,
+  // вывод денег за друзей, если владелец его включил, своя ссылка с копированием, внизу «Пригласить друга»
+  // (отправка ссылки через Telegram).
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
   import { haptic, openChat } from '../../../lib/telegram'
@@ -11,6 +12,7 @@
   import { shareLink } from '../../model/gift.svelte'
   import Head from './Head.svelte'
   import I from './I.svelte'
+  import RefWithdraw from './RefWithdraw.svelte'
 
   const t = useT()
   const app = useApp()
@@ -43,6 +45,7 @@
           <div><dt>{got.label}</dt><dd class="w-num">{got.value}</dd></div>
         </dl>
       </section>
+      {#if r.withdraw}<RefWithdraw w={r.withdraw} lang={langOf($me)} onchange={() => ref.refresh()} />{/if}
       <h2 class="w-q">{$t('app.wallet_ref_link')}</h2>
       <section class="w-group w-rise d2">
         <div class="w-row big">

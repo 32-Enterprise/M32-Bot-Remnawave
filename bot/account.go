@@ -2,6 +2,7 @@ package bot
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -49,8 +50,12 @@ func (b *Bot) showRef(ctx context.Context, r *req) error {
 	if b.core.RefReward() == core.RefRewardDays {
 		got = b.row(r, "row.earned_days", strconv.Itoa(st.Days))
 	}
-	s.Blocks = append(s.Blocks, table([][]tg.TableCell{b.row(r, "row.invited", strconv.Itoa(st.Invited)),
-		b.row(r, "row.bought", strconv.Itoa(st.Bought)), got}))
+	rows := [][]tg.TableCell{b.row(r, "row.invited", strconv.Itoa(st.Invited)), b.row(r, "row.bought", strconv.Itoa(st.Bought)), got}
+	at := len(s.Blocks)
+	if err := b.withdrawFriends(ctx, r, &s, &rows); err != nil {
+		return err
+	}
+	s.Blocks = slices.Insert(s.Blocks, at, tg.RichBlock(table(rows)))
 	return b.show(ctx, r, s)
 }
 

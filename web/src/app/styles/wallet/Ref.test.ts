@@ -21,7 +21,7 @@ async function show(ref: RefResponse) {
   return r
 }
 
-const money: RefResponse = { link: 'https://t.me/bot?start=ref_A', invited: 0, bought: 0, earned: 0, reward: 'money', days: 0, earned_days: 0 }
+const money: RefResponse = { link: 'https://t.me/bot?start=ref_A', invited: 0, bought: 0, earned: 0, reward: 'money', days: 0, earned_days: 0, withdraw: null }
 
 describe('друзья «Кошелька»', () => {
   it('три числа, своя ссылка и «Пригласить друга» отправляет ссылку через Telegram', async () => {

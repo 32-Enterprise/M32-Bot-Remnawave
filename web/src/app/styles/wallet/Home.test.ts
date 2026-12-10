@@ -34,7 +34,7 @@ function api(over: Record<string, unknown> = {}) {
     devices: vi.fn(async () => golden<DevicesResponse>('devices')),
     connect: vi.fn(async () => golden<ConnectResponse>('connect')),
     history: vi.fn(async () => golden<HistoryResponse>('history')),
-    ref: vi.fn(async (): Promise<RefResponse> => ({ link: 'https://t.me/x', invited: 4, bought: 2, earned: 28000, reward: 'money', days: 0, earned_days: 0 })),
+    ref: vi.fn(async (): Promise<RefResponse> => ({ link: 'https://t.me/x', invited: 4, bought: 2, earned: 28000, reward: 'money', days: 0, earned_days: 0, withdraw: null })),
     trial: vi.fn(async () => golden<SubView>('trial')),
     ...over,
   }
@@ -61,7 +61,7 @@ const click = (root: HTMLElement, label: string) => {
 
 describe('главная «Кошелька»', () => {
   it('строка друзей по режиму бонуса: в днях полученные дни, пока никого нет, дни за друга', async () => {
-    const days = (invited: number): RefResponse => ({ link: 'https://t.me/x', invited, bought: 0, earned: 0, reward: 'days', days: 7, earned_days: 7 })
+    const days = (invited: number): RefResponse => ({ link: 'https://t.me/x', invited, bought: 0, earned: 0, reward: 'days', days: 7, earned_days: 7, withdraw: null })
     const { root } = await show(sub(), api({ ref: vi.fn(async () => days(2)) }))
     expect(root.textContent).toContain('app.wallet_ref_stats_days')
     expect(root.textContent).not.toContain('app.wallet_ref_stats ')

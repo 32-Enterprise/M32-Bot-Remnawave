@@ -1117,6 +1117,16 @@ export interface RefResponse {
   reward: string;
   days: number;
   earned_days: number;
+  withdraw: RefWithdraw | null;
+}
+
+export interface RefWithdraw {
+  on: boolean;
+  min: number;
+  available: number;
+  paid: number;
+  open: WithdrawView | null;
+  history: WithdrawView[];
 }
 
 export interface SessionResponse {
@@ -1178,4 +1188,24 @@ export interface TopupResponse {
 export interface TrafficRequest {
   gb: number;
   key: string;
+}
+
+export interface WithdrawCancelRequest {
+  id: number;
+}
+
+export interface WithdrawRequest {
+  amount: number;
+  details: string;
+  key: string;
+}
+
+export interface WithdrawView {
+  id: number;
+  amount: number;
+  details: string;
+  status: string;
+  reason: string;
+  created_at: string;
+  decided_at: string | null;
 }

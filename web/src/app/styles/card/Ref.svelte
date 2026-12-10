@@ -1,6 +1,7 @@
 <script lang="ts">
   // Друзья вида «Карта»: приглашение картой бренда со ссылкой, три цифры колонками через линию (пришло, купили,
-  // заработано деньгами или днями по режиму бонуса), условия словами и снизу «Пригласить друга» и копирование ссылки.
+  // заработано деньгами или днями по режиму бонуса), вывод денег за друзей, если владелец его включил, условия
+  // словами и снизу «Пригласить друга» и копирование ссылки.
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
   import { openChat } from '../../../lib/telegram'
@@ -13,6 +14,7 @@
   import Icon from './Icon.svelte'
   import Mark from './Mark.svelte'
   import Page from './Page.svelte'
+  import RefWithdraw from './RefWithdraw.svelte'
 
   const t = useT()
   const app = useApp()
@@ -42,6 +44,7 @@
         <p><b class="num">{data.bought}</b><span>{$t('app.ref_bought')}</span></p>
         <p><b class="num">{got.value}</b><span>{got.label}</span></p>
       </div>
+      {#if data.withdraw}<RefWithdraw w={data.withdraw} lang={m?.lang ?? 'ru'} onchange={() => loader.refresh()} />{/if}
     {/snippet}
   </Async>
 </Page>

@@ -5,5 +5,6 @@
   "earned": 0,
   "reward": "money",
   "days": 0,
-  "earned_days": 0
+  "earned_days": 0,
+  "withdraw": null
 }

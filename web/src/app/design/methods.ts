@@ -15,6 +15,7 @@ import { featureOn, supportLink, supportOn } from '../model/sections'
 import { SubActions } from '../model/sub.svelte'
 import { FreeTrial } from '../model/trial.svelte'
 import { BuyFlow } from '../model/buy.svelte'
+import { WithdrawFlow } from '../model/withdraw.svelte'
 import type { Methods } from './host'
 import { bucket } from './limits'
 import { httpsUrl, MONEY, type MethodName, type MethodParams, type PayResult } from './protocol'
@@ -43,11 +44,11 @@ export interface BridgeDeps {
 const FEATURE: Partial<Record<MethodName, string>> = {
   devices: 'devices', deviceDelete: 'devices', deviceRename: 'devices', devicesReset: 'devices',
   gifts: 'gifts', giftBuy: 'gifts', giftShow: 'gifts', giftCancel: 'gifts', giftClaim: 'gifts',
-  promo: 'promo', ref: 'referrals', history: 'balance', topup: 'balance', trial: 'trial', trialPaid: 'trial', openSupport: 'support',
+  promo: 'promo', ref: 'referrals', withdraw: 'referrals', withdrawCancel: 'referrals', history: 'balance', topup: 'balance', trial: 'trial', trialPaid: 'trial', openSupport: 'support',
 }
 const TG_ONLY: MethodName[] = ['haptic', 'close']
 /** Действия на сервере: в превью не выполняются. */
-const ACTIONS: MethodName[] = ['trial', 'trialPaid', 'buy', 'topup', 'promo', 'autorenew', 'deviceDelete', 'deviceRename', 'devicesReset', 'giftBuy', 'giftShow', 'giftCancel', 'giftClaim']
+const ACTIONS: MethodName[] = ['trial', 'trialPaid', 'buy', 'topup', 'promo', 'autorenew', 'deviceDelete', 'deviceRename', 'devicesReset', 'giftBuy', 'giftShow', 'giftCancel', 'giftClaim', 'withdraw', 'withdrawCancel']
 
 /** Методы, доступные дизайну сейчас: раздел включён, Telegram есть там, где он нужен, деньги только с листом. */
 export function capsFor(all: MethodName[], me: MeResponse, inTg: boolean, withMoney: boolean): MethodName[] {
@@ -68,6 +69,7 @@ export function bridgeMethods(b: BridgeDeps): Methods {
     devices: devicesLoader(d, true, off),
     gifts: giftsLoader(d, true, off),
     connect: connectLoader(d, true, off),
+    ref: refLoader(d, true, off),
   }
   const read = {
     me: fresh(d.me),
@@ -75,7 +77,7 @@ export function bridgeMethods(b: BridgeDeps): Methods {
     devices: fresh(lists.devices),
     connect: fresh(lists.connect),
     history: fresh(historyLoader(d, true, off)),
-    ref: fresh(refLoader(d, true, off)),
+    ref: fresh(lists.ref),
     gifts: fresh(lists.gifts),
   }
   const meNow = () => get(d.me).status === 'ready' ? Promise.resolve((get(d.me) as { data: MeResponse }).data) : read.me()
@@ -127,6 +129,8 @@ export function bridgeMethods(b: BridgeDeps): Methods {
     giftShow: (p: MethodParams['giftShow']) => act((w) => new GiftFlow(w, lists.gifts), (f) => f.again(p.id), (f) => f.bought),
     giftCancel: (p: MethodParams['giftCancel']) => act((w) => new GiftFlow(w, lists.gifts), (f) => f.giveBack(p.id), (f) => ({ refunded: f.refunded })),
     giftClaim: (p: MethodParams['giftClaim']) => act((w) => new ClaimFlow(w), (f) => ((f.code = p.code), f.claim()), (f) => f.result),
+    withdraw: (p: MethodParams['withdraw']) => act((w) => new WithdrawFlow(w, () => lists.ref.refresh()), (f) => f.request(p.amount, p.details), () => read.ref()),
+    withdrawCancel: (p: MethodParams['withdrawCancel']) => act((w) => new WithdrawFlow(w, () => lists.ref.refresh()), (f) => f.cancel(p.id), () => read.ref()),
     ready: async () => (b.ready(), null),
     ui: async (p: MethodParams['ui']) => (b.ui(p), null),
     haptic: async (p: MethodParams['haptic']) => {

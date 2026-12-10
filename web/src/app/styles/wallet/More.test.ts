@@ -12,7 +12,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const ref: RefResponse = { link: 'https://t.me/bot?start=ref_A', invited: 4, bought: 2, earned: 30000, reward: 'money', days: 0, earned_days: 0 }
+const ref: RefResponse = { link: 'https://t.me/bot?start=ref_A', invited: 4, bought: 2, earned: 30000, reward: 'money', days: 0, earned_days: 0, withdraw: null }
 
 async function show(m: MeResponse, over: Record<string, unknown> = {}, friends = ref) {
   const ep = { history: vi.fn(async () => golden<HistoryResponse>('history')), ref: vi.fn(async () => friends) }

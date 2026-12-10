@@ -119,6 +119,8 @@ export function sampleHost(win: Window, withPlate = true): Sample {
       case 'giftShow':
       case 'giftCancel':
       case 'giftClaim':
+      case 'withdraw':
+      case 'withdrawCancel':
         throw new Fail('E7007')
       case 'openLink':
         if (!httpsUrl(q.url)) throw new Fail('E7002')

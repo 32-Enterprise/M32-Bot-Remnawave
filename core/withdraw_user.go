@@ -21,9 +21,10 @@ func (c *Core) WithdrawOn() bool {
 // WithdrawMin это наименьшая сумма вывода, копейки. Меньше копейки не бывает.
 func (c *Core) WithdrawMin() int64 { return max(c.cfg.Int("ref.withdraw_min"), 1) }
 
-// cleanDetails обрезает реквизиты абонента по краям и проверяет их: 1..MaxDetails знаков UTF-8 без управляющих
+// CleanDetails обрезает реквизиты абонента по краям и проверяет их: 1..MaxDetails знаков UTF-8 без управляющих
 // и невидимых знаков (кроме перевода строки), чтобы владелец видел ровно то, что написано. Иначе ErrWithdrawDetails.
-func cleanDetails(raw string) (string, error) {
+// Бот проверяет реквизиты этим же правилом до подтверждения заявки.
+func CleanDetails(raw string) (string, error) {
 	s := strings.TrimSpace(strings.ReplaceAll(raw, "\r\n", "\n"))
 	n := utf8.RuneCountInString(s)
 	if !utf8.ValidString(s) || n < 1 || n > MaxDetails || strings.ContainsFunc(s, hiddenRune) {
@@ -46,7 +47,7 @@ func (c *Core) RequestWithdraw(ctx context.Context, userID, amount int64, detail
 	if !c.WithdrawOn() {
 		return Withdrawal{}, ErrWithdrawOff
 	}
-	details, err := cleanDetails(details)
+	details, err := CleanDetails(details)
 	if err != nil {
 		return Withdrawal{}, err
 	}
@@ -84,6 +85,47 @@ func (c *Core) RequestWithdraw(ctx context.Context, userID, amount int64, detail
 		return c.lastWithdrawal(ctx, userID)
 	}
 	return out, err
+}
+
+// WithdrawHistory это сколько последних заявок видит абонент в «Друзьях».
+const WithdrawHistory = 5
+
+// UserWithdraw это вывод денег за друзей глазами абонента. On: можно оставить заявку. Open: открытая заявка,
+// её можно отменить и при выключенном выводе. History: последние заявки, новые первыми, с открытой. Реквизиты
+// в заявках маской из последних 4 знаков: по ним абонент узнаёт карту, целиком они нужны только владельцу.
+type UserWithdraw struct {
+	On      bool
+	Min     int64
+	Money   RefMoney
+	Open    *Withdrawal
+	History []Withdrawal
+}
+
+// Show говорит, показывать ли абоненту вывод: он включён или осталась открытая заявка.
+func (w UserWithdraw) Show() bool { return w.On || w.Open != nil }
+
+// UserWithdraw отдаёт вывод денег за друзей для «Друзей» абонента.
+func (c *Core) UserWithdraw(ctx context.Context, userID int64) (UserWithdraw, error) {
+	if err := c.Need(FeatureReferrals); err != nil {
+		return UserWithdraw{}, err
+	}
+	out := UserWithdraw{On: c.WithdrawOn(), Min: c.WithdrawMin()}
+	m, err := c.store.RefMoney(ctx, userID)
+	if err != nil {
+		return out, err
+	}
+	out.Money = m.withAvailable()
+	if out.History, err = c.store.UserWithdrawals(ctx, userID, WithdrawHistory); err != nil {
+		return out, err
+	}
+	for i := range out.History {
+		w := &out.History[i]
+		w.Details = maskDetails(w.Details)
+		if w.Status == WithdrawOpen {
+			out.Open = w
+		}
+	}
+	return out, nil
 }
 
 // lastWithdrawal отдаёт последнюю заявку абонента: её создал запрос, который сейчас повторили.

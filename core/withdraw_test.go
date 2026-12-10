@@ -219,3 +219,35 @@ func FuzzWithdrawDetails(f *testing.F) {
 		}
 	})
 }
+
+// «Друзья» абонента: включён ли вывод, порог, сколько можно вывести, открытая заявка и последние заявки
+// с реквизитами маской. Выключили вывод, пока заявка ждёт: её видно, чтобы отменить.
+func TestUserWithdraw(t *testing.T) {
+	e := withdrawEnv(t)
+	ctx := context.Background()
+	v, err := e.c.UserWithdraw(ctx, e.user.ID)
+	if err != nil || !v.Show() || !v.On || v.Min != 1000 || v.Money.Available != 1500 || v.Open != nil || len(v.History) != 0 {
+		t.Fatalf("до заявки %+v %v", v, err)
+	}
+	w, err := e.withdraw(1200, details)
+	if err != nil {
+		t.Fatal(err)
+	}
+	setCfg(t, e, "ref.withdraw", "false")
+	v, err = e.c.UserWithdraw(ctx, e.user.ID)
+	if err != nil || !v.Show() || v.On || v.Open == nil || v.Open.ID != w.ID || v.Open.Details != "•••• 1234" ||
+		v.Money.Pending != 1200 || v.Money.Available != 300 {
+		t.Fatalf("открытая заявка при выключенном выводе %+v %v", v, err)
+	}
+	if _, err := e.c.CancelWithdraw(ctx, e.user.ID, w.ID); err != nil {
+		t.Fatal(err)
+	}
+	v, err = e.c.UserWithdraw(ctx, e.user.ID)
+	if err != nil || v.Show() || len(v.History) != 1 || v.History[0].Status != core.WithdrawCanceled {
+		t.Fatalf("выключен и заявок нет %+v %v", v, err)
+	}
+	setCfg(t, e, "feature.referrals", "false")
+	if _, err := e.c.UserWithdraw(ctx, e.user.ID); !errors.Is(err, core.ErrFeatureOff) {
+		t.Fatalf("приглашения выключены: %v", err)
+	}
+}

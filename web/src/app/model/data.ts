@@ -19,7 +19,7 @@ export const connectLoader = (d: Deps, on = true, opts: Opts = {}): Loader<Conne
 
 export const historyLoader = (d: Deps, on = true, opts: Opts = {}): Loader<HistoryResponse> => quiet(on, () => d.ep.history(), { items: [] }, opts)
 
-export const refLoader = (d: Deps, on = true, opts: Opts = {}): Loader<RefResponse> => quiet(on, () => d.ep.ref(), { link: '', invited: 0, bought: 0, earned: 0, reward: 'money', days: 0, earned_days: 0 }, opts)
+export const refLoader = (d: Deps, on = true, opts: Opts = {}): Loader<RefResponse> => quiet(on, () => d.ep.ref(), { link: '', invited: 0, bought: 0, earned: 0, reward: 'money', days: 0, earned_days: 0, withdraw: null }, opts)
 
 /** Текст по режиму бонуса за друга: в режиме дней ключ days с числом дней (дней ноль: пусто), иначе ключ money.
  * Режимы не смешиваются. Пока друзья не загрузились, пусто. */

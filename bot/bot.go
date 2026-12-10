@@ -51,10 +51,11 @@ type Bot struct {
 	dedup  *tg.Dedup
 
 	mu         sync.Mutex
-	noticed    map[int64]time.Time  // кому и когда показан текст о бане
-	pressed    map[string]time.Time // нажатые кнопки оплаты, чтобы второй клик не платил
-	afterLegal map[int64]startLink  // промокод или подарок из ссылки, открытой до согласия
-	joined     map[int64]time.Time  // группы, куда добавили бота, и когда: не привязали за 10 минут, выходим
+	noticed    map[int64]time.Time     // кому и когда показан текст о бане
+	pressed    map[string]time.Time    // нажатые кнопки оплаты, чтобы второй клик не платил
+	afterLegal map[int64]startLink     // промокод или подарок из ссылки, открытой до согласия
+	drafts     map[int64]withdrawDraft // заявки на вывод, которые абонент ещё не отправил
+	joined     map[int64]time.Time     // группы, куда добавили бота, и когда: не привязали за 10 минут, выходим
 	support    *supportState
 	looks      looks // разобранная bot.buttons
 	// menuGen растёт, когда кнопку меню и список команд надо поставить заново, хоть они и не изменились: сменили
@@ -99,7 +100,7 @@ func New(o Options) *Bot {
 	b := &Bot{core: o.Core, tx: o.Texts, api: &iconGuard{API: o.API, raw: func() string { return o.Config.String("bot.button_emoji") + "|" + o.Config.String("bot.buttons") }}, cfg: o.Config, log: o.Log, now: o.Now,
 		workers: o.Workers, name: o.Name, url: o.URL, owner: o.Owner, dlKey: o.DLKey,
 		flood: newFlood(5, 5), waits: newWaits(), acts: map[string]action{}, inputs: map[waitKind]inputFn{},
-		dedup: tg.NewDedup(tg.DedupSize), noticed: map[int64]time.Time{}, pressed: map[string]time.Time{}, joined: map[int64]time.Time{}, support: newSupportState()}
+		dedup: tg.NewDedup(tg.DedupSize), noticed: map[int64]time.Time{}, pressed: map[string]time.Time{}, drafts: map[int64]withdrawDraft{}, joined: map[int64]time.Time{}, support: newSupportState()}
 	b.register()
 	return b
 }

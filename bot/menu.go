@@ -35,6 +35,10 @@ func (b *Bot) register() {
 	b.acts["bal"] = func(ctx context.Context, r *req, _ Data) error { return b.showBalance(ctx, r) }
 	b.acts["ref"] = func(ctx context.Context, r *req, _ Data) error { return b.showRef(ctx, r) }
 	b.acts["promo"] = b.onPromoAsk
+	b.acts["wd"] = b.onWithdraw
+	b.acts["wda"] = b.onWithdrawAll
+	b.acts["wdok"] = b.onWithdrawSend
+	b.acts["wdc"] = b.onWithdrawCancel
 	b.acts["lang"] = func(ctx context.Context, r *req, _ Data) error { return b.showLangs(ctx, r) }
 	b.acts["ln"] = b.onLang
 	b.acts["pchk"] = b.onCheckPay
@@ -62,6 +66,8 @@ func (b *Bot) register() {
 	b.inputs[waitPromo] = b.onPromoInput
 	b.inputs[waitAmount] = b.onAmountInput
 	b.inputs[waitDevName] = b.onDeviceNameInput
+	b.inputs[waitWdAmount] = b.onWithdrawAmount
+	b.inputs[waitWdDetails] = b.onWithdrawDetails
 	b.wrapMenuActs()
 }
 

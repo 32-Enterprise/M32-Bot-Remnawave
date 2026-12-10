@@ -11,10 +11,10 @@ import (
 type inputFn func(ctx context.Context, r *req, w wait, text string) error
 
 // cancelTo это куда ведёт «Отмена» под ошибкой ввода: на экран, с которого бот попросил текст.
-var cancelTo = map[waitKind]string{waitPromo: "m", waitAmount: "tp", waitDevName: "dev"}
+var cancelTo = map[waitKind]string{waitPromo: "m", waitAmount: "tp", waitDevName: "dev", waitWdAmount: "ref", waitWdDetails: "ref"}
 
 // inputAgain это ошибки ввода, после которых бот ждёт текст дальше: абонент исправит и пришлёт ещё раз.
-var inputAgain = map[string]bool{"E3017": true, "E5001": true}
+var inputAgain = map[string]bool{"E3017": true, "E5001": true, "E5095": true}
 
 // onInput отдаёт текст обработчику ожидания. Неизвестное ожидание показывает меню. Не текст (стикер, фото)
 // и неверный ввод ожидание не снимают: бот ждёт до успеха или до «Отмены» (как и любой другой кнопки).

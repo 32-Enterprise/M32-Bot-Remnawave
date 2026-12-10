@@ -41,6 +41,8 @@ func appTypes() []reflect.Type {
 		reflect.TypeFor[HistoryResponse](),
 		reflect.TypeFor[RefResponse](),
 		reflect.TypeFor[PromoResponse](),
+		reflect.TypeFor[WithdrawRequest](),
+		reflect.TypeFor[WithdrawCancelRequest](),
 		reflect.TypeFor[ConnectResponse](),
 		reflect.TypeFor[DevicesResponse](),
 		reflect.TypeFor[DeviceNameRequest](),
@@ -267,14 +269,16 @@ type HistoryItem struct {
 // RefResponse это реферальная ссылка и цифры приглашений. Reward это режим бонуса за друга: money (деньги
 // на баланс) или days (дни подписки), подсказки и цифры говорят только о нём. Earned в копейках. Days это дни
 // подписки пригласившему за первую покупку друга, в режиме денег 0. EarnedDays это сколько дней уже начислено.
+// Withdraw это вывод денег за друзей, null, если он выключен и открытой заявки нет.
 type RefResponse struct {
-	Link       string `json:"link"`
-	Invited    int    `json:"invited"`
-	Bought     int    `json:"bought"`
-	Earned     int64  `json:"earned"`
-	Reward     string `json:"reward"`
-	Days       int    `json:"days"`
-	EarnedDays int    `json:"earned_days"`
+	Link       string       `json:"link"`
+	Invited    int          `json:"invited"`
+	Bought     int          `json:"bought"`
+	Earned     int64        `json:"earned"`
+	Reward     string       `json:"reward"`
+	Days       int          `json:"days"`
+	EarnedDays int          `json:"earned_days"`
+	Withdraw   *RefWithdraw `json:"withdraw"`
 }
 
 // PromoRequest это введённый промокод.

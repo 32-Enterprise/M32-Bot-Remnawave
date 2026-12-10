@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiError, NetworkError } from '../../lib/api'
 import type { TgWebApp } from '../../lib/telegram'
 import { golden } from '../../lib/testing/golden'
-import type { DevicesResponse, MeResponse, QuoteResponse, TariffsResponse } from '../../lib/types.gen'
+import type { DevicesResponse, MeResponse, QuoteResponse, RefResponse, TariffsResponse } from '../../lib/types.gen'
 import type { Endpoints } from '../endpoints'
 import { BridgeFail } from '../model/bridge'
 import { testDeps } from '../model/testDeps'
@@ -82,6 +82,20 @@ describe('методы моста зовут модель кабинета', () 
     const s = setup({ deleteDevice, devices })
     expect(await s.call('deviceDelete', { hwid: 'h-1' })).toEqual(after)
     expect(deleteDevice).toHaveBeenCalledWith('h-1')
+  })
+
+  it('withdraw: тот же запрос, что во встроенном виде, в ответ «Друзья» заново; отказ сервера кодом', async () => {
+    const after = golden<RefResponse>('ref_withdraw')
+    const withdraw = vi.fn(async () => after)
+    const ref = vi.fn(async () => after)
+    const s = setup({ withdraw, ref })
+    expect(await s.call('withdraw', { amount: 100000, details: 'Карта 0000 0000 0000 1234' })).toEqual(after)
+    expect(withdraw).toHaveBeenCalledWith(100000, 'Карта 0000 0000 0000 1234', expect.any(String))
+    const refused = setup({ withdrawCancel: vi.fn(async () => Promise.reject(new ApiError(409, { code: 'E5094', text: 'Уже решена' }))) })
+    expect(await failOf(refused.call('withdrawCancel', { id: 1 }))).toEqual({ code: 'E5094', text: 'Уже решена' })
+    const preview = setup({ withdraw }, { mode: 'preview' })
+    expect((await failOf(preview.call('withdraw', { amount: 1, details: 'x' }))).code).toBe('E7007')
+    expect(capsFor(ALL, { ...me, features: [] }, true, true)).not.toContain('withdraw')
   })
 
   it('openLink только https: javascript: и http: отказ E7002, ничего не открыто', async () => {

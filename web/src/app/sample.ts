@@ -119,6 +119,6 @@ export function sampleData(o: SampleOptions): SampleData {
     devices: { devices: [seen('sample-1', 'android', 'Телефон', 0), seen('sample-2', 'windows', 'Ноутбук', 2)] },
     connect: { sub_url: 'https://sub.example.com/sample', apps: [] },
     history: sampleHistory(state, now),
-    ref: { link: 'https://t.me/example_bot?start=sample', invited: 3, bought: 1, earned: 5_000, reward: 'money', days: 0, earned_days: 0 },
+    ref: { link: 'https://t.me/example_bot?start=sample', invited: 3, bought: 1, earned: 5_000, reward: 'money', days: 0, earned_days: 0, withdraw: null },
   }
 }

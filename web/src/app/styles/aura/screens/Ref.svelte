@@ -1,6 +1,6 @@
 <script lang="ts">
   // Друзья: как это работает, ссылка с «Поделиться» и копированием, ниже сводкой сколько пришло, купило и заработано
-  // (деньги или дни по режиму бонуса).
+  // (деньги или дни по режиму бонуса) и вывод денег за друзей, если владелец его включил.
   import Async from '../../../../lib/Async.svelte'
   import { useT } from '../../../../lib/context'
   import { openChat } from '../../../../lib/telegram'
@@ -8,6 +8,7 @@
   import { Copier } from '../../../model/copy.svelte'
   import { refGot, refHint, refLoader } from '../../../model/data'
   import { langOf } from '../../../model/fail'
+  import Withdraw from '../more/Withdraw.svelte'
   import Icon from '../ui/Icon.svelte'
   import Page from '../ui/Page.svelte'
 
@@ -43,6 +44,7 @@
         <div><dt>{$t('app.ref_bought')}</dt><dd class="num">{r.bought}</dd></div>
         <div class="earned"><dt>{got.label}</dt><dd class="num">{got.value}</dd></div>
       </dl>
+      {#if r.withdraw}<Withdraw w={r.withdraw} {lang} onchange={() => loader.refresh()} />{/if}
     {/snippet}
   </Async>
 </Page>

@@ -12,7 +12,7 @@ function api() {
     devices: vi.fn(async () => ({ devices: [{ hwid: 'a' }] })),
     connect: vi.fn(async () => ({ sub_url: 'https://x/sub', apps: [] })),
     history: vi.fn(async () => ({ items: [{ amount: 1, reason: 'topup', created_at: '' }] })),
-    ref: vi.fn(async () => ({ link: 'l', invited: 2, bought: 1, earned: 100, reward: 'money', days: 0, earned_days: 0 })),
+    ref: vi.fn(async () => ({ link: 'l', invited: 2, bought: 1, earned: 100, reward: 'money', days: 0, earned_days: 0, withdraw: null })),
     gifts: vi.fn(async () => ({ gifts: [] })),
   }
 }
@@ -38,7 +38,7 @@ describe('чтение для видов', () => {
       { status: 'ready', data: { devices: [] } },
       { status: 'ready', data: { sub_url: '', apps: [] } },
       { status: 'ready', data: { items: [] } },
-      { status: 'ready', data: { link: '', invited: 0, bought: 0, earned: 0, reward: 'money', days: 0, earned_days: 0 } },
+      { status: 'ready', data: { link: '', invited: 0, bought: 0, earned: 0, reward: 'money', days: 0, earned_days: 0, withdraw: null } },
       { status: 'ready', data: { gifts: [] } },
     ])
   })
@@ -57,7 +57,7 @@ describe('чтение для видов', () => {
 
   // Режимы не смешиваются: в режиме денег ни слова о днях, в режиме дней ни слова о бонусе на баланс.
   const t = (k: string, v?: Record<string, unknown>) => (v ? `${k}:${JSON.stringify(v)}` : k)
-  const ref = { link: 'l', invited: 0, bought: 0, earned: 1500, reward: 'money', days: 0, earned_days: 0 }
+  const ref = { link: 'l', invited: 0, bought: 0, earned: 1500, reward: 'money', days: 0, earned_days: 0, withdraw: null }
   const days = { ...ref, earned: 0, reward: 'days', days: 7, earned_days: 14 }
 
   it('подсказка приглашения по режиму бонуса; дней ноль или не загрузилось: пусто', () => {

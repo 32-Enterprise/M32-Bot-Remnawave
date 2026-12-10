@@ -21,6 +21,7 @@ var designDefs = []Def{
 	{Key: "row.bought", Default: "Купили", En: "Bought"},
 	{Key: "row.earned", Default: "Заработано", En: "Earned"},
 	{Key: "row.earned_days", Default: "Получено дней", En: "Days earned"},
+	{Key: "row.withdraw_available", Default: "Можно вывести", En: "Available to withdraw"},
 	{Key: "status.value.none", Default: "нет", En: "none"},
 	{Key: "status.value.active", Default: "активна", En: "active"},
 	{Key: "status.value.trial", Default: "пробная", En: "trial"},
