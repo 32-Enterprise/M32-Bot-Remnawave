@@ -32,6 +32,8 @@ var moneyWant = map[core.RefType]core.MoneyRule{
 	core.RefWithdraw:     {Reason: core.ReasonWithdraw, Debit: true, Repeat: core.RepeatRef},
 	core.RefWithdrawBack: {Reason: core.ReasonRefund, Credit: true, Repeat: core.RepeatRef},
 	core.RefRefBack:      {Reason: core.ReasonRefBack, Debit: true, Repeat: core.RepeatRef},
+
+	core.RefRefWelcomeBack: {Reason: core.ReasonRefund, Debit: true, Repeat: core.RepeatRef},
 }
 
 var allReasons = []core.Reason{core.ReasonTopup, core.ReasonBuy, core.ReasonPromo, core.ReasonReferral,

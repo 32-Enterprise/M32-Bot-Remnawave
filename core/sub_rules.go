@@ -262,3 +262,18 @@ func (s *Subscription) cutForRefund(rest int64, now time.Time) bool {
 	s.GraceEndedAt, s.UpdatedAt = s.ExpiresAt, now
 	return true
 }
+
+// cutFreeDays снимает days подаренных дней (дни за друга, который вернул платёж) с идущего срока, но не раньше этого
+// момента. Срок, срезанный до этого момента, мягкого доступа не открывает: дни были бесплатными. false: срок
+// не идёт, дни уже прошли.
+func (s *Subscription) cutFreeDays(days int, now time.Time) bool {
+	if days <= 0 || !s.running(now) {
+		return false
+	}
+	s.ExpiresAt = s.ExpiresAt.Add(-time.Duration(days) * day)
+	if !s.ExpiresAt.After(now) {
+		s.ExpiresAt, s.GraceEndedAt = now, now
+	}
+	s.UpdatedAt = now
+	return true
+}

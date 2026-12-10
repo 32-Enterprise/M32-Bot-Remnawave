@@ -31,7 +31,8 @@ type AdminWithdrawalList struct {
 }
 
 // AdminWithdrawalCard это заявка с реквизитами целиком и деньги абонента за друзей, копейки: заработано,
-// выплачено, заморожено в открытой заявке, можно вывести и баланс.
+// выплачено, заморожено в открытой заявке, можно вывести, баланс и бонусы на удержании (ref.withdraw_hold_days):
+// станут доступны к выводу позже, первые в LaterAt; нет таких: 0 и null.
 type AdminWithdrawalCard struct {
 	Item      AdminWithdrawal `json:"item"`
 	Earned    int64           `json:"earned"`
@@ -39,6 +40,8 @@ type AdminWithdrawalCard struct {
 	Pending   int64           `json:"pending"`
 	Available int64           `json:"available"`
 	Balance   int64           `json:"balance"`
+	Later     int64           `json:"later"`
+	LaterAt   *time.Time      `json:"later_at"`
 }
 
 // AdminWithdrawReject это причина отказа: её увидит абонент.
@@ -80,8 +83,12 @@ func (a *adminAPI) withdrawalCard(_ http.ResponseWriter, r *http.Request, ad adm
 		return nil, err
 	}
 	m := c.Money
-	return AdminWithdrawalCard{Item: withdrawalDTO(c.Row), Earned: m.Earned, Paid: m.Paid, Pending: m.Pending,
-		Available: m.Available, Balance: m.Balance}, nil
+	out := AdminWithdrawalCard{Item: withdrawalDTO(c.Row), Earned: m.Earned, Paid: m.Paid, Pending: m.Pending,
+		Available: m.Available, Balance: m.Balance, Later: m.Later}
+	if m.Later > 0 && !m.LaterAt.IsZero() {
+		out.LaterAt = &m.LaterAt
+	}
+	return out, nil
 }
 
 func (a *adminAPI) withdrawalPaid(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {

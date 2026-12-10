@@ -16,6 +16,8 @@ const card: AdminWithdrawalCard = {
   pending: item.amount,
   available: 0,
   balance: 0,
+  later: 0,
+  later_at: null,
 }
 
 describe('экран «Выводы»', () => {

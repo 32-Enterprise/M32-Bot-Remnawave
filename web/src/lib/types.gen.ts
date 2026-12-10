@@ -820,6 +820,8 @@ export interface AdminWithdrawalCard {
   pending: number;
   available: number;
   balance: number;
+  later: number;
+  later_at: string | null;
 }
 
 export interface AdminWithdrawalList {

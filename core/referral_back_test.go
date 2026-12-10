@@ -260,31 +260,3 @@ func TestRefBackOpenWithdraw(t *testing.T) {
 		t.Fatal("заявка на снятый бонус прошла")
 	}
 }
-
-// В режиме дней дни подписки за друга при возврате его платежа не снимаются: подписка пригласившего не меняется.
-func TestRefBackDaysKept(t *testing.T) {
-	e := newRefBackEnv(t)
-	setCfg(t, e.env, "ref.reward", "days", "ref.days", "7")
-	e.topup(t, 15000)
-	if _, err := e.c.Buy(context.Background(), e.user.ID, e.tr.ID, 30); err != nil {
-		t.Fatal(err)
-	}
-	_, p := e.friendBuysVia(t, "fake")
-	sub, err := e.c.Sub(context.Background(), e.user.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := t0.Add(37 * 24 * time.Hour); !sub.ExpiresAt.Equal(want) {
-		t.Fatalf("дни за друга: срок %v, ждали %v", sub.ExpiresAt, want)
-	}
-	if err := refundWays[0].refund(e, p); err != nil {
-		t.Fatal(err)
-	}
-	after, err := e.c.Sub(context.Background(), e.user.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !after.ExpiresAt.Equal(sub.ExpiresAt) || len(e.backRows()) != 0 || balance(t, e.st, e.user.ID) != 0 {
-		t.Fatalf("после возврата: срок %v, строки снятия %v", after.ExpiresAt, e.backRows())
-	}
-}

@@ -1,6 +1,8 @@
 package store
 
 import (
+	"strconv"
+
 	"github.com/32-Enterprise/worker/core"
 )
 
@@ -63,4 +65,35 @@ func (t *coreTx) RefShares(paymentID int64) ([]core.RefShareOf, error) {
 		out = append(out, s)
 	}
 	return out, rows.Err()
+}
+
+func (t *coreTx) AmountByRef(kind core.RefType, refID int64) (int64, error) {
+	var sum int64
+	err := t.q.QueryRowContext(t.ctx, "SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE ref_type = ? AND ref_id = ?",
+		string(kind), refID).Scan(&sum)
+	return sum, err
+}
+
+func (t *coreTx) DropNotice(userID int64, kind, ref string) (bool, error) {
+	res, err := t.q.ExecContext(t.ctx, "DELETE FROM notices WHERE user_id = ? AND kind = ? AND ref = ?", userID, kind, ref)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// refDaysOf это отметки ref_days пригласившего ?1 за приглашённого с префиксом ?2 («номер:»).
+const refDaysOf = "FROM notices WHERE user_id = ?1 AND kind = 'ref_days' AND substr(ref, 1, length(?2)) = ?2"
+
+func (t *coreTx) DropRefDays(referrerID, buyerID int64) (int, error) {
+	prefix := strconv.FormatInt(buyerID, 10) + ":"
+	var days int
+	err := t.q.QueryRowContext(t.ctx,
+		"SELECT COALESCE(SUM(CAST(substr(ref, length(?2) + 1) AS INTEGER)), 0) "+refDaysOf, referrerID, prefix).Scan(&days)
+	if err != nil {
+		return 0, err
+	}
+	_, err = t.q.ExecContext(t.ctx, "DELETE "+refDaysOf, referrerID, prefix)
+	return days, err
 }

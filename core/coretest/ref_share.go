@@ -2,7 +2,10 @@ package coretest
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -80,4 +83,34 @@ func (st *state) refEarnedBy(userID int64) int64 {
 		}
 	}
 	return sum
+}
+
+func (t *tx) AmountByRef(kind core.RefType, refID int64) (int64, error) {
+	var sum int64
+	for _, e := range t.st.ledger {
+		if e.RefType == kind && e.RefID == refID {
+			sum += e.Amount
+		}
+	}
+	return sum, nil
+}
+
+func (t *tx) DropNotice(userID int64, kind, ref string) (bool, error) {
+	key := fmt.Sprintf("%d|%s|%s", userID, kind, ref)
+	had := t.st.notices[key]
+	delete(t.st.notices, key)
+	return had, nil
+}
+
+func (t *tx) DropRefDays(referrerID, buyerID int64) (int, error) {
+	prefix := fmt.Sprintf("%d|ref_days|%d:", referrerID, buyerID)
+	var days int
+	for key := range t.st.notices {
+		if rest, ok := strings.CutPrefix(key, prefix); ok {
+			n, _ := strconv.Atoi(rest)
+			days += n
+			delete(t.st.notices, key)
+		}
+	}
+	return days, nil
 }
