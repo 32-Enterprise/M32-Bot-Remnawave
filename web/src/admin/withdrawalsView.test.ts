@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { golden } from '../lib/testing/golden'
 import type { AdminWithdrawalCard, AdminWithdrawalList } from '../lib/types.gen'
+import { dt } from './format'
 import { reasonError, stateOf, STATUSES, withdrawCard, withdrawRow } from './withdrawalsView'
 
 const list = golden<AdminWithdrawalList>('admin_withdrawals_list')
@@ -33,11 +34,30 @@ describe('заявки на вывод', () => {
       pending: 0,
       available: 200000,
       balance: 250000,
+      later: 0,
+      later_at: null,
     }
     const v = withdrawCard(c)
     expect(v.details).toBe('Карта 0000 0000 0000 1234')
     expect(v).toMatchObject({ status: 'Отказано', open: false, reason: 'нет банка', by: '1' })
     expect(v.money.map((m) => plain(m.value))).toEqual(['3 000,00 ₽', '1 000,00 ₽', '2 000,00 ₽', '2 500,00 ₽'])
+  })
+
+  it('карточка: бонусы на удержании отдельной строкой с датой', () => {
+    const c: AdminWithdrawalCard = {
+      item: list.items[1]!,
+      earned: 300000,
+      paid: 0,
+      pending: 150000,
+      available: 0,
+      balance: 150000,
+      later: 150000,
+      later_at: '2026-01-15T10:00:00Z',
+    }
+    const rows = withdrawCard(c).money
+    const later = rows.find((m) => m.label === 'Станет доступно позже')
+    expect(plain(later?.value ?? '')).toBe(plain(`1 500,00 ₽ с ${dt('2026-01-15T10:00:00Z')}`))
+    expect(rows.map((m) => m.label)).toEqual(['Заработано на друзьях', 'Уже выплачено', 'Можно вывести ещё', 'Станет доступно позже', 'На балансе'])
   })
 
   it('причина отказа обязательна и не длиннее 500 знаков', () => {

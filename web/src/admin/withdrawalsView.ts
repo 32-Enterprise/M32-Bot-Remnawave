@@ -49,7 +49,8 @@ export function withdrawRow(w: AdminWithdrawal, now = new Date()) {
 
 export type WithdrawRow = ReturnType<typeof withdrawRow>
 
-/** Карточка заявки: строки «что и сколько», деньги абонента за друзей, причина и кто решил. */
+/** Карточка заявки: строки «что и сколько», деньги абонента за друзей (бонусы на удержании отдельной строкой
+ *  с датой, когда их можно вывести), причина и кто решил. */
 export function withdrawCard(c: AdminWithdrawalCard) {
   const w = c.item
   const st = stateOf(w.status)
@@ -70,6 +71,7 @@ export function withdrawCard(c: AdminWithdrawalCard) {
       { label: 'Заработано на друзьях', value: rub(c.earned) },
       { label: 'Уже выплачено', value: rub(c.paid) },
       { label: 'Можно вывести ещё', value: rub(c.available) },
+      ...(c.later > 0 ? [{ label: 'Станет доступно позже', value: `${rub(c.later)} с ${dt(c.later_at)}` }] : []),
       { label: 'На балансе', value: rub(c.balance) },
     ],
   }
