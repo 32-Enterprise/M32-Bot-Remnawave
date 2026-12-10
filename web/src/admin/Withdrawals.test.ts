@@ -1,0 +1,85 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { golden } from '../lib/testing/golden'
+import type { AdminMe, AdminWithdrawalCard, AdminWithdrawalList } from '../lib/types.gen'
+import { session } from './session.svelte'
+import { button, fakeServer, settle, showScreen, type, unmountScreen } from './testServer'
+import Withdrawals from './Withdrawals.svelte'
+
+afterEach(() => unmountScreen())
+
+const list = golden<AdminWithdrawalList>('admin_withdrawals_list')
+const item = list.items[1]!
+const card: AdminWithdrawalCard = {
+  item: { ...item, details: 'Карта 0000 0000 0000 1234' },
+  earned: 300000,
+  paid: 0,
+  pending: item.amount,
+  available: 0,
+  balance: 0,
+}
+
+describe('экран «Выводы»', () => {
+  it('сначала ждущие решения, поиск на сервере, реквизиты в списке маской', async () => {
+    session.me = golden<AdminMe>('admin_me_owner')
+    const calls = fakeServer({ 'GET /withdrawals': list })
+    const root = await showScreen(Withdrawals)
+    expect(calls[0]?.path).toBe('/withdrawals?status=open')
+    expect(root.querySelector('[role=tab][aria-selected="true"]')?.textContent).toBe('Ждут решения')
+    expect(root.querySelectorAll('tbody tr')).toHaveLength(2)
+    expect(root.textContent).toContain('•••• 1234')
+    expect(root.textContent).not.toContain('0000 0000')
+    expect(root.querySelector('a[href="#/money/withdrawals/9"]')).not.toBeNull()
+
+    type(root.querySelector('input[type=search]') as HTMLInputElement, '@user3001')
+    root.querySelector('form[role=search]')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await settle()
+    expect(calls.at(-1)?.path).toBe('/withdrawals?status=open&q=%40user3001')
+
+    button(root, 'Все').click()
+    await settle()
+    expect(calls.at(-1)?.path).toBe('/withdrawals?q=%40user3001')
+  })
+
+  it('карточка: реквизиты целиком, «Выплачено» через подтверждение', async () => {
+    session.me = golden<AdminMe>('admin_me_owner')
+    const calls = fakeServer({ 'GET /withdrawals': list, [`GET /withdrawals/${item.id}`]: card, [`POST /withdrawals/${item.id}/paid`]: {} })
+    const root = await showScreen(Withdrawals, { arg: String(item.id) })
+    const sheet = root.querySelector('[role=dialog][aria-label="Заявка на вывод"]') as HTMLElement
+    expect(sheet.textContent).toContain('Карта 0000 0000 0000 1234')
+    expect(sheet.querySelector('a[href="#/users/7"]')?.textContent).toBe('@user3001')
+    button(sheet, 'Выплачено').click()
+    await settle()
+    expect(root.querySelector('[role=alertdialog] h2')?.textContent).toBe('Отметить выплату?')
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    button(root.querySelector('[role=alertdialog]') as HTMLElement, 'Выплачено').click()
+    await settle()
+    expect(calls.find((c) => c.method === 'POST')).toEqual({ method: 'POST', path: `/withdrawals/${item.id}/paid`, body: {}, type: 'application/json' })
+    expect(root.textContent).toContain('Отмечено: выплачено')
+  })
+
+  it('отказ только с причиной, причина уходит на сервер', async () => {
+    session.me = golden<AdminMe>('admin_me_owner')
+    const calls = fakeServer({ 'GET /withdrawals': list, [`GET /withdrawals/${item.id}`]: card, [`POST /withdrawals/${item.id}/reject`]: {} })
+    const root = await showScreen(Withdrawals, { arg: String(item.id) })
+    button(root, 'Отказать').click()
+    await settle()
+    const dialog = root.querySelector('[role=alertdialog]') as HTMLElement
+    expect(button(dialog, 'Отказать').disabled).toBe(true)
+    type(dialog.querySelector('textarea')!, 'Номер карты неполный')
+    expect(button(dialog, 'Отказать').disabled).toBe(false)
+    button(dialog, 'Отказать').click()
+    await settle()
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ reason: 'Номер карты неполный' })
+  })
+
+  it('решённая заявка без кнопок решения, с причиной отказа', async () => {
+    session.me = golden<AdminMe>('admin_me_owner')
+    const done = { ...card, item: { ...card.item, status: 'rejected', reason: 'Номер карты неполный', admin_tg: 1, decided_at: '2026-01-02T10:00:00Z' } }
+    fakeServer({ 'GET /withdrawals': list, [`GET /withdrawals/${item.id}`]: done })
+    const root = await showScreen(Withdrawals, { arg: String(item.id) })
+    const sheet = root.querySelector('[role=dialog][aria-label="Заявка на вывод"]')!
+    expect([...sheet.querySelectorAll('button')].map((b) => b.textContent?.trim())).not.toContain('Выплачено')
+    expect(sheet.textContent).toContain('Номер карты неполный')
+    expect(sheet.textContent).toContain('Отказано')
+  })
+})

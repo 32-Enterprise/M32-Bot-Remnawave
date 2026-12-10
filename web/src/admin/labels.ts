@@ -23,6 +23,7 @@ export const ledgerReason: Record<string, string> = {
   referral: 'за приглашение',
   admin: 'правка админом',
   refund: 'возврат',
+  withdraw: 'заявка на вывод',
   import: 'перенос из старого бота',
 }
 
@@ -92,6 +93,8 @@ export const actionTitles: Record<string, string> = {
   'user.ban': 'бан',
   'user.message': 'сообщение абоненту',
   'user.unban': 'разбан',
+  'withdraw.paid': 'выплата за друзей',
+  'withdraw.reject': 'отказ в выводе',
 }
 
 const prefixes: [string, string][] = [

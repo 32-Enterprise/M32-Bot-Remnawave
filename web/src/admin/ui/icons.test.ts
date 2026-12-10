@@ -18,7 +18,7 @@ describe('значки админки', () => {
   })
 
   it('у пунктов меню плотные значки, у неизвестного экрана список', () => {
-    const ids = ['overview', 'payments', 'gateways', 'users', 'tariffs', 'promos', 'campaigns', 'broadcasts', 'miniapp', 'design', 'palette', 'texts', 'notifications', 'team', 'audit', 'maintenance', 'settings']
+    const ids = ['overview', 'payments', 'withdrawals', 'gateways', 'users', 'tariffs', 'promos', 'campaigns', 'broadcasts', 'miniapp', 'design', 'palette', 'texts', 'notifications', 'team', 'audit', 'maintenance', 'settings']
     for (const id of ids) expect(tags(ICONS[navIcon(id)]).some(({ attrs }) => !cls(attrs).includes('s')), id).toBe(true)
     expect(navIcon('нет-такого')).toBe('list')
   })

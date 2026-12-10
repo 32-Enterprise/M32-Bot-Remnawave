@@ -96,6 +96,8 @@
     "text.set",
     "user.ban",
     "user.message",
-    "user.unban"
+    "user.unban",
+    "withdraw.paid",
+    "withdraw.reject"
   ]
 }

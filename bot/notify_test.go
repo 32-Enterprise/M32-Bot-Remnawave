@@ -133,6 +133,18 @@ func TestEventsToTopics(t *testing.T) {
 	}
 }
 
+// Событие о заявке на вывод: в теме платежей без реквизитов, под ним одна кнопка, открыть заявку в админке.
+func TestWithdrawEvent(t *testing.T) {
+	e := newEnv(t)
+	u := e.start(t)
+	e.bind(t, chat)
+	if err := e.b.Admin(context.Background(), core.AdminTask{Topic: core.TopicPayments, Key: "admin.withdraw_new",
+		Vars: map[string]string{"user_id": itoa(u.ID), "amount": "150000", "id": "7"}}); err != nil {
+		t.Fatal(err)
+	}
+	golden(t, "event_withdraw", e.api.take())
+}
+
 // goneTopicAPI отвечает «тема не найдена» на первую отправку в тему.
 type goneTopicAPI struct {
 	*fakeAPI

@@ -432,6 +432,7 @@ export interface AdminMenu {
   broadcast_running: boolean | null;
   miniapp: boolean | null;
   maintenance: boolean | null;
+  open_withdrawals: number | null;
 }
 
 export interface AdminNotify {
@@ -791,6 +792,39 @@ export interface AdminUserRow {
   balance: number;
   expires_at: string | null;
   created_at: string;
+}
+
+export interface AdminWithdrawReject {
+  reason: string;
+}
+
+export interface AdminWithdrawal {
+  id: number;
+  user_id: number;
+  tg_id: number;
+  username: string;
+  email: string;
+  amount: number;
+  details: string;
+  status: string;
+  reason: string;
+  admin_tg: number;
+  created_at: string;
+  decided_at: string | null;
+}
+
+export interface AdminWithdrawalCard {
+  item: AdminWithdrawal;
+  earned: number;
+  paid: number;
+  pending: number;
+  available: number;
+  balance: number;
+}
+
+export interface AdminWithdrawalList {
+  items: AdminWithdrawal[];
+  next: number;
 }
 
 export interface AppView {

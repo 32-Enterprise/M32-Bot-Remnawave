@@ -177,6 +177,13 @@ func (s faultStore) Ledger(a0 context.Context, a1 int64, a2 int) (_ []core.Ledge
 	return
 }
 
+func (s faultStore) OpenWithdrawals(a0 context.Context) (_ core.PendingPays, err error) {
+	if err = s.f.hit("Store.OpenWithdrawals"); err == nil {
+		return s.Inspect.OpenWithdrawals(a0)
+	}
+	return
+}
+
 func (s faultStore) PayFunnel(a0 context.Context, a1 time.Time, a2 time.Time, a3 time.Time) (_ core.PayFunnel, err error) {
 	if err = s.f.hit("Store.PayFunnel"); err == nil {
 		return s.Inspect.PayFunnel(a0, a1, a2, a3)
@@ -390,6 +397,13 @@ func (s faultStore) UserWithdrawals(a0 context.Context, a1 int64, a2 int) (_ []c
 func (s faultStore) WaitingRequests(a0 context.Context, a1 time.Time) (_ []core.Confirm, err error) {
 	if err = s.f.hit("Store.WaitingRequests"); err == nil {
 		return s.Inspect.WaitingRequests(a0, a1)
+	}
+	return
+}
+
+func (s faultStore) Withdrawals(a0 context.Context, a1 core.WithdrawFilter, a2 int) (_ []core.WithdrawRow, err error) {
+	if err = s.f.hit("Store.Withdrawals"); err == nil {
+		return s.Inspect.Withdrawals(a0, a1, a2)
 	}
 	return
 }

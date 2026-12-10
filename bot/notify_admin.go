@@ -30,7 +30,21 @@ func (b *Bot) Admin(ctx context.Context, n core.AdminTask) error {
 	}
 	r := b.sysReq()
 	text, uid := b.eventText(ctx, r, n)
-	return b.toTopic(ctx, ch, n.Topic, Screen{Text: text, Rows: b.adminRows(r, n.Topic, uid, false)})
+	rows := b.adminRows(r, n.Topic, uid, false)
+	if strings.HasPrefix(n.Key, "admin.withdraw_") {
+		rows = b.withdrawRows(r, n.Vars["id"])
+	}
+	return b.toTopic(ctx, ch, n.Topic, Screen{Text: text, Rows: rows})
+}
+
+// withdrawRows это кнопка под событием о заявке на вывод: открыть заявку в админке, там реквизиты и решение.
+// Бан и дни под ним не к месту: человек просит свои деньги.
+func (b *Bot) withdrawRows(r *req, id string) [][]Button {
+	n, ok := parseInt(id)
+	if !ok || n <= 0 || b.url == "" {
+		return nil
+	}
+	return [][]Button{{{Key: "btn.open_admin", Text: b.t(r, "btn.open_admin", nil), URL: b.url + "/admin/#/money/withdrawals/" + itoa(n)}}}
 }
 
 // Owner шлёт тревогу безопасности владельцу в личку.

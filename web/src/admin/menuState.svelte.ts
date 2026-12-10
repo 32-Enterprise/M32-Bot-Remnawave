@@ -21,6 +21,8 @@ export function metaOf(key: StateKey | undefined, s: AdminMenu | null, head = fa
   switch (key) {
     case 'pending':
       return s.pending_payments ? { text: head ? num(s.pending_payments) : `${num(s.pending_payments)} ждут`, warn: true } : null
+    case 'withdrawals':
+      return s.open_withdrawals ? { text: head ? num(s.open_withdrawals) : `${num(s.open_withdrawals)} ждут`, warn: true } : null
     case 'gateways':
       return s.gateways ? { text: `${s.gateways.on} вкл`, warn: false } : null
     case 'active':

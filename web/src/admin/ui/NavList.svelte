@@ -6,7 +6,7 @@
   import { navIcon } from './navIcons'
 
   // Меню плоским списком: разделы из одного экрана сверху без подписи, остальные группами с подписью раздела.
-  // Пункт: значок, название, справа только счётчик ждущих платежей. Выбранный на ступень темнее, значок цветом бренда.
+  // Пункт: значок, название, справа только счётчик ждущих: платежей и заявок на вывод. Выбранный на ступень темнее, значок цветом бренда.
   let {
     sections,
     current,
@@ -16,7 +16,7 @@
 
   const top = $derived(sections.filter(isSingle).map((s) => s.items[0]!))
   const groups = $derived(sections.filter((s) => !isSingle(s)))
-  const count = (it: Item) => (it.state === 'pending' ? (metaOf('pending', live, true)?.text ?? '') : '')
+  const count = (it: Item) => (it.state === 'pending' || it.state === 'withdrawals' ? (metaOf(it.state, live, true)?.text ?? '') : '')
 </script>
 
 {#snippet link(it: Item)}

@@ -26,6 +26,14 @@ describe('пункты «Нужно внимание»', () => {
     expect(v.warn).toBe(true)
   })
 
+  it('заявки на вывод: число, сумма, самая старая и кнопка к «Выводам»', () => {
+    const v = signalView(signal({ kind: 'withdrawals', screen: 'withdrawals', count: 2, amount: 250000, since: '2026-01-01T12:00:00Z' }), now)
+    expect(v.title).toBe('2 заявки на вывод ждут решения')
+    expect(v.text.replace(/\s/g, ' ')).toBe('На 2 500 ₽. Самая старая ждёт 2 ч 14 мин.')
+    expect(v.href).toBe('#/money/withdrawals')
+    expect(v.warn).toBe(true)
+  })
+
   it('касса без ключей открывает «Кассы» на этой кассе', () => {
     const v = signalView(signal({ kind: 'gateway_no_keys', screen: 'gateways', target: 'pally', title: 'Pally' }), now)
     expect(v.title).toBe('Касса Pally без ключей')

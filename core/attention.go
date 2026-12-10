@@ -9,6 +9,7 @@ import (
 // Сигналы блока «Нужно внимание» в порядке показа.
 const (
 	SignalPendingPays = "pending_payments" // платежи ждут ответа кассы дольше часа
+	SignalWithdrawals = "withdrawals"      // заявки на вывод денег за друзей ждут решения
 	SignalNoKeys      = "gateway_no_keys"  // касса включена, а ключей нет
 	SignalRequests    = "requests"         // заявки ждут «Да» владельца
 	SignalStuck       = "stuck_tasks"      // зависшие задачи очереди
@@ -27,7 +28,7 @@ type Signal struct {
 	Target string // что открыть на экране: касса или вид заявки, пусто у остальных
 	Title  string // название кассы, как его видят абоненты
 	Count  int
-	Amount int64     // сумма ждущих платежей, копейки
+	Amount int64     // сумма ждущих платежей или заявок на вывод, копейки
 	Since  time.Time // самый старый ждущий платёж или заявка; нулевое время у остальных сигналов
 	Users  []int64   // абоненты зависших задач, не больше 20
 }
@@ -40,8 +41,8 @@ var requestScreens = map[string]string{
 }
 
 // Attention собирает сигналы «Нужно внимание» из того, что ядро уже знает. Любой вошедший админ: сигнал
-// считается, только если у админа есть право на экран решения (платежи stats, зависшие задачи users, остальное
-// только владелец). Пустой список значит, что всё в порядке. Журнал не пишется: это чтение.
+// считается, только если у админа есть право на экран решения (платежи stats, заявки на вывод grant, зависшие
+// задачи users, остальное только владелец). Пустой список значит, что всё в порядке. Журнал не пишется: это чтение.
 func (c *Core) Attention(ctx context.Context, actor Actor) ([]Signal, error) {
 	a, err := c.readAs(ctx, actor, "", "attention.get")
 	if err != nil {
@@ -56,6 +57,15 @@ func (c *Core) Attention(ctx context.Context, actor Actor) ([]Signal, error) {
 		}
 		if p.Count > 0 {
 			out = append(out, Signal{Kind: SignalPendingPays, Screen: "payments", Count: p.Count, Amount: p.Amount, Since: p.Oldest})
+		}
+	}
+	if allowed(a, PermGrant) {
+		w, err := c.store.OpenWithdrawals(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if w.Count > 0 {
+			out = append(out, Signal{Kind: SignalWithdrawals, Screen: "withdrawals", Count: w.Count, Amount: w.Amount, Since: w.Oldest})
 		}
 	}
 	if a.Owner {

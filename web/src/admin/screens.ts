@@ -18,6 +18,7 @@ import Tariffs from './Tariffs.svelte'
 import Team from './Team.svelte'
 import Texts from './Texts.svelte'
 import Users from './Users.svelte'
+import Withdrawals from './Withdrawals.svelte'
 
 type Screen = Component<{ arg?: string }>
 
@@ -29,6 +30,7 @@ export const screens: Record<string, Screen> = {
   overview: plain(Overview),
   users: Users,
   payments: plain(Payments),
+  withdrawals: Withdrawals,
   tariffs: plain(Tariffs),
   promos: plain(Promos),
   campaigns: plain(Campaigns),

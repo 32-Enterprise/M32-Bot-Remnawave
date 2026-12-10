@@ -3,6 +3,7 @@ package coretest
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/32-Enterprise/worker/core"
@@ -104,4 +105,40 @@ func (t *tx) CloseWithdrawal(c core.Withdrawal) (bool, error) {
 	w.Status, w.Reason, w.AdminTg, w.DecidedAt = c.Status, c.Reason, c.AdminTg, c.DecidedAt.Truncate(time.Second).UTC()
 	t.st.wd[w.ID] = w
 	return true, nil
+}
+
+// Withdrawals ищет, как запрос store: номер заявки или Telegram ID, начало имени без учёта регистра.
+func (s *Store) Withdrawals(_ context.Context, f core.WithdrawFilter, limit int) ([]core.WithdrawRow, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []core.WithdrawRow
+	for _, w := range s.st.wd {
+		u := s.st.users[w.UserID]
+		switch {
+		case f.After > 0 && w.ID >= f.After, f.ID > 0 && w.ID != f.ID, f.Status != "" && w.Status != f.Status,
+			f.Number > 0 && w.ID != f.Number && u.TgID != f.Number,
+			f.UsernamePrefix != "" && !strings.HasPrefix(strings.ToLower(u.Username), strings.ToLower(f.UsernamePrefix)):
+			continue
+		}
+		out = append(out, core.WithdrawRow{Withdrawal: w, TgID: u.TgID, Username: u.Username, Email: u.Email})
+	}
+	slices.SortFunc(out, func(a, b core.WithdrawRow) int { return int(b.Withdrawal.ID - a.Withdrawal.ID) })
+	return out[:min(limit, len(out))], nil
+}
+
+func (s *Store) OpenWithdrawals(_ context.Context) (core.PendingPays, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out core.PendingPays
+	for _, w := range s.st.wd {
+		if w.Status != core.WithdrawOpen {
+			continue
+		}
+		out.Count++
+		out.Amount += w.Amount
+		if out.Oldest.IsZero() || w.CreatedAt.Before(out.Oldest) {
+			out.Oldest = w.CreatedAt
+		}
+	}
+	return out, nil
 }

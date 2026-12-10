@@ -108,3 +108,58 @@ func (s *CoreStore) UserWithdrawals(ctx context.Context, userID int64, limit int
 	}
 	return out, rows.Err()
 }
+
+// Withdrawals ищет заявки с абонентами, новые первыми. Number ищет номер заявки или Telegram ID абонента,
+// UsernamePrefix начало имени без учёта регистра, знаки LIKE в нём не маска.
+func (s *CoreStore) Withdrawals(ctx context.Context, f core.WithdrawFilter, limit int) ([]core.WithdrawRow, error) {
+	where, args := []string{"1 = 1"}, []any{}
+	add := func(cond string, v ...any) { where, args = append(where, cond), append(args, v...) }
+	if f.After > 0 {
+		add("w.id < ?", f.After)
+	}
+	if f.ID > 0 {
+		add("w.id = ?", f.ID)
+	}
+	if f.Status != "" {
+		add("w.status = ?", string(f.Status))
+	}
+	if f.Number > 0 {
+		add("(w.id = ? OR u.tg_id = ?)", f.Number, f.Number)
+	}
+	if f.UsernamePrefix != "" {
+		add(`u.username LIKE ? ESCAPE '\'`, escapeLike(f.UsernamePrefix)+"%")
+	}
+	cols := "w." + strings.ReplaceAll(withdrawCols, ", ", ", w.")
+	rows, err := s.db.R.QueryContext(ctx, "SELECT "+cols+", COALESCE(u.tg_id, 0), u.username, COALESCE(u.email, '') "+
+		"FROM withdrawals w JOIN users u ON u.id = w.user_id WHERE "+strings.Join(where, " AND ")+" ORDER BY w.id DESC LIMIT ?",
+		append(args, limit)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []core.WithdrawRow
+	for rows.Next() {
+		var r core.WithdrawRow
+		w := &r.Withdrawal
+		var status string
+		var created int64
+		var decided sql.NullInt64
+		if err := rows.Scan(&w.ID, &w.UserID, &w.Amount, &w.Details, &status, &w.Reason, &w.AdminTg, &created, &decided,
+			&r.TgID, &r.Username, &r.Email); err != nil {
+			return nil, err
+		}
+		w.Status, w.CreatedAt, w.DecidedAt = core.WithdrawStatus(status), time.Unix(created, 0).UTC(), unix(decided)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// OpenWithdrawals считает открытые заявки по индексу withdrawals_status.
+func (s *CoreStore) OpenWithdrawals(ctx context.Context) (core.PendingPays, error) {
+	var out core.PendingPays
+	var oldest sql.NullInt64
+	err := s.db.R.QueryRowContext(ctx, "SELECT COUNT(*), COALESCE(SUM(amount), 0), MIN(created_at) FROM withdrawals WHERE status = 'open'").
+		Scan(&out.Count, &out.Amount, &oldest)
+	out.Oldest = unix(oldest)
+	return out, err
+}

@@ -66,5 +66,8 @@ func Types() []reflect.Type {
 		reflect.TypeFor[AdminCampaign](),
 		reflect.TypeFor[AdminCampaignReport](),
 		reflect.TypeFor[AdminRefLeaders](),
+		reflect.TypeFor[AdminWithdrawalList](),
+		reflect.TypeFor[AdminWithdrawalCard](),
+		reflect.TypeFor[AdminWithdrawReject](),
 	}, appTypes()...)
 }

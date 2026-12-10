@@ -58,6 +58,10 @@ type WithdrawStore interface {
 	RefMoney(ctx context.Context, userID int64) (RefMoney, error)
 	// UserWithdrawals отдаёт до limit заявок абонента, новые первыми.
 	UserWithdrawals(ctx context.Context, userID int64, limit int) ([]Withdrawal, error)
+	// Withdrawals отдаёт до limit заявок с абонентами по фильтру, новые первыми. Реквизиты целиком: маску ставит ядро.
+	Withdrawals(ctx context.Context, f WithdrawFilter, limit int) ([]WithdrawRow, error)
+	// OpenWithdrawals считает открытые заявки: сколько, на какую сумму и когда создана самая старая.
+	OpenWithdrawals(ctx context.Context) (PendingPays, error)
 }
 
 // WithdrawTx это записи заявок на вывод внутри транзакции.
