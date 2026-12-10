@@ -2,7 +2,7 @@ STATICCHECK ?= $(shell go env GOPATH)/bin/staticcheck
 GOVULNCHECK ?= $(shell go env GOPATH)/bin/govulncheck
 GREMLINS ?= $(shell go env GOPATH)/bin/gremlins
 
-.PHONY: check cover-core vuln fuzz mutate build types web web-check demo shots
+.PHONY: check cover-core vuln fuzz mutate build types web web-check demo shots readme-shots
 
 # Всё, что должно быть зелёным перед коммитом. Тесты ядра идут на фейке с замером покрытия (cover-core), потом второй
 # раз на настоящей SQLite: фейк хранилища в памяти не должен прятать расхождения с базой. Второй прогон без -race:
@@ -95,3 +95,10 @@ demo:
 SHOTS ?=
 shots:
 	cd web && DEMO_STATE=$(DEMO_STATE) node scripts/shots.mjs $(SHOTS)
+
+# Картинки README в docs/assets/readme (<имя>-light.webp и -dark.webp) из витрины, запущенной с DEMO_YES=1: снимки
+# админки и Mini App, сборка на ровном фоне, сжатие cwebp. Настройки витрины возвращает как были.
+# Только часть картинок: make readme-shots README_SHOTS="hero views".
+README_SHOTS ?=
+readme-shots:
+	cd web && DEMO_STATE=$(DEMO_STATE) node scripts/readme-shots.mjs $(README_SHOTS)
