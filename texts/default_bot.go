@@ -192,6 +192,8 @@ var botDefs = []Def{
 		En: "Request canceled, {amount} is back on your balance."},
 	{Key: "ref.withdraw_details", Default: "<b>Куда перевести деньги?</b>\nПришлите одним сообщением номер карты и банк или номер телефона для перевода, до 200 знаков. Они нужны только для выплаты.",
 		En: "<b>Where should we send the money?</b>\nSend in one message a card number and bank, or a phone number for a transfer, up to 200 characters. This is used only to pay you."},
+	{Key: "ref.bonus_withdraw", Default: "Эти деньги можно потратить на подписку или вывести.",
+		En: "You can spend this money on a subscription or withdraw it."},
 	{Key: "ref.bonus_days", Params: []string{"days"}, Default: "За первую оплату друга по вашей ссылке ваша подписка продлится на {days|день|дня|дней}, если она у вас есть или была.",
 		En: "When a friend makes their first payment via your link, your subscription is extended by {days|day|days}, if you have or had one."},
 	{Key: "btn.copy_ref", Default: "Скопировать ссылку",

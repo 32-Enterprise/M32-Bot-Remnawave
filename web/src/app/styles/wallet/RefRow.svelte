@@ -17,7 +17,7 @@
   const ref = refLoader(app)
   const r = $derived($ref.status === 'ready' ? $ref.data : null)
   const line = $derived.by(() => {
-    if (!r || r.invited === 0) return refTile(r, $t, 'app.wallet_ref_hint', 'app.wallet_ref_hint_days')
+    if (!r || r.invited === 0) return refTile(r, $t, 'app.wallet_ref_hint')
     if (r.reward === 'days') return $t('app.wallet_ref_stats_days', { n: r.invited, days: r.earned_days })
     return $t('app.wallet_ref_stats', { n: r.invited, amount: money($t, r.earned, lang) })
   })

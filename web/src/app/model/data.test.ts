@@ -59,19 +59,24 @@ describe('чтение для видов', () => {
   const t = (k: string, v?: Record<string, unknown>) => (v ? `${k}:${JSON.stringify(v)}` : k)
   const ref = { link: 'l', invited: 0, bought: 0, earned: 1500, reward: 'money', days: 0, earned_days: 0, withdraw: null }
   const days = { ...ref, earned: 0, reward: 'days', days: 7, earned_days: 14 }
+  const wd = { on: true, min: 50000, available: 1500, later: 0, later_at: null, paid: 0, open: null, history: [] }
 
   it('подсказка приглашения по режиму бонуса; дней ноль или не загрузилось: пусто', () => {
     expect(refHint(ref, t)).toBe('app.ref_hint')
+    expect(refHint({ ...ref, withdraw: wd }, t)).toBe('app.ref_hint_withdraw')
+    // Вывод выключен, а заявка осталась: подсказка без вывода.
+    expect(refHint({ ...ref, withdraw: { ...wd, on: false } }, t)).toBe('app.ref_hint')
     expect(refHint(days, t)).toBe('app.ref_hint_days:{"days":7}')
     expect(refHint({ ...days, days: 0 }, t)).toBe('')
     expect(refHint(null, t)).toBe('')
   })
 
   it('короткая подпись плитки «Друзья» по режиму бонуса', () => {
-    expect(refTile(ref, t, 'app.wallet_ref_hint', 'app.wallet_ref_hint_days')).toBe('app.wallet_ref_hint')
-    expect(refTile(days, t, 'app.wallet_ref_hint', 'app.wallet_ref_hint_days')).toBe('app.wallet_ref_hint_days:{"days":7}')
-    expect(refTile({ ...days, days: 0 }, t, 'app.wallet_ref_hint', 'app.wallet_ref_hint_days')).toBe('')
-    expect(refTile(null, t, 'app.wallet_ref_hint', 'app.wallet_ref_hint_days')).toBe('')
+    expect(refTile(ref, t, 'app.wallet_ref_hint')).toBe('app.wallet_ref_hint')
+    expect(refTile({ ...ref, withdraw: wd }, t, 'app.wallet_ref_hint')).toBe('app.wallet_ref_hint_withdraw')
+    expect(refTile(days, t, 'app.wallet_ref_hint')).toBe('app.wallet_ref_hint_days:{"days":7}')
+    expect(refTile({ ...days, days: 0 }, t, 'app.wallet_ref_hint')).toBe('')
+    expect(refTile(null, t, 'app.wallet_ref_hint')).toBe('')
   })
 
   it('сколько получено за друзей: деньги или дни подписки с подписью', () => {

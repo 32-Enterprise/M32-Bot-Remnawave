@@ -37,7 +37,7 @@
       <section class="w-group w-rise d1">
         <div class="head">
           <span class="w-sq lg" style:--c="var(--w-sq-pink)"><I name="users" /></span>
-          <span class="w-t"><b>{$t('app.wallet_friends')}</b><small>{refTile(r, $t, 'app.wallet_ref_hint', 'app.wallet_ref_hint_days')}</small></span>
+          <span class="w-t"><b>{$t('app.wallet_friends')}</b><small>{refTile(r, $t, 'app.wallet_ref_hint')}</small></span>
         </div>
         <dl class="stats">
           <div><dt>{$t('app.ref_invited')}</dt><dd class="w-num">{r.invited}</dd></div>

@@ -100,5 +100,16 @@ describe.each(views)('вывод за друзей, вид %s', (style, comp) =>
   it('вывод выключен: блока нет', async () => {
     const { root } = await show(style, comp, { ref: vi.fn(async () => base) })
     expect(root.textContent).not.toContain('app.withdraw_available')
+    expect(root.textContent).not.toContain('_withdraw')
+  })
+
+  it('режимы не смешиваются: с выводом подсказка о выводе, в днях ни слова о деньгах и выводе', async () => {
+    const withWd = await show(style, comp, { ref: vi.fn(async () => ({ ...base, withdraw: on })) })
+    expect(withWd.root.textContent).toContain('app.ref_hint_withdraw')
+    expect(withWd.root.textContent).not.toMatch(/_days\b|app\.ref_earned_days/)
+    stop?.()
+    const days = await show(style, comp, { ref: vi.fn(async () => ({ ...base, reward: 'days', days: 7, earned: 0, earned_days: 14 })) })
+    expect(days.root.textContent).toContain('app.ref_hint_days')
+    expect(days.root.textContent).not.toMatch(/_withdraw|app\.withdraw_|app\.ref_earned\b/)
   })
 })

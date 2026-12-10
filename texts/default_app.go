@@ -204,6 +204,8 @@ var appDefs = []Def{
 	{Key: "app.devices_reset_confirm", Default: "Точно сбросить все?", En: "Reset them all?"},
 	{Key: "app.ref_title", Default: "Пригласить друзей", En: "Invite friends"},
 	{Key: "app.ref_hint", Default: "Когда друг купит подписку по вашей ссылке, вам придёт бонус на баланс.", En: "When a friend buys a subscription with your link, you get a bonus on your balance."},
+	{Key: "app.ref_hint_withdraw", Default: "Когда друг купит подписку по вашей ссылке, вам придёт бонус на баланс. Его можно потратить на подписку или вывести.",
+		En: "When a friend buys a subscription with your link, you get a bonus on your balance. You can spend it on a subscription or withdraw it."},
 	{Key: "app.ref_hint_days", Params: []string{"days"}, Default: "Когда друг впервые купит подписку по вашей ссылке, ваша подписка продлится на {days|день|дня|дней}, если она у вас есть или была.",
 		En: "When a friend first buys a subscription with your link, yours is extended by {days|day|days}, if you have or had one."},
 	{Key: "app.ref_share", Default: "Поделиться", En: "Share"},

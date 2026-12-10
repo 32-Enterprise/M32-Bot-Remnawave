@@ -21,16 +21,16 @@ export const historyLoader = (d: Deps, on = true, opts: Opts = {}): Loader<Histo
 
 export const refLoader = (d: Deps, on = true, opts: Opts = {}): Loader<RefResponse> => quiet(on, () => d.ep.ref(), { link: '', invited: 0, bought: 0, earned: 0, reward: 'money', days: 0, earned_days: 0, withdraw: null }, opts)
 
-/** Текст по режиму бонуса за друга: в режиме дней ключ days с числом дней (дней ноль: пусто), иначе ключ money.
- * Режимы не смешиваются. Пока друзья не загрузились, пусто. */
-export function refTile(r: RefResponse | null, t: Translate, money: string, days: string): string {
+/** Текст по режиму бонуса за друга из ключа base: в режиме дней base_days с числом дней (дней ноль: пусто), в режиме
+ * денег с включённым выводом base_withdraw, иначе base. Режимы не смешиваются. Пока друзья не загрузились, пусто. */
+export function refTile(r: RefResponse | null, t: Translate, base: string): string {
   if (!r) return ''
-  if (r.reward === 'days') return r.days > 0 ? t(days, { days: r.days }) : ''
-  return t(money)
+  if (r.reward === 'days') return r.days > 0 ? t(base + '_days', { days: r.days }) : ''
+  return t(r.withdraw?.on ? base + '_withdraw' : base)
 }
 
-/** Подсказка приглашения: о днях подписки в режиме дней, о бонусе на баланс в режиме денег. */
-export const refHint = (r: RefResponse | null, t: Translate): string => refTile(r, t, 'app.ref_hint', 'app.ref_hint_days')
+/** Подсказка приглашения: о днях подписки в режиме дней, о бонусе на баланс в режиме денег, о выводе, если он включён. */
+export const refHint = (r: RefResponse | null, t: Translate): string => refTile(r, t, 'app.ref_hint')
 
 /** Сколько получено за друзей по режиму бонуса: дни подписки или деньги на баланс, с подписью цифры. */
 export function refGot(r: RefResponse, t: Translate, lang: string): { value: string; label: string } {

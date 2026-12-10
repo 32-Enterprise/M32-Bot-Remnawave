@@ -28,7 +28,7 @@
 {#if ref}
   <button class="invite au-press" type="button" onclick={() => router.go('/ref')}>
     <span class="t">{$t('app.tile_ref')}</span>
-    <span class="s">{refTile($friends.status === 'ready' ? $friends.data : null, $t, 'app.aura_ref_hint', 'app.aura_ref_hint_days')}</span>
+    <span class="s">{refTile($friends.status === 'ready' ? $friends.data : null, $t, 'app.aura_ref_hint')}</span>
   </button>
 {/if}
 

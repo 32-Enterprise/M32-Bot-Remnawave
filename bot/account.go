@@ -60,8 +60,8 @@ func (b *Bot) showRef(ctx context.Context, r *req) error {
 }
 
 // refBonus это строка о том, что получит пригласивший за первую оплату друга, с пустой строкой перед ней, по режиму
-// бонуса: в режиме дней дни подписки из ядра (RefDays), иначе деньги из ref.first_fixed и ref.first_percent.
-// Ничего нет: строки нет.
+// бонуса: в режиме дней дни подписки из ядра (RefDays), иначе деньги из ref.first_fixed и ref.first_percent, а при
+// включённом выводе ещё и что их можно вывести. Ничего нет: строки нет.
 func (b *Bot) refBonus(r *req) string {
 	if b.core.RefReward() == core.RefRewardDays {
 		if days := b.core.RefDays(); days > 0 {
@@ -82,7 +82,11 @@ func (b *Bot) refBonus(r *req) string {
 	default:
 		return ""
 	}
-	return "\n\n" + b.t(r, key, vars)
+	text := "\n\n" + b.t(r, key, vars)
+	if b.core.WithdrawOn() {
+		text += " " + b.t(r, "ref.bonus_withdraw", nil)
+	}
+	return text
 }
 
 func (b *Bot) onPromoAsk(ctx context.Context, r *req, _ Data) error {
