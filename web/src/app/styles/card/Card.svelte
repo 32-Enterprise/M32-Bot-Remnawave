@@ -230,10 +230,12 @@
       0 20px 40px -18px rgb(0 0 0 / 0.7);
   }
 
+  /* Колонка не шире карты: длинная строка (ссылка, имя) режется у себя многоточием, а не раздвигает карту. */
   .cin {
     position: absolute;
     inset: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr auto;
     padding: 20px 20px 22px;
   }
