@@ -51,8 +51,14 @@ var demoPeople = []demoPerson{
 	{2022, "darya", "Дарья", "ru", 0.6, "none", 0, 0, "", "tgads"},
 	{2023, "egor_b", "Егор", "ru", 3, "balance", 0, 0, "stars", ""},
 	{2024, "alina", "Алина", "ru", 5, "paid", 1, 30, "yookassa", ""},
+	{2026, "lena_w", "Лена", "ru", 1.5, "paid", 0, 30, "yookassa", ""},
 	{2025, "timur", "Тимур", "ru", 0.3, "none", 0, 0, "", ""},
 }
+
+// demoFriendOf это кто кого пригласил личной ссылкой: друг и пригласивший по Telegram ID. У Ивана (Mini App
+// «с подпиской») бонусы за друзей старше удержания, которые можно вывести, и свежий, который станет доступен позже.
+// Лена купила, пока за друзей давали дни: у Ивана есть и дни за друга.
+var demoFriendOf = map[int64]int64{2003: 2002, 2004: 2001, 2005: 2001, 2011: 2001, 2024: 2001, 2026: 2001}
 
 // plan раскладывает историю витрины по времени.
 func (sd *seeder) plan() {
@@ -66,7 +72,17 @@ func (sd *seeder) plan() {
 		}
 		return nil
 	})
+	sd.at(45, "приглашения", func() error {
+		for _, kv := range [][2]string{{"ref.first_percent", "20"}, {"ref.withdraw", "true"}, {"ref.withdraw_min", "10000"}} {
+			if err := sd.setting(kv[0], kv[1]); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	sd.at(30, "промокоды", sd.makePromos)
+	sd.at(1.6, "приглашения днями", func() error { return sd.setting("ref.reward", "days") })
+	sd.at(1.3, "приглашения деньгами", func() error { return sd.setting("ref.reward", "money") })
 	sd.at(20, "помощники", func() error {
 		if err := sd.confirm(sd.c.RequestAddHelper(sd.ctx, sd.owner, 3001, []core.Perm{core.PermUsers, core.PermStats, core.PermSupport}, "helper password one")); err != nil {
 			return err
@@ -77,6 +93,7 @@ func (sd *seeder) plan() {
 		sd.person(p)
 	}
 	sd.extraPayments()
+	sd.withdrawals()
 	sd.at(9, "рассылка", func() error {
 		b, err := sd.c.CreateBroadcast(sd.ctx, sd.owner, core.Broadcast{Segment: core.SegAll,
 			Text: "<b>Новые серверы в Нидерландах</b>\nСкорость выше, пинг ниже. Обновите подписку в приложении.", ButtonText: "Открыть кабинет",
@@ -141,8 +158,8 @@ func (sd *seeder) person(p demoPerson) {
 		switch {
 		case p.camp != "":
 			u, err = sd.c.RegisterCampaign(sd.ctx, p.tg, p.name, p.lang, p.camp)
-		case p.tg == 2024:
-			u, err = sd.c.RegisterRef(sd.ctx, p.tg, p.name, p.lang, sd.users[2001].RefCode)
+		case demoFriendOf[p.tg] != 0:
+			u, err = sd.c.RegisterRef(sd.ctx, p.tg, p.name, p.lang, sd.users[demoFriendOf[p.tg]].RefCode)
 		default:
 			u, err = sd.c.Register(sd.ctx, p.tg, p.name, p.lang)
 		}
@@ -217,6 +234,29 @@ func (sd *seeder) extraPayments() {
 		_, _, err := sd.c.AdminAdjustOnce(sd.ctx, sd.owner, sd.user(2023), 10000, "Компенсация за простой сервера", sd.nextKey("adjust"))
 		return err
 	})
+}
+
+// withdrawals это заявки на вывод денег за друзей: у Ивана выплаченная и отклонённая, у Марии открытая. Реквизиты
+// выдуманные.
+func (sd *seeder) withdrawals() {
+	var paid, rejected int64
+	request := func(tg, amount int64, details string, id *int64) func() error {
+		return func() error {
+			w, err := sd.c.RequestWithdraw(sd.ctx, sd.user(tg), amount, details, sd.nextKey("withdraw"))
+			if id != nil {
+				*id = w.ID
+			}
+			return err
+		}
+	}
+	sd.at(11, "заявка на вывод", request(2001, 10000, "Карта 2200 0000 0000 4417", &paid))
+	sd.at(10, "вывод выплачен", func() error { _, err := sd.c.PayWithdraw(sd.ctx, sd.owner, paid); return err })
+	sd.at(3, "заявка на вывод", request(2001, 20000, "Карта 2200 0000 0000 9051", &rejected))
+	sd.at(2.5, "вывод отклонён", func() error {
+		_, err := sd.c.RejectWithdraw(sd.ctx, sd.owner, rejected, "Банк не принимает переводы на эту карту, укажите другую")
+		return err
+	})
+	sd.at(0.5, "заявка на вывод", request(2002, 80000, "Карта 2200 0000 0000 3268", nil))
 }
 
 // look задаёт вид: название, палитру, цвета кнопок и фото экрана. Через ядро процесса, сейчас: фото

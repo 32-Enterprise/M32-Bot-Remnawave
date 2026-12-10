@@ -104,9 +104,6 @@
     font: 620 22px/28px var(--font);
     letter-spacing: -0.02em;
   }
-  .later {
-    margin: -6px 0 14px;
-  }
   .open {
     display: grid;
     gap: 8px;
@@ -173,6 +170,9 @@
     color: var(--hint);
     font: 400 15px/20px var(--font);
     text-wrap: pretty;
+  }
+  .p.later {
+    margin: -6px 0 16px;
   }
   .big {
     margin-top: 16px;

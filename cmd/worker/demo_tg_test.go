@@ -61,8 +61,9 @@ func newDemoServer(d *demoTelegram) *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(d.handler))
 }
 
-// loginButton ищет в сообщениях владельцу кнопку входа с кодом code и отдаёт её данные.
-func (d *demoTelegram) loginButton(code string) string {
+// buttons отдаёт данные кнопок с текстом text в сообщениях владельцу в порядке отправки.
+func (d *demoTelegram) buttons(text string) []string {
+	var out []string
 	for _, m := range d.messagesTo(demoOwner) {
 		raw, _ := json.Marshal(m["reply_markup"])
 		var markup struct {
@@ -79,13 +80,52 @@ func (d *demoTelegram) loginButton(code string) string {
 		}
 		for _, row := range markup.Rows {
 			for _, b := range row {
-				if b.Text == code && b.Data != "" {
-					return b.Data
+				if b.Text == text && b.Data != "" {
+					out = append(out, b.Data)
 				}
 			}
 		}
 	}
+	return out
+}
+
+// loginButton ищет в сообщениях владельцу кнопку входа с кодом code и отдаёт её данные.
+func (d *demoTelegram) loginButton(code string) string {
+	if b := d.buttons(code); len(b) > 0 {
+		return b[0]
+	}
 	return ""
+}
+
+// demoYes нажимает «Да» владельца на каждое новое подтверждение (кнопка cf:<номер>:y) один раз, пока витрина
+// работает: обновление уходит боту, как от настоящего Telegram.
+func demoYes(ctx context.Context, a *app, d *demoTelegram) {
+	pressed := map[string]bool{}
+	next := int64(100)
+	tick := time.NewTicker(300 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		for _, data := range d.buttons("Да") {
+			if pressed[data] || !strings.HasPrefix(data, "cf:") || !strings.HasSuffix(data, ":y") {
+				continue
+			}
+			pressed[data] = true
+			next++
+			u := tg.Update{UpdateID: next, CallbackQuery: &tg.CallbackQuery{ID: "demo-yes", Data: data,
+				From:    tg.User{ID: demoOwner, FirstName: "Владелец"},
+				Message: &tg.Message{MessageID: 7, Chat: tg.Chat{ID: demoOwner, Type: "private"}}}}
+			select {
+			case a.tg.updates <- u:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}
 }
 
 // demoLogin проходит ворота и вход владельца так же, как человек: пароль, код на экране, нажатие кнопки с этим

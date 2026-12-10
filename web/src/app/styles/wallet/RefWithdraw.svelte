@@ -37,7 +37,7 @@
   </div>
   {#if w.later && w.later_at}
     <div class="w-row">
-      <span class="w-sq lg" style:--c="var(--w-sq-gray)"><I name="clock" /></span>
+      <span class="w-sq lg" style:--c="var(--w-sq-gray)"><I name="coin" /></span>
       <span class="w-t"><b>{$t('app.withdraw_later_title')}</b><small>{$t('app.withdraw_later_from', { date: date(w.later_at, lang) })}</small></span>
       <span class="w-v"><b class="w-num">{sum(w.later)}</b></span>
     </div>

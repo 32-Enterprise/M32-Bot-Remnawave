@@ -524,7 +524,7 @@
     "app.withdraw_details_hint": "Номер карты и банк или номер телефона для перевода. Они нужны только для выплаты",
     "app.withdraw_edit": "Изменить",
     "app.withdraw_history": "Заявки на вывод",
-    "app.withdraw_later": "Ещё {amount} можно будет вывести, начиная с {date}. Тратить их на подписку можно уже сейчас",
+    "app.withdraw_later": "Ещё {amount} можно будет вывести, начиная с {date}. Тратить их на подписку можно уже сейчас.",
     "app.withdraw_later_from": "Начиная с {date}",
     "app.withdraw_later_title": "Станет доступно позже",
     "app.withdraw_min": "Вывести можно от {min}",
