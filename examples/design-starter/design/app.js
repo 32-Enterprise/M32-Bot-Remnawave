@@ -65,8 +65,12 @@ const lang = () => (en() ? 'en' : 'ru')
  * @param {Record<string, string | number>} [vars]
  */
 const t = (key, vars) => wd.t(key, vars)
-/** @param {number} kop */
-const money = (kop) => new Intl.NumberFormat(lang(), { maximumFractionDigits: 2 }).format(kop / 100) + ' ₽'
+/**
+ * Сумма в рублях, как у встроенных видов: целые без копеек, иначе оба знака копеек (1 069,80 ₽).
+ * @param {number} kop
+ */
+const money = (kop) =>
+  new Intl.NumberFormat(lang(), { minimumFractionDigits: kop % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 }).format(kop / 100) + ' ₽'
 /** @param {string} iso */
 const day = (iso) => new Date(iso).toLocaleDateString(lang(), { day: 'numeric', month: 'long' })
 
