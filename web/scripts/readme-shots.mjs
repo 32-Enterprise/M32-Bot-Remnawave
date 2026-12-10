@@ -3,10 +3,10 @@
 //
 //   node scripts/readme-shots.mjs [hero views brand bot friends admin admin-miniapp]
 //
-// Без имён снимает все картинки. Настройки витрины (вид, палитра, название, иконка, режим приглашений) меняет через
-// API админки, как владелец, и в конце возвращает прежние. Снимки и собранные PNG в web/.demo/readme/, картинки
-// в docs/assets/readme/<имя>-light.webp и -dark.webp. Сжимает cwebp (CWEBP), Chrome из CHROME: узкий телефон
-// снимает только chrome-headless-shell из кэша Playwright, его скрипт находит сам.
+// Без имён снимает все картинки. Настройки витрины (вид, палитра, название, иконка, режим приглашений, аватар бота)
+// меняет через API админки, как владелец, и в конце возвращает прежние. Снимки и собранные PNG в web/.demo/readme/,
+// картинки в docs/assets/readme/<имя>-light.webp и -dark.webp. Сжимает cwebp (CWEBP), Chrome из CHROME: узкий
+// телефон снимает только chrome-headless-shell из кэша Playwright, его скрипт находит сам.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -14,7 +14,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { launch, sleep } from './cdp.mjs'
 import { names, page, WIDTH } from './readme-layout.mjs'
-import { clearEdge, click, fill, icons, NOT_BUSY, scrollTo } from './readme-page.mjs'
+import { clearEdge, click, fill, icons, NOT_BUSY, scrollTo, upload } from './readme-page.mjs'
 import { tab } from './readme-tab.mjs'
 
 const web = fileURLToPath(new URL('..', import.meta.url))
@@ -75,17 +75,18 @@ const brands = [
 ]
 
 // look ставит бренд: настройки и иконку, нарисованную на canvas во вкладке drawTab. Иконка грузится, только если
-// сменилась.
+// сменилась; iconPng это она же в base64 для аватара бота.
 let drawTab
 let lastIcon = ''
+let iconPng = ''
 async function look(brand = brands[0], extra = {}) {
   await set({ 'app.style': 'card', 'ref.reward': 'money', 'app.name': brand.name, 'brand.palette': brand.palette,
     ...(brand.accent ? { 'brand.accent': brand.accent } : {}), ...extra })
   if (lastIcon === brand.icon) return
   const palette = await api('/api/admin/palette')
   const color = brand.accent ?? palette.sets.find((x) => x.name === brand.palette).light.accent
-  const png = await drawTab.evaluate(icons[brand.icon](color))
-  await api('/api/admin/app-icon', { png_base64: png })
+  iconPng = await drawTab.evaluate(icons[brand.icon](color))
+  await api('/api/admin/app-icon', { png_base64: iconPng })
   lastIcon = brand.icon
 }
 
@@ -104,6 +105,7 @@ async function customDesign() {
 }
 
 const problems = []
+let avatar = false
 
 // Вкладки: телефон 390×844 и окно админки 1440×1000 (первый экран ноутбука) с плотностью 2, раскладка шириной 1600
 // с плотностью 1.
@@ -118,8 +120,8 @@ async function phone(t, path, file, caption, opts) {
   await t.phone.open(file, app(path), opts)
   return { ...(await t.phone.png(`${file}-${t.theme}.png`)), caption }
 }
-async function desk(t, screen, file, crop) {
-  await t.desk.open(file, admin(screen))
+async function desk(t, screen, file, crop, opts) {
+  await t.desk.open(file, admin(screen), opts)
   return t.desk.first(`${file}-${t.theme}.png`, crop)
 }
 
@@ -149,9 +151,13 @@ const pictures = {
   },
   async bot(each) {
     await look()
-    for (const screen of ['design', 'profile']) {
-      await each((t) => desk(t, screen, `bot-${screen}`, { inside: 'main.page', bottom: 740 }))
-    }
+    const crop = { inside: 'main.page', bottom: 740 }
+    await each((t) => desk(t, 'design', 'bot-design', crop))
+    // Аватар бота: иконка кабинета. Telegram не отдаёт аватар обратно, превью показывает только что выбранный
+    // файл, поэтому он выбирается на экране профиля, как это делает владелец.
+    avatar = true
+    const run = upload('input[aria-label^="Аватар бота"]', iconPng, 'Аватар поставлен')
+    await each((t) => desk(t, 'profile', 'bot-profile', crop, { run }))
   },
   async friends(each) {
     await look(brands[0], { 'app.style': 'wallet' })
@@ -220,6 +226,8 @@ async function main() {
     await set(Object.fromEntries(keys.map((k) => [k, before[k]])))
     if (oldIcon) await api('/api/admin/app-icon', { png_base64: oldIcon })
     else await api('/api/admin/app-icon/reset', {})
+    // Витрина начинает без аватара бота: снять поставленный.
+    if (avatar) await api('/api/admin/bot-profile/photo/remove', {})
   }
   if (problems.length) console.log(`ошибки страниц:\n${problems.join('\n')}`)
 }

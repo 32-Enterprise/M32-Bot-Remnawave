@@ -90,6 +90,23 @@ export const fill = (selector, value) => `(async () => {
   return 'ok'
 })()`
 
+// Файл в поле выбора файла, как будто его выбрали руками: PNG из base64. Ждёт текст done, им экран говорит, что
+// файл принят.
+export const upload = (selector, base64, done) => `(async () => {
+  const input = document.querySelector(${JSON.stringify(selector)})
+  if (!input) return 'нет'
+  const bytes = Uint8Array.from(atob(${JSON.stringify(base64)}), (c) => c.charCodeAt(0))
+  const files = new DataTransfer()
+  files.items.add(new File([bytes], 'avatar.png', { type: 'image/png' }))
+  input.files = files.files
+  input.dispatchEvent(new Event('change', { bubbles: true }))
+  for (let i = 0; i < 50; i++) {
+    if (document.body.textContent.includes(${JSON.stringify(done)})) return 'ok'
+    await new Promise((r) => setTimeout(r, 100))
+  }
+  return 'нет'
+})()`
+
 // Иконки брендов картинки brand: простые геометрические знаки белым на цвете бренда, PNG 512×512 в base64,
 // нарисованные на canvas.
 const draw = (color, body) => `(() => {
