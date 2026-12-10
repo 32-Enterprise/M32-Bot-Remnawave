@@ -29,6 +29,7 @@ type Store interface {
 	RetentionStore
 	ScreenPhotoStore
 	DesignStore
+	WithdrawStore
 	// EmailCode читает код из письма с читающего соединения: письмо собирается вне транзакции.
 	EmailCode(ctx context.Context, id int64) (EmailCode, error)
 	RecurringStore
@@ -78,6 +79,7 @@ type Tx interface {
 	LinkTx
 	RecurringTx
 	StarSubTx
+	WithdrawTx
 	User(id int64) (User, error)
 	UserByTg(tgID int64) (User, error)
 	// UserByEmail находит абонента по почте (нижний регистр). Нет такого: ErrNotFound.

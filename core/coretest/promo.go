@@ -93,7 +93,7 @@ func (s *Store) RefStats(_ context.Context, userID int64) (core.RefStats, error)
 		if _, ok := buyers[e.UserID]; ok && e.Reason == core.ReasonBuy {
 			buyers[e.UserID] = true
 		}
-		if e.UserID == userID && e.Reason == core.ReasonReferral && e.RefType == "ref_buy" {
+		if e.UserID == userID && refEarned(e) {
 			st.Earned += e.Amount
 		}
 	}
@@ -124,7 +124,7 @@ func (s *Store) refDays() map[int64]int {
 }
 
 // RefLeaders считает, как запрос store: пришло по users.referrer_id, купили по строкам buy приглашённых, деньги
-// по строкам referral за покупки и подарки, дни по отметкам ref_days «номер приглашённого:дни».
+// по правилу заработанного на друзьях (refEarned), дни по отметкам ref_days «номер приглашённого:дни».
 func (s *Store) RefLeaders(_ context.Context, limit int) ([]core.RefLeader, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -148,7 +148,7 @@ func (s *Store) RefLeaders(_ context.Context, limit int) ([]core.RefLeader, erro
 		if f, ok := s.st.users[e.UserID]; ok && e.Reason == core.ReasonBuy && rows[f.ReferrerID] != nil {
 			buyers[f.ReferrerID][f.ID] = true
 		}
-		if r := rows[e.UserID]; r != nil && e.Reason == core.ReasonReferral && (e.RefType == core.RefRefBuy || e.RefType == core.RefRefGift) {
+		if r := rows[e.UserID]; r != nil && refEarned(e) {
 			r.Earned += e.Amount
 		}
 	}

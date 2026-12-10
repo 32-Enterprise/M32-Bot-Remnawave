@@ -102,8 +102,8 @@ func (t *coreTx) SetLimit(key string, count int, until time.Time) error {
 	return err
 }
 
-// RefStats считает приглашённых, купивших из них, заработанные бонусы и начисленные дни (отметки ref_days
-// «номер приглашённого:дни»).
+// RefStats считает приглашённых, купивших из них, заработанное на друзьях (правило core.RefEarnTypes) и начисленные
+// дни (отметки ref_days «номер приглашённого:дни»).
 func (s *CoreStore) RefStats(ctx context.Context, userID int64) (core.RefStats, error) {
 	var st core.RefStats
 	err := s.db.R.QueryRowContext(ctx, `
@@ -111,7 +111,7 @@ func (s *CoreStore) RefStats(ctx context.Context, userID int64) (core.RefStats, 
 			(SELECT COUNT(*) FROM users WHERE referrer_id = ?1),
 			(SELECT COUNT(DISTINCT l.user_id) FROM ledger l JOIN users u ON u.id = l.user_id
 			 WHERE u.referrer_id = ?1 AND l.reason = 'buy'),
-			(SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE user_id = ?1 AND reason = 'referral' AND ref_type = 'ref_buy'),
+			(SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE user_id = ?1 AND `+refEarnedSQL+`),
 			(SELECT COALESCE(SUM(CAST(substr(ref, instr(ref, ':') + 1) AS INTEGER)), 0) FROM notices
 			 WHERE user_id = ?1 AND kind = 'ref_days')`,
 		userID).Scan(&st.Invited, &st.Bought, &st.Earned, &st.Days)
@@ -119,8 +119,8 @@ func (s *CoreStore) RefStats(ctx context.Context, userID int64) (core.RefStats, 
 }
 
 // RefLeaders считает пригласивших с наибольшим числом пришедших по ссылке, до limit строк. Купившие это приглашённые
-// со строкой покупки, деньги это бонусы за покупки и подарки приглашённых (без бонуса, который пригласивший получил
-// сам как приглашённый), дни это сумма отметок ref_days «номер приглашённого:дни». Покупки считаются одним проходом
+// со строкой покупки, деньги это заработанное на друзьях по правилу core.RefEarnTypes (без бонуса, который
+// пригласивший получил сам как приглашённый), дни это сумма отметок ref_days «номер приглашённого:дни». Покупки считаются одним проходом
 // по журналу денег, а не запросом на каждую строку: индекса по пригласившему нет.
 func (s *CoreStore) RefLeaders(ctx context.Context, limit int) ([]core.RefLeader, error) {
 	rows, err := s.db.R.QueryContext(ctx, `
@@ -131,8 +131,7 @@ func (s *CoreStore) RefLeaders(ctx context.Context, limit int) ([]core.RefLeader
 			SELECT f.referrer_id AS id, COUNT(DISTINCT l.user_id) AS n FROM ledger l JOIN users f ON f.id = l.user_id
 			WHERE l.reason = 'buy' AND f.referrer_id IN (SELECT id FROM top) GROUP BY f.referrer_id)
 		SELECT u.id, COALESCE(u.tg_id, 0), u.username, COALESCE(u.email, ''), top.invited, COALESCE(bought.n, 0),
-			(SELECT COALESCE(SUM(amount), 0) FROM ledger
-			 WHERE user_id = u.id AND reason = 'referral' AND ref_type IN ('ref_buy', 'ref_gift')),
+			(SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE user_id = u.id AND `+refEarnedSQL+`),
 			(SELECT COALESCE(SUM(CAST(substr(ref, instr(ref, ':') + 1) AS INTEGER)), 0) FROM notices
 			 WHERE user_id = u.id AND kind = 'ref_days')
 		FROM top JOIN users u ON u.id = top.id LEFT JOIN bought ON bought.id = u.id
