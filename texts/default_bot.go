@@ -32,6 +32,10 @@ var botDefs = []Def{
 	{Key: "bot.trial_started", Params: []string{"app", "days", "traffic", "devices", "until"},
 		Default: "<b>Привет, это {app}</b>\nПробный период уже включён: {days|день|дня|дней}, {traffic} трафика, {devices|устройство|устройства|устройств}. Работает до {until}.\n\nОткройте приложение и подключите устройство: там же оплата и ваши устройства. Если что-то не выйдет, напишите в поддержку, поможем.",
 		En:      "<b>Hi, this is {app}</b>\nYour free trial is already on: {days|day|days}, {traffic} of traffic, {devices|device|devices}. It works until {until}.\n\nOpen the app and connect your device: payments and your devices are there too. If something doesn't work, message support and we'll help."},
+	// Первый экран режима Mini App, когда при первом /start подписка абонента переехала со своего сайта владельца.
+	{Key: "bot.ext_moved", Params: []string{"app", "until"},
+		Default: "<b>Привет, это {app}</b>\nВаша подписка с сайта теперь здесь и работает до {until}. Ссылка та же, переподключаться не нужно.\n\nПродление, оплата и ваши устройства в приложении, кнопка ниже. Если что-то не выйдет, напишите в поддержку, поможем.",
+		En:      "<b>Hi, this is {app}</b>\nYour subscription from the website is here now and works until {until}. The link is the same, no need to reconnect.\n\nRenewal, payments and your devices are in the app, button below. If something doesn't work, message support and we'll help."},
 	{Key: "status.none", Default: "Подписки пока нет",
 		En: "No subscription yet"},
 	{Key: "status.none_trial", Params: []string{"days"}, Default: "Подписки пока нет, {days|день|дня|дней} можно попробовать бесплатно",
