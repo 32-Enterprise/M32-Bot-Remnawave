@@ -10,6 +10,8 @@ const (
 	whyButton = "нажатие кнопки: подтверждение принимает только адресат сообщения, чужое нажатие ErrForbidden"
 	// Воркер, планировщик и вебхуки: зовёт процесс, а не человек.
 	whyJob = "служебная: зовут воркер, планировщик или вебхук кассы и панели, не человек"
+	// whyExt это связь со своим сайтом владельца.
+	whyExt = "служебная: зовёт свой сайт владельца с ключом связи и только с его адреса (ExtAuth проверяет API до вызова)"
 	// Команды запуска и настройки процесса: зовёт cmd/worker при старте или из консоли сервера.
 	whyStart = "служебная: зовёт cmd/worker при старте или консольная команда на сервере"
 	// Чтение открытых данных и настроек без действия над чужим аккаунтом.
@@ -56,6 +58,7 @@ var permExempt = map[string]string{
 	"AutoRenewDue": whyJob, "ChargeDue": whyJob, "CleanCabinet": whyJob, "CleanSupport": whyJob, "CleanBotImports": whyJob,
 	"ExpireDue": whyJob, "ProcessDue": whyJob, "Reconcile": whyJob, "ReconcilePayments": whyJob,
 	"RefundDueGifts": whyJob, "RemindDue": whyJob, "RunBroadcast": whyJob, "SendSummary": whyJob,
+	"ExtPull": whyJob, "ExtGrant": whyExt, "ExtAuth": whyExt, "ExtPullUser": whyUser, "ExtOthers": whyUser,
 	"HandlePanelEvent": whyJob, "Credit": whyJob, "CreditOwn": whyJob, "ChargeRecurring": whyJob,
 	"FindPending": whyJob, "ReportError": whyJob, "Kick": whyJob, "PaymentExternalID": whyJob,
 	"PaymentSource": whyJob,

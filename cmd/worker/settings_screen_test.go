@@ -8,7 +8,8 @@ import (
 )
 
 // У каждой настройки, которую правят на своём экране, есть экран-владелец: «Настройки» её не показывают.
-// Контакт поддержки, приложения подключения и токен бота правят в самих «Настройках» (экран settings).
+// Контакт поддержки, приложения подключения, токен бота и связь со своим сайтом правят в самих «Настройках»
+// (экран settings).
 // Проверка идёт по всем кассам, подключённым к процессу.
 func TestSettingScreens(t *testing.T) {
 	reg := settings.Registry()
@@ -32,7 +33,7 @@ func TestSettingScreens(t *testing.T) {
 		"remind.trial_hours": settings.ScreenNotify, "trial.days": "", "bot.polling": "", "http.addr": "", "pay.presets": "",
 	}
 	prefixes := map[string]string{"notify.": settings.ScreenNotify, "feature.": settings.ScreenDesign, "app.": settings.ScreenMiniApp,
-		"brand.": settings.ScreenBrand}
+		"brand.": settings.ScreenBrand, "ext.": settings.ScreenSettings}
 	seen := 0
 	for _, d := range reg {
 		want, ok := named[d.Key]

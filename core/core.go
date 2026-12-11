@@ -222,6 +222,8 @@ type Deps struct {
 	Telegram TelegramAPI
 	// Photos загружает фото экранов в Telegram. nil: фото экранов не задаются.
 	Photos PhotoUploader
+	// Ext это свой сайт владельца, с которого переезжают подписки. nil: связи нет.
+	Ext ExtSite
 	// Sender шлёт сообщения рассылки. Может быть nil: рассылки не отправляются.
 	Sender BroadcastSender
 	// Texts это редактор текстов бота. Может быть nil: правка текстов недоступна.
@@ -296,6 +298,8 @@ type Core struct {
 	actions  map[string]action
 	backups  BotBackups
 	botFiles pendingFiles
+	ext      ExtSite
+	extMem   extState
 }
 
 // New собирает ядро. Часы, уведомления и журнал можно не задавать: будут настоящие часы,
@@ -317,7 +321,7 @@ func New(d Deps) *Core {
 		mailer: d.Mailer, store: d.Store, clock: d.Clock, cfg: d.Config, panel: d.Panel,
 		notifier: d.Notifier, gateways: d.Gateways, telegram: d.Telegram, photos: d.Photos, channels: d.Channels, group: d.Group, owner: d.OwnerID, log: d.Log,
 		kick: make(chan struct{}, 1), actions: map[string]action{}, filter: d.Secrets, methods: d.Methods,
-		sender: d.Sender, texts: d.Texts, starSubs: d.StarSubs, backups: d.BotBackups,
+		sender: d.Sender, texts: d.Texts, starSubs: d.StarSubs, backups: d.BotBackups, ext: d.Ext,
 	}
 	c.giftKey, c.envMark = d.GiftKey, d.BotTokenEnvMark
 	if len(c.giftKey) == 0 {

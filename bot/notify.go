@@ -46,6 +46,8 @@ var userButton = map[string][2]string{
 	"notify.pay_expired":             {"btn.topup", "tp"},
 	"notify.ref_bonus":               {"btn.ref", "ref"},
 	"notify.ref_days":                {"btn.sub", "sub"},
+	"notify.ext_moved":               {"btn.sub", "sub"},
+	"notify.ext_days":                {"btn.sub", "sub"},
 	"notify.recurring_on":            {"btn.autopay", "rec"},
 	"notify.recurring_ok":            {"btn.sub", "sub"},
 	"notify.recurring_retry":         {"btn.topup", "tp"},

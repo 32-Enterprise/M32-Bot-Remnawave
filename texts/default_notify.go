@@ -42,6 +42,14 @@ var notifyDefs = []Def{
 	{Key: "notify.ref_days", Params: []string{"days", "until"},
 		Default: "<b>Вам добавлено {days|день|дня|дней}</b>\nДруг, которого вы пригласили, оплатил подписку. Спасибо, что советуете нас.\n\n<i>Действует до {until}</i>",
 		En:      "<b>You got {days|extra day|extra days}</b>\nA friend you invited paid for a subscription. Thanks for recommending us.\n\n<i>Active until {until}</i>"},
+	// Подписка переехала со своего сайта владельца в бота: ссылка та же, переподключаться не нужно.
+	{Key: "notify.ext_moved", Params: []string{"until"},
+		Default: "<b>Ваша подписка теперь здесь</b>\nМы перенесли её в бота: продлевать, оплачивать и смотреть устройства теперь можно тут. Ссылка подписки та же, переподключаться не нужно.\n\n<i>Действует до {until}</i>",
+		En:      "<b>Your subscription is here now</b>\nWe moved it to the bot: renew, pay and manage your devices right here. The subscription link is the same, no need to reconnect.\n\n<i>Active until {until}</i>"},
+	// Сайт владельца продлил подписку в боте, например ключом продления.
+	{Key: "notify.ext_days", Params: []string{"days", "until"},
+		Default: "<b>Подписка продлена на {days|день|дня|дней}</b>\nКлюч продления сработал, подписка в боте продлена.\n\n<i>Действует до {until}</i>",
+		En:      "<b>Subscription extended by {days|day|days}</b>\nYour renewal key worked, the subscription in the bot is extended.\n\n<i>Active until {until}</i>"},
 	{Key: "notify.pay_expired", Params: []string{"amount", "gateway", "payment_id"},
 		Default: "<b>Счёт на {amount} истёк</b>\nОплата по нему не пришла. Если вы уже заплатили, напишите в поддержку, разберёмся. Если нет, просто выставьте новый счёт.",
 		En:      "<b>The {amount} invoice has expired</b>\nNo payment came for it. If you already paid, message support and we'll sort it out. If not, just create a new invoice."},
