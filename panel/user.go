@@ -98,7 +98,9 @@ func payload(s State, c contract, now time.Time) map[string]any {
 		"expireAt":             c.expireText(s.ExpireAt, now),
 		"trafficLimitBytes":    s.TrafficLimitBytes,
 		"trafficLimitStrategy": string(strategy),
-		"hwidDeviceLimit":      s.DeviceLimit,
+	}
+	if !s.KeepDeviceLimit {
+		body["hwidDeviceLimit"] = s.DeviceLimit
 	}
 	if len(s.Squads) > 0 {
 		body["activeInternalSquads"] = s.Squads

@@ -129,3 +129,27 @@ func (c *Client) EachUsersPage(ctx context.Context, size int, fn func(UsersPage)
 		}
 	}
 }
+
+// Entry читает одного пользователя по идентификатору со всеми полями, как в списке: перенос подписки берёт его
+// снимок. Только читает. Запись, которую список пропустил бы, это ошибка с причиной, без значений из ответа.
+func (c *Client) Entry(ctx context.Context, ref string) (ListedUser, error) {
+	ct, err := c.current(ctx)
+	if err != nil {
+		return ListedUser{}, err
+	}
+	if !ct.validRef(ref) {
+		return ListedUser{}, &Error{Status: 404, Msg: "абонент не найден"}
+	}
+	var raw json.RawMessage
+	if err := c.do(ctx, http.MethodGet, userPath(ref), nil, &raw); err != nil {
+		return ListedUser{}, err
+	}
+	u, skip := ct.checkUser(raw)
+	if skip != nil {
+		return ListedUser{}, errors.New("panel: GET /api/users/{id}: " + skip.Reason)
+	}
+	if u.PanelID != ref {
+		return ListedUser{}, errors.New("panel: GET /api/users/{id}: панель отдала другого пользователя")
+	}
+	return u, nil
+}

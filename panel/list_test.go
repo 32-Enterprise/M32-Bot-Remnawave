@@ -2,6 +2,7 @@ package panel_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -251,5 +252,80 @@ func TestEachUsersPageHugeTotal(t *testing.T) {
 	err = panel.New(srv.URL, listToken, nil).EachUsersPage(context.Background(), 2, func(panel.UsersPage) error { return nil })
 	if err == nil || calls != 1 {
 		t.Fatalf("огромный total: %v, запросов %d", err, calls)
+	}
+}
+
+// onePanel отдаёт одного пользователя по /api/users/{id} из записанной страницы списка: i это номер в странице,
+// id это идентификатор, который панель вернёт в записи.
+func onePanel(t *testing.T, version, file string, i int, patch func(map[string]any)) *httptest.Server {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", "list", file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var page struct {
+		Response struct {
+			Users []map[string]any `json:"users"`
+		} `json:"response"`
+	}
+	if err := json.Unmarshal(data, &page); err != nil {
+		t.Fatal(err)
+	}
+	u := page.Response.Users[i]
+	if patch != nil {
+		patch(u)
+	}
+	body, _ := json.Marshal(map[string]any{"response": u})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.Header.Get("Authorization") != "Bearer "+listToken {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/api/system/metadata":
+			_, _ = w.Write([]byte(`{"response":{"version":"` + version + `"}}`))
+		case strings.HasPrefix(r.URL.Path, "/api/users/"):
+			_, _ = w.Write(body)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestEntry(t *testing.T) {
+	for _, tc := range []struct{ version, file, ref string }{
+		{"2.8.4", "v2_page1.json", "3f6b1c2e-1a2b-4c3d-8e4f-0123456789ab"},
+		{"3.4.5", "v3_page1.json", "101"},
+	} {
+		srv := onePanel(t, tc.version, tc.file, 0, nil)
+		u, err := panel.New(srv.URL, listToken, nil).Entry(context.Background(), tc.ref)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.version, err)
+		}
+		if u.PanelID != tc.ref || u.Username != "alice" || u.Status != "ACTIVE" || u.TrafficLimitBytes != 50<<30 || u.DeviceLimit != 3 ||
+			u.SubURL != "https://sub.example.com/abc123" || !u.ExpireAt.Equal(time.Date(2027, 3, 15, 0, 0, 0, 0, time.UTC)) {
+			t.Fatalf("%s: %+v", tc.version, u)
+		}
+	}
+}
+
+// Панель отдала другого пользователя, запись с мусором или плохой идентификатор: ошибка, снимка нет.
+func TestEntryRejects(t *testing.T) {
+	ctx := context.Background()
+	srv := onePanel(t, "2.8.4", "v2_page1.json", 1, nil)
+	if _, err := panel.New(srv.URL, listToken, nil).Entry(ctx, "3f6b1c2e-1a2b-4c3d-8e4f-0123456789ab"); err == nil {
+		t.Fatal("принят чужой пользователь")
+	}
+	srv = onePanel(t, "2.8.4", "v2_page1.json", 0, func(u map[string]any) { u["expireAt"] = "когда-нибудь" })
+	if _, err := panel.New(srv.URL, listToken, nil).Entry(ctx, "3f6b1c2e-1a2b-4c3d-8e4f-0123456789ab"); err == nil || strings.Contains(err.Error(), "когда-нибудь") {
+		t.Fatalf("запись с мусором: %v", err)
+	}
+	for _, ref := range []string{"", "../system", "101"} {
+		if _, err := panel.New(srv.URL, listToken, nil).Entry(ctx, ref); err == nil {
+			t.Fatalf("идентификатор %q принят", ref)
+		}
 	}
 }

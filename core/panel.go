@@ -18,9 +18,12 @@ type PanelUser struct {
 	TrafficBytes int64 // 0 значит без лимита
 	Reset        string
 	Devices      int // 0 значит без лимита
-	Squads       []string
-	Enabled      bool
-	Description  string
+	// KeepDevices не трогает лимит устройств в панели. Так у перенесённой подписки без своего лимита: в панели
+	// там бывает пусто, и панель берёт общий лимит, а записанный 0 значил бы другое.
+	KeepDevices bool
+	Squads      []string
+	Enabled     bool
+	Description string
 }
 
 // PanelResult это то, что панель знает об абоненте.
@@ -62,6 +65,8 @@ type Panel interface {
 	ResetTraffic(ctx context.Context, ref string) error
 	// EachUser читает всех пользователей панели страницами. Только чтение, для импорта.
 	EachUser(ctx context.Context, fn func(PanelPage) error) error
+	// Entry читает одного пользователя панели со всеми полями. Только чтение, для переноса со своего сайта.
+	Entry(ctx context.Context, ref string) (PanelEntry, error)
 }
 
 const gib = 1 << 30
@@ -87,6 +92,7 @@ func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelU
 	if s.Imported {
 		p.Reset, p.Squads = s.Own.Reset, s.Own.Squads
 		p.TrafficBytes, p.Devices = Limits(s, t)
+		p.KeepDevices = p.Devices == 0
 		p.Squads = keptSquads(p.Squads, s)
 		return p
 	}

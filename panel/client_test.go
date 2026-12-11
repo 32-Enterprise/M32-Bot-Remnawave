@@ -335,3 +335,35 @@ func TestSquadsInResultAndKeptOnEmptyUpdate(t *testing.T) {
 		})
 	}
 }
+
+// Перенесённая подписка без своего лимита устройств: поле не отправляется, в панели остаётся прежний лимит.
+func TestSyncKeepsDeviceLimit(t *testing.T) {
+	for _, g := range generations {
+		t.Run(g.name, func(t *testing.T) {
+			p := paneltest.New(t, g.gen)
+			c := newClient(p)
+			state := sampleState()
+			state.DeviceLimit = 5
+			res, err := c.Sync(context.Background(), state)
+			if err != nil {
+				t.Fatal(err)
+			}
+			state.PanelID, state.DeviceLimit, state.KeepDeviceLimit = res.PanelID, 0, true
+			state.ExpireAt = state.ExpireAt.AddDate(0, 1, 0)
+			if _, err := c.Sync(context.Background(), state); err != nil {
+				t.Fatal(err)
+			}
+			u := p.Users()[0]
+			if u.DeviceLimit != 5 || !u.ExpireAt.Equal(state.ExpireAt) {
+				t.Fatalf("панель после записи: %+v", u)
+			}
+			state.KeepDeviceLimit = false
+			if _, err := c.Sync(context.Background(), state); err != nil {
+				t.Fatal(err)
+			}
+			if u := p.Users()[0]; u.DeviceLimit != 0 {
+				t.Fatalf("обычная запись не поставила лимит: %+v", u)
+			}
+		})
+	}
+}

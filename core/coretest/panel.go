@@ -79,6 +79,26 @@ func (p *Panel) EachUser(ctx context.Context, fn func(core.PanelPage) error) err
 	return nil
 }
 
+// Entry отдаёт пользователя панели по Ref так, как его видит панель сейчас.
+func (p *Panel) Entry(_ context.Context, ref string) (core.PanelEntry, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.enter(); err != nil {
+		return core.PanelEntry{}, err
+	}
+	u, ok := p.users[ref]
+	if !ok {
+		return core.PanelEntry{}, core.ErrNotFound
+	}
+	status := "ACTIVE"
+	if !u.Enabled {
+		status = "DISABLED"
+	}
+	return core.PanelEntry{Ref: ref, Username: u.Username, TgID: u.TgID, Status: status, ExpireAt: u.ExpireAt,
+		SubURL: p.result(ref).SubURL, TrafficBytes: u.TrafficBytes, Devices: u.Devices, Reset: u.Reset,
+		Squads: slices.Clone(u.Squads)}, nil
+}
+
 // SetDown кладёт или поднимает панель.
 func (p *Panel) SetDown(down bool) {
 	p.mu.Lock()
@@ -158,9 +178,12 @@ func (p *Panel) Sync(_ context.Context, u core.PanelUser) (core.PanelResult, err
 		ref = fmt.Sprintf("ref-%d", p.next)
 	}
 	u.Ref = ref
-	// Как настоящая панель: пустой список сквадов не отправляется и сквады не меняет.
+	// Как настоящая панель: пустой список сквадов не отправляется и сквады не меняет, лимит устройств тоже.
 	if old, ok := p.users[ref]; ok && len(u.Squads) == 0 {
 		u.Squads = old.Squads
+	}
+	if old, ok := p.users[ref]; ok && u.KeepDevices {
+		u.Devices = old.Devices
 	}
 	u.Squads = slices.Clone(u.Squads)
 	p.users[ref] = u

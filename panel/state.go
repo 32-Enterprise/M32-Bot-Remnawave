@@ -33,6 +33,8 @@ type State struct {
 	Strategy          Strategy
 	// DeviceLimit равен нулю, если число устройств не ограничено.
 	DeviceLimit int
+	// KeepDeviceLimit не отправляет лимит устройств: в панели остаётся, какой был (или общий лимит панели).
+	KeepDeviceLimit bool
 	// Squads это uuid внутренних сквадов (групп серверов). Пустой список
 	// значит «не трогать сквады в панели».
 	Squads      []string

@@ -16,7 +16,7 @@ type userBody struct {
 	TelegramID  int64    `json:"telegramId"`
 	TrafficMax  int64    `json:"trafficLimitBytes"`
 	Strategy    string   `json:"trafficLimitStrategy"`
-	DeviceLimit int64    `json:"hwidDeviceLimit"`
+	DeviceLimit *int64   `json:"hwidDeviceLimit"` // нет в запросе: панель оставляет прежний
 	Squads      []string `json:"activeInternalSquads"`
 	Description *string  `json:"description"` // нет в запросе: панель оставляет прежнее
 }
@@ -96,7 +96,9 @@ func (p *Panel) apply(u *User, b userBody) string {
 	}
 	u.Username, u.Status, u.ExpireAt = b.Username, b.Status, exp
 	u.TelegramID, u.TrafficMax, u.Strategy = b.TelegramID, b.TrafficMax, b.Strategy
-	u.DeviceLimit = b.DeviceLimit
+	if b.DeviceLimit != nil {
+		u.DeviceLimit = *b.DeviceLimit
+	}
 	if b.Description != nil {
 		u.Description = *b.Description
 	}

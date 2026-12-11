@@ -30,7 +30,7 @@ func (a CoreAdapter) Sync(ctx context.Context, u core.PanelUser) (core.PanelResu
 	res, err := a.Client.Sync(ctx, State{
 		PanelID: u.Ref, Username: u.Username, TelegramID: u.TgID, ExpireAt: u.ExpireAt,
 		TrafficLimitBytes: u.TrafficBytes, Strategy: Strategy(u.Reset), DeviceLimit: u.Devices,
-		Squads: u.Squads, Enabled: u.Enabled, Description: u.Description,
+		KeepDeviceLimit: u.KeepDevices, Squads: u.Squads, Enabled: u.Enabled, Description: u.Description,
 	})
 	return toCore(res), coreErr(err)
 }
@@ -72,15 +72,22 @@ func (a CoreAdapter) EachUser(ctx context.Context, fn func(core.PanelPage) error
 	return a.Client.EachUsersPage(ctx, MaxPageSize, func(p UsersPage) error {
 		out := core.PanelPage{Users: make([]core.PanelEntry, 0, len(p.Users))}
 		for _, u := range p.Users {
-			out.Users = append(out.Users, core.PanelEntry{Ref: u.PanelID, Username: u.Username, TgID: u.TelegramID,
-				Status: u.Status, ExpireAt: u.ExpireAt, CreatedAt: u.CreatedAt, SubURL: u.SubURL,
-				TrafficBytes: u.TrafficLimitBytes, Devices: u.DeviceLimit, Reset: string(u.TrafficReset), Squads: u.Squads})
+			out.Users = append(out.Users, entryOf(u))
 		}
 		for _, s := range p.Skipped {
 			out.Skipped = append(out.Skipped, core.PanelSkip{Ref: s.PanelID, Username: s.Username, Reason: s.Reason})
 		}
 		return fn(out)
 	})
+}
+
+// Entry отдаёт ядру одного пользователя панели со всеми полями, как EachUser.
+func (a CoreAdapter) Entry(ctx context.Context, ref string) (core.PanelEntry, error) {
+	u, err := a.Client.Entry(ctx, ref)
+	if err != nil {
+		return core.PanelEntry{}, coreErr(err)
+	}
+	return entryOf(u), nil
 }
 
 // Squads отдаёт сквады панели ядру: админка по ним предлагает выбор в тарифе.
@@ -91,4 +98,10 @@ func (a CoreAdapter) Squads(ctx context.Context) ([]core.PanelSquad, error) {
 		out = append(out, core.PanelSquad{UUID: s.UUID, Name: s.Name, Members: s.Members})
 	}
 	return out, coreErr(err)
+}
+
+func entryOf(u ListedUser) core.PanelEntry {
+	return core.PanelEntry{Ref: u.PanelID, Username: u.Username, TgID: u.TelegramID,
+		Status: u.Status, ExpireAt: u.ExpireAt, CreatedAt: u.CreatedAt, SubURL: u.SubURL,
+		TrafficBytes: u.TrafficLimitBytes, Devices: u.DeviceLimit, Reset: string(u.TrafficReset), Squads: u.Squads}
 }
