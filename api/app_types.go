@@ -54,6 +54,12 @@ func appTypes() []reflect.Type {
 	}
 }
 
+// ExtView это услуга абонента на своём сайте владельца: название и до какого числа.
+type ExtView struct {
+	Title     string    `json:"title"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
 // MeResponse это главная кабинета.
 type MeResponse struct {
 	Lang        string `json:"lang"`
@@ -72,6 +78,9 @@ type MeResponse struct {
 	SupportURL string `json:"support_url,omitempty"`
 	// Links это свои ссылки владельца для раздела «Ещё» (more.links).
 	Links []LinkView `json:"links"`
+	// Ext это услуги абонента на своём сайте владельца, бот их только показывает. ExtURL это адрес сайта для кнопки.
+	Ext    []ExtView `json:"ext"`
+	ExtURL string    `json:"ext_url,omitempty"`
 	// Email это почта аккаунта; пусто, если не привязана. HasTelegram: у аккаунта есть Telegram. EmailOn: вход по почте
 	// и привязка почты включены.
 	Email       string `json:"email"`

@@ -120,6 +120,7 @@ export function previewData(o: PreviewOptions): PreviewData {
     legal: null,
     recurring: { enabled: false, gateways: [], consent: null, pending: null },
     paid_trial: null,
+    ext: [],
   }
   const seen = (hwid: string, platform: string, name: string, days: number) => ({
     hwid,

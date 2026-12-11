@@ -42,6 +42,12 @@ func (a *App) me(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
 	for _, l := range a.Core.AppLinks() {
 		out.Links = append(out.Links, LinkView{Text: l.Text, URL: l.URL})
 	}
+	out.Ext = []ExtView{}
+	items, extURL := a.Core.ExtOthers(ctx, au.User.ID)
+	for _, it := range items {
+		out.Ext = append(out.Ext, ExtView{Title: it.Title, ExpiresAt: it.ExpiresAt})
+	}
+	out.ExtURL = extURL
 	for _, g := range a.Core.GatewaysFor(au.User) {
 		out.Gateways = append(out.Gateways, GatewayView{Name: g.Name, Title: g.Title})
 	}

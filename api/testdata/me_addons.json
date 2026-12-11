@@ -59,6 +59,7 @@
   },
   "bot_link": "https://t.me/worker_bot",
   "links": [],
+  "ext": [],
   "email": "",
   "has_telegram": true,
   "email_on": false,

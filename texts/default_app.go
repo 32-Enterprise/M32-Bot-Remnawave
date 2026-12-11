@@ -249,4 +249,8 @@ var appDefs = []Def{
 
 	{Key: "app.reopen_title", Default: "Откройте кабинет заново", En: "Please reopen the app"},
 	{Key: "app.reopen_hint", Default: "Эта страница открыта давно. Закройте её и откройте кабинет из чата с ботом ещё раз.", En: "This page was opened a while ago. Close it and open the app from the bot chat again."},
+	// Услуги абонента на своём сайте владельца: бот их только показывает (блок на главной Mini App).
+	{Key: "app.ext_title", Default: "Ещё у вас на сайте", En: "Also on the website"},
+	{Key: "app.ext_open", Default: "Открыть", En: "Open"},
+	{Key: "app.ext_until", Params: []string{"date"}, Default: "до {date}", En: "until {date}"},
 }

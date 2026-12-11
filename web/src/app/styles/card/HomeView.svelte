@@ -14,6 +14,7 @@
   import HomeAttn from './HomeAttn.svelte'
   import HomeDeck from './HomeDeck.svelte'
   import HomeDevices from './HomeDevices.svelte'
+  import HomeExt from './HomeExt.svelte'
   import HomePays from './HomePays.svelte'
   import HomeStart from './HomeStart.svelte'
   import { loadScreens } from './load'
@@ -58,4 +59,5 @@
     {#if showDevices && kind !== 'expired'}<HomeDevices sub={me.sub} list={devices} />{/if}
     {#if featureOn(me.features, 'balance')}<HomePays lang={me.lang} />{/if}
   {/if}
+  <HomeExt {me} />
 </Page>

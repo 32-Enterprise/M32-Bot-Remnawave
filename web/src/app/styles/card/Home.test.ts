@@ -175,3 +175,39 @@ describe('главная вида «Карта»', () => {
     expect(r.root.querySelector('[aria-busy=true], [role=status]')).not.toBeNull()
   })
 })
+
+describe('услуги на своём сайте на главной «Карта»', () => {
+  const extDict = { ...dict, 'app.ext_title': 'Ещё у вас на сайте', 'app.ext_open': 'Открыть', 'app.ext_until': 'до {date}' }
+  async function showExt(me: MeResponse, win: Window = window) {
+    const f = fakeApp(me, endpoints() as never, { win })
+    await f.loader.reload()
+    const r = render(Home, {}, extDict, f.extra)
+    stop = r.unmount
+    return r
+  }
+
+  it('услуги строками со сроком, «Открыть» ведёт на сайт', async () => {
+    const open = vi.fn()
+    const win = { ...window, open } as unknown as Window
+    const { root } = await showExt(
+      withSub({}, { ext: [{ title: 'AWG Германия', expires_at: '2026-04-20T10:00:00Z' }], ext_url: 'https://cabinet.example/' }),
+      win,
+    )
+    expect(root.textContent).toContain('Ещё у вас на сайте')
+    const row = [...root.querySelectorAll('.c-row')].find((x) => x.textContent?.includes('AWG Германия'))
+    expect(row?.textContent).toContain('до 20 апреля')
+    press(root, 'Открыть')
+    expect(open).toHaveBeenCalledWith('https://cabinet.example/', '_blank', 'noopener,noreferrer')
+  })
+
+  it('без адреса сайта строки есть, кнопки нет', async () => {
+    const { root } = await showExt(withSub({}, { ext: [{ title: 'AWG Германия', expires_at: '2026-04-20T10:00:00Z' }] }))
+    expect(root.textContent).toContain('AWG Германия')
+    expect([...root.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Открыть')).toBe(false)
+  })
+
+  it('услуг нет: блока нет', async () => {
+    const { root } = await showExt(withSub({}, { ext: [] }))
+    expect(root.textContent).not.toContain('Ещё у вас на сайте')
+  })
+})

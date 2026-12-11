@@ -811,6 +811,11 @@ export interface ErrorBody {
   limit?: LimitDetails | null;
 }
 
+export interface ExtView {
+  title: string;
+  expires_at: string;
+}
+
 export interface GatewayView {
   name: string;
   title: string;
@@ -909,6 +914,8 @@ export interface MeResponse {
   bot_link: string;
   support_url?: string;
   links: LinkView[];
+  ext: ExtView[];
+  ext_url?: string;
   email: string;
   has_telegram: boolean;
   email_on: boolean;
