@@ -30,6 +30,12 @@ type ExtItem struct {
 	ExpiresAt time.Time
 }
 
+// ExtMoved это подписка, которая переехала при входе абонента, и дни, подаренные за переезд (0: без подарка).
+type ExtMoved struct {
+	Sub  Subscription
+	Gift int
+}
+
 // ExtSite это свой сайт владельца. Реализует пакет extsite, в тестах фейк.
 type ExtSite interface {
 	// On говорит, что связь настроена: есть адрес и ключ.
@@ -58,6 +64,8 @@ const (
 	maxExtRef      = 64
 	// extRefMark это общая отметка действия сайта: ref продлевает только одного абонента.
 	extRefMark = "ext_grant_ref"
+	// extGiftMark это отметка подарка за переезд: дни дарятся абоненту один раз.
+	extGiftMark = "ext_gift"
 )
 
 var (
@@ -113,7 +121,7 @@ func (c *Core) ExtPull(ctx context.Context) (int, error) {
 		} else if err != nil {
 			return moved, err
 		}
-		res, err := c.extMove(ctx, v, true)
+		res, _, err := c.extMove(ctx, v, true)
 		if err != nil {
 			c.log.Warn("подписка с сайта не переехала", "site_id", v.SiteID, "err", err)
 			continue
@@ -127,33 +135,33 @@ func (c *Core) ExtPull(ctx context.Context) (int, error) {
 
 // ExtPullUser переносит подписку абонента при входе в бота, раньше пробного периода: человек с подпиской на сайте
 // сразу видит её в боте, а не пробный. Сайт не ответил или переносить нечего: moved ложно, вход идёт как обычно.
-func (c *Core) ExtPullUser(ctx context.Context, u User) (Subscription, bool, error) {
+func (c *Core) ExtPullUser(ctx context.Context, u User) (ExtMoved, bool, error) {
 	if !c.extOn() || u.TgID <= 0 || !c.extMayAsk(u.TgID) {
-		return Subscription{}, false, nil
+		return ExtMoved{}, false, nil
 	}
 	ask, cancel := context.WithTimeout(ctx, extAskTimeout)
 	defer cancel()
 	list, err := c.ext.Vless(ask, u.TgID)
 	if err != nil {
 		c.log.Warn("сайт не ответил при входе абонента", "user", u.ID, "err", err)
-		return Subscription{}, false, nil
+		return ExtMoved{}, false, nil
 	}
 	for _, v := range list {
 		if v.TgID != u.TgID {
 			c.log.Warn("подписка с сайта не переехала", "site_id", v.SiteID, "err", errExtUser)
 			continue
 		}
-		res, err := c.extMove(ctx, v, false)
+		res, gift, err := c.extMove(ctx, v, false)
 		if err != nil {
 			c.log.Warn("подписка с сайта не переехала", "site_id", v.SiteID, "err", err)
 			continue
 		}
 		if res == extNew || res == extReplaced {
 			sub, err := c.store.SubByUser(ctx, u.ID)
-			return sub, err == nil, err
+			return ExtMoved{Sub: sub, Gift: gift}, err == nil, err
 		}
 	}
-	return Subscription{}, false, nil
+	return ExtMoved{}, false, nil
 }
 
 // extMayAsk пускает вопрос сайту об абоненте не чаще extAskEvery.
@@ -173,58 +181,61 @@ func (c *Core) extMayAsk(tgID int64) bool {
 
 // extMove переносит одну подписку: пользователь панели берётся как есть, без сквадов (их в панели ведёт панель
 // и её ограничители), срок обязан совпасть со сроком на сайте. После записи сайт узнаёт о переезде; не узнал,
-// узнает на следующем круге: повторный переезд той же подписки только снова говорит сайту.
-func (c *Core) extMove(ctx context.Context, v ExtVless, notify bool) (extMove, error) {
+// узнает на следующем круге: повторный переезд той же подписки только снова говорит сайту. Второе число это
+// дни, подаренные за переезд.
+func (c *Core) extMove(ctx context.Context, v ExtVless, notify bool) (extMove, int, error) {
 	if v.TgID <= 0 || v.Ref == "" {
-		return extSkipped, ErrInvalid
+		return extSkipped, 0, ErrInvalid
 	}
 	e, err := c.panel.Entry(ctx, v.Ref)
 	if err != nil {
-		return extSkipped, err
+		return extSkipped, 0, err
 	}
 	// Имя сверяем всегда: номер на сайте мог остаться от панели до восстановления из бэкапа и указывать на
 	// другого человека, а срок у него случайно может совпасть.
 	switch {
 	case v.Username == "" || e.Username != v.Username:
-		return extSkipped, errExtName
+		return extSkipped, 0, errExtName
 	case e.Status == panelDisabled:
-		return extSkipped, errExtDisabled
+		return extSkipped, 0, errExtDisabled
 	case e.ExpireAt.Sub(v.ExpiresAt).Abs() > extSkew:
-		return extSkipped, errExtSkew
+		return extSkipped, 0, errExtSkew
 	}
 	e.TgID, e.Squads = v.TgID, nil
 	var res extMove
+	var gift int
 	err = c.tx(ctx, func(tx Tx) error {
 		var err error
-		res, err = c.extImport(tx, e, notify, c.clock.Now())
+		res, gift, err = c.extImport(tx, e, notify, c.clock.Now())
 		return err
 	})
 	if err != nil || res == extSkipped {
-		return res, err
+		return res, 0, err
 	}
 	if err := c.ext.Moved(ctx, v); err != nil {
-		return res, fmt.Errorf("сайт не принял переезд: %w", err)
+		return res, gift, fmt.Errorf("сайт не принял переезд: %w", err)
 	}
 	if res != extAlready {
-		c.log.Info("подписка с сайта переехала", "site_id", v.SiteID, "ref", v.Ref, "until", e.ExpireAt.Format(time.RFC3339))
+		c.log.Info("подписка с сайта переехала", "site_id", v.SiteID, "ref", v.Ref, "until", e.ExpireAt.Format(time.RFC3339), "gift_days", gift)
 	}
-	return res, nil
+	return res, gift, nil
 }
 
 // extImport заводит перенесённую подписку в одной транзакции. Подписка у абонента одна: пробную или закончившуюся
-// подписку бота заменяет перенесённая, живую платную не трогаем, и подписка остаётся на сайте.
-func (c *Core) extImport(tx Tx, e PanelEntry, notify bool, now time.Time) (extMove, error) {
+// подписку бота заменяет перенесённая, живую платную не трогаем, и подписка остаётся на сайте. Второе число это
+// дни, подаренные за переезд (extGift).
+func (c *Core) extImport(tx Tx, e PanelEntry, notify bool, now time.Time) (extMove, int, error) {
 	if s, err := tx.SubByPanel(e.Ref); err == nil {
 		u, err := tx.User(s.UserID)
 		if err != nil {
-			return extSkipped, err
+			return extSkipped, 0, err
 		}
 		if u.TgID != e.TgID {
-			return extSkipped, errExtTaken
+			return extSkipped, 0, errExtTaken
 		}
-		return extAlready, nil
+		return extAlready, 0, nil
 	} else if !errors.Is(err, ErrNotFound) {
-		return extSkipped, err
+		return extSkipped, 0, err
 	}
 	res := extNew
 	u, err := tx.UserByTg(e.TgID)
@@ -232,38 +243,66 @@ func (c *Core) extImport(tx Tx, e PanelEntry, notify bool, now time.Time) (extMo
 		u, err = createUserTx(tx, e.TgID, "", cmp.Or(c.cfg.String("lang.default"), "ru"), "", now)
 	}
 	if err != nil {
-		return extSkipped, err
+		return extSkipped, 0, err
 	}
 	sub := importedSub(u.ID, e.ExpireAt, true, now)
 	old, err := tx.SubByUser(u.ID)
 	switch {
 	case errors.Is(err, ErrNotFound):
 	case err != nil:
-		return extSkipped, err
+		return extSkipped, 0, err
 	case old.NextTariffID != 0 || old.AfterTariffID != 0:
 		// ждущая смена тарифа уже оплачена: заменить подписку значило бы потерять деньги абонента
 		c.log.Info("подписка с сайта остаётся на сайте: у подписки бота ждёт оплаченная смена тарифа", "user", u.ID)
-		return extSkipped, nil
+		return extSkipped, 0, nil
 	case !old.Trial && old.Live(now):
 		c.log.Info("подписка с сайта остаётся на сайте: у абонента живая подписка бота", "user", u.ID)
-		return extSkipped, nil
+		return extSkipped, 0, nil
 	default:
 		sub.ID, sub.CreatedAt, res = old.ID, old.CreatedAt, extReplaced
 	}
 	sub.PanelUUID, sub.SubURL = e.Ref, e.SubURL
 	sub.Own = PanelLimits{Username: e.Username, TrafficBytes: e.TrafficBytes, Devices: e.Devices, Reset: e.Reset}
+	gift, err := c.extGift(tx, u.ID, &sub, now)
+	if err != nil {
+		return extSkipped, 0, err
+	}
 	if sub.ID, err = tx.SaveSub(sub); err != nil {
-		return extSkipped, err
+		return extSkipped, 0, err
+	}
+	// Подаренные дни панель узнаёт задачей синхронизации; без подарка срок в панели и так верный.
+	if gift > 0 {
+		if err := enqueueSync(tx, sub.ID, now); err != nil {
+			return extSkipped, 0, err
+		}
 	}
 	// Пробный период тому, кто уже платил на сайте, не положен.
 	if err := tx.SetTrialUsed(u.ID); err != nil {
-		return extSkipped, err
+		return extSkipped, 0, err
 	}
 	if !notify {
-		return res, nil
+		return res, gift, nil
 	}
-	return res, enqueueNotify(tx, NotifyTask{UserID: u.ID, Key: "notify.ext_moved",
-		Vars: map[string]string{"until": sub.ExpiresAt.Format("02.01.2006")}}, now)
+	task := NotifyTask{UserID: u.ID, Key: "notify.ext_moved", Vars: map[string]string{"until": sub.ExpiresAt.Format("02.01.2006")}}
+	if gift > 0 {
+		task.Key, task.Vars["days"] = "notify.ext_moved_gift", strconv.Itoa(gift)
+	}
+	return res, gift, enqueueNotify(tx, task, now)
+}
+
+// extGift дарит дни за переезд с сайта (ext.gift_days) к сроку перенесённой подписки. Абоненту подарок один раз,
+// сколько бы подписок ни переезжало и что бы ни случилось с ними потом.
+func (c *Core) extGift(tx Tx, userID int64, sub *Subscription, now time.Time) (int, error) {
+	days := int(c.cfg.Int("ext.gift_days"))
+	if days <= 0 {
+		return 0, nil
+	}
+	first, err := tx.AddNotice(userID, extGiftMark, "moved", now)
+	if err != nil || !first {
+		return 0, err
+	}
+	sub.addFreeDays(days, now)
+	return days, nil
 }
 
 // ExtAuth проверяет запрос сайта к боту: ключ связи и адрес сервера сайта. Пустой ключ или адрес: связи нет,

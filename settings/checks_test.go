@@ -184,3 +184,15 @@ func TestRefDaysCheck(t *testing.T) {
 		t.Errorf("настройка в реестре: %+v", d)
 	}
 }
+
+func TestExtGiftDaysCheck(t *testing.T) {
+	s, _ := newSettings(t)
+	for v, ok := range map[string]bool{"0": true, "7": true, "90": true, "-1": false, "91": false, "неделя": false} {
+		if err := s.Validate("ext.gift_days", v); ok != (err == nil) {
+			t.Errorf("%q: %v", v, err)
+		}
+	}
+	if d, ok := find("ext.gift_days"); !ok || d.Kind != KindInt || d.Default != "0" || d.Group != "ext" || !d.Money || d.Screen != ScreenSettings {
+		t.Errorf("настройка в реестре: %+v", d)
+	}
+}

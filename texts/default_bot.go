@@ -36,6 +36,10 @@ var botDefs = []Def{
 	{Key: "bot.ext_moved", Params: []string{"app", "until"},
 		Default: "<b>Привет, это {app}</b>\nВаша подписка с сайта теперь здесь и работает до {until}. Ссылка та же, переподключаться не нужно.\n\nПродление, оплата и ваши устройства в приложении, кнопка ниже. Если что-то не выйдет, напишите в поддержку, поможем.",
 		En:      "<b>Hi, this is {app}</b>\nYour subscription from the website is here now and works until {until}. The link is the same, no need to reconnect.\n\nRenewal, payments and your devices are in the app, button below. If something doesn't work, message support and we'll help."},
+	// То же с подарком за переезд (ext.gift_days): дни уже в сроке.
+	{Key: "bot.ext_moved_gift", Params: []string{"app", "days", "until"},
+		Default: "<b>Привет, это {app}</b>\nВаша подписка с сайта теперь здесь, и мы добавили к ней {days|день|дня|дней} в подарок. Работает до {until}. Ссылка та же, переподключаться не нужно.\n\nПродление, оплата и ваши устройства в приложении, кнопка ниже. Если что-то не выйдет, напишите в поддержку, поможем.",
+		En:      "<b>Hi, this is {app}</b>\nYour subscription from the website is here now, and we added {days|free day|free days} to it as a gift. It works until {until}. The link is the same, no need to reconnect.\n\nRenewal, payments and your devices are in the app, button below. If something doesn't work, message support and we'll help."},
 	{Key: "status.none", Default: "Подписки пока нет",
 		En: "No subscription yet"},
 	{Key: "status.none_trial", Params: []string{"days"}, Default: "Подписки пока нет, {days|день|дня|дней} можно попробовать бесплатно",

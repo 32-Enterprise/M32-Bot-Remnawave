@@ -17,7 +17,10 @@ func init() {
 			Desc: "Общий ключ связи с сайтом. Бот шлёт его сайту, сайт с ним продлевает подписки в боте"},
 		Def{Key: "ext.ip", Kind: KindString, Default: "", Group: "ext", Screen: ScreenSettings,
 			Desc: "IP сервера сайта. Продление подписки бот принимает только с него"},
+		Def{Key: "ext.gift_days", Kind: KindInt, Default: "0", Group: "ext", Money: true, Screen: ScreenSettings,
+			Desc: "Дней в подарок за переезд подписки с сайта в бота, от 0 до 90, один раз на абонента; 0 выключено"},
 	)
+	SetCheck("ext.gift_days", intRange("в днях, от 0 до 90: 0 выключает подарок за переезд", 0, 90))
 	SetCheck("ext.url", func(v string) *Hint {
 		if v == "" {
 			return nil

@@ -46,6 +46,10 @@ var notifyDefs = []Def{
 	{Key: "notify.ext_moved", Params: []string{"until"},
 		Default: "<b>Ваша подписка теперь здесь</b>\nМы перенесли её в бота: продлевать, оплачивать и смотреть устройства теперь можно тут. Ссылка подписки та же, переподключаться не нужно.\n\n<i>Действует до {until}</i>",
 		En:      "<b>Your subscription is here now</b>\nWe moved it to the bot: renew, pay and manage your devices right here. The subscription link is the same, no need to reconnect.\n\n<i>Active until {until}</i>"},
+	// То же с подарком за переезд (ext.gift_days): дни уже в сроке.
+	{Key: "notify.ext_moved_gift", Params: []string{"days", "until"},
+		Default: "<b>Ваша подписка теперь здесь</b>\nМы перенесли её в бота и добавили {days|день|дня|дней} в подарок. Продлевать, оплачивать и смотреть устройства теперь можно тут. Ссылка подписки та же, переподключаться не нужно.\n\n<i>Действует до {until}</i>",
+		En:      "<b>Your subscription is here now</b>\nWe moved it to the bot and added {days|free day|free days} as a gift. Renew, pay and manage your devices right here. The subscription link is the same, no need to reconnect.\n\n<i>Active until {until}</i>"},
 	// Сайт владельца продлил подписку в боте, например ключом продления.
 	{Key: "notify.ext_days", Params: []string{"days", "until"},
 		Default: "<b>Подписка продлена на {days|день|дня|дней}</b>\nКлюч продления сработал, подписка в боте продлена.\n\n<i>Действует до {until}</i>",

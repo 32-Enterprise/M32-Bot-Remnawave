@@ -93,6 +93,29 @@ func TestStartMovesSiteSub(t *testing.T) {
 	}
 }
 
+// С подарком за переезд первый экран говорит, сколько дней добавлено, а срок уже с ними.
+func TestStartMovesSiteSubGift(t *testing.T) {
+	for _, mode := range []string{"app", "text"} {
+		e := newEnv(t)
+		site := &extSite{}
+		e.withSite(site)
+		v := e.siteUser(userTg)
+		site.list = []core.ExtVless{v}
+		e.set(t, "bot.mode", mode, "trial.auto", "true", "app.name", "Kivic VPN", "ext.gift_days", "7")
+		e.text(t, userTg, "/start")
+		got := render(e.api.take())
+		if !strings.Contains(got, "Ваша подписка с сайта теперь здесь, и мы добавили к ней 7 дней в подарок. Работает до ") ||
+			strings.Contains(got, "Пробный период") {
+			t.Fatalf("режим %s, первый экран:\n%s", mode, got)
+		}
+		u, _ := e.c.UserByTg(context.Background(), userTg)
+		sub, err := e.c.Sub(context.Background(), u.ID)
+		if err != nil || sub.Trial || sub.PanelUUID != "site-r1" || !sub.ExpiresAt.Equal(v.ExpiresAt.AddDate(0, 0, 7)) {
+			t.Fatalf("режим %s, подписка: %+v %v", mode, sub, err)
+		}
+	}
+}
+
 // Сайт лежит: вход как обычно, с пробным.
 func TestStartSiteDown(t *testing.T) {
 	e := newEnv(t)

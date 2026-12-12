@@ -46,10 +46,17 @@ func (b *Bot) startMenu(ctx context.Context, r *req) error {
 }
 
 // showMoved это первый экран, когда при /start подписка переехала со своего сайта: в режиме Mini App экран
-// «Открыть» говорит, что подписка здесь и до какого числа, в текстовом бот показывает подключение.
-func (b *Bot) showMoved(ctx context.Context, r *req, sub core.Subscription) error {
+// «Открыть» говорит, что подписка здесь, до какого числа и сколько дней подарено, в текстовом бот показывает
+// подключение.
+func (b *Bot) showMoved(ctx context.Context, r *req, m core.ExtMoved) error {
 	r.user.TrialUsed = true
-	text := b.t(r, "bot.ext_moved", map[string]string{"app": b.setting(r, "app.name"), "until": b.day(r, sub.ExpiresAt)})
+	sub := m.Sub
+	vars := map[string]string{"app": b.setting(r, "app.name"), "until": b.day(r, sub.ExpiresAt)}
+	key := "bot.ext_moved"
+	if m.Gift > 0 {
+		key, vars["days"] = "bot.ext_moved_gift", strconv.Itoa(m.Gift)
+	}
+	text := b.t(r, key, vars)
 	if !b.appMode(r) {
 		return b.showConnectAfter(ctx, r, text)
 	}

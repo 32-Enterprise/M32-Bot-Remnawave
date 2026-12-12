@@ -442,9 +442,9 @@ func TestExtPullUser(t *testing.T) {
 	e.st.DropTasks()
 	en := e.cabinetUser("r1", "kv_site_1")
 	site.list = []core.ExtVless{offer(11, 2001, en)}
-	sub, moved, err := e.c.ExtPullUser(ctx, u)
-	if err != nil || !moved || sub.PanelUUID != "r1" || !sub.ExpiresAt.Equal(en.ExpireAt) {
-		t.Fatalf("вход: %+v %v %v", sub, moved, err)
+	m, moved, err := e.c.ExtPullUser(ctx, u)
+	if err != nil || !moved || m.Sub.PanelUUID != "r1" || !m.Sub.ExpiresAt.Equal(en.ExpireAt) || m.Gift != 0 {
+		t.Fatalf("вход: %+v %v %v", m, moved, err)
 	}
 	if e.st.Pending(core.KindNotifyUser) != 0 {
 		t.Fatal("уведомление при входе: абонент и так видит экран")
@@ -487,8 +487,8 @@ func TestExtPullUserSiteDown(t *testing.T) {
 	ctx := context.Background()
 	e, site := extEnv(t)
 	site.err = errors.New("timeout")
-	if sub, moved, err := e.c.ExtPullUser(ctx, e.user); moved || err != nil || sub.ID != 0 {
-		t.Fatalf("лежащий сайт: %+v %v %v", sub, moved, err)
+	if m, moved, err := e.c.ExtPullUser(ctx, e.user); moved || err != nil || m.Sub.ID != 0 {
+		t.Fatalf("лежащий сайт: %+v %v %v", m, moved, err)
 	}
 }
 
@@ -722,8 +722,8 @@ func TestExtPullWaitsForStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sub, moved, err := e.c.ExtPullUser(ctx, u); err != nil || !moved || sub.PanelUUID != "r1" {
-		t.Fatalf("вход: %+v %v %v", sub, moved, err)
+	if m, moved, err := e.c.ExtPullUser(ctx, u); err != nil || !moved || m.Sub.PanelUUID != "r1" {
+		t.Fatalf("вход: %+v %v %v", m, moved, err)
 	}
 	if got := site.movedIDs(); !slices.Equal(got, []int64{11}) {
 		t.Fatalf("сайту сказали: %v", got)
