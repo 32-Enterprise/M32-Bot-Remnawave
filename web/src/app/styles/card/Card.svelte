@@ -39,6 +39,7 @@
   {#if g}
     <svg class="guil" viewBox="0 0 {GUIL_W} {GUIL_H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <path class="g-f" d={g.field} />
+      <path class="g-w" d={g.waves} />
       <path class="g-r" d={g.rose} />
     </svg>
   {/if}
@@ -71,8 +72,9 @@
     --c-ink: #fff;
     --c-ink-2: rgb(255 255 255 / 0.74);
     --c-line: rgb(255 255 255 / 0.13);
-    /* Тень предмета ровная, без свечения цветом бренда. */
+    /* Тень предмета ровная; свечение цветом бренда (--c-halo) только у карты бренда на тёмной стороне. */
     --c-glow: rgb(0 0 0 / 0.28);
+    --c-halo: 0 0 0 transparent;
     position: relative;
     display: block;
     width: 100%;
@@ -91,7 +93,8 @@
       inset 0 0 0 1px rgb(255 255 255 / 0.07),
       inset 0 -1px 0 rgb(0 0 0 / 0.22),
       0 1px 2px rgb(0 0 0 / 0.24),
-      0 22px 40px -20px var(--c-glow);
+      0 22px 40px -20px var(--c-glow),
+      var(--c-halo);
     transform: translateZ(0);
     -webkit-tap-highlight-color: transparent;
   }
@@ -114,14 +117,16 @@
       radial-gradient(120% 85% at 6% -8%, rgb(255 255 255 / 0.22), transparent 55%),
       radial-gradient(90% 100% at 104% 112%, rgb(0 0 0 / 0.28), transparent 62%);
   }
-  /* Блик стекла. */
+  /* Блик стекла: широкая мягкая полоса наискосок, ярче у верхнего края, как от лампы над картой. */
   .plate::after {
     content: '';
     position: absolute;
     inset: 0;
     z-index: 3;
     pointer-events: none;
-    background: linear-gradient(108deg, transparent 34%, rgb(255 255 255 / 0.07) 44%, rgb(255 255 255 / 0.015) 52%, transparent 58%);
+    background: linear-gradient(102deg, transparent 36%, rgb(255 255 255 / 0.1) 47%, rgb(255 255 255 / 0.04) 55%, transparent 64%);
+    -webkit-mask-image: linear-gradient(180deg, #000 20%, rgb(0 0 0 / 0.45));
+    mask-image: linear-gradient(180deg, #000 20%, rgb(0 0 0 / 0.45));
   }
   .grain {
     position: absolute;
@@ -148,11 +153,20 @@
   .g-f {
     opacity: 0.55;
   }
+  .g-w {
+    stroke-width: 0.8;
+    opacity: 0.75;
+  }
   .g-r {
     stroke-width: 0.5;
   }
   :global([data-theme='dark']) .plate {
     --c-glow: rgb(0 0 0 / 0.55);
+  }
+  /* На тёмной стороне карта бренда светится своим цветом, как предмет под подсветкой. */
+  :global([data-theme='dark']) .brand,
+  :global([data-theme='dark']) .black {
+    --c-halo: 0 12px 56px -12px color-mix(in oklab, var(--accent) 42%, transparent);
   }
 
   @supports (color: oklch(from white l c h)) {
@@ -240,20 +254,20 @@
     padding: 20px 20px 22px;
   }
   .cin.termed {
-    padding-bottom: 30px;
+    padding-bottom: 32px;
   }
   /* Остаток оплаченного срока дорожкой по низу карты. У кончающейся подписки дорожка тёплая. */
   .term {
-    --t-fill: rgb(255 255 255 / 0.78);
+    --t-fill: rgb(255 255 255 / 0.92);
     --left: 0%;
     position: absolute;
     left: 20px;
     right: 20px;
-    bottom: 12px;
+    bottom: 14px;
     z-index: 2;
-    height: 3px;
+    height: 4px;
     border-radius: 2px;
-    background: linear-gradient(90deg, var(--t-fill) var(--left), rgb(255 255 255 / 0.15) var(--left));
+    background: linear-gradient(90deg, var(--t-fill) var(--left), rgb(255 255 255 / 0.18) var(--left));
   }
   .term.warn {
     --t-fill: color-mix(in oklab, var(--warn) 45%, white);
