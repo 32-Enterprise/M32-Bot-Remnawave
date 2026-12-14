@@ -71,6 +71,8 @@ var notifyDefs = []Def{
 		En: "📤 {user} asks to withdraw <b>{amount}</b> earned from friends, request #{id}. Payment details and decision in the admin panel, “Withdrawals”"},
 	{Key: "admin.withdraw_canceled", Params: []string{"user", "amount", "id", "user_id"}, Default: "↩️ {user} отменил заявку на вывод №{id} на {amount}, деньги вернулись на его баланс. Если вы ещё не перевели, переводить не нужно",
 		En: "↩️ {user} cancelled withdrawal request #{id} for {amount}, the money is back on their balance. If you haven't sent it yet, don't"},
+	{Key: "admin.withdraw_auto_rejected", Params: []string{"user", "amount", "id", "reason", "user_id"}, Default: "↩️ Заявка {user} на вывод №{id} на {amount} отклонена сама при возврате платежа: {reason}. Деньги вернулись на его баланс, переводить не нужно",
+		En: "↩️ Withdrawal request #{id} for {amount} from {user} was declined automatically by a payment refund: {reason}. The money is back on their balance, don't send it"},
 	{Key: "admin.payment", Params: []string{"user", "amount", "gateway", "user_id"}, Default: "💰 {user} пополнил на <b>{amount}</b> ({gateway})",
 		En: "💰 {user} topped up <b>{amount}</b> ({gateway})"},
 	{Key: "admin.payment_recurring", Params: []string{"user", "amount", "stars", "user_id"}, Default: "⭐ {user}: автоплатёж звёздами, {stars|звезда|звезды|звёзд} = {amount}",

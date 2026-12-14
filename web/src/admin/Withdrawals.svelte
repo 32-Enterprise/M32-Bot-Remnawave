@@ -36,7 +36,13 @@
       rows = cursor ? [...rows, ...add] : add
       next = res.next
     } catch (e) {
-      if (n === asked) error = errText(e)
+      if (n !== asked) return
+      error = errText(e)
+      // Вкладка или поиск не загрузились: строки прошлой вкладки выдавали бы себя за эту. «Ещё» оставляет загруженное.
+      if (!cursor) {
+        rows = []
+        next = 0
+      }
     }
     if (n === asked) loaded = true
   }
@@ -90,7 +96,7 @@
   onsearch={() => load(0)}
   more={next ? () => load(next) : null}
   shown="Показано {num(rows.length)}"
-  empty={status === 'open' ? 'Заявок, которые ждут решения, нет' : 'Заявок не нашли'}
+  empty={error ? 'Список не загрузился' : status === 'open' ? 'Заявок, которые ждут решения, нет' : 'Заявок не нашли'}
   href={(r) => place('withdrawals', String(r.id))}
   selected={id || undefined}
 />

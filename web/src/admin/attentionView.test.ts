@@ -62,7 +62,7 @@ describe('пункты «Нужно внимание»', () => {
   it('поддержка без группы и контакта ведёт к контакту в «Настройках»', () => {
     const v = signalView(items[2]!, now)
     expect(v.title).toBe('Поддержка ведёт в тупик')
-    expect(v.text).toContain('ни группы, ни контакта')
+    expect(v.text).toContain('тема «Поддержка» выключена')
     expect(v.action).toBe('Указать контакт')
     expect(v.href).toBe('#/settings/support.contact')
   })

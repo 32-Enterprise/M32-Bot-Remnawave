@@ -6,7 +6,7 @@ import "strings"
 const appNameKey = "app.name_default"
 
 // SetBotTitle запоминает имя бота (first_name из getMe). Его видит абонент вместо названия, пока app.name пусто.
-// Зовёт процесс после ответа Telegram при старте и после смены токена.
+// Зовёт процесс после ответа Telegram при старте и после смены токена, ядро после смены имени в «Профиле бота».
 func (c *Core) SetBotTitle(name string) { c.botTitle.Store(strings.TrimSpace(name)) }
 
 // AppName это название сервиса для показа на языке lang: бот, Mini App, кабинет, письма и манифест берут его

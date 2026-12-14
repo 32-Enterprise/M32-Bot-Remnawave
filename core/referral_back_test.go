@@ -2,10 +2,12 @@ package core_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
 	"github.com/32-Enterprise/worker/pay/gatewaytest"
 	"github.com/32-Enterprise/worker/pay/stars"
 )
@@ -27,7 +29,7 @@ func newRefBackEnv(t *testing.T) *refBackEnv {
 	gw := stars.New(e.cfg)
 	gw.Refunder = func(context.Context, int64, string) error { return nil }
 	e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner,
-		Gateways: []core.Gateway{&gatewaytest.Fake{Secret: "s", Paid: map[string]bool{}}, gw}})
+		Texts: coretest.NewTexts(t), Gateways: []core.Gateway{&gatewaytest.Fake{Secret: "s", Paid: map[string]bool{}}, gw}})
 	return &refBackEnv{env: e, tr: e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000}), tg: 5000}
 }
 
@@ -235,8 +237,8 @@ func TestRefBackRealMoneyAgain(t *testing.T) {
 	}
 }
 
-// Заявка открыта, потом друг вернул платёж: деньги заявки уже не на балансе, снимать нечего, но «заработано» стало
-// меньше. Отказ возвращает деньги на баланс, а новая заявка уже не проходит.
+// Заявка открыта, потом друг вернул платёж: заявка отклоняется сама, её деньги снимаются бонусом за друга,
+// «заработано» стало меньше. Решать заявку админу уже нечего, а новая заявка не проходит.
 func TestRefBackOpenWithdraw(t *testing.T) {
 	e := newRefBackEnv(t)
 	_, p := e.friendBuysVia(t, "fake")
@@ -247,14 +249,11 @@ func TestRefBackOpenWithdraw(t *testing.T) {
 	if err := refundWays[0].refund(e, p); err != nil {
 		t.Fatal(err)
 	}
-	if m := e.money(t); m.Balance != 0 || m.Earned != 0 || m.Pending != 1500 || m.Available != 0 || len(e.backRows()) != 0 {
+	if m := e.money(t); m.Balance != 0 || m.Earned != 0 || m.Pending != 0 || m.Available != 0 || len(e.backRows()) != 1 {
 		t.Fatalf("после возврата с открытой заявкой: %+v", m)
 	}
-	if _, err := e.c.RejectWithdraw(context.Background(), core.AsActor(owner), w.ID, "друг вернул платёж"); err != nil {
-		t.Fatal(err)
-	}
-	if m := e.money(t); m.Balance != 1500 || m.Available != 0 {
-		t.Fatalf("после отказа: %+v", m)
+	if _, err := e.c.RejectWithdraw(context.Background(), core.AsActor(owner), w.ID, "друг вернул платёж"); !errors.Is(err, core.ErrWithdrawDecided) {
+		t.Fatalf("отказ по уже отклонённой заявке: %v", err)
 	}
 	if _, err := e.withdrawAs(1500); err == nil {
 		t.Fatal("заявка на снятый бонус прошла")

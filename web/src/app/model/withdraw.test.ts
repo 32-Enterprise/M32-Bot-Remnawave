@@ -1,7 +1,9 @@
+import { get } from 'svelte/store'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, NetworkError } from '../../lib/api'
 import { golden } from '../../lib/testing/golden'
 import type { ErrorBody, MeResponse, RefResponse, RefWithdraw } from '../../lib/types.gen'
+import { createLoader } from '../../lib/view'
 import { testDeps } from './testDeps'
 import { amountText, canWithdraw, cleanDetails, decided, maskDetails, MAX_DETAILS, parseAmount, WithdrawFlow } from './withdraw.svelte'
 
@@ -70,8 +72,24 @@ describe('вывод за друзей', () => {
     await f.send()
     expect(withdraw).toHaveBeenCalledWith(100050, 'Карта 0000 0000 0000 1234', expect.stringMatching(/^[\w-]{22}$/))
     expect(f.step).toBe('')
-    expect(done).toHaveBeenCalled()
+    expect(done).toHaveBeenCalledWith(ref)
     expect(loader.refresh).toHaveBeenCalled()
+  })
+
+  it('после заявки и отмены «Друзья» из ответа POST: экран не ждёт перечитывания, которое может оборваться', async () => {
+    const after: RefResponse = { ...ref, withdraw: { ...w, open: null } }
+    const done = vi.fn()
+    const f = new WithdrawFlow(testDeps({ withdraw: vi.fn(async () => ref), withdrawCancel: vi.fn(async () => after) }, me).d, done)
+    await f.request(100000, 'x')
+    await f.cancel(1)
+    expect(done.mock.calls).toEqual([[ref], [after]])
+    // Ответ действия в загрузчике: перечитывание, начатое раньше, его уже не перезапишет.
+    let stale: (r: RefResponse) => void = () => {}
+    const loader = createLoader(() => new Promise<RefResponse>((ok) => (stale = ok)))
+    loader.set(after)
+    stale(ref)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(get(loader)).toEqual({ status: 'ready', data: after })
   })
 
   it('обрыв связи оставляет ключ: повтор шлёт тот же; отказ сервера текстом с кодом', async () => {
@@ -85,5 +103,23 @@ describe('вывод за друзей', () => {
     const bad = new WithdrawFlow(testDeps({ withdrawCancel: vi.fn(async () => Promise.reject(refused)) }, me).d)
     await bad.cancel(1)
     expect(bad.failure).toBe('Заявка уже есть (E5093)')
+  })
+
+  it('ключ одного действия: после обрыва исправленная сумма, реквизиты или новая шторка идут с новым ключом', async () => {
+    const withdraw = vi.fn<(a: number, d: string, k: string) => Promise<RefResponse>>().mockRejectedValue(new NetworkError())
+    const f = new WithdrawFlow(testDeps({ withdraw }, me).d)
+    const keys = () => withdraw.mock.calls.map((c) => c[2])
+    f.open(w)
+    await f.request(100000, 'x')
+    await f.request(100000, 'x')
+    await f.request(90000, 'x')
+    await f.request(90000, 'y')
+    await f.request(90000, 'y')
+    f.open(w)
+    await f.request(90000, 'y')
+    const [first, again, amount, details, same, reopened] = keys()
+    expect(again).toBe(first)
+    expect(same).toBe(details)
+    expect(new Set([first, amount, details, reopened]).size).toBe(4)
   })
 })

@@ -56,3 +56,13 @@ func (c *Core) SupportLink(ctx context.Context) (string, error) {
 	}
 	return ContactLink(c.cfg.String("support.contact")), nil
 }
+
+// supportDeadEnd говорит, что кнопка «Поддержка» ведёт абонента в тупик: раздел включён, вопросы не уходят в тему
+// поддержки группы (группы нет или тема выключена), а контакта в настройках нет. Бот тогда отвечает support.none.
+func (c *Core) supportDeadEnd(ctx context.Context) (bool, error) {
+	if !c.Feature(FeatureSupport) || strings.TrimSpace(c.cfg.String("support.contact")) != "" {
+		return false, nil
+	}
+	in, err := c.SupportInChat(ctx)
+	return err == nil && !in, err
+}
