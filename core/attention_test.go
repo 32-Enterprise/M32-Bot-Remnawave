@@ -116,6 +116,18 @@ func TestAttention(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Группа есть, а тема «Поддержка» выключена: вопрос туда не уходит, и без контакта абонент видит «некуда писать».
+	topicOff := func(t *testing.T, e *consoleEnv) {
+		if err := e.cfg.Set("notify.support", "false"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	topicOffContact := func(t *testing.T, e *consoleEnv) {
+		topicOff(t, e)
+		if err := e.cfg.Set("support.contact", "help@example.com"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	supportOff := func(t *testing.T, e *consoleEnv) {
 		unbind(t, e)
 		if err := e.cfg.Set("feature.support", "false"); err != nil {
@@ -150,6 +162,8 @@ func TestAttention(t *testing.T) {
 		{"группа не привязана, контакта нет: поддержка в тупике", unbind, owner, nil, wantNoChat + "; " + wantNoSup},
 		{"группа не привязана, контакт есть", withContact, owner, nil, wantNoChat},
 		{"группа не привязана, поддержка выключена", supportOff, owner, nil, wantNoChat},
+		{"группа есть, тема поддержки выключена, контакта нет: тупик", topicOff, owner, nil, wantNoSup},
+		{"группа есть, тема поддержки выключена, контакт есть", topicOffContact, owner, nil, ""},
 		{"техработы", maintenance, owner, nil, wantMaint},
 		{"всё сразу у владельца", all, owner, nil, strings.Join([]string{wantPending, wantNoKeys,
 			"requests>team add_admin «» n=2 since=1h0m0s", wantStuck, wantNoChat, wantNoSup, wantMaint}, "; ")},
