@@ -3,13 +3,13 @@
 // auto=false: загрузчик ждёт первого reload (экран сам решает, когда список нужен).
 import { money, type Translate } from '../../lib/texts'
 import type { ConnectResponse, DevicesResponse, GiftsResponse, HistoryResponse, RefResponse, TariffsResponse } from '../../lib/types.gen'
-import { createLoader, type Loader } from '../../lib/view'
+import { createLoader, type DataLoader, type Loader } from '../../lib/view'
 import type { ModelDeps } from './deps'
 
 type Deps = Pick<ModelDeps, 'ep'>
 type Opts = { auto?: boolean }
 
-const quiet = <T>(on: boolean, call: () => Promise<T>, empty: T, opts: Opts): Loader<T> => createLoader(() => (on ? call() : Promise.resolve(empty)), opts)
+const quiet = <T>(on: boolean, call: () => Promise<T>, empty: T, opts: Opts): DataLoader<T> => createLoader(() => (on ? call() : Promise.resolve(empty)), opts)
 
 export const tariffsLoader = (d: Deps, opts: Opts = {}): Loader<TariffsResponse> => createLoader(() => d.ep.tariffs(), opts)
 
@@ -19,7 +19,8 @@ export const connectLoader = (d: Deps, on = true, opts: Opts = {}): Loader<Conne
 
 export const historyLoader = (d: Deps, on = true, opts: Opts = {}): Loader<HistoryResponse> => quiet(on, () => d.ep.history(), { items: [] }, opts)
 
-export const refLoader = (d: Deps, on = true, opts: Opts = {}): Loader<RefResponse> => quiet(on, () => d.ep.ref(), { link: '', invited: 0, bought: 0, earned: 0, reward: 'money', days: 0, earned_days: 0, withdraw: null }, opts)
+/** Друзья. После заявки на вывод и отмены экран кладёт сюда ответ действия (set): в нём «Друзья» уже свежие. */
+export const refLoader = (d: Deps, on = true, opts: Opts = {}): DataLoader<RefResponse> => quiet(on, () => d.ep.ref(), { link: '', invited: 0, bought: 0, earned: 0, reward: 'money', days: 0, earned_days: 0, withdraw: null }, opts)
 
 /** Текст по режиму бонуса за друга из ключа base: в режиме дней base_days с числом дней (дней ноль: пусто), в режиме
  * денег с включённым выводом base_withdraw, иначе base. Режимы не смешиваются. Пока друзья не загрузились, пусто. */

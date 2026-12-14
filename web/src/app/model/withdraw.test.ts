@@ -1,7 +1,9 @@
+import { get } from 'svelte/store'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, NetworkError } from '../../lib/api'
 import { golden } from '../../lib/testing/golden'
 import type { ErrorBody, MeResponse, RefResponse, RefWithdraw } from '../../lib/types.gen'
+import { createLoader } from '../../lib/view'
 import { testDeps } from './testDeps'
 import { amountText, canWithdraw, cleanDetails, decided, maskDetails, MAX_DETAILS, parseAmount, WithdrawFlow } from './withdraw.svelte'
 
@@ -70,8 +72,20 @@ describe('вывод за друзей', () => {
     await f.send()
     expect(withdraw).toHaveBeenCalledWith(100050, 'Карта 0000 0000 0000 1234', expect.stringMatching(/^[\w-]{22}$/))
     expect(f.step).toBe('')
-    expect(done).toHaveBeenCalled()
+    expect(done).toHaveBeenCalledWith(ref)
     expect(loader.refresh).toHaveBeenCalled()
+  })
+
+  it('после заявки и отмены «Друзья» из ответа POST: экран не ждёт перечитывания, которое может оборваться', async () => {
+    const after: RefResponse = { ...ref, withdraw: { ...w, open: null } }
+    const done = vi.fn()
+    const f = new WithdrawFlow(testDeps({ withdraw: vi.fn(async () => ref), withdrawCancel: vi.fn(async () => after) }, me).d, done)
+    await f.request(100000, 'x')
+    await f.cancel(1)
+    expect(done.mock.calls).toEqual([[ref], [after]])
+    const loader = createLoader(() => new Promise<RefResponse>(() => {}))
+    loader.set(after)
+    expect(get(loader)).toEqual({ status: 'ready', data: after })
   })
 
   it('обрыв связи оставляет ключ: повтор шлёт тот же; отказ сервера текстом с кодом', async () => {

@@ -4,7 +4,7 @@
 import { get } from 'svelte/store'
 import { actionKey, withKey } from '../../lib/actionKey'
 import { money } from '../../lib/texts'
-import type { RefWithdraw, WithdrawView } from '../../lib/types.gen'
+import type { RefResponse, RefWithdraw, WithdrawView } from '../../lib/types.gen'
 import type { ModelDeps } from './deps'
 import { failText, langOf } from './fail'
 
@@ -70,10 +70,11 @@ export class WithdrawFlow {
   // Сумма и реквизиты, с которыми ушёл текущий ключ: повтор после обрыва идёт с ним, исправленная заявка с новым.
   #keyFor = ''
   #d: Pick<ModelDeps, 'ep' | 'me' | 't'>
-  #done: () => unknown
+  #done: (r: RefResponse) => unknown
 
-  /** done зовётся после заявки и отмены: экран перечитывает «Друзей». */
-  constructor(d: Pick<ModelDeps, 'ep' | 'me' | 't'>, done: () => unknown = () => {}) {
+  /** done получает ответ заявки и отмены: в нём «Друзья» уже свежие, экран показывает их без перечитывания.
+   * Тихое перечитывание после обрыва связи оставило бы на экране старых «Друзей». */
+  constructor(d: Pick<ModelDeps, 'ep' | 'me' | 't'>, done: (r: RefResponse) => unknown = () => {}) {
     this.#d = d
     this.#done = done
   }
@@ -131,13 +132,13 @@ export class WithdrawFlow {
     await this.#run(() => this.#d.ep.withdrawCancel(id))
   }
 
-  async #run(call: () => Promise<unknown>): Promise<void> {
+  async #run(call: () => Promise<RefResponse>): Promise<void> {
     if (this.busy) return
     this.busy = true
     this.failure = ''
     try {
-      await call()
-      await Promise.all([this.#done(), this.#d.me.refresh()])
+      const r = await call()
+      await Promise.all([this.#done(r), this.#d.me.refresh()])
     } catch (e) {
       this.failure = failText(e, get(this.#d.t))
     } finally {
