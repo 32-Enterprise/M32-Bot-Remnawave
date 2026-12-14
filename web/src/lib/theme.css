@@ -27,12 +27,12 @@
 
 :root {
   color-scheme: light;
-  --bg: #f3f0ea;
-  --surface: #fffdf8;
-  --surface-2: #ebe7de;
-  --text: #1d1c1a;
-  --hint: #6f6b61;
-  --line: #ddd8cb;
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --surface-2: #efede7;
+  --text: #1a1a17;
+  --hint: #63615a;
+  --line: #e5e2da;
   --accent: #1f6f5c;
   --accent-text: #ffffff;
   --link: #1f6f5c;
@@ -52,12 +52,12 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #121413;
-  --surface: #1b1e1c;
-  --surface-2: #262a27;
-  --text: #ece9e1;
-  --hint: #959a91;
-  --line: #2c312d;
+  --bg: #0e0f11;
+  --surface: #16171a;
+  --surface-2: #1d1f23;
+  --text: #ecebe7;
+  --hint: #a3a29c;
+  --line: #2a2c31;
   --accent: #5fd1a7;
   --accent-text: #0b1f17;
   --link: #5fd1a7;

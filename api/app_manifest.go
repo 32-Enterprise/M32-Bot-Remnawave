@@ -21,7 +21,7 @@ import (
 // Цвета набора forest из светлой темы страницы (web/src/lib/theme.css): ими манифест и иконка по умолчанию
 // обходятся без палитры. Тест сверяет их с файлом темы.
 const (
-	manifestBg     = "#f3f0ea"
+	manifestBg     = "#f6f5f1"
 	manifestAccent = "#1f6f5c"
 )
 
