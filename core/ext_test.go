@@ -203,6 +203,33 @@ func TestExtPullNewKeepsEverything(t *testing.T) {
 	}
 }
 
+// ext.traffic_hidden: абонент видит подписку с сайта без лимита трафика, а в панели лимит с сайта остаётся.
+func TestImportedShown(t *testing.T) {
+	ctx := context.Background()
+	for _, c := range []struct {
+		hidden  string
+		traffic int64
+	}{{"false", 50 * gb}, {"true", 0}} {
+		e, site := extEnv(t)
+		e.reg(t, 2001)
+		site.list = []core.ExtVless{offer(11, 2001, e.cabinetUser("r1", "kv_site_1"))}
+		if _, err := e.c.ExtPull(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.cfg.Set("ext.traffic_hidden", c.hidden); err != nil {
+			t.Fatal(err)
+		}
+		_, sub := e.userSub(t, 2001)
+		if traffic, devices := e.c.ImportedShown(sub); traffic != c.traffic || devices != 0 {
+			t.Fatalf("скрыт %s: абонент видит %d байт и %d устройств", c.hidden, traffic, devices)
+		}
+		e.process(t)
+		if p, _ := e.panel.User("kv_site_1"); p.TrafficBytes != 50*gb {
+			t.Fatalf("скрыт %s: лимит в панели %d", c.hidden, p.TrafficBytes)
+		}
+	}
+}
+
 // Абонент бота на пробном: подписка с сайта встаёт на место пробной, номер подписки прежний.
 func TestExtPullReplacesTrial(t *testing.T) {
 	ctx := context.Background()

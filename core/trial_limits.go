@@ -9,3 +9,13 @@ func (c *Core) TrialShown() (trafficBytes int64, devices int) {
 	}
 	return c.cfg.Int("trial.traffic_gb") * gib, devices
 }
+
+// ImportedShown отдаёт лимиты подписки, переехавшей с сайта, так, как их видит абонент. При ext.traffic_hidden
+// абонент видит трафик без лимита, а в панели остаётся лимит с сайта: его может ставить сам сайт по своим правилам.
+func (c *Core) ImportedShown(s Subscription) (trafficBytes int64, devices int) {
+	trafficBytes, devices = Limits(s, Tariff{})
+	if c.cfg.Bool("ext.traffic_hidden") {
+		return 0, devices
+	}
+	return trafficBytes, devices
+}

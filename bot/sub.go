@@ -27,7 +27,7 @@ func (b *Bot) showSub(ctx context.Context, r *req) error {
 	var name, traffic, devices string
 	switch {
 	case sub.Imported:
-		tb, dv := core.Limits(sub, core.Tariff{})
+		tb, dv := b.core.ImportedShown(sub)
 		name, traffic, devices = b.t(r, "sub.imported_name", nil), b.gb(r, tb), b.devicesMax(r, dv)
 	case sub.Trial:
 		tb, dv := b.core.TrialShown()

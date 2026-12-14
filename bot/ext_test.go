@@ -116,6 +116,26 @@ func TestStartMovesSiteSubGift(t *testing.T) {
 	}
 }
 
+// ext.traffic_hidden: на экране подписки подписка с сайта без лимита трафика, без неё лимит с сайта.
+func TestSiteSubHiddenTraffic(t *testing.T) {
+	for _, c := range []struct{ hidden, row string }{
+		{"true", "| Трафик | без лимита |"},
+		{"false", "| Трафик | 100 ГБ |"},
+	} {
+		e := newEnv(t)
+		site := &extSite{}
+		e.withSite(site)
+		site.list = []core.ExtVless{e.siteUser(userTg)}
+		e.set(t, "bot.mode", "text", "trial.auto", "true", "ext.traffic_hidden", c.hidden)
+		e.text(t, userTg, "/start")
+		e.api.take()
+		e.press(t, userTg, 5, "sub")
+		if got := render(e.api.take()); !strings.Contains(got, c.row) {
+			t.Fatalf("скрыт %s, экран подписки:\n%s", c.hidden, got)
+		}
+	}
+}
+
 // Сайт лежит: вход как обычно, с пробным.
 func TestStartSiteDown(t *testing.T) {
 	e := newEnv(t)

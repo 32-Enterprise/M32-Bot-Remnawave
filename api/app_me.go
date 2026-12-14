@@ -115,7 +115,7 @@ func (a *App) subView(r *http.Request, s core.Subscription) (*SubView, error) {
 	}
 	switch {
 	case s.Imported:
-		v.TrafficBytes, v.Devices = core.Limits(s, core.Tariff{})
+		v.TrafficBytes, v.Devices = a.Core.ImportedShown(s)
 	case s.Trial:
 		v.TrafficBytes, v.Devices = a.Core.TrialShown()
 	default:
