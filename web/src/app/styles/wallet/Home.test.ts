@@ -15,6 +15,7 @@ const dict = {
   'app.wallet_per': 'за {days|день|дня|дней}',
   'app.wallet_balance_short': 'Не хватает {amount}',
   'app.home_trial_paid': 'Попробовать за {price}',
+  'app.notice_ending': 'Осталось {n|день|дня|дней}',
 }
 
 let stop: (() => void) | undefined
@@ -184,5 +185,32 @@ describe('главная «Кошелька»', () => {
     stop = r.unmount
     expect(r.root.querySelector('[role="status"] .hero')).not.toBeNull()
     expect(r.root.querySelectorAll('.disc')).toHaveLength(4)
+  })
+
+  describe('плашка предупреждения', () => {
+    it('скоро кончится: тон предупреждения, дни, устройства и продление на покупку', async () => {
+      const { root, ep } = await show(sub({ days_left: 3, ending: true }))
+      const n = root.querySelector<HTMLElement>('.notice')
+      expect(n?.classList.contains('warn')).toBe(true)
+      expect(text(root, '.notice b')).toBe('Осталось 3 дня')
+      expect(n?.textContent).toContain('app.notice_ending_devices')
+      expect(ep.devices).toHaveBeenCalledTimes(1)
+      n?.querySelector('button')?.click()
+      expect(window.location.hash).toBe('#/buy')
+    })
+
+    it('подписка идёт без устройств: совет цветом бренда и подключение', async () => {
+      const { root } = await show(sub(), api({ devices: vi.fn(async (): Promise<DevicesResponse> => ({ devices: [] })) }))
+      const n = root.querySelector<HTMLElement>('.notice')
+      expect(n?.classList.contains('accent')).toBe(true)
+      expect(n?.textContent).toContain('app.notice_no_devices')
+      n?.querySelector('button')?.click()
+      expect(window.location.hash).toBe('#/connect')
+    })
+
+    it('всё в порядке: плашки нет', async () => {
+      const { root } = await show(sub())
+      expect(root.querySelector('.notice')).toBeNull()
+    })
   })
 })

@@ -16,6 +16,7 @@ export const W_ICONS = {
   minus: G.minus,
   renew: G.refresh,
   plug: G.plug,
+  alert: G.alert,
   chev: G.chev,
   back: G.back,
   'chev-down': G.chevDown,

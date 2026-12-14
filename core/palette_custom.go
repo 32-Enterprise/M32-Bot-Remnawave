@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// CustomPalette собирает палитру из своего акцента. Светлая сторона рисует кнопки этим цветом, фоны и линии
-// слегка подкрашены его оттенком. Тёмная сторона берёт тот же оттенок светлее. На насыщенном акценте текст белый,
+// CustomPalette собирает палитру из своего акцента. Светлая сторона рисует кнопки этим цветом, фоны и линии общие
+// с готовыми наборами (calmSide). Тёмная сторона берёт тот же оттенок светлее. На насыщенном акценте текст белый,
 // если для этого хватает сдвига светлоты до 0,15 (whiteText); иначе текст белый или почти чёрный по контрасту.
 // Ссылка, подсказка и цвета состояний сдвигаются по светлоте до контраста 4.5 к фону и
 // поверхности, «успех» и «внимание» ещё и по тону: от акцента не ближе 30 градусов. Нечитаемый или неразобранный
@@ -19,30 +19,31 @@ func CustomPalette(accent string) (Palette, bool) {
 	return Palette{Name: PaletteCustom, Accent: acc.hex(), Light: customLight(acc), Dark: customDark(acc)}, true
 }
 
-// tint это насыщенность подкраски фонов: заметный оттенок акцента, но не цветной фон.
-func tint(h hsl) float64 { return min(h.s, 0.3) / 2 }
+// calmSide отдаёт общие поверхности палитры (calmLight или calmDark): фон, поверхность, вторую поверхность, текст,
+// подсказку и линию. Свой цвет красит только акцент, как готовые наборы.
+func calmSide(dark bool) (bg, surface, surface2, text, hint, line rgb) {
+	src := calmLight
+	if dark {
+		src = calmDark
+	}
+	var c [6]rgb
+	for i, f := range strings.Fields(src) {
+		c[i], _ = parseHex(f)
+	}
+	return c[0], c[1], c[2], c[3], c[4], c[5]
+}
 
 func customLight(acc rgb) PaletteSide {
-	h := acc.hsl()
-	t := tint(h)
-	tone := func(l float64) rgb { return hsl{h.h, t, l}.rgb() }
-	bg, surface, surface2 := tone(0.955), tone(0.99), tone(0.91)
-	text := readableOn(hsl{h.h, min(h.s, 0.2), 0.12}.rgb(), 7, true, bg)
-	text = readableOn(text, MinContrast, true, surface2)
-	return finish(whiteText(acc, bg, 0), stateLight, true, bg, surface, surface2, tone(0.85), text, tone(0.42))
+	bg, surface, surface2, text, hint, line := calmSide(false)
+	return finish(whiteText(acc, bg, 0), stateLight, true, bg, surface, surface2, line, text, hint)
 }
 
 func customDark(acc rgb) PaletteSide {
-	h := acc.hsl()
-	t := tint(h)
-	tone := func(l float64) rgb { return hsl{h.h, t, l}.rgb() }
-	bg, surface, surface2 := tone(0.075), tone(0.11), tone(0.155)
-	text := readableOn(hsl{h.h, min(h.s, 0.2), 0.91}.rgb(), 7, false, bg)
-	text = readableOn(text, MinContrast, false, surface2)
+	bg, surface, surface2, text, hint, line := calmSide(true)
 	// Кнопка в тёмной стороне светлее, чтобы была видна на тёмном фоне, и светлеет дальше, пока текст на ней
 	// не станет читаемым.
-	light := h
-	light.l = max(h.l, 0.62)
+	light := acc.hsl()
+	light.l = max(light.l, 0.62)
 	a := readableOn(light.rgb(), 3, false, bg)
 	ah := a.hsl()
 	for range 101 {
@@ -52,7 +53,7 @@ func customDark(acc rgb) PaletteSide {
 		ah.l = clamp01(ah.l + 0.01)
 		a = ah.rgb()
 	}
-	return finish(whiteText(a, bg, 3), stateDark, false, bg, surface, surface2, tone(0.19), text, tone(0.62))
+	return finish(whiteText(a, bg, 3), stateDark, false, bg, surface, surface2, line, text, hint)
 }
 
 // finish доводит сторону: текст на акценте, ссылка из акцента, подсказка и цвета состояний с контрастом

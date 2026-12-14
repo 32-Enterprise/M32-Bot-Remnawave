@@ -12,8 +12,8 @@ import { SDK_TEXTS } from './texts'
 /** Палитра примера: forest, та же, что у кабинета без своей палитры. */
 export const SAMPLE_PALETTE: PaletteView = {
   name: 'forest',
-  light: { bg: '#f3f0ea', surface: '#fffdf8', surface2: '#ebe7de', text: '#1d1c1a', hint: '#6f6b61', line: '#ddd8cb', accent: '#1f6f5c', accent_text: '#ffffff', link: '#1f6f5c', danger: '#b3382c', ok: '#2a792d', warn: '#8f5c12' },
-  dark: { bg: '#121413', surface: '#1b1e1c', surface2: '#262a27', text: '#ece9e1', hint: '#959a91', line: '#2c312d', accent: '#5fd1a7', accent_text: '#0b1f17', link: '#5fd1a7', danger: '#ff8a7a', ok: '#7ad373', warn: '#e0a85a' },
+  light: { bg: '#f6f5f1', surface: '#ffffff', surface2: '#efede7', text: '#1a1a17', hint: '#63615a', line: '#e5e2da', accent: '#1f6f5c', accent_text: '#ffffff', link: '#1f6f5c', danger: '#b3382c', ok: '#2a792d', warn: '#8f5c12' },
+  dark: { bg: '#0e0f11', surface: '#16171a', surface2: '#1d1f23', text: '#ecebe7', hint: '#a3a29c', line: '#2a2c31', accent: '#5fd1a7', accent_text: '#0b1f17', link: '#5fd1a7', danger: '#ff8a7a', ok: '#7ad373', warn: '#e0a85a' },
 }
 
 export const SAMPLE_STATES: { kind: HomeKind; label: string }[] = [

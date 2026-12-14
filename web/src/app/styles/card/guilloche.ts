@@ -1,5 +1,6 @@
-// Гильош на карте, как защитная печать банкноты, два слоя. Поле: тонкие волны поперёк карты, у соседних линий фаза
-// сдвинута, они пересекаются сеткой с муаром. Розетка у правого края: кружево из копий одной волны
+// Гильош на карте, как защитная печать банкноты, три слоя. Поле: тонкие волны поперёк карты, у соседних линий фаза
+// сдвинута, они пересекаются сеткой с муаром. Поверх поля редкие длинные волны с большим размахом, как рельеф:
+// они видны издалека и ведут взгляд по карте. Розетка у правого края: кружево из копий одной волны
 // r = R + A·sin(n·t + сдвиг), внутри цветок, снаружи канат. У каждого сида свой рисунок, считается один раз.
 
 export const GUIL_W = 358
@@ -7,6 +8,7 @@ export const GUIL_H = 226
 
 export interface Guilloche {
   field: string
+  waves: string
   rose: string
 }
 
@@ -20,6 +22,19 @@ function field(seed: number): string {
     const y0 = -24 + i * ((GUIL_H + 48) / lines)
     for (let x = -12; x <= GUIL_W + 12; x += 4) {
       const y = y0 + 9 * Math.sin(x / 26 + i * 0.42 + seed) + 4 * Math.sin(x / 61 - i * 0.23)
+      d += (x === -12 ? 'M' : 'L') + f(x) + ' ' + f(y)
+    }
+  }
+  return d
+}
+
+function waves(seed: number): string {
+  const lines = 9
+  let d = ''
+  for (let i = 0; i < lines; i++) {
+    const y0 = 6 + i * ((GUIL_H - 12) / (lines - 1))
+    for (let x = -12; x <= GUIL_W + 12; x += 6) {
+      const y = y0 + 13 * Math.sin(x / 72 + seed * 0.7 + i * 0.2) + 4 * Math.sin(x / 29 - i * 0.6 + seed)
       d += (x === -12 ? 'M' : 'L') + f(x) + ' ' + f(y)
     }
   }
@@ -48,11 +63,11 @@ function rose(seed: number): string {
   return d + ring(76) + ring(92)
 }
 
-/** Рисунок для сида: пути поля и розетки в координатах GUIL_W×GUIL_H. */
+/** Рисунок для сида: пути поля, волн и розетки в координатах GUIL_W×GUIL_H. */
 export function guilloche(seed: number): Guilloche {
   let g = cache.get(seed)
   if (!g) {
-    g = { field: field(seed), rose: rose(seed) }
+    g = { field: field(seed), waves: waves(seed), rose: rose(seed) }
     cache.set(seed, g)
   }
   return g

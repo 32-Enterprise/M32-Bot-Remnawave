@@ -1,13 +1,12 @@
 <script lang="ts">
   // Две плитки главной: устройства (занято из предела и шкала мест) и баланс (хватит ли на продление).
-  // Выключенный раздел пропадает, одна плитка встаёт во всю ширину. Список устройств догружается отдельно.
-  import { untrack } from 'svelte'
+  // Выключенный раздел пропадает, одна плитка встаёт во всю ширину. Список устройств грузит главная.
   import { useT } from '../../../lib/context'
   import { money } from '../../../lib/texts'
-  import type { MeResponse, PeriodView } from '../../../lib/types.gen'
+  import type { DevicesResponse, MeResponse, PeriodView } from '../../../lib/types.gen'
+  import type { Loader } from '../../../lib/view'
   import { useApp } from '../../context'
   import { missing } from '../../model/buy.svelte'
-  import { devicesLoader } from '../../model/data'
   import I from './I.svelte'
   import Money from './Money.svelte'
 
@@ -19,12 +18,12 @@
     balance: boolean
     /** Срок, которым продлевается подписка: по его цене подпись под балансом. */
     period: PeriodView | null
+    /** Устройства абонента: грузит главная, их видит и плашка предупреждения. */
+    list: Loader<DevicesResponse>
   }
-  let { me, devices, balance, period }: Props = $props()
+  let { me, devices, balance, period, list }: Props = $props()
   const t = useT()
-  const app = useApp()
-  const { router } = app
-  const list = devicesLoader(app, untrack(() => devices))
+  const { router } = useApp()
   const used = $derived($list.status === 'ready' ? $list.data.devices.length : null)
   const max = $derived(me.sub?.devices ?? 0)
   const short = $derived(period ? missing(period.price, me.balance) : null)

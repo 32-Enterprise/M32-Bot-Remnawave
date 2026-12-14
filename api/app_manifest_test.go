@@ -207,6 +207,7 @@ func TestManifestOnlyGetAndKnownPaths(t *testing.T) {
 func TestManifestColorsFollowPalette(t *testing.T) {
 	m := newManifestEnv()
 	m.palette, _ = core.PaletteSet("ocean")
+	m.palette.Light.Bg = "#eef2f7" // фон наборов общий, свой фон здесь отличает палитру от умолчания
 	var mf manifestBody
 	decode(t, m.get("/app/manifest.webmanifest"), &mf)
 	if mf.ThemeColor != m.palette.Light.Bg || mf.BackgroundColor != m.palette.Light.Bg || mf.ThemeColor == manifestBg {

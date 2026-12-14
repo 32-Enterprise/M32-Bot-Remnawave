@@ -1,17 +1,19 @@
 <script lang="ts">
   // Главная вида «Свет»: сцена со светом цвета состояния, циферблат срока, метка состояния и действия кругами;
-  // ниже плитки подписки, а без живой подписки тарифы; внизу друзья и операции. Что главное и что показать,
+  // под ней плашка предупреждения, если есть повод (model/notice.ts); ниже плитки подписки, а без живой подписки тарифы; внизу друзья и операции. Что главное и что показать,
   // решает model/home.ts, вид только рисует.
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
   import { useApp } from '../../context'
-  import { tariffsLoader } from '../../model/data'
+  import { devicesLoader, tariffsLoader } from '../../model/data'
   import { isLive } from '../../model/home'
+  import { featureOn } from '../../model/sections'
   import { FreeTrial } from '../../model/trial.svelte'
   import HomeActs from './home/HomeActs.svelte'
   import HomeBar from './home/HomeBar.svelte'
   import HomeDial from './home/HomeDial.svelte'
   import HomeFeed from './home/HomeFeed.svelte'
+  import HomeNotice from './home/HomeNotice.svelte'
   import HomeSkeleton from './home/HomeSkeleton.svelte'
   import HomeStart from './home/HomeStart.svelte'
   import HomeTiles from './home/HomeTiles.svelte'
@@ -25,6 +27,14 @@
   const trial = new FreeTrial({ ...app, t })
   const list = tariffsLoader(app)
   const tariffs = $derived($list.status === 'ready' ? $list.data.tariffs : null)
+  // Устройства нужны плиткам и плашке предупреждения: один запрос, пока подписка идёт и раздел включён.
+  const devices = devicesLoader(app, true, { auto: false })
+  const ready = $derived($me.status === 'ready' ? $me.data : null)
+  const showDevices = $derived(!!ready && isLive(ready.sub) && featureOn(ready.features, 'devices'))
+  const used = $derived($devices.status === 'ready' ? $devices.data.devices.length : null)
+  $effect(() => {
+    if (showDevices) void devices.reload()
+  })
 </script>
 
 <Async view={$me} retry={() => me.reload()}>
@@ -49,8 +59,9 @@
         <HomeActs me={m} {tariffs} {trial} />
       </section>
 
+      <HomeNotice me={m} devices={showDevices ? used : null} />
       {#if live && m.sub}
-        <HomeTiles me={m} sub={m.sub} {tariffs} />
+        <HomeTiles me={m} sub={m.sub} {tariffs} list={devices} />
       {:else}
         <HomeStart {tariffs} lang={m.lang} />
       {/if}
