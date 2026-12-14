@@ -1,7 +1,8 @@
 <script lang="ts">
   // Главная по состоянию подписки (model/home.ts). Идёт или скоро кончится: колода, действия, строка внимания,
   // устройства и движения баланса. Кончилась: та же колода заготовкой и «Продлить». Нет: пробный и тарифы.
-  // Выключенный владельцем раздел (баланс, устройства, подарки) пропадает целиком.
+  // Выключенный владельцем раздел (баланс, устройства, подарки) пропадает целиком. Услуги на своём сайте (HomeExt)
+  // сразу под действиями и строкой внимания, чтобы их видели без прокрутки.
   import { onMount } from 'svelte'
   import { useT } from '../../../lib/context'
   import type { MeResponse } from '../../../lib/types.gen'
@@ -52,12 +53,13 @@
 <Page class="home" {scene}>
   {#if !me.sub}
     <HomeStart {me} {trial} tariffs={$tariffs} />
+    <HomeExt {me} />
   {:else}
     <HomeDeck {me} sub={me.sub} {kind} />
     <HomeActs {me} />
     {#if kind !== 'active'}<HomeAttn sub={me.sub} {kind} devices={showDevices ? used : null} />{/if}
+    <HomeExt {me} />
     {#if showDevices && kind !== 'expired'}<HomeDevices sub={me.sub} list={devices} />{/if}
     {#if featureOn(me.features, 'balance')}<HomePays lang={me.lang} />{/if}
   {/if}
-  <HomeExt {me} />
 </Page>

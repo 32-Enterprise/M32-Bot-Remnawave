@@ -177,7 +177,15 @@ describe('главная вида «Карта»', () => {
 })
 
 describe('услуги на своём сайте на главной «Карта»', () => {
-  const extDict = { ...dict, 'app.ext_title': 'Ещё у вас на сайте', 'app.ext_open': 'Открыть', 'app.ext_until': 'до {date}' }
+  const extDict = {
+    ...dict,
+    'app.ext_title': 'Ещё у вас на сайте',
+    'app.ext_open': 'Открыть',
+    'app.ext_until': 'до {date}',
+    'app.ext_promo_title': 'На сайте',
+    'app.ext_promo_row': 'Личный кабинет',
+    'app.ext_promo_hint': 'AmneziaWG и WireGuard',
+  }
   async function showExt(me: MeResponse, win: Window = window) {
     const f = fakeApp(me, endpoints() as never, { win })
     await f.loader.reload()
@@ -206,8 +214,21 @@ describe('услуги на своём сайте на главной «Карт
     expect([...root.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Открыть')).toBe(false)
   })
 
-  it('услуг нет: блока нет', async () => {
+  it('услуг нет, адреса нет: блока нет', async () => {
     const { root } = await showExt(withSub({}, { ext: [] }))
     expect(root.textContent).not.toContain('Ещё у вас на сайте')
+    expect(root.textContent).not.toContain('Личный кабинет')
+  })
+
+  it('услуг нет, адрес есть: строка ведёт на сайт', async () => {
+    const open = vi.fn()
+    const win = { ...window, open } as unknown as Window
+    const { root } = await showExt(withSub({}, { ext: [], ext_url: 'https://cabinet.example/' }), win)
+    expect(root.textContent).not.toContain('Ещё у вас на сайте')
+    expect(root.textContent).toContain('На сайте')
+    const row = [...root.querySelectorAll<HTMLElement>('.c-row')].find((x) => x.textContent?.includes('Личный кабинет'))
+    expect(row?.textContent).toContain('AmneziaWG и WireGuard')
+    row?.click()
+    expect(open).toHaveBeenCalledWith('https://cabinet.example/', '_blank', 'noopener,noreferrer')
   })
 })

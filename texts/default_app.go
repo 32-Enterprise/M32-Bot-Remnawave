@@ -253,4 +253,7 @@ var appDefs = []Def{
 	{Key: "app.ext_title", Default: "Ещё у вас на сайте", En: "Also on the website"},
 	{Key: "app.ext_open", Default: "Открыть", En: "Open"},
 	{Key: "app.ext_until", Params: []string{"date"}, Default: "до {date}", En: "until {date}"},
+	{Key: "app.ext_promo_title", Default: "На сайте", En: "On the website"},
+	{Key: "app.ext_promo_row", Default: "Личный кабинет", En: "Your account"},
+	{Key: "app.ext_promo_hint", Default: "Другие услуги и настройки на сайте", En: "More services and settings on the website"},
 }
