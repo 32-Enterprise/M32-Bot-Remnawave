@@ -70,7 +70,7 @@
     --c-mid: color-mix(in oklab, var(--accent) 66%, black);
     --c-lo: color-mix(in oklab, var(--accent) 38%, black);
     --c-ink: #fff;
-    --c-ink-2: rgb(255 255 255 / 0.74);
+    --c-ink-2: rgb(255 255 255 / 0.82);
     --c-line: rgb(255 255 255 / 0.13);
     /* Тень предмета ровная; свечение цветом бренда (--c-halo) только у карты бренда на тёмной стороне. */
     --c-glow: rgb(0 0 0 / 0.28);
@@ -114,7 +114,7 @@
     inset: 0;
     z-index: -1;
     background:
-      radial-gradient(120% 85% at 6% -8%, rgb(255 255 255 / 0.22), transparent 55%),
+      radial-gradient(120% 85% at 6% -8%, rgb(255 255 255 / 0.13), transparent 55%),
       radial-gradient(90% 100% at 104% 112%, rgb(0 0 0 / 0.28), transparent 62%);
   }
   /* Блик стекла: широкая мягкая полоса наискосок, ярче у верхнего края, как от лампы над картой. */
@@ -181,7 +181,7 @@
       --c-mid: oklch(from var(--accent) 0.84 calc(min(c, 0.18) * 0.45) h);
       --c-lo: oklch(from var(--accent) 0.73 calc(min(c, 0.18) * 0.6) h);
       --c-ink: oklch(from var(--accent) 0.22 calc(min(c, 0.18) * 0.4) h);
-      --c-ink-2: oklch(from var(--accent) 0.22 calc(min(c, 0.18) * 0.4) h / 0.62);
+      --c-ink-2: oklch(from var(--accent) 0.22 calc(min(c, 0.18) * 0.4) h / 0.8);
       --c-line: oklch(from var(--accent) 0.35 calc(min(c, 0.18) * 0.8) h / 0.16);
     }
     /* Чёрная карта, гильош цветом бренда, как металлическая печать. */
@@ -197,14 +197,14 @@
       --c-mid: oklch(from var(--accent) 0.87 0.012 h);
       --c-lo: oklch(from var(--accent) 0.76 0.016 h);
       --c-ink: oklch(from var(--accent) 0.22 0.02 h);
-      --c-ink-2: oklch(from var(--accent) 0.22 0.02 h / 0.62);
+      --c-ink-2: oklch(from var(--accent) 0.22 0.02 h / 0.72);
     }
     :global([data-theme='dark']) .graphite {
       --c-hi: oklch(from var(--accent) 0.38 0.01 h);
       --c-mid: oklch(from var(--accent) 0.3 0.01 h);
       --c-lo: oklch(from var(--accent) 0.24 0.01 h);
       --c-ink: #fff;
-      --c-ink-2: rgb(255 255 255 / 0.66);
+      --c-ink-2: rgb(255 255 255 / 0.76);
     }
     /* Заготовка: та же карта без цвета. */
     .blank {

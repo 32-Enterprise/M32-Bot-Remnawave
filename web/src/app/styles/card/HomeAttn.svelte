@@ -75,7 +75,8 @@
   }
   b {
     display: block;
-    color: var(--tone);
+    /* Цвет повода с долей текста: на подложке того же цвета заголовок держит контраст на любой палитре. */
+    color: color-mix(in oklab, var(--tone) 80%, var(--text));
     font: 600 15px/21px var(--font);
     letter-spacing: -0.01em;
   }
