@@ -83,8 +83,12 @@ describe('вывод за друзей', () => {
     await f.request(100000, 'x')
     await f.cancel(1)
     expect(done.mock.calls).toEqual([[ref], [after]])
-    const loader = createLoader(() => new Promise<RefResponse>(() => {}))
+    // Ответ действия в загрузчике: перечитывание, начатое раньше, его уже не перезапишет.
+    let stale: (r: RefResponse) => void = () => {}
+    const loader = createLoader(() => new Promise<RefResponse>((ok) => (stale = ok)))
     loader.set(after)
+    stale(ref)
+    await new Promise((r) => setTimeout(r, 0))
     expect(get(loader)).toEqual({ status: 'ready', data: after })
   })
 
