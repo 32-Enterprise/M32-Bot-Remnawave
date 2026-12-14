@@ -128,7 +128,7 @@ func (c *Core) unwindRef(tx Tx, p Payment, spent int64, now time.Time) error {
 		return err
 	}
 	if len(shares) > 0 {
-		if err := takeRefBonus(tx, p, shares, now); err != nil {
+		if err := c.takeRefBonus(tx, p, shares, now); err != nil {
 			return err
 		}
 	}
@@ -142,10 +142,11 @@ func (c *Core) unwindRef(tx Tx, p Payment, spent int64, now time.Time) error {
 }
 
 // takeRefBonus снимает с пригласившего бонусы за возвращённый платёж друга одной строкой истории «бонус за друга снят»
-// (номер события это платёж). Баланс не уходит ниже нуля: чего не хватило, уже потрачено или выведено, и на эту
-// недостачу меньше «заработано на друзьях» (доли возвращённых платежей вычитаются из заработанного), поэтому
-// «можно вывести» не вырастет, пока она не покрыта новыми бонусами.
-func takeRefBonus(tx Tx, p Payment, shares []RefShareOf, now time.Time) error {
+// (номер события это платёж). Деньги, замороженные в открытой заявке на вывод, снимаются тоже: заявка отклоняется
+// сама (takeBack). Баланс не уходит ниже нуля: чего не хватило, уже потрачено или выведено, и на эту недостачу
+// меньше «заработано на друзьях» (доли возвращённых платежей вычитаются из заработанного), поэтому «можно вывести»
+// не вырастет, пока она не покрыта новыми бонусами.
+func (c *Core) takeRefBonus(tx Tx, p Payment, shares []RefShareOf, now time.Time) error {
 	// У друга один пригласивший, поэтому все доли за платёж у одного абонента. Если бы их было больше, остальным
 	// снятое пошло бы недостачей: строка снятия за платёж одна.
 	who, sum := shares[0].UserID, int64(0)
@@ -154,14 +155,6 @@ func takeRefBonus(tx Tx, p Payment, shares []RefShareOf, now time.Time) error {
 			sum += s.Bonus
 		}
 	}
-	u, err := tx.User(who)
-	if err != nil {
-		return err
-	}
-	take := min(u.Balance, sum)
-	if take <= 0 {
-		return nil
-	}
-	_, err = debit(tx, now, entry{UserID: who, Amount: take, Reason: ReasonRefBack, Ref: RefRefBack, RefID: p.ID})
+	_, err := c.takeBack(tx, entry{UserID: who, Reason: ReasonRefBack, Ref: RefRefBack, RefID: p.ID}, sum, reasonFriendRefund, now)
 	return err
 }

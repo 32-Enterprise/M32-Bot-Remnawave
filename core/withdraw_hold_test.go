@@ -71,8 +71,8 @@ func TestWithdrawHoldRefund(t *testing.T) {
 	}
 }
 
-// Гонка возврата платежа друга и заявки на вывод бонуса за него: что бы ни прошло первым, заявка одна, возврат
-// один, баланс не ниже нуля, а вывести больше заработанного нельзя.
+// Гонка возврата платежа друга и заявки на вывод бонуса за него: что бы ни прошло первым, возврат один, бонус снят
+// целиком, баланс не ниже нуля, а прошедшая заявка отклонена самим возвратом.
 func TestRefBackRaceWithdraw(t *testing.T) {
 	e := newRefBackEnv(t)
 	_, p := e.friendBuysVia(t, "fake")
@@ -95,10 +95,10 @@ func TestRefBackRaceWithdraw(t *testing.T) {
 		}
 	}
 	m := e.money(t)
-	if opened > 1 || m.Balance != 0 || m.Earned != 0 || m.Available != 0 || m.Pending != 1500*int64(opened) {
+	if opened > 1 || m.Balance != 0 || m.Earned != 0 || m.Available != 0 || m.Pending != 0 {
 		t.Fatalf("заявок %d, деньги %+v", opened, m)
 	}
-	if len(e.backRows()) != 1-opened {
-		t.Fatalf("строк снятия %d при заявках %d", len(e.backRows()), opened)
+	if rows := e.backRows(); len(rows) != 1 || rows[0].Amount != -1500 {
+		t.Fatalf("строки снятия %+v при заявках %d", rows, opened)
 	}
 }

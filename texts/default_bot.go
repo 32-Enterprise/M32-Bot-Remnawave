@@ -190,6 +190,11 @@ var botDefs = []Def{
 		En:      "<b>Request #{id} for {amount} sent</b>\nYou will get a message when the money is sent. The request status is shown in Friends."},
 	{Key: "ref.withdraw_canceled", Params: []string{"amount"}, Default: "Заявка отменена, {amount} вернулись на баланс.",
 		En: "Request canceled, {amount} is back on your balance."},
+	// Причины, с которыми возврат платежа сам отклоняет заявку, когда снимает замороженные в ней деньги.
+	{Key: "ref.withdraw_reason_friend_refund", Default: "Друг вернул оплату, бонус за него снят",
+		En: "Your friend's payment was refunded, the bonus for it was taken back"},
+	{Key: "ref.withdraw_reason_refund", Default: "Ваш платёж вернулся, всё начисленное за него снято с баланса",
+		En: "Your payment was refunded, everything credited for it was taken off your balance"},
 	{Key: "ref.withdraw_details", Default: "<b>Куда перевести деньги?</b>\nПришлите одним сообщением номер карты и банк или номер телефона для перевода, до 200 знаков. Они нужны только для выплаты.",
 		En: "<b>Where should we send the money?</b>\nSend in one message a card number and bank, or a phone number for a transfer, up to 200 characters. This is used only to pay you."},
 	{Key: "ref.bonus_withdraw", Default: "Эти деньги можно потратить на подписку или вывести.",

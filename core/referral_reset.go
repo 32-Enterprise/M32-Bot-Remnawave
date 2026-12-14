@@ -6,28 +6,21 @@ import (
 )
 
 // takeWelcome снимает с приглашённого приветственный бонус, когда после возврата платежа его оплаты стали ниже
-// порога (paidEnough): бонус давался за эти деньги. Снимается строкой «возврат», сколько есть на балансе, и раньше
-// денег самого платежа. Снятие одно на абонента, как и начисление, поэтому новая оплата бонус второй раз не даёт.
+// порога (paidEnough): бонус давался за эти деньги. Снимается строкой «возврат», сколько есть на балансе вместе
+// с замороженным в открытой заявке на вывод (takeBack), и раньше денег самого платежа. Снятие одно на абонента,
+// как и начисление, поэтому новая оплата бонус второй раз не даёт, а следующий возврат его не ищет.
 func (c *Core) takeWelcome(tx Tx, userID int64, now time.Time) error {
 	bonus, err := tx.AmountByRef(RefRefWelcome, userID)
 	if err != nil || bonus <= 0 {
 		return err
 	}
+	if taken, err := tx.AmountByRef(RefRefWelcomeBack, userID); err != nil || taken != 0 {
+		return err
+	}
 	if ok, err := c.paidEnough(tx, userID); err != nil || ok {
 		return err
 	}
-	u, err := tx.User(userID)
-	if err != nil {
-		return err
-	}
-	take := min(u.Balance, bonus)
-	if take <= 0 {
-		return nil
-	}
-	_, err = debit(tx, now, entry{UserID: userID, Amount: take, Reason: ReasonRefund, Ref: RefRefWelcomeBack, RefID: userID})
-	if errors.Is(err, ErrDuplicate) {
-		return nil
-	}
+	_, err = c.takeBack(tx, entry{UserID: userID, Reason: ReasonRefund, Ref: RefRefWelcomeBack, RefID: userID}, bonus, reasonOwnRefund, now)
 	return err
 }
 
