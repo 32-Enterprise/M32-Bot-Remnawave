@@ -166,7 +166,7 @@
   /* На тёмной стороне карта бренда светится своим цветом, как предмет под подсветкой. */
   :global([data-theme='dark']) .brand,
   :global([data-theme='dark']) .black {
-    --c-halo: 0 12px 56px -12px color-mix(in oklab, var(--accent) 42%, transparent);
+    --c-halo: 0 12px 56px -12px color-mix(in srgb, var(--accent) 42%, transparent);
   }
 
   @supports (color: oklch(from white l c h)) {
