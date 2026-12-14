@@ -1,14 +1,13 @@
 <script lang="ts">
   // Плитки под действиями, каждая своего веса. Устройства высокой плиткой: крупно сколько из скольких и стопка мест
   // тарифа (занятые с именем, свободные пустой рамкой). Трафик знаком бесконечности или объёмом. Продление
-  // фразой: когда и сколько спишем, а без автоплатежа залитая плитка с ценой. Устройства догружаются отдельно;
+  // фразой: когда и сколько спишем, а без автоплатежа залитая плитка с ценой. Устройства грузит главная;
   // выключенного раздела нет, тогда две плитки рядом.
-  import { untrack } from 'svelte'
   import { useT } from '../../../../lib/context'
   import { money, traffic } from '../../../../lib/texts'
-  import type { MeResponse, SubView, TariffView } from '../../../../lib/types.gen'
+  import type { DevicesResponse, MeResponse, SubView, TariffView } from '../../../../lib/types.gen'
+  import type { Loader } from '../../../../lib/view'
   import { useApp } from '../../../context'
-  import { devicesLoader } from '../../../model/data'
   import { deviceTitle } from '../../../model/devices.svelte'
   import { untilOf } from '../../../model/home'
   import { renewOffer } from '../../../model/renew'
@@ -21,14 +20,14 @@
     me: MeResponse
     sub: SubView
     tariffs: TariffView[] | null
+    /** Устройства абонента: грузит главная, их видит и плашка предупреждения. */
+    list: Loader<DevicesResponse>
   }
-  let { me, sub, tariffs }: Props = $props()
+  let { me, sub, tariffs, list }: Props = $props()
   const t = useT()
-  const app = useApp()
-  const { router } = app
+  const { router } = useApp()
 
   const showDevices = $derived(featureOn(me.features, 'devices'))
-  const list = devicesLoader(app, untrack(() => showDevices))
   const devs = $derived($list.status === 'ready' ? $list.data.devices : null)
   // Мест тарифа немного: рисуются все, занятые сверху. Без лимита или много мест: только занятые, до четырёх.
   const slots = $derived(sub.devices > 0 && sub.devices <= 6 ? sub.devices : Math.min(devs?.length ?? 0, 4))

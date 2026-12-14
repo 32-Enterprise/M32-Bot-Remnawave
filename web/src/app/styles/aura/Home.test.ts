@@ -38,6 +38,8 @@ const dict = {
   'app.aura_ops': 'Операции',
   'app.aura_all': 'Все',
   'app.buy_days': '{days|день|дня|дней}',
+  'app.notice_ending': 'Осталось {n|день|дня|дней}',
+  'app.notice_no_devices': 'Ни одного устройства',
 }
 
 const DAY = 86_400_000
@@ -214,5 +216,37 @@ describe('главная «Свет»', () => {
     const r = render(Home, {}, dict, f.extra)
     stop = r.unmount
     expect(r.root.querySelector('main[aria-busy="true"] .dial')).not.toBeNull()
+  })
+
+  describe('плашка предупреждения', () => {
+    it('скоро кончится: тон предупреждения, дни и продление на покупку', async () => {
+      const { root, ep } = await show(withSub({ days_left: 3, ending: true }))
+      const n = root.querySelector<HTMLElement>('.notice')
+      expect(n?.classList.contains('warn')).toBe(true)
+      expect(text(root, '.notice b')).toBe('Осталось 3 дня')
+      expect(ep.devices).toHaveBeenCalledTimes(1)
+      n?.querySelector('button')?.click()
+      expect(window.location.hash).toBe('#/buy')
+    })
+
+    it('кончилась: плашка опасности над тарифами, устройства не грузятся', async () => {
+      const { root, ep } = await show(withSub({ state: 'expired', days_left: 0 }))
+      expect(root.querySelector('.notice.danger')).not.toBeNull()
+      expect(ep.devices).not.toHaveBeenCalled()
+    })
+
+    it('подписка идёт без устройств: совет цветом бренда и подключение', async () => {
+      const { root } = await show(golden<MeResponse>('me_with_sub'), eps({ devices: vi.fn(async (): Promise<DevicesResponse> => ({ devices: [] })) }))
+      const n = root.querySelector<HTMLElement>('.notice')
+      expect(n?.classList.contains('accent')).toBe(true)
+      expect(text(root, '.notice b')).toBe('Ни одного устройства')
+      n?.querySelector('button')?.click()
+      expect(window.location.hash).toBe('#/connect')
+    })
+
+    it('всё в порядке: плашки нет', async () => {
+      const { root } = await show(golden<MeResponse>('me_with_sub'))
+      expect(root.querySelector('.notice')).toBeNull()
+    })
   })
 })
