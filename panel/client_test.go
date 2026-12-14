@@ -111,16 +111,21 @@ func TestSyncRestoresManualEdit(t *testing.T) {
 	}
 }
 
+// Срок кончился: панель не принимает его в прошлом, клиент сдвигает срок, и абонент выключается в любой версии.
 func TestSyncDisablesUser(t *testing.T) {
-	p := paneltest.New(t, paneltest.V3)
-	state := sampleState()
-	state.Enabled = false
-	state.ExpireAt = time.Now().Add(-time.Hour) // 3.x не принимает прошлое, клиент сдвигает срок
-	if _, err := newClient(p).Sync(context.Background(), state); err != nil {
-		t.Fatal(err)
-	}
-	if got := p.Users()[0].Status; got != "DISABLED" {
-		t.Fatalf("status %s", got)
+	for _, g := range generations {
+		t.Run(g.name, func(t *testing.T) {
+			p := paneltest.New(t, g.gen)
+			state := sampleState()
+			state.Enabled = false
+			state.ExpireAt = time.Now().Add(-time.Hour)
+			if _, err := newClient(p).Sync(context.Background(), state); err != nil {
+				t.Fatal(err)
+			}
+			if got := p.Users()[0].Status; got != "DISABLED" {
+				t.Fatalf("status %s", got)
+			}
+		})
 	}
 }
 

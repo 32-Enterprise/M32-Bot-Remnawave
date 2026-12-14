@@ -13,9 +13,10 @@ import (
 //	2.x: абонент адресуется по uuid, обновление PATCH /api/users с "uuid" в теле,
 //	     устройства удаляются по "userUuid".
 //	3.x: абонент адресуется по числовому id, обновление PATCH /api/users с "id" в теле,
-//	     устройства удаляются по "userId", срок в прошлом панель отклоняет.
+//	     устройства удаляются по "userId".
 //
-// Сверено с контрактом панели (libs/contract) версий 2.8.1 и 3.4.17.
+// Сверено с контрактом панели (libs/contract) версий 2.8.1 и 3.4.17. Срок в прошлом отклоняет 3.x и часть
+// выпусков 2.x, поэтому он сдвигается вперёд для любой версии.
 type contract struct {
 	v3 bool
 }
@@ -68,11 +69,11 @@ func (c contract) deviceBody(ref, hwid string) map[string]any {
 	return body
 }
 
-// expireText переводит срок в текст для панели. Панель 3.x не принимает срок
-// в прошлом, поэтому такой срок сдвигается на две минуты вперёд.
-func (c contract) expireText(t, now time.Time) string {
+// expireText переводит срок в текст для панели. Панель не всегда принимает срок в прошлом
+// (3.x и часть выпусков 2.x), поэтому такой срок сдвигается на две минуты вперёд.
+func (contract) expireText(t, now time.Time) string {
 	t = t.UTC().Truncate(time.Millisecond)
-	if c.v3 && !t.After(now) {
+	if !t.After(now) {
 		t = now.Add(2 * time.Minute).UTC().Truncate(time.Millisecond)
 	}
 	return t.Format("2006-01-02T15:04:05.000Z")

@@ -88,8 +88,8 @@ func (p *Panel) apply(u *User, b userBody) string {
 	if err != nil {
 		return "expireAt is not a date"
 	}
-	if p.gen == V3 && !exp.After(p.now()) {
-		return "expireAt must be in the future"
+	if !exp.After(p.now()) { // 3.x и часть выпусков 2.x
+		return "Expiration date cannot be in the past"
 	}
 	if b.Status != "ACTIVE" && b.Status != "DISABLED" {
 		return "bad status"
