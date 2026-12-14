@@ -67,6 +67,8 @@ export class WithdrawFlow {
   busy = $state(false)
   failure = $state('')
   #key = actionKey()
+  // Сумма и реквизиты, с которыми ушёл текущий ключ: повтор после обрыва идёт с ним, исправленная заявка с новым.
+  #keyFor = ''
   #d: Pick<ModelDeps, 'ep' | 'me' | 't'>
   #done: () => unknown
 
@@ -76,12 +78,14 @@ export class WithdrawFlow {
     this.#done = done
   }
 
-  /** Открыть шторку: сумма сразу вся доступная, реквизиты пустые. */
+  /** Открыть шторку: сумма сразу вся доступная, реквизиты пустые. Новая шторка это новое действие и новый ключ. */
   open(w: RefWithdraw): void {
     this.amount = amountText(w.available)
     this.details = ''
     this.failure = ''
     this.step = 'form'
+    this.#key.reset()
+    this.#keyFor = ''
   }
 
   close(): void {
@@ -106,14 +110,19 @@ export class WithdrawFlow {
     if (!key) this.step = 'confirm'
   }
 
-  /** Отправить заявку из формы. Обрыв связи оставляет ключ: повтор не создаст вторую заявку. */
+  /** Отправить заявку из формы. Обрыв связи оставляет ключ: повтор той же заявки не создаст вторую. */
   async send(): Promise<void> {
     await this.request(parseAmount(this.amount), cleanDetails(this.details))
     if (!this.failure) this.step = ''
   }
 
-  /** Заявка на amount копеек на реквизиты details. Ошибка сервера в failure текстом с кодом. */
+  /** Заявка на amount копеек на реквизиты details. Ошибка сервера в failure текстом с кодом. Другая сумма или
+   * реквизиты после обрыва это другая заявка: с прежним ключом сервер молча отдал бы первую. */
   async request(amount: number, details: string): Promise<void> {
+    if (this.busy) return
+    const what = `${amount}\n${details}`
+    if (what !== this.#keyFor) this.#key.reset()
+    this.#keyFor = what
     await this.#run(() => withKey(this.#key, (key) => this.#d.ep.withdraw(amount, details, key)))
   }
 
