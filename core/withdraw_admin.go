@@ -133,18 +133,10 @@ func (c *Core) decideWithdraw(ctx context.Context, actor Actor, action string, d
 			return "", nil, err
 		}
 		w.Status, w.Reason, w.AdminTg, w.DecidedAt = d.Status, d.Reason, a.TgID, now
-		if err := closeWithdrawal(tx, w, now); err != nil {
+		if err := settleWithdrawal(tx, w, now); err != nil {
 			return "", nil, err
 		}
 		out = w
-		vars := map[string]string{"amount": itoa(w.Amount)}
-		key := "notify.withdraw_paid"
-		if w.Status == WithdrawRejected {
-			key, vars["reason"] = "notify.withdraw_rejected", w.Reason
-		}
-		if err := enqueueNotify(tx, NotifyTask{UserID: w.UserID, Key: key, Vars: vars}, now); err != nil {
-			return "", nil, err
-		}
 		details := map[string]string{"id": itoa(w.ID), "amount": itoa(w.Amount)}
 		if w.Reason != "" {
 			details["reason"] = w.Reason
@@ -152,4 +144,18 @@ func (c *Core) decideWithdraw(ctx context.Context, actor Actor, action string, d
 		return userTarget(w.UserID), details, c.helperMoney(ctx, tx, a, action, w.UserID, w.Amount, now)
 	})
 	return out, err
+}
+
+// settleWithdrawal закрывает открытую заявку решением w (выплата или отказ с причиной) и пишет абоненту уведомление
+// о решении. Решает админ (decideWithdraw) или возврат платежа без админа (rejectOpen).
+func settleWithdrawal(tx Tx, w Withdrawal, now time.Time) error {
+	if err := closeWithdrawal(tx, w, now); err != nil {
+		return err
+	}
+	vars := map[string]string{"amount": itoa(w.Amount)}
+	key := "notify.withdraw_paid"
+	if w.Status == WithdrawRejected {
+		key, vars["reason"] = "notify.withdraw_rejected", w.Reason
+	}
+	return enqueueNotify(tx, NotifyTask{UserID: w.UserID, Key: key, Vars: vars}, now)
 }

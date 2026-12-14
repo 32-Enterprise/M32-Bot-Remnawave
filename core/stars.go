@@ -161,8 +161,10 @@ func (c *Core) RefundStars(ctx context.Context, actor Actor, paymentID int64) er
 	return err
 }
 
-// undoPayment отменяет зачисление платежа после возврата.
-// Абонент получает сообщение «платёж возвращён» один раз: статус меняется из «оплачен» только однажды.
+// undoPayment отменяет зачисление платежа после возврата: сначала бонусы за него (unwindRef), потом деньги самого
+// платежа с баланса вместе с замороженными в открытой заявке на вывод (takeBack), чего не хватило, закрытием
+// подарков и днями подписки. Абонент получает сообщение «платёж возвращён» один раз: статус меняется из «оплачен»
+// только однажды.
 func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 	spent, err := refSpent(tx, p)
 	if err != nil {
@@ -179,16 +181,9 @@ func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 	if err := enqueueNotify(tx, NotifyTask{UserID: p.UserID, Key: "notify.refunded", Vars: vars}, now); err != nil {
 		return err
 	}
-	u, err := tx.User(p.UserID)
+	take, err := c.takeBack(tx, entry{UserID: p.UserID, Reason: ReasonRefund, Ref: RefRefund, RefID: p.ID}, p.Amount, reasonOwnRefund, now)
 	if err != nil {
 		return err
-	}
-	take := min(u.Balance, p.Amount)
-	if take > 0 {
-		if _, err := debit(tx, now, entry{UserID: p.UserID, Amount: take, Reason: ReasonRefund,
-			Ref: RefRefund, RefID: p.ID}); err != nil {
-			return err
-		}
 	}
 	rest, err := c.closeGifts(tx, p.UserID, p.Amount-take, now)
 	if err != nil || rest <= 0 {

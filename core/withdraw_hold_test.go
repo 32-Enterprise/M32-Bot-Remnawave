@@ -55,6 +55,39 @@ func TestWithdrawHoldSpendNow(t *testing.T) {
 	}
 }
 
+// Удержание не обходится тратой: удержанный бонус остаётся на балансе, а покупка сначала уменьшает то, что уже
+// можно вывести. Старый бонус прошёл удержание, свежий нет, абонент тратит сумму старого: вывести нечего, свежий
+// бонус станет доступен позже, а возврат платежа за него снимает его с баланса целиком.
+func TestWithdrawHoldSpendFirst(t *testing.T) {
+	e := newRefBackEnv(t)
+	setCfg(t, e.env, "ref.withdraw_hold_days", "14")
+	e.friendBuysVia(t, "fake")
+	e.clock.Add(15 * day)
+	_, fresh := e.friendBuysVia(t, "fake")
+	if m := e.money(t); m.Balance != 3000 || m.Available != 1500 || m.Later != 1500 {
+		t.Fatalf("до траты: %+v", m)
+	}
+	cheap := e.tariff(t, "Неделя", core.Period{Days: 7, Price: 1500})
+	if _, err := e.c.Buy(context.Background(), e.user.ID, cheap.ID, 7); err != nil {
+		t.Fatal(err)
+	}
+	if m := e.money(t); m.Balance != 1500 || m.Available != 0 || m.Later != 1500 || !m.LaterAt.Equal(t0.Add(29*day)) {
+		t.Fatalf("после траты: %+v", m)
+	}
+	if _, err := e.withdrawAs(1500); !errors.Is(err, core.ErrWithdrawTooMuch) {
+		t.Fatalf("вывод удержанного после траты: %v", err)
+	}
+	if err := refundWays[0].refund(e, fresh); err != nil {
+		t.Fatal(err)
+	}
+	if rows := e.backRows(); len(rows) != 1 || rows[0].Amount != -1500 {
+		t.Fatalf("строки снятия %+v", rows)
+	}
+	if m := e.money(t); m.Balance != 0 || m.Available != 0 || m.Later != 0 {
+		t.Fatalf("после возврата: %+v", m)
+	}
+}
+
 // Возврат платежа за удержанный бонус не задевает уже доступное: снятая доля не считается ещё и удержанной.
 func TestWithdrawHoldRefund(t *testing.T) {
 	e := newRefBackEnv(t)
@@ -71,8 +104,8 @@ func TestWithdrawHoldRefund(t *testing.T) {
 	}
 }
 
-// Гонка возврата платежа друга и заявки на вывод бонуса за него: что бы ни прошло первым, заявка одна, возврат
-// один, баланс не ниже нуля, а вывести больше заработанного нельзя.
+// Гонка возврата платежа друга и заявки на вывод бонуса за него: что бы ни прошло первым, возврат один, бонус снят
+// целиком, баланс не ниже нуля, а прошедшая заявка отклонена самим возвратом.
 func TestRefBackRaceWithdraw(t *testing.T) {
 	e := newRefBackEnv(t)
 	_, p := e.friendBuysVia(t, "fake")
@@ -95,10 +128,10 @@ func TestRefBackRaceWithdraw(t *testing.T) {
 		}
 	}
 	m := e.money(t)
-	if opened > 1 || m.Balance != 0 || m.Earned != 0 || m.Available != 0 || m.Pending != 1500*int64(opened) {
+	if opened > 1 || m.Balance != 0 || m.Earned != 0 || m.Available != 0 || m.Pending != 0 {
 		t.Fatalf("заявок %d, деньги %+v", opened, m)
 	}
-	if len(e.backRows()) != 1-opened {
-		t.Fatalf("строк снятия %d при заявках %d", len(e.backRows()), opened)
+	if rows := e.backRows(); len(rows) != 1 || rows[0].Amount != -1500 {
+		t.Fatalf("строки снятия %+v при заявках %d", rows, opened)
 	}
 }

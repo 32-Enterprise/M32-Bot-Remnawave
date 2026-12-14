@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"strings"
 	"time"
 )
 
@@ -14,7 +13,7 @@ const (
 	SignalRequests    = "requests"         // заявки ждут «Да» владельца
 	SignalStuck       = "stuck_tasks"      // зависшие задачи очереди
 	SignalNoChat      = "no_chat"          // группа уведомлений не привязана
-	SignalNoSupport   = "no_support"       // поддержка включена, а нет ни группы, ни контакта: абонент в тупике
+	SignalNoSupport   = "no_support"       // поддержка включена, вопросы не уходят в группу, а контакта нет: абонент в тупике
 	SignalMaintenance = "maintenance"      // включены техработы
 )
 
@@ -101,8 +100,12 @@ func (c *Core) Attention(ctx context.Context, actor Actor) ([]Signal, error) {
 	if !bound {
 		out = append(out, Signal{Kind: SignalNoChat, Screen: "notifications", Count: 1})
 	}
-	// Без группы вопрос абонента некуда переслать, а без контакта ему некуда написать самому.
-	if !bound && c.Feature(FeatureSupport) && strings.TrimSpace(c.cfg.String("support.contact")) == "" {
+	// Вопрос абонента не уходит в группу, а без контакта ему некуда написать самому.
+	dead, err := c.supportDeadEnd(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if dead {
 		out = append(out, Signal{Kind: SignalNoSupport, Screen: "settings", Target: "support.contact", Count: 1})
 	}
 	if c.cfg.Bool("maintenance.on") {

@@ -44,7 +44,7 @@
         <div><dt>{$t('app.ref_bought')}</dt><dd class="num">{r.bought}</dd></div>
         <div class="earned"><dt>{got.label}</dt><dd class="num">{got.value}</dd></div>
       </dl>
-      {#if r.withdraw}<Withdraw w={r.withdraw} {lang} onchange={() => loader.refresh()} />{/if}
+      {#if r.withdraw}<Withdraw w={r.withdraw} {lang} onchange={(next) => loader.set(next)} />{/if}
     {/snippet}
   </Async>
 </Page>

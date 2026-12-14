@@ -204,7 +204,7 @@ var base = []Def{
 	{Key: "ref.withdraw_min", Kind: KindMoney, Default: "50000", Group: "referral", Money: true, When: refMoney,
 		Desc: "Наименьшая сумма вывода, копейки, не меньше 1 ₽"},
 	{Key: "ref.withdraw_hold_days", Kind: KindInt, Default: "14", Group: "referral", Money: true, When: refMoney + "&ref.withdraw=true",
-		Desc: "Через сколько дней после начисления бонус за друга можно вывести, от 0 до 90. Тратить его на подписку можно сразу. Пока платёж друга можно вернуть, деньги за него не уйдут"},
+		Desc: "Через сколько дней после начисления бонус за друга можно вывести, от 0 до 90. Тратить его на подписку можно сразу, но покупки сначала уменьшают то, что уже можно вывести. Пока платёж друга можно вернуть, деньги за него не уйдут"},
 	{Key: "summary.hour", Kind: KindInt, Default: "9", Group: "notify", Screen: ScreenNotify,
 		Desc: "В котором часу (0-23, по времени сервера) слать в тему «Сводка» итог вчерашнего дня"},
 	{Key: "summary.tz", Kind: KindString, Default: "Europe/Moscow", Group: "notify", Screen: ScreenNotify,

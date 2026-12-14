@@ -45,7 +45,7 @@
           <div><dt>{got.label}</dt><dd class="w-num">{got.value}</dd></div>
         </dl>
       </section>
-      {#if r.withdraw}<RefWithdraw w={r.withdraw} lang={langOf($me)} onchange={() => ref.refresh()} />{/if}
+      {#if r.withdraw}<RefWithdraw w={r.withdraw} lang={langOf($me)} onchange={(next) => ref.set(next)} />{/if}
       <h2 class="w-q">{$t('app.wallet_ref_link')}</h2>
       <section class="w-group w-rise d2">
         <div class="w-row big">

@@ -74,6 +74,39 @@ describe('экран «Выводы»', () => {
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ reason: 'Номер карты неполный' })
   })
 
+  it('вкладка не загрузилась: строк прошлой вкладки нет, только ошибка', async () => {
+    session.me = golden<AdminMe>('admin_me_owner')
+    fakeServer({ 'GET /withdrawals': (_: unknown, path: string) => (path.includes('status=open') ? list : [500, { code: 'E1000', text: 'Сбой базы' }]) })
+    const root = await showScreen(Withdrawals)
+    expect(root.querySelectorAll('tbody tr:not(.none)')).toHaveLength(2)
+    button(root, 'Все').click()
+    await settle()
+    expect(root.textContent).toContain('Сбой базы')
+    expect(root.querySelectorAll('tbody tr:not(.none)')).toHaveLength(0)
+    expect(root.textContent).not.toContain('Заявок не нашли')
+  })
+
+  it('решение не прошло (заявку уже отменили): карточка перечитывается, кнопок решения больше нет', async () => {
+    session.me = golden<AdminMe>('admin_me_owner')
+    const canceled = { ...card, pending: 0, item: { ...card.item, status: 'canceled', decided_at: '2026-01-02T10:00:00Z' } }
+    let reads = 0
+    fakeServer({
+      'GET /withdrawals': list,
+      [`GET /withdrawals/${item.id}`]: () => (reads++ ? canceled : card),
+      [`POST /withdrawals/${item.id}/paid`]: [409, { code: 'E5094', text: 'По заявке уже есть решение' }],
+    })
+    const root = await showScreen(Withdrawals, { arg: String(item.id) })
+    const sheet = root.querySelector('[role=dialog][aria-label="Заявка на вывод"]') as HTMLElement
+    button(sheet, 'Выплачено').click()
+    await settle()
+    button(root.querySelector('[role=alertdialog]') as HTMLElement, 'Выплачено').click()
+    await settle()
+    expect(reads).toBe(2)
+    expect(sheet.textContent).toContain('По заявке уже есть решение')
+    expect([...sheet.querySelectorAll('button')].map((b) => b.textContent?.trim())).not.toContain('Выплачено')
+    expect([...sheet.querySelectorAll('button')].map((b) => b.textContent?.trim())).not.toContain('Отказать')
+  })
+
   it('решённая заявка без кнопок решения, с причиной отказа', async () => {
     session.me = golden<AdminMe>('admin_me_owner')
     const done = { ...card, item: { ...card.item, status: 'rejected', reason: 'Номер карты неполный', admin_tg: 1, decided_at: '2026-01-02T10:00:00Z' } }
