@@ -21,7 +21,7 @@
   gap: 8px;
 }
 
-/* Поля и кнопки: высота 32, радиус 6, рамка линией, текст 14. */
+/* Поля и кнопки: высота 32, радиус 12, рамка линией, текст 14. */
 input,
 select,
 textarea,
@@ -31,7 +31,7 @@ button,
   min-height: 32px;
   padding: 0 12px;
   border: 1px solid var(--rule-2);
-  border-radius: var(--r-s);
+  border-radius: var(--r-l);
   background: var(--btn-bg);
   color: var(--ink);
   font: inherit;

@@ -16,7 +16,7 @@ const css = [base, controls, blocks, tables, lists, responsive].join('\n')
 const files = import.meta.glob(['./*.svelte', './ui/*.svelte'], { query: '?raw', eager: true, import: 'default' }) as Record<string, string>
 const screens = Object.entries(files).map(([name, src]) => ({ name, src }))
 const styleOf = (src: string) => [...src.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n')
-const rules = (c: string) => [...c.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: (m[1] ?? '').trim(), body: m[2] ?? '' }))
+const rules = (c: string) => [...c.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: (m[1] ?? '').trim(), body: m[2] ?? '' }))
 
 // Каркас, общие части ui/ и переведённые экраны: к ним правила вида строже, чем к старым экранам.
 const shellNames = [
@@ -109,21 +109,54 @@ describe('цвета только из палитры', () => {
 })
 
 describe('вид', () => {
-  it('серая подложка меню, лист светлее с тонкой рамкой, всплывающее светлее листа в тёмной', () => {
+  it('страница прямо на фоне: лист без рамки и своего фона, всплывающее светлее карточки в тёмной', () => {
     expect(base).toMatch(/body\s*{[^}]*background:\s*var\(--bg\)/)
-    expect(base).toMatch(/\.sheet\s*{[^}]*background:\s*var\(--sheet\)/)
+    const sheet = rules(base).find((r) => r.sel === '.sheet')
+    expect(sheet?.body).toBeDefined()
+    expect(sheet?.body).not.toMatch(/border|background|margin/)
     expect(tokens).toMatch(/--n2:\s*var\(--bg\)/)
     expect(tokens).toMatch(/--sheet:\s*var\(--n1\)/)
     expect(tokens).toMatch(/\[data-theme='dark'\]\s*{[^}]*--pop:\s*var\(--n3\)/)
   })
 
-  it('тень только у всплывающего: размытая тень только токеном --pop-shadow у окон и панелей поверх листа', () => {
+  // Карточка как в кабинете Kivic: белая на тёплом фоне, радиус 16, тонкая линия и мягкая тень.
+  const boxes: [string, string][] = [
+    ['./ui/Card.svelte', '.card'],
+    ['./ui/Stat.svelte', '.stat-card'],
+    ['./ui/DataTable.svelte', '.dt-box'],
+    ['./SettingsGroup.svelte', '.box'],
+    ['./PayTable.svelte', '.box'],
+    ['./Gateways.svelte', '.list'],
+    ['blocks', 'section.box'],
+    ['blocks', '.stats'],
+    ['tables', '.tbox'],
+  ]
+  const CARD_SEL = /^(\.card|\.stat-card|\.dt-box|\.box|\.list|section\.box|\.stats|\.tbox|\.danger-zone|\.dz)$/
+
+  it('карточки и блоки: поверхность, радиус 16, линия и мягкая тень', () => {
+    expect(tokens).toMatch(/--r-m:\s*16px/)
+    for (const [name, sel] of boxes) {
+      const src = name === 'blocks' ? blocks : name === 'tables' ? tables : styleOf(files[name] ?? '')
+      const r = rules(src).find((x) => x.sel === sel)
+      expect(r?.body, `${name} ${sel}`).toMatch(/border-radius:\s*var\(--r-m\)/)
+      expect(r?.body, `${name} ${sel}`).toMatch(/background:\s*var\(--(surface|sheet)\)/)
+      expect(r?.body, `${name} ${sel}`).toMatch(/box-shadow:\s*var\(--card-shadow\)/)
+    }
+  })
+
+  it('поля радиус 12', () => {
+    const field = rules(controls).find((r) => r.sel.startsWith('input,\nselect,\ntextarea') && /border-radius/.test(r.body))
+    expect(field?.body).toMatch(/border-radius:\s*var\(--r-l\)/)
+  })
+
+  it('тени токенами: --card-shadow у карточек, --pop-shadow у всплывающего, своя только линией и в точку', () => {
     for (const { name, src } of shell) {
       for (const r of rules(src)) {
         const m = r.body.match(/box-shadow:\s*([^;]+)/)
         if (!m) continue
         const v = m[1]!.trim()
         if (/--pop-shadow/.test(v)) expect(r.sel, name).toMatch(/pop|tip|cmdk/)
+        if (/--card-shadow/.test(v)) expect(r.sel, name).toMatch(CARD_SEL)
         // Своя тень только линией (0 0 0 1px), подсветкой сверху (inset) или в 1-2 точки у выбранного сегмента.
         for (const part of v.split(/,(?![^(]*\))/)) {
           const p = part.trim()

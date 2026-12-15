@@ -81,7 +81,7 @@ svg.i {
   white-space: nowrap;
 }
 
-/* Каркас: меню на серой подложке, страница на листе с тонкой рамкой. */
+/* Каркас: меню слева на своей подложке, страница прямо на фоне, содержимое в карточках. */
 .app {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
@@ -90,11 +90,7 @@ svg.i {
 
 .sheet {
   min-width: 0;
-  min-height: calc(100vh - 16px);
-  margin: 8px 8px 8px 0;
-  border: 1px solid var(--rule-2);
-  border-radius: var(--r-l);
-  background: var(--sheet);
+  min-height: 100vh;
 }
 
 .page {
