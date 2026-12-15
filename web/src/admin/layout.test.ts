@@ -175,13 +175,19 @@ describe('вид', () => {
     }
   })
 
-  it('шрифт: подпись 12, таблица 13, текст 14, раздел 15, страница 20, крупнее только цифры', () => {
+  it('шрифт: подпись 12, таблица 13, текст 14, раздел 15, крупнее только заголовок страницы и цифры', () => {
     for (const { name, src } of shell) {
       for (const m of src.matchAll(/font(?:-size)?:[^;]*?(\d+(?:\.\d+)?)px/g)) {
         const px = Number(m[1])
         expect([12, 13, 14, 15, 20].includes(px) || px >= 24, `${name}: ${m[0]}`).toBe(true)
       }
     }
+  })
+
+  it('заголовок страницы 32 со строкой статуса 15 под ним', () => {
+    const head = rules(styleOf(files['./ui/PageHeader.svelte'] ?? ''))
+    expect(head.find((r) => r.sel === 'h1')?.body).toMatch(/font-size:\s*32px/)
+    expect(head.find((r) => r.sel === '.desc')?.body).toMatch(/color:\s*var\(--ink-2\);[^}]*font-size:\s*15px/)
   })
 
   it('начертания только 400, 500 и 600', () => {

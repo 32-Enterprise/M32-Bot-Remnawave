@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte'
 
   // Заголовок страницы: группа меню мелкой подписью над названием (разделитель только между частями пути, не
-  // после последней), название, пояснение одной строкой и действия справа.
+  // после последней), крупное название, под ним строка статуса или пояснение, действия справа.
   // На узком экране действия уходят под название.
   let {
     title,
@@ -33,7 +33,7 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: 12px 24px;
-    margin-bottom: 24px;
+    margin-bottom: 28px;
   }
   .ph-t {
     min-width: 0;
@@ -57,14 +57,17 @@
   }
   h1 {
     margin: 0;
-    font-size: 20px;
+    font-size: 32px;
     font-weight: 600;
-    letter-spacing: -0.01em;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
   }
   .desc {
     max-width: 720px;
-    margin: 4px 0 0;
-    color: var(--ink-3);
+    margin: 6px 0 0;
+    color: var(--ink-2);
+    font-size: 15px;
+    line-height: 1.45;
   }
   .ph-a {
     display: flex;
