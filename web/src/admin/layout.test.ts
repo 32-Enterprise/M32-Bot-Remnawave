@@ -149,6 +149,14 @@ describe('вид', () => {
     expect(field?.body).toMatch(/border-radius:\s*var\(--r-l\)/)
   })
 
+  it('кнопки, выбор файла и сегменты таблетками', () => {
+    expect(tokens).toMatch(/--r-pill:\s*999px/)
+    const at = (sel: string) => rules(controls).find((r) => r.sel === sel)?.body
+    expect(at('button,\n.btn')).toMatch(/border-radius:\s*var\(--r-pill\)/)
+    expect(at("input[type='file']::file-selector-button")).toMatch(/border-radius:\s*var\(--r-pill\)/)
+    for (const sel of ['.seg', '.seg button']) expect(at(sel), sel).toMatch(/border-radius:\s*var\(--r-pill\)/)
+  })
+
   it('тени токенами: --card-shadow у карточек, --pop-shadow у всплывающего, своя только линией и в точку', () => {
     for (const { name, src } of shell) {
       for (const r of rules(src)) {
