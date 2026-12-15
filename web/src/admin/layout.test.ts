@@ -112,7 +112,7 @@ describe('вид', () => {
   it('серая подложка меню, лист светлее с тонкой рамкой, всплывающее светлее листа в тёмной', () => {
     expect(base).toMatch(/body\s*{[^}]*background:\s*var\(--bg\)/)
     expect(base).toMatch(/\.sheet\s*{[^}]*background:\s*var\(--sheet\)/)
-    expect(tokens).toMatch(/--bg:\s*var\(--n2\)/)
+    expect(tokens).toMatch(/--n2:\s*var\(--bg\)/)
     expect(tokens).toMatch(/--sheet:\s*var\(--n1\)/)
     expect(tokens).toMatch(/\[data-theme='dark'\]\s*{[^}]*--pop:\s*var\(--n3\)/)
   })

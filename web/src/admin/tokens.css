@@ -1,25 +1,25 @@
-/* Админка: токены. Основа нейтральная и своя: фон, поверхности, линии, текст и статусы не зависят от палитры
-   бренда. Из палитры берутся только --accent и --accent-text (главная кнопка, включённый переключатель),
-   --link (ссылки, выбранный пункт меню и вкладка, данные графиков) и выведенный из ссылки --focus (фокус).
-   Сервер вшивает палитру стилем :root после стилей страницы, поэтому основа здесь на html:root: селектор
-   сильнее, и нейтральные цвета перекрывают палитру, а цвет бренда остаётся её.
-   Шкала серых --n1..--n11 на каждую сторону: 1 лист, 2 подложка меню, 3-4 заливки и выбранное, 5-6 линии,
-   7-8 значки и точка «выключено», 9 подсказка, 10 второй текст, 11 текст.
-   Радиус 8 у карточек, 6 у полей и кнопок. Тень только у плавающего (--pop-shadow). Шрифт Onest из lib/theme.css,
-   номера, время и ключи системным моноширинным. */
+/* Админка: токены. Основа из палитры: фон, поверхности, линия, текст и подсказка приходят с сервера (после
+   card-kivic они одни на все наборы, тёплые), админка их не перекрывает, а выводит из них шкалу --n1..--n11:
+   1 карточка и поле, 2 фон, 3-4 заливки, 5-6 линии, 7-8 значки и точка «выключено», 9 подсказка, 10 второй
+   текст, 11 текст. Из палитры же цвет бренда (главная кнопка, выбранный пункт меню, переключатель, лёгкий оттенок
+   подложки меню), ссылка и выведенный из неё фокус. Статусы свои: их контраст держится на любой палитре.
+   Сервер вшивает палитру стилем :root после стилей страницы; свои токены здесь на html:root, чтобы перекрыть
+   статусы палитры, а ступени шкалы считаются от её цветов.
+   Радиус 16 у карточек, 12 у полей и пунктов меню, кнопки таблетками. Мягкая тень у карточек (--card-shadow),
+   у всплывающего своя (--pop-shadow). Шрифт Onest из lib/theme.css, номера, время и ключи моноширинным. */
 
 html:root {
-  --n1: #ffffff;
-  --n2: #fafafa;
-  --n3: #f5f5f5;
-  --n4: #efefef;
-  --n5: #e5e5e5;
-  --n6: #d4d4d4;
-  --n7: #a3a3a3;
-  --n8: #8a8a8a;
-  --n9: #6b6b6b;
-  --n10: #525252;
-  --n11: #0a0a0a;
+  --n1: var(--surface);
+  --n2: var(--bg);
+  --n3: var(--surface-2);
+  --n4: color-mix(in srgb, var(--surface-2) 50%, var(--line));
+  --n5: var(--line);
+  --n6: color-mix(in srgb, var(--line) 70%, var(--hint));
+  --n7: color-mix(in srgb, var(--hint) 45%, var(--line));
+  --n8: color-mix(in srgb, var(--hint) 70%, var(--line));
+  --n9: var(--hint);
+  --n10: color-mix(in srgb, var(--text) 50%, var(--hint));
+  --n11: var(--text);
 
   /* Статусы: зелёный, жёлтый, красный, серый. Цвет для точки и значка, -fg для слова на метке. */
   --ok: #15803d;
@@ -31,22 +31,19 @@ html:root {
   --muted: var(--n8);
   --muted-fg: var(--n10);
 
-  --bg: var(--n2);
   --sheet: var(--n1);
-  --surface: var(--n1);
-  --surface-2: var(--n3);
   --pop: var(--n1);
-  --line: var(--n5);
-  --text: var(--n11);
-  --hint: var(--n9);
+  /* Подложка меню: фон с лёгким оттенком бренда. */
+  --side: color-mix(in srgb, var(--accent) 5%, var(--bg));
 
   --sans: var(--font);
   --code: var(--mono);
   --r-xs: 4px;
-  --r-s: 6px;
-  --r-m: 8px;
+  --r-s: 8px;
+  --r-m: 16px;
   --r-l: 12px;
-  --r-xl: 12px;
+  --r-xl: 16px;
+  --r-pill: 999px;
   --area-a: 0.08;
   --focus: var(--link);
   --ink: var(--text);
@@ -69,7 +66,8 @@ html:root {
   --soft-ok: var(--ok-bg);
   --soft-warn: var(--warn-bg);
   --soft-danger: var(--danger-bg);
-  --sheet-shadow: none;
+  --card-shadow:
+    0 1px 2px color-mix(in srgb, black 4%, transparent), 0 10px 28px -18px color-mix(in srgb, black 18%, transparent);
   --pop-shadow:
     0 0 0 1px var(--line), 0 12px 32px -8px color-mix(in srgb, black 16%, transparent),
     0 2px 6px -2px color-mix(in srgb, black 8%, transparent);
@@ -81,32 +79,19 @@ html:root {
 }
 
 html:root[data-theme='dark'] {
-  --n1: #0a0a0a;
-  --n2: #141414;
-  --n3: #1c1c1c;
-  --n4: #242424;
-  --n5: #2a2a2a;
-  --n6: #3a3a3a;
-  --n7: #525252;
-  --n8: #737373;
-  --n9: #a1a1a1;
-  --n10: #d4d4d4;
-  --n11: #fafafa;
-
   --ok: #22c55e;
   --ok-fg: #4ade80;
   --warn: #f59e0b;
   --warn-fg: #fbbf24;
   --danger: #ef4444;
   --danger-fg: #f87171;
-  --muted-fg: var(--n10);
 
-  --surface: var(--n2);
+  --side: color-mix(in srgb, var(--accent) 7%, var(--bg));
   --pop: var(--n3);
+  --card-shadow: 0 1px 2px color-mix(in srgb, black 40%, transparent);
   --pop-shadow:
     0 0 0 1px var(--n5), 0 16px 40px -8px color-mix(in srgb, black 60%, transparent),
     0 2px 6px -2px color-mix(in srgb, black 40%, transparent);
-  --btn-bg: var(--n2);
   --seg-on: var(--n4);
   --knob: var(--n11);
   --scrim: color-mix(in srgb, black 60%, transparent);

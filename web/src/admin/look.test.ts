@@ -8,8 +8,8 @@ import base from './style.css?inline'
 import tables from './tables.css?inline'
 import tokens from './tokens.css?inline'
 
-// Вид админки: нейтральная основа своя, из палитры бренда только accent, accent-text, link и focus, статусы
-// своими цветами с контрастом 4.5 на любой палитре, цвет бренда только в разрешённых местах.
+// Вид админки: основа из поверхностей палитры (они одни на все наборы), цвет бренда, ссылка и фокус из палитры,
+// статусы своими цветами с контрастом 4.5 на любой палитре, цвет бренда только в разрешённых местах.
 
 type Side = Record<string, string>
 interface PaletteSet {
@@ -71,35 +71,37 @@ const cases = sets.flatMap((s) =>
   (['light', 'dark'] as const).map((side) => ({ name: `${s.name} ${side}`, env: { ...paletteVars(s[side]), ...(side === 'light' ? light : dark) } })),
 )
 
-describe('нейтральная основа', () => {
-  it('шкала из 11 серых на каждой стороне, без оттенка', () => {
-    for (const side of [light, block(tokens, "html:root[data-theme='dark']")]) {
-      for (let i = 1; i <= 11; i++) {
-        const [r, g, b] = hex(side[`n${i}`] ?? '')
-        expect(r === g && g === b, `--n${i}`).toBe(true)
-      }
+describe('основа из палитры', () => {
+  const darkOwn = block(tokens, "html:root[data-theme='dark']")
+  // Палитра даёт фон, поверхности, линию, текст и подсказку; админка их не перекрывает, а выводит из них шкалу.
+  const fromPalette = /^(var\(--(surface|bg|surface-2|line|hint|text)\)|color-mix\(in srgb, var\(--(surface|bg|surface-2|line|hint|text)\) \d+%, var\(--(surface|bg|surface-2|line|hint|text)\)\))$/
+
+  it('шкала из 11 ступеней выведена из токенов палитры, своих цветов в ней нет', () => {
+    for (let i = 1; i <= 11; i++) expect(light[`n${i}`], `--n${i}`).toMatch(fromPalette)
+    for (let i = 1; i <= 11; i++) expect(darkOwn[`n${i}`], `тёмная --n${i}`).toBeUndefined()
+  })
+
+  it('фон, поверхности, линию, текст и подсказку админка не перекрывает', () => {
+    for (const k of ['bg', 'surface', 'surface-2', 'line', 'text', 'hint']) {
+      expect(light[k], k).toBeUndefined()
+      expect(darkOwn[k], `тёмная ${k}`).toBeUndefined()
     }
   })
 
-  it('фон, поверхности, линии, текст и подсказка из шкалы, а не из палитры', () => {
-    for (const k of ['bg', 'sheet', 'surface', 'surface-2', 'pop', 'line', 'text', 'hint']) {
-      expect(light[k], k).toMatch(/^var\(--n\d+\)$/)
-      expect(dark[k], k).toMatch(/^var\(--n\d+\)$/)
-    }
-  })
-
-  it('из палитры только accent, accent-text, link; фокус выведен из ссылки', () => {
+  it('из палитры основа, цвет бренда и ссылка; статусы свои; фокус выведен из ссылки', () => {
     const palette = ['bg', 'surface', 'surface-2', 'text', 'hint', 'line', 'accent', 'accent-text', 'link', 'danger', 'ok', 'warn']
     const own = new Set(Object.keys(dark))
-    expect(palette.filter((k) => !own.has(k))).toEqual(['accent', 'accent-text', 'link'])
+    expect(palette.filter((k) => !own.has(k))).toEqual(['bg', 'surface', 'surface-2', 'text', 'hint', 'line', 'accent', 'accent-text', 'link'])
     expect(light.focus).toBe('var(--link)')
   })
 
   it('на любой палитре основа одна и та же', () => {
-    const first = cases.filter((c) => c.name.endsWith('light'))
-    for (const k of ['bg', 'surface', 'text', 'hint', 'line', 'ok-fg', 'warn-bg']) {
-      const seen = new Set(first.map((c) => color(`var(--${k})`, c.env).join()))
-      expect(seen.size, k).toBe(1)
+    for (const side of ['light', 'dark']) {
+      const all = cases.filter((c) => c.name.endsWith(side))
+      for (const k of ['bg', 'surface', 'text', 'hint', 'line', 'n4', 'n10', 'ok-fg', 'warn-bg']) {
+        const seen = new Set(all.map((c) => color(`var(--${k})`, c.env).join()))
+        expect(seen.size, `${side} ${k}`).toBe(1)
+      }
     }
   })
 })
