@@ -120,19 +120,18 @@ describe('контраст', () => {
     for (const st of ['ok', 'warn', 'danger']) expect(light[`${st}-bg`]).toBe(`color-mix(in srgb, var(--${st}) 12%, var(--surface))`)
   })
 
-  it('текст, подсказка, второй текст, ссылка и статусы держат 4.5 к листу, карточке и подложке меню', () => {
+  it('текст, подсказка, второй текст, ссылка и статусы держат 4.5 к карточке, фону и подложке меню', () => {
     for (const { name, env } of cases) {
-      for (const under of ['sheet', 'surface', 'bg']) {
-        for (const ink of ['text', 'ink-2', 'hint', 'link', 'ok-fg', 'warn-fg', 'danger-fg']) {
+      for (const under of ['sheet', 'surface', 'bg', 'side']) {
+        // На подложке меню только пункты, подписи групп и кто вошёл: текст, второй текст и подсказка.
+        const inks = under === 'side' ? ['text', 'ink-2', 'hint'] : ['text', 'ink-2', 'hint', 'link', 'ok-fg', 'warn-fg', 'danger-fg']
+        for (const ink of inks) {
           const c = contrast(color(`var(--${ink})`, env), color(`var(--${under})`, env))
           expect(c, `${name} ${ink} на ${under}`).toBeGreaterThanOrEqual(4.5)
         }
       }
-      // Выбранный пункт меню: название цветом текста, значок цветом ссылки (значку хватает 3).
-      const on = color('var(--nav-on)', env)
-      expect(contrast(color('var(--text)', env), on), `${name} пункт`).toBeGreaterThanOrEqual(4.5)
-      expect(contrast(color('var(--link)', env), on), `${name} значок`).toBeGreaterThanOrEqual(3)
-      expect(contrast(color('var(--accent-text)', env), color('var(--accent)', env)), `${name} кнопка`).toBeGreaterThanOrEqual(4.5)
+      // Главная кнопка и выбранный пункт меню залиты брендом: подпись, значок и счётчик цветом accent-text.
+      expect(contrast(color('var(--accent-text)', env), color('var(--accent)', env)), `${name} кнопка и пункт`).toBeGreaterThanOrEqual(4.5)
     }
   })
 })
@@ -142,12 +141,13 @@ const rules = (c: string) => [...c.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([
 const styleOf = (src: string) => [...src.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n')
 const files = import.meta.glob(['./*.svelte', './ui/*.svelte'], { query: '?raw', eager: true, import: 'default' }) as Record<string, string>
 
-// Где цвет бренда законен, по свойству: главная кнопка и включённый переключатель заливкой, выбранная вкладка
-// линией, ссылка и выбранный пункт меню цветом текста, фокус обводкой, образец ряда в легенде графика заливкой. Образцы кабинета и Telegram рисуют
-// палитру абонента, графики рисуют данные цветом бренда: там своё правило.
+// Где цвет бренда законен, по свойству: главная кнопка, выбранный пункт меню и включённый переключатель заливкой,
+// выбранная вкладка линией, ссылка цветом текста, счётчик выбранного пункта цветом бренда на светлом, фокус
+// обводкой, образец ряда в легенде графика заливкой. Образцы кабинета и Telegram рисуют палитру абонента, графики
+// рисуют данные цветом бренда: там своё правило.
 const ALLOW: { prop: RegExp; sel: RegExp }[] = [
-  { prop: /^background/, sel: /primary|:checked \+ \.track|\[aria-pressed='true'\]::after|\.tab\b.*\[aria-selected='true'\]|\.sw$|\.meter i$/ },
-  { prop: /^color$/, sel: /^a$|^a:hover$|button\.link|\.nav a\.on svg\.i/ },
+  { prop: /^background/, sel: /primary|:checked \+ \.track|\[aria-pressed='true'\]::after|\.tab\b.*\[aria-selected='true'\]|\.sw$|\.meter i$|^\.nav a\.on$/ },
+  { prop: /^color$/, sel: /^a$|^a:hover$|button\.link|^\.nav a\.on \.count$/ },
   { prop: /^border(-bottom)?(-color)?$/, sel: /focus|\.tabs button\.on/ },
   { prop: /^(outline|box-shadow)$/, sel: /focus/ },
   { prop: /^accent-color$/, sel: /checkbox|radio|progress/ },
@@ -163,7 +163,7 @@ describe('цвет бренда только в разрешённых мест�
       .map(([name, src]) => ({ name, src: styleOf(src) })),
   ]
 
-  it('accent, link, focus и кольцо только у кнопки, переключателя, вкладки, ссылки, меню и фокуса', () => {
+  it('accent, link, focus и кольцо только у кнопки, выбранного пункта меню, переключателя, вкладки, ссылки и фокуса', () => {
     for (const { name, src } of sources) {
       for (const r of rules(src)) {
         for (const m of r.body.matchAll(/([a-z-]+):\s*([^;]+)/g)) {
@@ -175,11 +175,11 @@ describe('цвет бренда только в разрешённых мест�
     }
   })
 
-  it('заливка цветом бренда только у кнопки и переключателя, не у карточек, плиток и строк', () => {
+  it('заливка цветом бренда только у кнопки, выбранного пункта меню и переключателя, не у карточек, плиток и строк', () => {
     for (const { name, src } of sources) {
       for (const r of rules(src)) {
         if (!/background[^:]*:[^;]*var\(--accent\)/.test(r.body)) continue
-        expect(r.sel, name).toMatch(/primary|:checked \+ \.track|\.sw$/)
+        expect(r.sel, name).toMatch(/primary|:checked \+ \.track|\.sw$|^\.nav a\.on$/)
       }
     }
   })
@@ -193,8 +193,21 @@ describe('цвет бренда только в разрешённых мест�
     }
   })
 
-  it('нет полупрозрачного тона бренда: выбранное серым', () => {
-    expect(tokens).not.toMatch(/--tint:/)
-    expect(tokens).toMatch(/--nav-on:\s*var\(--n4\)/)
+  it('тон бренда только у подложки меню: 5% к фону в светлой, 7% в тёмной', () => {
+    const darkOwn = block(tokens, "html:root[data-theme='dark']")
+    expect(tokens).not.toMatch(/--(tint|nav-on):/)
+    expect(light.side).toBe('color-mix(in srgb, var(--accent) 5%, var(--bg))')
+    expect(darkOwn.side).toBe('color-mix(in srgb, var(--accent) 7%, var(--bg))')
+    for (const [k, v] of [...Object.entries(light), ...Object.entries(darkOwn)]) if (/var\(--accent\)/.test(v)) expect(k).toBe('side')
+    const users = sources.filter((x) => /var\(--side\)/.test(x.src)).map((x) => x.name)
+    expect(users).toEqual(['./ui/Sidebar.svelte'])
+  })
+
+  it('выбранный пункт меню залит брендом, подписи групп заглавными', () => {
+    const at = (sel: string) => rules(base).find((r) => r.sel === sel)?.body ?? ''
+    expect(at('.nav a.on')).toMatch(/background:\s*var\(--accent\);\s*color:\s*var\(--accent-text\)/)
+    expect(at('.nav a.on svg.i')).toMatch(/color:\s*currentColor/)
+    expect(at('.nav .grp-t')).toMatch(/text-transform:\s*uppercase/)
+    expect(rules(styleOf(files['./ui/Sidebar.svelte'] ?? '')).find((r) => r.sel === '.side')?.body).toMatch(/background:\s*var\(--side\)/)
   })
 })

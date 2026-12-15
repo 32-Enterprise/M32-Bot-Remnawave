@@ -56,7 +56,6 @@ html:root {
   --fill-3: color-mix(in srgb, var(--text) 11%, transparent);
   --rule: var(--n6);
   --rule-2: var(--line);
-  --nav-on: var(--n4);
   --ring: 0 0 0 3px color-mix(in srgb, var(--focus) 24%, transparent);
   /* Фоны меток статуса: 12% цвета статуса поверх поверхности. */
   --ok-bg: color-mix(in srgb, var(--ok) 12%, var(--surface));
