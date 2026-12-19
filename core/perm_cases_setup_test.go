@@ -12,6 +12,9 @@ func init() {
 		"SetupState": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 			return errOf(f.c.SetupState(ctx, a))
 		}},
+		"SetupCheck": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+			return errOf(f.c.SetupCheck(ctx, a))
+		}},
 	} {
 		permTable[name] = pc
 	}

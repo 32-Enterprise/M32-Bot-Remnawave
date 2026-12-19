@@ -90,6 +90,7 @@
     "secret.set",
     "session.close",
     "setting.set",
+    "setup.check",
     "sub.grant_days",
     "tariff.save",
     "text.reset",

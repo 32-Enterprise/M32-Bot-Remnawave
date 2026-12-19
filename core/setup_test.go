@@ -17,11 +17,15 @@ import (
 // ни группы уведомлений, ни контакта поддержки.
 func newSetupEnv(t *testing.T) *consoleEnv {
 	t.Helper()
-	e := newEnv(t)
-	s := &coretest.Sender{}
-	c := core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner,
-		Sender: s, Gateways: []core.Gateway{manual.New(e.cfg), stars.New(e.cfg)}})
-	return &consoleEnv{&bcEnv{env: e, c: c, sender: s}}
+	e := &consoleEnv{&bcEnv{env: newEnv(t), sender: &coretest.Sender{}}}
+	e.rebuild(e.notes, e.panel)
+	return e
+}
+
+// rebuild собирает ядро окружения заново с уведомлениями n и панелью p, хранилище и настройки те же.
+func (e *consoleEnv) rebuild(n core.Notifier, p core.Panel) {
+	e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: p, Notifier: n, OwnerID: owner,
+		Sender: e.sender, Gateways: []core.Gateway{manual.New(e.cfg), stars.New(e.cfg)}})
 }
 
 // set ставит настройки прямо в конфиг: так их меняет любой экран админки.
