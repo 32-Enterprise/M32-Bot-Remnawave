@@ -245,6 +245,9 @@ type Payment struct {
 	// Buyer это покупатель для запроса к кассе. Ядро заполняет его перед Create, CreateSaving и CreateSubscription,
 	// в базе его нет: у прочитанного платежа он пустой.
 	Buyer PayBuyer
+	// Description это описание подписки для формы оплаты кассы: текст recurring.sub_description с названием тарифа
+	// на языке абонента. Ядро заполняет его перед CreateSubscription, в базе его нет.
+	Description string
 }
 
 // PaySourceWeb помечает платёж, созданный в кабинете в браузере.

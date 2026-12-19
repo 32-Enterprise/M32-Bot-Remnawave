@@ -103,6 +103,15 @@ func (c *Core) renderTerms(lang, tariff string, amount int64, days int) string {
 	return texts.Fill(raw, vars)
 }
 
+// subDescription это описание подписки кассы для формы оплаты: текст «recurring.sub_description» с названием
+// тарифа на языке абонента. Без редактора текстов (тесты) это название тарифа.
+func (c *Core) subDescription(lang, tariff string) string {
+	if c.texts == nil {
+		return tariff
+	}
+	return texts.Fill(c.texts.Raw("recurring.sub_description", lang), map[string]string{"tariff": tariff})
+}
+
 // moneyText пишет копейки рублями тем же видом, что и бот: «250 ₽», «1 000 ₽».
 func moneyText(kop int64) string { return texts.Money(kop) }
 

@@ -11,19 +11,28 @@ import (
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
 	"github.com/32-Enterprise/worker/pay/gatewaytest"
 )
 
-// buyerLog запоминает покупателя из каждого запроса к кассе.
+// buyerLog запоминает покупателя и описание из каждого запроса к кассе.
 type buyerLog struct {
-	mu  sync.Mutex
-	got []core.PayBuyer
+	mu    sync.Mutex
+	got   []core.PayBuyer
+	descs []string
 }
 
 func (b *buyerLog) note(p core.Payment) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.got = append(b.got, p.Buyer)
+	b.descs = append(b.descs, p.Description)
+}
+
+func (b *buyerLog) descriptions() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return append([]string(nil), b.descs...)
 }
 
 func (b *buyerLog) all() []core.PayBuyer {
@@ -192,5 +201,41 @@ func TestPaymentBuyerNotLogged(t *testing.T) {
 		if strings.Contains(text, s) {
 			t.Fatal("адрес покупателя в журнале")
 		}
+	}
+}
+
+// Платёж подписки кассы несёт описание для формы оплаты: текст recurring.sub_description с названием тарифа
+// на языке абонента, без редактора текстов название тарифа. Обычный счёт и счёт с сохранением способа описания
+// не несут: его пишет сама касса.
+func TestSubscriptionDescription(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct{ lang, want string }{{"ru", "Подписка «Месяц»"}, {"en", "“Месяц” subscription"}} {
+		t.Run(tc.lang, func(t *testing.T) {
+			e, log, _ := buyerEnv(t, "подписка кассы")
+			g := subBuyer{FakeSubscriber: gatewaytest.NewFakeSubscriber("s"), log: log}
+			e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner,
+				Gateways: []core.Gateway{g}, Methods: e.cfg, Texts: coretest.NewTexts(t)})
+			u, err := e.c.Register(ctx, 3003, "", tc.lang)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.payAs(t, "подписка кассы", u.ID); err != nil {
+				t.Fatal(err)
+			}
+			if got := log.descriptions(); len(got) != 1 || got[0] != tc.want {
+				t.Fatalf("описание подписки %q, ждали %q", got, tc.want)
+			}
+		})
+	}
+	for mode, want := range map[string]string{"подписка кассы": "Месяц", "счёт": "", "счёт с сохранением": ""} {
+		t.Run(mode, func(t *testing.T) {
+			e, log, _ := buyerEnv(t, mode)
+			if _, err := e.payAs(t, mode, e.user.ID); err != nil {
+				t.Fatal(err)
+			}
+			if got := log.descriptions(); len(got) != 1 || got[0] != want {
+				t.Fatalf("описание %q, ждали %q", got, want)
+			}
+		})
 	}
 }

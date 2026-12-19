@@ -6,7 +6,7 @@
     "interval": 1,
     "intervalCount": 30
   },
-  "description": "Подписка",
+  "description": "Подписка «Месяц»",
   "metadata": {
     "user_email": "5512345678@telegram.org",
     "userId": "42"

@@ -18,6 +18,10 @@ var recurringDefs = []Def{
 		Default: "Автоплатёж по тарифу «{tariff}», {amount} за {days|день|дня|дней}. Деньги списываются с карты или счёта автоматически за {hours} ч до окончания подписки. Отключить автоплатёж можно в любой момент.",
 		En:      "Autopay for the “{tariff}” plan, {amount} per {days|day|days}. The money is charged automatically {hours} h before your subscription ends. You can turn autopay off at any time."},
 
+	{Key: "recurring.sub_description", Params: []string{"tariff"},
+		Default: "Подписка «{tariff}»",
+		En:      "“{tariff}” subscription"},
+
 	{Key: "notify.recurring_on", Params: []string{"tariff", "amount", "days"},
 		Default: "<b>Автоплатёж подключён</b>\nТариф «{tariff}», {amount} за {days|день|дня|дней}. Отключить его можно в разделе подписки.",
 		En:      "<b>Autopay is on</b>\nThe “{tariff}” plan, {amount} per {days|day|days}. You can turn it off in the subscription section."},

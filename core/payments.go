@@ -176,10 +176,18 @@ func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, 
 	p := Payment{UserID: userID, Gateway: gateway, Amount: amount, Recurring: plan.recurring, Status: PayPending,
 		CreatedAt: c.clock.Now(), Source: source}
 	var u User
+	tariff := ""
 	err = c.tx(ctx, func(tx Tx) error {
 		var err error
 		if u, err = activeUser(tx, userID); err != nil {
 			return err
+		}
+		if plan.recurring { // подписке кассы нужно описание для формы оплаты
+			t, err := tx.Tariff(offer.TariffID)
+			if err != nil {
+				return err
+			}
+			tariff = t.Name
 		}
 		// Счета в кассе без предела позволяли бы наплодить их тысячи, и касса ограничила бы магазин.
 		if err := countTry(tx, "pay:"+itoa(userID), payTries, payWindow, p.CreatedAt); err != nil {
@@ -199,9 +207,12 @@ func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, 
 		return p, Invoice{}, err
 	}
 
-	// Покупатель уходит только в запрос к кассе: в базе и в ответе ядра его нет.
+	// Покупатель и описание подписки уходят только в запрос к кассе: в базе и в ответе ядра их нет.
 	req := p
 	req.Buyer = buyerOf(u)
+	if plan.recurring {
+		req.Description = c.subDescription(u.Lang, tariff)
+	}
 	inv, err := plan.create(ctx, req)
 	if err != nil {
 		c.log.Warn("касса не создала счёт", "gateway", gateway, "payment", p.ID, "err", err)

@@ -51,13 +51,17 @@ func (g *Gateway) Subscribes(days int, amount int64) bool {
 }
 
 // CreateSubscription оформляет подписку: Platega списывает p.Amount раз в days дней, первый раз сразу после
-// подтверждения в банке (на него у абонента 30 минут). Номер подписки из ответа становится номером платежа
-// в кассе: по нему ядро узнает первое списание.
+// подтверждения в банке (на него у абонента 30 минут). Описание для формы оплаты даёт ядро (p.Description), без
+// него запрос не уходит. Номер подписки из ответа становится номером платежа в кассе: по нему ядро узнает первое
+// списание.
 func (g *Gateway) CreateSubscription(ctx context.Context, p core.Payment, days int) (core.Invoice, error) {
 	if !g.Subscribes(days, p.Amount) {
 		return core.Invoice{}, errors.New("касса Platega не оформит такую подписку: подписки выключены или срок и сумма вне пределов")
 	}
-	req := subReq{PaymentMethod: methodSubscription, Description: "Подписка", Metadata: buyer(p),
+	if p.Description == "" { // описание касса требует: она показывает его на форме оплаты и в письмах
+		return core.Invoice{}, errors.New("нет описания подписки для формы оплаты Platega")
+	}
+	req := subReq{PaymentMethod: methodSubscription, Description: p.Description, Metadata: buyer(p),
 		PaymentDetails: subDetails{Amount: p.Amount / 100, Currency: "RUB", Interval: intervalDay, IntervalCount: days}}
 	var tx apiTx
 	if err := g.do(ctx, http.MethodPost, "/transaction/process", req, &tx); err != nil {

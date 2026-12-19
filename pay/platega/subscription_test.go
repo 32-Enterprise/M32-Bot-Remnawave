@@ -21,12 +21,15 @@ import (
 // tgBuyer это покупатель из спеки: Telegram ID 5512345678, номер у нас 42.
 var tgBuyer = core.PayBuyer{Email: "5512345678@telegram.org", UserRef: "42"}
 
-// Месячный тариф за 299 ₽: касса получает подписку способом 6 на 299 рублей раз в 30 дней с покупателем в metadata,
-// абонент получает ссылку на форму, номер подписки становится номером платежа в кассе.
+// subDesc это описание подписки, которое ядро кладёт в платёж: текст по ключу с названием тарифа.
+const subDesc = "Подписка «Месяц»"
+
+// Месячный тариф за 299 ₽: касса получает подписку способом 6 на 299 рублей раз в 30 дней с описанием от ядра
+// и покупателем в metadata, абонент получает ссылку на форму, номер подписки становится номером платежа в кассе.
 // Эталон запроса: testdata/subscription_request.json (go test ./pay/platega -update, дифф глазами).
 func TestCreateSubscription(t *testing.T) {
 	api, g := newAPI(t)
-	inv, err := g.CreateSubscription(t.Context(), core.Payment{ID: 7, Amount: 29900, Buyer: tgBuyer}, 30)
+	inv, err := g.CreateSubscription(t.Context(), core.Payment{ID: 7, Amount: 29900, Buyer: tgBuyer, Description: subDesc}, 30)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,11 +39,15 @@ func TestCreateSubscription(t *testing.T) {
 	}
 }
 
-// Ответ из документации: transactionId это номер подписки, redirect ссылка на форму.
+// Ответ из документации: transactionId это номер подписки, redirect ссылка на форму. Описание касса требует, а своих
+// слов у неё нет: платёж без описания от ядра в кассу не уходит.
 func TestSubscriptionDocResponse(t *testing.T) {
 	api, g := newAPI(t)
 	api.created = fixture(t, "subscription_response.json")
-	inv, err := g.CreateSubscription(t.Context(), core.Payment{ID: 7, Amount: 50000, Buyer: tgBuyer}, 30)
+	if _, err := g.CreateSubscription(t.Context(), core.Payment{ID: 7, Amount: 50000, Buyer: tgBuyer}, 30); err == nil || api.posts() != 0 {
+		t.Fatalf("подписка без описания: %v, запросов %d", err, api.posts())
+	}
+	inv, err := g.CreateSubscription(t.Context(), core.Payment{ID: 7, Amount: 50000, Buyer: tgBuyer, Description: subDesc}, 30)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +80,7 @@ func TestSubscribes(t *testing.T) {
 			if got := g.Subscribes(tc.days, tc.amount); got != tc.ok {
 				t.Fatalf("Subscribes %v, ждали %v", got, tc.ok)
 			}
-			_, err := g.CreateSubscription(t.Context(), core.Payment{ID: 7, Amount: tc.amount, Buyer: tgBuyer}, tc.days)
+			_, err := g.CreateSubscription(t.Context(), core.Payment{ID: 7, Amount: tc.amount, Buyer: tgBuyer, Description: subDesc}, tc.days)
 			if (err == nil) != tc.ok {
 				t.Fatalf("оформление: %v", err)
 			}
@@ -89,7 +96,7 @@ func TestSubscribes(t *testing.T) {
 // В тексте ошибки нет ни номера подписки, ни ключей.
 func TestRevokeSubscription(t *testing.T) {
 	api, g := newAPI(t)
-	inv, err := g.CreateSubscription(t.Context(), core.Payment{ID: 7, Amount: 29900, Buyer: tgBuyer}, 30)
+	inv, err := g.CreateSubscription(t.Context(), core.Payment{ID: 7, Amount: 29900, Buyer: tgBuyer, Description: subDesc}, 30)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -388,7 +395,7 @@ func TestSubscriptionsSetting(t *testing.T) {
 	}
 
 	api, on := newAPI(t)
-	inv, err := on.CreateSubscription(t.Context(), core.Payment{ID: 7, Amount: 29900, Buyer: tgBuyer}, 30)
+	inv, err := on.CreateSubscription(t.Context(), core.Payment{ID: 7, Amount: 29900, Buyer: tgBuyer, Description: subDesc}, 30)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -397,7 +404,7 @@ func TestSubscriptionsSetting(t *testing.T) {
 		t.Fatal("подписка оформляется при выключенной настройке")
 	}
 	before := api.posts()
-	if _, err := off.CreateSubscription(t.Context(), core.Payment{ID: 8, Amount: 29900, Buyer: tgBuyer}, 30); err == nil || api.posts() != before {
+	if _, err := off.CreateSubscription(t.Context(), core.Payment{ID: 8, Amount: 29900, Buyer: tgBuyer, Description: subDesc}, 30); err == nil || api.posts() != before {
 		t.Fatal("подписка ушла в кассу при выключенной настройке")
 	}
 	if err := off.Revoke(t.Context(), inv.ExternalID); err != nil {
