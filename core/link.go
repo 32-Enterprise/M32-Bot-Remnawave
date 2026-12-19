@@ -92,8 +92,8 @@ func (c *Core) LinkEmailStart(ctx context.Context, userID int64, rawEmail string
 }
 
 // LinkEmailConfirm проверяет код и привязывает почту к аккаунту. Почта у другого аккаунта: пустой вливается
-// (его сессии закрываются, запись удаляется), не пустой даёт ErrLinkBusy, данные остаются как были.
-// Об итоге узнают и в Telegram, и на новую почту.
+// (его сессии закрываются, запись удаляется), не пустой даёт ErrLinkBusy, со своим Telegram ErrLinkHasTg, данные
+// остаются как были. Об итоге узнают и в Telegram, и на новую почту.
 func (c *Core) LinkEmailConfirm(ctx context.Context, userID int64, rawEmail, code string, info LoginInfo) (User, error) {
 	if !c.emailEnabled() {
 		return User{}, ErrEmailOff
@@ -129,6 +129,10 @@ func (c *Core) LinkEmailConfirm(ctx context.Context, userID int64, rawEmail, cod
 		case err == nil && other.ID == userID:
 			return ErrLinkSame
 		case err == nil:
+			// Telegram у аккаунта один: аккаунт почты со своим Telegram не вливается, его Telegram остаётся при нём.
+			if other.TgID != 0 {
+				return ErrLinkHasTg
+			}
 			if err := absorbInto(tx, u, other); err != nil {
 				return err
 			}
