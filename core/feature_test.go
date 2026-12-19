@@ -72,8 +72,8 @@ func TestFeatureOffScenarios(t *testing.T) {
 	}
 }
 
-// Mini App и кабинет выключены: вход по почте отвечает E1007 до любых изменений. Письмо с кодом не уходит,
-// код, выданный до выключения, аккаунт не заводит и сессию не открывает.
+// Mini App и кабинет выключены: вход по почте не предлагается и отвечает E1007 до любых изменений. Письмо с кодом
+// не уходит, код, выданный до выключения, аккаунт не заводит и сессию не открывает.
 func TestEmailLoginFeatureOff(t *testing.T) {
 	e := newEmailEnv(t)
 	mailOn(t, e)
@@ -81,6 +81,9 @@ func TestEmailLoginFeatureOff(t *testing.T) {
 	code := e.codeFor(t, "new@example.com", web)
 	if err := e.cfg.Set("feature.app", "false"); err != nil {
 		t.Fatal(err)
+	}
+	if e.c.EmailOn() {
+		t.Fatal("вход по почте предлагается при выключенном Mini App")
 	}
 	before := len(e.mail.Messages())
 	if err := e.c.EmailStart(ctx, "x@example.com", "ru", web); !errors.Is(err, core.ErrFeatureOff) {
