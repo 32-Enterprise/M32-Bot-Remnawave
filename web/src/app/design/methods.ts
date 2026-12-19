@@ -3,7 +3,7 @@
 // страницы (money и withdraw).
 import { get } from 'svelte/store'
 import { haptic, openChat, openExternal } from '../../lib/telegram'
-import type { MeResponse } from '../../lib/types.gen'
+import type { MeResponse, RefResponse } from '../../lib/types.gen'
 import { bridgeFail, freshRead, watched } from '../model/bridge'
 import { ClaimFlow } from '../model/claim.svelte'
 import { Copier } from '../model/copy.svelte'
@@ -36,8 +36,9 @@ export interface BridgeDeps {
   ask(kind: 'alert' | 'confirm', text: string): Promise<boolean>
   /** Лист Worker с ценой от сервера. Нет листа: денежных методов нет в caps. */
   money?: (action: PayResult['action'], p: Record<string, unknown>) => Promise<PayResult>
-  /** Лист Worker «Вывести N на •••• 1234?»: заявка уходит из нажатия в нём. Закрыт без заявки: отказ E7005. */
-  withdraw?: (p: MethodParams['withdraw']) => Promise<void>
+  /** Лист Worker «Вывести N на •••• 1234?»: заявка уходит из нажатия в нём, ответ это «Друзья» из ответа заявки.
+   * Закрыт без заявки: отказ E7005. */
+  withdraw?: (p: MethodParams['withdraw']) => Promise<RefResponse>
   storage: KeyStore
   /** Ошибка JS дизайна: у абонента одна запись в журнал сервера за сессию, в превью журнал превью. */
   report(e: MethodParams['reportError']): void
@@ -132,13 +133,22 @@ export function bridgeMethods(b: BridgeDeps): Methods {
     giftShow: (p: MethodParams['giftShow']) => act((w) => new GiftFlow(w, lists.gifts), (f) => f.again(p.id), (f) => f.bought),
     giftCancel: (p: MethodParams['giftCancel']) => act((w) => new GiftFlow(w, lists.gifts), (f) => f.giveBack(p.id), (f) => ({ refunded: f.refunded })),
     giftClaim: (p: MethodParams['giftClaim']) => act((w) => new ClaimFlow(w), (f) => ((f.code = p.code), f.claim()), (f) => f.result),
+    // «Друзья» после заявки и отмены берутся из ответа запроса, как во встроенных видах: перечитывание после
+    // обрыва связи отдало бы дизайну старых «Друзей» как успех.
     withdraw: async (p: MethodParams['withdraw']) => {
       if (!b.withdraw) throw fail('E7001')
-      await b.withdraw(p)
-      await lists.ref.refresh()
-      return read.ref()
+      const ref = await b.withdraw(p)
+      lists.ref.set(ref)
+      return ref
     },
-    withdrawCancel: (p: MethodParams['withdrawCancel']) => act((w) => new WithdrawFlow(w, () => lists.ref.refresh()), (f) => f.cancel(p.id), () => read.ref()),
+    withdrawCancel: (p: MethodParams['withdrawCancel']) => {
+      let ref: RefResponse | null = null
+      const keep = (r: RefResponse) => {
+        ref = r
+        lists.ref.set(r)
+      }
+      return act((w) => new WithdrawFlow(w, keep), (f) => f.cancel(p.id), () => ref ?? read.ref())
+    },
     ready: async () => (b.ready(), null),
     ui: async (p: MethodParams['ui']) => (b.ui(p), null),
     haptic: async (p: MethodParams['haptic']) => {
