@@ -51,9 +51,13 @@ func backupCommand(env Env, args []string, out io.Writer) error {
 
 // restoreCommand это `worker restore <файл>`: база заменяется бэкапом. Берёт замок базы, поэтому
 // при работающем боте отказывает: остановите службу (systemctl stop worker), восстановите, запустите.
+// От root при папке базы пользователя службы отказывает до замка: база и замок стали бы root-овыми.
 func restoreCommand(env Env, args []string, out io.Writer) error {
 	if len(args) != 1 {
 		return errors.New("запуск: worker restore <файл бэкапа>")
+	}
+	if err := checkRestoreUser(env.DBPath, args[0]); err != nil {
+		return err
 	}
 	unlock, err := lockDB(env.DBPath)
 	if err != nil {
@@ -71,3 +75,7 @@ func restoreCommand(env Env, args []string, out io.Writer) error {
 	fmt.Fprintln(out, "База восстановлена.")
 	return nil
 }
+
+// restoreHint это команда восстановления для подсказок: от пользователя службы, тогда база после restore принадлежит
+// ему и служба её открывает.
+func restoreHint(backupPath string) string { return "sudo -u worker worker restore " + backupPath }

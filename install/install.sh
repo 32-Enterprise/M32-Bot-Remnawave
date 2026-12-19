@@ -1365,10 +1365,16 @@ srv_probe() {
   SRV_PROBED=1
 }
 
+# m32_complete: установка дошла до конца, и бинарник со службой на месте. Метка есть, а бинарник или службу удалили
+# (раздел «Удаление» в docs/install.md): повторный запуск ставит их заново с прежними настройками.
+m32_complete() { [ -e "$DONE_FILE" ] && [ -x "$BIN" ] && [ -e "$UNIT_FILE" ]; }
+
 # m32_state: что уже стоит на этом сервере.
 m32_state() {
-  if [ -e "$DONE_FILE" ]; then
+  if m32_complete; then
     printf '%sустановлен%s %s' "$A2" "$Z" "$(installed_version)"
+  elif [ -e "$DONE_FILE" ] && [ -e "$ENV_FILE" ]; then
+    printf '%sустановлен не полностью%s: нет бинарника или службы' "$W" "$Z"
   elif [ -e "$ENV_FILE" ]; then
     printf '%sустановка не закончена%s: продолжу с места сбоя' "$W" "$Z"
   else
@@ -1541,12 +1547,16 @@ main() {
   ok "${SRV_OS:-Linux} · $arch · $(openssl_version | awk '{print $1, $2}')"
 
   if [ -e "$ENV_FILE" ] && [ "$update_only" -eq 0 ]; then
-    if [ -e "$DONE_FILE" ]; then
+    if m32_complete; then
       already_installed
       exit 0
     fi
     resume=1
-    warn "Прошлая установка не закончена. Продолжаю с места сбоя: вопросы заново не задаются, SECRET_KEY не меняется."
+    if [ -e "$DONE_FILE" ]; then
+      warn "M32 был установлен, но нет бинарника или службы. Ставлю их заново с прежними настройками: вопросы не задаются, SECRET_KEY не меняется."
+    else
+      warn "Прошлая установка не закончена. Продолжаю с места сбоя: вопросы заново не задаются, SECRET_KEY не меняется."
+    fi
   fi
 
   step "Релиз"
@@ -1635,6 +1645,9 @@ run_install() {
 
   step "Установка"
   STAGE=install
+  # Метка конца прошлой установки снимается до первых изменений: оборвётся посередине, и следующий запуск продолжит,
+  # а не скажет «M32 уже установлен».
+  rm -f "$DONE_FILE"
   install_binary "$binary"
   setup_user_dirs
   install_unit
