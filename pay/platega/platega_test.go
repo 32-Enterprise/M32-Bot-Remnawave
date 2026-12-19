@@ -30,9 +30,22 @@ func (c cfg) Int(k string) int64 {
 type fakeAPI struct {
 	mu     sync.Mutex
 	txs    map[string]map[string]any
-	bodies [][]byte // тела запросов POST по порядку
+	subs   map[string]map[string]any // подписки: ответ GET /subscription/{id}
+	bodies [][]byte                  // тела запросов POST по порядку
 	// created это ответ на создание платежа вместо собранного фейком: пример из документации.
 	created []byte
+	// cancelled это номера подписок, отмену которых получил API. cancelCode и cancelBody: ответ на отмену вместо
+	// настоящего (пустое тело: эхо номера подписки).
+	cancelled  []string
+	cancelCode int
+	cancelBody string
+}
+
+// cancels отдаёт номера подписок, отмену которых получил API.
+func (f *fakeAPI) cancels() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.cancelled...)
 }
 
 // lastBody отдаёт тело последнего запроса POST.
@@ -57,16 +70,52 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		body, _ = io.ReadAll(r.Body)
 		f.bodies = append(f.bodies, body)
 	}
+	if f.subs == nil {
+		f.subs = map[string]map[string]any{}
+	}
+	var in struct {
+		PaymentMethod  int `json:"paymentMethod"`
+		PaymentDetails struct {
+			Amount json.Number `json:"amount"`
+		} `json:"paymentDetails"`
+	}
+	_ = json.Unmarshal(body, &in)
+	sub, cancel := strings.CutSuffix(strings.TrimPrefix(r.URL.Path, "/subscription/"), "/cancel")
 	switch {
 	case r.Method == http.MethodPost && r.URL.Path == "/transaction/process" && f.created != nil:
 		_, _ = w.Write(f.created)
-	case r.Method == http.MethodPost && r.URL.Path == "/transaction/process":
-		var in struct {
-			PaymentDetails struct {
-				Amount json.Number `json:"amount"`
-			} `json:"paymentDetails"`
+	case r.Method == http.MethodPost && r.URL.Path == "/transaction/process" && in.PaymentMethod == methodSubscription:
+		id := "sub-" + string(rune('a'+len(f.subs)))
+		f.subs[id] = map[string]any{"id": id, "status": "Pending", "amount": in.PaymentDetails.Amount, "currencyCode": "RUB",
+			"customerEmail": "payer@example.com", "chargeMetrics": map[string]any{"chargesTotal": 0, "chargesSuccess": 0, "chargesFailed": 0}}
+		_ = json.NewEncoder(w).Encode(map[string]any{"paymentMethod": "Subscription", "transactionId": id,
+			"redirect": "https://pay.test/subscription/" + id, "status": "PENDING", "merchantId": "shop"})
+	case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/subscription/") && cancel:
+		if f.cancelCode != 0 {
+			body := f.cancelBody
+			if body == "" {
+				body = "subscription " + sub
+			}
+			w.WriteHeader(f.cancelCode)
+			_, _ = io.WriteString(w, body)
+			return
 		}
-		_ = json.Unmarshal(body, &in)
+		s, ok := f.subs[sub]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		f.cancelled = append(f.cancelled, sub)
+		s["status"] = "Cancelled"
+		_ = json.NewEncoder(w).Encode(map[string]any{"subscriptionId": sub, "status": "cancelled"})
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/subscription/"):
+		s, ok := f.subs[sub]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(s)
+	case r.Method == http.MethodPost && r.URL.Path == "/transaction/process":
 		id := "tx-" + string(rune('a'+len(f.txs)))
 		f.txs[id] = map[string]any{"id": id, "status": "CONFIRMED", "paymentDetails": map[string]any{"amount": in.PaymentDetails.Amount, "currency": "RUB"}}
 		_ = json.NewEncoder(w).Encode(map[string]any{"transactionId": id, "status": "PENDING", "redirect": "https://pay.test/" + id})

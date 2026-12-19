@@ -1,4 +1,4 @@
-// Package platega это касса Platega: оплата СБП и картами по ссылке.
+// Package platega это касса Platega: оплата СБП и картами по ссылке, автоплатёж СБП-подпиской (subscription.go).
 package platega
 
 import (
