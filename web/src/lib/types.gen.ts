@@ -150,6 +150,12 @@ export interface AdminChatCode {
   link: string;
 }
 
+export interface AdminCheckPart {
+  key: string;
+  ok: boolean;
+  reason: string;
+}
+
 export interface AdminChoice {
   value: string;
   label: string;
@@ -433,6 +439,7 @@ export interface AdminMenu {
   miniapp: boolean | null;
   maintenance: boolean | null;
   open_withdrawals: number | null;
+  setup_left: number | null;
 }
 
 export interface AdminNotify {
@@ -643,6 +650,25 @@ export interface AdminSettingValue {
 
 export interface AdminSettingsSetMany {
   items: AdminSettingValue[];
+}
+
+export interface AdminSetup {
+  steps: AdminSetupStep[];
+  left: number;
+  shown: boolean;
+}
+
+export interface AdminSetupCheck {
+  ok: boolean;
+  parts: AdminCheckPart[];
+  setup: AdminSetup;
+}
+
+export interface AdminSetupStep {
+  key: string;
+  done: boolean;
+  screen: string;
+  target: string;
 }
 
 export interface AdminSignal {

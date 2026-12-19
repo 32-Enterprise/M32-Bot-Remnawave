@@ -8,5 +8,6 @@
   "broadcast_running": false,
   "miniapp": false,
   "maintenance": false,
-  "open_withdrawals": 0
+  "open_withdrawals": 0,
+  "setup_left": null
 }

@@ -278,3 +278,56 @@ func TestAttentionSetup(t *testing.T) {
 		})
 	}
 }
+
+// Меню отдаёт владельцу число оставшихся шагов, пока первая настройка показывается, иначе ничего: по этому числу
+// админка при первом входе открывает первую настройку.
+func TestMenuStateSetup(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name  string
+		setup func(*testing.T, *consoleEnv)
+		actor int64
+		want  string
+	}{
+		{"свежая установка", nil, owner, "5"},
+		{"сделаны бренд и тарифы", func(t *testing.T, e *consoleEnv) {
+			e.set(t, "app.name", "Север")
+			e.tariff(t, "Месяц", core.Period{Days: 30, Price: 19900})
+		}, owner, "3"},
+		{"помощник со всеми правами", nil, 50, "-"},
+		{"скрыта", func(t *testing.T, e *consoleEnv) { e.set(t, "setup.done", "true") }, owner, "-"},
+		{"бот уже продаёт", func(t *testing.T, e *consoleEnv) {
+			e.set(t, "manual.enabled", "true", "manual.details", "Карта 0000")
+			p := e.pending(t, 3001, 50000)
+			if err := e.c.ConfirmPayment(ctx, core.AsActor(owner), p.ID); err != nil {
+				t.Fatal(err)
+			}
+		}, owner, "-"},
+		{"всё сделано", func(t *testing.T, e *consoleEnv) {
+			e.setupRest(t)
+			e.set(t, "setup.checked_at", "1767268800")
+		}, owner, "-"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newSetupEnv(t)
+			if tc.setup != nil {
+				tc.setup(t, e)
+			}
+			if tc.actor != owner {
+				e.addHelper(t, tc.actor, core.HelperPerms...)
+			}
+			m, err := e.c.MenuState(ctx, core.AsActor(tc.actor))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := "-"
+			if m.SetupLeft != nil {
+				got = fmt.Sprint(*m.SetupLeft)
+			}
+			if got != tc.want {
+				t.Errorf("шагов в меню %s, ждали %s", got, tc.want)
+			}
+		})
+	}
+}

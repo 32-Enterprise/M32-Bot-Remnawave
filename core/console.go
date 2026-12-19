@@ -65,6 +65,8 @@ type MenuState struct {
 	Maintenance *bool       // Техработы: включены, только владелец
 	// OpenWithdrawals это Выводы: открытые заявки на вывод денег за друзей, право grant.
 	OpenWithdrawals *int
+	// SetupLeft это сколько шагов первой настройки осталось, только владельцу и пока она показывается.
+	SetupLeft *int
 }
 
 // MenuState отдаёт состояние пунктов меню одним вызовом. Любой вошедший админ: каждое число считается, только если
@@ -113,6 +115,13 @@ func (c *Core) MenuState(ctx context.Context, actor Actor) (MenuState, error) {
 		}
 		app, maint := c.AppMode(), c.cfg.Bool("maintenance.on")
 		m.Gateways, m.MiniApp, m.Maintenance = &gw, &app, &maint
+		left, err := c.setupLeft(ctx)
+		if err != nil {
+			return m, err
+		}
+		if left > 0 {
+			m.SetupLeft = &left
+		}
 	}
 	return m, nil
 }
