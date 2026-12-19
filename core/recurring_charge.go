@@ -64,7 +64,7 @@ func consentFits(cs Consent, s Subscription) bool {
 }
 
 // review сверяет согласие с подпиской и ценой. Условия изменились: согласие приостанавливается
-// и абонент получает просьбу подтвердить новые. Отдаёт подписку и true, если согласие остаётся в силе.
+// и абонент получает просьбу подтвердить новые. Отдаёт подписку и true, если по согласию можно списывать.
 func (c *Core) review(tx Tx, cs Consent, now time.Time) (Subscription, bool, error) {
 	t, terr := tx.Tariff(cs.TariffID)
 	if terr != nil && !errors.Is(terr, ErrNotFound) {
@@ -93,6 +93,10 @@ func (c *Core) review(tx Tx, cs Consent, now time.Time) (Subscription, bool, err
 			return sub, false, nil // покупка сразу после оплаты ещё не прошла
 		}
 		return sub, false, c.pause(tx, cs, PauseTariff, now)
+	case sub.Trial && !t.Active:
+		// Скрытый тариф после пробного не продаётся (planBuy), с баланса его тоже не купят: списывать нечего.
+		// Условия не менялись, согласие остаётся: тариф откроют до конца пробного, спишется как обычно.
+		return sub, false, nil
 	}
 	return sub, true, nil
 }
