@@ -201,7 +201,7 @@ type StatsQuery struct {
 // StatsData это то, что хранилище считает по периоду. Ключ дня это (unix + OffsetSec) / 86400.
 type StatsData struct {
 	Paid       map[int64]map[string]int64 // день, касса: сумма оплаченных (и позже возвращённых) платежей, копейки
-	Refunded   map[int64]map[string]int64 // день, касса: сумма возвратов в день возврата
+	Refunded   map[int64]map[string]int64 // день, касса: возвраты остатка в день возврата, частичные в день последнего
 	NewUsers   int
 	Trials     int // абонентов, взявших пробный период
 	TrialsPaid int // из взявших пробный период оплатили после его начала и раньше To

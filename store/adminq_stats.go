@@ -10,6 +10,18 @@ import (
 // maxStuckUsers это сколько абонентов зависших задач сводка показывает ссылками.
 const maxStuckUsers = 20
 
+// refundRows это возвраты зачисленных платежей за [?1, ?2), секунды. Возврат остатка (сумма платежа без частичных
+// возвратов) идёт в день возврата, у старой записи без refunded_at в день оплаты. Частичные возвраты (их сумма) идут
+// в день последнего из них, а если оплату зачислили позже, в день оплаты. Столбцы: id и user_id платежа, gateway,
+// at, back (копейки).
+const refundRows = `SELECT id, user_id, gateway, COALESCE(refunded_at, paid_at) AS at, amount - part_refunded AS back
+	FROM payments WHERE status = 'refunded' AND paid_at IS NOT NULL
+	  AND COALESCE(refunded_at, paid_at) >= ?1 AND COALESCE(refunded_at, paid_at) < ?2
+	UNION ALL
+	SELECT id, user_id, gateway, MAX(part_refunded_at, paid_at), part_refunded
+	FROM payments WHERE status IN ('paid', 'refunded') AND paid_at IS NOT NULL AND part_refunded > 0
+	  AND MAX(part_refunded_at, paid_at) >= ?1 AND MAX(part_refunded_at, paid_at) < ?2`
+
 func (s *CoreStore) StatsData(ctx context.Context, q core.StatsQuery) (core.StatsData, error) {
 	d := core.StatsData{Paid: map[int64]map[string]int64{}, Refunded: map[int64]map[string]int64{}}
 	from, to, off := q.From.Unix(), q.To.Unix(), q.OffsetSec
@@ -36,8 +48,8 @@ func (s *CoreStore) StatsData(ctx context.Context, q core.StatsQuery) (core.Stat
 		WHERE status IN ('paid', 'refunded') AND paid_at >= ? AND paid_at < ? GROUP BY 1, 2`, off, from, to); err != nil {
 		return d, err
 	}
-	if err := sums(d.Refunded, `SELECT (COALESCE(refunded_at, paid_at) + ?) / 86400, gateway, SUM(amount) FROM payments
-		WHERE status = 'refunded' AND COALESCE(refunded_at, paid_at) >= ? AND COALESCE(refunded_at, paid_at) < ? GROUP BY 1, 2`, off, from, to); err != nil {
+	if err := sums(d.Refunded, `SELECT (at + ?3) / 86400, gateway, SUM(back) FROM (`+refundRows+`) GROUP BY 1, 2`,
+		from, to, off); err != nil {
 		return d, err
 	}
 	one := func(dst *int, query string, args ...any) error {

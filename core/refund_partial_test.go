@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -78,11 +79,11 @@ func TestPartialRefundKeepsCredit(t *testing.T) {
 	}
 }
 
-// paidVia пополняет баланс платежом кассы fake на amount и отдаёт платёж.
-func paidVia(t *testing.T, e *payEnv, amount int64) core.Payment {
+// paidVia пополняет баланс абонента платежом кассы fake на amount и отдаёт платёж.
+func paidVia(t *testing.T, e *payEnv, userID, amount int64) core.Payment {
 	t.Helper()
 	ctx := context.Background()
-	p, _, err := e.c.CreatePayment(ctx, e.user.ID, "fake", amount)
+	p, _, err := e.c.CreatePayment(ctx, userID, "fake", amount)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,8 +98,8 @@ func paidVia(t *testing.T, e *payEnv, amount int64) core.Payment {
 func TestPartialThenRestRefundTakesOnlyRest(t *testing.T) {
 	e := newPayEnv(t)
 	ctx := context.Background()
-	paidVia(t, e, 50000)
-	p := paidVia(t, e, 30000)
+	paidVia(t, e, e.user.ID, 50000)
+	p := paidVia(t, e, e.user.ID, 30000)
 	refund := func(back int64) {
 		t.Helper()
 		if err := e.c.Credit(ctx, "fake", core.GatewayEvent{ExternalID: p.ExternalID, Refunded: back, Status: core.PayRefunded}); err != nil {
@@ -124,7 +125,7 @@ func TestPartialThenRestRefundTakesOnlyRest(t *testing.T) {
 func TestPartialRefundsOneByOne(t *testing.T) {
 	e := newPayEnv(t)
 	ctx := context.Background()
-	p := paidVia(t, e, 30000)
+	p := paidVia(t, e, e.user.ID, 30000)
 	refund := func(id string, back int64) {
 		t.Helper()
 		ev := core.GatewayEvent{ExternalID: p.ExternalID, Refunded: back, RefundID: id, Status: core.PayRefunded}
@@ -154,8 +155,8 @@ func TestPartialRefundsOneByOne(t *testing.T) {
 	}
 }
 
-// Частичный возврат пришёл раньше оплаты: платёж не закрывается как возвращённый, оплата зачисляется,
-// а тревога у админов уже есть.
+// Частичный возврат пришёл до оплаты: платёж не закрывается как возвращённый, оплата зачисляется на другой день,
+// тревога у админов уже есть, а сводка вычитает возврат в день оплаты.
 func TestPartialRefundBeforePaid(t *testing.T) {
 	e := newPayEnv(t)
 	ctx := context.Background()
@@ -169,10 +170,57 @@ func TestPartialRefundBeforePaid(t *testing.T) {
 	if st := e.st.Payment(p.ID).Status; st != core.PayPending {
 		t.Fatalf("частичный возврат закрыл неоплаченный платёж: %s", st)
 	}
+	e.clock.Add(24 * time.Hour)
 	if err := e.c.Credit(ctx, "fake", core.GatewayEvent{ExternalID: p.ExternalID, ExtAmount: 30000, Status: core.PayPaid}); err != nil {
 		t.Fatal(err)
 	}
 	if b := e.balance(t); b != 30000 || len(partialAlerts(t, e.env)) != 1 {
 		t.Fatalf("баланс %d, тревог %d", b, len(partialAlerts(t, e.env)))
 	}
+	st, err := e.c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(3))
+	if err != nil || st.Days[0].Refunded != 0 || st.Days[1].Gross != 30000 || st.Days[1].Refunded != 10000 || st.Revenue != 20000 {
+		t.Fatalf("сводка: %+v (%v)", st.Days, err)
+	}
+}
+
+// Частичный возврат вычитается из выручки дня, кассы и кампании и входит в «Возвраты» сводки, повтор уведомления
+// второй раз не вычитается. Возврат остатка вычитает только остаток: за день вернули всю сумму, возврат один.
+func TestStatsPartialRefundSubtracted(t *testing.T) {
+	e := newPayEnv(t)
+	ctx := context.Background()
+	blog := newCampaign(t, e.env, "blog1", 20)
+	u, err := e.c.RegisterCampaign(ctx, 2002, "a", "ru", "blog1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := paidVia(t, e, u.ID, 100000)
+	refund := func(ev core.GatewayEvent) {
+		t.Helper()
+		ev.ExternalID, ev.Status = p.ExternalID, core.PayRefunded
+		if err := e.c.Credit(ctx, "fake", ev); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(name string, revenue, back int64) {
+		t.Helper()
+		st, err := e.c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(2))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.Revenue != revenue || st.Days[0].Refunded != back || len(st.Gateways) != 1 || st.Gateways[0].Revenue != revenue ||
+			st.Pay.Now.RefundSum != back || st.Pay.Now.Refunds != 1 {
+			t.Fatalf("%s: выручка %d, дни %+v, кассы %+v, возвраты %d на %d, ждали выручку %d и возврат %d",
+				name, st.Revenue, st.Days, st.Gateways, st.Pay.Now.Refunds, st.Pay.Now.RefundSum, revenue, back)
+		}
+		from := time.Date(2026, 1, 1, 0, 0, 0, 0, e.c.Location())
+		rep, err := e.c.CampaignReport(ctx, core.AsActor(owner), blog.ID, from, from.AddDate(0, 0, 7))
+		if err != nil || rep.Revenue != revenue || rep.PartnerShare != revenue/5 {
+			t.Fatalf("%s: отчёт кампании %+v (%v), ждали выручку %d", name, rep, err, revenue)
+		}
+	}
+	refund(core.GatewayEvent{Refunded: 40000})
+	refund(core.GatewayEvent{Refunded: 40000})
+	check("возврат 400 из 1000 ₽", 60000, 40000)
+	refund(core.GatewayEvent{})
+	check("возврат остатка", 0, 100000)
 }

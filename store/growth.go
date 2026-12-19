@@ -205,9 +205,8 @@ func (s *CoreStore) CampaignCounts(ctx context.Context, q core.CampaignQuery) (c
 			WHERE u.campaign_id = ? AND u.trial_used = 1 AND s.created_at >= ? AND s.created_at < ?`, []any{id, from, to}},
 		{[]any{&d.Payments, &d.Gross}, `SELECT COUNT(*), COALESCE(SUM(p.amount), 0) FROM payments p JOIN users u ON u.id = p.user_id
 			WHERE u.campaign_id = ? AND p.status IN ('paid', 'refunded') AND p.paid_at >= ? AND p.paid_at < ?`, []any{id, from, to}},
-		{[]any{&d.Refunded}, `SELECT COALESCE(SUM(p.amount), 0) FROM payments p JOIN users u ON u.id = p.user_id
-			WHERE u.campaign_id = ? AND p.status = 'refunded'
-			  AND COALESCE(p.refunded_at, p.paid_at) >= ? AND COALESCE(p.refunded_at, p.paid_at) < ?`, []any{id, from, to}},
+		{[]any{&d.Refunded}, `SELECT COALESCE(SUM(r.back), 0) FROM (` + refundRows + `) r JOIN users u ON u.id = r.user_id
+			WHERE u.campaign_id = ?3`, []any{from, to, id}},
 	} {
 		if err := s.db.R.QueryRowContext(ctx, c.query, c.args...).Scan(c.dst...); err != nil {
 			return d, err
@@ -229,8 +228,7 @@ func (s *CoreStore) PayFunnel(ctx context.Context, from, to, now time.Time) (cor
 	}{
 		{[]any{&d.Created, &d.Paid}, `SELECT COUNT(*), COALESCE(SUM(status IN ('paid', 'refunded')), 0) FROM payments
 			WHERE created_at >= ?1 AND created_at < ?2`},
-		{[]any{&d.Refunds, &d.RefundSum}, `SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM payments WHERE status = 'refunded'
-			AND COALESCE(refunded_at, paid_at) >= ?1 AND COALESCE(refunded_at, paid_at) < ?2`},
+		{[]any{&d.Refunds, &d.RefundSum}, `SELECT COUNT(DISTINCT id), COALESCE(SUM(back), 0) FROM (` + refundRows + `)`},
 		{[]any{&d.Failed}, `SELECT COUNT(*) FROM notices n WHERE n.kind = 'buy_short' AND n.sent_at >= ?1 AND n.sent_at < ?2
 			AND n.sent_at <= ?3 - 86400 ` + unpaid},
 		{[]any{&d.Pending}, `SELECT COUNT(*) FROM notices n WHERE n.kind = 'buy_short' AND n.sent_at >= ?1 AND n.sent_at < ?2

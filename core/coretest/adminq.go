@@ -180,8 +180,10 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 		if first, ok := firstPaid[p.UserID]; !ok || p.PaidAt.Before(first) {
 			firstPaid[p.UserID] = p.PaidAt
 		}
-		if at := cmpTime(p.RefundedAt, p.PaidAt); p.Status == core.PayRefunded && in(at) {
-			add(d.Refunded, at, p.Gateway, p.Amount)
+		for _, r := range refundsOf(p) {
+			if in(r.at) {
+				add(d.Refunded, r.at, p.Gateway, r.back)
+			}
 		}
 	}
 	for _, t := range firstPaid {
@@ -221,12 +223,35 @@ func (s *Store) paidBetween(userID int64, from, to time.Time) bool {
 	return false
 }
 
-// cmpTime отдаёт время возврата, а если его нет (старая запись), время оплаты.
-func cmpTime(refunded, paid time.Time) time.Time {
-	if refunded.IsZero() {
-		return paid
+// refund это возврат по платежу: когда и сколько, копейки.
+type refund struct {
+	at   time.Time
+	back int64
+}
+
+// refundsOf отдаёт возвраты зачисленного платежа, как refundRows в SQLite. Возврат остатка (сумма платежа без
+// частичных возвратов) идёт в день возврата, у старой записи без времени возврата в день оплаты. Частичные возвраты
+// (их сумма) идут в день последнего из них, а если оплату зачислили позже, в день оплаты.
+func refundsOf(p core.Payment) []refund {
+	if p.PaidAt.IsZero() || (p.Status != core.PayPaid && p.Status != core.PayRefunded) {
+		return nil
 	}
-	return refunded
+	var out []refund
+	if p.Status == core.PayRefunded {
+		at := p.RefundedAt
+		if at.IsZero() {
+			at = p.PaidAt
+		}
+		out = append(out, refund{at, p.Amount - p.PartRefunded})
+	}
+	if p.PartRefunded > 0 {
+		at := p.PartRefundedAt
+		if p.PaidAt.After(at) {
+			at = p.PaidAt
+		}
+		out = append(out, refund{at, p.PartRefunded})
+	}
+	return out
 }
 
 func (t *tx) PromoByID(id int64) (core.Promo, error) {

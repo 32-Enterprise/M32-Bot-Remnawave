@@ -251,8 +251,10 @@ func (s *Store) CampaignCounts(_ context.Context, q core.CampaignQuery) (core.Ca
 			d.Payments++
 			d.Gross += p.Amount
 		}
-		if at := cmpTime(p.RefundedAt, p.PaidAt); p.Status == core.PayRefunded && in(at) {
-			d.Refunded += p.Amount
+		for _, r := range refundsOf(p) {
+			if in(r.at) {
+				d.Refunded += r.back
+			}
 		}
 	}
 	return d, nil
@@ -270,9 +272,15 @@ func (s *Store) PayFunnel(_ context.Context, from, to, now time.Time) (core.PayF
 				d.Paid++
 			}
 		}
-		if at := cmpTime(p.RefundedAt, p.PaidAt); p.Status == core.PayRefunded && in(at) {
+		refunded := false
+		for _, r := range refundsOf(p) {
+			if in(r.at) {
+				d.RefundSum += r.back
+				refunded = true
+			}
+		}
+		if refunded {
 			d.Refunds++
-			d.RefundSum += p.Amount
 		}
 	}
 	for _, sh := range s.st.grow.shorts {
