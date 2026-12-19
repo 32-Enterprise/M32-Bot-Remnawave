@@ -119,7 +119,7 @@
 <!-- Слева график и последние платежи, справа «Нужно внимание» на всю высоту: под графиком нет пустого места,
      когда дел много. На узком экране всё в столбик: график, дела, платежи. -->
 <div class="mid">
-  <div class="chart">
+  <div class="revenue">
     <Card title={bars?.week ? 'Выручка по неделям' : 'Выручка по дням'} description={view?.payments ?? ''}>
       {#snippet actions()}
         {#if view && !view.chart.quiet && view.chart.cur.length > 1}
@@ -168,7 +168,7 @@
     align-items: start;
     gap: 16px;
   }
-  .chart {
+  .revenue {
     grid-area: chart;
     min-width: 0;
   }
