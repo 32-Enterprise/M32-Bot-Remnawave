@@ -13,7 +13,7 @@ export const PAD = 80
 const TEXT_W = CARD_W - 2 * PAD
 const NAME_MAX = 72
 const NAME_MIN = 44
-const CAPTION = 34
+const CAPTION = 44
 const ICON = 120
 const FONT = 'Onest, system-ui, sans-serif'
 

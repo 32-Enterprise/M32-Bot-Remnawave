@@ -116,7 +116,7 @@ describe('картинка экрана в стиле карты', () => {
     expect(firstText).toBeGreaterThan(img)
     expect(texts(calls).map((t) => [t.args[0], t.font.split(' ').slice(0, 2).join(' '), t.fill])).toEqual([
       ['Север VPN', '600 72px', '#ffffff'],
-      ['Моя подписка', '500 34px', '#ffffff'],
+      ['Моя подписка', '500 44px', '#ffffff'],
     ])
     // Блик стекла после текста, как у карты Mini App; за ним ничего не рисуется.
     const blick = calls.findIndex((c, i) => i > firstText && c.op === 'fillRect')
