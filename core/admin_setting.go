@@ -153,12 +153,15 @@ func (c *Core) checkLinked(p settingPayload, cfg Config) error {
 // settingElsewhere не пускает общим путём настроек то, что меняет своё действие. bot.token меняет только
 // RequestBotToken, который проверяет его в Telegram и после «Да» ставит вебхук: сохранённый без вебхука токен
 // выключил бы бота. app.design_sha ставит только «Сделать активным»: архив с таким sha должен быть в базе.
+// setup.done и setup.checked_at ставит только первая настройка: кнопка «Скрыть настройку» и проверка бота.
 func settingElsewhere(key string) error {
 	switch key {
 	case "bot.token":
 		return ErrTokenOnBotScreen
 	case "app.design_sha":
 		return ErrDesignShaElsewhere
+	case "setup.done", "setup.checked_at":
+		return ErrSetupElsewhere
 	}
 	return nil
 }

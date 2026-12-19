@@ -1,10 +1,12 @@
 package bot
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/tg"
 )
 
 const emojiBuy = "5368324170671202286"
@@ -60,6 +62,50 @@ func TestButtonEmojiRejectedFallsBack(t *testing.T) {
 	e.api.take()
 	if e.api.iconRejects != 2 {
 		t.Fatalf("после смены настройки ждали новую попытку: %d", e.api.iconRejects)
+	}
+}
+
+// Отказ 400 не про значки (чата с ботом нет, Telegram не знает file_id) значки не выключает: экран другого абонента
+// после него уходит со значками.
+func TestIconsKeptOnOtherBadRequest(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+	}{
+		{"чата нет", &tg.Error{Code: 400, Description: "Bad Request: chat not found"}},
+		{"чужой file_id", errBadFile},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			e := newEnv(t)
+			e.set(t, "trial.enabled", "true", "bot.button_emoji", "btn.buy="+emojiBuy)
+			e.api.sendErr = c.err
+			s := Screen{Text: "Подписка кончается", Rows: [][]Button{{{Key: "btn.buy", Text: "Купить", Data: "buy"}}}}
+			if _, err := e.b.send(context.Background(), 777, s); err == nil {
+				t.Fatal("ошибка Telegram потерялась")
+			}
+			e.api.sendErr = nil
+			e.text(t, userTg, "/start")
+			if got := render(e.api.take()); !strings.Contains(got, "{"+emojiBuy+"}") {
+				t.Fatalf("после чужой ошибки значки пропали у всех: %s", got)
+			}
+		})
+	}
+}
+
+// Правка без значков совпала с тем, что уже на экране: значит, Telegram отказал из-за значков, и отказ запоминается.
+func TestIconRejectRememberedOnNotModified(t *testing.T) {
+	e := newEnv(t)
+	e.set(t, "trial.enabled", "true", "bot.button_emoji", "btn.buy="+emojiBuy)
+	e.text(t, userTg, "/start")
+	e.api.take()
+	e.api.rejectIcons = true
+	e.api.editErr = &tg.Error{Code: 400, Description: "Bad Request: message is not modified"}
+	e.press(t, userTg, 101, "m")
+	e.api.editErr = nil
+	e.press(t, userTg, 101, "m")
+	if e.api.iconRejects != 1 {
+		t.Fatalf("отказ значков не запомнился: отказов %d, ждали 1", e.api.iconRejects)
 	}
 }
 

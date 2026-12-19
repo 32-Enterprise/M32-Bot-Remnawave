@@ -101,6 +101,33 @@ func TestFaultMoneyCredit(t *testing.T) {
 			}
 			return e.st, func() error { return e.c.RefundStars(ctxBg, core.AsActor(owner), p.ID) }
 		}},
+		{name: "возврат: смена и дни", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e, p, _, _ := planRefund{60000, 20, 0, 50000, 30000, 20000}.build(t)
+			return e.st, func() error { return e.c.Credit(ctxBg, "fake", refundEvent(p)) }
+		}},
+		{name: "возврат: смена дороже остатка", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e, p, _, _ := planRefund{10000, 20, 40000, 30000, 50000, 0}.build(t)
+			return e.st, func() error { return e.c.Credit(ctxBg, "fake", refundEvent(p)) }
+		}},
+		{name: "возврат: подарок дороже остатка", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newPayEnv(t)
+			payFake(t, e, 100000)
+			p := payFake(t, e, 10000)
+			tr := e.tariff(t, "Подарок", core.Period{Days: 30, Price: 110000})
+			if _, err := e.c.BuyGift(ctxBg, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey); err != nil {
+				t.Fatal(err)
+			}
+			return e.st, func() error { return e.c.Credit(ctxBg, "fake", refundEvent(p)) }
+		}},
+		{name: "возврат: заявка без покрытия", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newRefBackEnv(t)
+			setCfg(t, e.env, "ref.withdraw_hold_days", "14")
+			_, old := e.friendBuysVia(t, "fake")
+			e.clock.Add(15 * day)
+			e.friendBuysVia(t, "fake")
+			mustWithdraw(t, e, e.user.ID, 1500)
+			return e.st, func() error { return refundWays[0].refund(e, old) }
+		}},
 		{name: "звёзды: автоплатёж звёздами", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newStarsEnv(t)
 			return e.st, func() error {
@@ -116,7 +143,10 @@ func TestFaultMoneyGrowth(t *testing.T) {
 	sweep(t, []sweepCase{
 		{name: "покупка подарка", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e, tr := boughtEnv(t)
-			return e.st, func() error { _, err := e.c.BuyGift(ctxBg, e.user.ID, tr.ID, 30, giftKey); return err }
+			return e.st, func() error {
+				_, err := e.c.BuyGift(ctxBg, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
+				return err
+			}
 		}},
 		{name: "получение подарка", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e, tr := boughtEnv(t)

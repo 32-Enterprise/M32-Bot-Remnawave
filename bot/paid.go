@@ -24,9 +24,9 @@ func (b *Bot) showPaid(ctx context.Context, r *req, id int64) error {
 	case core.PayPaid:
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.sub", "sub").as(styleMain)})
 	case core.PayFailed:
-		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.topup", "tp")})
+		s.Rows = append(s.Rows, []Button{b.topupButton(r)})
 	case core.PayExpired: // деньги могли уйти: тогда разберётся поддержка
-		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.topup", "tp"), b.btn(r, "btn.support", "help")})
+		s.Rows = append(s.Rows, []Button{b.topupButton(r), b.btn(r, "btn.support", "help")})
 	}
 	s.Rows = append(s.Rows, b.up(r, "paid"))
 	return b.show(ctx, r, s)
@@ -38,4 +38,13 @@ func (b *Bot) onCheckPay(ctx context.Context, r *req, d Data) error {
 		return core.ErrInvalid
 	}
 	return b.showPaid(ctx, r, id)
+}
+
+// topupButton это «Пополнить» после неудачного счёта. Без раздела баланса пополнять на свою сумму нельзя, кнопки нет:
+// новый счёт под покупку выставляется с её экрана.
+func (b *Bot) topupButton(r *req) Button {
+	if !b.sectionOn(r, "tp") {
+		return Button{}
+	}
+	return b.btn(r, "btn.topup", "tp")
 }

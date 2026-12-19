@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { session, loadMe, logout } from './session.svelte'
-  import { SETTINGS, can, menuFor, route, sectionOf } from './menu'
+  import { SETTINGS, can, menuFor, partsOf, place, route, sectionOf } from './menu'
   import { menuLive, refreshMenu, resetMenu } from './menuState.svelte'
   import Login from './Login.svelte'
   import { screens } from './screens'
@@ -47,9 +47,20 @@
   const section = $derived(current ? sectionOf(current) : undefined)
   const Screen = $derived(current ? screens[current.id] : undefined)
 
+  // Вход по ссылке без адреса экрана. Владельцу, пока первая настройка показывается, вместо первого экрана открывается
+  // она: число шагов отдаёт /menu, его ждём до перехода. Решается один раз, при входе.
+  let bare = !partsOf(location.hash).length
+
   // Старый адрес и адрес раздела заменяются новым без нового шага истории: «назад» не возвращает на старый.
   $effect(() => {
-    if (where && 'redirect' in where) location.replace(where.redirect)
+    if (!where || !('redirect' in where)) return
+    const to = where.redirect
+    if (bare && me?.owner && !partsOf(hash).length) {
+      bare = false
+      void refreshMenu().then(() => location.replace(menuLive.data?.setup_left ? place('setup') : to))
+      return
+    }
+    location.replace(to)
   })
 
   // Состояние меню при каждом переходе, не чаще раза в 15 секунд.

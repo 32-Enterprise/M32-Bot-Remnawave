@@ -155,8 +155,9 @@ export class MoneySheet {
       const me = get(this.#d.me)
       if (me.status === 'ready' && me.data.paid_trial) this.price = me.data.paid_trial.price
     } else {
-      await f.gift.pay(ask.tariff_id, ask.days)
+      await f.gift.pay(ask.tariff_id, ask.days, this.price)
       failure = f.gift.failure
+      if (failure) await this.#loadPrice(ask) // цена могла измениться (E3016): лист показывает ту, что сейчас
     }
     if (this.#w !== w) return
     this.busy = false

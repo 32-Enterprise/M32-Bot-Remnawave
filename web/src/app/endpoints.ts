@@ -74,7 +74,7 @@ export function endpoints(api: Api) {
     cancelPlan: (key: string) => api.post<SubView>('/plan/cancel', { key }),
     buyTraffic: (gb: number, key: string) => api.post<SubView>('/addons/traffic', { gb, key }),
     buyDevice: (key: string) => api.post<SubView>('/addons/device', { key }),
-    giftBuy: (tariffId: number, days: number, key: string) => api.post<GiftBuyResponse>('/gift/buy', { tariff_id: tariffId, days, key }),
+    giftBuy: (tariffId: number, days: number, price: number, key: string) => api.post<GiftBuyResponse>('/gift/buy', { tariff_id: tariffId, days, price, key }),
     gifts: () => api.get<GiftsResponse>('/gifts'),
     giftShow: (id: number) => api.post<GiftBuyResponse>('/gift/show', { id }),
     giftCancel: (id: number) => api.post<GiftCancelResponse>('/gift/cancel', { id }),

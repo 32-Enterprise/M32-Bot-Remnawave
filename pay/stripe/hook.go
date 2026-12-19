@@ -80,18 +80,24 @@ func (g *Gateway) sessionEvent(ev event) (core.GatewayEvent, error) {
 	return g.withAmount(out, s)
 }
 
-// refundEvent разбирает полный возврат. Частичный возврат оплату не отменяет.
-// Номер платежа берём из metadata платежа (кладём при создании), номер сессии в charge не приходит.
+// refundEvent разбирает возврат. Полный (refunded) отменяет зачисление. Частичный (refunded=false, amount_refunded
+// меньше суммы) уходит ядру с суммой amount_refunded, сколько возвращено по платежу всего: зачисление остаётся,
+// админы получают тревогу. Номер платежа берём из metadata платежа (кладём при создании), номер сессии в charge
+// не приходит. Частичный возврат без нашего номера не наш, его пропускаем, как раньше.
 func refundEvent(ev event) (core.GatewayEvent, error) {
 	var c charge
 	if err := json.Unmarshal(ev.Data.Object, &c); err != nil || c.ID == "" {
 		return core.GatewayEvent{}, errors.New("в вебхуке Stripe нет платежа")
 	}
-	if !c.Refunded || c.AmountRefunded < c.Amount {
-		return core.GatewayEvent{Status: core.PayPending}, nil
-	}
+	full := c.Refunded && c.AmountRefunded >= c.Amount
+	part := !c.Refunded && c.AmountRefunded > 0 && c.AmountRefunded < c.Amount
 	id := paymentID(c.Metadata, "")
-	if id == 0 {
+	switch {
+	case part && id != 0:
+		return core.GatewayEvent{PaymentID: id, Status: core.PayRefunded, Refunded: c.AmountRefunded}, nil
+	case !full:
+		return core.GatewayEvent{Status: core.PayPending}, nil
+	case id == 0:
 		return core.GatewayEvent{}, errors.New("в возврате Stripe нет нашего номера платежа")
 	}
 	return core.GatewayEvent{PaymentID: id, Status: core.PayRefunded}, nil

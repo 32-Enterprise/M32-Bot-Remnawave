@@ -48,6 +48,24 @@ func TestFaultRecurring(t *testing.T) {
 			e.clock.Add(3 * time.Hour)
 			return e.st, func() error { _, err := e.c.ChargeDue(ctxBg); return err }
 		}},
+		{name: "возвращённая попытка", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := recCharged(t)
+			e.gw.LoseResponse = true
+			e.charge(t)
+			p := e.st.Payment(e.gw.Charges()[0].PaymentID)
+			if err := e.c.Credit(ctxBg, "fake", core.GatewayEvent{PaymentID: p.ID, ExternalID: p.ExternalID, Status: core.PayRefunded}); err != nil {
+				t.Fatal(err)
+			}
+			return e.st, func() error { _, err := e.c.ChargeDue(ctxBg); return err }
+		}},
+		{name: "возврат видит сверка", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := recCharged(t)
+			e.gw.LoseResponse = true
+			e.charge(t)
+			e.gw.Refunded = map[string]bool{e.st.Payment(e.gw.Charges()[0].PaymentID).ExternalID: true}
+			e.clock.Add(3 * time.Hour)
+			return e.st, func() error { _, err := e.c.ChargeDue(ctxBg); return err }
+		}},
 		{name: "вебхук списания", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := recCharged(t)
 			e.charge(t)

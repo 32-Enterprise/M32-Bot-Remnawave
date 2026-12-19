@@ -103,7 +103,12 @@ var steps = []step{
 	}},
 	{"покупка подарка", 3, func(w *world) error {
 		uid, tr, key := w.user(), w.tariff(), w.key("gift")
-		out, err := w.c.BuyGift(w.ctx, uid, tr.ID, w.period(tr), key)
+		days := w.period(tr)
+		q, err := w.c.GiftQuote(w.ctx, uid, tr.ID, days)
+		if err != nil {
+			return err
+		}
+		out, err := w.c.BuyGift(w.ctx, uid, tr.ID, days, q.Price, key)
 		if err != nil {
 			return err
 		}

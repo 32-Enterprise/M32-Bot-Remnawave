@@ -83,6 +83,26 @@ func TestSuite(t *testing.T) {
 	})
 }
 
+// FreeKassa ждёт в ответе на уведомление слово YES: без него считает оповещение недоставленным и повторяет его.
+func TestAckYES(t *testing.T) {
+	srv := httptest.NewServer(fakeAPI(t, nil))
+	defer srv.Close()
+	e := gatewaytest.NewEnv(t, New(full, srv.URL, srv.Client()))
+	p, _, err := e.Core.CreatePayment(t.Context(), e.User.ID, "freekassa", 30000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // и первое уведомление, и повтор
+		w := e.Post(hook(t, p, "300", "two", "1.2.3.4"))
+		if w.Code != http.StatusOK || w.Body.String() != "YES" {
+			t.Fatalf("ответ кассе: %d %q", w.Code, w.Body.String())
+		}
+	}
+	if b := e.Balance(t); b != 30000 {
+		t.Fatalf("баланс %d, ждали 30000 один раз", b)
+	}
+}
+
 func TestVerifyTable(t *testing.T) {
 	good := OfficialNets()[0].IP.String()
 	for _, tc := range []struct {

@@ -2,7 +2,7 @@ import type { AdminMe, AdminSearch, AdminSetting } from '../lib/types.gen'
 import { dt, rub } from './format'
 import { payStatus, subStatusTitle } from './labels'
 import { can, items, place, sectionOf, type Item } from './menu'
-import { fold, placeOf } from './settingsView'
+import { fold, placeOf, serviceKey } from './settingsView'
 import type { IconName } from './ui/icons'
 import { initialOf } from './usersView'
 
@@ -178,7 +178,7 @@ export function settingHits(list: AdminSetting[], query: string): Hit[] {
   const f = fold(q)
   const out: Hit[] = []
   for (const s of list) {
-    if (s.group === 'internal') continue
+    if (serviceKey(s)) continue
     if (!fold(s.key).includes(f) && !fold(s.desc).includes(f)) continue
     const screen = SETTING_SCREENS[s.screen]
     const it = itemOf(screen ?? 'settings')

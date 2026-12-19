@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../lib/api'
 import { golden } from '../../lib/testing/golden'
 import { render } from '../../lib/testing/mountTexts'
-import type { MeResponse, QuoteResponse, TariffsResponse } from '../../lib/types.gen'
+import type { ErrorBody, MeResponse, QuoteResponse, TariffsResponse } from '../../lib/types.gen'
 import type { Endpoints } from '../endpoints'
 import { BridgeFail } from '../model/bridge'
 import { testDeps } from '../model/testDeps'
@@ -199,7 +199,26 @@ describe('лист денег Worker', () => {
     expect(s.root.textContent).toContain('750 ₽')
     await s.sheet.pay()
     expect(await done).toEqual({ action: 'giftBuy', status: 'paid', gift })
-    expect(giftBuy).toHaveBeenCalledWith(1, 90, expect.any(String))
+    expect(giftBuy).toHaveBeenCalledWith(1, 90, 75_000, expect.any(String))
+  })
+
+  it('подарок: цена изменилась, лист показывает новую и не закрывается', async () => {
+    const e = { ...golden<ErrorBody>('error_not_found'), code: 'E3016', text: 'Цена изменилась' }
+    const giftBuy = vi.fn(async () => Promise.reject(new ApiError(409, e)))
+    const dearer: TariffsResponse = { tariffs: tariffs.tariffs.map((x) => ({ ...x, periods: x.periods.map((p) => (p.days === 90 ? { ...p, price: 80_000 } : p)) })) }
+    const list = vi.fn().mockResolvedValueOnce(tariffs).mockResolvedValue(dearer)
+    const s = setup({ giftBuy: giftBuy as never, tariffs: list, gifts: vi.fn(async () => ({ gifts: [] })) }, { balance: 100_000 })
+    const done = s.sheet.open({ action: 'giftBuy', tariff_id: 1, days: 90 })
+    await settle()
+    await s.sheet.pay()
+    await settle()
+    expect(giftBuy).toHaveBeenCalledWith(1, 90, 75_000, expect.any(String))
+    expect(s.sheet.price).toBe(80_000)
+    expect(s.sheet.failure).toContain('Цена изменилась')
+    expect(s.root.textContent).toContain('800 ₽')
+    expect(s.pays).toEqual([])
+    s.sheet.close()
+    expect((await failOf(done)).code).toBe('E3016')
   })
 
   it('тарифа нет: отказ с кодом «не найдено» после закрытия', async () => {

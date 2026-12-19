@@ -198,8 +198,9 @@ func autopayCovers(tx Tx, s Subscription) (bool, error) {
 	if cs.Status != ConsentActive || cs.TariffID != s.TariffID || cs.Days != s.PeriodDays {
 		return false, nil
 	}
-	// После отказа повтор идёт через сутки: если он уже позже окончания, автоплатёж не успевает и продлевает баланс.
-	if cs.Fails > 0 && !cs.NextAt.Before(s.ExpiresAt) {
+	// Следующее списание не раньше окончания (повтор после отказа через сутки или списание этого срока вернули):
+	// автоплатёж не успевает, продлевает баланс.
+	if !cs.NextAt.Before(s.ExpiresAt) {
 		return false, nil
 	}
 	return true, nil
