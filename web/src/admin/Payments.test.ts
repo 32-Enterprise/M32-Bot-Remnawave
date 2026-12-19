@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { golden } from '../lib/testing/golden'
 import type { AdminMenu, AdminOverview, AdminPaymentList } from '../lib/types.gen'
 import { menuLive } from './menuState.svelte'
@@ -67,6 +67,43 @@ describe('экран «Платежи»', () => {
     await settle()
     expect(main(calls.map((c) => c.path)).at(-1)).toMatch(/from=2026-01-01/)
     expect(root.querySelector('.ph-a .seg button[aria-pressed="true"]')).toBeNull()
+  })
+
+  it('поздний ответ прошлого выбора не перетирает новый: цифры периода и группа ждущих', async () => {
+    const year = { ...overview, period: 'year', now: { ...overview.now, revenue: 77_700 } }
+    const week = { ...overview, period: '7d', now: { ...overview.now, revenue: 25_050 } }
+    fakeServer({
+      'GET /payments': (_: unknown, path: string) => (path.includes('status=pending') ? list : { ...list, items: [paid] }),
+      'GET /overview': (_: unknown, path: string) => (path.includes('period=year') ? year : week),
+    })
+    // Сводка за год и первый запрос группы ждущих отвечают позже запросов, сделанных после них.
+    const answer = globalThis.fetch
+    const held: (() => void)[] = []
+    let yearHeld = false
+    let waits = 0
+    const slow = (url: string) => {
+      if (url.includes('/overview?period=year') && !yearHeld) return (yearHeld = true)
+      return url.endsWith('/payments?status=pending') && waits++ === 0
+    }
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      slow(url) ? new Promise<Response>((ok) => held.push(() => ok(answer(url, init)))) : answer(url, init),
+    )
+    const root = await showScreen(Payments)
+    button(root, 'Год').click()
+    await settle()
+    button(root, '7 дней').click()
+    await settle()
+    const tab = [...root.querySelectorAll<HTMLButtonElement>('[role=tab]')].find((t) => t.textContent === 'Оплачены')!
+    tab.click()
+    await settle()
+    expect(held).toHaveLength(2)
+    for (const go of held) go()
+    await settle()
+    // Под нажатой «7 дней» цифры за 7 дней, во вкладке «Оплачены» нет группы ждущих.
+    const counts = root.querySelector('.stat-row')?.textContent ?? ''
+    expect(counts).toContain('250,50')
+    expect(counts).not.toContain('777')
+    expect(root.textContent).not.toContain('Ждут ответа кассы')
   })
 
   it('адрес ждущих и адрес одного платежа из поиска', async () => {
