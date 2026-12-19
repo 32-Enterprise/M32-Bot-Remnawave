@@ -199,7 +199,8 @@ type LinkTgPrompt struct {
 }
 
 // LinkTgOpen это абонент в боте открыл ссылку привязки. Первый, кто открыл, занимает ссылку. Устаревшая, использованная
-// и неизвестная ссылка: ErrLinkGone. Telegram уже у аккаунта с деньгами или подпиской: ErrLinkBusy сразу, до нажатия.
+// и неизвестная ссылка: ErrLinkGone. Telegram уже у аккаунта с деньгами или подпиской: ErrLinkBusy сразу, до нажатия,
+// у аккаунта со своей почтой: ErrLinkHasMail.
 func (c *Core) LinkTgOpen(ctx context.Context, nonce string, tgID int64) (LinkTgPrompt, error) {
 	var p LinkTgPrompt
 	err := c.tx(ctx, func(tx Tx) error {
@@ -216,6 +217,9 @@ func (c *Core) LinkTgOpen(ctx context.Context, nonce string, tgID int64) (LinkTg
 			return ErrLinkHasTg
 		}
 		if other, err := tx.UserByTg(tgID); err == nil {
+			if other.Email != "" {
+				return ErrLinkHasMail
+			}
 			if err := absorbable(tx, other); err != nil {
 				return err
 			}
@@ -233,7 +237,8 @@ func (c *Core) LinkTgOpen(ctx context.Context, nonce string, tgID int64) (LinkTg
 }
 
 // LinkTgConfirm это нажатие «Да, это я» в боте. Нажать может только тот, кто открыл ссылку, один раз.
-// Telegram уже у пустого аккаунта: он вливается. У не пустого: ErrLinkBusy, данные не тронуты.
+// Telegram уже у пустого аккаунта: он вливается. У не пустого: ErrLinkBusy, у аккаунта со своей почтой:
+// ErrLinkHasMail, данные не тронуты.
 func (c *Core) LinkTgConfirm(ctx context.Context, linkID, pressedBy int64, username string) (User, error) {
 	var out User
 	err := c.tx(ctx, func(tx Tx) error {
@@ -252,6 +257,10 @@ func (c *Core) LinkTgConfirm(ctx context.Context, linkID, pressedBy int64, usern
 		absorbed := int64(0)
 		switch other, err := tx.UserByTg(pressedBy); {
 		case err == nil:
+			// Почта у аккаунта одна: аккаунт Telegram со своей почтой не вливается, его почта остаётся при нём.
+			if other.Email != "" {
+				return ErrLinkHasMail
+			}
 			if err := absorbInto(tx, u, other); err != nil {
 				return err
 			}

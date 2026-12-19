@@ -9,6 +9,13 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
+func (s faultStore) AbsorbedInto(a0 context.Context, a1 int64) (_ int64, err error) {
+	if err = s.f.hit("Store.AbsorbedInto"); err == nil {
+		return s.Inspect.AbsorbedInto(a0, a1)
+	}
+	return
+}
+
 func (s faultStore) ActiveSubs(a0 context.Context, a1 time.Time) (_ int, err error) {
 	if err = s.f.hit("Store.ActiveSubs"); err == nil {
 		return s.Inspect.ActiveSubs(a0, a1)
@@ -877,9 +884,9 @@ func (s faultTx) HasNotice(a0 int64, a1 string, a2 string) (_ bool, err error) {
 	return
 }
 
-func (s faultTx) LastAccountLink(a0 int64, a1 string) (_ core.AccountLink, err error) {
+func (s faultTx) LastAccountLink(a0 int64) (_ core.AccountLink, err error) {
 	if err = s.f.hit("Tx.LastAccountLink"); err == nil {
-		return s.Tx.LastAccountLink(a0, a1)
+		return s.Tx.LastAccountLink(a0)
 	}
 	return
 }

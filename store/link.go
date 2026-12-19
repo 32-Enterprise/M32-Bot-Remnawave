@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"time"
@@ -116,15 +117,25 @@ func (t *coreTx) CloseTgLinks(userID int64, at time.Time) error {
 	return err
 }
 
-func (t *coreTx) LastAccountLink(userID int64, kind string) (core.AccountLink, error) {
-	l := core.AccountLink{UserID: userID, Kind: kind}
+func (t *coreTx) LastAccountLink(userID int64) (core.AccountLink, error) {
+	l := core.AccountLink{UserID: userID}
 	var at int64
-	err := t.q.QueryRowContext(t.ctx, "SELECT absorbed_id, created_at FROM account_links WHERE user_id = ? AND kind = ? ORDER BY id DESC LIMIT 1", userID, kind).Scan(&l.AbsorbedID, &at)
+	err := t.q.QueryRowContext(t.ctx, "SELECT kind, absorbed_id, created_at FROM account_links WHERE user_id = ? ORDER BY id DESC LIMIT 1", userID).Scan(&l.Kind, &l.AbsorbedID, &at)
 	if errors.Is(err, sql.ErrNoRows) {
 		return l, core.ErrNotFound
 	}
 	l.At = time.Unix(at, 0).UTC()
 	return l, err
+}
+
+// AbsorbedInto читает с читающего соединения. Записи без влитого аккаунта (absorbed_id 0) не в счёт.
+func (s *CoreStore) AbsorbedInto(ctx context.Context, from int64) (int64, error) {
+	var into int64
+	err := s.db.R.QueryRowContext(ctx, "SELECT user_id FROM account_links WHERE absorbed_id = ? AND absorbed_id <> 0 ORDER BY id DESC LIMIT 1", from).Scan(&into)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, core.ErrNotFound
+	}
+	return into, err
 }
 
 func (t *coreTx) ClearUserTg(userID int64) error {

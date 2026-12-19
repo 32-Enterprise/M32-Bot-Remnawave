@@ -128,3 +128,43 @@ func TestLinkEmailOfAccountWithOwnTelegram(t *testing.T) {
 		t.Fatalf("привязка почты аккаунта со своим Telegram: %v", err)
 	}
 }
+
+// Привязка Telegram не вливает аккаунт этого Telegram, у которого своя почта: отказ ErrLinkHasMail при открытии
+// ссылки, а если почта появилась после открытия, при «Да». Оба аккаунта, их почта и Telegram остаются как были.
+func TestLinkTgOfAccountWithOwnEmail(t *testing.T) {
+	ctx := context.Background()
+	for _, at := range []string{"до открытия", "до «Да»"} {
+		t.Run(at, func(t *testing.T) {
+			e := newEmailEnv(t)
+			b := e.botUser(t, 4001)
+			withMail := func() {
+				b.Email, b.EmailVerifiedAt = "b@example.com", t0
+				e.st.SetUser(b)
+			}
+			st, err := e.c.LinkTgStart(ctx, e.u.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if at == "до открытия" {
+				withMail()
+				before := e.st.Fingerprint()
+				if _, err := e.c.LinkTgOpen(ctx, st.Nonce, 4001); !errors.Is(err, core.ErrLinkHasMail) || e.st.Fingerprint() != before {
+					t.Fatalf("открытие: %v", err)
+				}
+			} else {
+				p, err := e.c.LinkTgOpen(ctx, st.Nonce, 4001)
+				if err != nil {
+					t.Fatal(err)
+				}
+				withMail()
+				before := e.st.Fingerprint()
+				if _, err := e.c.LinkTgConfirm(ctx, p.ID, 4001, "x"); !errors.Is(err, core.ErrLinkHasMail) || e.st.Fingerprint() != before {
+					t.Fatalf("«Да»: %v", err)
+				}
+			}
+			if owner, err := e.st.UserByTg(ctx, 4001); err != nil || owner.ID != b.ID || owner.Email != "b@example.com" {
+				t.Fatalf("аккаунт Telegram после отказа: %+v %v", owner, err)
+			}
+		})
+	}
+}
