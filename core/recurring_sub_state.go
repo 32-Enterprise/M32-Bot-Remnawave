@@ -39,8 +39,9 @@ func (c *Core) subscriptionState(ctx context.Context, gateway string, ev Gateway
 
 // subCancelledTx: касса отменила подписку. Живое согласие с этим номером выключается без отзыва у кассы, абонент
 // узнаёт, что автоплатёж выключен. Согласие уже выключено (отключили у нас, и касса подтверждает отмену, или это
-// повтор): ничего. Согласия ещё нет, первое списание не дошло: у ждущего платежа убирается предложение согласия,
-// иначе позднее списание включило бы автоплатёж, которого у кассы уже нет.
+// повтор): ничего. Согласия ещё нет, первое списание не дошло: предложение согласия у ждущего платежа становится
+// отозванным согласием, иначе позднее списание включило бы автоплатёж, которого у кассы уже нет, а номер подписки
+// после него потерялся бы.
 func (c *Core) subCancelledTx(tx Tx, gateway, sub string) error {
 	cs, err := tx.ConsentByRef(gateway, refHash(gateway, sub))
 	if errors.Is(err, ErrNotFound) {
@@ -48,7 +49,17 @@ func (c *Core) subCancelledTx(tx Tx, gateway, sub string) error {
 		if err != nil || p.ID == 0 {
 			return err
 		}
-		return tx.DeleteOffer(p.ID)
+		o, err := tx.OfferByPayment(p.ID)
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if err := tx.DeleteOffer(p.ID); err != nil {
+			return err
+		}
+		return c.keepSubTx(tx, o, p, false, c.clock.Now())
 	}
 	if err != nil || cs.Status == ConsentRevoked {
 		return err

@@ -47,8 +47,8 @@ func (c *Core) ChargeDue(ctx context.Context) (int, error) {
 	if err := c.settleAttempts(ctx); err != nil {
 		c.log.Warn("автоплатёж: ждущие попытки не разобраны", "err", err)
 	}
+	c.dropOffers(ctx) // до отзыва: подписку кассы из закрытого предложения отменит этот же прогон
 	c.revokeSweep(ctx)
-	c.dropOffers(ctx)
 	return sent, nil
 }
 

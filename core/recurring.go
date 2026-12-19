@@ -133,28 +133,34 @@ func (c *Core) consentFromOffer(tx Tx, p Payment, ev GatewayEvent, now time.Time
 	if enc == "" {
 		return enqueueNotify(tx, NotifyTask{UserID: p.UserID, Key: "notify.recurring_not_saved"}, now)
 	}
-	if old, err := tx.LiveConsent(p.UserID); err == nil {
-		old.Status, old.RevokedAt = ConsentRevoked, now // старый способ отзовёт у кассы фоновая задача
+	cs := Consent{UserID: p.UserID, Gateway: p.Gateway, MethodEnc: enc, TariffID: o.TariffID,
+		Days: o.Days, Amount: o.Amount, Terms: o.Terms, Status: ConsentActive, CreatedAt: now}
+	if _, ok := c.subscriber(p.Gateway); ok {
+		cs.Scheduled, cs.RefHash = true, refHash(p.Gateway, ev.Method)
+	}
+	return c.switchConsentTx(tx, cs, now)
+}
+
+// switchConsentTx включает согласие cs вместо живого согласия абонента: прежнее отзывается, его способ у кассы
+// отзовёт фоновая задача. Абонент узнаёт, что автоплатёж подключён.
+func (c *Core) switchConsentTx(tx Tx, cs Consent, now time.Time) error {
+	if old, err := tx.LiveConsent(cs.UserID); err == nil {
+		old.Status, old.RevokedAt = ConsentRevoked, now
 		if err := tx.SaveConsent(old); err != nil {
 			return err
 		}
 	} else if !errors.Is(err, ErrNotFound) {
 		return err
 	}
-	cs := Consent{UserID: p.UserID, Gateway: p.Gateway, MethodEnc: enc, TariffID: o.TariffID,
-		Days: o.Days, Amount: o.Amount, Terms: o.Terms, Status: ConsentActive, CreatedAt: now}
-	if _, ok := c.subscriber(p.Gateway); ok {
-		cs.Scheduled, cs.RefHash = true, refHash(p.Gateway, ev.Method)
-	}
 	if _, err := tx.CreateConsent(cs); err != nil {
 		return err
 	}
-	t, err := tx.Tariff(o.TariffID)
+	t, err := tx.Tariff(cs.TariffID)
 	if err != nil {
 		return err
 	}
-	return enqueueNotify(tx, NotifyTask{UserID: p.UserID, Key: "notify.recurring_on",
-		Vars: map[string]string{"tariff": t.Name, "amount": itoa(o.Amount), "days": strconv.Itoa(o.Days)}}, now)
+	return enqueueNotify(tx, NotifyTask{UserID: cs.UserID, Key: "notify.recurring_on",
+		Vars: map[string]string{"tariff": t.Name, "amount": itoa(cs.Amount), "days": strconv.Itoa(cs.Days)}}, now)
 }
 
 // Consents отдаёт согласия абонента, новые первыми, вместе с отозванными: это журнал согласий.
@@ -280,7 +286,9 @@ func (c *Core) saveMethod(ctx context.Context, gateway string, ev GatewayEvent) 
 }
 
 // dropOffers закрывает предложения, которые за сутки не дождались способа оплаты: оплаченный платёж остаётся
-// деньгами на балансе, абонент узнаёт, что автоплатёж не подключился.
+// деньгами на балансе, абонент узнаёт, что автоплатёж не подключился. Подписка кассы, которая за сутки так и не
+// списала первый раз, записывается отозванным согласием: её отменяет у кассы очередь отзыва, а позднее списание
+// по её номеру найдёт абонента.
 func (c *Core) dropOffers(ctx context.Context) {
 	err := c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
@@ -292,8 +300,20 @@ func (c *Core) dropOffers(ctx context.Context) {
 			if err := tx.DeleteOffer(o.PaymentID); err != nil {
 				return err
 			}
-			if p, err := tx.Payment(o.PaymentID); err == nil && p.Status == PayPaid {
+			p, err := tx.Payment(o.PaymentID)
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			switch {
+			case p.Status == PayPaid:
 				if err := enqueueNotify(tx, NotifyTask{UserID: o.UserID, Key: "notify.recurring_not_saved"}, now); err != nil {
+					return err
+				}
+			case c.subPayment(p) && p.ExternalID != "" && (p.Status == PayPending || p.Status == PayExpired):
+				if err := c.keepSubTx(tx, o, p, true, now); err != nil {
 					return err
 				}
 			}

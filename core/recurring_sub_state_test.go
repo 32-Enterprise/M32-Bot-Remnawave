@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"testing"
 	"time"
@@ -53,7 +54,7 @@ func TestSubscriptionEndAtGateway(t *testing.T) {
 		name    string
 		charged bool // первое списание уже прошло: согласие есть
 		state   string
-		consent core.ConsentStatus // пусто: согласия нет
+		consent core.ConsentStatus // пусто: согласия нет; отозванное до первого списания хранит номер подписки
 		pay     core.PayStatus     // платёж подписки после уведомления
 		notice  string             // одно сообщение абоненту; пусто: никаких
 	}{
@@ -63,7 +64,7 @@ func TestSubscriptionEndAtGateway(t *testing.T) {
 		{"привязка не прошла", false, "failed", "", core.PayFailed, ""},
 		{"неудача после первого списания", true, "failed", core.ConsentActive, core.PayPaid, ""},
 		{"неизвестное состояние", true, "frozen", core.ConsentActive, core.PayPaid, ""},
-		{"отмена до первого списания", false, "cancelled", "", core.PayPending, ""},
+		{"отмена до первого списания", false, "cancelled", core.ConsentRevoked, core.PayPending, ""},
 		{"просрочка без согласия", false, "past_due", "", core.PayPending, ""},
 	}
 	keys := []string{"notify.recurring_off_gateway", "notify.recurring_past_due"}
@@ -124,8 +125,8 @@ func TestSubscriptionCancelledBeforeFirstCharge(t *testing.T) {
 	if got := e.st.Payment(p.ID); got.Status != core.PayPaid || topups(e.st, p.ID) != 1 {
 		t.Fatalf("первое списание: %s, зачислений %d", got.Status, topups(e.st, p.ID))
 	}
-	if e.lastConsent(t).ID != 0 || e.sent("notify.recurring_on") != 0 {
-		t.Fatalf("автоплатёж включён без подписки у кассы: %+v", e.lastConsent(t))
+	if _, err := e.c.LiveConsent(context.Background(), e.user.ID); !errors.Is(err, core.ErrNoConsent) || e.sent("notify.recurring_on") != 0 {
+		t.Fatalf("автоплатёж включён без подписки у кассы: %v", err)
 	}
 	if e.sub(t).Status != core.SubActive {
 		t.Fatal("тариф из выбора не куплен")
