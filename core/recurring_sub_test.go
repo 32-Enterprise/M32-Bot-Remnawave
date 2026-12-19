@@ -156,6 +156,70 @@ func TestSubscriptionRenewalFailsKeepsMoney(t *testing.T) {
 	}
 }
 
+// Сбой базы при продлении после зачисления: согласие и подписка у кассы остаются, касса получает ошибку и присылает
+// уведомление снова, повтор продлевает подписку один раз.
+func TestSubscriptionRenewalStoreFailureRetried(t *testing.T) {
+	f := &fault{}
+	faults.Store(t, f)
+	t.Cleanup(func() { faults.Delete(t) })
+	e := newSubEnv(t)
+	e.subscribe(t)
+	end := e.sub(t).ExpiresAt
+	e.clock.Add(end.Sub(e.clock.Now()))
+	f.armName("Tx.SaveSub", 0)
+	if err := e.renewal("charge-2", price); !errors.Is(err, errFault) {
+		t.Fatalf("сбой продления не дошёл до кассы: %v", err)
+	}
+	f.arm(0)
+	if e.balance(t) != price || !e.sub(t).ExpiresAt.Equal(end) {
+		t.Fatalf("после сбоя: баланс %d, срок %v", e.balance(t), e.sub(t).ExpiresAt)
+	}
+	if _, err := e.c.LiveConsent(context.Background(), e.user.ID); err != nil || len(e.sg.Revoked()) != 0 {
+		t.Fatalf("сбой базы отключил автоплатёж: согласие %v, отмен у кассы %d", err, len(e.sg.Revoked()))
+	}
+	for range 2 { // повтор доводит продление, следующий ничего не меняет
+		if err := e.renewal("charge-2", price); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.process(t)
+	if got := e.sub(t).ExpiresAt; !got.Equal(end.Add(month)) || e.balance(t) != 0 {
+		t.Fatalf("после повтора: срок %v, баланс %d", got, e.balance(t))
+	}
+	if e.sent("notify.recurring_ok") != 1 || e.sent("notify.recurring_failed") != 0 {
+		t.Fatalf("уведомления: продлено %d, не продлено %d", e.sent("notify.recurring_ok"), e.sent("notify.recurring_failed"))
+	}
+}
+
+// Цена выросла, а касса списала старую сумму раньше, чем ядро отменило подписку: продлить нельзя (не хватает денег),
+// деньги на балансе, согласие отозвано, подписка у кассы отменена, абонент и админы знают.
+func TestSubscriptionRenewalRefusedRevokes(t *testing.T) {
+	e := newSubEnv(t)
+	e.subscribe(t)
+	if _, err := e.c.SaveTariff(context.Background(), core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: true,
+		Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}}); err != nil {
+		t.Fatal(err)
+	}
+	end := e.sub(t).ExpiresAt
+	e.clock.Add(end.Sub(e.clock.Now()))
+	if err := e.renewal("charge-2", price); err != nil {
+		t.Fatal(err)
+	}
+	e.process(t)
+	if !e.sub(t).ExpiresAt.Equal(end) || e.balance(t) != price {
+		t.Fatalf("срок %v, баланс %d", e.sub(t).ExpiresAt, e.balance(t))
+	}
+	if _, err := e.c.LiveConsent(context.Background(), e.user.ID); !errors.Is(err, core.ErrNoConsent) {
+		t.Fatalf("согласие после отказа продления: %v", err)
+	}
+	if got := e.sg.Revoked(); len(got) != 1 || got[0] != subRef {
+		t.Fatalf("подписка у кассы не отменена: %v", got)
+	}
+	if e.sent("notify.recurring_failed") != 1 || len(e.adminSent("admin.sub_failed")) != 1 {
+		t.Fatalf("сообщения: абоненту %d, админам %d", e.sent("notify.recurring_failed"), len(e.adminSent("admin.sub_failed")))
+	}
+}
+
 // Абонент оформил вторую подписку, а касса прислала списание по первой: деньги на балансе, отменяется только
 // первая подписка, новое согласие и его подписка остаются.
 func TestSubscriptionLateChargeOldConsent(t *testing.T) {

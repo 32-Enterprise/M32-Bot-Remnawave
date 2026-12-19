@@ -113,7 +113,8 @@ func TestFaultRecurring(t *testing.T) {
 			e.charge(t) // смена цены приостанавливает согласие
 			return e.st, func() error { _, err := e.c.ConfirmConsent(ctxBg, e.user.ID, e.plan.ID, 30000); return err }
 		}},
-		{name: "списание подписки кассы", build: func(t *testing.T) (coretest.Inspect, func() error) {
+		// heal: касса повторяет уведомление, пока не получит «принято», и повтор доводит продление.
+		{name: "списание подписки кассы", heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newSubEnv(t)
 			e.subscribe(t)
 			end := e.sub(t).ExpiresAt

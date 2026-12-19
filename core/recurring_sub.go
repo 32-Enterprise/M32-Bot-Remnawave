@@ -9,9 +9,10 @@ import (
 
 // Исход уведомления о списании подписки кассы.
 const (
-	subRenew = iota + 1 // списание по живому согласию: продление
-	subFirst            // первое списание: зачислен платёж, которым подписку оформили
-	subStray            // списание подписки без живого согласия: деньги на балансе, подписка отменяется
+	subRenew  = iota + 1 // списание по живому согласию: продление
+	subFirst             // первое списание: зачислен платёж, которым подписку оформили
+	subStray             // списание подписки без живого согласия: деньги на балансе, подписка отменяется
+	subRepeat            // повтор уведомления о зачисленном списании по живому согласию: продление, если его ещё нет
 )
 
 // subscriptionCharge принимает уведомление кассы о списании по подписке, которую ведёт касса. Платежа у нас ещё нет:
@@ -20,6 +21,8 @@ const (
 // деньги остаются на балансе, абонент и админы получают сообщение, а подписка у кассы отменяется.
 // Живого согласия с таким номером подписки нет: ждущий платёж подписки это первое списание (firstChargeTx),
 // иначе согласие подписки отозвано или не включилось, и списание идёт на баланс (strayTx).
+// Повтор уведомления о списании, которое уже зачислено, продлевает подписку, если продления ещё нет (repeatTx):
+// сбой базы после зачисления касса получает ошибкой, и её повтор доводит продление.
 // handled false значит, что это не списание подписки (первый платёж уже наш или номер платежа известен).
 func (c *Core) subscriptionCharge(ctx context.Context, gateway string, ev GatewayEvent) (bool, error) {
 	if _, ok := c.subscriber(gateway); !ok {
@@ -36,10 +39,16 @@ func (c *Core) subscriptionCharge(ctx context.Context, gateway string, ev Gatewa
 				return err
 			}
 		}
-		if err := notSubCharge(tx.PaymentByExt(gateway, ev.ExternalID)); err != nil {
+		p, err := tx.PaymentByExt(gateway, ev.ExternalID)
+		if err == nil {
+			if cs, err = repeatTx(tx, gateway, ev, p); err == nil {
+				kind = subRepeat
+			}
 			return err
 		}
-		var err error
+		if !errors.Is(err, ErrNotFound) {
+			return err
+		}
 		now := c.clock.Now()
 		cs, err = tx.ConsentByRef(gateway, refHash(gateway, ev.Subscription))
 		known := err == nil
@@ -84,11 +93,10 @@ func (c *Core) subscriptionCharge(ctx context.Context, gateway string, ev Gatewa
 		}
 		return true, err
 	}
-	if kind == subRenew {
-		c.renewSubscription(ctx, cs, ev.ExternalID)
-	} else {
-		c.cancelSub(ctx, gateway, off)
+	if kind == subRenew || kind == subRepeat {
+		return true, c.renewSubscription(ctx, cs, ev.ExternalID)
 	}
+	c.cancelSub(ctx, gateway, off)
 	return true, nil
 }
 
@@ -139,6 +147,20 @@ func (c *Core) firstChargeTx(tx Tx, gateway string, ev GatewayEvent, now time.Ti
 	return credited, seen, off, err
 }
 
+// repeatTx узнаёт повтор уведомления о списании подписки, которое уже зачислено платежом p: это списание
+// по живому согласию с тем же абонентом, а не первый платёж подписки. Отдаёт согласие, иначе errNotSubscriptionCharge,
+// и повтор идёт обычным путём.
+func repeatTx(tx Tx, gateway string, ev GatewayEvent, p Payment) (Consent, error) {
+	if p.Recurring || p.Status != PayPaid {
+		return Consent{}, errNotSubscriptionCharge
+	}
+	cs, err := tx.ConsentByRef(gateway, refHash(gateway, ev.Subscription))
+	if errors.Is(err, ErrNotFound) || err == nil && (cs.Status != ConsentActive || cs.UserID != p.UserID) {
+		return Consent{}, errNotSubscriptionCharge
+	}
+	return cs, err
+}
+
 // notSubCharge: платёж уже наш, значит это не списание подписки. Нет платежа: nil, сбой базы: ошибка.
 func notSubCharge(_ Payment, err error) error {
 	switch {
@@ -152,8 +174,10 @@ func notSubCharge(_ Payment, err error) error {
 
 // renewSubscription продлевает подписку после зачисления списания кассы. Один раз на списание (отметка по его номеру).
 // Как у попытки списания (renewAttempt): если это позднее списание за просроченный период, а срок абонента его
-// уже покрывает, второй срок не покупается, деньги остаются на балансе.
-func (c *Core) renewSubscription(ctx context.Context, cs Consent, chargeID string) {
+// уже покрывает, второй срок не покупается, деньги остаются на балансе. Продлить нельзя (renewRefused): деньги
+// остаются на балансе, согласие отзывается, подписка у кассы отменяется. Другая ошибка (сбой базы) возвращается:
+// согласие остаётся, касса пришлёт уведомление снова, и повтор продлит.
+func (c *Core) renewSubscription(ctx context.Context, cs Consent, chargeID string) error {
 	err := c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
 		fresh, err := tx.AddNotice(cs.UserID, "recurring_sub", chargeID, now)
@@ -192,7 +216,11 @@ func (c *Core) renewSubscription(ctx context.Context, cs Consent, chargeID strin
 			Vars: map[string]string{"until": sub.ExpiresAt.Format("02.01.2006"), "amount": strconv.FormatInt(cs.Amount, 10)}}, now)
 	})
 	if err == nil {
-		return
+		return nil
+	}
+	if !renewRefused(err) {
+		c.log.Warn("подписка кассы: деньги зачислены, продление ждёт повтора уведомления", "user", cs.UserID, "consent", cs.ID, "err", err)
+		return err
 	}
 	c.log.Warn("подписка кассы: деньги зачислены, продлить не вышло", "user", cs.UserID, "consent", cs.ID, "err", err)
 	// Отзывается только согласие этого списания: у абонента может быть уже новое согласие с другой подпиской.
@@ -216,4 +244,13 @@ func (c *Core) renewSubscription(ctx context.Context, cs Consent, chargeID strin
 			Vars: map[string]string{"user_id": itoa(cs.UserID), "tariff": itoa(cs.TariffID)}}, now)
 	})
 	c.revokeAtGateway(ctx, cs.ID)
+	return nil
+}
+
+// renewRefused говорит, что продлить подписку по списанию нельзя и повтор не поможет: согласие уже не живо,
+// абонент на другом тарифе или ждёт смены, тариф или срок пропали, бан, не хватает денег (цена выросла).
+func renewRefused(err error) bool {
+	var need *NeedMoney
+	return errors.As(err, &need) || permanent(err) || errors.Is(err, ErrBanned) || errors.Is(err, ErrPlanQueued) ||
+		errors.Is(err, ErrOtherTariff) || errors.Is(err, ErrNoConsent)
 }
