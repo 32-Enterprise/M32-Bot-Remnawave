@@ -30,7 +30,7 @@ func TestRefundClosedGiftReturnsOverage(t *testing.T) {
 			}
 			for i, price := range tc.gifts {
 				tr := e.tariff(t, "Подарок "+itoa(i), core.Period{Days: 30, Price: price})
-				if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, "gift-key-00000000000"+itoa(i)); err != nil {
+				if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), "gift-key-00000000000"+itoa(i)); err != nil {
 					t.Fatal(err)
 				}
 			}

@@ -176,7 +176,7 @@ func TestRefundKeepsGiftPlan(t *testing.T) {
 	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), friend, 30000, "тест"); err != nil {
 		t.Fatal(err)
 	}
-	gift, err := e.c.BuyGift(ctx, friend, pro.ID, 30, giftKey)
+	gift, err := e.c.BuyGift(ctx, friend, pro.ID, 30, periodPrice(pro, 30), giftKey)
 	if err != nil {
 		t.Fatal(err)
 	}

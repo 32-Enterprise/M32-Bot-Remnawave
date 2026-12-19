@@ -53,6 +53,16 @@ func (e *env) tariff(t *testing.T, name string, periods ...core.Period) core.Tar
 	return tr
 }
 
+// periodPrice это цена срока тарифа, которую абонент видит на экране: её несёт покупка подарка.
+func periodPrice(tr core.Tariff, days int) int64 {
+	for _, p := range tr.Periods {
+		if p.Days == days {
+			return p.Price
+		}
+	}
+	return 0
+}
+
 func (e *env) syncTasks() int {
 	n := 0
 	for _, task := range e.st.Tasks() {

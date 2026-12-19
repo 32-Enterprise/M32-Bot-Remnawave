@@ -114,7 +114,7 @@ func TestFaultMoneyCredit(t *testing.T) {
 			payFake(t, e, 100000)
 			p := payFake(t, e, 10000)
 			tr := e.tariff(t, "Подарок", core.Period{Days: 30, Price: 110000})
-			if _, err := e.c.BuyGift(ctxBg, e.user.ID, tr.ID, 30, giftKey); err != nil {
+			if _, err := e.c.BuyGift(ctxBg, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey); err != nil {
 				t.Fatal(err)
 			}
 			return e.st, func() error { return e.c.Credit(ctxBg, "fake", refundEvent(p)) }
@@ -143,7 +143,10 @@ func TestFaultMoneyGrowth(t *testing.T) {
 	sweep(t, []sweepCase{
 		{name: "покупка подарка", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e, tr := boughtEnv(t)
-			return e.st, func() error { _, err := e.c.BuyGift(ctxBg, e.user.ID, tr.ID, 30, giftKey); return err }
+			return e.st, func() error {
+				_, err := e.c.BuyGift(ctxBg, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
+				return err
+			}
 		}},
 		{name: "получение подарка", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e, tr := boughtEnv(t)
