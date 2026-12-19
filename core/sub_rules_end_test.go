@@ -57,7 +57,10 @@ func TestSubRenewDevicesByTerm(t *testing.T) {
 func TestSubRefundCutRule(t *testing.T) {
 	trial := trialSub()
 	free := running()
-	free.Price = 0
+	free.PaidDays, free.PaidPrice = 0, 0
+	// Подарок другого срока и цены забран поверх своей покупки: цена подписки от подарка, срез по своей покупке.
+	gifted := running()
+	gifted.PeriodDays, gifted.Price, gifted.ExpiresAt = 365, 300000, at(370)
 	importedGrace := importedRunning()
 	importedGrace.ExpiresAt, importedGrace.GraceUntil = at(-1), at(2)
 	graceGone := graceOver()
@@ -73,7 +76,8 @@ func TestSubRefundCutRule(t *testing.T) {
 		{"неполный день целым", running(), 1001, true, at(3), time.Time{}},
 		{"не раньше сегодня", running(), 30000, true, ruleNow, time.Time{}},
 		{"пробная", trial, 1000, false, at(2), time.Time{}},
-		{"без цены", free, 1000, false, at(5), time.Time{}},
+		{"своих оплаченных дней нет", free, 1000, false, at(5), time.Time{}},
+		{"после подарка по цене своей покупки", gifted, 30000, true, at(340), time.Time{}},
 		{"мягкий доступ: срок не сдвигается вперёд, доступ кончается сейчас", inGrace(), 1000, true, at(-1), ruleNow},
 		{"мягкий доступ: большой остаток", inGrace(), 30000, true, at(-1), ruleNow},
 		{"мягкий доступ перенесённой без цены кончается сейчас", importedGrace, 1000, true, at(-1), ruleNow},

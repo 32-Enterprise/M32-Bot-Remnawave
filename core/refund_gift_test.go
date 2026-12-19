@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -66,6 +67,67 @@ func TestRefundClosedGiftReturnsOverage(t *testing.T) {
 			}
 			if told != 1 {
 				t.Fatalf("о сумме на балансе сообщений %d: %+v", told, notifyTasks(t, e.env))
+			}
+		})
+	}
+}
+
+// Возврат платежа, который баланс не покрыл, срезает столько дней, сколько купил этот платёж: по цене и сроку своей
+// покупки, а не подарка друга, забранного позже. Подаренные дни остаются, а подарок, который начал новый срок после
+// конца своего, возврат не трогает.
+func TestRefundAfterGiftCutsOwnRate(t *testing.T) {
+	cases := []struct {
+		name     string
+		ownDays  int // своя покупка на деньги платежа, который вернут
+		giftDays int // подарок друга того же тарифа
+		claimDay int // в какой день забран подарок, возврат на следующий
+		want     int // срок после возврата, дней от t0
+	}{
+		{"свой год, подарок на месяц", 365, 30, 10, 30},
+		{"свой месяц, подарок на год", 30, 365, 10, 365},
+		{"подарок после конца своего срока", 30, 30, 31, 61},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newPayEnv(t)
+			ctx := context.Background()
+			month := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 30000}, core.Period{Days: 365, Price: 300000})
+			p := payFake(t, e, periodPrice(month, tc.ownDays))
+			if _, err := e.c.Buy(ctx, e.user.ID, month.ID, tc.ownDays); err != nil {
+				t.Fatal(err)
+			}
+			e.clock.Add(time.Duration(tc.claimDay) * day)
+			if _, err := e.c.ExpireDue(ctx); err != nil {
+				t.Fatal(err)
+			}
+			friend := newEnvUser(t, e.env, 2002)
+			price := periodPrice(month, tc.giftDays)
+			if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), friend, price, "тест"); err != nil {
+				t.Fatal(err)
+			}
+			gift, err := e.c.BuyGift(ctx, friend, month.ID, tc.giftDays, price, giftKey)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.c.ClaimGift(ctx, e.user.ID, gift.Code); err != nil {
+				t.Fatal(err)
+			}
+			e.clock.Add(day)
+			if err := e.c.Credit(ctx, "fake", refundEvent(p)); err != nil {
+				t.Fatal(err)
+			}
+			sub, err := e.c.Sub(ctx, e.user.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := t0.Add(time.Duration(tc.want) * day); !sub.ExpiresAt.Equal(want) {
+				t.Fatalf("срок до %v, ждали %v", sub.ExpiresAt, want)
+			}
+			if e.balance(t) != 0 || e.balanceOf(t, friend) != 0 {
+				t.Fatalf("баланс %d, у дарившего %d", e.balance(t), e.balanceOf(t, friend))
+			}
+			if err := moneyOK(t, e.st); err != nil {
+				t.Fatal(err)
 			}
 		})
 	}

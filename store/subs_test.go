@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -146,5 +147,40 @@ func TestSubImportedFields(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Миграция 020: у платной подписки срок и цена своей покупки равны сроку и цене подписки, у пробной и подписки
+// без цены своих оплаченных дней нет.
+func TestPaidRateMigration(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	raw := rawDBAt(t, path)
+	if err := migrate(raw, subsetFS(t, 19)); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO users (id, tg_id, ref_code, created_at) VALUES (1, 111, 'r1', 10), (2, 222, 'r2', 10), (3, 333, 'r3', 10)`,
+		`INSERT INTO subscriptions (user_id, period_days, price, expires_at, created_at, updated_at) VALUES (1, 365, 300000, 99, 10, 10)`,
+		`INSERT INTO subscriptions (user_id, period_days, price, trial, expires_at, created_at, updated_at) VALUES (2, 3, 0, 1, 99, 10, 10)`,
+		`INSERT INTO subscriptions (user_id, period_days, price, expires_at, created_at, updated_at) VALUES (3, 7, 0, 99, 10, 10)`,
+	} {
+		if _, err := raw.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	raw.Close()
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for user, want := range map[int][2]int64{1: {365, 300000}, 2: {0, 0}, 3: {0, 0}} {
+		var days, price int64
+		if err := db.R.QueryRow("SELECT paid_days, paid_price FROM subscriptions WHERE user_id = ?", user).Scan(&days, &price); err != nil {
+			t.Fatal(err)
+		}
+		if days != want[0] || price != want[1] {
+			t.Errorf("абонент %d: своя покупка %d дней за %d, ждали %v", user, days, price, want)
+		}
 	}
 }

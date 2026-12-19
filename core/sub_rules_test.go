@@ -16,7 +16,8 @@ func at(days int) time.Time { return ruleNow.Add(time.Duration(days) * day) }
 // Подписки на границах: идёт, истекла, срок вышел до прогона истечения, мягкий доступ, пробная, перенесённая
 // из панели, с ждущей сменой и с докупленным.
 func running() Subscription {
-	return Subscription{ID: 1, UserID: 7, TariffID: 1, PeriodDays: 30, Price: 30000, Status: SubActive, ExpiresAt: at(5)}
+	return Subscription{ID: 1, UserID: 7, TariffID: 1, PeriodDays: 30, Price: 30000, PaidDays: 30, PaidPrice: 30000,
+		Status: SubActive, ExpiresAt: at(5)}
 }
 
 func withExtras(s Subscription) Subscription {
@@ -79,6 +80,14 @@ func TestSubGrantRules(t *testing.T) {
 			s.ExpiresAt, s.Status, s.UpdatedAt = exp, SubActive, ruleNow
 		}
 	}
+	// paidFor это купленный срок: по его сроку и цене возврат платежа срезает дни. У подарка их нет.
+	paidFor := func(tariff int64, days int, exp time.Time) func(*Subscription) {
+		return func(s *Subscription) {
+			bought(tariff, days, exp)(s)
+			s.PaidDays, s.PaidPrice = days, int64(days)*1000
+		}
+	}
+	noPaid := func(s *Subscription) { s.PaidDays, s.PaidPrice = 0, 0 }
 	extended := func(exp time.Time) func(*Subscription) {
 		return func(s *Subscription) { s.ExpiresAt, s.Status, s.UpdatedAt = exp, SubActive, ruleNow }
 	}
@@ -104,24 +113,24 @@ func TestSubGrantRules(t *testing.T) {
 		want      func(*Subscription)
 		fromGrace bool
 	}{
-		{"оплаченные: новая подписка", Subscription{UserID: 7, CreatedAt: ruleNow}, paid(1, 30), bought(1, 30, at(30)), false},
-		{"оплаченные: идёт, тот же тариф, докупленное остаётся", withExtras(running()), paid(1, 30), bought(1, 30, at(35)), false},
-		{"оплаченные: истекла, от сегодня", expiredSub(), paid(1, 30), bought(1, 30, at(30)), false},
-		{"оплаченные: срок вышел до прогона истечения, новый период без докупленного", overdue(), paid(1, 30), and(bought(1, 30, at(30)), noExtras), false},
-		{"оплаченные: срок вышел до прогона, другой тариф без докупленного", overdue(), paid(2, 30), and(bought(2, 30, at(30)), noExtras), false},
-		{"оплаченные: мягкий доступ, тот же тариф", inGrace(), paid(1, 30), and(bought(1, 30, at(29)), graceDone), true},
-		{"оплаченные: мягкий доступ, другой тариф, докупленное сгорает", inGrace(), paid(2, 30), and(bought(2, 30, at(29)), graceDone, noExtras), true},
-		{"оплаченные: мягкий доступ, короткий срок от сегодня", inGrace(), paid(1, 1), and(bought(1, 1, at(1)), graceDone), true},
-		{"оплаченные: пробная продлевается от её конца", trialSub(), paid(1, 30), bought(1, 30, at(32)), false},
-		{"оплаченные: перенесённая из панели становится нашей", importedRunning(), paid(1, 30), bought(1, 30, at(40)), false},
+		{"оплаченные: новая подписка", Subscription{UserID: 7, CreatedAt: ruleNow}, paid(1, 30), paidFor(1, 30, at(30)), false},
+		{"оплаченные: идёт, тот же тариф, докупленное остаётся", withExtras(running()), paid(1, 30), paidFor(1, 30, at(35)), false},
+		{"оплаченные: истекла, от сегодня", expiredSub(), paid(1, 30), paidFor(1, 30, at(30)), false},
+		{"оплаченные: срок вышел до прогона истечения, новый период без докупленного", overdue(), paid(1, 30), and(paidFor(1, 30, at(30)), noExtras), false},
+		{"оплаченные: срок вышел до прогона, другой тариф без докупленного", overdue(), paid(2, 30), and(paidFor(2, 30, at(30)), noExtras), false},
+		{"оплаченные: мягкий доступ, тот же тариф", inGrace(), paid(1, 30), and(paidFor(1, 30, at(29)), graceDone), true},
+		{"оплаченные: мягкий доступ, другой тариф, докупленное сгорает", inGrace(), paid(2, 30), and(paidFor(2, 30, at(29)), graceDone, noExtras), true},
+		{"оплаченные: мягкий доступ, короткий срок от сегодня", inGrace(), paid(1, 1), and(paidFor(1, 1, at(1)), graceDone), true},
+		{"оплаченные: пробная продлевается от её конца", trialSub(), paid(1, 30), paidFor(1, 30, at(32)), false},
+		{"оплаченные: перенесённая из панели становится нашей", importedRunning(), paid(1, 30), paidFor(1, 30, at(40)), false},
 
 		{"подарок: тот же тариф, устройства до оплаченного срока", withExtras(running()), gift(1, 30), and(bought(1, 30, at(35)), devicesUntil(at(5))), false},
 		{"подарок: срок устройств уже ограничен", capped, gift(1, 30), bought(1, 30, at(35)), false},
-		{"подарок: мягкий доступ, тот же тариф", inGrace(), gift(1, 30), and(bought(1, 30, at(29)), graceDone, devicesUntil(at(-1))), true},
-		{"подарок: мягкий доступ, другой тариф", inGrace(), gift(2, 30), and(bought(2, 30, at(29)), graceDone, noExtras), true},
+		{"подарок: мягкий доступ, тот же тариф", inGrace(), gift(1, 30), and(bought(1, 30, at(29)), graceDone, devicesUntil(at(-1)), noPaid), true},
+		{"подарок: мягкий доступ, другой тариф", inGrace(), gift(2, 30), and(bought(2, 30, at(29)), graceDone, noExtras, noPaid), true},
 		{"подарок: пробная", trialSub(), gift(1, 30), bought(1, 30, at(32)), false},
-		{"подарок: истекла", expiredSub(), gift(1, 30), bought(1, 30, at(30)), false},
-		{"подарок: срок вышел до прогона истечения, новый период без докупленного", overdue(), gift(1, 30), and(bought(1, 30, at(30)), noExtras), false},
+		{"подарок: истекла", expiredSub(), gift(1, 30), and(bought(1, 30, at(30)), noPaid), false},
+		{"подарок: срок вышел до прогона истечения, новый период без докупленного", overdue(), gift(1, 30), and(bought(1, 30, at(30)), noExtras, noPaid), false},
 
 		{"бесплатные: идёт, устройства до оплаченного срока", withExtras(running()), free(7), and(extended(at(12)), devicesUntil(at(5))), false},
 		{"бесплатные: второй раз срок устройств не двигают", func() Subscription {
@@ -181,11 +190,19 @@ func TestSubPlanRules(t *testing.T) {
 	if s.NextTariffID != 2 || s.NextDays != 90 || !s.NextGift || s.ExpiresAt != at(5) || s.ExtraDevices != 2 {
 		t.Fatalf("ждущая смена: %+v", s)
 	}
+	gifted := s
 	s.queuePlan(2, 90, 50000, 9, false, ruleNow)
 	s.switchPlan(at(5))
-	want := Subscription{ID: 1, UserID: 7, TariffID: 2, PeriodDays: 90, Price: 50000, Status: SubActive, ExpiresAt: at(95), UpdatedAt: at(5)}
+	want := Subscription{ID: 1, UserID: 7, TariffID: 2, PeriodDays: 90, Price: 50000, PaidDays: 90, PaidPrice: 50000,
+		Status: SubActive, ExpiresAt: at(95), UpdatedAt: at(5)}
 	if !reflect.DeepEqual(s, want) {
 		t.Fatalf("смена включилась:\nстало %+v\nждали %+v", s, want)
+	}
+	gifted.queuePlan(2, 90, 50000, 0, true, ruleNow)
+	gifted.switchPlan(at(5))
+	want.PaidDays, want.PaidPrice = 0, 0
+	if !reflect.DeepEqual(gifted, want) {
+		t.Fatalf("подаренная смена включилась:\nстало %+v\nждали %+v", gifted, want)
 	}
 	q := queued()
 	q.clearPlan(ruleNow)
