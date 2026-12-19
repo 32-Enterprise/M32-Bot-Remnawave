@@ -9,8 +9,8 @@ import (
 const importPreviewEvery = time.Minute
 
 // RequestImport просит владельца подтвердить импорт абонентов из панели кнопкой «Да» в Telegram. Только владелец.
-// Сначала страница показывает отчёт пробного прогона (ImportPanel без записи), запись идёт после «Да»: та же
-// функция, что у команды `worker import panel`. Итог импорта пишется в журнал действий.
+// Сначала страница показывает отчёт пробного прогона (ImportPanel без записи), запись идёт после «Да» в фоне: та же
+// функция, что у команды `worker import panel`. Итог импорта пишется в журнал действий и приходит владельцу.
 func (c *Core) RequestImport(ctx context.Context, actor Actor) (Pending, error) {
 	if _, err := c.readAs(ctx, actor, PermOwner, "import.request"); err != nil {
 		return Pending{}, err
@@ -18,10 +18,17 @@ func (c *Core) RequestImport(ctx context.Context, actor Actor) (Pending, error) 
 	return c.requestAction(ctx, actor, "import", struct{}{})
 }
 
-// onImportApproved выполняет импорт после «Да» владельца.
-func (c *Core) onImportApproved(ctx context.Context, _ []byte) error {
-	_, err := c.ImportPanel(ctx, c.ownerActor(), true)
-	return err
+// startImport начинает импорт после «Да» владельца. Импорт один за раз: пока идёт другой перенос или пробный
+// прогон, отказ ErrImportBusy сразу. Сам импорт идёт в фоне и держит замок до конца.
+func (c *Core) startImport(context.Context, []byte) (longWork, error) {
+	if !c.importMu.TryLock() {
+		return nil, ErrImportBusy
+	}
+	return func(ctx context.Context) error {
+		defer c.importMu.Unlock()
+		_, err := c.ImportPanel(ctx, c.ownerActor(), true)
+		return err
+	}, nil
 }
 
 // PreviewImport это пробный прогон импорта для админки: отчёт без записи. Только владелец. Прогон читает всех

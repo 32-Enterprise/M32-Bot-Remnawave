@@ -13,7 +13,7 @@ func (r *botRun) referral(tx Tx, m MigUser, rep *BotImportReport, _ time.Time) e
 	if !ok || m.ReferrerRef == m.Ref {
 		return nil
 	}
-	if fresh, err := tx.HasNotice(0, botMarkNew, r.key(m.Ref, false)); err != nil || !fresh {
+	if fresh, err := r.userMarked(tx, botMarkNew, m); err != nil || !fresh {
 		return err
 	}
 	u, err := r.ours(tx, m)
@@ -41,8 +41,12 @@ func (r *botRun) referral(tx Tx, m MigUser, rep *BotImportReport, _ time.Time) e
 // больше promo.days_max_uses) переносится выключенным: у нас такие коды не сохраняются (savePromoTx), включит
 // его админ, задав предел.
 func (r *botRun) promo(tx Tx, m MigPromo, rep *BotImportReport, now time.Time) error {
-	key := r.key(m.Ref, true)
-	if done, err := tx.HasNotice(0, botMark, key); err != nil || done {
+	key := r.promoKey(m)
+	done, err := marked(tx, botMark, key, r.key(m.Ref, true), func() error {
+		_, err := tx.Promo(m.Code)
+		return err
+	})
+	if err != nil || done {
 		if done {
 			rep.skip(m.Ref, true, skipImported)
 		}

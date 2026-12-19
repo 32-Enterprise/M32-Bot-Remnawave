@@ -3,15 +3,14 @@ package core
 import (
 	"cmp"
 	"errors"
-	"strings"
 	"time"
 )
 
 // user переносит одного абонента: находит его у нас по Telegram ID (без Telegram по почте) или заводит, дополняет
 // пустого, переносит баланс и подписку. Всё в транзакции порции вместе с отметкой «уже перенесён».
 func (r *botRun) user(tx Tx, m MigUser, rep *BotImportReport, now time.Time) error {
-	key := r.key(m.Ref, false)
-	if done, err := tx.HasNotice(0, botMark, key); err != nil || done {
+	key := r.userKey(m)
+	if done, err := r.userMarked(tx, botMark, m); err != nil || done {
 		if done {
 			rep.skip(m.Ref, false, skipImported)
 		}
@@ -135,8 +134,8 @@ func (r *botRun) balance(tx Tx, userID int64, m MigUser, rep *BotImportReport, n
 	return nil
 }
 
-// sub переносит выбранную подписку абонента. Пользователь панели берётся из панели по UUID: срок, лимиты, имя
-// и ссылка как там, подписка помечена перенесённой (Imported, Own), как при импорте из панели. Наша подписка,
+// sub переносит выбранную подписку абонента. Пользователь панели берётся из панели (botLinks.find): срок, лимиты,
+// имя и ссылка как там, подписка помечена перенесённой (Imported, Own), как при импорте из панели. Наша подписка,
 // которая кончается не раньше, остаётся; идущая или с ждущей сменой тарифа тоже. Кончившаяся заменяется.
 func (r *botRun) sub(tx Tx, userID, ref int64, rep *BotImportReport, now time.Time) error {
 	ms, ok := r.plan.subs[ref]
@@ -146,7 +145,7 @@ func (r *botRun) sub(tx Tx, userID, ref int64, rep *BotImportReport, now time.Ti
 		}
 		return nil
 	}
-	e, ok := r.panel[strings.ToLower(strings.TrimSpace(ms.PanelUUID))]
+	e, ok := r.panel.find(ms)
 	if !ok {
 		rep.skip(ref, false, subNotInPanel)
 		return nil

@@ -152,10 +152,13 @@ func (c *Core) RequestRemoveHelper(ctx context.Context, actor Actor, helperTg in
 	return c.request(ctx, actor, PermOwner, "remove_admin", adminPayload{TgID: helperTg}, map[string]string{"admin": itoa(helperTg)}, "")
 }
 
-// action это внешнее опасное действие: какое право нужно автору и кто его выполняет.
+// action это внешнее опасное действие: какое право нужно автору и кто его выполняет. fn выполняется сразу после «Да».
+// У долгого действия (импорт, переезд) вместо fn есть start: он сразу проверяет, можно ли начать, а работа идёт
+// в фоне (runLong).
 type action struct {
-	perm Perm
-	fn   func(ctx context.Context, payload []byte) error
+	perm  Perm
+	fn    func(ctx context.Context, payload []byte) error
+	start func(ctx context.Context, payload []byte) (longWork, error)
 }
 
 // actionPayload это запрос внешнего действия: кто просит и с чем. Автор нужен, чтобы после «Да»
@@ -236,20 +239,6 @@ func marshalPlain(v any) ([]byte, error) {
 		return nil, err
 	}
 	return bytes.TrimRight(b.Bytes(), "\n"), nil
-}
-
-// runApproved выполняет опасное действие после «Да» владельца. Идёт после транзакции подтверждения:
-// запись настроек использует ту же базу и не должна ждать открытую транзакцию.
-func (c *Core) runApproved(ctx context.Context, cf Confirm) error {
-	now := c.clock.Now()
-	err := c.execute(ctx, cf, now)
-	if err != nil {
-		c.log.Error("подтверждённое действие не выполнилось", "kind", cf.Kind, "confirm", cf.ID, "err", err)
-		return err
-	}
-	return c.tx(ctx, func(tx Tx) error {
-		return c.alert(tx, "admin.changed", map[string]string{"kind": cf.Kind}, now)
-	})
 }
 
 // saveSecret записывает подтверждённый секрет: строка в базе и запись в журнал одной транзакцией, потом кэш.
@@ -339,15 +328,24 @@ func (c *Core) execute(ctx context.Context, cf Confirm, now time.Time) error {
 	if !ok {
 		return ErrInvalid
 	}
+	data, err := c.approvedData(ctx, cf, act)
+	if err != nil {
+		return err
+	}
+	return act.fn(ctx, data)
+}
+
+// approvedData это данные внешнего действия из заявки. За время до «Да» автора могли лишить права или отключить:
+// право проверяется заново, отказ в журнал.
+func (c *Core) approvedData(ctx context.Context, cf Confirm, act action) ([]byte, error) {
 	var p actionPayload
 	if err := json.Unmarshal(cf.Payload, &p); err != nil {
-		return err
+		return nil, err
 	}
-	// За время до «Да» автора могли лишить права или отключить: право проверяется заново, отказ в журнал.
 	if _, err := c.readAs(ctx, actorOf(p.By), act.perm, cf.Kind); err != nil {
-		return err
+		return nil, err
 	}
-	return act.fn(ctx, p.Data)
+	return p.Data, nil
 }
 
 // rememberSecret добавляет новый секрет в фильтр журнала до того, как с ним что-то случится.

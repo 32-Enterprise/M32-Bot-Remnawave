@@ -19,10 +19,10 @@ const (
 	botDupMail      = "почта повторяется в бэкапе"
 	botNegBalance   = "баланс меньше нуля"
 	botBigBalance   = "баланс больше предела, перенесите вручную"
-	subNoUUID       = "подписка без UUID панели"
+	subNoLink       = "подписка без связи с панелью"
 	subNotInPanel   = "подписки нет в панели"
 	subEnded        = "подписка в боте кончилась"
-	subTaken        = "UUID панели уже у другого абонента"
+	subTaken        = "пользователь панели уже у другого абонента"
 	subOursLonger   = "у нас подписка дольше"
 	subOursLive     = "у нас идёт своя подписка"
 	promoUnknown    = "промокод не поддерживается: "
@@ -137,8 +137,8 @@ func (p *botPlan) pickSubs(subs []MigSub, now time.Time) {
 		switch {
 		case !found:
 			p.noSub[ref] = subEnded
-		case strings.TrimSpace(best.PanelUUID) == "":
-			p.noSub[ref] = subNoUUID
+		case len(subKeys(best)) == 0:
+			p.noSub[ref] = subNoLink
 		default:
 			p.subs[ref] = best
 		}
