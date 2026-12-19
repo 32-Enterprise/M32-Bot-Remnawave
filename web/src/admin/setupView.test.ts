@@ -14,7 +14,7 @@ describe('первая настройка', () => {
   it('пять шагов по порядку: номер, название, что сделать и кнопка на экран шага на новом месте', () => {
     const steps = setupSteps(setup)
     expect(steps.map((s) => [s.n, s.title, s.done, s.action, s.href])).toEqual([
-      [1, 'Бренд', true, 'Задать название', '#/look/miniapp'],
+      [1, 'Бренд', true, 'Задать название', '#/look/brand'],
       [2, 'Тарифы', false, 'Открыть тарифы', '#/sales/tariffs'],
       [3, 'Касса', true, 'Открыть кассы', '#/money/gateways'],
       [4, 'Поддержка', false, 'Указать контакт', '#/settings/support.contact'],

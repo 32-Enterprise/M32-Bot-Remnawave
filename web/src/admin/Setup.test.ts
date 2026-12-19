@@ -28,7 +28,7 @@ describe('экран «Первая настройка»', () => {
     expect(steps.map((li) => li.classList.contains('done'))).toEqual([true, false, true, false, false])
     const links = steps.map((li) => li.querySelector<HTMLAnchorElement>('a.btn'))
     expect(links.map((a) => a && [text(a), a.getAttribute('href')])).toEqual([
-      ['Задать название', '#/look/miniapp'],
+      ['Задать название', '#/look/brand'],
       ['Открыть тарифы', '#/sales/tariffs'],
       ['Открыть кассы', '#/money/gateways'],
       ['Указать контакт', '#/settings/support.contact'],

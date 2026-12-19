@@ -214,7 +214,7 @@ func TestSetupStateScreens(t *testing.T) {
 	for _, st := range got.Steps {
 		screens = append(screens, st.Key+">"+st.Screen+" "+st.Target)
 	}
-	want := "brand>miniapp ; tariffs>tariffs ; gateway>gateways ; support>settings support.contact; check> "
+	want := "brand>brand ; tariffs>tariffs ; gateway>gateways ; support>settings support.contact; check> "
 	if line := strings.Join(screens, "; "); line != want {
 		t.Errorf("экраны шагов:\n%s\nждали:\n%s", line, want)
 	}

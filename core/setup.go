@@ -66,7 +66,7 @@ func (c *Core) setup(ctx context.Context) (Setup, error) {
 		return Setup{}, err
 	}
 	s := Setup{Steps: []SetupStep{
-		{Key: StepBrand, Done: strings.TrimSpace(c.cfg.String("app.name")) != "", Screen: "miniapp"},
+		{Key: StepBrand, Done: strings.TrimSpace(c.cfg.String("app.name")) != "", Screen: "brand"},
 		{Key: StepTariffs, Done: withPeriod(tariffs), Screen: "tariffs"},
 		// Касса тем же правилом, по которому абонент видит её в списке касс: включена и с ключами.
 		{Key: StepGateway, Done: len(c.Gateways()) > 0, Screen: "gateways"},
