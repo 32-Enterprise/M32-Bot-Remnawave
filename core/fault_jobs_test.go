@@ -141,6 +141,13 @@ func TestFaultRecurring(t *testing.T) {
 			e.charge(t)
 			return e.st, func() error { return e.hookCharge(sub, "charge-1", price) }
 		}},
+		{name: "сверка подписки без уведомления о продлении", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newSubEnv(t)
+			e.subscribe(t)
+			e.sg.Sub[subRef] = core.GatewayEvent{ChargedUnseen: true}
+			e.clock.Add(e.sub(t).ExpiresAt.Sub(e.clock.Now()) + time.Hour)
+			return e.st, func() error { _, err := e.c.ReconcilePayments(ctxBg); return err }
+		}},
 		{name: "отмена подписки у кассы", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newSubEnv(t)
 			_, sub := e.firstSub(t)

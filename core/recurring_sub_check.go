@@ -1,0 +1,120 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"time"
+)
+
+// subDue это согласие подписки кассы, срок абонента по которому прошёл без продления: end конец срока, since
+// момент, позже которого списание кассы нам неизвестно.
+type subDue struct {
+	cs         Consent
+	end, since time.Time
+}
+
+// reconcileSubs ищет потерянные уведомления о продлении подписок, которые ведёт касса. Срок абонента прошёл больше
+// subCallbackWait назад, а продления нет: уведомление о списании за этот срок уже должно было прийти. Касса говорит,
+// списывала ли она после последнего пришедшего списания (но не раньше начала прошедшего срока): да, значит
+// уведомление потерялось, админы получают одну тревогу. Спрашивается касса один раз за срок: согласие запоминает
+// просрочку (overdueTx), и продление с баланса больше не ждёт кассу (autopayCovers), а позднее списание за этот срок
+// не купит второй, если абонент продлил подписку сам (coveredByOther).
+func (c *Core) reconcileSubs(ctx context.Context) {
+	var due []subDue
+	err := c.store.Tx(ctx, func(tx Tx) error {
+		live, err := tx.LiveConsents()
+		if err != nil {
+			return err
+		}
+		now := c.clock.Now()
+		for _, cs := range live {
+			if !cs.Scheduled || cs.Status != ConsentActive || cs.Fails > 0 {
+				continue
+			}
+			sub, err := tx.SubByUser(cs.UserID)
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			d := subDue{cs: cs, end: sub.ExpiresAt, since: sub.ExpiresAt.Add(-time.Duration(cs.Days) * day)}
+			if cs.NextAt.After(d.since) {
+				d.since = cs.NextAt
+			}
+			// since не раньше end: срок не от списаний этого согласия (подписку после первого списания ещё не купили).
+			if now.Sub(d.end) >= subCallbackWait && d.since.Before(d.end) {
+				due = append(due, d)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		c.log.Warn("сверка подписок касс не прочитала согласия", "err", err)
+		return
+	}
+	for _, d := range due {
+		if charged, ok := c.chargedSince(ctx, d); ok {
+			c.subOverdue(ctx, d, charged)
+		}
+	}
+}
+
+// chargedSince спрашивает кассу, списывала ли она по подписке согласия позже d.since. Касса не умеет отвечать или
+// номер подписки не расшифрован: ответ «нет», просрочка запоминается без вопроса. Касса не ответила: false вторым
+// значением, сверка спросит снова.
+func (c *Core) chargedSince(ctx context.Context, d subDue) (charged, ok bool) {
+	g, _ := c.gateway(d.cs.Gateway)
+	ch, can := g.(SubscriptionChecker)
+	if !can || c.methods == nil {
+		return false, true
+	}
+	ref, err := c.methods.OpenMethod(d.cs.MethodEnc)
+	if err != nil {
+		c.log.Error("номер подписки кассы не расшифрован: ключ шифрования не тот", "consent", d.cs.ID)
+		return false, true
+	}
+	charged, err = ch.ChargedSince(ctx, ref, d.since)
+	if err != nil {
+		c.log.Warn("касса не ответила на сверку подписки", "gateway", d.cs.Gateway, "consent", d.cs.ID, "err", c.scrub(err.Error()))
+		return false, false
+	}
+	return charged, true
+}
+
+// subOverdue запоминает в согласии просрочку срока d.end, а если касса списала без уведомления (charged), один раз
+// зовёт админов: уведомление можно повторить из кабинета кассы, и подписка продлится. Пока шёл вопрос к кассе,
+// пришли списание, просрочка или отзыв (согласие или срок другие): ничего.
+func (c *Core) subOverdue(ctx context.Context, d subDue, charged bool) {
+	err := c.tx(ctx, func(tx Tx) error {
+		now := c.clock.Now()
+		cs, err := tx.Consent(d.cs.ID)
+		if err != nil || cs.Status != ConsentActive || cs.Fails > 0 {
+			return err
+		}
+		sub, err := tx.SubByUser(cs.UserID)
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		}
+		if err != nil || !sub.ExpiresAt.Equal(d.end) {
+			return err
+		}
+		if charged {
+			first, err := tx.AddNotice(cs.UserID, "sub_renewal_unseen", itoa(cs.ID)+":"+strconv.FormatInt(d.end.Unix(), 10), now)
+			if err != nil {
+				return err
+			}
+			if first {
+				if err := enqueueAdmin(tx, AdminTask{Topic: TopicPayments, Key: "admin.sub_renewal_unseen", Vars: map[string]string{
+					"user_id": itoa(cs.UserID), "gateway": cs.Gateway}}, now); err != nil {
+					return err
+				}
+			}
+		}
+		return overdueTx(tx, cs, d.end)
+	})
+	if err != nil {
+		c.log.Warn("сверка подписки кассы не записана", "consent", d.cs.ID, "err", err)
+	}
+}

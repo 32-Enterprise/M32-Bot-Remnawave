@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -18,6 +19,7 @@ type FakeSubscriber struct {
 	mu       sync.Mutex
 	created  []int // периоды оформленных подписок
 	revoked  []string
+	asked    []time.Time // моменты, с которых ядро спрашивало о списаниях (ChargedSince)
 	RevokeOK bool
 	// Limit это пределы подписки кассы (core.SubscriptionLimits): какой срок и сумму она оформит. nil: любые.
 	Limit func(days int, amount int64) bool
@@ -59,6 +61,23 @@ func (f *FakeSubscriber) Revoke(_ context.Context, ref string) error {
 	}
 	f.revoked = append(f.revoked, ref)
 	return nil
+}
+
+// ChargedSince отвечает из Sub: списание без уведомления (ChargedUnseen или оплачено) значит «да», момент since
+// не сравнивается, а запоминается (Asked).
+func (f *FakeSubscriber) ChargedSince(_ context.Context, ref string, since time.Time) (bool, error) {
+	f.mu.Lock()
+	f.asked = append(f.asked, since)
+	f.mu.Unlock()
+	ev := f.Sub[ref]
+	return ev.ChargedUnseen || ev.Status == core.PayPaid, nil
+}
+
+// Asked отдаёт моменты, с которых ядро спрашивало о списаниях по подпискам.
+func (f *FakeSubscriber) Asked() []time.Time {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]time.Time(nil), f.asked...)
 }
 
 // Revoked отдаёт отменённые подписки.

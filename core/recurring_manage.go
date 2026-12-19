@@ -198,6 +198,11 @@ func autopayCovers(tx Tx, s Subscription) (bool, error) {
 	if cs.Status != ConsentActive || cs.TariffID != s.TariffID || cs.Days != s.PeriodDays {
 		return false, nil
 	}
+	if cs.Scheduled {
+		// Подписку ведёт касса. Прошлый срок она не продлила (просрочка, Fails больше нуля): продление с баланса её
+		// не ждёт, а позднее списание кассы за тот срок второй срок не купит (coveredByOther).
+		return cs.Fails == 0, nil
+	}
 	// После отказа повтор идёт через сутки: если он уже позже окончания, автоплатёж не успевает и продлевает баланс.
 	if cs.Fails > 0 && !cs.NextAt.Before(s.ExpiresAt) {
 		return false, nil

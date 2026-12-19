@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -23,8 +24,9 @@ const (
 )
 
 var (
-	_ core.Subscriber         = (*Gateway)(nil)
-	_ core.SubscriptionLimits = (*Gateway)(nil)
+	_ core.Subscriber          = (*Gateway)(nil)
+	_ core.SubscriptionLimits  = (*Gateway)(nil)
+	_ core.SubscriptionChecker = (*Gateway)(nil)
 )
 
 type subReq struct {
@@ -133,13 +135,27 @@ func stateWord(s string) string {
 	return b.String()
 }
 
-// subInfo это нужное сверке из GET /subscription/{id}: статус и число успешных списаний. Остальное (почта
-// плательщика, ссылка отмены) не читается.
+// subInfo это нужное сверке из GET /subscription/{id}: статус, число успешных списаний и время последнего
+// (в chargeMetrics и в корне ответа). Остальное (почта плательщика, ссылка отмены) не читается.
 type subInfo struct {
 	Status  subStatus `json:"status"`
+	Last    stamp     `json:"lastChargeAt"`
 	Metrics struct {
 		Success int64 `json:"chargesSuccess"`
+		Last    stamp `json:"lastChargeAt"`
 	} `json:"chargeMetrics"`
+}
+
+// stamp это время из ответа Platega строкой RFC 3339 с поясом. Другое значение (число, null, время без пояса)
+// остаётся нулём: время неизвестно.
+type stamp struct{ t time.Time }
+
+func (s *stamp) UnmarshalJSON(b []byte) error {
+	var str string
+	if json.Unmarshal(b, &str) == nil {
+		s.t, _ = time.Parse(time.RFC3339, str)
+	}
+	return nil
 }
 
 // subStatus это статус подписки строкой. В списке подписок документация даёт его числом: такое значение
@@ -152,6 +168,11 @@ func (s *subStatus) UnmarshalJSON(b []byte) error {
 		*s = subStatus(str)
 	}
 	return nil
+}
+
+// pastDue: очередное списание не прошло, касса ещё попробует.
+func (s subStatus) pastDue() bool {
+	return strings.EqualFold(strings.ReplaceAll(string(s), "_", ""), "pastdue")
 }
 
 // ended: подписка не оформилась (Failed) или отменена.
@@ -168,8 +189,8 @@ func (s subStatus) ended() bool {
 // ядро позовёт админов повторить уведомление из кабинета Platega. Подписка не оформилась или отменена без списаний:
 // платёж не удался.
 func (g *Gateway) checkSub(ctx context.Context, p core.Payment) (core.GatewayEvent, error) {
-	var s subInfo
-	if err := g.do(ctx, http.MethodGet, "/subscription/"+url.PathEscape(p.ExternalID), nil, &s); err != nil {
+	s, err := g.subscription(ctx, p.ExternalID)
+	if err != nil {
 		return core.GatewayEvent{}, err
 	}
 	ev := core.GatewayEvent{ExternalID: p.ExternalID, Status: core.PayPending}
@@ -180,4 +201,30 @@ func (g *Gateway) checkSub(ctx context.Context, p core.Payment) (core.GatewayEve
 		ev.Status = core.PayFailed
 	}
 	return ev, nil
+}
+
+// ChargedSince говорит, списала ли Platega по подписке ref позже since: успешные списания есть, подписка
+// не просрочена (у просроченной последней была неудачная попытка) и последнее списание позже since. Время
+// последнего списания берётся из chargeMetrics, без него из корня ответа. Время неизвестно: ответ «нет», отличить
+// новое списание от уже пришедшего не по чему.
+func (g *Gateway) ChargedSince(ctx context.Context, ref string, since time.Time) (bool, error) {
+	if ref == "" {
+		return false, errors.New("нет номера подписки Platega")
+	}
+	s, err := g.subscription(ctx, ref)
+	if err != nil {
+		return false, err
+	}
+	last := s.Metrics.Last.t
+	if last.IsZero() {
+		last = s.Last.t
+	}
+	return s.Metrics.Success > 0 && !s.Status.pastDue() && last.After(since), nil
+}
+
+// subscription читает подписку ref из GET /subscription/{id}.
+func (g *Gateway) subscription(ctx context.Context, ref string) (subInfo, error) {
+	var s subInfo
+	err := g.do(ctx, http.MethodGet, "/subscription/"+url.PathEscape(ref), nil, &s)
+	return s, err
 }

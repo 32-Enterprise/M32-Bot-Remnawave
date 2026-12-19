@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"time"
 )
 
 // Recurrer это касса, которая умеет автоплатёж: сохранить способ оплаты, списать по нему и отозвать его.
@@ -44,6 +45,14 @@ type Subscriber interface {
 type SubscriptionLimits interface {
 	// Subscribes говорит, оформит ли касса подписку на days дней с суммой amount копеек за период.
 	Subscribes(days int, amount int64) bool
+}
+
+// SubscriptionChecker это касса-подписка, которая по запросу говорит, списывала ли она по подписке. Сверка
+// спрашивает её, когда срок абонента прошёл, а уведомления о продлении не было. Интерфейс необязательный: кассу
+// без него сверка не спрашивает.
+type SubscriptionChecker interface {
+	// ChargedSince говорит, было ли успешное списание по подписке ref позже since.
+	ChargedSince(ctx context.Context, ref string, since time.Time) (bool, error)
 }
 
 // subscribes говорит, оформит ли касса g подписку на срок и сумму. Касса без пределов оформит любые.

@@ -372,7 +372,8 @@ func (c *Core) afterTopup(tx Tx, p Payment, now time.Time) error {
 }
 
 // ReconcilePayments сверяет зависшие платежи с кассами: оплаченный зачисляется, просроченный помечается «истёк».
-// Срок жизни платежа в часах берётся из настройки pay.pending_hours.
+// Срок жизни платежа в часах берётся из настройки pay.pending_hours. Потом ищет потерянные уведомления о продлении
+// подписок, которые ведёт касса (reconcileSubs).
 func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 	now := c.clock.Now()
 	list, err := c.store.PendingPayments(ctx, now.Add(-time.Minute))
@@ -408,6 +409,7 @@ func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 			}
 		}
 	}
+	c.reconcileSubs(ctx)
 	return credited, nil
 }
 

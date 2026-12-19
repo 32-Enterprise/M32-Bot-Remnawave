@@ -302,6 +302,124 @@ func TestSubscriptionReconcile(t *testing.T) {
 	}
 }
 
+// Уведомление о продлении подписки кассы потерялось: после конца срока сверка спрашивает кассу о подписке, и
+// списание без уведомления даёт админам одну тревогу за период. До конца срока и в первые 35 минут после него
+// тревоги нет, повторы сверки и задача списаний второй не дают, деньги и срок не двигаются.
+func TestSubscriptionRenewalUnseen(t *testing.T) {
+	e := newSubEnv(t)
+	ctx := context.Background()
+	e.subscribe(t)
+	e.sg.Sub[subRef] = core.GatewayEvent{ChargedUnseen: true}
+	end := e.sub(t).ExpiresAt
+	for _, at := range []time.Duration{-time.Hour, 10 * time.Minute, time.Hour, 2 * time.Hour, 3 * time.Hour} {
+		e.clock.Add(end.Add(at).Sub(e.clock.Now()))
+		if _, err := e.c.ReconcilePayments(ctx); err != nil {
+			t.Fatal(err)
+		}
+		e.charge(t)
+		want := 0
+		if at >= 35*time.Minute {
+			want = 1
+		}
+		alerts := e.adminSent("admin.sub_renewal_unseen")
+		if len(alerts) != want {
+			t.Fatalf("через %v после конца срока тревог %d, ждали %d", at, len(alerts), want)
+		}
+		if want == 1 && alerts[0].Vars["user_id"] != strconv.FormatInt(e.user.ID, 10) {
+			t.Fatalf("в тревоге нет абонента: %v", alerts[0].Vars)
+		}
+	}
+	if err := moneyOK(t, e.st); err != nil {
+		t.Fatal(err)
+	}
+	if !e.sub(t).ExpiresAt.Equal(end) || e.balance(t) != 0 {
+		t.Fatalf("сверка подписки двинула срок или деньги: %v, баланс %d", e.sub(t).ExpiresAt, e.balance(t))
+	}
+}
+
+// Продления по подписке кассы нет и касса не списывала: тревоги нет, но продление с баланса больше не ждёт кассу.
+// Абонент продлил подписку сам, и к следующему концу срока она продлевается с баланса, как без автоплатежа.
+func TestSubscriptionOverdueBalanceRenews(t *testing.T) {
+	e := newSubEnv(t)
+	ctx := context.Background()
+	e.subscribe(t)
+	if err := e.c.SetAutoRenew(ctx, e.user.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	e.clock.Add(e.sub(t).ExpiresAt.Sub(e.clock.Now()) + time.Hour)
+	if _, err := e.c.ReconcilePayments(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(e.adminSent("admin.sub_renewal_unseen")); n != 0 {
+		t.Fatalf("тревог %d без списания у кассы", n)
+	}
+	e.topup(t, 2*price)
+	if _, err := e.c.Buy(ctx, e.user.ID, e.plan.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	next := e.sub(t).ExpiresAt
+	e.clock.Add(next.Sub(e.clock.Now()) - 12*time.Hour)
+	if n, err := e.c.AutoRenewDue(ctx); err != nil || n != 1 || !e.sub(t).ExpiresAt.Equal(next.Add(month)) {
+		t.Fatalf("продление с баланса ждёт подписку кассы, которая не продлила прошлый срок: %d (%v)", n, err)
+	}
+	if e.consent(t).Status != core.ConsentActive {
+		t.Fatal("автоплатёж выключен")
+	}
+}
+
+// Сверка подписки спрашивает кассу о списаниях после прошлого известного списания, но не раньше начала прошедшего
+// срока. Абонент оформил подписку с остатком срока: начало срока. Касса списала позже конца срока, а продление
+// в мягком доступе шло от конца срока: момент этого списания, иначе оно показалось бы потерянным.
+func TestSubscriptionRenewalCheckSince(t *testing.T) {
+	ctx := context.Background()
+	t.Run("остаток срока", func(t *testing.T) {
+		e := newSubEnv(t)
+		e.topup(t, price)
+		if _, err := e.c.Buy(ctx, e.user.ID, e.plan.ID, 30); err != nil {
+			t.Fatal(err)
+		}
+		e.clock.Add(10 * 24 * time.Hour)
+		e.subscribe(t)
+		end := e.sub(t).ExpiresAt
+		e.clock.Add(end.Sub(e.clock.Now()) + time.Hour)
+		if _, err := e.c.ReconcilePayments(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := e.sg.Asked(); len(got) != 1 || !got[0].Equal(end.Add(-month)) {
+			t.Fatalf("касса спрошена с %v, ждали начало срока %v", got, end.Add(-month))
+		}
+	})
+	t.Run("позднее списание в мягком доступе", func(t *testing.T) {
+		e := newSubEnv(t)
+		graceOn(t, e.env)
+		e.subscribe(t)
+		end := e.sub(t).ExpiresAt
+		e.clock.Add(end.Sub(e.clock.Now()) + time.Hour)
+		if _, err := e.c.ExpireDue(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.c.ReconcilePayments(ctx); err != nil {
+			t.Fatal(err)
+		}
+		e.clock.Add(time.Hour)
+		late := e.clock.Now()
+		if err := e.renewal("charge-late", price); err != nil {
+			t.Fatal(err)
+		}
+		e.process(t)
+		if got := e.sub(t).ExpiresAt; !got.Equal(end.Add(month)) {
+			t.Fatalf("продление в мягком доступе до %v, ждали %v", got, end.Add(month))
+		}
+		e.clock.Add(end.Add(month).Sub(e.clock.Now()) + time.Hour)
+		if _, err := e.c.ReconcilePayments(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := e.sg.Asked(); len(got) != 2 || !got[1].Equal(late) {
+			t.Fatalf("касса спрошена с %v, ждали момент позднего списания %v", got, late)
+		}
+	})
+}
+
 // Уведомление о подписке, которое не к чему приложить (нет номера, чужая подписка, касса без подписок), ничего
 // не меняет и ошибкой не считается: повтор кассы ничего бы не исправил.
 func TestSubscriptionStateIgnored(t *testing.T) {

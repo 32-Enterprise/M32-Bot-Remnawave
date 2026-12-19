@@ -174,13 +174,11 @@ func (c *Core) renewSubscription(ctx context.Context, cs Consent, chargeID strin
 			return err
 		}
 		// Списание пришло после просрочки, а срок абонента уже покрывает её период: подписку продлили другим путём,
-		// деньги остаются на балансе. Отметка просрочки снимается любым списанием.
+		// деньги остаются на балансе. Любое списание снимает отметку просрочки и становится последним пришедшим.
 		covered := err == nil && coveredByOther(cur, sub)
-		if cur.Fails > 0 || !cur.NextAt.IsZero() {
-			cur.Fails, cur.NextAt = 0, time.Time{}
-			if err := tx.SaveConsent(cur); err != nil {
-				return err
-			}
+		cur.Fails, cur.NextAt = 0, now
+		if err := tx.SaveConsent(cur); err != nil {
+			return err
 		}
 		if covered {
 			return enqueueNotify(tx, NotifyTask{UserID: cs.UserID, Key: "notify.recurring_sub_covered",

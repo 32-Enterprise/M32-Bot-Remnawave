@@ -142,8 +142,12 @@ func (c *Core) consentFromOffer(tx Tx, p Payment, ev GatewayEvent, now time.Time
 }
 
 // switchConsentTx включает согласие cs вместо живого согласия абонента: прежнее отзывается, его способ у кассы
-// отзовёт фоновая задача. Абонент узнаёт, что автоплатёж подключён.
+// отзовёт фоновая задача. Абонент узнаёт, что автоплатёж подключён. Согласие подписки кассы создаётся первым
+// списанием: оно и есть последнее пришедшее списание (NextAt).
 func (c *Core) switchConsentTx(tx Tx, cs Consent, now time.Time) error {
+	if cs.Scheduled {
+		cs.NextAt = now
+	}
 	if old, err := tx.LiveConsent(cs.UserID); err == nil {
 		old.Status, old.RevokedAt = ConsentRevoked, now
 		if err := tx.SaveConsent(old); err != nil {
