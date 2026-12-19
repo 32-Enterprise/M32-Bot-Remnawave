@@ -1,4 +1,5 @@
 import { GUIL_H, GUIL_W, guillocheLines, type Pt } from '../lib/guilloche'
+import { sizeText } from './designView'
 
 // Картинка экрана бота из бренда в стиле фирменной карты Mini App: фон цветом бренда с мягким уходом в темноту,
 // свет слева сверху, гильош теми же линиями, что у карты, знак (иконка в круге), название крупно и подпись экрана,
@@ -238,4 +239,19 @@ export function drawCard(ctx: CanvasRenderingContext2D, c: CardInput): void {
   mark(ctx, c)
   words(ctx, c)
   glass(ctx)
+}
+
+/** Качество JPEG по очереди: картинка тяжелее предела фото сжимается сильнее. */
+export const QUALITIES = [0.9, 0.8, 0.7]
+
+/** Файл картинки JPEG не тяжелее max: качество 0.9, тяжелее предела 0.8, потом 0.7. Не уложилась и в 0.7 или
+ * браузер не отдал файл: ошибка с текстом для владельца, картинка не уходит на сервер. */
+export async function cardFile(canvas: Pick<HTMLCanvasElement, 'toBlob'>, max: number): Promise<Blob> {
+  let got = false
+  for (const q of QUALITIES) {
+    const b = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', q))
+    got ||= !!b
+    if (b && b.size <= max) return b
+  }
+  throw new Error(got ? `Картинка тяжелее ${sizeText(max)} даже при сжатии` : 'Браузер не отдал файл картинки')
 }

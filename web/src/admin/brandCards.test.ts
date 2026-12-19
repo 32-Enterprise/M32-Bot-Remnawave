@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { guillocheLines } from '../lib/guilloche'
-import { CARD_H, CARD_W, cssLine, deepOf, drawCard, fitName, PAD, type CardInput } from './brandCards'
+import { CARD_H, CARD_W, cardFile, cssLine, deepOf, drawCard, fitName, PAD, type CardInput } from './brandCards'
 import { shownName } from './miniappView'
 
 // Холст в happy-dom не рисует: картинку рисует подменённый контекст. Ширина текста по ширине знака (0.6 размера
@@ -169,4 +169,41 @@ describe('тёмный край фона', () => {
     { name: 'не цвет: как есть', accent: 'чужое', text: '#ffffff', want: 'чужое' },
   ]
   for (const c of cases) it(c.name, () => expect(deepOf(c.accent, c.text)).toBe(c.want))
+})
+
+describe('файл картинки под предел фото', () => {
+  // Холст отдаёт файл заданного веса на каждое качество и записывает, что у него просили.
+  function encoder(sizes: Record<number, number | null>) {
+    const asked: [string, number][] = []
+    const toBlob = (cb: (b: Blob | null) => void, type: string, q: number) => {
+      asked.push([type, q])
+      const n = sizes[q]
+      setTimeout(() => cb(n === null || n === undefined ? null : new Blob([new Uint8Array(n)], { type })), 0)
+    }
+    return { canvas: { toBlob } as unknown as HTMLCanvasElement, asked }
+  }
+
+  const max = 1000
+  const cases: { name: string; sizes: Record<number, number | null>; asked: number[]; size: number | null; problem?: string }[] = [
+    { name: 'лёгкая: JPEG 0.9', sizes: { 0.9: 400 }, asked: [0.9], size: 400 },
+    { name: 'ровно предел: 0.9', sizes: { 0.9: 1000 }, asked: [0.9], size: 1000 },
+    { name: 'тяжелее предела: 0.8', sizes: { 0.9: 1800, 0.8: 900 }, asked: [0.9, 0.8], size: 900 },
+    { name: 'и 0.8 тяжела: 0.7', sizes: { 0.9: 1800, 0.8: 1200, 0.7: 990 }, asked: [0.9, 0.8, 0.7], size: 990 },
+    { name: 'не уложилась и в 0.7: отказ', sizes: { 0.9: 3000, 0.8: 2500, 0.7: 2000 }, asked: [0.9, 0.8, 0.7], size: null, problem: 'тяжелее 1 КБ' },
+    { name: 'браузер не отдал файл: отказ', sizes: { 0.9: null, 0.8: null, 0.7: null }, asked: [0.9, 0.8, 0.7], size: null, problem: 'не отдал' },
+  ]
+
+  for (const c of cases) {
+    it(c.name, async () => {
+      const { canvas, asked } = encoder(c.sizes)
+      const got = await cardFile(canvas, max).then(
+        (b) => ({ size: b.size, type: b.type, problem: '' }),
+        (e: Error) => ({ size: null, type: '', problem: e.message }),
+      )
+      expect(asked).toEqual(c.asked.map((q) => ['image/jpeg', q]))
+      expect(got.size).toBe(c.size)
+      if (c.size !== null) expect(got.type).toBe('image/jpeg')
+      if (c.problem) expect(got.problem).toContain(c.problem)
+    })
+  }
 })
