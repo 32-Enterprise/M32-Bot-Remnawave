@@ -71,8 +71,9 @@ var userButton = map[string][2]string{
 // noticeHelp это уведомления, под которыми рядом с кнопкой шага стоит «Поддержка»: абонент мог застрять на настройке.
 var noticeHelp = map[string]bool{"notify.not_connected": true}
 
-// User шлёт уведомление абоненту новым сообщением, экран не трогает. Абонент заблокировал бота:
-// отметка «недоступен», задача считается выполненной, чтобы очередь не повторяла её впустую.
+// User шлёт уведомление абоненту новым сообщением, экран не трогает. Абонент заблокировал бота или чата с ботом
+// у него нет (не нажимал «Старт»): отметка «недоступен», задача считается выполненной, чтобы очередь не повторяла
+// её впустую. Отметку снимает его следующее сообщение боту.
 func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 	u, err := b.core.User(ctx, n.UserID)
 	if err != nil {
@@ -101,7 +102,7 @@ func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 	}
 	_, err = b.send(ctx, u.TgID, s)
 	var te *tg.Error
-	if errors.As(err, &te) && te.IsBlocked() {
+	if errors.As(err, &te) && (te.IsBlocked() || te.IsNoChat()) {
 		return b.core.MarkUnreachable(ctx, u.ID)
 	}
 	return err

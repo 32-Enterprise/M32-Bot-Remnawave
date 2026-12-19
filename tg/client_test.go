@@ -67,6 +67,26 @@ func TestCallAPIError(t *testing.T) {
 	}
 }
 
+// Чата с ботом нет: не нажимал «Старт» или чат не найден. Блок и прочие отказы сюда не относятся.
+func TestNoChat(t *testing.T) {
+	cases := []struct {
+		name string
+		err  Error
+		want bool
+	}{
+		{"не нажимал Старт", Error{Code: 403, Description: "Forbidden: bot can't initiate conversation with a user"}, true},
+		{"чата нет", Error{Code: 400, Description: "Bad Request: chat not found"}, true},
+		{"заблокировал", Error{Code: 403, Description: "Forbidden: bot was blocked by the user"}, false},
+		{"403 не про чат", Error{Code: 403, Description: "Forbidden: bot is not a member"}, false},
+		{"нет сообщения", Error{Code: 400, Description: "Bad Request: message to edit not found"}, false},
+	}
+	for _, c := range cases {
+		if got := c.err.IsNoChat(); got != c.want {
+			t.Errorf("%s: %v, ждали %v", c.name, got, c.want)
+		}
+	}
+}
+
 func TestCallNotJSON(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadGateway)
