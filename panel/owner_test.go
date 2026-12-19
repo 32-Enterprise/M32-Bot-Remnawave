@@ -2,6 +2,7 @@ package panel_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -67,6 +68,53 @@ func TestSyncChecksUserBehindSavedID(t *testing.T) {
 				}
 				if n := users[1]; n.Username != "u1001" || n.TelegramID != 1001 || n.Status != "DISABLED" || n.TrafficResets != 1 {
 					t.Fatalf("абонент заведён не так: %+v", n)
+				}
+			})
+		}
+	}
+}
+
+// Устройства, отвязка и новая ссылка достаются абоненту, которого нашла бы синхронизация: под сохранённым номером
+// другой пользователь, и абонента ищут по имени. Нет его: ответ «не найден». Другого пользователя они не трогают.
+func TestDeviceOpsCheckUserBehindSavedID(t *testing.T) {
+	for _, g := range generations {
+		for _, withOwn := range []bool{true, false} {
+			name := g.name + " своего нет"
+			if withOwn {
+				name = g.name + " свой под другим номером"
+			}
+			t.Run(name, func(t *testing.T) {
+				p := paneltest.New(t, g.gen)
+				c := newClient(p)
+				ctx := context.Background()
+				until := time.Now().Add(90 * 24 * time.Hour).UTC().Truncate(time.Second)
+				ref := p.Add(paneltest.User{Username: "u2002", TelegramID: 2002, Status: "ACTIVE", ExpireAt: until, Devices: []string{"f1"}})
+				other := p.Users()[0]
+				if withOwn {
+					p.Add(paneltest.User{Username: "u1001", TelegramID: 1001, Status: "ACTIVE", ExpireAt: until, Devices: []string{"a", "b"}})
+				}
+				st := panel.State{PanelID: ref, Username: "u1001", TelegramID: 1001}
+				list, listErr := c.Devices(ctx, st)
+				delErr := c.DeleteDevice(ctx, st, "f1")
+				resetErr := c.ResetDevices(ctx, st)
+				res, revokeErr := c.RevokeLink(ctx, st)
+				users := p.Users()
+				if o := users[0]; !slices.Equal(o.Devices, []string{"f1"}) || o.ShortUUID != other.ShortUUID {
+					t.Fatalf("другой пользователь изменён: %+v", o)
+				}
+				if !withOwn {
+					for _, err := range []error{listErr, delErr, resetErr, revokeErr} {
+						if !panel.IsNotFound(err) {
+							t.Fatalf("своего нет, а ответ %v", err)
+						}
+					}
+					return
+				}
+				if listErr != nil || len(list) != 2 || list[0].HWID != "a" || delErr != nil || resetErr != nil || revokeErr != nil {
+					t.Fatalf("устройства %+v: %v, %v, %v, %v", list, listErr, delErr, resetErr, revokeErr)
+				}
+				if own := users[1]; len(own.Devices) != 0 || res.PanelID != p.Ref("u1001") || res.SubscriptionURL != p.URL()+"/sub/"+own.ShortUUID {
+					t.Fatalf("абонент %+v, новая ссылка %+v", own, res)
 				}
 			})
 		}

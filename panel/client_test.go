@@ -208,16 +208,18 @@ func TestResetDevicesAndRevokeLink(t *testing.T) {
 			p := paneltest.New(t, g.gen)
 			c := newClient(p)
 			ctx := context.Background()
-			res, err := c.Sync(ctx, sampleState())
+			st := sampleState()
+			res, err := c.Sync(ctx, st)
 			if err != nil {
 				t.Fatal(err)
 			}
+			st.PanelID = res.PanelID
 			p.AddDevice("user_1", "hwid-a")
 			p.AddDevice("user_1", "hwid-b")
-			if list, err := c.Devices(ctx, res.PanelID); err != nil || len(list) != 2 {
+			if list, err := c.Devices(ctx, st); err != nil || len(list) != 2 {
 				t.Fatalf("devices %v %v", list, err)
 			}
-			if err := c.ResetDevices(ctx, res.PanelID); err != nil {
+			if err := c.ResetDevices(ctx, st); err != nil {
 				t.Fatal(err)
 			}
 			if left := p.Users()[0].Devices; len(left) != 0 {
@@ -226,7 +228,7 @@ func TestResetDevicesAndRevokeLink(t *testing.T) {
 			if n := p.Calls("POST /api/hwid/devices/delete-all"); n != 1 {
 				t.Fatalf("сброс устройств должен идти одним запросом delete-all, было %d", n)
 			}
-			fresh, err := c.RevokeLink(ctx, res.PanelID)
+			fresh, err := c.RevokeLink(ctx, st)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -330,13 +332,15 @@ func TestDevicesDetails(t *testing.T) {
 			p := paneltest.New(t, g.gen)
 			c := newClient(p)
 			ctx := context.Background()
-			res, err := c.Sync(ctx, sampleState())
+			st := sampleState()
+			res, err := c.Sync(ctx, st)
 			if err != nil {
 				t.Fatal(err)
 			}
+			st.PanelID = res.PanelID
 			p.SetDevice("user_1", "full", paneltest.DeviceDetail{Platform: "Android", Model: "Pixel 8", UserAgent: "Happ/2.5.0 (Android)", UpdatedAt: seen})
 			p.AddDevice("user_1", "bare")
-			list, err := c.Devices(ctx, res.PanelID)
+			list, err := c.Devices(ctx, st)
 			if err != nil || len(list) != 2 {
 				t.Fatalf("%v %v", list, err)
 			}

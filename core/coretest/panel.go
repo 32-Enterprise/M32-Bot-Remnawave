@@ -116,20 +116,6 @@ func (p *Panel) Remove(ref string) {
 	delete(p.devices, ref)
 }
 
-// AddDevice привязывает устройство абоненту.
-func (p *Panel) AddDevice(ref, hwid string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.devices[ref] = append(p.devices[ref], core.PanelDevice{HWID: hwid})
-}
-
-// AddFullDevice привязывает устройство с платформой и моделью.
-func (p *Panel) AddFullDevice(ref string, d core.PanelDevice) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.devices[ref] = append(p.devices[ref], d)
-}
-
 func (p *Panel) result(ref string) core.PanelResult {
 	u := p.users[ref]
 	return core.PanelResult{Ref: ref, ExpireAt: u.ExpireAt, Enabled: u.Enabled, Devices: u.Devices, Squads: slices.Clone(u.Squads),
@@ -192,45 +178,6 @@ func (p *Panel) Get(_ context.Context, u core.PanelUser) (core.PanelResult, erro
 		return core.PanelResult{}, core.ErrNotFound
 	}
 	return p.result(u.Ref), nil
-}
-
-func (p *Panel) Devices(_ context.Context, ref string) ([]core.PanelDevice, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if err := p.enter(); err != nil {
-		return nil, err
-	}
-	return slices.Clone(p.devices[ref]), nil
-}
-
-func (p *Panel) DeleteDevice(_ context.Context, ref, hwid string) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if err := p.enter(); err != nil {
-		return err
-	}
-	p.devices[ref] = slices.DeleteFunc(p.devices[ref], func(d core.PanelDevice) bool { return d.HWID == hwid })
-	return nil
-}
-
-func (p *Panel) ResetDevices(_ context.Context, ref string) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if err := p.enter(); err != nil {
-		return err
-	}
-	delete(p.devices, ref)
-	return nil
-}
-
-func (p *Panel) RevokeLink(_ context.Context, ref string) (core.PanelResult, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if err := p.enter(); err != nil {
-		return core.PanelResult{}, err
-	}
-	p.links[ref]++
-	return p.result(ref), nil
 }
 
 // Notifier запоминает уведомления вместо отправки.

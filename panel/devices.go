@@ -8,10 +8,29 @@ import (
 	"time"
 )
 
-// Devices возвращает устройства абонента, привязанные в панели.
-func (c *Client) Devices(ctx context.Context, ref string) ([]Device, error) {
-	if ref == "" {
-		return nil, errors.New("panel: не указан абонент")
+// own находит абонента s, как синхронизация: по сохранённому идентификатору, если под ним он сам, иначе по имени и
+// второму имени. Нет его: ответ «не найден». Устройства, ссылка и трафик меняются только у него, другого пользователя
+// под сохранённым идентификатором они не задевают.
+func (c *Client) own(ctx context.Context, s State) (contract, string, error) {
+	ct, err := c.current(ctx)
+	if err != nil {
+		return ct, "", err
+	}
+	u, found, err := c.find(ctx, ct, s)
+	if err != nil {
+		return ct, "", err
+	}
+	if !found {
+		return ct, "", &Error{Status: http.StatusNotFound, Msg: "абонент не найден"}
+	}
+	return ct, ct.refOf(u), nil
+}
+
+// Devices возвращает устройства абонента s, привязанные в панели.
+func (c *Client) Devices(ctx context.Context, s State) ([]Device, error) {
+	_, ref, err := c.own(ctx, s)
+	if err != nil {
+		return nil, err
 	}
 	var out struct {
 		Devices []struct {
@@ -34,39 +53,33 @@ func (c *Client) Devices(ctx context.Context, ref string) ([]Device, error) {
 	return list, nil
 }
 
-// DeleteDevice отвязывает одно устройство.
-func (c *Client) DeleteDevice(ctx context.Context, ref, hwid string) error {
-	ct, err := c.current(ctx)
+// DeleteDevice отвязывает одно устройство абонента s.
+func (c *Client) DeleteDevice(ctx context.Context, s State, hwid string) error {
+	if hwid == "" {
+		return errors.New("panel: не указано устройство")
+	}
+	ct, ref, err := c.own(ctx, s)
 	if err != nil {
 		return err
-	}
-	if !ct.validRef(ref) || hwid == "" {
-		return errors.New("panel: не указан абонент или устройство")
 	}
 	return c.do(ctx, http.MethodPost, "/api/hwid/devices/delete", ct.deviceBody(ref, hwid), nil)
 }
 
-// ResetDevices отвязывает все устройства абонента одним запросом. Повтор безопасен.
-func (c *Client) ResetDevices(ctx context.Context, ref string) error {
-	ct, err := c.current(ctx)
+// ResetDevices отвязывает все устройства абонента s одним запросом. Повтор безопасен.
+func (c *Client) ResetDevices(ctx context.Context, s State) error {
+	ct, ref, err := c.own(ctx, s)
 	if err != nil {
 		return err
-	}
-	if !ct.validRef(ref) {
-		return errors.New("panel: не указан абонент")
 	}
 	return c.do(ctx, http.MethodPost, "/api/hwid/devices/delete-all", ct.deviceBody(ref, ""), nil)
 }
 
-// RevokeLink перевыпускает ссылку подписки. Старая ссылка перестаёт работать.
+// RevokeLink перевыпускает ссылку подписки абонента s. Старая ссылка перестаёт работать.
 // Возвращает абонента с новой ссылкой в SubscriptionURL.
-func (c *Client) RevokeLink(ctx context.Context, ref string) (Result, error) {
-	ct, err := c.current(ctx)
+func (c *Client) RevokeLink(ctx context.Context, s State) (Result, error) {
+	ct, ref, err := c.own(ctx, s)
 	if err != nil {
 		return Result{}, err
-	}
-	if !ct.validRef(ref) {
-		return Result{}, errors.New("panel: не указан абонент")
 	}
 	var u wireUser
 	if err := c.do(ctx, http.MethodPost, userPath(ref)+"/actions/revoke", map[string]any{}, &u); err != nil {
@@ -75,19 +88,11 @@ func (c *Client) RevokeLink(ctx context.Context, ref string) (Result, error) {
 	return ct.result(u, false), nil
 }
 
-// ResetTraffic обнуляет счётчик израсходованного трафика абонента s: того, кого нашла бы синхронизация. Другого
-// пользователя под сохранённым идентификатором не трогает. Абонента в панели нет: ответ «не найден». Повтор безопасен.
+// ResetTraffic обнуляет счётчик израсходованного трафика абонента s. Повтор безопасен.
 func (c *Client) ResetTraffic(ctx context.Context, s State) error {
-	ct, err := c.current(ctx)
+	_, ref, err := c.own(ctx, s)
 	if err != nil {
 		return err
 	}
-	u, found, err := c.find(ctx, ct, s)
-	if err != nil {
-		return err
-	}
-	if !found {
-		return &Error{Status: http.StatusNotFound, Msg: "абонент не найден"}
-	}
-	return c.do(ctx, http.MethodPost, userPath(ct.refOf(u))+"/actions/reset-traffic", map[string]any{}, nil)
+	return c.do(ctx, http.MethodPost, userPath(ref)+"/actions/reset-traffic", map[string]any{}, nil)
 }

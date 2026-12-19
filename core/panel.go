@@ -66,10 +66,12 @@ type Panel interface {
 	Sync(ctx context.Context, u PanelUser) (PanelResult, error)
 	// Get читает абонента u по u.Ref. Под ним другой пользователь: ErrNotFound, как будто абонента нет.
 	Get(ctx context.Context, u PanelUser) (PanelResult, error)
-	Devices(ctx context.Context, ref string) ([]PanelDevice, error)
-	DeleteDevice(ctx context.Context, ref, hwid string) error
-	ResetDevices(ctx context.Context, ref string) error
-	RevokeLink(ctx context.Context, ref string) (PanelResult, error)
+	// Devices, DeleteDevice, ResetDevices и RevokeLink работают с абонентом u: тем, кого нашла бы Sync. Нет его:
+	// ErrNotFound.
+	Devices(ctx context.Context, u PanelUser) ([]PanelDevice, error)
+	DeleteDevice(ctx context.Context, u PanelUser, hwid string) error
+	ResetDevices(ctx context.Context, u PanelUser) error
+	RevokeLink(ctx context.Context, u PanelUser) (PanelResult, error)
 	// ResetTraffic обнуляет счётчик израсходованного трафика абонента u: того, кого нашла бы Sync. Нет его: ErrNotFound.
 	ResetTraffic(ctx context.Context, u PanelUser) error
 	// EachUser читает всех пользователей панели страницами. Только чтение, для импорта.
@@ -83,19 +85,10 @@ const gib = 1 << 30
 // чтобы сверка не переименовывала перенесённых пользователей. Описание не пишется: панель может показать его
 // абоненту в приложении строкой объявления, а служебная подпись там не нужна. Подпись прежних версий стирается.
 func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelUser {
-	p := PanelUser{
-		Ref:              s.PanelUUID,
-		Username:         panelName(u),
-		TgID:             u.TgID,
-		ExpireAt:         s.EndsAt(),
-		Enabled:          s.Live(now) && u.BannedAt.IsZero(),
-		StaleDescription: fmt.Sprintf("worker user %d", u.ID),
-	}
-	if s.Own.Username != "" { // перенесён из панели: имя там остаётся своё
-		p.Username = s.Own.Username
-	} else if u.TgID != 0 && u.Email != "" {
-		p.AltUsername = MailName(u.ID)
-	}
+	p := panelWho(s, u)
+	p.ExpireAt = s.EndsAt()
+	p.Enabled = s.Live(now) && u.BannedAt.IsZero()
+	p.StaleDescription = fmt.Sprintf("worker user %d", u.ID)
 	if s.InGrace(now) {
 		return c.graceUser(p, s, t)
 	}
@@ -115,6 +108,18 @@ func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelU
 	p.Reset, p.Squads = t.Reset, t.Squads
 	p.TrafficBytes, p.Devices = Limits(s, t)
 	p.Squads = keptSquads(p.Squads, s)
+	return p
+}
+
+// panelWho это абонент в панели без лимитов: сохранённый номер, имя, второе имя и Telegram ID. По ним панель узнаёт
+// своего абонента под номером, а нет его там, находит по имени.
+func panelWho(s Subscription, u User) PanelUser {
+	p := PanelUser{Ref: s.PanelUUID, Username: panelName(u), TgID: u.TgID}
+	if s.Own.Username != "" { // перенесён из панели: имя там остаётся своё
+		p.Username = s.Own.Username
+	} else if u.TgID != 0 && u.Email != "" {
+		p.AltUsername = MailName(u.ID)
+	}
 	return p
 }
 
