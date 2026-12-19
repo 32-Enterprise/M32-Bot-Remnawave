@@ -21,6 +21,8 @@ type FakeSubscriber struct {
 	revoked  []string
 	asked    []time.Time // моменты, с которых ядро спрашивало о списаниях (ChargedSince)
 	RevokeOK bool
+	// CheckDown: касса не отвечает на вопрос о списаниях по подписке (ChargedSince отдаёт ошибку).
+	CheckDown bool
 	// Limit это пределы подписки кассы (core.SubscriptionLimits): какой срок и сумму она оформит. nil: любые.
 	Limit func(days int, amount int64) bool
 	// Sub это ответ сверки платежа подписки по номеру подписки, как у кассы, которая на сверку отдаёт состояние
@@ -64,11 +66,15 @@ func (f *FakeSubscriber) Revoke(_ context.Context, ref string) error {
 }
 
 // ChargedSince отвечает из Sub: списание без уведомления (ChargedUnseen или оплачено) значит «да», момент since
-// не сравнивается, а запоминается (Asked).
+// не сравнивается, а запоминается (Asked). С CheckDown отвечает ошибкой.
 func (f *FakeSubscriber) ChargedSince(_ context.Context, ref string, since time.Time) (bool, error) {
 	f.mu.Lock()
 	f.asked = append(f.asked, since)
+	down := f.CheckDown
 	f.mu.Unlock()
+	if down {
+		return false, fmt.Errorf("касса недоступна")
+	}
 	ev := f.Sub[ref]
 	return ev.ChargedUnseen || ev.Status == core.PayPaid, nil
 }

@@ -465,6 +465,42 @@ func TestSubscriptionChargedUnseenExpiresQuietly(t *testing.T) {
 	}
 }
 
+// Касса не отвечает на сверку подписки: сверка спрашивает её каждую минуту, но не дольше часа после положенного
+// вопроса, потом запоминает просрочку без вопроса и без тревоги админам, больше кассу не спрашивает, и подписка
+// с автопродлением продлевается с баланса.
+func TestSubscriptionCheckGivesUp(t *testing.T) {
+	e := newSubEnv(t)
+	ctx := context.Background()
+	e.subscribe(t)
+	if err := e.c.SetAutoRenew(ctx, e.user.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	e.sg.CheckDown = true
+	end := e.sub(t).ExpiresAt
+	steps := []struct {
+		after  time.Duration // от конца срока
+		asked  int
+		marked bool
+	}{{36 * time.Minute, 1, false}, {94 * time.Minute, 2, false}, {96 * time.Minute, 3, true}, {97 * time.Minute, 3, true}}
+	for _, st := range steps {
+		e.clock.Add(end.Add(st.after).Sub(e.clock.Now()))
+		if _, err := e.c.ReconcilePayments(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got, marked := len(e.sg.Asked()), e.consent(t).Fails > 0; got != st.asked || marked != st.marked {
+			t.Fatalf("через %v после конца срока: вопросов кассе %d, просрочка %v", st.after, got, marked)
+		}
+	}
+	e.process(t)
+	if n := len(e.adminSent("admin.sub_renewal_unseen")); n != 0 {
+		t.Fatalf("тревог о потерянном уведомлении %d", n)
+	}
+	e.topup(t, price)
+	if n, err := e.c.AutoRenewDue(ctx); err != nil || n != 1 {
+		t.Fatalf("продление с баланса: %d (%v)", n, err)
+	}
+}
+
 // Уведомление о продлении подписки кассы потерялось: после конца срока сверка спрашивает кассу о подписке, и
 // списание без уведомления даёт админам одну тревогу за период. До конца срока и в первые 35 минут после него
 // тревоги нет, повторы сверки и задача списаний второй не дают, деньги и срок не двигаются.

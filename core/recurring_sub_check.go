@@ -19,15 +19,16 @@ type subDue struct {
 // списывала ли она после последнего пришедшего списания (но не раньше начала прошедшего срока): да, значит
 // уведомление потерялось, админы получают одну тревогу. Спрашивается касса один раз за срок: согласие запоминает
 // просрочку (overdueTx), и продление с баланса больше не ждёт кассу (autopayCovers), а позднее списание за этот срок
-// не купит второй, если абонент продлил подписку сам (coveredByOther).
+// не купит второй, если абонент продлил подписку сам (coveredByOther). Касса не отвечает: сверка спрашивает снова,
+// но не дольше subCheckFor, потом просрочка запоминается без вопроса.
 func (c *Core) reconcileSubs(ctx context.Context) {
 	var due []subDue
+	now := c.clock.Now()
 	err := c.store.Tx(ctx, func(tx Tx) error {
 		live, err := tx.LiveConsents()
 		if err != nil {
 			return err
 		}
-		now := c.clock.Now()
 		for _, cs := range live {
 			if !cs.Scheduled || cs.Status != ConsentActive || cs.Fails > 0 {
 				continue
@@ -55,15 +56,24 @@ func (c *Core) reconcileSubs(ctx context.Context) {
 		return
 	}
 	for _, d := range due {
-		if charged, ok := c.chargedSince(ctx, d); ok {
-			c.subOverdue(ctx, d, charged)
+		charged, ok := c.chargedSince(ctx, d)
+		if !ok {
+			if now.Sub(d.end) < subCallbackWait+subCheckFor {
+				continue
+			}
+			c.log.Warn("касса не отвечает на сверку подписки: просрочка запомнена без вопроса", "gateway", d.cs.Gateway, "consent", d.cs.ID)
 		}
+		c.subOverdue(ctx, d, charged)
 	}
 }
 
+// subCheckFor это сколько сверка спрашивает о подписке кассу, которая не отвечает: потом просрочка запоминается
+// без вопроса, и продление с баланса не ждёт кассу.
+const subCheckFor = time.Hour
+
 // chargedSince спрашивает кассу, списывала ли она по подписке согласия позже d.since. Касса не умеет отвечать или
 // номер подписки не расшифрован: ответ «нет», просрочка запоминается без вопроса. Касса не ответила: false вторым
-// значением, сверка спросит снова.
+// значением, сверка спросит снова (не дольше subCheckFor).
 func (c *Core) chargedSince(ctx context.Context, d subDue) (charged, ok bool) {
 	g, _ := c.gateway(d.cs.Gateway)
 	ch, can := g.(SubscriptionChecker)
