@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/pay/gatewaytest"
@@ -43,6 +44,17 @@ func sample(t *testing.T, name string, id, amount int64) string {
 // fakeAPI изображает API CloudPayments: проверяет Basic-вход и отдаёт записанные ответы.
 func fakeAPI(t *testing.T, paid map[int64]int64) *httptest.Server {
 	t.Helper()
+	return fakeAPIWith(t, func(id int64) (string, int64) {
+		if a, ok := paid[id]; ok {
+			return "find_paid.json", a
+		}
+		return "find_notfound.json", 0
+	})
+}
+
+// fakeAPIWith как fakeAPI, но ответ payments/find по счёту id выбирает find: файл образца и сумму.
+func fakeAPIWith(t *testing.T, find func(id int64) (string, int64)) *httptest.Server {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if u, p, ok := r.BasicAuth(); !ok || u != testID || p != testSecret {
 			w.WriteHeader(http.StatusUnauthorized)
@@ -59,11 +71,8 @@ func fakeAPI(t *testing.T, paid map[int64]int64) *httptest.Server {
 			_, _ = io.WriteString(w, sample(t, "create_ok.json", 0, 0))
 		case "/payments/find":
 			id, _ := strconv.ParseInt(req["InvoiceId"].(string), 10, 64)
-			if a, ok := paid[id]; ok {
-				_, _ = io.WriteString(w, sample(t, "find_paid.json", id, a))
-				return
-			}
-			_, _ = io.WriteString(w, sample(t, "find_notfound.json", 0, 0))
+			name, a := find(id)
+			_, _ = io.WriteString(w, sample(t, name, id, a))
 		default:
 			http.NotFound(w, r)
 		}
@@ -99,18 +108,19 @@ func TestSuite(t *testing.T) {
 func TestVerifyTable(t *testing.T) {
 	g := New(good(), "", nil)
 	tests := []struct {
-		name, file string
-		want       core.PayStatus
-		amount     int64
+		name, file       string
+		want             core.PayStatus
+		amount, refunded int64
 	}{
-		{"оплата", "notify_pay.form", core.PayPaid, 30050},
-		{"возврат", "notify_refund.form", core.PayRefunded, 30050},
-		{"отказ", "notify_fail.form", core.PayFailed, 0},
+		{"оплата", "notify_pay.form", core.PayPaid, 30050, 0},
+		{"возврат", "notify_refund.form", core.PayRefunded, 0, 30050},
+		{"отказ", "notify_fail.form", core.PayFailed, 0, 0},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ev, err := g.Verify(hook(t, tc.file, testSecret, 7, 30050))
-			if err != nil || ev.Status != tc.want || ev.PaymentID != 7 || ev.ExternalID != "7" || ev.ExtAmount != tc.amount {
+			if err != nil || ev.Status != tc.want || ev.PaymentID != 7 || ev.ExternalID != "7" || ev.ExtAmount != tc.amount ||
+				ev.Refunded != tc.refunded {
 				t.Fatalf("%+v %v", ev, err)
 			}
 		})
@@ -200,6 +210,78 @@ func TestTestModeNotCredited(t *testing.T) {
 	test[keyTest] = "true"
 	if ev, err = New(test, "", nil).Verify(req()); err != nil || ev.Status != core.PayPaid {
 		t.Fatalf("на тестовом стенде не зачислен: %+v %v", ev, err)
+	}
+}
+
+// Тестовую оплату не зачисляет и сверка: кнопка «Проверить оплату» и фоновая сверка спрашивают payments/find,
+// а тот отвечает Completed и TestMode. Иначе тестовая карта пополняла бы настоящий баланс сколько угодно раз.
+func TestTestModeNotCreditedByStatus(t *testing.T) {
+	for _, tc := range []struct {
+		name, test string
+		want       int64
+	}{
+		{"боевая касса", "", 0},
+		{"тестовый стенд", "true", 30000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			srv := fakeAPIWith(t, func(int64) (string, int64) { return "find_paid_testmode.json", 30000 })
+			conf := good()
+			conf[keyTest] = tc.test
+			e := gatewaytest.NewEnv(t, New(conf, srv.URL, srv.Client()))
+			p, _, err := e.Core.CreatePayment(ctx, e.User.ID, "cloudpayments", 30000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.Core.MyPayment(ctx, e.User.ID, p.ID); err != nil {
+				t.Fatal(err)
+			}
+			e.Clock.Add(2 * time.Minute)
+			if _, err := e.Core.ReconcilePayments(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if b := e.Balance(t); b != tc.want {
+				t.Fatalf("баланс %d, ждали %d", b, tc.want)
+			}
+		})
+	}
+}
+
+// Владелец вернул из кабинета кассы часть оплаты: уведомление Refund несёт сумму возврата. Ядро отменяет
+// зачисление только целиком, поэтому частичный возврат его не трогает, а админы один раз получают тревогу.
+// Возврат всей суммы по-прежнему отменяет зачисление.
+func TestPartialRefundKeepsCredit(t *testing.T) {
+	srv := fakeAPI(t, nil)
+	e := gatewaytest.NewEnv(t, New(good(), srv.URL, srv.Client()))
+	p, _, err := e.Core.CreatePayment(t.Context(), e.User.ID, "cloudpayments", 30000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := e.Post(hook(t, "notify_pay.form", testSecret, p.ID, 30000)); w.Code != http.StatusOK || e.Balance(t) != 30000 {
+		t.Fatalf("оплата: код %d, баланс %d", w.Code, e.Balance(t))
+	}
+	for range 2 {
+		if w := e.Post(hook(t, "notify_refund.form", testSecret, p.ID, 10000)); w.Code != http.StatusOK || w.Body.String() != `{"code":0}` {
+			t.Fatalf("частичный возврат: код %d %q", w.Code, w.Body.String())
+		}
+	}
+	if b, st := e.Balance(t), e.Store.Payment(p.ID).Status; b != 30000 || st != core.PayPaid {
+		t.Fatalf("возврат 100 из 300: баланс %d, платёж %s, ждали 30000 и paid", b, st)
+	}
+	alerts := 0
+	for _, k := range e.AdminKeys(t) {
+		if k == "admin.partial_refund" {
+			alerts++
+		}
+	}
+	if alerts != 1 {
+		t.Fatalf("тревог о частичном возврате %d, ждали 1: %v", alerts, e.AdminKeys(t))
+	}
+	if w := e.Post(hook(t, "notify_refund.form", testSecret, p.ID, 30000)); w.Code != http.StatusOK {
+		t.Fatalf("полный возврат: код %d", w.Code)
+	}
+	if b, st := e.Balance(t), e.Store.Payment(p.ID).Status; b != 0 || st != core.PayRefunded {
+		t.Fatalf("полный возврат: баланс %d, платёж %s", b, st)
 	}
 }
 

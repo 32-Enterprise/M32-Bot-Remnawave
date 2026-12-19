@@ -31,10 +31,11 @@ type Case struct {
 }
 
 type env struct {
-	c    *core.Core
-	st   *coretest.Store
-	user core.User
-	h    http.Handler
+	c     *core.Core
+	st    *coretest.Store
+	clock *coretest.Clock
+	user  core.User
+	h     http.Handler
 }
 
 func newEnv(t *testing.T, g pay.Gateway) *env {
@@ -44,14 +45,15 @@ func newEnv(t *testing.T, g pay.Gateway) *env {
 		t.Fatalf("у кассы %s нет общих настроек (gatewayDefs в settings): %v", g.Name(), err)
 	}
 	st := coretest.NewStore()
+	clock := coretest.NewClock(time.Now())
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	c := core.New(core.Deps{Store: st, Clock: coretest.NewClock(time.Now()), Config: cfg,
+	c := core.New(core.Deps{Store: st, Clock: clock, Config: cfg,
 		Gateways: []core.Gateway{g}, Log: log})
 	u, err := c.Register(context.Background(), 1001, "ivan", "ru")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &env{c: c, st: st, user: u, h: pay.Handler(c, []pay.Gateway{g}, log)}
+	return &env{c: c, st: st, clock: clock, user: u, h: pay.Handler(c, []pay.Gateway{g}, log)}
 }
 
 func (e *env) post(r *http.Request) int {

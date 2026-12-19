@@ -22,8 +22,10 @@ func init() {
 
 var _ core.Notifier = (*Bot)(nil)
 
-// moneyVars это подстановки, в которых ядро передаёт копейки: бот пишет их рублями.
-var moneyVars = map[string]bool{"amount": true, "missing": true, "revenue": true}
+// moneyVars это подстановки, в которых ядро передаёт копейки: бот пишет их рублями. want и got это ожидаемая и
+// пришедшая сумма в тревоге о неверной сумме. Сумму не в рублях ядро шлёт готовой строкой с кодом валюты, её бот
+// не трогает.
+var moneyVars = map[string]bool{"amount": true, "missing": true, "revenue": true, "want": true, "got": true}
 
 // userButton это кнопка следующего шага под уведомлением абоненту: куда ведёт и какой текст. Уведомление без
 // кнопки тест пропускает, только если оно в списке noticeNoButton с причиной.
