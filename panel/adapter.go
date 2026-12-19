@@ -2,6 +2,7 @@ package panel
 
 import (
 	"context"
+	"errors"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -18,8 +19,12 @@ func toCore(r Result) core.PanelResult {
 		FirstConnectedAt: r.FirstConnectedAt, ConnectKnown: r.ConnectKnown}
 }
 
-// coreErr переводит «не найдено» панели в ошибку ядра, остальное отдаёт как есть.
+// coreErr переводит «не найдено» панели в ошибку ядра, остальное отдаёт как есть. Другой пользователь под номером
+// абонента для ядра ErrPanelOther.
 func coreErr(err error) error {
+	if errors.Is(err, ErrOtherUser) {
+		return core.ErrPanelOther
+	}
 	if IsNotFound(err) {
 		return core.ErrNotFound
 	}

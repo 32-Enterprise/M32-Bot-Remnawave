@@ -167,15 +167,19 @@ func (p *Panel) byName(name string) string {
 	return ""
 }
 
-// Get читает абонента u по сохранённому идентификатору. Под ним другой пользователь: core.ErrNotFound.
+// Get читает абонента u по сохранённому идентификатору. Под ним другой пользователь: core.ErrPanelOther.
 func (p *Panel) Get(_ context.Context, u core.PanelUser) (core.PanelResult, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err := p.enter(); err != nil {
 		return core.PanelResult{}, err
 	}
-	if got, ok := p.users[u.Ref]; !ok || !owns(got, u) {
+	got, ok := p.users[u.Ref]
+	if !ok {
 		return core.PanelResult{}, core.ErrNotFound
+	}
+	if !owns(got, u) {
+		return core.PanelResult{}, core.ErrPanelOther
 	}
 	return p.result(u.Ref), nil
 }

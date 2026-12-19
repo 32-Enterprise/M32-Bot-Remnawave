@@ -110,5 +110,8 @@ func TestReconcileLeavesOtherUserBehindRef(t *testing.T) {
 		}
 		e.process(t)
 		untouched(t, e, sub.PanelUUID, until)
+		if fresh, err := e.c.Sub(ctx, e.user.ID); err != nil || fresh.PanelUUID != "" || fresh.SubURL != sub.SubURL {
+			t.Fatalf("номер другого пользователя не сброшен: %q, ссылка %s (%v)", fresh.PanelUUID, fresh.SubURL, err)
+		}
 	})
 }

@@ -16,15 +16,17 @@ import (
 // moved это база после переезда на новую панель 3.x: номера там идут заново, и номер абонента достался u2002
 // с устройством f1.
 type moved struct {
-	c     *core.Core
-	s     *CoreStore
-	uid   int64
-	sub   core.Subscription // подписка до переезда
-	panel *paneltest.Panel
+	c      *core.Core
+	s      *CoreStore
+	uid    int64
+	tariff int64
+	sub    core.Subscription // подписка до переезда
+	panel  *paneltest.Panel
 }
 
-// movePanel покупает абоненту подписку на одной панели 3.x и переезжает на новую.
-func movePanel(t *testing.T) moved {
+// movePanel покупает абоненту подписку на одной панели 3.x и переезжает на новую. expired: подписка истекла
+// до переезда, и старая панель об этом узнала.
+func movePanel(t *testing.T, expired bool) moved {
 	t.Helper()
 	ctx := context.Background()
 	s, uid := newCoreStore(t)
@@ -40,7 +42,7 @@ func movePanel(t *testing.T) moved {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := coretest.Adjust(ctx, c, uid, 100, "тест"); err != nil {
+	if _, err := coretest.Adjust(ctx, c, uid, 200, "тест"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := coretest.Buy(ctx, c, uid, tr.ID, 30); err != nil {
@@ -48,6 +50,15 @@ func movePanel(t *testing.T) moved {
 	}
 	if _, err := c.ProcessDue(ctx); err != nil {
 		t.Fatal(err)
+	}
+	if expired {
+		clock.Add(31 * 24 * time.Hour)
+		if _, err := c.ExpireDue(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.ProcessDue(ctx); err != nil {
+			t.Fatal(err)
+		}
 	}
 	sub, err := s.SubByUser(ctx, uid)
 	if err != nil || sub.PanelUUID == "" {
@@ -59,7 +70,7 @@ func movePanel(t *testing.T) moved {
 	if ref != sub.PanelUUID {
 		t.Fatalf("у другого пользователя номер %s, ждали %s", ref, sub.PanelUUID)
 	}
-	return moved{c: world(fresh), s: s, uid: uid, sub: sub, panel: fresh}
+	return moved{c: world(fresh), s: s, uid: uid, tariff: tr.ID, sub: sub, panel: fresh}
 }
 
 // other это пользователь u2002 новой панели.
@@ -79,7 +90,7 @@ func (m moved) other(t *testing.T) paneltest.User {
 func TestNewPanelDeviceOpsFindOwnUser(t *testing.T) {
 	ctx := context.Background()
 	t.Run("свой под другим номером", func(t *testing.T) {
-		m := movePanel(t)
+		m := movePanel(t, false)
 		before := m.other(t)
 		m.panel.Add(paneltest.User{Username: "u1001", TelegramID: 1001, Status: "ACTIVE", ExpireAt: m.sub.ExpiresAt, Devices: []string{"a", "b"}})
 		list, err := m.c.Devices(ctx, m.uid)
@@ -102,7 +113,7 @@ func TestNewPanelDeviceOpsFindOwnUser(t *testing.T) {
 		}
 	})
 	t.Run("своего нет", func(t *testing.T) {
-		m := movePanel(t)
+		m := movePanel(t, false)
 		before := m.other(t)
 		if list, err := m.c.Devices(ctx, m.uid); err != nil || len(list) != 0 {
 			t.Fatalf("своего нет, а устройства %+v (%v)", list, err)
@@ -120,4 +131,33 @@ func TestNewPanelDeviceOpsFindOwnUser(t *testing.T) {
 			t.Fatalf("ссылка в базе сменилась: %s", got.SubURL)
 		}
 	})
+}
+
+// Подписка истекла до переезда, и под её номером на новой панели другой пользователь: сверка сбрасывает устаревший
+// номер, другого пользователя не трогает. Продление заводит абонента в новой панели под его именем.
+func TestNewPanelExpiredSubDropsStaleRef(t *testing.T) {
+	ctx := context.Background()
+	m := movePanel(t, true)
+	before := m.other(t)
+	if n, err := m.c.Reconcile(ctx); err != nil || n != 0 {
+		t.Fatalf("сверка: %d расхождений (%v)", n, err)
+	}
+	if got, _ := m.s.SubByUser(ctx, m.uid); got.PanelUUID != "" {
+		t.Fatalf("у истёкшей подписки остался номер другого пользователя %q", got.PanelUUID)
+	}
+	if o := m.other(t); o.Status != "ACTIVE" || !o.ExpireAt.Equal(before.ExpireAt) || len(m.panel.Users()) != 1 {
+		t.Fatalf("панель изменилась: %+v", m.panel.Users())
+	}
+	if _, err := coretest.Buy(ctx, m.c, m.uid, m.tariff, 30); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.c.ProcessDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := m.s.SubByUser(ctx, m.uid); got.PanelUUID == "" || got.PanelUUID != m.panel.Ref("u1001") {
+		t.Fatalf("после продления подписка ведёт на %q, абонент в панели %q", got.PanelUUID, m.panel.Ref("u1001"))
+	}
+	if o := m.other(t); o.Status != "ACTIVE" || !o.ExpireAt.Equal(before.ExpireAt) {
+		t.Fatalf("другой пользователь изменён: %+v", o)
+	}
 }

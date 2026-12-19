@@ -57,6 +57,10 @@ type PanelDevice struct {
 	App  string
 }
 
+// ErrPanelOther значит, что под сохранённым номером абонента в панели другой пользователь. Для ядра это то же, что
+// «не найдено»: errors.Is(err, ErrNotFound) для неё истинно.
+var ErrPanelOther = fmt.Errorf("под номером абонента в панели другой пользователь: %w", ErrNotFound)
+
 // Panel это панель Remnawave глазами ядра. Реализует её пакет panel, в тестах стоит фейк.
 // Пользователь под сохранённым идентификатором u.Ref это абонент u, только если совпадает имя, второе имя или
 // Telegram ID: панель могли восстановить из копии или сменить на новую, и номер в 3.x мог достаться другому.
@@ -64,7 +68,7 @@ type Panel interface {
 	// Sync приводит абонента к состоянию u. Повторный вызов с тем же u ничего не меняет. Другого пользователя под
 	// u.Ref не трогает: ищет абонента по имени, а нет его, заводит заново.
 	Sync(ctx context.Context, u PanelUser) (PanelResult, error)
-	// Get читает абонента u по u.Ref. Под ним другой пользователь: ErrNotFound, как будто абонента нет.
+	// Get читает абонента u по u.Ref. Под ним другой пользователь: ErrPanelOther, как будто абонента нет.
 	Get(ctx context.Context, u PanelUser) (PanelResult, error)
 	// Devices, DeleteDevice, ResetDevices и RevokeLink работают с абонентом u: тем, кого нашла бы Sync. Нет его:
 	// ErrNotFound.

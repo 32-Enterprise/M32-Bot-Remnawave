@@ -84,7 +84,7 @@ func (s State) owns(u wireUser) bool {
 }
 
 // Get читает абонента s из панели по сохранённому идентификатору. Под ним другой пользователь (не совпали ни имя,
-// ни второе имя, ни Telegram ID): ответ «не найден», как будто абонента нет. Нужен для сверки с базой.
+// ни второе имя, ни Telegram ID): ErrOtherUser, это тоже ответ «не найден». Нужен для сверки с базой.
 func (c *Client) Get(ctx context.Context, s State) (Result, error) {
 	ct, err := c.current(ctx)
 	if err != nil {
@@ -98,7 +98,7 @@ func (c *Client) Get(ctx context.Context, s State) (Result, error) {
 		return Result{}, err
 	}
 	if !s.owns(u) {
-		return Result{}, &Error{Status: http.StatusNotFound, Msg: "под этим идентификатором другой абонент"}
+		return Result{}, ErrOtherUser
 	}
 	return ct.result(u, false), nil
 }
