@@ -78,17 +78,40 @@ func (g *Gateway) Configured() bool {
 }
 
 type createReq struct {
-	PaymentMethod  int64   `json:"paymentMethod"`
-	PaymentDetails details `json:"paymentDetails"`
-	Description    string  `json:"description"`
-	Return         string  `json:"return,omitempty"`
-	FailedURL      string  `json:"failedUrl,omitempty"`
-	Payload        string  `json:"payload"`
+	PaymentMethod  int64    `json:"paymentMethod"`
+	PaymentDetails details  `json:"paymentDetails"`
+	Description    string   `json:"description"`
+	Return         string   `json:"return,omitempty"`
+	FailedURL      string   `json:"failedUrl,omitempty"`
+	Payload        string   `json:"payload"`
+	Metadata       metadata `json:"metadata"`
 }
 
 type details struct {
 	Amount   json.Number `json:"amount"`
 	Currency string      `json:"currency"`
+}
+
+// UnmarshalJSON читает paymentDetails объектом. В ответе на создание платежа Platega отдаёт его строкой вида
+// «100 RUB»: такую строку не разбираем, сумму счёта касса берёт свою.
+func (d *details) UnmarshalJSON(b []byte) error {
+	if len(b) > 0 && b[0] == '"' {
+		*d = details{}
+		return nil
+	}
+	type plain details
+	return json.Unmarshal(b, (*plain)(d))
+}
+
+// metadata это покупатель для Platega: адрес (Telegram ID на telegram.org или подтверждённая почта) и номер у нас.
+// Пустой адрес не передаётся: форма спросит почту сама.
+type metadata struct {
+	Email  string `json:"user_email,omitempty"`
+	UserID string `json:"userId,omitempty"`
+}
+
+func buyer(p core.Payment) metadata {
+	return metadata{Email: p.Buyer.Email, UserID: p.Buyer.UserRef}
 }
 
 // apiTx это общие поля ответа и вебхука Platega.
@@ -151,6 +174,7 @@ func (g *Gateway) Create(ctx context.Context, p core.Payment) (core.Invoice, err
 		Description:    fmt.Sprintf("Пополнение %d", p.ID),
 		Return:         pay.ReturnURL(g.cfg.String("platega.return_url"), g.Return, p.ID),
 		Payload:        payloadPrefix + strconv.FormatInt(p.ID, 10),
+		Metadata:       buyer(p),
 	}
 	if req.PaymentMethod == 0 {
 		req.PaymentMethod = methodSBP
