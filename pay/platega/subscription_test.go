@@ -92,11 +92,15 @@ func TestSubscribes(t *testing.T) {
 }
 
 // Отмена подписки идёт в POST /subscription/{id}/cancel, повтор касса подтверждает снова (эндпоинт идемпотентен).
-// Без подтверждения отмены (подписка кассе неизвестна, сбой API, чужой ответ) это ошибка: ядро повторит отмену.
-// В тексте ошибки нет ни номера подписки, ни ключей.
+// Без подтверждения отмены (подписка кассе неизвестна, сбой API, чужой ответ) по живой подписке это ошибка: ядро
+// повторит отмену. В тексте ошибки нет ни номера подписки, ни ключей.
 func TestRevokeSubscription(t *testing.T) {
 	api, g := newAPI(t)
 	inv, err := g.CreateSubscription(t.Context(), core.Payment{ID: 7, Amount: 29900, Buyer: tgBuyer, Description: subDesc}, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	live, err := g.CreateSubscription(t.Context(), core.Payment{ID: 8, Amount: 29900, Buyer: tgBuyer, Description: subDesc}, 30)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,19 +122,58 @@ func TestRevokeSubscription(t *testing.T) {
 	}{
 		{"подписка кассе неизвестна", http.StatusNotFound, ""},
 		{"сбой кассы", http.StatusInternalServerError, ""},
-		{"ответ без статуса отмены", http.StatusOK, `{"subscriptionId":"` + inv.ExternalID + `","status":"Active"}`},
+		{"ответ без статуса отмены", http.StatusOK, `{"subscriptionId":"` + live.ExternalID + `","status":"Active"}`},
 		{"чужой ответ", http.StatusOK, `<html>ok</html>`},
 	}
 	for _, f := range failures {
 		api.cancelCode, api.cancelBody = f.code, f.body
-		err := g.Revoke(t.Context(), inv.ExternalID)
+		err := g.Revoke(t.Context(), live.ExternalID)
 		if err == nil {
 			t.Fatalf("%s: отмена считается сделанной", f.name)
 		}
-		for _, s := range []string{inv.ExternalID, "s3cret", "shop"} {
+		for _, s := range []string{live.ExternalID, "s3cret", "shop"} {
 			if strings.Contains(err.Error(), s) {
 				t.Fatalf("%s: в ошибке отмены номер подписки или ключ", f.name)
 			}
+		}
+	}
+}
+
+// Касса не подтвердила отмену, а подписка у неё не оформилась или уже отменена: по ней касса не спишет, отмена
+// сделана, и ядро её больше не повторяет. Подписка ждёт подтверждения, идёт или просрочена, или прочитать её
+// не вышло: ошибка, ядро повторит. В тексте ошибки нет ни номера подписки, ни ключей.
+func TestRevokeEndedSubscription(t *testing.T) {
+	api, g := newAPI(t)
+	inv, err := g.CreateSubscription(t.Context(), core.Payment{ID: 7, Amount: 29900, Buyer: tgBuyer, Description: subDesc}, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := inv.ExternalID
+	api.mu.Lock()
+	api.cancelCode = http.StatusBadRequest
+	api.mu.Unlock()
+	cases := []struct {
+		status string
+		done   bool
+	}{{"Failed", true}, {"Cancelled", true}, {"CANCELED", true}, {"Pending", false}, {"Active", false}, {"PastDue", false}}
+	for _, tc := range cases {
+		api.mu.Lock()
+		api.subs[ref]["status"] = tc.status
+		api.mu.Unlock()
+		if err := g.Revoke(t.Context(), ref); (err == nil) != tc.done {
+			t.Fatalf("подписка %s, отмена не подтверждена: %v", tc.status, err)
+		}
+	}
+	api.mu.Lock()
+	delete(api.subs, ref)
+	api.mu.Unlock()
+	err = g.Revoke(t.Context(), ref)
+	if err == nil {
+		t.Fatal("подписку не прочитать, а отмена считается сделанной")
+	}
+	for _, s := range []string{ref, "s3cret", "shop"} {
+		if strings.Contains(err.Error(), s) {
+			t.Fatal("в ошибке отмены номер подписки или ключ")
 		}
 	}
 }

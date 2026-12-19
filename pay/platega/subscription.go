@@ -74,12 +74,25 @@ func (g *Gateway) CreateSubscription(ctx context.Context, p core.Payment, days i
 }
 
 // Revoke отменяет подписку у Platega. Отмена у кассы идемпотентна: повтор тоже подтверждается. Отмена считается
-// сделанной только по ответу кассы со статусом отмены, любой другой ответ это ошибка, и ядро повторит отмену:
-// лишний повтор безопаснее списания после отключения.
+// сделанной по ответу кассы со статусом отмены, а если касса отмену не подтвердила, по статусу самой подписки:
+// не оформилась или уже отменена, и по ней касса не спишет. Иначе это ошибка, и ядро повторит отмену: лишний повтор
+// безопаснее списания после отключения.
 func (g *Gateway) Revoke(ctx context.Context, ref string) error {
 	if ref == "" {
 		return errors.New("нет номера подписки Platega")
 	}
+	err := g.cancel(ctx, ref)
+	if err == nil {
+		return nil
+	}
+	if s, serr := g.subscription(ctx, ref); serr == nil && s.Status.ended() {
+		return nil
+	}
+	return err
+}
+
+// cancel просит Platega отменить подписку ref: сделано, только если касса ответила статусом отмены.
+func (g *Gateway) cancel(ctx context.Context, ref string) error {
 	var out struct {
 		Status string `json:"status"`
 	}
