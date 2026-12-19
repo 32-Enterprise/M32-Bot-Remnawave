@@ -164,7 +164,10 @@ func (s *Sender) deliver(ctx context.Context, cfg Config, from, to string, msg [
 	if err := w.Close(); err != nil {
 		return fmt.Errorf("SMTP конец письма: %w", err)
 	}
-	return c.Quit()
+	// Сервер ответил 250 на конец письма: письмо принято. Ошибка QUIT на доставку не влияет, повтор отправил бы
+	// его второй раз.
+	_ = c.Quit()
+	return nil
 }
 
 // helloName берёт для EHLO домен отправителя: сервер получателя видит имя, которое совпадает с письмом.
