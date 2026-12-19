@@ -387,8 +387,10 @@ func (c *Core) afterTopup(tx Tx, p Payment, now time.Time) error {
 }
 
 // ReconcilePayments сверяет зависшие платежи с кассами: оплаченный зачисляется, просроченный помечается «истёк».
-// Срок жизни платежа в часах берётся из настройки pay.pending_hours. Потом ищет потерянные уведомления о продлении
-// подписок, которые ведёт касса (reconcileSubs).
+// Срок жизни платежа в часах берётся из настройки pay.pending_hours. Платёж подписки кассы, по которой касса уже
+// списала без уведомления, истекает без сообщения абоненту: деньги у него списаны, админы об этом знают
+// (subPaymentSeen), а позднее уведомление его зачислит. Потом ищет потерянные уведомления о продлении подписок,
+// которые ведёт касса (reconcileSubs).
 func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 	now := c.clock.Now()
 	list, err := c.store.PendingPayments(ctx, now.Add(-time.Minute))
@@ -398,6 +400,7 @@ func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 	ttl := time.Duration(c.cfg.Int("pay.pending_hours")) * time.Hour
 	credited := 0
 	for _, p := range list {
+		charged := false
 		g, ok := c.gateway(p.Gateway)
 		if ok && p.ExternalID != "" {
 			ev, err := g.Status(ctx, p)
@@ -408,6 +411,7 @@ func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 				if c.subPaymentSeen(ctx, p, ev, true) {
 					continue
 				}
+				charged = ev.ChargedUnseen || ev.Status == PayPaid
 			case ev.Status == PayPaid:
 				ev.PaymentID = p.ID
 				if err := c.Credit(ctx, p.Gateway, ev); err != nil {
@@ -419,7 +423,7 @@ func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 			}
 		}
 		if ttl > 0 && now.Sub(p.CreatedAt) > ttl {
-			if err := c.tx(ctx, func(tx Tx) error { return c.expirePayment(tx, p, now) }); err != nil {
+			if err := c.tx(ctx, func(tx Tx) error { return c.expirePayment(tx, p, !charged, now) }); err != nil {
 				return credited, err
 			}
 		}
@@ -428,10 +432,10 @@ func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 	return credited, nil
 }
 
-// expirePayment помечает платёж «истёк» и говорит об этом абоненту, чтобы он не ждал зачисления молча.
-func (c *Core) expirePayment(tx Tx, p Payment, now time.Time) error {
+// expirePayment помечает платёж «истёк», а с notify говорит об этом абоненту, чтобы он не ждал зачисления молча.
+func (c *Core) expirePayment(tx Tx, p Payment, notify bool, now time.Time) error {
 	changed, err := tx.SetPaymentStatus(p.ID, PayPending, PayExpired)
-	if err != nil || !changed {
+	if err != nil || !changed || !notify {
 		return err
 	}
 	vars := map[string]string{"amount": strconv.FormatInt(p.Amount, 10), "gateway": p.Gateway, "payment_id": strconv.FormatInt(p.ID, 10)}

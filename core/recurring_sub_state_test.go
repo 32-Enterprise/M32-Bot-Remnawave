@@ -430,6 +430,41 @@ func TestSubscriptionReconcile(t *testing.T) {
 	}
 }
 
+// Касса списала первый платёж подписки, а уведомления так и нет: по сроку жизни платежа сверка закрывает его как
+// истёкший без сообщения абоненту «платёж истёк» (деньги у абонента списаны, админы о списании знают), а уведомление,
+// которое пришло потом, зачисляет его. Подписка, которую абонент не подтвердил, истекает с сообщением, как платёж.
+func TestSubscriptionChargedUnseenExpiresQuietly(t *testing.T) {
+	for _, charged := range []bool{true, false} {
+		t.Run(strconv.FormatBool(charged), func(t *testing.T) {
+			e := newSubEnv(t)
+			ctx := context.Background()
+			p, sub := e.firstSub(t)
+			e.sg.Sub[sub] = core.GatewayEvent{Status: core.PayPending, ChargedUnseen: charged}
+			e.clock.Add(25 * time.Hour)
+			if _, err := e.c.ReconcilePayments(ctx); err != nil {
+				t.Fatal(err)
+			}
+			e.process(t)
+			want := 1
+			if charged {
+				want = 0
+			}
+			if got := e.st.Payment(p.ID).Status; got != core.PayExpired || e.sent("notify.pay_expired") != want {
+				t.Fatalf("платёж %s, сообщений «платёж истёк» %d, ждали %d", got, e.sent("notify.pay_expired"), want)
+			}
+			if !charged {
+				return
+			}
+			if err := e.hookCharge(sub, "charge-1", price); err != nil {
+				t.Fatal(err)
+			}
+			if got := e.st.Payment(p.ID).Status; got != core.PayPaid || topups(e.st, p.ID) != 1 {
+				t.Fatalf("позднее уведомление: платёж %s, зачислений %d", got, topups(e.st, p.ID))
+			}
+		})
+	}
+}
+
 // Уведомление о продлении подписки кассы потерялось: после конца срока сверка спрашивает кассу о подписке, и
 // списание без уведомления даёт админам одну тревогу за период. До конца срока и в первые 35 минут после него
 // тревоги нет, повторы сверки и задача списаний второй не дают, деньги и срок не двигаются.
