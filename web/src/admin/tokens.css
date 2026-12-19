@@ -62,6 +62,10 @@ html:root {
   --warn-bg: color-mix(in srgb, var(--warn) 12%, var(--surface));
   --danger-bg: color-mix(in srgb, var(--danger) 12%, var(--surface));
   --muted-bg: var(--n3);
+  /* Плашки «Нужно внимание»: рамка цветом повода, обычное дело на лёгком тоне бренда. */
+  --danger-line: color-mix(in srgb, var(--danger) 22%, var(--surface));
+  --warn-line: color-mix(in srgb, var(--warn) 22%, var(--surface));
+  --accent-bg: color-mix(in srgb, var(--accent) 7%, var(--surface));
   --soft-ok: var(--ok-bg);
   --soft-warn: var(--warn-bg);
   --soft-danger: var(--danger-bg);

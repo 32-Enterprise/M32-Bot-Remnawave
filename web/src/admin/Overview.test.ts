@@ -96,27 +96,39 @@ describe('экран «Сводка»', () => {
     expect(root.querySelector('.stat-row .stat-card')?.querySelector('.chg')).toBeNull()
   })
 
-  it('«Нужно внимание»: у каждого пункта пояснение и кнопка экрана решения, первая главная', async () => {
+  it('«Нужно внимание» плашками: цвет повода, суть, пояснение и своя кнопка, срочное сверху', async () => {
     server()
     const root = await showScreen(Overview)
     const attn = root.querySelector('.attn')!
     expect(text(attn.querySelector('h2'))).toBe('Нужно внимание')
     expect(text(attn.querySelector('.n'))).toBe('4')
     // Срочное сверху: поддержка в тупик (опасность) раньше ждущих платежей, дальше порядок ядра.
-    expect([...attn.querySelectorAll('.att b')].map((b) => b.textContent)).toEqual([
+    const plates = [...attn.querySelectorAll('li.plate')]
+    expect(plates.map((p) => p.className.replace(/svelte-\S+/g, '').trim())).toEqual(['plate danger', 'plate warn', 'plate warn', 'plate warn'])
+    expect(plates.map((p) => p.querySelector('b')?.textContent)).toEqual([
       'Поддержка ведёт в тупик',
       '2 платежа ждут ответа кассы',
       'Группа уведомлений не привязана',
       'Включены техработы',
     ])
-    const go = [...attn.querySelectorAll<HTMLAnchorElement>('.go a')]
+    const go = plates.map((p) => p.querySelector<HTMLAnchorElement>('a.go')!)
     expect(go.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Указать контакт', '#/settings/support.contact'],
       ['Проверить', '#/money/payments/pending'],
       ['Привязать', '#/system/notifications'],
       ['Открыть', '#/system/maintenance'],
     ])
-    expect(go.map((a) => a.classList.contains('primary'))).toEqual([true, false, false, false])
+    // Цветом бренда только кнопка обычного дела; на плашках опасности и внимания кнопки белые.
+    expect(go.map((a) => a.classList.contains('primary'))).toEqual([false, false, false, false])
+  })
+
+  it('заявка на вывод плашкой обычного дела с кнопкой цветом бренда', async () => {
+    const withdraw = { kind: 'withdrawals', screen: 'withdrawals', target: '', title: '', count: 1, amount: 80000, since: null, users: [] }
+    server({ 'GET /attention': { items: [withdraw, ...attention.items] } })
+    const root = await showScreen(Overview)
+    const plates = [...root.querySelectorAll('.attn li.plate')]
+    expect(plates.at(-1)?.className).toContain('accent')
+    expect(plates.at(-1)?.querySelector('a.go')?.classList.contains('primary')).toBe(true)
   })
 
   it('под заголовком активные подписки и дела по числу плашек, до ответа строки нет', async () => {
@@ -139,7 +151,7 @@ describe('экран «Сводка»', () => {
     server({ 'GET /attention': golden<AdminAttention>('admin_attention_ok') })
     const root = await showScreen(Overview)
     expect(text(root.querySelector('.attn .line'))).toBe('Всё в порядке')
-    expect(root.querySelector('.attn .att, .attn .n')).toBeNull()
+    expect(root.querySelector('.attn .plate, .attn .n')).toBeNull()
   })
 
   it('последние платежи: только оплаченные, шесть строк, строка ведёт в карточку, ссылка на все платежи', async () => {

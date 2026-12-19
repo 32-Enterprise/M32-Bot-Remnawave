@@ -116,6 +116,24 @@ describe('контраст', () => {
     }
   })
 
+  // Плашки «Нужно внимание»: суть цветом повода (у обычного дела цветом текста), пояснение вторым текстом, номера
+  // абонентов цветом текста с подчёркиванием.
+  it('плашки «Нужно внимание» держат 4.5 на всех палитрах в обеих темах', () => {
+    const plates: [string, string][] = [
+      ['danger-bg', 'danger-fg'],
+      ['warn-bg', 'warn-fg'],
+      ['accent-bg', 'text'],
+    ]
+    for (const { name, env } of cases) {
+      for (const [bg, title] of plates) {
+        for (const ink of [title, 'ink-2', 'text']) {
+          const c = contrast(color(`var(--${ink})`, env), color(`var(--${bg})`, env))
+          expect(c, `${name} ${ink} на ${bg}`).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+    }
+  })
+
   it('фон метки: 12% цвета статуса поверх поверхности', () => {
     for (const st of ['ok', 'warn', 'danger']) expect(light[`${st}-bg`]).toBe(`color-mix(in srgb, var(--${st}) 12%, var(--surface))`)
   })
@@ -193,12 +211,13 @@ describe('цвет бренда только в разрешённых мест�
     }
   })
 
-  it('тон бренда только у подложки меню: 5% к фону в светлой, 7% в тёмной', () => {
+  it('тон бренда только у подложки меню (5% к фону в светлой, 7% в тёмной) и плашки обычного дела', () => {
     const darkOwn = block(tokens, "html:root[data-theme='dark']")
     expect(tokens).not.toMatch(/--(tint|nav-on):/)
     expect(light.side).toBe('color-mix(in srgb, var(--accent) 5%, var(--bg))')
     expect(darkOwn.side).toBe('color-mix(in srgb, var(--accent) 7%, var(--bg))')
-    for (const [k, v] of [...Object.entries(light), ...Object.entries(darkOwn)]) if (/var\(--accent\)/.test(v)) expect(k).toBe('side')
+    for (const [k, v] of [...Object.entries(light), ...Object.entries(darkOwn)]) if (/var\(--accent\)/.test(v)) expect(['side', 'accent-bg'], k).toContain(k)
+    expect(light['accent-bg']).toBe('color-mix(in srgb, var(--accent) 7%, var(--surface))')
     const users = sources.filter((x) => /var\(--side\)/.test(x.src)).map((x) => x.name)
     expect(users).toEqual(['./ui/Sidebar.svelte'])
   })
