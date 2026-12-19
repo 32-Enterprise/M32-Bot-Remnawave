@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"testing"
 	"time"
@@ -44,7 +45,8 @@ func newEmailEnv(t *testing.T) *emailEnv {
 	return &emailEnv{env: e, mail: m, u: u}
 }
 
-// Почтовый абонент покупает подписку: в панели он называется e<номер>, подтверждение уходит письмом, не в Telegram.
+// Почтовый абонент покупает подписку: в панели он называется e<номер> не короче трёх знаков (e01), подтверждение
+// уходит письмом, не в Telegram.
 func TestEmailUserBuys(t *testing.T) {
 	e := newEmailEnv(t)
 	ctx := context.Background()
@@ -58,9 +60,9 @@ func TestEmailUserBuys(t *testing.T) {
 	if err != nil || sub.PanelUUID == "" {
 		t.Fatalf("подписка не попала в панель: %+v (%v)", sub, err)
 	}
-	pu, ok := e.panel.User("e" + i64s(e.u.ID))
-	if !ok {
-		t.Fatal("в панели нет абонента с именем e<номер>")
+	pu, ok := e.panel.User(mailName(e.u.ID))
+	if !ok || e.u.ID >= 10 {
+		t.Fatalf("в панели нет абонента %s", mailName(e.u.ID))
 	}
 	if pu.TgID != 0 {
 		t.Fatal("в панель ушёл Telegram ID у абонента без Telegram")
@@ -185,7 +187,7 @@ func TestPanelEventFindsEmailUser(t *testing.T) {
 	if err != nil || sub.PanelUUID == "" {
 		t.Fatalf("подписка не в панели: %+v %v", sub, err)
 	}
-	name := "e" + i64s(e.u.ID)
+	name := mailName(e.u.ID)
 	for _, wrong := range []string{"", "чужой-uuid"} {
 		before := e.st.Pending(core.KindMail)
 		if err := e.c.HandlePanelEvent(ctx, core.PanelEvent{Scope: "user", Name: core.EventTrafficLimited, Username: name, PanelUUID: wrong}); err != nil {
@@ -206,6 +208,9 @@ func TestPanelEventFindsEmailUser(t *testing.T) {
 }
 
 func i64s(n int64) string { return strconv.FormatInt(n, 10) }
+
+// mailName это имя абонента без Telegram в панели: e<номер>, не короче трёх знаков.
+func mailName(id int64) string { return fmt.Sprintf("e%02d", id) }
 
 // Кассы, привязанные к Telegram, не показываются абоненту без Telegram и не создают платёж.
 func TestTelegramOnlyGatewaysHiddenFromEmailUser(t *testing.T) {

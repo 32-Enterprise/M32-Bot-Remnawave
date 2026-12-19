@@ -14,7 +14,7 @@ func TestLinkTelegramQueuesPanelSync(t *testing.T) {
 	e := newEmailEnv(t)
 	ctx := context.Background()
 	e.bought2(t)
-	mail := "e" + i64s(e.u.ID)
+	mail := mailName(e.u.ID)
 	before, ok := e.panel.User(mail)
 	if !ok {
 		t.Fatalf("в панели нет %s", mail)

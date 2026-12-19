@@ -158,6 +158,9 @@ func (p *Panel) Sync(_ context.Context, u core.PanelUser) (core.PanelResult, err
 		}
 	}
 	if ref == "" {
+		if len(u.Username) < 3 { // как настоящая панель: имя от трёх знаков
+			return core.PanelResult{}, errors.New("панель: имя короче трёх знаков")
+		}
 		p.next++
 		ref = fmt.Sprintf("ref-%d", p.next)
 	}

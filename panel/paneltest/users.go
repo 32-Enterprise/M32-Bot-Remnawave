@@ -149,6 +149,10 @@ func (p *Panel) createUser(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "username is required")
 		return
 	}
+	if len(b.Username) < 3 {
+		fail(w, http.StatusBadRequest, "Username must be at least 3 characters")
+		return
+	}
 	if p.findName(b.Username) != nil {
 		fail(w, http.StatusBadRequest, "user already exists")
 		return

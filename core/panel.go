@@ -315,5 +315,6 @@ func panelName(u User) string {
 	return fmt.Sprintf("u%d", u.TgID)
 }
 
-// mailName это почтовое имя абонента в панели: e<номер>.
-func mailName(id int64) string { return fmt.Sprintf("e%d", id) }
+// mailName это почтовое имя абонента в панели: e<номер>, не короче трёх знаков, как требует панель: e01-e09,
+// дальше e10, e11 и так далее.
+func mailName(id int64) string { return fmt.Sprintf("e%02d", id) }

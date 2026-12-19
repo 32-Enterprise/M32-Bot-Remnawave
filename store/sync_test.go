@@ -186,3 +186,40 @@ func TestLinkedEmailUserKeepsOnePanelUser(t *testing.T) {
 		t.Fatalf("подписка ведёт на %q, а не на %q", saved.PanelUUID, fake.Ref(mailName))
 	}
 }
+
+// Абонент без Telegram с номером меньше 10 попадает в панель: имя от трёх знаков, e01-e09, панель короче не примет.
+func TestShortEmailUserCreatedInPanel(t *testing.T) {
+	s, _ := newCoreStore(t)
+	ctx := context.Background()
+	fake := paneltest.New(t, paneltest.V3)
+	clock := coretest.NewClock(time.Now().UTC().Truncate(time.Second))
+	c := core.New(core.Deps{Store: s, Clock: clock, Config: coretest.NewConfig(t),
+		Panel: panel.CoreAdapter{Client: panel.New(fake.URL(), paneltest.Token, nil)}, OwnerID: 1})
+	var uid int64
+	err := s.Tx(ctx, func(tx core.Tx) error {
+		var err error
+		uid, err = tx.CreateUser(core.User{Email: "ivan@example.com", EmailVerifiedAt: clock.Now(), Lang: "ru", RefCode: "mail1", CreatedAt: clock.Now()})
+		return err
+	})
+	if err != nil || uid >= 10 {
+		t.Fatalf("абонент %d: %v", uid, err)
+	}
+	tr, err := c.SaveTariff(ctx, c.ConsoleActor(), core.Tariff{Name: "Месяц", Active: true, Squads: []string{"11111111-1111-1111-1111-111111111111"},
+		Periods: []core.Period{{Days: 30, Price: 100}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coretest.Adjust(ctx, c, uid, 100, "тест"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coretest.Buy(ctx, c, uid, tr.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ProcessDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	want := fmt.Sprintf("e%02d", uid)
+	if users := fake.Users(); len(users) != 1 || users[0].Username != want || users[0].Status != "ACTIVE" {
+		t.Fatalf("в панели не то, ждали %s: %+v", want, users)
+	}
+}
