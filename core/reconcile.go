@@ -10,7 +10,8 @@ import (
 // Reconcile сверяет базу с панелью. Если абонент в панели расходится с базой (кто-то поправил его руками),
 // ставится задача вернуть панель к базе, а админ получает одно сообщение о расхождениях. Абонента, которого
 // в панели нет (удалили руками, панель восстановили из старой копии), сверка видит выключенным: у живой подписки
-// это расхождение, и синхронизация создаёт его заново.
+// это расхождение, и синхронизация создаёт его заново. Другой пользователь под номером абонента для сверки то же,
+// что пустое место: его она не трогает.
 // Возвращает число расхождений.
 func (c *Core) Reconcile(ctx context.Context) (int, error) {
 	subs, err := c.store.SubsInPanel(ctx)
@@ -24,13 +25,6 @@ func (c *Core) Reconcile(ctx context.Context) (int, error) {
 	}
 	var diff []int64
 	for _, s := range subs {
-		got, err := c.panel.Get(ctx, s.PanelUUID)
-		if errors.Is(err, ErrNotFound) {
-			got = PanelResult{}
-		} else if err != nil {
-			c.log.Warn("сверка: панель не ответила", "sub", s.ID, "err", err)
-			continue
-		}
 		u, err := c.store.User(ctx, s.UserID)
 		if err != nil {
 			return 0, err
@@ -40,6 +34,13 @@ func (c *Core) Reconcile(ctx context.Context) (int, error) {
 			if cand.ID == s.TariffID {
 				t = cand
 			}
+		}
+		got, err := c.panel.Get(ctx, c.panelUser(s, u, t, now))
+		if errors.Is(err, ErrNotFound) {
+			got = PanelResult{}
+		} else if err != nil {
+			c.log.Warn("сверка: панель не ответила", "sub", s.ID, "err", err)
+			continue
 		}
 		if differs(s, got, !u.BannedAt.IsZero(), c.deviceLimitToCheck(s, t, u, now), now) {
 			c.log.Warn("сверка: панель расходится с базой", "sub", s.ID,

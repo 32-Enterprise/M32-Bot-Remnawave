@@ -75,7 +75,7 @@ func TestPanelOpsGoThroughQueue(t *testing.T) {
 		t.Fatalf("выполненные действия остались в очереди: %d", n)
 	}
 	saved, _ := e.c.Sub(ctx, e.user.ID)
-	if got, _ := e.panel.Get(ctx, sub.PanelUUID); saved.SubURL != got.SubURL {
+	if got, _ := e.panel.Get(ctx, core.PanelUser{Ref: sub.PanelUUID, TgID: e.user.TgID}); saved.SubURL != got.SubURL {
 		t.Fatalf("в базе %s, в панели %s", saved.SubURL, got.SubURL)
 	}
 }
@@ -135,7 +135,7 @@ func TestRevokeSaveFailedRetried(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved, _ := e.c.Sub(ctx, e.user.ID)
-	if got, _ := e.panel.Get(ctx, saved.PanelUUID); saved.SubURL != got.SubURL {
+	if got, _ := e.panel.Get(ctx, core.PanelUser{Ref: saved.PanelUUID, TgID: e.user.TgID}); saved.SubURL != got.SubURL {
 		t.Fatalf("в базе %s, в панели %s", saved.SubURL, got.SubURL)
 	}
 	if n := e.st.Pending(core.KindPanelOp); n != 0 {

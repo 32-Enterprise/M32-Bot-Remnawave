@@ -59,16 +59,20 @@ type PanelDevice struct {
 }
 
 // Panel это панель Remnawave глазами ядра. Реализует её пакет panel, в тестах стоит фейк.
+// Пользователь под сохранённым идентификатором u.Ref это абонент u, только если совпадает имя, второе имя или
+// Telegram ID: панель могли восстановить из копии или сменить на новую, и номер в 3.x мог достаться другому.
 type Panel interface {
-	// Sync приводит абонента к состоянию u. Повторный вызов с тем же u ничего не меняет.
+	// Sync приводит абонента к состоянию u. Повторный вызов с тем же u ничего не меняет. Другого пользователя под
+	// u.Ref не трогает: ищет абонента по имени, а нет его, заводит заново.
 	Sync(ctx context.Context, u PanelUser) (PanelResult, error)
-	Get(ctx context.Context, ref string) (PanelResult, error)
+	// Get читает абонента u по u.Ref. Под ним другой пользователь: ErrNotFound, как будто абонента нет.
+	Get(ctx context.Context, u PanelUser) (PanelResult, error)
 	Devices(ctx context.Context, ref string) ([]PanelDevice, error)
 	DeleteDevice(ctx context.Context, ref, hwid string) error
 	ResetDevices(ctx context.Context, ref string) error
 	RevokeLink(ctx context.Context, ref string) (PanelResult, error)
-	// ResetTraffic обнуляет счётчик израсходованного трафика абонента.
-	ResetTraffic(ctx context.Context, ref string) error
+	// ResetTraffic обнуляет счётчик израсходованного трафика абонента u: того, кого нашла бы Sync. Нет его: ErrNotFound.
+	ResetTraffic(ctx context.Context, u PanelUser) error
 	// EachUser читает всех пользователей панели страницами. Только чтение, для импорта.
 	EachUser(ctx context.Context, fn func(PanelPage) error) error
 }
@@ -167,10 +171,10 @@ func (c *Core) loadWant(ctx context.Context, subID int64) (PanelUser, Subscripti
 }
 
 // keepSquads снимает сквады абонента в панели перед тем, как мягкий доступ их заменит. Снимок один на мягкий доступ.
-func (c *Core) keepSquads(ctx context.Context, sub Subscription) error {
+func (c *Core) keepSquads(ctx context.Context, want PanelUser, sub Subscription) error {
 	var squads []string
 	if sub.PanelUUID != "" {
-		got, err := c.panel.Get(ctx, sub.PanelUUID)
+		got, err := c.panel.Get(ctx, want)
 		if err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
@@ -205,7 +209,7 @@ func (c *Core) dropKeptSquads(ctx context.Context, subID int64) error {
 func (c *Core) syncSub(ctx context.Context, subID int64) error {
 	want, sub, err := c.loadWant(ctx, subID)
 	if err == nil && sub.InGrace(c.clock.Now()) && !sub.GraceSquadsKept {
-		if err = c.keepSquads(ctx, sub); err == nil {
+		if err = c.keepSquads(ctx, want, sub); err == nil {
 			want, sub, err = c.loadWant(ctx, subID)
 		}
 	}
@@ -263,12 +267,7 @@ func runPanelSync(ctx context.Context, c *Core, payload []byte, attempts int) er
 // сброс ставили: тот же мягкий доступ идёт (вход) или он тот же закончился продлением (выход). Иначе ничего не
 // делает. После resetGiveUp неудач сбрасывать перестаёт и зовёт админов.
 func (c *Core) resetTraffic(ctx context.Context, t PanelSyncTask, attempts int) error {
-	var sub Subscription
-	err := c.store.Tx(ctx, func(tx Tx) error {
-		var err error
-		sub, err = tx.Sub(t.SubID)
-		return err
-	})
+	want, sub, err := c.loadWant(ctx, t.SubID)
 	if errors.Is(err, ErrNotFound) {
 		return nil
 	}
@@ -282,7 +281,7 @@ func (c *Core) resetTraffic(ctx context.Context, t PanelSyncTask, attempts int) 
 	if !same || sub.PanelUUID == "" {
 		return nil // положение изменилось или абонента в панели ещё нет: сбрасывать нечего
 	}
-	err = c.panel.ResetTraffic(ctx, sub.PanelUUID)
+	err = c.panel.ResetTraffic(ctx, want)
 	if err == nil || errors.Is(err, ErrNotFound) {
 		return nil
 	}

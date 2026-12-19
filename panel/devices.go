@@ -75,14 +75,19 @@ func (c *Client) RevokeLink(ctx context.Context, ref string) (Result, error) {
 	return ct.result(u, false), nil
 }
 
-// ResetTraffic обнуляет счётчик израсходованного трафика абонента. Повтор безопасен.
-func (c *Client) ResetTraffic(ctx context.Context, ref string) error {
+// ResetTraffic обнуляет счётчик израсходованного трафика абонента s: того, кого нашла бы синхронизация. Другого
+// пользователя под сохранённым идентификатором не трогает. Абонента в панели нет: ответ «не найден». Повтор безопасен.
+func (c *Client) ResetTraffic(ctx context.Context, s State) error {
 	ct, err := c.current(ctx)
 	if err != nil {
 		return err
 	}
-	if !ct.validRef(ref) {
-		return errors.New("panel: не указан абонент")
+	u, found, err := c.find(ctx, ct, s)
+	if err != nil {
+		return err
 	}
-	return c.do(ctx, http.MethodPost, userPath(ref)+"/actions/reset-traffic", map[string]any{}, nil)
+	if !found {
+		return &Error{Status: http.StatusNotFound, Msg: "абонент не найден"}
+	}
+	return c.do(ctx, http.MethodPost, userPath(ct.refOf(u))+"/actions/reset-traffic", map[string]any{}, nil)
 }

@@ -26,17 +26,22 @@ func coreErr(err error) error {
 	return err
 }
 
-func (a CoreAdapter) Sync(ctx context.Context, u core.PanelUser) (core.PanelResult, error) {
-	res, err := a.Client.Sync(ctx, State{
+// toState переводит абонента ядра в состояние абонента панели.
+func toState(u core.PanelUser) State {
+	return State{
 		PanelID: u.Ref, Username: u.Username, AltUsername: u.AltUsername, TelegramID: u.TgID, ExpireAt: u.ExpireAt,
 		TrafficLimitBytes: u.TrafficBytes, Strategy: Strategy(u.Reset), DeviceLimit: u.Devices,
 		Squads: u.Squads, Enabled: u.Enabled, Description: u.Description, StaleDescription: u.StaleDescription,
-	})
+	}
+}
+
+func (a CoreAdapter) Sync(ctx context.Context, u core.PanelUser) (core.PanelResult, error) {
+	res, err := a.Client.Sync(ctx, toState(u))
 	return toCore(res), coreErr(err)
 }
 
-func (a CoreAdapter) Get(ctx context.Context, ref string) (core.PanelResult, error) {
-	res, err := a.Client.Get(ctx, ref)
+func (a CoreAdapter) Get(ctx context.Context, u core.PanelUser) (core.PanelResult, error) {
+	res, err := a.Client.Get(ctx, toState(u))
 	return toCore(res), coreErr(err)
 }
 
@@ -63,8 +68,8 @@ func (a CoreAdapter) RevokeLink(ctx context.Context, ref string) (core.PanelResu
 	return toCore(res), coreErr(err)
 }
 
-func (a CoreAdapter) ResetTraffic(ctx context.Context, ref string) error {
-	return coreErr(a.Client.ResetTraffic(ctx, ref))
+func (a CoreAdapter) ResetTraffic(ctx context.Context, u core.PanelUser) error {
+	return coreErr(a.Client.ResetTraffic(ctx, toState(u)))
 }
 
 // EachUser читает пользователей панели наибольшими страницами и отдаёт их ядру для импорта.

@@ -150,13 +150,7 @@ func (p *Panel) Sync(_ context.Context, u core.PanelUser) (core.PanelResult, err
 	if err := p.enter(); err != nil {
 		return core.PanelResult{}, err
 	}
-	ref := u.Ref
-	if _, ok := p.users[ref]; !ok {
-		ref = p.byName(u.Username)
-		if ref == "" && u.AltUsername != "" {
-			ref = p.byName(u.AltUsername)
-		}
-	}
+	ref := p.find(u)
 	if ref == "" {
 		if len(u.Username) < 3 { // как настоящая панель: имя от трёх знаков
 			return core.PanelResult{}, errors.New("панель: имя короче трёх знаков")
@@ -187,16 +181,17 @@ func (p *Panel) byName(name string) string {
 	return ""
 }
 
-func (p *Panel) Get(_ context.Context, ref string) (core.PanelResult, error) {
+// Get читает абонента u по сохранённому идентификатору. Под ним другой пользователь: core.ErrNotFound.
+func (p *Panel) Get(_ context.Context, u core.PanelUser) (core.PanelResult, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err := p.enter(); err != nil {
 		return core.PanelResult{}, err
 	}
-	if _, ok := p.users[ref]; !ok {
+	if got, ok := p.users[u.Ref]; !ok || !owns(got, u) {
 		return core.PanelResult{}, core.ErrNotFound
 	}
-	return p.result(ref), nil
+	return p.result(u.Ref), nil
 }
 
 func (p *Panel) Devices(_ context.Context, ref string) ([]core.PanelDevice, error) {
@@ -276,8 +271,8 @@ func (n *Notifier) Confirm(_ context.Context, t core.ConfirmTask) error {
 	return nil
 }
 
-// ResetTraffic считает сброс счётчика трафика абонента.
-func (p *Panel) ResetTraffic(_ context.Context, ref string) error {
+// ResetTraffic считает сброс счётчика трафика абонента u: того, кого нашла бы синхронизация.
+func (p *Panel) ResetTraffic(_ context.Context, u core.PanelUser) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err := p.enter(); err != nil {
@@ -286,7 +281,8 @@ func (p *Panel) ResetTraffic(_ context.Context, ref string) error {
 	if p.FailReset {
 		return ErrPanelDown
 	}
-	if _, ok := p.users[ref]; !ok {
+	ref := p.find(u)
+	if ref == "" {
 		return core.ErrNotFound
 	}
 	p.resets[ref]++

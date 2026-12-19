@@ -307,13 +307,15 @@ func TestResetTraffic(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := c.ResetTraffic(ctx, res.PanelID); err != nil {
+			st := sampleState()
+			st.PanelID = res.PanelID
+			if err := c.ResetTraffic(ctx, st); err != nil {
 				t.Fatal(err)
 			}
 			if got := p.Users()[0].TrafficResets; got != 1 {
 				t.Fatalf("счётчик сброшен %d раз", got)
 			}
-			if err := c.ResetTraffic(ctx, ""); err == nil {
+			if err := c.ResetTraffic(ctx, panel.State{}); err == nil {
 				t.Fatal("пустой абонент принят")
 			}
 		})
@@ -368,7 +370,7 @@ func TestDeviceLimitSentOnCreateAndUpdate(t *testing.T) {
 					t.Fatalf("обновление до %d: %+v %v, в панели %d", want, res, err, p.Users()[0].DeviceLimit)
 				}
 			}
-			got, err := c.Get(ctx, res.PanelID)
+			got, err := c.Get(ctx, st)
 			if err != nil || got.DeviceLimit != 2 {
 				t.Fatalf("чтение: %+v %v", got, err)
 			}
@@ -392,7 +394,7 @@ func TestSquadsInResultAndKeptOnEmptyUpdate(t *testing.T) {
 			if _, err := c.Sync(ctx, st); err != nil {
 				t.Fatal(err)
 			}
-			got, err := c.Get(ctx, res.PanelID)
+			got, err := c.Get(ctx, st)
 			if err != nil || len(got.Squads) != 1 {
 				t.Fatalf("после обновления без сквадов: %+v %v", got, err)
 			}
