@@ -47,17 +47,19 @@ func queuePanelOp(tx Tx, t PanelOpTask, now time.Time) (int64, error) {
 
 // runQueuedOp выполняет записанное действие сразу, чтобы абонент увидел итог. Панель не ответила: ничего
 // не изменилось, задача закрывается, абонент получает ErrPanelDown и решает сам, повторить ли. Панель выполнила,
-// а база не записала: задача остаётся, воркер повторит её и доведёт базу до панели.
+// а база не записала: задача остаётся, воркер повторит её и доведёт базу до панели. Задача закрывается и тогда,
+// когда срок обработчика вышел, пока панель висела: иначе воркер повторил бы действие сам через opHold.
 func (c *Core) runQueuedOp(ctx context.Context, id int64, t PanelOpTask) error {
 	err := c.runPanelOp(ctx, t)
+	keep := context.WithoutCancel(ctx)
 	var saved errOpSaved
 	if errors.As(err, &saved) {
-		if ferr := c.store.TaskFailed(ctx, id, 1, c.clock.Now().Add(backoff(1)), c.shortErr(err)); ferr != nil {
+		if ferr := c.store.TaskFailed(keep, id, 1, c.clock.Now().Add(backoff(1)), c.shortErr(err)); ferr != nil {
 			c.log.Warn("действие с панелью не отложено", "task", id, "err", ferr)
 		}
 		return saved.err
 	}
-	if derr := c.store.TaskDone(ctx, id, c.clock.Now()); derr != nil {
+	if derr := c.store.TaskDone(keep, id, c.clock.Now()); derr != nil {
 		c.log.Warn("действие с панелью не закрыто", "task", id, "err", derr)
 	}
 	return c.panelErr(t.Op, err)
