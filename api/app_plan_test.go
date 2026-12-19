@@ -1,6 +1,7 @@
 package api
 
 import (
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -96,7 +97,7 @@ func TestAddonsBuy(t *testing.T) {
 	if rec := e.as(tok, "POST", "/api/app/addons/traffic", `{"gb":7}`); rec.Code != 409 {
 		t.Fatalf("пакета нет в настройке: %d", rec.Code)
 	}
-	rec = e.as(tok, "POST", "/api/app/addons/device", "{}")
+	rec = e.as(tok, "POST", "/api/app/addons/device", `{"price":10000}`)
 	decode(t, rec, &sub)
 	if rec.Code != 200 || sub.ExtraDevices != 1 || sub.Devices != 4 {
 		t.Fatalf("докупка устройства: %d %s", rec.Code, rec.Body)
@@ -111,7 +112,7 @@ func TestAddonsBuy(t *testing.T) {
 	codes := make(chan int, 2)
 	var wg sync.WaitGroup
 	for range 2 {
-		wg.Go(func() { codes <- e.as(tok, "POST", "/api/app/addons/device", "{}").Code })
+		wg.Go(func() { codes <- e.as(tok, "POST", "/api/app/addons/device", `{"price":10000}`).Code })
 	}
 	wg.Wait()
 	close(codes)
@@ -129,6 +130,29 @@ func TestAddonsBuy(t *testing.T) {
 	}
 	if end, _ := e.c.UserByTg(t.Context(), 72); end.Balance < 0 || end.Balance > 10000 {
 		t.Fatalf("баланс: %d", end.Balance)
+	}
+}
+
+// Цена устройства изменилась между главной и нажатием: докупка отвечает E3016, ничего не списано и не докуплено.
+func TestDevicePriceChanged(t *testing.T) {
+	e := newAppEnv(t)
+	if err := e.cfg.Set("addons.device_month", "10000"); err != nil {
+		t.Fatal(err)
+	}
+	tok := e.login(74)
+	e.bought(74, e.tariff("Месяц", 25000, 3, 100))
+	e.topup(74, 100000)
+	before, _ := e.c.UserByTg(t.Context(), 74)
+	if err := e.cfg.Set("addons.device_month", "30000"); err != nil {
+		t.Fatal(err)
+	}
+	rec := e.as(tok, "POST", "/api/app/addons/device", `{"price":10000}`)
+	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "E3016") {
+		t.Fatalf("другая цена: %d %s", rec.Code, rec.Body)
+	}
+	sub, _ := e.c.Sub(t.Context(), before.ID)
+	if after, _ := e.c.UserByTg(t.Context(), 74); after.Balance != before.Balance || sub.ExtraDevices != 0 {
+		t.Fatalf("списано %d, докуплено %d", before.Balance-after.Balance, sub.ExtraDevices)
 	}
 }
 

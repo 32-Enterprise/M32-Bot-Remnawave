@@ -123,7 +123,7 @@ func TestAddonsAndCancelOnce(t *testing.T) {
 		if _, _, err := e.c.BuyTrafficOnce(ctx, e.user.ID, 10, keyA); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := e.c.BuyDeviceOnce(ctx, e.user.ID, "dev-aaaaaaaaaaaaaaaa"); err != nil {
+		if _, _, err := e.c.BuyDeviceOnce(ctx, e.user.ID, 100, "dev-aaaaaaaaaaaaaaaa"); err != nil {
 			t.Fatal(err)
 		}
 	}

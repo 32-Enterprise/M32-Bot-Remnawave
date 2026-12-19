@@ -33,7 +33,7 @@ func TestAddonScreens(t *testing.T) {
 	e.api.take()
 	e.press(t, userTg, 5, "ad")
 	golden(t, "addons_device", e.api.take())
-	e.press(t, userTg, 5, "ad:ok")
+	e.press(t, userTg, 5, "ad:ok:10000")
 	sub, _ := e.c.Sub(context.Background(), u.ID)
 	if sub.ExtraDevices != 1 || sub.ExtraTrafficBytes != 10<<30 {
 		t.Fatalf("докуплено: %+v", sub)
@@ -52,5 +52,33 @@ func TestAddonNotEnoughMoney(t *testing.T) {
 	e.press(t, userTg, 5, "at:10")
 	if got := render(e.api.take()); !strings.Contains(got, "Не хватает <b>150 ₽</b>") || !strings.Contains(got, "tp:15000") {
 		t.Fatalf("не хватает на пакет: %s", got)
+	}
+}
+
+// Кнопка «Докупить» несёт цену устройства с экрана. Цена изменилась или кнопка старая, без цены: ничего не куплено
+// и не списано, экран подтверждения показан заново с текущей ценой.
+func TestAddonDevicePriceChecked(t *testing.T) {
+	for name, press := range map[string]string{"цена изменилась": "ad:ok:10000", "старая кнопка": "ad:ok"} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			e := newEnv(t)
+			e.set(t, "addons.device_month", "30000")
+			u := e.start(t)
+			tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
+			e.topup(t, u.ID, 100000)
+			if _, err := coretest.Buy(ctx, e.c, u.ID, tr.ID, 30); err != nil {
+				t.Fatal(err)
+			}
+			e.sync(t)
+			e.api.take()
+			e.press(t, userTg, 5, press)
+			sub, _ := e.c.Sub(ctx, u.ID)
+			if got, _ := e.c.UserByTg(ctx, userTg); sub.ExtraDevices != 0 || got.Balance != 100000-25000 {
+				t.Fatalf("куплено: устройств %d, баланс %d", sub.ExtraDevices, got.Balance)
+			}
+			if got := render(e.api.take()); !strings.Contains(got, "[Докупить за 300 ₽ → ad:ok:30000]") {
+				t.Fatalf("нет подтверждения с текущей ценой: %s", got)
+			}
+		})
 	}
 }

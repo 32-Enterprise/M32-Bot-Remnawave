@@ -905,6 +905,11 @@ export interface DeviceNameRequest {
   name: string;
 }
 
+export interface DeviceRequest {
+  price: number;
+  key: string;
+}
+
 export interface DeviceView {
   hwid: string;
   platform: string;

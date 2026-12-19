@@ -83,8 +83,13 @@ func (c *Core) BuyTraffic(ctx context.Context, userID, gb int64) (Subscription, 
 	return sub, err
 }
 
+// BuyDevice платит за устройство цену, которую сейчас показал бы экран.
 func (c *Core) BuyDevice(ctx context.Context, userID int64) (Subscription, error) {
-	sub, _, err := c.buyDevice(ctx, userID, testKey())
+	offer, err := c.Addons(ctx, userID)
+	if err != nil {
+		return Subscription{}, err
+	}
+	sub, _, err := c.buyDevice(ctx, userID, offer.DevicePrice, testKey())
 	return sub, err
 }
 
