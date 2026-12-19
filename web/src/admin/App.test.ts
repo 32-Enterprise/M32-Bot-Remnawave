@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { golden } from '../lib/testing/golden'
-import type { AdminDesign, AdminMe, AdminMenu, AdminTariffList, AdminTextList } from '../lib/types.gen'
+import type { AdminDesign, AdminMe, AdminMenu, AdminSetup, AdminTariffList, AdminTextList } from '../lib/types.gen'
 import App from './App.svelte'
 import { resetMenu } from './menuState.svelte'
 import { session } from './session.svelte'
@@ -188,6 +188,37 @@ describe('каркас', () => {
     expect(localStorage.getItem(THEME_KEY)).toBe('light')
     expect(document.documentElement.dataset.theme).toBe('light')
     expect(light.getAttribute('aria-checked')).toBe('true')
+  })
+
+  // Вход по ссылке без адреса экрана: пока первая настройка показывается, владелец попадает в неё, а не на «Сводку».
+  // Число шагов приходит в /menu, адрес экрана в ссылке открывает свой экран как обычно.
+  it('вход владельца без адреса открывает первую настройку, пока она показывается', async () => {
+    const enter = async (hash: string, menu: AdminMenu, me = owner) => {
+      unmountScreen()
+      session.me = null
+      session.loaded = false
+      resetMenu()
+      location.hash = hash
+      fakeServer({ 'GET /me': me, 'GET /menu': menu, 'GET /confirms': { items: [] }, 'GET /setup': golden<AdminSetup>('admin_setup') })
+      const root = await showScreen(App)
+      await settle()
+      await settle()
+      return root
+    }
+    const menu = golden<AdminMenu>('admin_menu')
+    const root = await enter('', { ...menu, setup_left: 3 })
+    expect(location.hash).toBe('#/setup')
+    expect(root.querySelector('.page-head h1')?.textContent).toBe('Первая настройка')
+    expect(root.querySelector('.side a[aria-current="page"]')).toBeNull()
+
+    await enter('#/', { ...menu, setup_left: 3 })
+    expect(location.hash).toBe('#/setup')
+    await enter('', menu)
+    expect(location.hash).toBe('#/overview')
+    await enter('#/users', { ...menu, setup_left: 3 })
+    expect(location.hash).toBe('#/users')
+    await enter('', golden<AdminMenu>('admin_menu_helper'), helper)
+    expect(location.hash).toBe('#/users')
   })
 
   it('телефон: меню за кнопкой в шапке выезжает слева со всеми пунктами, переход его закрывает', async () => {
