@@ -226,3 +226,55 @@ func TestSetupStateScreens(t *testing.T) {
 		t.Error("отказ помощнику не записан в журнал")
 	}
 }
+
+// Пока первая настройка показывается, владелец видит в «Нужно внимание» сигнал с числом оставшихся шагов,
+// последним в списке ядра. Помощнику сигнала нет.
+func TestAttentionSetup(t *testing.T) {
+	ctx := context.Background()
+	as := core.AsActor(owner)
+	const fresh = "no_chat>notifications n=1; no_support>settings support.contact «» n=1; setup>setup n=5"
+	cases := []struct {
+		name  string
+		setup func(*testing.T, *consoleEnv)
+		actor int64
+		want  string
+	}{
+		{"свежая установка", nil, owner, fresh},
+		{"сделаны бренд и тарифы", func(t *testing.T, e *consoleEnv) {
+			e.set(t, "app.name", "Север")
+			e.tariff(t, "Месяц", core.Period{Days: 30, Price: 19900})
+		}, owner, "no_chat>notifications n=1; no_support>settings support.contact «» n=1; setup>setup n=3"},
+		{"помощник со всеми правами", nil, 50, ""},
+		{"скрыта", func(t *testing.T, e *consoleEnv) { e.set(t, "setup.done", "true") }, owner,
+			"no_chat>notifications n=1; no_support>settings support.contact «» n=1"},
+		{"бот уже продаёт", func(t *testing.T, e *consoleEnv) {
+			e.set(t, "manual.enabled", "true", "manual.details", "Карта 0000")
+			p := e.pending(t, 3001, 50000)
+			if err := e.c.ConfirmPayment(ctx, as, p.ID); err != nil {
+				t.Fatal(err)
+			}
+		}, owner, "no_chat>notifications n=1; no_support>settings support.contact «» n=1"},
+		{"всё сделано", func(t *testing.T, e *consoleEnv) {
+			e.setupRest(t)
+			e.set(t, "setup.checked_at", "1767268800")
+		}, owner, "no_chat>notifications n=1"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newSetupEnv(t)
+			if tc.setup != nil {
+				tc.setup(t, e)
+			}
+			if tc.actor != owner {
+				e.addHelper(t, tc.actor, core.HelperPerms...)
+			}
+			got, err := e.c.Attention(ctx, core.AsActor(tc.actor))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if line := signalsLine(got); line != tc.want {
+				t.Errorf("сигналы:\n%s\nждали:\n%s", line, tc.want)
+			}
+		})
+	}
+}

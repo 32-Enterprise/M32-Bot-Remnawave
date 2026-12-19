@@ -89,6 +89,19 @@ func (c *Core) setup(ctx context.Context) (Setup, error) {
 	return s, nil
 }
 
+// setupLeft это сколько шагов первой настройки осталось, пока она показывается, иначе 0. Скрытую настройку ядро
+// не считает: «Нужно внимание» и меню спрашивают её на каждом переходе админки.
+func (c *Core) setupLeft(ctx context.Context) (int, error) {
+	if c.cfg.Bool("setup.done") {
+		return 0, nil
+	}
+	s, err := c.setup(ctx)
+	if err != nil || !s.Shown {
+		return 0, err
+	}
+	return s.Left, nil
+}
+
 // withPeriod говорит, что среди тарифов есть тариф хотя бы с одним сроком: его абонент может купить.
 func withPeriod(tariffs []Tariff) bool {
 	for _, t := range tariffs {
