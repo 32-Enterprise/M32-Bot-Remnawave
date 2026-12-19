@@ -65,6 +65,7 @@ type state struct {
 	subs    map[int64]core.Subscription
 	tasks   []taskRow
 	notices map[string]bool
+	reqs    map[string]time.Time // отметки ключей повтора, которые стирает уборка: ключ в notices и момент
 	pays    map[int64]core.Payment
 	carts   map[int64]core.PendingBuy
 	promos  map[int64]core.Promo
@@ -104,6 +105,7 @@ func (s *state) clone() *state {
 		subs:    maps.Clone(s.subs),
 		tasks:   slices.Clone(s.tasks),
 		notices: maps.Clone(s.notices),
+		reqs:    maps.Clone(s.reqs),
 		pays:    maps.Clone(s.pays),
 		carts:   maps.Clone(s.carts),
 		promos:  maps.Clone(s.promos),
@@ -149,7 +151,7 @@ type Store struct {
 func NewStore() *Store {
 	return &Store{st: &state{
 		users: map[int64]core.User{}, refs: map[refKey]bool{}, keys: map[userKey]bool{}, tariffs: map[int64]core.Tariff{},
-		subs: map[int64]core.Subscription{}, notices: map[string]bool{}, pays: map[int64]core.Payment{},
+		subs: map[int64]core.Subscription{}, notices: map[string]bool{}, reqs: map[string]time.Time{}, pays: map[int64]core.Payment{},
 		carts: map[int64]core.PendingBuy{}, promos: map[int64]core.Promo{}, limits: map[string]limitRow{},
 		promoUses: map[[2]int64]bool{}, admins: map[int64]core.Admin{}, confirms: map[int64]core.Confirm{},
 		sessions: map[string]sessionRow{}, kv: map[string]string{}, refUsed: map[int64]int64{},

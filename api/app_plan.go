@@ -53,12 +53,13 @@ func (a *App) buyTraffic(w http.ResponseWriter, r *http.Request, au Auth) (any, 
 	return a.subView(r, sub)
 }
 
+// buyDevice докупает устройство по цене, которую человек видел: другая цена сейчас даёт E3016 без списания.
 func (a *App) buyDevice(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
-	var in KeyRequest
+	var in DeviceRequest
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	sub, _, err := a.Core.BuyDeviceOnce(r.Context(), au.User.ID, in.Key)
+	sub, _, err := a.Core.BuyDeviceOnce(r.Context(), au.User.ID, in.Price, in.Key)
 	if err != nil {
 		return nil, err
 	}

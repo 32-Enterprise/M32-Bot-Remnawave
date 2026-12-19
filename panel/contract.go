@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"time"
 )
 
 // Здесь собраны все отличия Remnawave 2.x от 3.x. Остальной код о версии не знает.
@@ -13,8 +12,9 @@ import (
 //	2.x: абонент адресуется по uuid, обновление PATCH /api/users с "uuid" в теле,
 //	     устройства удаляются по "userUuid".
 //	3.x: абонент адресуется по числовому id, обновление PATCH /api/users с "id" в теле,
-//	     устройства удаляются по "userId", срок в прошлом панель отклоняет.
+//	     устройства удаляются по "userId".
 //
+// Срок в прошлом в обновлении отклоняют обе версии (expireText).
 // Сверено с контрактом панели (libs/contract) версий 2.8.1 и 3.4.17.
 type contract struct {
 	v3 bool
@@ -66,16 +66,6 @@ func (c contract) deviceBody(ref, hwid string) map[string]any {
 		body["hwid"] = hwid
 	}
 	return body
-}
-
-// expireText переводит срок в текст для панели. Панель 3.x не принимает срок
-// в прошлом, поэтому такой срок сдвигается на две минуты вперёд.
-func (c contract) expireText(t, now time.Time) string {
-	t = t.UTC().Truncate(time.Millisecond)
-	if c.v3 && !t.After(now) {
-		t = now.Add(2 * time.Minute).UTC().Truncate(time.Millisecond)
-	}
-	return t.Format("2006-01-02T15:04:05.000Z")
 }
 
 // byUsername ищет абонента по имени, путь одинаковый в 2.x и 3.x. Не нашли: ошибка с IsNotFound.

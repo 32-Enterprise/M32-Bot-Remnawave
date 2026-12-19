@@ -106,7 +106,7 @@ var errNotSubscriptionCharge = errors.New("не списание подписк�
 // сумма из уведомления обязана с ней совпасть.
 func (c *Core) subChargeTx(tx Tx, gateway string, cs Consent, ev GatewayEvent, now time.Time) error {
 	p := Payment{UserID: cs.UserID, Gateway: gateway, Amount: cs.Amount, ExtAmount: cs.Amount, ExtCurrency: "RUB",
-		Status: PayPending, CreatedAt: now}
+		Recurring: true, Status: PayPending, CreatedAt: now}
 	var err error
 	if p.ID, err = tx.CreatePayment(p); err != nil {
 		return err

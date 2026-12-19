@@ -1,6 +1,7 @@
 package api
 
 import (
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -36,6 +37,29 @@ func TestAdminImportPreviewAndApply(t *testing.T) {
 	e.confirmLast(true)
 	if _, err := e.c.UserByTg(contextBG, 2001); err != nil {
 		t.Fatalf("после «Да»: %v", err)
+	}
+}
+
+// deadlineRec это ответ с соединением: помнит срок записи, который поставил обработчик.
+type deadlineRec struct {
+	*httptest.ResponseRecorder
+	write time.Time
+}
+
+func (d *deadlineRec) SetWriteDeadline(t time.Time) error { d.write = t; return nil }
+
+// Пробный прогон импорта читает всю панель: срок записи ответа у него как у запроса с бэкапом, а не общий.
+func TestAdminImportPreviewLongWrite(t *testing.T) {
+	e := newAdminEnv(t)
+	e.listed("r1", "old_one", 2001)
+	rec := &deadlineRec{ResponseRecorder: httptest.NewRecorder()}
+	before := time.Now()
+	e.serve(rec, e.owner, "POST", "/api/admin/import/preview", `{}`)
+	if rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if want := before.Add(backupTimeout); rec.write.Before(want) {
+		t.Fatalf("срок записи ответа %v, ждали не раньше %v", rec.write, want)
 	}
 }
 

@@ -376,14 +376,28 @@ func findPayment(tx Tx, gateway string, ev GatewayEvent) (Payment, error) {
 	return tx.PaymentByExt(gateway, ev.ExternalID)
 }
 
-// afterTopup сообщает абоненту и админам о пополнении.
+// afterTopup сообщает абоненту и админам о пополнении. Деньги списания автоплатежа сразу идут на продление:
+// абонент узнаёт о нём сообщением о продлении или о том, что продлить не вышло (renewAttempt, renewSubscription).
 func (c *Core) afterTopup(tx Tx, p Payment, now time.Time) error {
 	amount := strconv.FormatInt(p.Amount, 10)
-	if err := enqueueNotify(tx, NotifyTask{UserID: p.UserID, Key: "notify.topup", Vars: map[string]string{"amount": amount}}, now); err != nil {
-		return err
+	if !p.Recurring {
+		if err := enqueueNotify(tx, NotifyTask{UserID: p.UserID, Key: "notify.topup", Vars: map[string]string{"amount": amount}}, now); err != nil {
+			return err
+		}
 	}
 	return enqueueAdmin(tx, AdminTask{Topic: TopicPayments, Key: "admin.payment",
 		Vars: map[string]string{"user_id": strconv.FormatInt(p.UserID, 10), "amount": amount, "gateway": p.Gateway}}, now)
+}
+
+// keptOnBalance говорит абоненту, что деньги списания автоплатежа остались на балансе: подписку уже продлили
+// другим путём. О списании без отметки автоплатежа абонент уже узнал как о пополнении (afterTopup).
+func keptOnBalance(tx Tx, paymentID int64, now time.Time) error {
+	p, err := tx.Payment(paymentID)
+	if err != nil || !p.Recurring {
+		return err
+	}
+	return enqueueNotify(tx, NotifyTask{UserID: p.UserID, Key: "notify.topup",
+		Vars: map[string]string{"amount": strconv.FormatInt(p.Amount, 10)}}, now)
 }
 
 // ReconcilePayments сверяет зависшие платежи с кассами: оплаченный зачисляется, просроченный помечается «истёк».

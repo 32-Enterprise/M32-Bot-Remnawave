@@ -72,8 +72,8 @@ func ownerBackup(ctx context.Context, exe, dbPath string) (string, error) {
 	return strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(string(b)), "Бэкап готов:")), nil
 }
 
-// ownerRestore запускает `<бинарник> restore <файл>` от пользователя, которому принадлежит база.
-// Отдаёт вывод команды: в нём путь, куда отложена прежняя база.
+// ownerRestore запускает `<бинарник> restore <файл>` от пользователя, которому принадлежит база, в своей группе
+// процессов (ownGroup). Отдаёт вывод команды: в нём путь, куда отложена прежняя база.
 func ownerRestore(ctx context.Context, exe, dbPath, backupPath string) (string, error) {
 	attr, err := asOwner(dbPath)
 	if err != nil {
@@ -81,6 +81,7 @@ func ownerRestore(ctx context.Context, exe, dbPath, backupPath string) (string, 
 	}
 	cmd := exec.CommandContext(ctx, exe, "restore", backupPath)
 	cmd.SysProcAttr = attr
+	ownGroup(cmd)
 	b, err := cmd.CombinedOutput()
 	out := strings.TrimSpace(string(b))
 	if err != nil {
@@ -89,16 +90,16 @@ func ownerRestore(ctx context.Context, exe, dbPath, backupPath string) (string, 
 	return out, nil
 }
 
-func stopService(ctx context.Context) error {
-	if b, err := exec.CommandContext(ctx, "systemctl", "stop", serviceName).CombinedOutput(); err != nil {
-		return fmt.Errorf("systemctl stop %s: %w: %s", serviceName, err, strings.TrimSpace(string(b)))
-	}
-	return nil
-}
+func stopService(ctx context.Context) error { return systemctl(ctx, "stop") }
 
-func restartService(ctx context.Context) error {
-	if b, err := exec.CommandContext(ctx, "systemctl", "restart", serviceName).CombinedOutput(); err != nil {
-		return fmt.Errorf("systemctl restart %s: %w: %s", serviceName, err, strings.TrimSpace(string(b)))
+func restartService(ctx context.Context) error { return systemctl(ctx, "restart") }
+
+// systemctl выполняет `systemctl <действие> worker` в своей группе процессов (ownGroup).
+func systemctl(ctx context.Context, action string) error {
+	cmd := exec.CommandContext(ctx, "systemctl", action, serviceName)
+	ownGroup(cmd)
+	if b, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("systemctl %s %s: %w: %s", action, serviceName, err, strings.TrimSpace(string(b)))
 	}
 	return nil
 }

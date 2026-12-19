@@ -13,6 +13,7 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -33,6 +34,7 @@ type fakeSMTP struct {
 	noStart  bool // не предлагать STARTTLS
 	user     string
 	pass     string
+	dropQuit atomic.Bool // на QUIT закрыть соединение без ответа
 
 	mu   sync.Mutex
 	msgs []sent
@@ -160,7 +162,9 @@ func (s *fakeSMTP) handle(c net.Conn) {
 			s.mu.Unlock()
 			say("250 queued")
 		case up == "QUIT":
-			say("221 bye")
+			if !s.dropQuit.Load() {
+				say("221 bye")
+			}
 			return
 		default:
 			say("250 ok")

@@ -30,13 +30,16 @@ func (b *Bot) showDevicesPage(ctx context.Context, r *req, page int, hwid string
 	page = min(max(page, 1), pages)
 	first := (page - 1) * devicesPerPage
 	limit := b.t(r, "sub.unlimited", nil)
-	if sub, hasSub, err := b.sub(ctx, r); err == nil && hasSub && !sub.Trial {
+	if sub, hasSub, err := b.sub(ctx, r); err == nil && hasSub {
 		var t core.Tariff
-		if !sub.Imported {
+		if !sub.Trial && !sub.Imported {
 			t, err = b.core.Tariff(ctx, sub.TariffID)
 		}
+		_, dv := core.Limits(sub, t)
+		if sub.Trial {
+			_, dv = b.core.TrialShown() // у пробного лимит из настроек, как на экране подписки
+		}
 		if err == nil {
-			_, dv := core.Limits(sub, t)
 			limit = b.count(r, dv)
 		}
 	}

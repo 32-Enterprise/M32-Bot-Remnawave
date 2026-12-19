@@ -44,14 +44,15 @@ func absorbInto(tx Tx, into, other User) error {
 }
 
 // notifyAll шлёт уведомление о смене аккаунта на все каналы абонента: в Telegram, если он есть, и на почту,
-// если она есть, вне его выбора и отписки. О привязке нужно знать везде, где можно достать.
+// если она есть, вне его выбора и отписки. О привязке нужно знать везде, где можно достать. В Telegram оно идёт
+// в чат, который был у аккаунта при смене, даже если Telegram потом отвязали.
 func notifyAll(tx Tx, userID int64, key string, vars map[string]string, now time.Time) error {
 	u, err := tx.User(userID)
 	if err != nil {
 		return err
 	}
 	if u.TgID != 0 {
-		body, err := json.Marshal(NotifyTask{UserID: userID, Key: key, Vars: vars})
+		body, err := json.Marshal(NotifyTask{UserID: userID, Key: key, Vars: vars, TgID: u.TgID})
 		if err != nil {
 			return err
 		}
@@ -91,8 +92,8 @@ func (c *Core) LinkEmailStart(ctx context.Context, userID int64, rawEmail string
 }
 
 // LinkEmailConfirm проверяет код и привязывает почту к аккаунту. Почта у другого аккаунта: пустой вливается
-// (его сессии закрываются, запись удаляется), не пустой даёт ErrLinkBusy, данные остаются как были.
-// Об итоге узнают и в Telegram, и на новую почту.
+// (его сессии закрываются, запись удаляется), не пустой даёт ErrLinkBusy, со своим Telegram ErrLinkHasTg, данные
+// остаются как были. Об итоге узнают и в Telegram, и на новую почту.
 func (c *Core) LinkEmailConfirm(ctx context.Context, userID int64, rawEmail, code string, info LoginInfo) (User, error) {
 	if !c.emailEnabled() {
 		return User{}, ErrEmailOff
@@ -128,6 +129,10 @@ func (c *Core) LinkEmailConfirm(ctx context.Context, userID int64, rawEmail, cod
 		case err == nil && other.ID == userID:
 			return ErrLinkSame
 		case err == nil:
+			// Telegram у аккаунта один: аккаунт почты со своим Telegram не вливается, его Telegram остаётся при нём.
+			if other.TgID != 0 {
+				return ErrLinkHasTg
+			}
 			if err := absorbInto(tx, u, other); err != nil {
 				return err
 			}
@@ -194,7 +199,8 @@ type LinkTgPrompt struct {
 }
 
 // LinkTgOpen это абонент в боте открыл ссылку привязки. Первый, кто открыл, занимает ссылку. Устаревшая, использованная
-// и неизвестная ссылка: ErrLinkGone. Telegram уже у аккаунта с деньгами или подпиской: ErrLinkBusy сразу, до нажатия.
+// и неизвестная ссылка: ErrLinkGone. Telegram уже у аккаунта с деньгами или подпиской: ErrLinkBusy сразу, до нажатия,
+// у аккаунта со своей почтой: ErrLinkHasMail.
 func (c *Core) LinkTgOpen(ctx context.Context, nonce string, tgID int64) (LinkTgPrompt, error) {
 	var p LinkTgPrompt
 	err := c.tx(ctx, func(tx Tx) error {
@@ -211,6 +217,9 @@ func (c *Core) LinkTgOpen(ctx context.Context, nonce string, tgID int64) (LinkTg
 			return ErrLinkHasTg
 		}
 		if other, err := tx.UserByTg(tgID); err == nil {
+			if other.Email != "" {
+				return ErrLinkHasMail
+			}
 			if err := absorbable(tx, other); err != nil {
 				return err
 			}
@@ -228,7 +237,8 @@ func (c *Core) LinkTgOpen(ctx context.Context, nonce string, tgID int64) (LinkTg
 }
 
 // LinkTgConfirm это нажатие «Да, это я» в боте. Нажать может только тот, кто открыл ссылку, один раз.
-// Telegram уже у пустого аккаунта: он вливается. У не пустого: ErrLinkBusy, данные не тронуты.
+// Telegram уже у пустого аккаунта: он вливается. У не пустого: ErrLinkBusy, у аккаунта со своей почтой:
+// ErrLinkHasMail, данные не тронуты.
 func (c *Core) LinkTgConfirm(ctx context.Context, linkID, pressedBy int64, username string) (User, error) {
 	var out User
 	err := c.tx(ctx, func(tx Tx) error {
@@ -247,6 +257,10 @@ func (c *Core) LinkTgConfirm(ctx context.Context, linkID, pressedBy int64, usern
 		absorbed := int64(0)
 		switch other, err := tx.UserByTg(pressedBy); {
 		case err == nil:
+			// Почта у аккаунта одна: аккаунт Telegram со своей почтой не вливается, его почта остаётся при нём.
+			if other.Email != "" {
+				return ErrLinkHasMail
+			}
 			if err := absorbInto(tx, u, other); err != nil {
 				return err
 			}

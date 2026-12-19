@@ -47,6 +47,7 @@ func appTypes() []reflect.Type {
 		reflect.TypeFor[DevicesResponse](),
 		reflect.TypeFor[DeviceNameRequest](),
 		reflect.TypeFor[TrafficRequest](),
+		reflect.TypeFor[DeviceRequest](),
 		reflect.TypeFor[GiftBuyResponse](),
 		reflect.TypeFor[GiftsResponse](),
 		reflect.TypeFor[GiftClaimResponse](),
@@ -182,9 +183,16 @@ type BuyRequest struct {
 	Key      string `json:"key"`
 }
 
-// KeyRequest это действие без параметров, кроме ключа повтора: отмена смены тарифа, докупка устройства.
+// KeyRequest это действие без параметров, кроме ключа повтора: отмена смены тарифа.
 type KeyRequest struct {
 	Key string `json:"key"`
+}
+
+// DeviceRequest это докупка устройства. Price это цена устройства с главной (addons.device_price), которую человек
+// видел: другая цена сейчас даёт E3016 без списания. Key это ключ повтора, как у BuyRequest.
+type DeviceRequest struct {
+	Price int64  `json:"price"`
+	Key   string `json:"key"`
 }
 
 // TariffsResponse это тарифы, которые продаются.

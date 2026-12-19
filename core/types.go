@@ -234,7 +234,7 @@ type Payment struct {
 	Amount      int64 // копейки
 	ExtAmount   int64 // сумма в валюте кассы, например в звёздах
 	ExtCurrency string
-	Recurring   bool
+	Recurring   bool // списание автоплатежа (звёзды, карта по согласию, подписка кассы): деньги сразу идут на продление
 	Status      PayStatus
 	ExternalID  string
 	CreatedAt   time.Time

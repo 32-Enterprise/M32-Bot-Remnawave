@@ -87,7 +87,11 @@ var steps = []step{
 	}},
 	{"докупка устройства", 2, func(w *world) error {
 		uid, key := w.user(), w.key("device")
-		_, replayed, err := w.c.BuyDeviceOnce(w.ctx, uid, key)
+		offer, err := w.c.Addons(w.ctx, uid)
+		if err != nil {
+			return err
+		}
+		_, replayed, err := w.c.BuyDeviceOnce(w.ctx, uid, offer.DevicePrice, key)
 		if err != nil {
 			return err
 		}

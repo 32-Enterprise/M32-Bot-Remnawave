@@ -66,6 +66,33 @@ func TestBuyDeviceProrated(t *testing.T) {
 	}
 }
 
+// Цена устройства, которую видел абонент, сверяется в транзакции покупки: другая цена даёт ErrPriceChanged,
+// ничего не списано и не докуплено, цена ноль отказ ErrInvalid. С текущей ценой тот же ключ покупает.
+func TestBuyDevicePriceChecked(t *testing.T) {
+	ctx := context.Background()
+	e, _ := addonEnv(t)
+	offer, err := e.c.Addons(ctx, e.user.ID)
+	if err != nil || offer.DevicePrice != 10000 {
+		t.Fatalf("цена устройства %d: %v", offer.DevicePrice, err)
+	}
+	before := e.balance(t)
+	if err := e.cfg.Set("addons.device_month", "30000"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.c.BuyDeviceOnce(ctx, e.user.ID, offer.DevicePrice, "dev-key-000000000001"); !errors.Is(err, core.ErrPriceChanged) {
+		t.Fatalf("старая цена: %v", err)
+	}
+	if _, _, err := e.c.BuyDeviceOnce(ctx, e.user.ID, 0, "dev-key-000000000001"); !errors.Is(err, core.ErrInvalid) {
+		t.Fatalf("цена ноль: %v", err)
+	}
+	if sub, _ := e.c.Sub(ctx, e.user.ID); sub.ExtraDevices != 0 || e.balance(t) != before {
+		t.Fatalf("докуплено %d, списано %d", sub.ExtraDevices, before-e.balance(t))
+	}
+	if _, _, err := e.c.BuyDeviceOnce(ctx, e.user.ID, 30000, "dev-key-000000000001"); err != nil || e.balance(t) != before-30000 {
+		t.Fatalf("новая цена: %v, списано %d", err, before-e.balance(t))
+	}
+}
+
 func TestRenewWithDevices(t *testing.T) {
 	ctx := context.Background()
 	e, tr := addonEnv(t)
