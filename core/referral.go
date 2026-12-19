@@ -24,10 +24,14 @@ func newRefCode() string {
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 // registerTx создаёт абонента с личным реферальным кодом. Пригласивший записывается только здесь,
-// при первом входе, поэтому старый абонент по чужой ссылке пригласившего не меняет.
+// при первом входе, поэтому старый абонент по чужой ссылке пригласившего не меняет. Telegram, которого отвязали
+// от аккаунта с пробным, приносит новому аккаунту пробный использованным.
 func (c *Core) registerTx(tx Tx, tgID int64, username, lang, refCode string, now time.Time) (User, error) {
 	u, err := createUserTx(tx, tgID, username, lang, refCode, now)
 	if err != nil {
+		return u, err
+	}
+	if u.TrialUsed, err = keepTgTrial(tx, u.ID, tgID); err != nil {
 		return u, err
 	}
 	return u, enqueueAdmin(tx, AdminTask{Topic: TopicNew, Key: "admin.new_user", Vars: userVars(u)}, now)
