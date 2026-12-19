@@ -63,7 +63,7 @@ type LinkTx interface {
 	// CloseTgLinks гасит все неиспользованные ссылки привязки Telegram этого аккаунта: живая только последняя.
 	CloseTgLinks(userID int64, at time.Time) error
 	// LastAccountLink отдаёт последнюю запись журнала связываний аккаунта любого вида. Записи влитого аккаунта
-	// переезжают к нему, но остаются раньше записи о вливании. Нет записей: ErrNotFound.
+	// переезжают к нему, но стоят до записи о вливании. Нет записей: ErrNotFound.
 	LastAccountLink(userID int64) (AccountLink, error)
 	// ClearUserTg отвязывает Telegram от аккаунта: Telegram ID и имя пустые.
 	ClearUserTg(userID int64) error
