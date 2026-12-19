@@ -2,6 +2,7 @@ package gatewaytest
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -43,4 +44,34 @@ func (e *Env) Balance(t *testing.T) int64 {
 		t.Fatal(err)
 	}
 	return u.Balance
+}
+
+// AdminKeys отдаёт ключи событий админам из очереди по порядку.
+func (e *Env) AdminKeys(t *testing.T) []string {
+	t.Helper()
+	return e.taskKeys(t, core.KindNotifyAdmin)
+}
+
+// NotifyKeys отдаёт ключи уведомлений абоненту из очереди по порядку.
+func (e *Env) NotifyKeys(t *testing.T) []string {
+	t.Helper()
+	return e.taskKeys(t, core.KindNotifyUser)
+}
+
+func (e *Env) taskKeys(t *testing.T, kind string) []string {
+	t.Helper()
+	var out []string
+	for _, task := range e.Store.Tasks() {
+		if task.Kind != kind {
+			continue
+		}
+		var n struct {
+			Key string `json:"key"`
+		}
+		if err := json.Unmarshal(task.Payload, &n); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, n.Key)
+	}
+	return out
 }

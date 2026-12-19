@@ -108,18 +108,19 @@ func TestSuite(t *testing.T) {
 func TestVerifyTable(t *testing.T) {
 	g := New(good(), "", nil)
 	tests := []struct {
-		name, file string
-		want       core.PayStatus
-		amount     int64
+		name, file       string
+		want             core.PayStatus
+		amount, refunded int64
 	}{
-		{"оплата", "notify_pay.form", core.PayPaid, 30050},
-		{"возврат", "notify_refund.form", core.PayRefunded, 30050},
-		{"отказ", "notify_fail.form", core.PayFailed, 0},
+		{"оплата", "notify_pay.form", core.PayPaid, 30050, 0},
+		{"возврат", "notify_refund.form", core.PayRefunded, 0, 30050},
+		{"отказ", "notify_fail.form", core.PayFailed, 0, 0},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ev, err := g.Verify(hook(t, tc.file, testSecret, 7, 30050))
-			if err != nil || ev.Status != tc.want || ev.PaymentID != 7 || ev.ExternalID != "7" || ev.ExtAmount != tc.amount {
+			if err != nil || ev.Status != tc.want || ev.PaymentID != 7 || ev.ExternalID != "7" || ev.ExtAmount != tc.amount ||
+				ev.Refunded != tc.refunded {
 				t.Fatalf("%+v %v", ev, err)
 			}
 		})
@@ -243,6 +244,44 @@ func TestTestModeNotCreditedByStatus(t *testing.T) {
 				t.Fatalf("баланс %d, ждали %d", b, tc.want)
 			}
 		})
+	}
+}
+
+// Владелец вернул из кабинета кассы часть оплаты: уведомление Refund несёт сумму возврата. Ядро отменяет
+// зачисление только целиком, поэтому частичный возврат его не трогает, а админы один раз получают тревогу.
+// Возврат всей суммы по-прежнему отменяет зачисление.
+func TestPartialRefundKeepsCredit(t *testing.T) {
+	srv := fakeAPI(t, nil)
+	e := gatewaytest.NewEnv(t, New(good(), srv.URL, srv.Client()))
+	p, _, err := e.Core.CreatePayment(t.Context(), e.User.ID, "cloudpayments", 30000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := e.Post(hook(t, "notify_pay.form", testSecret, p.ID, 30000)); w.Code != http.StatusOK || e.Balance(t) != 30000 {
+		t.Fatalf("оплата: код %d, баланс %d", w.Code, e.Balance(t))
+	}
+	for range 2 {
+		if w := e.Post(hook(t, "notify_refund.form", testSecret, p.ID, 10000)); w.Code != http.StatusOK || w.Body.String() != `{"code":0}` {
+			t.Fatalf("частичный возврат: код %d %q", w.Code, w.Body.String())
+		}
+	}
+	if b, st := e.Balance(t), e.Store.Payment(p.ID).Status; b != 30000 || st != core.PayPaid {
+		t.Fatalf("возврат 100 из 300: баланс %d, платёж %s, ждали 30000 и paid", b, st)
+	}
+	alerts := 0
+	for _, k := range e.AdminKeys(t) {
+		if k == "admin.partial_refund" {
+			alerts++
+		}
+	}
+	if alerts != 1 {
+		t.Fatalf("тревог о частичном возврате %d, ждали 1: %v", alerts, e.AdminKeys(t))
+	}
+	if w := e.Post(hook(t, "notify_refund.form", testSecret, p.ID, 30000)); w.Code != http.StatusOK {
+		t.Fatalf("полный возврат: код %d", w.Code)
+	}
+	if b, st := e.Balance(t), e.Store.Payment(p.ID).Status; b != 0 || st != core.PayRefunded {
+		t.Fatalf("полный возврат: баланс %d, платёж %s", b, st)
 	}
 }
 

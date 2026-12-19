@@ -28,6 +28,9 @@ type GatewayEvent struct {
 	Method string
 	// Subscription это номер подписки в кассе, если уведомление о списании идёт от подписки, которую ведёт касса.
 	Subscription string
+	// Refunded это сумма возврата в валюте кассы, если касса сообщает её в уведомлении о возврате (PayRefunded).
+	// Меньше суммы платежа: возврат частичный, зачисление не отменяется (см. reverse). 0: возврат целиком.
+	Refunded int64
 }
 
 // Gateway это касса глазами ядра. Каждая касса лежит своим файлом в пакете pay.
@@ -217,7 +220,7 @@ func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, 
 
 // Credit зачисляет оплату ровно один раз. Повтор вебхука и одновременная сверка ничего не добавят:
 // платёж переводится в «оплачен» условным обновлением, а строка истории денег уникальна для платежа.
-// Возврат или оспаривание оплаты (PayRefunded) отменяет зачисление.
+// Возврат или оспаривание оплаты (PayRefunded) отменяет зачисление, частичный возврат только сообщается админам.
 func (c *Core) Credit(ctx context.Context, gateway string, ev GatewayEvent) error {
 	if ev.Status == PayPaid && ev.Subscription != "" {
 		if handled, err := c.subscriptionCharge(ctx, gateway, ev); handled {

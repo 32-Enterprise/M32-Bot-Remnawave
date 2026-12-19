@@ -210,8 +210,12 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	default:
 		ev.Status = mapStatus(f.Get("Status"))
 	}
-	if ev.Status == core.PayPaid || ev.Status == core.PayRefunded {
-		ev.ExtAmount, err = rubAmount(json.Number(f.Get("Amount")), f.Get("Currency"))
+	switch amount := json.Number(f.Get("Amount")); ev.Status {
+	case core.PayPaid:
+		ev.ExtAmount, err = rubAmount(amount, f.Get("Currency"))
+	case core.PayRefunded:
+		// В Refund сумма это сколько вернули: возврат бывает частичным, ядро сверит её с платежом.
+		ev.Refunded, err = rubAmount(amount, f.Get("Currency"))
 	}
 	if ev.Status == core.PayPaid && validToken(f.Get("Token")) {
 		ev.Method = f.Get("Token")

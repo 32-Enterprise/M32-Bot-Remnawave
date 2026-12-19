@@ -79,6 +79,8 @@ var notifyDefs = []Def{
 		En: "⭐ {user}: autopay with Stars, {stars|star|stars} = {amount}"},
 	{Key: "admin.payment_reversed", Params: []string{"user", "amount", "gateway", "payment", "user_id"}, Default: "↩️ {user}: возврат платежа {payment} на {amount} ({gateway})",
 		En: "↩️ {user}: payment {payment} of {amount} reversed ({gateway})"},
+	{Key: "admin.partial_refund", Params: []string{"user", "amount", "gateway", "payment", "user_id"}, Default: "⚠️ {user}: частичный возврат {amount} по платежу {payment} ({gateway}). Зачисление не отменено, проверьте платёж в кассе и поправьте баланс в админке.",
+		En: "⚠️ {user}: partial refund of {amount} for payment {payment} ({gateway}). The credit was not reversed, check the payment in the gateway and adjust the balance in the admin panel."},
 	{Key: "admin.paid_after_refund", Params: []string{"user", "amount", "gateway", "payment", "user_id"}, Default: "⚠️ {user}: оплата платежа {payment} на {amount} ({gateway}) пришла после возврата и не зачислена. Проверьте в кассе.",
 		En: "⚠️ {user}: payment {payment} for {amount} ({gateway}) arrived after a refund and was not credited. Check it in the gateway."},
 	{Key: "admin.amount_mismatch", Params: []string{"user", "gateway", "payment", "want", "got", "user_id"}, Default: "⚠️ {user}: платёж {payment} в {gateway} пришёл на {got} вместо {want}. Проверьте в админке.",
