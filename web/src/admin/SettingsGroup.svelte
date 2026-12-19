@@ -20,7 +20,7 @@
   function stateOf(id: string): { text: string; warn?: boolean } | null {
     if (!live) return null
     if (id === 'gateways' && live.gateways) return { text: `включено ${live.gateways.on} из ${live.gateways.all}` }
-    if (id === 'miniapp' && live.miniapp !== null) return { text: live.miniapp ? 'включён' : 'выключен' }
+    if (id === 'brand' && live.miniapp !== null) return { text: live.miniapp ? 'включён' : 'выключен' }
     if (id === 'maintenance' && live.maintenance !== null) return live.maintenance ? { text: 'включены', warn: true } : { text: 'выключены' }
     return null
   }

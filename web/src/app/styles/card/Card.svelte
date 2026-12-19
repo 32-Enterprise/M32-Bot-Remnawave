@@ -9,7 +9,7 @@
   // задана, тон и насыщенность берутся у бренда, поэтому карта одинаково глубокая на любой палитре и в обеих темах.
   // Содержимое кладёт экран: классы top, tier, foot, days, until, note, mark внутри карты оформлены в plate.css.
   import type { Snippet } from 'svelte'
-  import { GUIL_H, GUIL_W, guilloche } from './guilloche'
+  import { GUIL_H, GUIL_W, guilloche } from '../../../lib/guilloche'
 
   interface Props {
     material?: Material

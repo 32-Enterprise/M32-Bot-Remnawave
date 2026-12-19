@@ -5,13 +5,13 @@ import { golden } from '../lib/testing/golden'
 import type { AdminDesignArchive, AdminDesignArchives, AdminMe, AdminTextList } from '../lib/types.gen'
 import { ApiError } from './api'
 import { archiveRows, bytes, frameBox, hostingTarget, logEntry, uploadProblem, zipProblem } from './customView'
-import MiniApp from './MiniApp.svelte'
+import Brand from './Brand.svelte'
 import { appState, styleProblem } from './miniappView'
 import { setting } from './screenTesting'
 import { session } from './session.svelte'
 import { button, fakeServer, settle, showScreen, type, unmountScreen, type Call } from './testServer'
 
-// Карточка «Свой» раздела «Mini App»: источник, загрузка архива, список, «Сделать активным», превью через мост
+// Карточка «Свой» на «Бренде»: источник, загрузка архива, список, «Сделать активным», превью через мост
 // и журнал. Хост превью заменён записью: сам хост на примере проверяет app/design/preview.test.ts.
 const previews = vi.hoisted(() => [] as { o: DesignPreviewOptions; sets: unknown[]; stopped: boolean }[])
 vi.mock('../app/design/preview', () => ({
@@ -129,7 +129,7 @@ describe('«Свой»: помощники', () => {
 describe('«Свой»: архив', () => {
   it('выбор «Свой»: источник, список с активным, превью активного архива в песочнице на примере', async () => {
     server()
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     expect(root.querySelector('.cd')).toBeNull()
     await pickCustom(root)
     expect(root.querySelector('.cd small')?.textContent).toBe(`Сейчас: архив ${active.sha.slice(0, 7)}`)
@@ -153,7 +153,7 @@ describe('«Свой»: архив', () => {
       'POST /miniapp/designs': () => ((list = [fresh, ...list]), fresh),
       'GET /miniapp/designs': () => ({ ...listed, items: list }),
     })
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     await pickCustom(root)
     await previewReady()
     const file = new File(['PK'], 'design.zip', { type: 'application/zip' })
@@ -175,7 +175,7 @@ describe('«Свой»: архив', () => {
 
   it('ошибка проверки: код, текст и пояснение сервера с именем файла, что сделать; список прежний', async () => {
     const calls = server({ 'POST /miniapp/designs': [400, { code: 'E7062', text: 'В архиве файл с недопустимым путём, именем или типом', detail: 'тип файла не подходит: run.sh' }] })
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     await pickCustom(root)
     chooseFile(root, new File(['PK'], 'site.zip'))
     await settle()
@@ -197,7 +197,7 @@ describe('«Свой»: архив', () => {
 
   it('«Превью» и «Сделать активным»: другой архив в телефоне, потом активный с отметкой', async () => {
     const calls = server({ 'POST /miniapp/designs/activate': { ...listed, items: [{ ...active, active: false }, { ...older, active: true }] } })
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     await pickCustom(root)
     await previewReady()
     button(root.querySelector<HTMLElement>('.cd tbody tr:nth-child(2)')!, 'Превью').click()
@@ -218,7 +218,7 @@ describe('«Свой»: превью и журнал', () => {
   it('состояние, тема и ширина уходят в превью, журнал показывает hello, ready, отказ и ошибку JS', async () => {
     server()
     document.documentElement.dataset.theme = 'light'
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     await pickCustom(root)
     const p = await previewReady()
     expect(p.o.scheme).toBe('light') // тема админки
@@ -250,7 +250,7 @@ describe('«Свой»: превью и журнал', () => {
 
   it('дизайн не ответил: на телефоне «Карта», в журнале откат; «Перезапустить» грузит заново с чистым журналом', async () => {
     server()
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     await pickCustom(root)
     const p = await previewReady()
     p.o.onFallback('timeout')
@@ -273,7 +273,7 @@ describe('«Свой»: хостинг и сохранение вида', () => 
     const calls = server({
       'POST /settings/set_many': () => (++n === 1 ? [400, { code: 'E7051', text: 'нельзя' }] : { pending: false, confirm_id: 0, expires_at: null }),
     })
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     await pickCustom(root)
     button(root.querySelector<HTMLElement>('.cd-h')!, 'Свой хостинг').click()
     await settle()
@@ -301,7 +301,7 @@ describe('«Свой»: хостинг и сохранение вида', () => 
     const calls = server({
       'POST /settings/set': () => (++n === 1 ? [409, { code: 'E7050', text: 'нужен источник' }] : { pending: false, confirm_id: 0, expires_at: null }),
     }, items('card', 'archive', '', ''))
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     await pickCustom(root)
     expect(root.querySelector('.cd small')?.textContent).toContain('Источника пока нет')
     button(root.querySelector<HTMLElement>('.savebar')!, 'Сохранить⌘↵').click()

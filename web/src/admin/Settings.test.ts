@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import Settings from './Settings.svelte'
-import type { AdminSetting } from '../lib/types.gen'
+import { golden } from '../lib/testing/golden'
+import type { AdminMenu, AdminSetting } from '../lib/types.gen'
+import { menuLive } from './menuState.svelte'
 import { botSettings, setting } from './screenTesting'
 import { button, fakeServer, settle, showScreen, type, unmountScreen } from './testServer'
 
-afterEach(unmountScreen)
+afterEach(() => {
+  unmountScreen()
+  menuLive.data = null
+})
 
 const done = { pending: false, confirm_id: 0, expires_at: null }
 const list = { 'GET /settings': { items: botSettings } }
@@ -24,7 +29,7 @@ describe('экран «Настройки»', () => {
       'Система',
     ])
     expect(rowKeys(root)).toEqual(['stars.rate', 'trial.days', 'support.contact', 'connect.apps', 'bot.polling'])
-    expect(root.querySelector('a.lnk[href="#/look/miniapp"]')?.textContent).toContain('Mini App')
+    expect(root.querySelector('a.lnk[href="#/look/brand"]')?.textContent).toContain('Бренд')
     expect(row(root, 'bot.polling').textContent).toContain('перезапуск')
 
     ;(row(root, 'bot.polling').querySelector('input[role="switch"]') as HTMLInputElement).click()
@@ -130,5 +135,12 @@ describe('экран «Настройки»', () => {
     button(danger, 'Сменить ссылку').click()
     await settle()
     expect((danger.querySelector('input[aria-label="Новая ссылка входа"]') as HTMLInputElement).value).toBe('https://vpn.example/admin/g/secret')
+  })
+
+  it('у ссылки «Бренд» состояние Mini App из меню', async () => {
+    menuLive.data = { ...golden<AdminMenu>('admin_menu'), miniapp: true }
+    fakeServer(list)
+    const root = await showScreen(Settings)
+    expect(root.querySelector('a.lnk[href="#/look/brand"] .val')?.textContent).toBe('включён')
   })
 })
