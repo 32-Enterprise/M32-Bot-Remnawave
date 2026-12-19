@@ -119,6 +119,15 @@ func TestFaultMoneyCredit(t *testing.T) {
 			}
 			return e.st, func() error { return e.c.Credit(ctxBg, "fake", refundEvent(p)) }
 		}},
+		{name: "возврат: заявка без покрытия", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newRefBackEnv(t)
+			setCfg(t, e.env, "ref.withdraw_hold_days", "14")
+			_, old := e.friendBuysVia(t, "fake")
+			e.clock.Add(15 * day)
+			e.friendBuysVia(t, "fake")
+			mustWithdraw(t, e, e.user.ID, 1500)
+			return e.st, func() error { return refundWays[0].refund(e, old) }
+		}},
 		{name: "звёзды: автоплатёж звёздами", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newStarsEnv(t)
 			return e.st, func() error {
