@@ -122,10 +122,10 @@ func (a *adminAPI) auditList(_ http.ResponseWriter, r *http.Request, ad adminCtx
 			return nil, core.ErrInvalid
 		}
 	}
-	if f.From, err = parseDay(q.Get("from")); err != nil {
+	if f.From, err = parseDay(q.Get("from"), a.loc()); err != nil {
 		return nil, err
 	}
-	if f.To, err = parseDay(q.Get("to")); err != nil {
+	if f.To, err = parseDay(q.Get("to"), a.loc()); err != nil {
 		return nil, err
 	}
 	if !f.To.IsZero() && len(q.Get("to")) == 10 {

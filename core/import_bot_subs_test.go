@@ -39,7 +39,7 @@ func TestImportBotSubs(t *testing.T) {
 			uuid: botUUID(2)},
 		{name: "UUID в другом регистре", setup: func(t *testing.T, e *env) { e.inPanel(1, 10, "ACTIVE") },
 			subs: []core.MigSub{sub(1, strings.ToUpper(botUUID(1)), 10, "active")}, uuid: botUUID(1)},
-		{name: "без UUID", subs: []core.MigSub{sub(1, "", 40, "active")}, reason: "подписка без UUID панели"},
+		{name: "без связи с панелью", subs: []core.MigSub{sub(1, "", 40, "active")}, reason: "подписка без связи с панелью"},
 		{name: "нет в панели", subs: []core.MigSub{sub(1, botUUID(5), 40, "active")}, reason: "подписки нет в панели"},
 		{name: "все кончились", setup: func(t *testing.T, e *env) { e.inPanel(1, -5, "EXPIRED") },
 			subs: []core.MigSub{sub(1, botUUID(1), -5, "expired")}, reason: "подписка в боте кончилась"},
@@ -63,7 +63,7 @@ func TestImportBotSubs(t *testing.T) {
 			e.importBot(t, core.MigBundle{Users: []core.MigUser{{Ref: 9, TgID: 5009}}, Subs: []core.MigSub{
 				{Ref: 9, UserRef: 9, PanelUUID: botUUID(1), ExpireAt: t0.AddDate(0, 0, 40), Status: "active"}}})
 		},
-			subs: []core.MigSub{sub(1, botUUID(1), 40, "active")}, reason: "UUID панели уже у другого абонента"},
+			subs: []core.MigSub{sub(1, botUUID(1), 40, "active")}, reason: "пользователь панели уже у другого абонента"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

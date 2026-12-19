@@ -67,6 +67,26 @@ describe('пункты «Нужно внимание»', () => {
     expect(v.href).toBe('#/settings/support.contact')
   })
 
+  it('почта без SMTP ведёт к пустой настройке в «Настройках»', () => {
+    const host = signalView(signal({ kind: 'mail_no_smtp', screen: 'settings', target: 'mail.host' }), now)
+    expect(host.title).toBe('Почта включена, но не настроена')
+    expect(host.text).toBe('Не заполнен адрес SMTP-сервера: вход по почте скрыт, коды и письма абонентам не уходят.')
+    expect(host.action).toBe('Заполнить')
+    expect(host.href).toBe('#/settings/mail.host')
+    const from = signalView(signal({ kind: 'mail_no_smtp', screen: 'settings', target: 'mail.from' }), now)
+    expect(from.text).toContain('Не заполнен адрес отправителя')
+    expect(from.href).toBe('#/settings/mail.from')
+  })
+
+  it('пробный без сквадов ведёт к сквадам пробного в «Настройках»', () => {
+    const v = signalView(signal({ kind: 'trial_no_squads', screen: 'settings', target: 'trial.squads' }), now)
+    expect(v.title).toBe('Пробный не выдаётся')
+    expect(v.text).toBe('Не выбраны сквады пробного: кнопки пробного у абонентов нет, пока сквады не выбраны.')
+    expect(v.action).toBe('Выбрать сквады')
+    expect(v.href).toBe('#/settings/trial.squads')
+    expect(v.tone).toBe('warn')
+  })
+
   it('группа уведомлений и техработы ведут на свои экраны в «Системе»', () => {
     const chat = signalView(items[1]!, now)
     expect(chat.title).toBe('Группа уведомлений не привязана')
@@ -94,9 +114,11 @@ describe('пункты «Нужно внимание»', () => {
       ['gateway_no_keys', 'danger'],
       ['stuck_tasks', 'danger'],
       ['no_support', 'danger'],
+      ['mail_no_smtp', 'danger'],
       ['pending_payments', 'warn'],
       ['no_chat', 'warn'],
       ['maintenance', 'warn'],
+      ['trial_no_squads', 'warn'],
       ['requests', 'accent'],
       ['withdrawals', 'accent'],
       ['setup', 'accent'],

@@ -92,8 +92,18 @@ func (u wireUser) firstConnected() seenAt {
 	return u.FirstConnected
 }
 
+// expireText переводит срок в текст для панели. Панель 2.x и 3.x не принимает в обновлении срок в прошлом,
+// поэтому такой срок сдвигается на две минуты вперёд: отключение со сроком, который уже вышел, доходит до панели.
+func expireText(t, now time.Time) string {
+	t = t.UTC().Truncate(time.Millisecond)
+	if !t.After(now) {
+		t = now.Add(2 * time.Minute).UTC().Truncate(time.Millisecond)
+	}
+	return t.Format("2006-01-02T15:04:05.000Z")
+}
+
 // payload собирает тело создания или обновления абонента из состояния.
-func payload(s State, c contract, now time.Time) map[string]any {
+func payload(s State, now time.Time) map[string]any {
 	status := "DISABLED"
 	if s.Enabled {
 		status = "ACTIVE"
@@ -105,7 +115,7 @@ func payload(s State, c contract, now time.Time) map[string]any {
 	body := map[string]any{
 		"username":             s.Username,
 		"status":               status,
-		"expireAt":             c.expireText(s.ExpireAt, now),
+		"expireAt":             expireText(s.ExpireAt, now),
 		"trafficLimitBytes":    s.TrafficLimitBytes,
 		"trafficLimitStrategy": string(strategy),
 		"hwidDeviceLimit":      s.DeviceLimit,

@@ -199,8 +199,10 @@ func build(env Env, base slog.Handler) (*app, error) {
 }
 
 // serve запускает HTTP на ln, перечитывание настроек и фоновые задачи. После отмены ctx
-// HTTP дорабатывает текущие запросы, фоновые задачи доделывают начатое, база закрывается.
+// HTTP дорабатывает текущие запросы, фоновые задачи доделывают начатое, импорт после «Да» останавливается
+// (записанное остаётся), база закрывается.
 func (a *app) serve(ctx context.Context, ln net.Listener) error {
+	a.core.Live(ctx)
 	srv := &http.Server{
 		Handler:           bodyLimit(a.handler),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -235,6 +237,7 @@ func (a *app) serve(ctx context.Context, ln net.Listener) error {
 		err = serr
 	}
 	wg.Wait()
+	a.core.Settle()
 	if cerr := a.db.Close(); cerr != nil && err == nil {
 		err = cerr
 	}

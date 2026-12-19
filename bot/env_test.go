@@ -380,6 +380,12 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
+	return newEnvWith(t, nil)
+}
+
+// newEnvWith как newEnv, а deps дополняет зависимости ядра.
+func newEnvWith(t *testing.T, deps func(*core.Deps)) *env {
+	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "worker.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -390,15 +396,23 @@ func newEnv(t *testing.T) *env {
 	if e.cfg, err = settings.New(store.NewSettingsStore(db), key, e.clock.Now); err != nil {
 		t.Fatal(err)
 	}
+	// Сквады пробного выбраны, как у настроенного бота: без них пробный не выдаётся.
+	if err := e.cfg.Set("trial.squads", "sq-trial"); err != nil {
+		t.Fatal(err)
+	}
 	if e.tx, err = texts.New(store.NewTextsStore(db), func() string { return "ru" }, e.clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	e.rec = gatewaytest.NewFakeRecurrer("s")
 	e.fake = e.rec.Fake
 	e.notify = &lazyNotifier{}
-	e.c = core.New(core.Deps{Store: store.NewCoreStore(db), Clock: e.clock, Config: e.cfg, Panel: e.panel,
+	d := core.Deps{Store: store.NewCoreStore(db), Clock: e.clock, Config: e.cfg, Panel: e.panel,
 		Notifier: e.notify, Photos: e.notify, OwnerID: owner, Channels: Channels{API: e.api}, Texts: e.tx,
-		Gateways: []core.Gateway{stars.New(e.cfg), e.rec}, Methods: e.cfg})
+		Gateways: []core.Gateway{stars.New(e.cfg), e.rec}, Methods: e.cfg}
+	if deps != nil {
+		deps(&d)
+	}
+	e.c = core.New(d)
 	e.b = New(Options{Core: e.c, Texts: e.tx, API: e.api, Config: e.cfg, Now: e.clock.Now,
 		Name: "workerbot", URL: "https://vpn.example", Owner: owner, DLKey: []byte(strings.Repeat("d", 32))})
 	e.notify.b = e.b

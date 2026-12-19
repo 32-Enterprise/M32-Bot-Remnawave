@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/32-Enterprise/worker/core"
@@ -165,6 +166,17 @@ func (t *tx) ActiveSubsUntil(until time.Time) ([]core.Subscription, error) {
 	return out, nil
 }
 
+func (t *tx) ActiveSubsOfTariff(tariffID int64) ([]core.Subscription, error) {
+	var out []core.Subscription
+	for _, s := range t.st.subs {
+		if s.Status == core.SubActive && s.TariffID == tariffID {
+			out = append(out, s)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
 func (t *tx) ExtraTrafficEnded(until time.Time) ([]core.Subscription, error) {
 	var out []core.Subscription
 	for _, s := range t.st.subs {
@@ -191,8 +203,11 @@ func (t *tx) AddNotice(userID int64, kind, ref string, at time.Time) (bool, erro
 		return false, nil
 	}
 	t.st.notices[key] = true
-	if kind == "buy_short" {
+	switch {
+	case kind == "buy_short":
 		t.st.grow.shorts = append(t.st.grow.shorts, shortRow{user: userID, at: at, key: key})
+	case strings.HasPrefix(kind, "req_") && kind != core.GrantMark:
+		t.st.reqs[key] = at
 	}
 	return true, nil
 }

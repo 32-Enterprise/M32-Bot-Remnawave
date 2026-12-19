@@ -27,8 +27,13 @@ var errNoKey = fmt.Errorf("ключ повтора пуст: %w", ErrInternal)
 // errReplayed откатывает транзакцию, в которой действие с этим ключом уже было сделано раньше.
 var errReplayed = errors.New("запрос с этим ключом уже выполнен")
 
-// requestKinds это виды отметок о ключах. Их стирает CleanCabinet через сутки.
+// requestPrefix это начало вида отметки о ключе повтора. Такие отметки CleanCabinet стирает через сутки: страница
+// повторяет запрос только в это время. Кроме отметки выдачи дней (GrantMark).
 const requestPrefix = "req_"
+
+// GrantMark это вид отметки о ключе выдачи дней. Уборка её не стирает: ключ кнопки «+7 дней» под событием в группе
+// один на сообщение, и кнопка срабатывает один раз навсегда.
+const GrantMark = requestPrefix + grantKind
 
 // seen говорит, что действие с этим ключом уже сделано: тогда его не повторяют, а отдают текущее состояние.
 // Проверка идёт до действия, чтобы повтор не упёрся в «не хватает денег» или «смены нет» и не запомнил корзину.
@@ -136,9 +141,13 @@ func (c *Core) BuyTrafficOnce(ctx context.Context, userID, gb int64, key string)
 	return c.buyTraffic(ctx, userID, gb, key)
 }
 
-// BuyDeviceOnce докупает устройство по ключу повтора.
-func (c *Core) BuyDeviceOnce(ctx context.Context, userID int64, key string) (Subscription, bool, error) {
-	return c.buyDevice(ctx, userID, key)
+// BuyDeviceOnce докупает устройство по ключу повтора. price это цена устройства, которую абонент видел на экране
+// (Addons): другая цена в транзакции даёт ErrPriceChanged, ничего не списано.
+func (c *Core) BuyDeviceOnce(ctx context.Context, userID, price int64, key string) (Subscription, bool, error) {
+	if price <= 0 {
+		return Subscription{}, false, ErrInvalid
+	}
+	return c.buyDevice(ctx, userID, price, key)
 }
 
 // CancelPlanOnce отменяет ждущую смену тарифа по ключу повтора: возврат на баланс один раз.

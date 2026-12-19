@@ -125,3 +125,30 @@ func TestUnlinkTelegramClosesTelegramSessions(t *testing.T) {
 		}
 	}
 }
+
+// Отмена привязки относится только к Telegram, который привязали к этому аккаунту в последние десять минут.
+// Запись о привязке и отмене Telegram у влитого почтового аккаунта её не открывает: собственный Telegram аккаунта
+// остаётся при нём.
+func TestUnlinkOnlyOwnFreshTelegram(t *testing.T) {
+	e := mailEnv(t)
+	ctx := context.Background()
+	e.linkTg(t, e.u.ID, 5007)
+	if err := e.c.UnlinkTelegram(ctx, e.u.ID); err != nil {
+		t.Fatal(err)
+	}
+	u := e.botUser(t, 4001)
+	code := e.linkCode(t, u.ID, "ivan@example.com")
+	got, err := e.c.LinkEmailConfirm(ctx, u.ID, "ivan@example.com", code, web)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if until := e.c.TgUnlinkUntil(ctx, got); !until.IsZero() {
+		t.Errorf("отмена привязки предлагается до %v", until)
+	}
+	if err := e.c.UnlinkTelegram(ctx, u.ID); !errors.Is(err, core.ErrUnlinkLate) {
+		t.Errorf("отмена привязки собственного Telegram: %v", err)
+	}
+	if after, err := e.st.User(ctx, u.ID); err != nil || after.TgID != 4001 {
+		t.Fatalf("Telegram аккаунта после отмены: %d %v", after.TgID, err)
+	}
+}

@@ -125,6 +125,14 @@ func (t *tx) SaveUserLogin(l core.UserLogin) error {
 func (t *tx) PruneCabinet(before time.Time) error {
 	// Отметки недостач для сводки хранятся 30 дней: before это «сейчас минус сутки».
 	t.pruneShorts(before.Add(-29 * 24 * time.Hour))
+	// Отметки ключей повтора стираются через сутки, кроме отметки выдачи дней (её в reqs нет). Сравнение по секундам,
+	// как в SQLite.
+	for key, at := range t.st.reqs {
+		if at.Unix() < before.Unix() {
+			delete(t.st.notices, key)
+			delete(t.st.reqs, key)
+		}
+	}
 	for k, s := range t.st.cab.sessions {
 		if s.ExpiresAt.Before(before) || (!s.ClosedAt.IsZero() && s.ClosedAt.Before(before)) {
 			delete(t.st.cab.sessions, k)

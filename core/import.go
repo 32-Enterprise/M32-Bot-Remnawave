@@ -18,6 +18,7 @@ type PanelEntry struct {
 	ExpireAt     time.Time
 	CreatedAt    time.Time
 	SubURL       string
+	ShortUUID    string // короткий UUID из ссылки подписки, пусто если панель его не прислала
 	TrafficBytes int64
 	Devices      int
 	Reset        string

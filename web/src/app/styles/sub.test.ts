@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../lib/api'
 import { golden } from '../../lib/testing/golden'
 import { fakeApp, flushSync, render } from '../../lib/testing/mountTexts'
-import type { ConnectResponse, MeResponse, RecurringView } from '../../lib/types.gen'
+import type { ConnectResponse, ErrorBody, MeResponse, RecurringView } from '../../lib/types.gen'
+import { createLoader } from '../../lib/view'
 import AuraSub from './aura/screens/Sub.svelte'
 import CardSub from './card/Sub.svelte'
 import WalletMore from './wallet/More.svelte'
@@ -28,7 +30,8 @@ async function show(style: keyof typeof SUB, me: MeResponse, over: Record<string
   }
   const f = fakeApp(me, ep as never, { style, ...ctx })
   await f.loader.reload()
-  const r = render(screen, {}, { 'app.sub_add_traffic': '+{gb} ГБ' }, f.extra)
+  const dict = { 'app.sub_add_traffic': '+{gb} ГБ', 'app.money': '{amount} ₽', 'app.wallet_addon_q': '{what} за {price}?' }
+  const r = render(screen, {}, dict, f.extra)
   stop = r.unmount
   await new Promise((res) => setTimeout(res, 0))
   flushSync()
@@ -55,6 +58,24 @@ describe.each(Object.keys(SUB) as (keyof typeof SUB)[])('подписка в в�
     stop?.()
     const none = await show(style, { ...addons, addons: { traffic: [], device_price: 0 } })
     expect(text(none.root)).not.toContain('app.sub_add_device')
+  })
+
+  it('устройство докупается по показанной цене; цена изменилась: главная перечитана, на экране новая цена', async () => {
+    const changed = new ApiError(409, { ...golden<ErrorBody>('error_not_found'), code: 'E3016', text: 'Цена изменилась' })
+    let current = addons
+    const buyDevice = vi.fn(async (..._a: unknown[]) => {
+      current = { ...addons, addons: { ...addons.addons, device_price: 30000 } } // цену подняли до нажатия
+      throw changed
+    })
+    const me = createLoader(async () => current)
+    await me.reload()
+    const r = await show(style, addons, { buyDevice }, { me })
+    press(r.root, 'app.sub_add_device')
+    const sheet = () => document.querySelector<HTMLElement>('[role="dialog"]')
+    if (style === 'wallet') press(sheet()!, 'app.trial_pay')
+    await vi.waitFor(() => expect(buyDevice).toHaveBeenCalledWith(10000, expect.any(String)))
+    await vi.waitFor(() => expect(text(r.root)).toContain('300 ₽'))
+    if (style === 'wallet') expect(text(sheet()!)).toContain('app.sub_add_device за 300 ₽?')
   })
 
   it('ждущую смену можно отменить, смену подарком нельзя', async () => {

@@ -97,10 +97,13 @@ func newAdminEnv(t *testing.T) *adminEnv {
 // newAdminEnvWith это окружение с ботом для превью оформления и загрузкой фото.
 func newAdminEnvWith(t *testing.T, design Designer, photos core.PhotoUploader) *adminEnv {
 	t.Helper()
-	e := &adminEnv{t: t, st: coretest.NewStore(), clock: coretest.NewClock(adminT0), cfg: coretest.NewConfig(t),
-		panel: coretest.NewPanel(), notes: &coretest.Notifier{}, tg: &adminTG{}, group: &adminGroup{gone: map[int64]bool{}},
+	st := coretest.NewStore()
+	e := &adminEnv{t: t, st: st, clock: coretest.NewClock(adminT0), cfg: coretest.NewConfig(t),
+		panel: coretest.NewPanel(), notes: &coretest.Notifier{Users: st}, tg: &adminTG{}, group: &adminGroup{gone: map[int64]bool{}},
 		profile: newAdminProfile()}
-	for k, v := range map[string]string{"manual.enabled": "true", "manual.details": "Карта 0000", "stars.enabled": "true", "fake.enabled": "true", "recurring.enabled": "true"} {
+	// Сквады пробного выбраны, как у настроенного бота: без них пробный не выдаётся, а «Нужно внимание» об этом говорит.
+	for k, v := range map[string]string{"manual.enabled": "true", "manual.details": "Карта 0000", "stars.enabled": "true", "fake.enabled": "true",
+		"recurring.enabled": "true", "trial.squads": "sq-trial"} {
 		if err := e.cfg.Set(k, v); err != nil {
 			t.Fatal(err)
 		}
@@ -159,6 +162,13 @@ func (e *adminEnv) session(tg int64, pass string) string {
 
 // do шлёт запрос с cookie. Изменяющий запрос получает заголовки защиты, как с настоящей страницы.
 func (e *adminEnv) do(cookie, method, target, body string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	e.serve(rec, cookie, method, target, body)
+	return rec
+}
+
+// serve отдаёт запрос админки серверу, ответ пишется в w.
+func (e *adminEnv) serve(w http.ResponseWriter, cookie, method, target, body string) {
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	req.RemoteAddr = adminIP
 	req.Header.Set("User-Agent", "test")
@@ -169,9 +179,7 @@ func (e *adminEnv) do(cookie, method, target, body string) *httptest.ResponseRec
 		req.Header.Set("X-Worker", "1")
 		req.Header.Set("Content-Type", "application/json")
 	}
-	rec := httptest.NewRecorder()
-	e.s.ServeHTTP(rec, req)
-	return rec
+	e.s.ServeHTTP(w, req)
 }
 
 func (e *adminEnv) get(cookie, target string) *httptest.ResponseRecorder {
@@ -269,6 +277,7 @@ func (e *adminEnv) confirmLast(yes bool) {
 	if err := e.c.AnswerConfirm(context.Background(), last, adminOwner, yes); err != nil {
 		e.t.Fatal(err)
 	}
+	e.c.Settle() // импорт после «Да» идёт в фоне: тест смотрит на итог
 }
 
 // consent подключает автоплатёж абоненту: оплата с согласием на его тариф и вебхук кассы со способом оплаты.

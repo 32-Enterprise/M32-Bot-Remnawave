@@ -125,6 +125,10 @@ func TestAdminEndToEnd(t *testing.T) {
 	if err := a.core.SetOwnerPassword(ctx, ownerPass); err != nil {
 		t.Fatal(err)
 	}
+	// Сквады пробного выбраны, как у настроенного бота: без них пробный не выдаётся.
+	if err := a.cfg.Set("trial.squads", "sq-trial"); err != nil {
+		t.Fatal(err)
+	}
 	u, err := a.core.Register(ctx, 2001, "ivan", "ru")
 	if err != nil {
 		t.Fatal(err)
