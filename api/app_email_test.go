@@ -7,10 +7,13 @@ import (
 	"time"
 )
 
+// emailOn включает почту и заполняет SMTP: адрес сервера и отправителя.
 func emailOn(t *testing.T, e *appEnv) {
 	t.Helper()
-	if err := e.cfg.Set("mail.enabled", "true"); err != nil {
-		t.Fatal(err)
+	for k, v := range map[string]string{"mail.enabled": "true", "mail.host": "smtp.example.com", "mail.from": "no-reply@example.com"} {
+		if err := e.cfg.Set(k, v); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

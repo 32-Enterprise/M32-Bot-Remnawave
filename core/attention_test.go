@@ -136,8 +136,26 @@ func TestAttention(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Почта включена, а SMTP заполнен не весь: без адреса сервера или отправителя.
+	mailOnly := func(t *testing.T, e *consoleEnv) {
+		if err := e.cfg.Set("mail.enabled", "true"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mailNoFrom := func(t *testing.T, e *consoleEnv) {
+		mailOnly(t, e)
+		if err := e.cfg.Set("mail.host", "smtp.example.com"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mailReady := func(t *testing.T, e *consoleEnv) {
+		mailNoFrom(t, e)
+		if err := e.cfg.Set("mail.from", "no-reply@example.com"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	all := func(t *testing.T, e *consoleEnv) {
-		for _, f := range []func(*testing.T, *consoleEnv){pendings, noKeys, stuck, unbind, maintenance, request} {
+		for _, f := range []func(*testing.T, *consoleEnv){pendings, noKeys, stuck, unbind, mailOnly, maintenance, request} {
 			f(t, e)
 		}
 	}
@@ -147,6 +165,7 @@ func TestAttention(t *testing.T) {
 		wantStuck   = "stuck_tasks>users n=1 users=[1]"
 		wantNoChat  = "no_chat>notifications n=1"
 		wantNoSup   = "no_support>settings support.contact «» n=1"
+		wantNoMail  = "mail_no_smtp>settings mail.host «» n=1"
 		wantMaint   = "maintenance>maintenance n=1"
 	)
 	cases := []struct {
@@ -166,9 +185,12 @@ func TestAttention(t *testing.T) {
 		{"группа не привязана, поддержка выключена", supportOff, owner, nil, wantNoChat},
 		{"группа есть, тема поддержки выключена, контакта нет: тупик", topicOff, owner, nil, wantNoSup},
 		{"группа есть, тема поддержки выключена, контакт есть", topicOffContact, owner, nil, ""},
+		{"почта включена без SMTP-сервера", mailOnly, owner, nil, wantNoMail},
+		{"почта включена без отправителя", mailNoFrom, owner, nil, "mail_no_smtp>settings mail.from «» n=1"},
+		{"почта включена и настроена", mailReady, owner, nil, ""},
 		{"техработы", maintenance, owner, nil, wantMaint},
 		{"всё сразу у владельца", all, owner, nil, strings.Join([]string{wantPending, wantNoKeys,
-			"requests>team add_admin «» n=2 since=1h0m0s", wantStuck, wantNoChat, wantNoSup, wantMaint}, "; ")},
+			"requests>team add_admin «» n=2 since=1h0m0s", wantStuck, wantNoChat, wantNoSup, wantNoMail, wantMaint}, "; ")},
 		{"помощник с правом абонентов", all, 50, []core.Perm{core.PermUsers}, wantStuck},
 		{"помощник с правом статистики", all, 50, []core.Perm{core.PermStats}, wantPending},
 		{"помощник со всеми правами", all, 50, core.HelperPerms, wantPending + "; " + wantStuck},

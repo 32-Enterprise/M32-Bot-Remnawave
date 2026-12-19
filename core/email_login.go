@@ -36,8 +36,22 @@ func (c *Core) emailKeyPart(email string) string {
 	return fmt.Sprintf("%x", m.Sum(nil)[:8])
 }
 
-// emailEnabled говорит, что вход по почте включён и почта настроена.
-func (c *Core) emailEnabled() bool { return c.cfg.Bool("mail.enabled") }
+// emailEnabled говорит, что вход по почте включён и почта настроена: заданы адрес SMTP-сервера и отправителя.
+func (c *Core) emailEnabled() bool { return c.cfg.Bool("mail.enabled") && c.mailMissing() == "" }
+
+// mailMissing отдаёт первую пустую настройку SMTP, без которой письма не уходят: адрес сервера или отправителя.
+// Пусто, когда почта выключена или настроена.
+func (c *Core) mailMissing() string {
+	switch {
+	case !c.cfg.Bool("mail.enabled"):
+		return ""
+	case c.cfg.String("mail.host") == "":
+		return "mail.host"
+	case c.cfg.String("mail.from") == "":
+		return "mail.from"
+	}
+	return ""
+}
 
 // EmailOn говорит, что вход по почте и письма включены. Кабинет по нему показывает форму входа.
 func (c *Core) EmailOn() bool { return c.emailEnabled() }

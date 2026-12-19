@@ -13,10 +13,13 @@ import (
 
 var web = core.LoginInfo{IP: "203.0.113.5", Agent: "test"}
 
+// mailOn включает почту и заполняет SMTP: адрес сервера и отправителя.
 func mailOn(t *testing.T, e *emailEnv) {
 	t.Helper()
-	if err := e.cfg.Set("mail.enabled", "true"); err != nil {
-		t.Fatal(err)
+	for k, v := range map[string]string{"mail.enabled": "true", "mail.host": "smtp.example.com", "mail.from": "no-reply@example.com"} {
+		if err := e.cfg.Set(k, v); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
