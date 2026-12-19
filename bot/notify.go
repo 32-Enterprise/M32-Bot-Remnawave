@@ -59,6 +59,7 @@ var userButton = map[string][2]string{
 	"notify.plan_dropped":            {"btn.balance", "bal"},
 	"notify.gift_refunded":           {"btn.balance", "bal"},
 	"notify.gift_plan_dropped":       {"btn.buy", "buy"},
+	"notify.plan_closed_rest":        {"btn.balance", "bal"},
 	"notify.bought_queued":           {"btn.sub", "sub"},
 	"notify.plan_started":            {"btn.sub", "sub"},
 	"notify.recurring_not_saved":     {"btn.topup", "tp"},

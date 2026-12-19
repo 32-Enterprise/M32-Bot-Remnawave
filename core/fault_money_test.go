@@ -101,6 +101,14 @@ func TestFaultMoneyCredit(t *testing.T) {
 			}
 			return e.st, func() error { return e.c.RefundStars(ctxBg, core.AsActor(owner), p.ID) }
 		}},
+		{name: "возврат: смена и дни", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e, p, _, _ := planRefund{60000, 20, 0, 50000, 30000, 20000}.build(t)
+			return e.st, func() error { return e.c.Credit(ctxBg, "fake", refundEvent(p)) }
+		}},
+		{name: "возврат: смена дороже остатка", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e, p, _, _ := planRefund{10000, 20, 40000, 30000, 50000, 0}.build(t)
+			return e.st, func() error { return e.c.Credit(ctxBg, "fake", refundEvent(p)) }
+		}},
 		{name: "звёзды: автоплатёж звёздами", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newStarsEnv(t)
 			return e.st, func() error {
