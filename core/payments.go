@@ -181,15 +181,16 @@ func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, 
 		return Payment{}, Invoice{}, &LimitError{Min: min, Max: max}
 	}
 	p := Payment{UserID: userID, Gateway: gateway, Amount: amount, Status: PayPending, CreatedAt: c.clock.Now(), Source: source}
+	var u User
 	err := c.tx(ctx, func(tx Tx) error {
-		if _, err := activeUser(tx, userID); err != nil {
+		var err error
+		if u, err = activeUser(tx, userID); err != nil {
 			return err
 		}
 		// Счета в кассе без предела позволяли бы наплодить их тысячи, и касса ограничила бы магазин.
 		if err := countTry(tx, "pay:"+itoa(userID), payTries, payWindow, p.CreatedAt); err != nil {
 			return err
 		}
-		var err error
 		if p.ID, err = tx.CreatePayment(p); err != nil {
 			return err
 		}
@@ -204,7 +205,10 @@ func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, 
 		return p, Invoice{}, err
 	}
 
-	inv, err := create(ctx, p)
+	// Покупатель уходит только в запрос к кассе: в базе и в ответе ядра его нет.
+	req := p
+	req.Buyer = buyerOf(u)
+	inv, err := create(ctx, req)
 	if err != nil {
 		c.log.Warn("касса не создала счёт", "gateway", gateway, "payment", p.ID, "err", err)
 		_ = c.tx(ctx, func(tx Tx) error { _, err := tx.SetPaymentStatus(p.ID, PayPending, PayFailed); return err })

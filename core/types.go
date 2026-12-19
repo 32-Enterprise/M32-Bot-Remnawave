@@ -242,6 +242,9 @@ type Payment struct {
 	RefundedAt  time.Time // когда возвращён; нулевое время, если не возвращён
 	// Source это откуда создан платёж: пусто бот и Mini App, PaySourceWeb кабинет в браузере. От этого зависит адрес возврата из кассы.
 	Source string
+	// Buyer это покупатель для запроса к кассе. Ядро заполняет его перед Create, CreateSaving и CreateSubscription,
+	// в базе его нет: у прочитанного платежа он пустой.
+	Buyer PayBuyer
 }
 
 // PaySourceWeb помечает платёж, созданный в кабинете в браузере.
