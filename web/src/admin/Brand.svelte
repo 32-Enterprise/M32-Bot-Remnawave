@@ -8,6 +8,7 @@
   import BrandColor from './BrandColor.svelte'
   import BrandNav from './BrandNav.svelte'
   import BrandProfile from './BrandProfile.svelte'
+  import BrandScreens from './BrandScreens.svelte'
   import { settingNote } from './configView'
   import CustomDesign from './CustomDesign.svelte'
   import type { PreviewTarget } from './customView'
@@ -23,15 +24,17 @@
   import Toggle from './ui/Toggle.svelte'
 
   // «Бренд»: как бот и Mini App выглядят у абонента, на одном экране. Разделы сверху вниз: режим, название
-  // и иконка, цвет, вид Mini App, профиль бота; справа один телефон по несохранённым правкам: название, вид и черновик цвета
-  // (его видит только телефон, админка перекрашивается после «Сохранить цвет»). Каждая настройка сохраняется
-  // прежним способом: режим через ядро, строки через /settings/set, цвет через set_many, с «Да», где его ждёт ядро.
+  // и иконка, цвет, вид Mini App, профиль бота, картинки экранов бота; справа один телефон по несохранённым правкам:
+  // название, вид и черновик цвета (его видит только телефон, админка перекрашивается после «Сохранить цвет»). Каждая
+  // настройка сохраняется прежним способом: режим через ядро, строки через /settings/set, цвет через set_many, с «Да»,
+  // где его ждёт ядро.
   const PARTS = [
     { id: 'brand-mode', title: 'Режим', nav: 'Режим' },
     { id: 'brand-name', title: 'Название и иконка', nav: 'Название' },
     { id: 'brand-color', title: 'Цвет', nav: 'Цвет' },
     { id: 'brand-look', title: 'Вид Mini App', nav: 'Вид' },
     { id: 'brand-profile', title: 'Профиль бота', nav: 'Профиль' },
+    { id: 'brand-cards', title: 'Картинки экранов бота', nav: 'Картинки' },
   ]
   type Part = 'brand-mode' | 'brand-look'
 
@@ -51,6 +54,7 @@
   let busy = $state(false)
   let icon = $state(0)
   let photo = $state(0)
+  let shots = $state(0) // картинки экранов встали: строка фото «Открыть» перечитывает своё фото
   let customIcon = $state<boolean | null>(null)
   let tariffs = $state<number | null>(null)
   let stage = $state<HTMLElement | null>(null)
@@ -171,7 +175,7 @@
         <div class="rows">
           <StylePick bind:saved bind:picked {canSave} onpreview={showPhone} />
           {#if picked === 'custom'}<CustomDesign bind:design={st.design} bind:target {canSave} />{/if}
-          <AppPhoto bind:version={photo} />
+          {#key shots}<AppPhoto bind:version={photo} />{/key}
           <div class="flag">
             <Toggle
               bind:checked={fullscreen}
@@ -190,6 +194,18 @@
       <section id="brand-profile" class="part" aria-labelledby="brand-profile-h">
         <h2 id="brand-profile-h">{PARTS[4]!.title}</h2>
         <BrandProfile />
+      </section>
+
+      <section id="brand-cards" class="part" aria-labelledby="brand-cards-h">
+        <h2 id="brand-cards-h">{PARTS[5]!.title}</h2>
+        <BrandScreens
+          {name}
+          palette={draft}
+          onput={() => {
+            photo++
+            shots++
+          }}
+        />
       </section>
     </div>
 

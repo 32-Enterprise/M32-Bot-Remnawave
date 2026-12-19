@@ -5,6 +5,7 @@ import { golden } from '../lib/testing/golden'
 import type { AdminDesign, AdminMe, AdminPalette, AdminTariffList, AdminTextList } from '../lib/types.gen'
 import { ApiError } from './api'
 import Brand from './Brand.svelte'
+import { makeShots } from './brandShots'
 import { appState, modeProblem, modeWords, readiness, shownName, STYLES, styleTitle } from './miniappView'
 import { setting } from './screenTesting'
 import { session } from './session.svelte'
@@ -20,6 +21,17 @@ const items = (mode: string, menu = 'false', style = 'card') => [
   setting('feature.promo', 'false', { kind: 'bool', group: 'features', screen: 'design' }),
   setting('support.contact', '@help'),
 ]
+
+// Холст в happy-dom не рисует: картинки экранов отдаёт подменённый makeShots, сам холст проверяет brandShots.test.ts.
+vi.mock('./brandShots', async (orig) => {
+  const real = await orig<typeof import('./brandShots')>()
+  return {
+    ...real,
+    loadFonts: async () => {},
+    loadIcon: async () => null,
+    makeShots: vi.fn(async (keys: string[]) => keys.map((key) => ({ key, caption: real.cardCaption(key), url: `data:image/jpeg;base64,${btoa(key)}` }))),
+  }
+})
 
 const sets = golden<AdminPalette>('admin_palette').sets
 const ocean = sets.find((x) => x.name === 'ocean')!
@@ -301,7 +313,14 @@ describe('«Бренд»: всё в одном месте', () => {
     })
     const root = await showScreen(Brand)
     await settle()
-    expect([...root.querySelectorAll('.part > h2')].map((h) => h.textContent)).toEqual(['Режим', 'Название и иконка', 'Цвет', 'Вид Mini App', 'Профиль бота'])
+    expect([...root.querySelectorAll('.part > h2')].map((h) => h.textContent)).toEqual([
+      'Режим',
+      'Название и иконка',
+      'Цвет',
+      'Вид Mini App',
+      'Профиль бота',
+      'Картинки экранов бота',
+    ])
     const nav = root.querySelector<HTMLElement>('nav[aria-label="Разделы экрана"]')!
     button(nav, 'Цвет').click()
     await settle()
@@ -321,6 +340,7 @@ describe('«Бренд»: всё в одном месте', () => {
     expect(at('brand-look', 'a[href="#/look/design"]')?.textContent).toContain('1 из 2 включены')
     expect(at('brand-profile', 'button')?.textContent).toBe('Поставить иконку аватаром')
     expect(at('brand-profile', 'a[href="#/look/profile"]')).not.toBeNull()
+    expect(at('brand-cards', 'button.primary')?.textContent).toBe('Сделать картинки из бренда')
   })
 
   it('«Океан» до сохранения: телефон сразу в цветах «Океана», сохранённая палитра и админка прежние', async () => {
@@ -335,5 +355,23 @@ describe('«Бренд»: всё в одном месте', () => {
     expect(JSON.stringify(session.me!.palette)).toBe(before)
     expect(document.documentElement.style.getPropertyValue('--accent')).toBe('')
     expect(posts(calls, '/settings/set_many')).toHaveLength(0)
+  })
+
+  it('картинки экранов по тому, что на превью: название из поля и черновик цвета; после записи фото «Открыть» перечитывается', async () => {
+    const calls = server('app', { 'POST /design/photo': {} })
+    const root = await showScreen(Brand)
+    await settle()
+    type(root.querySelector('#app-name') as HTMLInputElement, 'Тундра')
+    root.querySelector<HTMLInputElement>('#brand-color input[value="ocean"]')!.click()
+    await settle(300)
+    button(root, 'Сделать картинки из бренда').click()
+    await settle()
+    expect(vi.mocked(makeShots).mock.lastCall?.[1]).toEqual({ name: 'Тундра', accent: ocean.light.accent, accentText: ocean.light.accent_text, icon: null })
+    const reads = calls.filter((c) => c.method === 'GET' && c.path === '/design').length
+    button(root, 'Поставить на экраны без фото').click()
+    await settle()
+    expect(posts(calls, '/design/photo')).toHaveLength(18)
+    // Блок перечитал экраны до и после записи, строка «Фото над кнопкой «Открыть»» тоже
+    expect(calls.filter((c) => c.method === 'GET' && c.path === '/design').length).toBe(reads + 3)
   })
 })
