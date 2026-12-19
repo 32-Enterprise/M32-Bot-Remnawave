@@ -304,14 +304,17 @@ func (c *Core) failAttempt(ctx context.Context, attemptID int64, reason string) 
 }
 
 // failTx закрывает попытку отказом, если платёж ещё не оплачен: по свежему состоянию в той же транзакции.
-// Оплаченный или возвращённый платёж отказом не закрывается, его продлевает renewAttempt.
+// Оплаченный платёж отказом не закрывается, его продлевает renewAttempt. Возвращённый закрывает dropRefunded.
 func (c *Core) failTx(tx Tx, a ChargeAttempt, reason string, now time.Time) error {
 	p, err := tx.Payment(a.PaymentID)
 	if err != nil {
 		return err
 	}
-	if p.Status == PayPaid || p.Status == PayRefunded {
+	switch p.Status {
+	case PayPaid:
 		return nil
+	case PayRefunded:
+		return c.dropRefunded(tx, a)
 	}
 	a.Status = AttemptFailed
 	if err := tx.SaveAttempt(a); err != nil {
@@ -342,6 +345,23 @@ func (c *Core) failTx(tx Tx, a ChargeAttempt, reason string, now time.Time) erro
 		return err
 	}
 	return enqueueNotify(tx, NotifyTask{UserID: cs.UserID, Key: "notify.recurring_retry", Vars: amount}, now)
+}
+
+// dropRefunded закрывает попытку, платёж которой вернули до продления: продлевать не на что. Это не отказ кассы,
+// и повтора в этом периоде нет, иначе возвращённое спишется снова. Дальше подписку ведёт баланс, как после отказа,
+// повтор которого не успевает до окончания (autopayCovers), а платный пробный кончается через startAfterTrial.
+func (c *Core) dropRefunded(tx Tx, a ChargeAttempt) error {
+	a.Status = AttemptFailed
+	if err := tx.SaveAttempt(a); err != nil {
+		return err
+	}
+	c.log.Warn("автоплатёж: списание вернули до продления, в этом периоде не повторяем", "consent", a.ConsentID, "attempt", a.N)
+	cs, err := tx.Consent(a.ConsentID)
+	if err != nil || !cs.NextAt.Before(a.Period) {
+		return err
+	}
+	cs.NextAt = a.Period
+	return tx.SaveConsent(cs)
 }
 
 // scrub чистит строку от известных секретов перед журналом.
@@ -430,7 +450,7 @@ func (c *Core) settleOne(ctx context.Context, paymentID int64) error {
 }
 
 // expireAttempt закрывает зависшую попытку, но сначала спрашивает кассу: оплаченный платёж зачисляется,
-// а не объявляется отказом.
+// а не объявляется отказом, возвращённый помечается возвращённым и закрывается без повтора.
 func (c *Core) expireAttempt(ctx context.Context, a ChargeAttempt, p Payment) error {
 	if g, ok := c.gateway(p.Gateway); ok && p.ExternalID != "" {
 		if ev, err := g.Status(ctx, p); err == nil {
@@ -438,6 +458,12 @@ func (c *Core) expireAttempt(ctx context.Context, a ChargeAttempt, p Payment) er
 			case PayPaid:
 				ev.PaymentID = p.ID
 				return c.Credit(ctx, p.Gateway, ev)
+			case PayRefunded:
+				ev.PaymentID = p.ID
+				if err := c.Credit(ctx, p.Gateway, ev); err != nil {
+					return err
+				}
+				return c.failAttempt(ctx, a.ID, "касса вернула списание")
 			case PayPending:
 				if c.clock.Now().Sub(a.CreatedAt) <= 2*attemptStale {
 					return nil // касса ещё обрабатывает: подождём
