@@ -11,8 +11,11 @@ import (
 
 // PanelUser это состояние абонента, к которому ядро хочет привести панель.
 type PanelUser struct {
-	Ref          string // идентификатор в панели, пустой, если абонента там ещё нет
-	Username     string
+	Ref      string // идентификатор в панели, пустой, если абонента там ещё нет
+	Username string
+	// AltUsername это второе имя, под которым абонент может быть в панели: почтовое e<номер> у аккаунта с почтой и
+	// Telegram. Панель имя при обновлении не меняет, и привязавший Telegram остаётся под почтовым. Пусто: его нет.
+	AltUsername  string
 	TgID         int64
 	ExpireAt     time.Time
 	TrafficBytes int64 // 0 значит без лимита
@@ -87,6 +90,8 @@ func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelU
 	}
 	if s.Own.Username != "" { // перенесён из панели: имя там остаётся своё
 		p.Username = s.Own.Username
+	} else if u.TgID != 0 && u.Email != "" {
+		p.AltUsername = mailName(u.ID)
 	}
 	if s.InGrace(now) {
 		return c.graceUser(p, s, t)
@@ -101,7 +106,7 @@ func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelU
 		p.TrafficBytes = c.cfg.Int("trial.traffic_gb") * gib
 		p.Devices = int(c.cfg.Int("trial.devices"))
 		p.Reset = "NO_RESET"
-		p.Squads = splitList(c.cfg.String("trial.squads"))
+		p.Squads = c.trialSquads()
 		return p
 	}
 	p.Reset, p.Squads = t.Reset, t.Squads
@@ -299,12 +304,17 @@ func splitList(raw string) []string {
 	return out
 }
 
-// panelName это имя абонента в панели: u<Telegram ID>, а у абонента без Telegram e<номер>.
-// После связывания с Telegram имя меняется на u<Telegram ID> при ближайшей синхронизации: подписку в панели
-// находят по её uuid, не по имени. У перенесённой подписки имя своё и остаётся.
+// panelName это имя абонента в панели: u<Telegram ID>, а у абонента без Telegram почтовое e<номер>.
+// Имя задаётся при создании, при обновлении панель его не меняет: привязавший Telegram остаётся под почтовым
+// именем. Подписку в панели находят по её идентификатору, а если он не годится, по имени и по AltUsername.
+// У перенесённой подписки имя своё и остаётся.
 func panelName(u User) string {
 	if u.TgID == 0 {
-		return fmt.Sprintf("e%d", u.ID)
+		return mailName(u.ID)
 	}
 	return fmt.Sprintf("u%d", u.TgID)
 }
+
+// mailName это почтовое имя абонента в панели: e<номер>, не короче трёх знаков, как требует панель: e01-e09,
+// дальше e10, e11 и так далее.
+func mailName(id int64) string { return fmt.Sprintf("e%02d", id) }

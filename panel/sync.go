@@ -21,7 +21,7 @@ func (c *Client) Sync(ctx context.Context, s State) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	body := payload(s, ct, c.now())
+	body := payload(s, c.now())
 	var u wireUser
 	if !found {
 		if err := c.do(ctx, http.MethodPost, "/api/users", body, &u); err != nil {
@@ -31,6 +31,9 @@ func (c *Client) Sync(ctx context.Context, s State) (Result, error) {
 	}
 	key, id := ct.identity(ct.refOf(existing))
 	body[key] = id
+	if s.TelegramID == 0 {
+		body["telegramId"] = nil // без Telegram: панель стирает прежний Telegram ID, поля нет, и она его оставит
+	}
 	if s.Description == "" && s.StaleDescription != "" && existing.Description != nil && *existing.Description == s.StaleDescription {
 		body["description"] = "" // служебная подпись прежних версий, панель показала бы её в приложении
 	}
@@ -40,7 +43,7 @@ func (c *Client) Sync(ctx context.Context, s State) (Result, error) {
 	return ct.result(u, false), nil
 }
 
-// find ищет абонента: сначала по сохранённому идентификатору, потом по имени.
+// find ищет абонента: сначала по сохранённому идентификатору, потом по имени, потом по второму имени.
 func (c *Client) find(ctx context.Context, ct contract, s State) (wireUser, bool, error) {
 	if ct.validRef(s.PanelID) {
 		u, err := c.byRef(ctx, s.PanelID)
@@ -51,14 +54,20 @@ func (c *Client) find(ctx context.Context, ct contract, s State) (wireUser, bool
 			return wireUser{}, false, err
 		}
 	}
-	u, err := c.byUsername(ctx, s.Username)
-	if err == nil {
-		return u, true, nil
+	names := []string{s.Username}
+	if s.AltUsername != "" && s.AltUsername != s.Username {
+		names = append(names, s.AltUsername)
 	}
-	if IsNotFound(err) {
-		return wireUser{}, false, nil
+	for _, name := range names {
+		u, err := c.byUsername(ctx, name)
+		if err == nil {
+			return u, true, nil
+		}
+		if !IsNotFound(err) {
+			return wireUser{}, false, err
+		}
 	}
-	return wireUser{}, false, err
+	return wireUser{}, false, nil
 }
 
 // userPath это путь абонента для действий над ним.

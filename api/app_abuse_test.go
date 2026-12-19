@@ -219,7 +219,7 @@ func TestKeyRequiredAndChecked(t *testing.T) {
 		"покупка без ключа":   {"/api/app/buy", `{"tariff_id":1,"days":30,"key":""}`},
 		"покупка с коротким":  {"/api/app/buy", `{"tariff_id":1,"days":30,"key":"abc"}`},
 		"трафик с пробелом":   {"/api/app/addons/traffic", `{"gb":10,"key":"has space 0123456789"}`},
-		"устройство длинный":  {"/api/app/addons/device", `{"key":"` + strings.Repeat("a", 65) + `"}`},
+		"устройство длинный":  {"/api/app/addons/device", `{"price":10000,"key":"` + strings.Repeat("a", 65) + `"}`},
 		"отмена с кириллицей": {"/api/app/plan/cancel", `{"key":"ключключключключключключ"}`},
 	} {
 		e.clock.Add(200 * time.Millisecond)
@@ -242,7 +242,7 @@ func TestAddonsAndCancelSameKeyOnce(t *testing.T) {
 	u, _ := e.c.UserByTg(t.Context(), 22)
 	for range 3 {
 		e.clock.Add(300 * time.Millisecond)
-		if rec := e.as(tok, "POST", "/api/app/addons/device", `{"key":"dev-0123456789abcdef"}`); rec.Code != 200 {
+		if rec := e.as(tok, "POST", "/api/app/addons/device", `{"price":10000,"key":"dev-0123456789abcdef"}`); rec.Code != 200 {
 			t.Fatalf("докупка: %d %s", rec.Code, rec.Body)
 		}
 	}

@@ -164,7 +164,10 @@ func TestFaultAddons(t *testing.T) {
 	sweep(t, []sweepCase{
 		{name: "устройство", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e, _ := addonEnv(t)
-			return e.st, func() error { _, _, err := e.c.BuyDeviceOnce(ctxBg, e.user.ID, "dev-key-000000000001"); return err }
+			return e.st, func() error {
+				_, _, err := e.c.BuyDeviceOnce(ctxBg, e.user.ID, 10000, "dev-key-000000000001")
+				return err
+			}
 		}},
 		{name: "трафик", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e, _ := addonEnv(t)

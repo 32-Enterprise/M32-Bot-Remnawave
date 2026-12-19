@@ -100,7 +100,9 @@ func newAdminEnvWith(t *testing.T, design Designer, photos core.PhotoUploader) *
 	e := &adminEnv{t: t, st: coretest.NewStore(), clock: coretest.NewClock(adminT0), cfg: coretest.NewConfig(t),
 		panel: coretest.NewPanel(), notes: &coretest.Notifier{}, tg: &adminTG{}, group: &adminGroup{gone: map[int64]bool{}},
 		profile: newAdminProfile()}
-	for k, v := range map[string]string{"manual.enabled": "true", "manual.details": "Карта 0000", "stars.enabled": "true", "fake.enabled": "true", "recurring.enabled": "true"} {
+	// Сквады пробного выбраны, как у настроенного бота: без них пробный не выдаётся, а «Нужно внимание» об этом говорит.
+	for k, v := range map[string]string{"manual.enabled": "true", "manual.details": "Карта 0000", "stars.enabled": "true", "fake.enabled": "true",
+		"recurring.enabled": "true", "trial.squads": "sq-trial"} {
 		if err := e.cfg.Set(k, v); err != nil {
 			t.Fatal(err)
 		}

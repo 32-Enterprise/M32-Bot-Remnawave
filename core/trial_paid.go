@@ -72,6 +72,9 @@ func (c *Core) buyTrialTx(tx Tx, userID, afterTariffID int64, afterDays int, now
 	if !on {
 		return Subscription{}, ErrTrialOff
 	}
+	if !c.trialReady() {
+		return Subscription{}, ErrTrialNoSquad
+	}
 	u, err := activeUser(tx, userID)
 	if err != nil {
 		return Subscription{}, err

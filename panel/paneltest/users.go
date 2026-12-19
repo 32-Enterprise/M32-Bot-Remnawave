@@ -13,12 +13,27 @@ type userBody struct {
 	Username    string   `json:"username"`
 	Status      string   `json:"status"`
 	ExpireAt    string   `json:"expireAt"`
-	TelegramID  int64    `json:"telegramId"`
+	TelegramID  tgField  `json:"telegramId"`
 	TrafficMax  int64    `json:"trafficLimitBytes"`
 	Strategy    string   `json:"trafficLimitStrategy"`
 	DeviceLimit int64    `json:"hwidDeviceLimit"`
 	Squads      []string `json:"activeInternalSquads"`
 	Description *string  `json:"description"` // нет в запросе: панель оставляет прежнее
+}
+
+// tgField это telegramId из запроса. set говорит, что поле пришло: числом или null (стереть). Поля нет в запросе:
+// панель оставляет прежний Telegram ID.
+type tgField struct {
+	set bool
+	id  int64
+}
+
+func (f *tgField) UnmarshalJSON(b []byte) error {
+	f.set, f.id = true, 0
+	if string(b) == "null" {
+		return nil
+	}
+	return json.Unmarshal(b, &f.id)
 }
 
 // view это абонент в виде ответа панели своего поколения.
@@ -82,21 +97,28 @@ func (p *Panel) findName(name string) *User {
 	return nil
 }
 
-// apply переносит поля запроса в абонента. Ошибка это текст отказа панели.
-func (p *Panel) apply(u *User, b userBody) string {
+// apply переносит поля запроса в абонента. Ошибка это текст отказа панели. update: это обновление (PATCH),
+// а не создание: срок в прошлом в обновлении обе версии отклоняют, при создании принимают. Имя в обновлении
+// только ищет абонента, как в настоящей панели: переименования нет.
+func (p *Panel) apply(u *User, b userBody, update bool) string {
 	exp, err := time.Parse(time.RFC3339, b.ExpireAt)
 	if err != nil {
 		return "expireAt is not a date"
 	}
-	if p.gen == V3 && !exp.After(p.now()) {
-		return "expireAt must be in the future"
+	if update && !exp.After(p.now()) {
+		return "Expiration date cannot be in the past"
 	}
 	if b.Status != "ACTIVE" && b.Status != "DISABLED" {
 		return "bad status"
 	}
-	u.Username, u.Status, u.ExpireAt = b.Username, b.Status, exp
-	u.TelegramID, u.TrafficMax, u.Strategy = b.TelegramID, b.TrafficMax, b.Strategy
-	u.DeviceLimit = b.DeviceLimit
+	if !update {
+		u.Username = b.Username
+	}
+	u.Status, u.ExpireAt = b.Status, exp
+	u.TrafficMax, u.Strategy, u.DeviceLimit = b.TrafficMax, b.Strategy, b.DeviceLimit
+	if b.TelegramID.set {
+		u.TelegramID = b.TelegramID.id
+	}
 	if b.Description != nil {
 		u.Description = *b.Description
 	}
@@ -127,12 +149,16 @@ func (p *Panel) createUser(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "username is required")
 		return
 	}
+	if len(b.Username) < 3 {
+		fail(w, http.StatusBadRequest, "Username must be at least 3 characters")
+		return
+	}
 	if p.findName(b.Username) != nil {
 		fail(w, http.StatusBadRequest, "user already exists")
 		return
 	}
 	u := &User{UUID: newUUID(), ID: p.nextID, ShortUUID: newShort(), CreatedAt: p.now()}
-	if msg := p.apply(u, b); msg != "" {
+	if msg := p.apply(u, b, false); msg != "" {
 		fail(w, http.StatusBadRequest, msg)
 		return
 	}
@@ -157,7 +183,7 @@ func (p *Panel) patchUser(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "user not found")
 		return
 	}
-	if msg := p.apply(u, b); msg != "" {
+	if msg := p.apply(u, b, true); msg != "" {
 		fail(w, http.StatusBadRequest, msg)
 		return
 	}

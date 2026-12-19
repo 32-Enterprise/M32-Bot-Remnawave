@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -150,15 +151,30 @@ func (c *Core) onTariffApproved(ctx context.Context, payload []byte) error {
 	return err
 }
 
+// saveTariff сохраняет тариф. Правка трафика, устройств или сквадов ставит синхронизацию панели живым подпискам
+// тарифа: их лимиты берутся из тарифа, бот и кабинет показывают новые сразу, и панель их догоняет. Срок и цена
+// проданных подписок остаются прежними.
 func (c *Core) saveTariff(ctx context.Context, actor Actor, t Tariff) (Tariff, error) {
 	if t.ID == 0 {
 		t.CreatedAt = c.clock.Now()
 	}
-	err := c.asAdmin(ctx, actor, PermTariffs, "tariff.save", func(tx Tx, _ Admin, _ time.Time) (string, map[string]string, error) {
+	err := c.asAdmin(ctx, actor, PermTariffs, "tariff.save", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
+		var old Tariff
+		if t.ID != 0 {
+			var err error
+			if old, err = tx.Tariff(t.ID); err != nil {
+				return "", nil, err
+			}
+		}
 		id, err := tx.SaveTariff(t)
 		t.ID = id
 		if err != nil {
 			return "", nil, err
+		}
+		if old.ID != 0 && panelLimitsChanged(old, t) {
+			if err := syncTariffSubs(tx, t.ID, now); err != nil {
+				return "", nil, err
+			}
 		}
 		prices := make([]string, len(t.Periods))
 		for i, p := range t.Periods {
@@ -168,6 +184,30 @@ func (c *Core) saveTariff(ctx context.Context, actor Actor, t Tariff) (Tariff, e
 			"prices": strings.Join(prices, ",")}, nil
 	})
 	return t, err
+}
+
+// panelLimitsChanged говорит, что правка тарифа меняет то, что стоит у абонента в панели: трафик и его сброс,
+// устройства, сквады.
+func panelLimitsChanged(old, t Tariff) bool {
+	return old.TrafficBytes != t.TrafficBytes || old.Reset != t.Reset || old.Devices != t.Devices || !slices.Equal(old.Squads, t.Squads)
+}
+
+// syncTariffSubs ставит синхронизацию панели каждой живой подписке тарифа, кроме пробных и перенесённых из панели:
+// у них лимиты не из тарифа.
+func syncTariffSubs(tx Tx, tariffID int64, now time.Time) error {
+	subs, err := tx.ActiveSubsOfTariff(tariffID)
+	if err != nil {
+		return err
+	}
+	for _, s := range subs {
+		if s.Trial || s.Imported {
+			continue
+		}
+		if err := enqueueSync(tx, s.ID, now); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Tariffs отдаёт тарифы для покупки: только активные, в порядке админа.

@@ -136,9 +136,13 @@ func (c *Core) BuyTrafficOnce(ctx context.Context, userID, gb int64, key string)
 	return c.buyTraffic(ctx, userID, gb, key)
 }
 
-// BuyDeviceOnce докупает устройство по ключу повтора.
-func (c *Core) BuyDeviceOnce(ctx context.Context, userID int64, key string) (Subscription, bool, error) {
-	return c.buyDevice(ctx, userID, key)
+// BuyDeviceOnce докупает устройство по ключу повтора. price это цена устройства, которую абонент видел на экране
+// (Addons): другая цена в транзакции даёт ErrPriceChanged, ничего не списано.
+func (c *Core) BuyDeviceOnce(ctx context.Context, userID, price int64, key string) (Subscription, bool, error) {
+	if price <= 0 {
+		return Subscription{}, false, ErrInvalid
+	}
+	return c.buyDevice(ctx, userID, price, key)
 }
 
 // CancelPlanOnce отменяет ждущую смену тарифа по ключу повтора: возврат на баланс один раз.
