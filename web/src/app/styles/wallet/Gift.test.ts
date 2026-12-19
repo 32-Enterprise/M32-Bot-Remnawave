@@ -63,7 +63,7 @@ describe('подарок «Кошелька»', () => {
     expect(text(dialog())).toContain('Базовый на 90 дней')
     button(dialog(), 'app.gift_pay')?.click()
     await tick()
-    expect(ep.giftBuy).toHaveBeenCalledWith(1, 90, expect.any(String))
+    expect(ep.giftBuy).toHaveBeenCalledWith(1, 90, 54_900, expect.any(String))
     expect(root.querySelector('svg.qr')).not.toBeNull()
     expect(text(root)).toContain('t.me/worker_bot?start=g_')
     expect(button(root, 'app.ref_share')).toBeDefined()

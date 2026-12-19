@@ -17,7 +17,7 @@ func (c *Core) takeWelcome(tx Tx, userID int64, now time.Time) error {
 	if taken, err := tx.AmountByRef(RefRefWelcomeBack, userID); err != nil || taken != 0 {
 		return err
 	}
-	if ok, err := c.paidEnough(tx, userID); err != nil || ok {
+	if ok, err := c.paidEnough(tx, userID, 0); err != nil || ok {
 		return err
 	}
 	_, err = c.takeBack(tx, entry{UserID: userID, Reason: ReasonRefund, Ref: RefRefWelcomeBack, RefID: userID}, bonus, reasonOwnRefund, now)

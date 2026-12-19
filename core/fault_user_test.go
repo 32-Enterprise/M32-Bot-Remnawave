@@ -109,7 +109,8 @@ func TestFaultUser(t *testing.T) {
 		}),
 		userCase("код подарка", func(t *testing.T, e *env) func() error {
 			sub, _ := e.c.Sub(ctxBg, e.user.ID)
-			if _, err := e.c.BuyGift(ctxBg, e.user.ID, sub.TariffID, 30, giftKey); err != nil {
+			q, _ := e.c.GiftQuote(ctxBg, e.user.ID, sub.TariffID, 30)
+			if _, err := e.c.BuyGift(ctxBg, e.user.ID, sub.TariffID, 30, q.Price, giftKey); err != nil {
 				t.Fatal(err)
 			}
 			gifts, _ := e.c.MyGifts(ctxBg, e.user.ID)

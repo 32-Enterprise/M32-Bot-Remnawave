@@ -27,6 +27,8 @@ type Fake struct {
 	Secret string
 	// Paid это номера платежей, которые касса считает оплаченными при сверке.
 	Paid map[string]bool
+	// Refunded это номера платежей, которые касса вернула целиком: сверка отдаёт «возвращён».
+	Refunded map[string]bool
 }
 
 type fakeHook struct {
@@ -50,6 +52,9 @@ func (f *Fake) Status(_ context.Context, p core.Payment) (core.GatewayEvent, err
 	ev := core.GatewayEvent{ExternalID: p.ExternalID, ExtAmount: p.ExtAmount, Status: core.PayPending}
 	if f.Paid[p.ExternalID] {
 		ev.Status = core.PayPaid
+	}
+	if f.Refunded[p.ExternalID] {
+		ev.Status = core.PayRefunded
 	}
 	return ev, nil
 }

@@ -30,7 +30,7 @@
   const me = app.me
   const tariffs = tariffsLoader(app)
   const gifts = giftsLoader(app)
-  const flow = new GiftFlow({ ...app, t }, gifts)
+  const flow = new GiftFlow({ ...app, t }, gifts, tariffs)
 
   // Выбор живёт на экране, как у тарифов: смена не трогает адрес и прокрутку.
   let pickedTariff = $state<number | null>(null)

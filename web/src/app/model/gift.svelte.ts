@@ -1,9 +1,10 @@
-// Подарок: оплата с баланса, одноразовая ссылка, показ ссылки незабранного подарка заново и возврат денег за него.
+// Подарок: оплата с баланса по цене с экрана, одноразовая ссылка, показ ссылки незабранного подарка заново и возврат
+// денег за него.
 import { get } from 'svelte/store'
 import { actionKey, withKey } from '../../lib/actionKey'
 import { ApiError } from '../../lib/api'
 import { money } from '../../lib/texts'
-import type { GiftBuyResponse, GiftsResponse } from '../../lib/types.gen'
+import type { GiftBuyResponse, GiftsResponse, TariffsResponse } from '../../lib/types.gen'
 import type { Loader } from '../../lib/view'
 import type { ModelDeps } from './deps'
 import { failText, langOf } from './fail'
@@ -23,25 +24,33 @@ export class GiftFlow {
   refunded = $state(0)
   #d: ModelDeps
   #gifts: Loader<GiftsResponse>
+  #tariffs: Loader<TariffsResponse> | null
   #key = actionKey()
 
-  constructor(d: ModelDeps, gifts: Loader<GiftsResponse>) {
+  /** tariffs это список, из которого экран берёт цену: после E3016 он перечитывается. */
+  constructor(d: ModelDeps, gifts: Loader<GiftsResponse>, tariffs: Loader<TariffsResponse> | null = null) {
     this.#d = d
     this.#gifts = gifts
+    this.#tariffs = tariffs
   }
 
-  /** Покупка подарка. Не хватает денег: пополнение на разницу. */
-  async pay(tariffId: number, days: number): Promise<void> {
+  /** Покупка подарка по цене, которую видел абонент. Не хватает денег: пополнение на разницу. Цена изменилась:
+   * сервер ничего не списал, список тарифов перечитывается, и экран показывает новую цену. */
+  async pay(tariffId: number, days: number, price: number): Promise<void> {
     const { ep, me, router } = this.#d
     this.busy = true
     this.failure = ''
     try {
-      this.bought = await withKey(this.#key, (k) => ep.giftBuy(tariffId, days, k))
+      this.bought = await withKey(this.#key, (k) => ep.giftBuy(tariffId, days, price, k))
       await me.refresh()
       void this.#gifts.reload()
     } catch (e) {
-      if (e instanceof ApiError && e.money) router.go(`/topup/${e.money.missing}`)
-      else this.failure = failText(e, get(this.#d.t))
+      if (e instanceof ApiError && e.money) {
+        router.go(`/topup/${e.money.missing}`)
+      } else {
+        this.failure = failText(e, get(this.#d.t))
+        if (e instanceof ApiError && e.code === 'E3016') await this.#tariffs?.refresh()
+      }
     } finally {
       this.busy = false
     }

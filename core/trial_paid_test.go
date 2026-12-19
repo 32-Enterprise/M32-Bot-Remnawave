@@ -190,3 +190,69 @@ func TestAfterTrialNoMoneyEnds(t *testing.T) {
 		t.Fatal("без денег подписка должна закончиться с сообщением о конце пробного")
 	}
 }
+
+// Скрытый тариф после пробного не продаётся: автоплатёж его не списывает, как не покупает и путь с баланса.
+// Согласие остаётся: откроют тариф до конца пробного, спишется как обычно, нет, пробный кончится сообщением.
+func TestAfterTrialHiddenTariffAutopayNotCharged(t *testing.T) {
+	for _, reopen := range []bool{false, true} {
+		name := map[bool]string{false: "скрыт до конца пробного", true: "открыли до конца пробного"}[reopen]
+		t.Run(name, func(t *testing.T) {
+			e := newTrialEnv(t, "paid")
+			ctx := context.Background()
+			p, _, err := e.c.CreateSavingPayment(ctx, e.user.ID, "fake", trialPrice, "",
+				core.ConsentRequest{TariffID: e.plan.ID, Days: 30, Agree: true, Amount: price, Trial: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			e.paid(t, p, pmRef)
+			if _, err := e.buyTrial(t, "trial-key-00000103"); err != nil {
+				t.Fatal(err)
+			}
+			show := func(active bool) {
+				t.Helper()
+				if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: active,
+					Periods: []core.Period{{Days: 30, Price: price}}, Squads: []string{"a", "b"}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			show(false)
+			e.beforeEnd(t, 30)
+			e.charge(t)
+			if n := len(e.gw.Charges()); n != 0 {
+				t.Fatalf("списаний %d: с карты сняли цену скрытого тарифа", n)
+			}
+			if cs := e.consent(t); cs.Status != core.ConsentActive {
+				t.Fatalf("согласие: %+v", cs)
+			}
+			if e.sent("notify.recurring_paused_price")+e.sent("notify.recurring_paused_tariff") != 0 {
+				t.Fatal("просьба подтвердить условия, которые не изменились")
+			}
+			if reopen {
+				show(true)
+				e.charge(t)
+				if ch := e.gw.Charges(); len(ch) != 1 || ch[0].Amount != price {
+					t.Fatalf("после открытия тарифа: %+v", ch)
+				}
+				e.confirmCharge(t)
+				if s := e.sub(t); s.Trial || s.TariffID != e.plan.ID {
+					t.Fatalf("тариф не включился: %+v", s)
+				}
+			} else {
+				e.clock.Add(31 * time.Hour)
+				if n, err := e.c.ExpireDue(ctx); err != nil || n != 1 {
+					t.Fatalf("пробный не закончился: %d %v", n, err)
+				}
+				e.process(t)
+				if e.sent("notify.after_trial_unavailable") != 1 || e.sub(t).Status != core.SubExpired {
+					t.Fatalf("сообщение %d, подписка %+v", e.sent("notify.after_trial_unavailable"), e.sub(t))
+				}
+			}
+			if e.balance(t) != 0 {
+				t.Fatalf("баланс %d", e.balance(t))
+			}
+			if err := moneyOK(t, e.st); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

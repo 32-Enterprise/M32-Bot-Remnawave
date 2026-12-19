@@ -13,8 +13,38 @@ import (
 
 const fixedGiftCode = "aaaaaaaaaaaaaaaaaaaaaaaaaa"
 
+// giftBody это покупка подарка на 30 дней по цене срока, которую видит абонент.
 func giftBody(tr core.Tariff, extra string) string {
-	return `{"tariff_id":` + strconv.FormatInt(tr.ID, 10) + `,"days":30` + extra + `}`
+	price := int64(0)
+	for _, p := range tr.Periods {
+		if p.Days == 30 {
+			price = p.Price
+		}
+	}
+	return `{"tariff_id":` + strconv.FormatInt(tr.ID, 10) + `,"days":30,"price":` + strconv.FormatInt(price, 10) + extra + `}`
+}
+
+// Цена изменилась между экраном и нажатием: подарок отвечает E3016, ничего не списано и подарка нет.
+func TestGiftBuyPriceChanged(t *testing.T) {
+	e := newAppEnv(t)
+	tok := e.login(21)
+	tr := e.tariff("Месяц", 25000, 3, 100)
+	e.topup(21, 30000)
+	for name, price := range map[string]string{"другая цена": "19900", "без цены": "0"} {
+		rec := e.as(tok, "POST", "/api/app/gift/buy", `{"tariff_id":`+strconv.FormatInt(tr.ID, 10)+`,"days":30,"price":`+price+`}`)
+		want, code := 409, "E3016"
+		if price == "0" {
+			want, code = 400, "E1003"
+		}
+		if rec.Code != want || !strings.Contains(rec.Body.String(), code) {
+			t.Fatalf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+	u, _ := e.c.UserByTg(t.Context(), 21)
+	gifts, _ := e.c.MyGifts(t.Context(), u.ID)
+	if u.Balance != 30000 || len(gifts) != 0 {
+		t.Fatalf("списано при другой цене: баланс %d, подарков %d", u.Balance, len(gifts))
+	}
 }
 
 func TestGiftBuyAndList(t *testing.T) {

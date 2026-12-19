@@ -45,7 +45,7 @@ func TestGiftBuyFlow(t *testing.T) {
 	golden(t, "gift_confirm", e.api.take())
 
 	// Двойной клик: подарок один, списано один раз.
-	ok := "gok:" + id + ":30"
+	ok := "gok:" + id + ":30:25000"
 	e.press(t, userTg, 5, ok)
 	e.press(t, userTg, 5, ok)
 	calls := e.api.take()
@@ -84,12 +84,37 @@ func TestGiftBuyFlow(t *testing.T) {
 	}
 }
 
+// Кнопка «Подарить» несёт цену с экрана. Цена изменилась или кнопка старая, без цены: ничего не списано,
+// подтверждение показано заново с текущей ценой.
+func TestGiftPressPriceChecked(t *testing.T) {
+	for name, tail := range map[string]string{"цена изменилась": ":30:19900", "старая кнопка": ":30"} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			u := e.start(t)
+			tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
+			e.topup(t, u.ID, 30000)
+			id := strconv.FormatInt(tr.ID, 10)
+			e.press(t, userTg, 5, "gok:"+id+tail)
+			got := render(e.api.take())
+			if !strings.Contains(got, "gok:"+id+":30:25000") || strings.Contains(got, "start=g_") || e.balance(t) != 30000 {
+				t.Fatalf("баланс %d, экран: %s", e.balance(t), got)
+			}
+			if changed := tail != ":30"; strings.Contains(got, "E3016") != changed {
+				t.Fatalf("сообщение о новой цене: %s", got)
+			}
+			if gifts, _ := e.c.MyGifts(context.Background(), u.ID); len(gifts) != 0 {
+				t.Fatalf("подарок куплен: %+v", gifts)
+			}
+		})
+	}
+}
+
 func TestGiftOwnAndGarbageLink(t *testing.T) {
 	e := newEnv(t)
 	u := e.start(t)
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	e.topup(t, u.ID, 1000)
-	e.press(t, userTg, 5, "gok:"+strconv.FormatInt(tr.ID, 10)+":30")
+	e.press(t, userTg, 5, "gok:"+strconv.FormatInt(tr.ID, 10)+":30:100")
 	code := giftCode(t, e.api.take())
 	e.text(t, userTg, "/start g_"+code)
 	if got := render(e.api.take()); !strings.Contains(got, "Код E5073") || !strings.Contains(got, "→ m]") {
@@ -124,7 +149,7 @@ func TestGiftMineShowAndBack(t *testing.T) {
 	if got := render(e.api.take()); !strings.Contains(got, "нет") {
 		t.Fatalf("пустой список: %s", got)
 	}
-	e.press(t, userTg, 5, "gok:"+strconv.FormatInt(tr.ID, 10)+":30")
+	e.press(t, userTg, 5, "gok:"+strconv.FormatInt(tr.ID, 10)+":30:25000")
 	code := giftCode(t, e.api.take())
 	e.press(t, userTg, 5, "gl")
 	golden(t, "gift_mine", e.api.take())
@@ -170,7 +195,7 @@ func TestSubGiftPlanHasNoCancel(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.sync(t)
-	gift, err := e.c.BuyGift(context.Background(), u.ID, b.ID, 365, "gift-key-0000000002")
+	gift, err := e.c.BuyGift(context.Background(), u.ID, b.ID, 365, 1000, "gift-key-0000000002")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +219,7 @@ func TestGiftLinkWaitsForLegal(t *testing.T) {
 	u := e.start(t)
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	e.topup(t, u.ID, 1000)
-	gift, err := e.c.BuyGift(ctx, u.ID, tr.ID, 30, "gift-key-0000000003")
+	gift, err := e.c.BuyGift(ctx, u.ID, tr.ID, 30, 100, "gift-key-0000000003")
 	if err != nil {
 		t.Fatal(err)
 	}
