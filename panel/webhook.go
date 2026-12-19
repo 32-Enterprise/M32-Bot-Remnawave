@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -111,6 +112,18 @@ type EventUser struct {
 	ExpireAt          time.Time
 	UsedTrafficBytes  int64
 	TrafficLimitBytes int64
+}
+
+// Ref это идентификатор пользователя в панели, как его хранит подписка: uuid в 2.x, а в 3.x, где uuid в событии
+// нет, номер id (так же, как contract.refOf). Нет ни того, ни другого: пусто.
+func (u EventUser) Ref() string {
+	if u.UUID != "" {
+		return u.UUID
+	}
+	if u.ID > 0 {
+		return strconv.FormatInt(u.ID, 10)
+	}
+	return ""
 }
 
 // Event это разобранный вебхук. User заполнен только для области "user".
