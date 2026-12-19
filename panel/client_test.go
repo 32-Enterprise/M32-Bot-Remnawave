@@ -137,16 +137,31 @@ func TestSyncClearsStaleDescription(t *testing.T) {
 	}
 }
 
+// Отключение со сроком в прошлом доходит до панели обеих версий: и при создании, и при обновлении живого абонента.
+// Панель не принимает прошлый срок в обновлении, клиент сдвигает его вперёд.
 func TestSyncDisablesUser(t *testing.T) {
-	p := paneltest.New(t, paneltest.V3)
-	state := sampleState()
-	state.Enabled = false
-	state.ExpireAt = time.Now().Add(-time.Hour) // 3.x не принимает прошлое, клиент сдвигает срок
-	if _, err := newClient(p).Sync(context.Background(), state); err != nil {
-		t.Fatal(err)
-	}
-	if got := p.Users()[0].Status; got != "DISABLED" {
-		t.Fatalf("status %s", got)
+	for _, g := range generations {
+		t.Run(g.name, func(t *testing.T) {
+			p := paneltest.New(t, g.gen)
+			state := sampleState()
+			state.Enabled = false
+			state.ExpireAt = time.Now().Add(-time.Hour)
+			if _, err := newClient(p).Sync(context.Background(), state); err != nil {
+				t.Fatalf("создание: %v", err)
+			}
+			if got := p.Users()[0].Status; got != "DISABLED" {
+				t.Fatalf("создание: статус %s", got)
+			}
+
+			p = paneltest.New(t, g.gen)
+			state.PanelID = p.Add(paneltest.User{Username: state.Username, Status: "ACTIVE", ExpireAt: time.Now().Add(10 * 24 * time.Hour)})
+			if _, err := newClient(p).Sync(context.Background(), state); err != nil {
+				t.Fatalf("обновление: %v", err)
+			}
+			if got := p.Users()[0]; got.Status != "DISABLED" || got.ExpireAt.After(time.Now().Add(time.Hour)) {
+				t.Fatalf("обновление: статус %s, срок %v", got.Status, got.ExpireAt)
+			}
+		})
 	}
 }
 

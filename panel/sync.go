@@ -21,7 +21,7 @@ func (c *Client) Sync(ctx context.Context, s State) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	body := payload(s, ct, c.now())
+	body := payload(s, c.now())
 	var u wireUser
 	if !found {
 		if err := c.do(ctx, http.MethodPost, "/api/users", body, &u); err != nil {

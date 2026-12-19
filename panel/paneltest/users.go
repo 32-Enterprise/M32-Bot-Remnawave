@@ -82,14 +82,15 @@ func (p *Panel) findName(name string) *User {
 	return nil
 }
 
-// apply переносит поля запроса в абонента. Ошибка это текст отказа панели.
-func (p *Panel) apply(u *User, b userBody) string {
+// apply переносит поля запроса в абонента. Ошибка это текст отказа панели. update: это обновление (PATCH),
+// а не создание: срок в прошлом в обновлении обе версии отклоняют, при создании принимают.
+func (p *Panel) apply(u *User, b userBody, update bool) string {
 	exp, err := time.Parse(time.RFC3339, b.ExpireAt)
 	if err != nil {
 		return "expireAt is not a date"
 	}
-	if p.gen == V3 && !exp.After(p.now()) {
-		return "expireAt must be in the future"
+	if update && !exp.After(p.now()) {
+		return "Expiration date cannot be in the past"
 	}
 	if b.Status != "ACTIVE" && b.Status != "DISABLED" {
 		return "bad status"
@@ -132,7 +133,7 @@ func (p *Panel) createUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := &User{UUID: newUUID(), ID: p.nextID, ShortUUID: newShort(), CreatedAt: p.now()}
-	if msg := p.apply(u, b); msg != "" {
+	if msg := p.apply(u, b, false); msg != "" {
 		fail(w, http.StatusBadRequest, msg)
 		return
 	}
@@ -157,7 +158,7 @@ func (p *Panel) patchUser(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "user not found")
 		return
 	}
-	if msg := p.apply(u, b); msg != "" {
+	if msg := p.apply(u, b, true); msg != "" {
 		fail(w, http.StatusBadRequest, msg)
 		return
 	}
