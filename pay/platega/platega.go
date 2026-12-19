@@ -39,6 +39,10 @@ func init() {
 			Desc: "Код способа оплаты в Platega (2 это СБП)"},
 		settings.Def{Key: "platega.return_url", Kind: settings.KindString, Group: "pay.platega",
 			Desc: "Куда вернуть абонента после оплаты, {payment} заменится номером платежа. Пусто: обратно в бота"},
+		settings.Def{Key: keySubscriptions, Kind: settings.KindBool, Default: "false", Group: "pay.platega",
+			Desc: "Автоплатёж подпиской Platega: касса сама списывает цену тарифа раз в его срок. Включайте после того, " +
+				"как менеджер Platega включит магазину подписки. Действует при включённом recurring.enabled, для тарифов " +
+				"сроком до 31 дня с ценой целыми рублями"},
 	)
 }
 
@@ -47,6 +51,7 @@ type Config interface {
 	String(key string) string
 	Int(key string) int64
 	Secret(key string) string
+	Bool(key string) bool
 }
 
 // Gateway это касса Platega.

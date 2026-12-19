@@ -18,6 +18,8 @@ const (
 	methodSubscription = 6  // способ оплаты «подписка»
 	intervalDay        = 1  // период подписки в днях
 	maxSubDays         = 31 // интервал «день» Platega принимает до 31
+	// keySubscriptions включает подписки: магазину их включает менеджер Platega, без этого касса откажет.
+	keySubscriptions = "platega.subscriptions"
 )
 
 var (
@@ -39,10 +41,11 @@ type subDetails struct {
 	IntervalCount int    `json:"intervalCount"`
 }
 
-// Subscribes говорит, оформит ли Platega подписку: интервал «день» до 31 дня, сумма целыми рублями. Месяцы и годы
-// у Platega календарные, а сроки тарифов в днях, поэтому длинные сроки идут без автоплатежа Platega.
+// Subscribes говорит, оформит ли Platega подписку: подписки включены настройкой, интервал «день» до 31 дня, сумма
+// целыми рублями. Месяцы и годы у Platega календарные, а сроки тарифов в днях, поэтому длинные сроки идут
+// без автоплатежа Platega. Выключенная настройка не мешает оформленным подпискам: отмена и списания работают.
 func (g *Gateway) Subscribes(days int, amount int64) bool {
-	return days >= 1 && days <= maxSubDays && amount > 0 && amount%100 == 0
+	return g.cfg.Bool(keySubscriptions) && days >= 1 && days <= maxSubDays && amount > 0 && amount%100 == 0
 }
 
 // CreateSubscription оформляет подписку: Platega списывает p.Amount раз в days дней, первый раз сразу после
@@ -50,7 +53,7 @@ func (g *Gateway) Subscribes(days int, amount int64) bool {
 // в кассе: по нему ядро узнает первое списание.
 func (g *Gateway) CreateSubscription(ctx context.Context, p core.Payment, days int) (core.Invoice, error) {
 	if !g.Subscribes(days, p.Amount) {
-		return core.Invoice{}, errors.New("касса Platega не оформит подписку на такой срок или сумму")
+		return core.Invoice{}, errors.New("касса Platega не оформит такую подписку: подписки выключены или срок и сумма вне пределов")
 	}
 	req := subReq{PaymentMethod: methodSubscription, Description: "Подписка", Metadata: buyer(p),
 		PaymentDetails: subDetails{Amount: p.Amount / 100, Currency: "RUB", Interval: intervalDay, IntervalCount: days}}

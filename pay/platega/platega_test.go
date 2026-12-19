@@ -17,6 +17,7 @@ import (
 type cfg map[string]string
 
 func (c cfg) String(k string) string { return c[k] }
+func (c cfg) Bool(k string) bool     { return c[k] == "true" }
 func (c cfg) Secret(k string) string { return c[k] }
 func (c cfg) Int(k string) int64 {
 	var n int64
@@ -39,6 +40,14 @@ type fakeAPI struct {
 	cancelled  []string
 	cancelCode int
 	cancelBody string
+	url        string // адрес фейкового API: ещё одна касса с другими настройками ходит туда же
+}
+
+// posts отдаёт, сколько запросов POST получил API.
+func (f *fakeAPI) posts() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.bodies)
 }
 
 // confirm кладёт в API оплаченную транзакцию id на amount копеек: так API подтверждает списание из уведомления.
@@ -243,8 +252,9 @@ func newAPI(t *testing.T) (*fakeAPI, *Gateway) {
 	api := &fakeAPI{txs: map[string]map[string]any{}, subs: map[string]map[string]any{}}
 	srv := httptest.NewServer(api)
 	t.Cleanup(srv.Close)
+	api.url = srv.URL
 	c := cfg{"platega.merchant_id": "shop", "platega.secret": "s3cret", "platega.method": "2",
-		"platega.return_url": "https://t.me/bot?start=paid_{payment}"}
+		"platega.return_url": "https://t.me/bot?start=paid_{payment}", "platega.subscriptions": "true"}
 	return api, New(c, srv.URL, srv.Client())
 }
 

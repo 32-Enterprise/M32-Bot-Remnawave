@@ -15,6 +15,7 @@ import (
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/pay"
 	"github.com/32-Enterprise/worker/pay/gatewaytest"
+	"github.com/32-Enterprise/worker/settings"
 )
 
 // tgBuyer это покупатель из спеки: Telegram ID 5512345678, номер у нас 42.
@@ -163,9 +164,9 @@ func callback(t *testing.T, name string, set map[string]any) *http.Request {
 }
 
 // Уведомления по подписке (примеры документации в testdata, у CANCELED ключи с большой буквы, как в ней).
-// Списание: номер списания, номер подписки и сумма, подтверждённая API;
-// нашего номера платежа нет, payload списания не читается. Статус подписки: номер подписки и состояние, без статуса
-// платежа и номера списания, оплатой он не становится. Незнакомый статус доходит до ядра очищенным словом.
+// Списание: номер списания, номер подписки и сумма, подтверждённая API; нашего номера платежа нет, payload списания
+// не читается. Статус подписки: номер подписки и состояние, без статуса платежа и номера списания, оплатой он
+// не становится. Незнакомый статус доходит до ядра очищенным словом.
 func TestVerifySubscriptionCallbacks(t *testing.T) {
 	charge := core.GatewayEvent{ExternalID: docCharge, Subscription: docSub, Status: core.PayPaid, ExtAmount: 29900}
 	state := func(s core.SubState) core.GatewayEvent { return core.GatewayEvent{Subscription: docSub, SubState: s} }
@@ -363,4 +364,49 @@ func (m inMemory) RoundTrip(r *http.Request) (*http.Response, error) {
 	w := httptest.NewRecorder()
 	m.h.ServeHTTP(w, r)
 	return w.Result(), nil
+}
+
+// Подписки Platega включаются настройкой platega.subscriptions: магазину их включает менеджер Platega, поэтому
+// по умолчанию выключено, меняется через «Да» владельца и правится на экране касс, подсказка говорит про менеджера
+// и пределы. Выключено: касса не оформляет подписку и запрос в неё не уходит; уже оформленные подписки по-прежнему
+// отменяются и присылают списания.
+func TestSubscriptionsSetting(t *testing.T) {
+	var def settings.Def
+	for _, d := range settings.Registry() {
+		if d.Key == "platega.subscriptions" {
+			def = d
+		}
+	}
+	if def.Key == "" || def.Kind != settings.KindBool || def.Default != "false" || def.Group != "pay.platega" || def.Screen != settings.ScreenGateways {
+		t.Fatalf("настройка подписок: %+v", def)
+	}
+	if !settings.NeedsConfirm(def.Key) {
+		t.Fatal("подписки включаются без «Да» владельца")
+	}
+	for _, want := range []string{"менеджер Platega", "31 дня", "целыми рублями", "recurring.enabled"} {
+		if !strings.Contains(def.Desc, want) {
+			t.Errorf("в подсказке нет «%s»: %s", want, def.Desc)
+		}
+	}
+
+	api, on := newAPI(t)
+	inv, err := on.CreateSubscription(t.Context(), core.Payment{ID: 7, Amount: 29900, Buyer: tgBuyer}, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	off := New(cfg{"platega.merchant_id": "shop", "platega.secret": "s3cret"}, api.url, nil)
+	if off.Subscribes(30, 29900) {
+		t.Fatal("подписка оформляется при выключенной настройке")
+	}
+	before := api.posts()
+	if _, err := off.CreateSubscription(t.Context(), core.Payment{ID: 8, Amount: 29900, Buyer: tgBuyer}, 30); err == nil || api.posts() != before {
+		t.Fatal("подписка ушла в кассу при выключенной настройке")
+	}
+	if err := off.Revoke(t.Context(), inv.ExternalID); err != nil {
+		t.Fatalf("отмена оформленной подписки при выключенной настройке: %v", err)
+	}
+	api.confirm(docCharge, 29900)
+	if ev, err := off.Verify(callback(t, "callback_charge.json", nil)); err != nil || ev.Status != core.PayPaid {
+		t.Fatalf("списание по оформленной подписке при выключенной настройке: %+v (%v)", ev, err)
+	}
 }
