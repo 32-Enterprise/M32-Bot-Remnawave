@@ -108,6 +108,11 @@ func newAdminEnvWith(t *testing.T, design Designer, photos core.PhotoUploader) *
 	if err := e.cfg.Set("summary.tz", "UTC"); err != nil {
 		t.Fatal(err)
 	}
+	// Первая настройка скрыта, как у бота, который уже работает: её сигнал и число шагов в меню не попадают в общие
+	// эталоны. Экран первой настройки проверяют свои тесты.
+	if err := e.cfg.Set("setup.done", "true"); err != nil {
+		t.Fatal(err)
+	}
 	// Проверка подключения после выдачи подписки здесь не нужна: её задача заняла бы номер в общем счётчике фейка
 	// и сдвинула номера абонентов и платежей в эталонах, на которые опираются тесты админки.
 	if err := e.cfg.Set("notify.connect_minutes", "0"); err != nil {

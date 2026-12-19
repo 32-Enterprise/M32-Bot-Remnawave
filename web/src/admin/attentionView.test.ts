@@ -77,6 +77,18 @@ describe('пункты «Нужно внимание»', () => {
     expect(off.href).toBe('#/system/maintenance')
   })
 
+  it('первая настройка: сколько шагов осталось и кнопка «Продолжить» на её экран', () => {
+    const v = signalView(signal({ kind: 'setup', screen: 'setup', count: 3 }), now)
+    expect(v.title).toBe('Первая настройка: осталось 3 шага')
+    expect(v.text).toBe('Название, тарифы, касса, поддержка и проверка бота. Сделанное отмечается само.')
+    expect(v.action).toBe('Продолжить')
+    expect(v.href).toBe('#/setup')
+    expect(v.icon).toBe('list')
+    const title = (count: number) => signalView(signal({ kind: 'setup', screen: 'setup', count }), now).title
+    expect(title(1)).toBe('Первая настройка: остался 1 шаг')
+    expect(title(5)).toBe('Первая настройка: осталось 5 шагов')
+  })
+
   it('тон плашки по срочности: опасность, внимание, цвет бренда', () => {
     const cases: [string, string][] = [
       ['gateway_no_keys', 'danger'],
@@ -87,6 +99,7 @@ describe('пункты «Нужно внимание»', () => {
       ['maintenance', 'warn'],
       ['requests', 'accent'],
       ['withdrawals', 'accent'],
+      ['setup', 'accent'],
       ['новый_сигнал', 'warn'],
     ]
     for (const [kind, tone] of cases) expect(signalView(signal({ kind, screen: 'users' }), now).tone, kind).toBe(tone)

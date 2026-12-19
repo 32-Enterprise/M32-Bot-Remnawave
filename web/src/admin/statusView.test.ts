@@ -10,6 +10,7 @@ const menu = (m: Partial<AdminMenu>): AdminMenu => ({
   miniapp: null,
   maintenance: null,
   open_withdrawals: null,
+  setup_left: null,
   ...m,
 })
 

@@ -15,6 +15,7 @@ const (
 	SignalNoChat      = "no_chat"          // группа уведомлений не привязана
 	SignalNoSupport   = "no_support"       // поддержка включена, вопросы не уходят в группу, а контакта нет: абонент в тупике
 	SignalMaintenance = "maintenance"      // включены техработы
+	SignalSetup       = "setup"            // первая настройка не пройдена: сколько шагов осталось
 )
 
 // pendingAlertAfter это сколько платёж ждёт ответа кассы, прежде чем попасть в «Нужно внимание».
@@ -110,6 +111,13 @@ func (c *Core) Attention(ctx context.Context, actor Actor) ([]Signal, error) {
 	}
 	if c.cfg.Bool("maintenance.on") {
 		out = append(out, Signal{Kind: SignalMaintenance, Screen: "maintenance", Count: 1})
+	}
+	left, err := c.setupLeft(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if left > 0 {
+		out = append(out, Signal{Kind: SignalSetup, Screen: "setup", Count: left})
 	}
 	return out, nil
 }

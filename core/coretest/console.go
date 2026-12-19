@@ -67,6 +67,17 @@ func (s *Store) ChatBound(_ context.Context) (bool, error) {
 	return s.st.chat != nil && s.st.chat.ChatID != 0, nil
 }
 
+func (s *Store) AnyPaid(_ context.Context) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, p := range s.st.pays {
+		if (p.Status == core.PayPaid || p.Status == core.PayRefunded) && !p.PaidAt.IsZero() {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (s *Store) Stuck(_ context.Context, before time.Time) (core.Stuck, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

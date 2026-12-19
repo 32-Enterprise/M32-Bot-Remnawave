@@ -12,6 +12,7 @@ const settings = [
   setting('trial.days', '3', { desc: 'Сколько дней длится пробный период', group: 'trial', screen: '' }),
   setting('yookassa.enabled', 'true', { desc: 'ЮKassa: включена', group: 'pay', screen: 'gateways' }),
   setting('admin.gate_secret', 'x', { desc: 'Секрет ворот', group: 'internal', screen: '' }),
+  setting('setup.done', 'false', { desc: 'Первая настройка скрыта', group: 'system', screen: 'setup' }),
 ]
 
 describe('группы поиска', () => {
@@ -53,6 +54,7 @@ describe('настройки на странице', () => {
     expect(settingHits(settings, 'юkassa')[0]).toMatchObject({ href: '#/money/gateways', side: 'Деньги / Кассы' })
     expect(settingHits(settings, 'пробный')[0]).toMatchObject({ href: '#/settings/trial.days' })
     expect(settingHits(settings, 'секрет')).toEqual([])
+    expect(settingHits(settings, 'первая настройка')).toEqual([])
   })
 
   it('ключи Mini App и цвета бренда ведут на «Бренд»', () => {
