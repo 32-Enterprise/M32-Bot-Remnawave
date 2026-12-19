@@ -297,6 +297,7 @@ type Core struct {
 	secrets  pending
 	envMark  string // отпечаток BOT_TOKEN окружения, пишется вместе с новым токеном бота
 	runs     runs
+	bg       background
 	filter   SecretFilter
 	methods  MethodSealer
 	starSubs StarSubCanceler
@@ -344,7 +345,7 @@ func New(d Deps) *Core {
 	c.actions["text_set"] = action{perm: PermOwner, fn: c.onTextApproved}
 	c.actions["maintenance_text"] = action{perm: PermOwner, fn: c.onMaintenanceTextApproved}
 	c.actions["tariff_save"] = action{perm: PermTariffs, fn: c.onTariffApproved}
-	c.actions["import"] = action{perm: PermOwner, fn: c.onImportApproved}
+	c.actions["import"] = action{perm: PermOwner, start: c.startImport}
 	c.actions["import_bot"] = action{perm: PermOwner, fn: c.onBotImportApproved}
 	return c
 }
