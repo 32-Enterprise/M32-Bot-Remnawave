@@ -1,11 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { golden } from '../lib/testing/golden'
-import type { AdminMe, AdminWithdrawalCard, AdminWithdrawalList } from '../lib/types.gen'
+import type { AdminMe, AdminMenu, AdminWithdrawalCard, AdminWithdrawalList } from '../lib/types.gen'
+import { menuLive } from './menuState.svelte'
 import { session } from './session.svelte'
 import { button, fakeServer, settle, showScreen, type, unmountScreen } from './testServer'
+import { shell } from './ui/shell.svelte'
 import Withdrawals from './Withdrawals.svelte'
 
-afterEach(() => unmountScreen())
+afterEach(() => {
+  unmountScreen()
+  menuLive.data = null
+})
 
 const list = golden<AdminWithdrawalList>('admin_withdrawals_list')
 const item = list.items[1]!
@@ -21,6 +26,14 @@ const card: AdminWithdrawalCard = {
 }
 
 describe('экран «Выводы»', () => {
+  it('под заголовком заявки, которые ждут решения', async () => {
+    session.me = golden<AdminMe>('admin_me_owner')
+    menuLive.data = { ...golden<AdminMenu>('admin_menu'), open_withdrawals: 2 }
+    fakeServer({ 'GET /withdrawals': list })
+    await showScreen(Withdrawals)
+    expect(shell.head?.note).toBe('2 заявки ждут решения')
+  })
+
   it('сначала ждущие решения, поиск на сервере, реквизиты в списке маской', async () => {
     session.me = golden<AdminMe>('admin_me_owner')
     const calls = fakeServer({ 'GET /withdrawals': list })

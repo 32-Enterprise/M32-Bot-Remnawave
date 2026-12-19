@@ -3,13 +3,16 @@
   import type { AdminGatewayName, AdminOverview, AdminPayment, AdminPaymentList } from '../lib/types.gen'
   import { api, errText, qs } from './api'
   import { place } from './menu'
+  import { menuLive } from './menuState.svelte'
   import { num, PERIODS, rubles } from './overviewView'
   import PayCounts from './PayCounts.svelte'
   import { byDay, gatewayOptions, payView, periodFrom, type PayPeriod } from './paymentsView'
   import PayTable, { type Group } from './PayTable.svelte'
+  import { paymentsStatus } from './statusView'
   import BarActions from './ui/BarActions.svelte'
   import Empty from './ui/Empty.svelte'
   import Note from './ui/Note.svelte'
+  import ScreenHead from './ui/ScreenHead.svelte'
   import Tabs from './ui/Tabs.svelte'
 
   // Деньги / Платежи: период в шапке, три цифры периода, состояния вкладками, касса и даты, таблица по дням.
@@ -132,6 +135,8 @@
     return [{ ...head, total: `${waiting.length} на ${rubles(sum)} ₽`, rows: waiting.map(payView) }, ...days]
   })
 </script>
+
+<ScreenHead note={paymentsStatus(menuLive.data)} />
 
 {#if !one}
   <BarActions>

@@ -2,10 +2,13 @@
   import type { AdminWithdrawalList } from '../lib/types.gen'
   import { api, errText, qs } from './api'
   import { place } from './menu'
+  import { menuLive } from './menuState.svelte'
   import { num } from './overviewView'
   import Badge from './ui/Badge.svelte'
   import DataTable, { type Col } from './ui/DataTable.svelte'
+  import { withdrawalsStatus } from './statusView'
   import Note from './ui/Note.svelte'
+  import ScreenHead from './ui/ScreenHead.svelte'
   import Sheet from './ui/Sheet.svelte'
   import { shell } from './ui/shell.svelte'
   import Tabs from './ui/Tabs.svelte'
@@ -75,6 +78,8 @@
 </script>
 
 <svelte:window onkeydown={esc} />
+
+<ScreenHead note={withdrawalsStatus(menuLive.data?.open_withdrawals ?? null)} />
 
 {#snippet who(r: WithdrawRow)}<span class="who"
     ><span class="av" aria-hidden="true">{r.initial.letter}</span><span>{r.name}</span><span class="hint">№{r.id}</span></span

@@ -7,10 +7,12 @@
   import Badge from './ui/Badge.svelte'
   import DataTable, { type Col } from './ui/DataTable.svelte'
   import Note from './ui/Note.svelte'
+  import ScreenHead from './ui/ScreenHead.svelte'
   import Sheet from './ui/Sheet.svelte'
   import { shell } from './ui/shell.svelte'
   import Tabs from './ui/Tabs.svelte'
   import UserCard from './UserCard.svelte'
+  import { usersStatus } from './statusView'
   import { rowView, views, type UserRow } from './usersView'
 
   // Абоненты: виды вкладками, поиск на сервере, таблица с «Ещё». Карточка открывается панелью справа по адресу
@@ -76,6 +78,8 @@
 </script>
 
 <svelte:window onkeydown={esc} />
+
+<ScreenHead note={usersStatus(menuLive.data?.active_subs ?? null)} />
 
 {#snippet who(r: UserRow)}<span class="who"
     ><span class="av" aria-hidden="true">{r.initial.letter}</span><span class="who-name">{r.name}</span>{#if r.hint}<span class="hint">{r.hint}</span

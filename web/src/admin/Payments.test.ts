@@ -3,6 +3,7 @@ import { golden } from '../lib/testing/golden'
 import type { AdminMenu, AdminOverview, AdminPaymentList } from '../lib/types.gen'
 import { menuLive } from './menuState.svelte'
 import Payments from './Payments.svelte'
+import { shell } from './ui/shell.svelte'
 import { button, fakeServer, settle, showScreen, type, unmountScreen } from './testServer'
 
 afterEach(() => {
@@ -18,6 +19,13 @@ const lists = (calls: string[]) => calls.filter((p) => p.startsWith('/payments')
 const main = (calls: string[]) => lists(calls).filter((p) => !p.startsWith('/payments?status=pending'))
 
 describe('экран «Платежи»', () => {
+  it('под заголовком включённые кассы и платежи без ответа', async () => {
+    menuLive.data = { ...golden<AdminMenu>('admin_menu'), pending_payments: 2, gateways: { on: 3, all: 9 } }
+    fakeServer({ 'GET /payments': list, 'GET /overview': overview })
+    await showScreen(Payments)
+    expect(shell.head?.note).toBe('Включены 3 кассы, 2 платежа ждут ответа')
+  })
+
   it('ждущие ответа кассы отдельной группой сверху, ниже дни без них; сигнал ожидания в одном месте', async () => {
     menuLive.data = golden<AdminMenu>('admin_menu')
     const calls = fakeServer({

@@ -7,12 +7,17 @@
 
   // «Нужно внимание» на Сводке, единственное место этих фраз: сигналы ядра по правам админа, у каждого пояснение
   // и кнопка экрана решения, первая главная. Сигналов нет: одна строка «Всё в порядке».
+  // count отдаёт число плашек экрану для строки под заголовком, пока ответа нет, null.
+  let { count = $bindable(null) }: { count?: number | null } = $props()
   let items = $state<Signal[] | null>(null)
   let error = $state('')
 
   $effect(() => {
     api<AdminAttention>('GET', '/attention')
-      .then((r) => (items = r.items.map((s) => signalView(s, new Date()))))
+      .then((r) => {
+        items = r.items.map((s) => signalView(s, new Date()))
+        count = items.length
+      })
       .catch((e: unknown) => (error = errText(e)))
   })
 </script>

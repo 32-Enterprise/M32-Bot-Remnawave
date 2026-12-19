@@ -6,7 +6,8 @@ import Overview from './Overview.svelte'
 import overviewSource from './Overview.svelte?raw'
 import moreSource from './ui/MoreMenu.svelte?raw'
 import headSource from './ui/PageHeader.svelte?raw'
-import { resetMenu } from './menuState.svelte'
+import { menuLive, resetMenu } from './menuState.svelte'
+import { shell } from './ui/shell.svelte'
 import { session } from './session.svelte'
 import { button, fakeServer, settle, showScreen, unmountScreen } from './testServer'
 
@@ -115,6 +116,22 @@ describe('экран «Сводка»', () => {
       ['Открыть', '#/system/maintenance'],
     ])
     expect(go.map((a) => a.classList.contains('primary'))).toEqual([true, false, false, false])
+  })
+
+  it('под заголовком активные подписки и дела по числу плашек, до ответа строки нет', async () => {
+    menuLive.data = { ...golden<AdminMenu>('admin_menu'), active_subs: 18 }
+    server()
+    await showScreen(Overview)
+    expect(shell.head?.note).toBe('18 активных подписок, 4 дела требуют внимания')
+    unmountScreen()
+    server({ 'GET /attention': golden<AdminAttention>('admin_attention_ok') })
+    await showScreen(Overview)
+    expect(shell.head?.note).toBe('18 активных подписок, срочных дел нет')
+    unmountScreen()
+    menuLive.data = null
+    server()
+    await showScreen(Overview)
+    expect(shell.head?.note ?? '').toBe('')
   })
 
   it('сигналов нет: одна строка «Всё в порядке», без счётчика', async () => {
