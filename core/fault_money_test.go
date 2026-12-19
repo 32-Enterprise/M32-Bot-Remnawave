@@ -109,6 +109,16 @@ func TestFaultMoneyCredit(t *testing.T) {
 			e, p, _, _ := planRefund{10000, 20, 40000, 30000, 50000, 0}.build(t)
 			return e.st, func() error { return e.c.Credit(ctxBg, "fake", refundEvent(p)) }
 		}},
+		{name: "возврат: подарок дороже остатка", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newPayEnv(t)
+			payFake(t, e, 100000)
+			p := payFake(t, e, 10000)
+			tr := e.tariff(t, "Подарок", core.Period{Days: 30, Price: 110000})
+			if _, err := e.c.BuyGift(ctxBg, e.user.ID, tr.ID, 30, giftKey); err != nil {
+				t.Fatal(err)
+			}
+			return e.st, func() error { return e.c.Credit(ctxBg, "fake", refundEvent(p)) }
+		}},
 		{name: "звёзды: автоплатёж звёздами", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newStarsEnv(t)
 			return e.st, func() error {

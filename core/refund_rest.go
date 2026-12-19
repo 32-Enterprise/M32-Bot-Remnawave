@@ -60,7 +60,8 @@ func (c *Core) closePlan(tx Tx, sub *Subscription, rest int64, now time.Time) (i
 }
 
 // closeGifts закрывает незабранные подарки покупателя, начиная с новых, пока не покроет невозвращённый остаток:
-// деньги за них уже ушли с возвратом платежа, поэтому на баланс ничего не зачисляется. Отдаёт, сколько осталось.
+// незабранный подарок можно отменить с возвратом цены на баланс (CancelGift), поэтому цена покрывает остаток,
+// а на баланс возвращается только то, что сверх него, строкой возврата подарка. Отдаёт, сколько осталось.
 func (c *Core) closeGifts(tx Tx, userID, rest int64, now time.Time) (int64, error) {
 	if rest <= 0 {
 		return rest, nil
@@ -80,8 +81,16 @@ func (c *Core) closeGifts(tx Tx, userID, rest int64, now time.Time) (int64, erro
 		if !ok {
 			continue
 		}
+		task := NotifyTask{UserID: userID, Key: "notify.gift_closed"}
+		if over := g.Price - rest; over > 0 {
+			if _, err := credit(tx, now, entry{UserID: userID, Amount: over, Reason: ReasonRefund, Ref: RefGiftRefund,
+				RefID: g.ID, Comment: "подарок отменён возвратом платежа"}); err != nil {
+				return rest, err
+			}
+			task = NotifyTask{UserID: userID, Key: "notify.gift_closed_rest", Vars: map[string]string{"amount": itoa(over)}}
+		}
 		rest -= g.Price
-		if err := enqueueNotify(tx, NotifyTask{UserID: userID, Key: "notify.gift_closed"}, now); err != nil {
+		if err := enqueueNotify(tx, task, now); err != nil {
 			return rest, err
 		}
 	}

@@ -58,6 +58,7 @@ var userButton = map[string][2]string{
 	"notify.after_trial_unavailable": {"btn.choose_tariff", "buy"},
 	"notify.plan_dropped":            {"btn.balance", "bal"},
 	"notify.gift_refunded":           {"btn.balance", "bal"},
+	"notify.gift_closed_rest":        {"btn.balance", "bal"},
 	"notify.gift_plan_dropped":       {"btn.buy", "buy"},
 	"notify.plan_closed_rest":        {"btn.balance", "bal"},
 	"notify.bought_queued":           {"btn.sub", "sub"},
