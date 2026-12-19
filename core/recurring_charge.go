@@ -500,7 +500,8 @@ func (c *Core) afterRecurringCredit(ctx context.Context, p Payment) {
 
 // renewAttempt продлевает подписку по оплаченной попытке. Попытка закрывается в той же транзакции, что и покупка,
 // поэтому двойного продления нет, а другой путь (баланс), уже продливший подписку, не даёт второго срока.
-// Деньги к этому моменту на балансе: если продлить нельзя, они там и остаются, абонент об этом знает.
+// Деньги к этому моменту на балансе: если продлить нельзя, они там и остаются, абонент об этом знает. Оплаченная
+// попытка сбрасывает счётчик отказов и тогда, когда подписку уже продлили другим путём.
 func (c *Core) renewAttempt(ctx context.Context, paymentID int64) error {
 	err := c.tx(ctx, func(tx Tx) error {
 		a, err := tx.AttemptByPayment(paymentID)
@@ -522,7 +523,11 @@ func (c *Core) renewAttempt(ctx context.Context, paymentID int64) error {
 		}
 		if err == nil && sub.ExpiresAt.After(a.Period) {
 			a.Renewed = true // подписку уже продлили другим путём
-			return tx.SaveAttempt(a)
+			if err := tx.SaveAttempt(a); err != nil {
+				return err
+			}
+			cs.Fails, cs.NextAt = 0, time.Time{} // списание прошло: способ работает, отказы подряд кончились
+			return tx.SaveConsent(cs)
 		}
 		bought, err := c.buyTx(tx, cs.UserID, cs.TariffID, cs.Days, "attempt:"+itoa(a.ID), now)
 		var need *NeedMoney

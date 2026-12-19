@@ -425,3 +425,36 @@ func TestConfirmConsentForQueuedSwitch(t *testing.T) {
 		t.Fatalf("до смены: списаний %d, согласие %s", n, e.consent(t).Status)
 	}
 }
+
+// Повтор списания оплачен, а подписку к этому времени продлили с баланса: способ оплаты работает, счётчик отказов
+// сбрасывается, и первый отказ следующего срока даёт повтор через сутки, а не паузу.
+func TestRetryPaidAfterRenewalResetsFails(t *testing.T) {
+	e := newRecEnv(t)
+	ctx := context.Background()
+	e.subscribe(t, pmRef)
+	e.gw.Decline[pmRef] = true
+	e.beforeEnd(t, 47)
+	e.charge(t)
+	if cs := e.consent(t); cs.Fails != 1 {
+		t.Fatalf("после отказа: %+v", cs)
+	}
+	e.gw.Decline[pmRef] = false
+	e.clock.Add(25 * time.Hour)
+	if n := e.charge(t); n != 1 {
+		t.Fatalf("повтор не отправлен: %d", n)
+	}
+	e.topup(t, price)
+	if _, err := e.c.Buy(ctx, e.user.ID, e.plan.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	e.confirmCharge(t)
+	if cs := e.consent(t); cs.Status != core.ConsentActive || cs.Fails != 0 {
+		t.Fatalf("после оплаченного повтора: %s, отказов %d", cs.Status, cs.Fails)
+	}
+	e.gw.Decline[pmRef] = true
+	e.beforeEnd(t, 47)
+	e.charge(t)
+	if cs := e.consent(t); cs.Status != core.ConsentActive || e.sent("notify.recurring_paused_fails") != 0 {
+		t.Fatalf("первый отказ нового срока: %s, пауз %d", cs.Status, e.sent("notify.recurring_paused_fails"))
+	}
+}
