@@ -32,7 +32,8 @@ func backoff(attempts int) time.Duration {
 	return 30 * time.Minute
 }
 
-// ProcessDue выполняет задачи, время которых пришло. Упавшая задача откладывается по backoff.
+// ProcessDue выполняет задачи, время которых пришло. Упавшая задача откладывается по backoff от момента отказа:
+// отказ панели по тайм-ауту длится секунды, и пауза от начала прохода к его концу уже прошла бы.
 // Зовёт его один воркер: сразу после изменений (сигнал Kick) и раз в секунду.
 // Возвращает, сколько задач выполнено.
 func (c *Core) ProcessDue(ctx context.Context) (int, error) {
@@ -45,7 +46,8 @@ func (c *Core) ProcessDue(ctx context.Context) (int, error) {
 	for _, t := range tasks {
 		if err := c.runTask(ctx, t); err != nil {
 			attempts := t.Attempts + 1
-			if ferr := c.store.TaskFailed(ctx, t.ID, attempts, now.Add(backoff(attempts)), c.shortErr(err)); ferr != nil {
+			next := c.clock.Now().Add(backoff(attempts))
+			if ferr := c.store.TaskFailed(ctx, t.ID, attempts, next, c.shortErr(err)); ferr != nil {
 				return done, ferr
 			}
 			continue
