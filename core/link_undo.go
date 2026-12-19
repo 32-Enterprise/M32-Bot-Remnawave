@@ -41,7 +41,8 @@ func (c *Core) TgUnlinkUntil(ctx context.Context, u User) time.Time {
 
 // UnlinkTelegram отменяет привязку Telegram в течение десяти минут после неё. Аккаунт остаётся с почтой: без почты
 // отвязывать нельзя, абонент остался бы без входа. Об отмене узнают и в Telegram, и на почту. Пробный, если его
-// брали, остаётся за аккаунтом, а Telegram получает отметку trialTgMark.
+// брали, остаётся за аккаунтом, а Telegram получает отметку trialTgMark. Доступ, который дал этот Telegram (Mini App
+// и вход в браузере через бота), закрывается вместе с привязкой; сессии входа по почте остаются.
 func (c *Core) UnlinkTelegram(ctx context.Context, userID int64) error {
 	return c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
@@ -61,6 +62,9 @@ func (c *Core) UnlinkTelegram(ctx context.Context, userID int64) error {
 			if _, err := tx.AddNotice(0, trialTgMark, itoa(u.TgID), now); err != nil {
 				return err
 			}
+		}
+		if err := tx.CloseTgSessions(userID, u.TgID, now); err != nil {
+			return err
 		}
 		if err := tx.ClearUserTg(userID); err != nil {
 			return err

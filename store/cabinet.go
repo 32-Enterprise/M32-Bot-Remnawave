@@ -56,6 +56,13 @@ func (t *coreTx) CloseUserSessions(userID int64, at time.Time) error {
 	return err
 }
 
+func (t *coreTx) CloseTgSessions(userID, tgID int64, at time.Time) error {
+	_, err := t.q.ExecContext(t.ctx, `UPDATE user_sessions SET closed_at = ?1 WHERE user_id = ?2 AND closed_at IS NULL
+		AND (kind = ?3 OR token_hash IN (SELECT session_hash FROM user_logins WHERE tg_id = ?4 AND session_hash IS NOT NULL))`,
+		at.Unix(), userID, string(core.SessionTg), tgID)
+	return err
+}
+
 const userLoginCols = `id, id_hash, nonce_hash, code, tg_id, ip, agent, created_at, expires_at, answer, answered_at, used_at, session_hash`
 
 func scanUserLogin(r scanner) (core.UserLogin, error) {

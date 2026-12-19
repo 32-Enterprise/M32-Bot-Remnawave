@@ -46,6 +46,9 @@ type CabinetTx interface {
 	CloseUserSession(tokenHash []byte, at time.Time) error
 	// CloseUserSessions закрывает все открытые сессии абонента.
 	CloseUserSessions(userID int64, at time.Time) error
+	// CloseTgSessions закрывает открытые сессии абонента, которые дал Telegram: все сессии Mini App и сессии
+	// браузера, выданные входом через бота с Telegram tgID. Сессии входа по почте остаются.
+	CloseTgSessions(userID, tgID int64, at time.Time) error
 
 	CreateUserLogin(l UserLogin) (int64, error)
 	UserLogin(id int64) (UserLogin, error)

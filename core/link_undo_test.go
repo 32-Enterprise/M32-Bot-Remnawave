@@ -78,3 +78,50 @@ func TestTrialNotAgainAfterUnlink(t *testing.T) {
 		}
 	})
 }
+
+// Отмена привязки закрывает доступ, который открыл этот Telegram: сессию Mini App и вход в браузере через бота.
+// Сессии почты, открытые до привязки и после неё, остаются: отменяет привязку владелец почты.
+func TestUnlinkTelegramClosesTelegramSessions(t *testing.T) {
+	e := newEmailEnv(t)
+	ctx := context.Background()
+	own, _, err := e.c.OpenSession(ctx, e.u.ID, core.SessionWeb, web)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.linkTg(t, e.u.ID, 5006)
+	later, _, err := e.c.OpenSession(ctx, e.u.ID, core.SessionWeb, web)
+	if err != nil {
+		t.Fatal(err)
+	}
+	there := core.LoginInfo{IP: "203.0.113.9", Agent: "test"}
+	tgTok, _, err := e.c.TgLogin(ctx, 5006, "x", "ru", "", there)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, p := webLogin(t, e.env, 5006)
+	if a, err := e.c.WebLoginAnswer(ctx, p.ID, 5006, st.Code); err != nil || !a.Confirmed {
+		t.Fatalf("вход через бота: %+v %v", a, err)
+	}
+	res, err := e.c.WebLoginPoll(ctx, st.ID, there)
+	if err != nil || res.Token == "" {
+		t.Fatalf("сессия браузера через бота: %+v %v", res, err)
+	}
+	for name, tok := range map[string]string{"Mini App": tgTok, "браузер через бота": res.Token} {
+		if u, _, err := e.c.SessionUser(ctx, tok); err != nil || u.ID != e.u.ID {
+			t.Fatalf("%s до отмены: %+v %v", name, u, err)
+		}
+	}
+	if err := e.c.UnlinkTelegram(ctx, e.u.ID); err != nil {
+		t.Fatal(err)
+	}
+	for name, tok := range map[string]string{"Mini App": tgTok, "браузер через бота": res.Token} {
+		if _, _, err := e.c.SessionUser(ctx, tok); !errors.Is(err, core.ErrSessionGone) {
+			t.Errorf("%s после отмены привязки: ждали ErrSessionGone, получили %v", name, err)
+		}
+	}
+	for name, tok := range map[string]string{"почта до привязки": own, "почта после привязки": later} {
+		if u, _, err := e.c.SessionUser(ctx, tok); err != nil || u.ID != e.u.ID {
+			t.Errorf("%s закрыта отменой привязки: %v", name, err)
+		}
+	}
+}

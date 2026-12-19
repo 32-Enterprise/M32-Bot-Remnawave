@@ -590,6 +590,13 @@ func (s faultTx) CloseTgLinks(a0 int64, a1 time.Time) (err error) {
 	return
 }
 
+func (s faultTx) CloseTgSessions(a0 int64, a1 int64, a2 time.Time) (err error) {
+	if err = s.f.hit("Tx.CloseTgSessions"); err == nil {
+		return s.Tx.CloseTgSessions(a0, a1, a2)
+	}
+	return
+}
+
 func (s faultTx) CloseUserSession(a0 []byte, a1 time.Time) (err error) {
 	if err = s.f.hit("Tx.CloseUserSession"); err == nil {
 		return s.Tx.CloseUserSession(a0, a1)
