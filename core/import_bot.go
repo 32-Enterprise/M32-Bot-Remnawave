@@ -59,7 +59,8 @@ func (c *Core) ImportBot(ctx context.Context, actor Actor, b MigBundle, apply bo
 	if b.Source != MigBedolaga && b.Source != MigRemnashop {
 		return rep, ErrInvalid
 	}
-	plan := planBot(b, c.clock.Now(), c.emailEnabled(), &rep)
+	// Абонент без Telegram переносится, когда почта включена: войти по ней он сможет, как только заполнят SMTP.
+	plan := planBot(b, c.clock.Now(), c.cfg.Bool("mail.enabled"), &rep)
 	panel, err := c.botPanel(ctx, plan)
 	if err != nil {
 		return rep, err

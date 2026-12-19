@@ -92,12 +92,8 @@ func (p *Panel) SetDown(down bool) {
 func (p *Panel) User(username string) (core.PanelUser, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	for _, u := range p.users {
-		if u.Username == username {
-			return u, true
-		}
-	}
-	return core.PanelUser{}, false
+	u, ok := p.users[p.byName(username)]
+	return u, ok
 }
 
 // Edit правит абонента руками, как админ в панели.
@@ -156,25 +152,39 @@ func (p *Panel) Sync(_ context.Context, u core.PanelUser) (core.PanelResult, err
 	}
 	ref := u.Ref
 	if _, ok := p.users[ref]; !ok {
-		ref = ""
-		for r, old := range p.users {
-			if old.Username == u.Username {
-				ref = r
-			}
+		ref = p.byName(u.Username)
+		if ref == "" && u.AltUsername != "" {
+			ref = p.byName(u.AltUsername)
 		}
 	}
 	if ref == "" {
+		if len(u.Username) < 3 { // как настоящая панель: имя от трёх знаков
+			return core.PanelResult{}, errors.New("панель: имя короче трёх знаков")
+		}
 		p.next++
 		ref = fmt.Sprintf("ref-%d", p.next)
 	}
-	u.Ref = ref
-	// Как настоящая панель: пустой список сквадов не отправляется и сквады не меняет.
-	if old, ok := p.users[ref]; ok && len(u.Squads) == 0 {
-		u.Squads = old.Squads
+	u.Ref, u.AltUsername = ref, ""
+	if old, ok := p.users[ref]; ok {
+		// Как настоящая панель: имя при обновлении не меняется, пустой список сквадов сквады не меняет.
+		u.Username = old.Username
+		if len(u.Squads) == 0 {
+			u.Squads = old.Squads
+		}
 	}
 	u.Squads = slices.Clone(u.Squads)
 	p.users[ref] = u
 	return p.result(ref), nil
+}
+
+// byName это идентификатор пользователя с таким именем, пусто: такого нет.
+func (p *Panel) byName(name string) string {
+	for r, u := range p.users {
+		if u.Username == name {
+			return r
+		}
+	}
+	return ""
 }
 
 func (p *Panel) Get(_ context.Context, ref string) (core.PanelResult, error) {
@@ -228,8 +238,16 @@ func (p *Panel) RevokeLink(_ context.Context, ref string) (core.PanelResult, err
 	return p.result(ref), nil
 }
 
+// UserReader читает абонента: так фейк уведомлений видит его Telegram, как бот.
+type UserReader interface {
+	User(ctx context.Context, id int64) (core.User, error)
+}
+
 // Notifier запоминает уведомления вместо отправки.
 type Notifier struct {
+	// Users это абоненты. С ним сообщение абоненту запоминается, только если бот его отправил бы: в чат задачи,
+	// если он задан, иначе в Telegram абонента; без Telegram сообщения нет.
+	Users     UserReader
 	mu        sync.Mutex
 	ToUsers   []core.NotifyTask
 	ToOwner   []core.AdminTask
@@ -237,7 +255,16 @@ type Notifier struct {
 	ToConfirm []core.ConfirmTask
 }
 
-func (n *Notifier) User(_ context.Context, t core.NotifyTask) error {
+func (n *Notifier) User(ctx context.Context, t core.NotifyTask) error {
+	if n.Users != nil {
+		u, err := n.Users.User(ctx, t.UserID)
+		if err != nil {
+			return err
+		}
+		if u.TgID == 0 && t.TgID == 0 {
+			return nil
+		}
+	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.ToUsers = append(n.ToUsers, t)

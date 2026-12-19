@@ -30,7 +30,7 @@ func (a *App) linkEmailStart(w http.ResponseWriter, r *http.Request, au Auth) (a
 
 // linkEmailVerify проверяет код и привязывает почту.
 func (a *App) linkEmailVerify(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
-	var in EmailVerifyRequest
+	var in LinkEmailVerifyRequest
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}

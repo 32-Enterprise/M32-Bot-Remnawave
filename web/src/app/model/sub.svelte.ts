@@ -1,6 +1,7 @@
 // Подписка: автопродление, автоплатёж, отмена ждущей смены тарифа, докупка трафика и устройства, новая ссылка.
 // Действие с деньгами идёт с ключом повтора: при обрыве связи нажатие повторяется с тем же ключом. После действия
-// главная перечитывается. Не хватает денег: сумма недостачи для «Пополнить на разницу».
+// главная перечитывается. Не хватает денег: сумма недостачи для «Пополнить на разницу». Цена изменилась (E3016):
+// главная перечитывается, на экране новая цена для подтверждения.
 import { get } from 'svelte/store'
 import { actionKey, withKey, type ActionKey } from '../../lib/actionKey'
 import { ApiError } from '../../lib/api'
@@ -41,8 +42,9 @@ export class SubActions {
     return this.#run(() => withKey(this.#key('traffic' + gb), (k) => this.#d.ep.buyTraffic(gb, k)))
   }
 
-  buyDevice(): Promise<void> {
-    return this.#run(() => withKey(this.#key('device'), (k) => this.#d.ep.buyDevice(k)))
+  /** Докупка устройства по цене, которую человек видел на экране (addons.device_price). */
+  buyDevice(price: number): Promise<void> {
+    return this.#run(() => withKey(this.#key('device'), (k) => this.#d.ep.buyDevice(price, k)))
   }
 
   revokeLink(): Promise<void> {
@@ -65,6 +67,7 @@ export class SubActions {
     } catch (e) {
       if (e instanceof ApiError && e.money) this.missing = e.money.missing
       this.failure = failText(e, get(this.#d.t))
+      if (e instanceof ApiError && e.code === 'E3016') await this.#d.me.refresh()
     } finally {
       this.busy = false
     }

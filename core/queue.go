@@ -51,11 +51,13 @@ type PanelSyncTask struct {
 	Leave        bool  `json:"leave,omitempty"`
 }
 
-// NotifyTask это уведомление абоненту: ключ текста и подстановки.
+// NotifyTask это уведомление абоненту: ключ текста и подстановки. TgID это чат Telegram, куда писать вместо
+// нынешнего Telegram абонента: у уведомлений о смене аккаунта это Telegram, который был у аккаунта при смене.
 type NotifyTask struct {
 	UserID int64             `json:"user_id"`
 	Key    string            `json:"key"`
 	Vars   map[string]string `json:"vars,omitempty"`
+	TgID   int64             `json:"tg_id,omitempty"`
 }
 
 func enqueueSync(tx Tx, subID int64, now time.Time) error {

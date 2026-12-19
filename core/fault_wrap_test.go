@@ -429,6 +429,13 @@ func (s faultTx) AcceptLegal(a0 int64, a1 string, a2 time.Time) (err error) {
 	return
 }
 
+func (s faultTx) ActiveSubsOfTariff(a0 int64) (_ []core.Subscription, err error) {
+	if err = s.f.hit("Tx.ActiveSubsOfTariff"); err == nil {
+		return s.Tx.ActiveSubsOfTariff(a0)
+	}
+	return
+}
+
 func (s faultTx) ActiveSubsUntil(a0 time.Time) (_ []core.Subscription, err error) {
 	if err = s.f.hit("Tx.ActiveSubsUntil"); err == nil {
 		return s.Tx.ActiveSubsUntil(a0)

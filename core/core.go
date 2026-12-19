@@ -123,6 +123,8 @@ type Tx interface {
 	SaveSub(s Subscription) (int64, error)
 	// ActiveSubsUntil отдаёт активные подписки, которые кончаются не позже t.
 	ActiveSubsUntil(t time.Time) ([]Subscription, error)
+	// ActiveSubsOfTariff отдаёт активные подписки тарифа по возрастанию номера.
+	ActiveSubsOfTariff(tariffID int64) ([]Subscription, error)
 	// ExtraTrafficEnded отдаёт активные подписки, у которых докупленный трафик кончился не позже t.
 	ExtraTrafficEnded(t time.Time) ([]Subscription, error)
 

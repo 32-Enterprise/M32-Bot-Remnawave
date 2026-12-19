@@ -647,6 +647,7 @@
     "err.too_long": "Too long. Shorten it and send again",
     "err.too_many_tries": "Too many attempts. Wait a while, up to an hour, and try again",
     "err.trial_busy": "Lots of requests right now. Try the free trial in an hour or choose a plan",
+    "err.trial_no_squad": "The free trial isn't set up yet. Choose a plan in the menu or check back later",
     "err.trial_off": "The free trial isn't available right now. Choose a plan in the menu",
     "err.trial_used": "You've already used the free trial. Choose a plan to continue",
     "err.unlimited": "Your plan is already unlimited",

@@ -110,6 +110,24 @@ func (t *coreTx) ActiveSubsUntil(until time.Time) ([]core.Subscription, error) {
 	return out, rows.Err()
 }
 
+func (t *coreTx) ActiveSubsOfTariff(tariffID int64) ([]core.Subscription, error) {
+	rows, err := t.q.QueryContext(t.ctx,
+		"SELECT "+subCols+" FROM subscriptions WHERE status = 'active' AND tariff_id = ? ORDER BY id", tariffID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []core.Subscription
+	for rows.Next() {
+		s, err := scanSub(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
 func (t *coreTx) ExtraTrafficEnded(until time.Time) ([]core.Subscription, error) {
 	rows, err := t.q.QueryContext(t.ctx,
 		"SELECT "+subCols+" FROM subscriptions WHERE status = 'active' AND extra_traffic_bytes > 0 AND extra_traffic_until <= ? ORDER BY id", until.Unix())

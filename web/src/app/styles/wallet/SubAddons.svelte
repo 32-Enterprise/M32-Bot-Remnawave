@@ -1,6 +1,7 @@
 <script lang="ts">
   // Докупка к подписке строками с ценой: трафик пакетами и место для устройства. Нажатие спрашивает шторкой,
-  // не хватает денег: «Пополнить на разницу».
+  // не хватает денег: «Пополнить на разницу». Шторка держит строку по названию: цена изменилась, главная
+  // перечитана, и в шторке новая цена.
   import { useT } from '../../../lib/context'
   import { money } from '../../../lib/texts'
   import type { MeResponse } from '../../../lib/types.gen'
@@ -22,28 +23,30 @@
     price: number
     buy: () => Promise<void>
   }
-  let asked = $state<Addon | null>(null)
+  let asked = $state('')
   const cash = (kop: number) => money($t, kop, me.lang)
+  const device = (price: number): Addon => ({ what: $t('app.sub_add_device'), price, buy: () => act.buyDevice(price) })
+  const list = $derived<Addon[]>([
+    ...me.addons.traffic.map((p) => ({ what: $t('app.sub_add_traffic', { gb: p.gb }), price: p.price, buy: () => act.buyTraffic(p.gb) })),
+    ...(me.addons.device_price > 0 ? [device(me.addons.device_price)] : []),
+  ])
+  const shown = $derived(list.find((a) => a.what === asked))
 
   async function buy(a: Addon) {
     await a.buy()
-    if (!act.failure) asked = null
+    if (!act.failure) asked = ''
   }
   function close() {
-    asked = null
+    asked = ''
     act.failure = ''
   }
 </script>
 
-{#if me.addons.traffic.length > 0 || me.addons.device_price > 0}
-  {@const list = [
-    ...me.addons.traffic.map((p) => ({ what: $t('app.sub_add_traffic', { gb: p.gb }), price: p.price, buy: () => act.buyTraffic(p.gb) })),
-    ...(me.addons.device_price > 0 ? [{ what: $t('app.sub_add_device'), price: me.addons.device_price, buy: () => act.buyDevice() }] : []),
-  ]}
+{#if list.length > 0}
   <h2 class="w-q">{$t('app.sub_addons')}</h2>
   <section class="w-group">
     {#each list as a (a.what)}
-      <button class="w-row w-tap" type="button" onclick={() => (asked = a)}>
+      <button class="w-row w-tap" type="button" onclick={() => (asked = a.what)}>
         <span class="w-sq" style:--c="var(--w-sq-cyan)"><I name="plus" /></span>
         <span class="w-t"><b>{a.what}</b></span>
         <span class="w-v"><b class="w-num">{cash(a.price)}</b></span>
@@ -54,8 +57,8 @@
   <p class="w-foot">{$t('app.sub_addons_hint')}</p>
 {/if}
 
-{#if asked}
-  {@const a = asked}
+{#if shown}
+  {@const a = shown}
   <Ask
     id="sub-addon"
     icon="plus"
