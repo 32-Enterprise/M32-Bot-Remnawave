@@ -47,7 +47,7 @@ func TestEmailLoginNewAccount(t *testing.T) {
 	if msgs := e.mail.Messages(); msgs[0].To != "new.user@example.com" {
 		t.Fatalf("письмо ушло на %q", msgs[0].To)
 	}
-	token, u, err := e.c.EmailVerify(ctx, "new.user@example.com", code, web)
+	token, u, err := e.c.EmailVerify(ctx, "new.user@example.com", code, "ru", web)
 	if err != nil || token == "" {
 		t.Fatalf("вход не удался: %v", err)
 	}
@@ -58,7 +58,7 @@ func TestEmailLoginNewAccount(t *testing.T) {
 	if err != nil || got.ID != u.ID {
 		t.Fatalf("сессия не открывает кабинет: %v", err)
 	}
-	if _, _, err := e.c.EmailVerify(ctx, "new.user@example.com", code, web); !errors.Is(err, core.ErrEmailCode) {
+	if _, _, err := e.c.EmailVerify(ctx, "new.user@example.com", code, "ru", web); !errors.Is(err, core.ErrEmailCode) {
 		t.Fatalf("код сработал дважды: %v", err)
 	}
 }
@@ -67,7 +67,7 @@ func TestEmailLoginExistingAccount(t *testing.T) {
 	e := newEmailEnv(t)
 	mailOn(t, e)
 	code := e.codeFor(t, "ivan@example.com", web)
-	_, u, err := e.c.EmailVerify(context.Background(), "IVAN@example.com", code, web)
+	_, u, err := e.c.EmailVerify(context.Background(), "IVAN@example.com", code, "ru", web)
 	if err != nil || u.ID != e.u.ID {
 		t.Fatalf("вошли не в тот аккаунт: %+v, %v", u, err)
 	}
@@ -84,17 +84,17 @@ func TestEmailCodeBurnsAfterFiveWrong(t *testing.T) {
 		wrong = "000001"
 	}
 	for i := range 5 {
-		if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", wrong, web); !errors.Is(err, core.ErrEmailCode) {
+		if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", wrong, "ru", web); !errors.Is(err, core.ErrEmailCode) {
 			t.Fatalf("попытка %d: ждали ErrEmailCode, получили %v", i+1, err)
 		}
 	}
-	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", code, web); !errors.Is(err, core.ErrEmailCode) {
+	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", code, "ru", web); !errors.Is(err, core.ErrEmailCode) {
 		t.Fatalf("сгоревший код подошёл: %v", err)
 	}
 	// Новый код работает.
 	e.clock.Add(time.Minute)
 	code2 := e.codeFor(t, "ivan@example.com", web)
-	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", code2, web); err != nil {
+	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", code2, "ru", web); err != nil {
 		t.Fatalf("новый код не подошёл: %v", err)
 	}
 }
@@ -104,7 +104,7 @@ func TestEmailCodeExpires(t *testing.T) {
 	mailOn(t, e)
 	code := e.codeFor(t, "ivan@example.com", web)
 	e.clock.Add(10*time.Minute + time.Second)
-	if _, _, err := e.c.EmailVerify(context.Background(), "ivan@example.com", code, web); !errors.Is(err, core.ErrEmailCode) {
+	if _, _, err := e.c.EmailVerify(context.Background(), "ivan@example.com", code, "ru", web); !errors.Is(err, core.ErrEmailCode) {
 		t.Fatalf("просроченный код подошёл: %v", err)
 	}
 }
@@ -120,15 +120,15 @@ func TestEmailLiveCodesUpToThree(t *testing.T) {
 	}
 	// Самый старый вытеснен, остальные три подходят.
 	if codes[0] != codes[1] {
-		if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", codes[0], web); !errors.Is(err, core.ErrEmailCode) {
+		if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", codes[0], "ru", web); !errors.Is(err, core.ErrEmailCode) {
 			t.Fatalf("вытесненный код подошёл: %v", err)
 		}
 	}
-	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", codes[1], web); err != nil {
+	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", codes[1], "ru", web); err != nil {
 		t.Fatalf("второй по возрасту живой код не подошёл: %v", err)
 	}
 	// Верный код гасит остальные: ими второй раз не войти.
-	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", codes[3], web); !errors.Is(err, core.ErrEmailCode) {
+	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", codes[3], "ru", web); !errors.Is(err, core.ErrEmailCode) {
 		t.Fatalf("код после входа не погашен: %v", err)
 	}
 }
@@ -143,7 +143,7 @@ func TestStrangerCannotKillOwnersCode(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", owners, web); err != nil {
+	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", owners, "ru", web); err != nil {
 		t.Fatalf("код владельца погашен чужими запросами: %v", err)
 	}
 }
@@ -248,7 +248,7 @@ func TestEmailDailyFailLock(t *testing.T) {
 		if i%2 == 0 { // новый код каждые два неверных ввода: сгоревшие не мешают счёту
 			last = e.codeFor(t, "ivan@example.com", core.LoginInfo{IP: fmt.Sprintf("198.51.100.%d", i)})
 		}
-		_, _, err := e.c.EmailVerify(ctx, "ivan@example.com", wrongOf(last), core.LoginInfo{IP: fmt.Sprintf("203.0.113.%d", i)})
+		_, _, err := e.c.EmailVerify(ctx, "ivan@example.com", wrongOf(last), "ru", core.LoginInfo{IP: fmt.Sprintf("203.0.113.%d", i)})
 		if !errors.Is(err, core.ErrEmailCode) {
 			t.Fatalf("неверный ввод %d: %v", i+1, err)
 		}
@@ -260,12 +260,12 @@ func TestEmailDailyFailLock(t *testing.T) {
 	if err := e.c.EmailStart(ctx, "ivan@example.com", "ru", web); !errors.Is(err, core.ErrTooManyTries) {
 		t.Fatalf("вход по закрытому адресу: %v", err)
 	}
-	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", last, web); !errors.Is(err, core.ErrTooManyTries) {
+	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", last, "ru", web); !errors.Is(err, core.ErrTooManyTries) {
 		t.Fatalf("проверка кода по закрытому адресу: %v", err)
 	}
 	e.clock.Add(25 * time.Hour)
 	code := e.codeFor(t, "ivan@example.com", web)
-	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", code, web); err != nil {
+	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", code, "ru", web); err != nil {
 		t.Fatalf("через сутки вход закрыт: %v", err)
 	}
 }
@@ -291,7 +291,7 @@ func TestEmailGlobalFailCeiling(t *testing.T) {
 	for i := range 3 {
 		addr := fmt.Sprintf("user%d@example.com", i)
 		code := e.codeFor(t, addr, core.LoginInfo{IP: fmt.Sprintf("198.51.100.%d", i)})
-		if _, _, err := e.c.EmailVerify(ctx, addr, wrongOf(code), web); !errors.Is(err, core.ErrEmailCode) {
+		if _, _, err := e.c.EmailVerify(ctx, addr, wrongOf(code), "ru", web); !errors.Is(err, core.ErrEmailCode) {
 			t.Fatalf("ввод %d: %v", i+1, err)
 		}
 	}
@@ -300,12 +300,12 @@ func TestEmailGlobalFailCeiling(t *testing.T) {
 		t.Fatalf("тревога владельцу: %+v", e.notes.ToOwner)
 	}
 	code := e.codeFor(t, "user9@example.com", core.LoginInfo{IP: "198.51.100.50"})
-	if _, _, err := e.c.EmailVerify(ctx, "user9@example.com", code, web); !errors.Is(err, core.ErrTooManyTries) {
+	if _, _, err := e.c.EmailVerify(ctx, "user9@example.com", code, "ru", web); !errors.Is(err, core.ErrTooManyTries) {
 		t.Fatalf("проверки не закрыты: %v", err)
 	}
 	e.clock.Add(61 * time.Minute)
 	code = e.codeFor(t, "user9@example.com", core.LoginInfo{IP: "198.51.100.51"})
-	if _, _, err := e.c.EmailVerify(ctx, "user9@example.com", code, web); err != nil {
+	if _, _, err := e.c.EmailVerify(ctx, "user9@example.com", code, "ru", web); err != nil {
 		t.Fatalf("через час проверки закрыты: %v", err)
 	}
 }
@@ -360,9 +360,9 @@ func TestEmailVerifyLimitPerIP(t *testing.T) {
 	mailOn(t, e)
 	ctx := context.Background()
 	for range 30 {
-		_, _, _ = e.c.EmailVerify(ctx, "ivan@example.com", "123456", web)
+		_, _, _ = e.c.EmailVerify(ctx, "ivan@example.com", "123456", "ru", web)
 	}
-	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", "123456", web); !errors.Is(err, core.ErrTooManyTries) {
+	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", "123456", "ru", web); !errors.Is(err, core.ErrTooManyTries) {
 		t.Fatalf("перебор кодов с IP не остановлен: %v", err)
 	}
 }
@@ -373,7 +373,7 @@ func TestEmailLoginOffAndBadAddress(t *testing.T) {
 	if err := e.c.EmailStart(ctx, "ivan@example.com", "ru", web); !errors.Is(err, core.ErrEmailOff) {
 		t.Fatalf("почта выключена: %v", err)
 	}
-	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", "123456", web); !errors.Is(err, core.ErrEmailOff) {
+	if _, _, err := e.c.EmailVerify(ctx, "ivan@example.com", "123456", "ru", web); !errors.Is(err, core.ErrEmailOff) {
 		t.Fatalf("проверка при выключенной почте: %v", err)
 	}
 	mailOn(t, e)
@@ -413,7 +413,7 @@ func TestEmailBannedGetsNoSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	code := e.codeFor(t, "ivan@example.com", web)
-	if _, _, err := e.c.EmailVerify(context.Background(), "ivan@example.com", code, web); !errors.Is(err, core.ErrBanned) {
+	if _, _, err := e.c.EmailVerify(context.Background(), "ivan@example.com", code, "ru", web); !errors.Is(err, core.ErrBanned) {
 		t.Fatalf("забаненному выдана сессия: %v", err)
 	}
 }

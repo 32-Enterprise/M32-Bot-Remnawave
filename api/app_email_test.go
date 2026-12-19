@@ -62,6 +62,22 @@ func TestEmailLoginOverHTTP(t *testing.T) {
 	}
 }
 
+// Новый аккаунт по почте заводится на языке страницы из запроса.
+func TestEmailVerifyPageLang(t *testing.T) {
+	e := newAppEnv(t)
+	emailOn(t, e)
+	code := emailCode(t, e, "anna@example.com")
+	rec := e.req("POST", "/api/app/email/verify", `{"email":"anna@example.com","code":"`+code+`","lang":"en"}`)
+	if rec.Code != 200 {
+		t.Fatalf("вход по коду: %d %s", rec.Code, rec.Body)
+	}
+	var out TextsResponse
+	decode(t, e.req("GET", "/api/app/texts", "", "Cookie", SessionCookie+"="+cookieNamed(rec, SessionCookie).Value), &out)
+	if out.Lang != "en" {
+		t.Fatalf("язык нового аккаунта %q", out.Lang)
+	}
+}
+
 // Запрос кода отвечает одинаково для адреса с аккаунтом и без него.
 func TestEmailStartSameResponse(t *testing.T) {
 	e := newAppEnv(t)

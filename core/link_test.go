@@ -98,7 +98,7 @@ func TestLinkEmailToTelegramAccount(t *testing.T) {
 	}
 	// Теперь по этой почте можно войти, и вход открывает тот же аккаунт.
 	c2 := e.codeFor(t, "new@example.com", core.LoginInfo{IP: "198.51.100.1"})
-	if _, in, err := e.c.EmailVerify(ctx, "new@example.com", c2, web); err != nil || in.ID != u.ID {
+	if _, in, err := e.c.EmailVerify(ctx, "new@example.com", c2, "ru", web); err != nil || in.ID != u.ID {
 		t.Fatalf("вход по привязанной почте: %+v %v", in, err)
 	}
 }

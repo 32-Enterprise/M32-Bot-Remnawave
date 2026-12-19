@@ -37,7 +37,7 @@ export function endpoints(api: Api) {
     loginPoll: (id: string) => api.get<LoginPollResponse>(`/login/${encodeURIComponent(id)}`),
     loginMethods: () => api.get<LoginMethodsResponse>('/login/methods'),
     emailStart: (email: string, lang: string) => api.post<Record<string, never>>('/email/start', { email, lang }),
-    emailVerify: (email: string, code: string) => api.post<Record<string, never>>('/email/verify', { email, code }),
+    emailVerify: (email: string, code: string, lang: string) => api.post<Record<string, never>>('/email/verify', { email, code, lang }),
     linkEmailStart: (email: string) => api.post<Record<string, never>>('/link/email/start', { email }),
     linkEmailVerify: (email: string, code: string) => api.post<Record<string, never>>('/link/email/verify', { email, code }),
     notifyMail: (on: boolean) => api.post<Record<string, never>>('/notify/mail', { on }),

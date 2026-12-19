@@ -244,9 +244,10 @@ func (c *Core) noteEmailFail(tx Tx, email string, now time.Time) error {
 	return nil
 }
 
-// EmailVerify проверяет код и открывает сессию кабинета в браузере. Нет аккаунта с такой почтой: он заводится.
-// Забаненному сессия не выдаётся. Mini App и кабинет выключены: E1007 до проверки кода, аккаунт не заводится.
-func (c *Core) EmailVerify(ctx context.Context, rawEmail, code string, info LoginInfo) (string, User, error) {
+// EmailVerify проверяет код и открывает сессию кабинета в браузере. Нет аккаунта с такой почтой: он заводится
+// на языке страницы lang, как письмо с кодом (EmailStart). Забаненному сессия не выдаётся. Mini App и кабинет
+// выключены: E1007 до проверки кода, аккаунт не заводится.
+func (c *Core) EmailVerify(ctx context.Context, rawEmail, code, lang string, info LoginInfo) (string, User, error) {
 	if err := c.Need(FeatureApp); err != nil {
 		return "", User{}, err
 	}
@@ -275,7 +276,7 @@ func (c *Core) EmailVerify(ctx context.Context, rawEmail, code string, info Logi
 		}
 		u, err := tx.UserByEmail(email)
 		if err == ErrNotFound {
-			u, err = c.registerEmailTx(tx, email, c.cfg.String("lang.default"), now)
+			u, err = c.registerEmailTx(tx, email, c.Lang(lang), now)
 		}
 		if err != nil {
 			return err

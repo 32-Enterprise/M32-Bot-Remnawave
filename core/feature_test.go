@@ -90,7 +90,7 @@ func TestEmailLoginFeatureOff(t *testing.T) {
 	if sent := len(e.mail.Messages()) - before; sent != 0 {
 		t.Fatalf("писем с кодом при выключенном Mini App: %d", sent)
 	}
-	if _, _, err := e.c.EmailVerify(ctx, "new@example.com", code, web); !errors.Is(err, core.ErrFeatureOff) {
+	if _, _, err := e.c.EmailVerify(ctx, "new@example.com", code, "ru", web); !errors.Is(err, core.ErrFeatureOff) {
 		t.Fatalf("вход по коду при выключенном Mini App: %v", err)
 	}
 	err := e.st.Tx(ctx, func(tx core.Tx) error {
