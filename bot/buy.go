@@ -106,7 +106,7 @@ func (b *Bot) onTariff(ctx context.Context, r *req, d Data) error {
 		s.Rows = append(s.Rows, []Button{{Key: "btn.period", Text: b.t(r, "btn.period", map[string]string{"days": strconv.Itoa(p.Days), "price": money(p.Price)}),
 			Data: data("bp", t.ID, p.Days)}})
 	}
-	if b.core.StarsFor30(t) > 0 {
+	if b.core.StarsFor30(t) > 0 && b.core.CheckStarsSub(ctx, r.user.ID, t.ID) == nil {
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.stars_sub", data("ss", t.ID))})
 	}
 	s.Rows = append(s.Rows, b.up(r, "periods"))

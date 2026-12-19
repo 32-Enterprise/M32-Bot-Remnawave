@@ -27,7 +27,7 @@ var permExempt = map[string]string{
 	"AcceptLegal": whyUser, "Addons": whyUser, "ApplyPromo": whyUser, "DesignError": whyUser, "DesignFailed": whyUser,
 	"BuyDeviceOnce": whyUser, "BuyGift": whyUser, "BuyOrRemember": whyUser,
 	"BuyTrafficOnce": whyUser, "BuyTrial": whyUser, "CancelGift": whyUser,
-	"CancelPlanOnce": whyUser, "CheckPayment": whyUser, "ClaimGift": whyUser, "ConfirmConsent": whyUser,
+	"CancelPlanOnce": whyUser, "CheckPayment": whyUser, "CheckStarsSub": whyUser, "ClaimGift": whyUser, "ConfirmConsent": whyUser,
 	"AutopayGateways": whyUser, "ConsentProposal": whyUser, "ConsentTerms": whyUser, "Consents": whyUser, "CreatePayment": whyUser,
 	"CreatePaymentFrom": whyUser, "CreateSavingPayment": whyUser, "DeleteDevice": whyUser, "Devices": whyUser,
 	"DisableRecurring": whyUser, "GiftCode": whyUser, "GiftQuote": whyUser, "History": whyUser,

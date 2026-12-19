@@ -253,3 +253,31 @@ func TestRecurringRetryFinishesRenewal(t *testing.T) {
 		t.Fatalf("повтор не довёл продление или продлил дважды: %+v, баланс %d", sub, balance(t, e.st, e.user.ID))
 	}
 }
+
+// Автоплатёж звёздами на другой тариф, пока идёт текущий, не оформляется: тариф встал бы ждущей сменой, а Telegram
+// списывает раз в 30 дней от первой оплаты. На свой тариф и после конца срока оформляется.
+func TestCheckStarsSubQueuedSwitch(t *testing.T) {
+	e := newStarsEnv(t)
+	ctx := context.Background()
+	pro := e.env.tariff(t, "Про", core.Period{Days: 30, Price: 30000})
+	if err := e.c.CheckStarsSub(ctx, e.user.ID, pro.ID); err != nil {
+		t.Fatalf("без подписки: %v", err)
+	}
+	e.topup(t, 15000)
+	if _, err := e.c.Buy(ctx, e.user.ID, e.tariff.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.c.CheckStarsSub(ctx, e.user.ID, pro.ID); !errors.Is(err, core.ErrSubscribeLater) {
+		t.Fatalf("другой тариф при идущей подписке: %v", err)
+	}
+	if err := e.c.CheckStarsSub(ctx, e.user.ID, e.tariff.ID); err != nil {
+		t.Fatalf("свой тариф: %v", err)
+	}
+	if err := e.c.CheckStarsSub(ctx, e.user.ID, 9999); !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("нет тарифа: %v", err)
+	}
+	e.clock.Add(31 * 24 * time.Hour)
+	if err := e.c.CheckStarsSub(ctx, e.user.ID, pro.ID); err != nil {
+		t.Fatalf("после конца срока: %v", err)
+	}
+}

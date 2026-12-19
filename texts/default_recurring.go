@@ -8,6 +8,8 @@ var recurringDefs = []Def{
 	{Key: "err.no_consent", Default: "Автоплатёж не подключён", En: "Autopay isn't turned on"},
 	{Key: "err.not_recurring", Default: "Этот способ оплаты не поддерживает автоплатёж, выберите другой",
 		En: "This payment method doesn't support autopay, choose another one"},
+	{Key: "err.subscribe_later", Default: "Автоплатёж на этот тариф подключается, когда закончится текущий. Купить тариф можно и без автоплатежа",
+		En: "Autopay for this plan can be set up when your current plan ends. You can buy the plan without autopay"},
 
 	{Key: "err.consent_changed", Default: "Условия автоплатежа изменились, посмотрите их ещё раз",
 		En: "The autopay terms have changed, please review them again"},

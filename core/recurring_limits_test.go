@@ -145,7 +145,7 @@ func TestAutopayGatewaysPaidTrial(t *testing.T) {
 
 // Пока идёт тариф, другой тариф покупается ждущей сменой и включится только после текущего, а подписка кассы
 // списывает раз в срок от первого списания. Для такого выбора кассы-подписки не видны, прямой запрос подписки
-// получает ErrNotRecurring без платежа и без запроса в кассу. Подписка на текущий тариф оформляется.
+// получает ErrSubscribeLater без платежа и без запроса в кассу. Подписка на текущий тариф оформляется.
 func TestSubscriptionOtherTariffWhileRunning(t *testing.T) {
 	e := newSubEnv(t)
 	ctx := context.Background()
@@ -166,7 +166,7 @@ func TestSubscriptionOtherTariffWhileRunning(t *testing.T) {
 	}
 	before := len(e.st.AllPayments())
 	req := core.ConsentRequest{TariffID: other.ID, Days: 30, Agree: true, Amount: amount}
-	if _, _, err := e.c.CreateSavingPayment(ctx, e.user.ID, "fake", amount, "", req); !errors.Is(err, core.ErrNotRecurring) ||
+	if _, _, err := e.c.CreateSavingPayment(ctx, e.user.ID, "fake", amount, "", req); !errors.Is(err, core.ErrSubscribeLater) ||
 		len(e.st.AllPayments()) != before || len(e.sg.Created()) != 0 {
 		t.Fatalf("подписка на другой тариф: %v, платежей %d", err, len(e.st.AllPayments())-before)
 	}

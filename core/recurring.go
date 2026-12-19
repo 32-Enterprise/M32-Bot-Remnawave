@@ -41,7 +41,7 @@ func (c *Core) CreateSavingPayment(ctx context.Context, userID int64, gateway st
 			return Payment{}, Invoice{}, err
 		}
 		if queued {
-			return Payment{}, Invoice{}, ErrNotRecurring
+			return Payment{}, Invoice{}, ErrSubscribeLater
 		}
 	}
 	terms, price, err := c.consentTerms(ctx, userID, req.TariffID, req.Days)

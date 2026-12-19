@@ -36,7 +36,7 @@ var errNext = map[string]string{
 	"E3001": "buy", "E3002": "buy", "E3003": "sub", "E3004": "buy", "E3005": "buy", "E3006": "support",
 	"E3007": nextRetry, "E3008": nextRetry, "E3009": "buy", "E3010": "buy", "E3011": nextMenu, "E3012": "sub",
 	"E3013": nextOK, "E3014": nextOK, "E3015": nextMenu, "E3016": nextOK, "E3017": nextOK,
-	"E3070": nextOK, "E3071": nextOK, "E3072": nextOK, "E3073": "topup", "E3074": "autopay", "E3075": nextOK,
+	"E3070": nextOK, "E3071": nextOK, "E3072": nextOK, "E3073": "topup", "E3074": "autopay", "E3075": nextOK, "E3076": "buy",
 	"E4001": "topup", "E4002": nextRetry, "E4003": nextOK, "E4004": "topup",
 	"E5001": nextOK, "E5002": nextOK, "E5003": nextOK, "E5004": nextOK, "E5005": nextOK, "E5006": "buy", "E5007": nextOK,
 	"E5070": nextMenu, "E5071": "sub", "E5072": nextOK, "E5073": nextOK, "E5074": nextOK, "E5075": nextOK,
