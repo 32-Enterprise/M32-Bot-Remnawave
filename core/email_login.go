@@ -121,9 +121,12 @@ func (c *Core) newEmailCode(tx Tx, email, purpose string, userID int64, lang str
 }
 
 // EmailStart отправляет код входа на почту. Ответ один и тот же, есть такой абонент или нет: код уходит на любой
-// верный адрес, а аккаунт заводится только после верного кода. Отказывают только неверный адрес, выключенная почта,
-// запрещённый домен и пределы.
+// верный адрес, а аккаунт заводится только после верного кода. Отказывают только выключенные Mini App и кабинет
+// (E1007, как вход через бота), неверный адрес, выключенная почта, запрещённый домен и пределы.
 func (c *Core) EmailStart(ctx context.Context, rawEmail, lang string, info LoginInfo) error {
+	if err := c.Need(FeatureApp); err != nil {
+		return err
+	}
 	if !c.emailEnabled() {
 		return ErrEmailOff
 	}
@@ -247,8 +250,11 @@ func (c *Core) noteEmailFail(tx Tx, email string, now time.Time) error {
 }
 
 // EmailVerify проверяет код и открывает сессию кабинета в браузере. Нет аккаунта с такой почтой: он заводится.
-// Забаненному сессия не выдаётся.
+// Забаненному сессия не выдаётся. Mini App и кабинет выключены: E1007 до проверки кода, аккаунт не заводится.
 func (c *Core) EmailVerify(ctx context.Context, rawEmail, code string, info LoginInfo) (string, User, error) {
+	if err := c.Need(FeatureApp); err != nil {
+		return "", User{}, err
+	}
 	if !c.emailEnabled() {
 		return "", User{}, ErrEmailOff
 	}

@@ -40,4 +40,11 @@ func TestAppFeatureOff(t *testing.T) {
 	if rec.Code != 403 || out.Code != "E1007" {
 		t.Fatalf("вход в выключенный Mini App: %d %+v", rec.Code, out)
 	}
+	emailOn(t, e)
+	var mail ErrorBody
+	rec = e.req("POST", "/api/app/email/start", `{"email":"x@example.com","lang":"ru"}`)
+	decode(t, rec, &mail)
+	if rec.Code != 403 || mail.Code != "E1007" {
+		t.Fatalf("вход по почте в выключенный кабинет: %d %+v", rec.Code, mail)
+	}
 }
