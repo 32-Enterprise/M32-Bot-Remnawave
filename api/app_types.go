@@ -195,7 +195,8 @@ type DeviceRequest struct {
 	Key   string `json:"key"`
 }
 
-// TariffsResponse это тарифы, которые продаются.
+// TariffsResponse это тарифы: для покупки себе (продаваемые и тариф своей подписки, даже скрытый) или для подарка
+// (только продаваемые).
 type TariffsResponse struct {
 	Tariffs []TariffView `json:"tariffs"`
 }

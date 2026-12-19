@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -210,9 +211,31 @@ func syncTariffSubs(tx Tx, tariffID int64, now time.Time) error {
 	return nil
 }
 
-// Tariffs отдаёт тарифы для покупки: только активные, в порядке админа.
+// Tariffs отдаёт тарифы, которые продаются: только активные, в порядке админа. Из них выбирают подарок и тариф
+// после платного пробного; для покупки себе есть TariffsFor.
 func (c *Core) Tariffs(ctx context.Context) ([]Tariff, error) {
 	return c.store.Tariffs(ctx, true)
+}
+
+// TariffsFor отдаёт тарифы, которые абонент может купить себе, в порядке админа: продаваемые и тариф его подписки,
+// если тот скрыт (скрытый тариф продлевает только тот, у кого он уже есть). По этому списку идут «Купить» и «Продлить».
+func (c *Core) TariffsFor(ctx context.Context, userID int64) ([]Tariff, error) {
+	sub, err := c.store.SubByUser(ctx, userID)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return nil, err
+	}
+	has := err == nil
+	all, err := c.store.Tariffs(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Tariff, 0, len(all))
+	for _, t := range all {
+		if t.Active || (has && sub.ownTariff(t.ID)) {
+			out = append(out, t)
+		}
+	}
+	return out, nil
 }
 
 // AllTariffs отдаёт все тарифы, включая скрытые. Это для админки, нужно право «тарифы».

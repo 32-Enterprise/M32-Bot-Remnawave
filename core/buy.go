@@ -38,10 +38,8 @@ func planBuy(c *Core, tx Tx, userID, tariffID int64, days int, now time.Time) (b
 	}
 	b.exists = err == nil
 	b.live = b.exists && b.sub.running(now)
-	same := b.exists && !b.sub.Trial && b.sub.TariffID == tariffID
-
 	// Скрытый тариф продлевает только тот, у кого он уже есть.
-	if !b.tariff.Active && !same {
+	if !b.tariff.Active && !(b.exists && b.sub.ownTariff(tariffID)) {
 		return b, ErrTariffHidden
 	}
 	// Ждущая смена одна: пока она не включилась или не отменена, ничего больше не покупается.

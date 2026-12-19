@@ -52,6 +52,12 @@ func (s Subscription) periodOver(now time.Time) bool {
 	return !s.running(now) && !s.InGrace(now)
 }
 
+// ownTariff говорит, что tariffID это тариф самой подписки, не пробной: скрытый тариф продлевает только тот,
+// у кого он уже есть.
+func (s Subscription) ownTariff(tariffID int64) bool {
+	return !s.Trial && s.TariffID == tariffID
+}
+
 // switchWaits говорит, что покупка тарифа tariffID встанет ждущей сменой: идёт платная подписка другого тарифа,
 // она доживает свой срок, новый тариф включится со следующего периода.
 func (s Subscription) switchWaits(tariffID int64, now time.Time) bool {

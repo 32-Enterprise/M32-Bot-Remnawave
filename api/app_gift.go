@@ -8,11 +8,21 @@ import (
 )
 
 func (a *App) giftRoutes() {
+	a.handle("GET /api/app/gift/tariffs", a.giftTariffs)
 	a.handle("POST /api/app/gift/buy", a.giftBuy)
 	a.handle("GET /api/app/gifts", a.giftList)
 	a.handle("POST /api/app/gift/claim", a.giftClaim)
 	a.handle("POST /api/app/gift/show", a.giftShow)
 	a.handle("POST /api/app/gift/cancel", a.giftCancel)
+}
+
+// giftTariffs отдаёт тарифы для подарка: только те, что продаются.
+func (a *App) giftTariffs(_ http.ResponseWriter, r *http.Request, _ Auth) (any, error) {
+	list, err := a.Core.Tariffs(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	return tariffsView(list), nil
 }
 
 // giftBuy покупает подарок с баланса по цене, которую видел абонент (price): другая цена сейчас даёт E3016 без списания.

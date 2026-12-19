@@ -48,6 +48,7 @@ export function endpoints(api: Api) {
     logoutAll: () => api.post<Record<string, never>>('/logout-all'),
     trial: () => api.post<SubView>('/trial'),
     tariffs: () => api.get<TariffsResponse>('/tariffs'),
+    giftTariffs: () => api.get<TariffsResponse>('/gift/tariffs'),
     quote: (tariffId: number, days: number) => api.post<QuoteResponse>('/quote', { tariff_id: tariffId, days }),
     buy: (tariffId: number, days: number, price: number, key: string) => api.post<BuyResponse>('/buy', { tariff_id: tariffId, days, price, key }),
     topup: (gateway: string, amount: number, autopay?: { agree: boolean; amount: number; tariff_id: number; days: number; trial: boolean }) =>

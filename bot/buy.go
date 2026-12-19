@@ -73,9 +73,10 @@ func (b *Bot) afterPaid(ctx context.Context, r *req, show func() error) error {
 	return show()
 }
 
-// showTariffs показывает тарифы, которые продаются.
+// showTariffs показывает тарифы, которые абонент может купить: продаваемые и тариф его подписки, даже скрытый.
+// Сюда ведут «Купить» и «Продлить».
 func (b *Bot) showTariffs(ctx context.Context, r *req) error {
-	list, err := b.core.Tariffs(ctx)
+	list, err := b.core.TariffsFor(ctx, r.user.ID)
 	if err != nil {
 		return err
 	}

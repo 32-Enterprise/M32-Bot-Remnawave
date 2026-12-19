@@ -29,7 +29,7 @@ afterEach(() => {
 })
 
 function setup(ep: Partial<Endpoints>, over: Partial<MeResponse> = {}) {
-  const { d } = testDeps({ tariffs: vi.fn(async () => tariffs), ...ep }, { ...me, ...over }, DICT)
+  const { d } = testDeps({ tariffs: vi.fn(async () => tariffs), giftTariffs: vi.fn(async () => tariffs), ...ep }, { ...me, ...over }, DICT)
   const popup = { opener: {}, location: { href: '' }, close: vi.fn() }
   d.win = { open: vi.fn(() => popup), navigator: window.navigator } as unknown as Window
   const pays: PayResult[] = []
@@ -207,7 +207,7 @@ describe('лист денег Worker', () => {
     const giftBuy = vi.fn(async () => Promise.reject(new ApiError(409, e)))
     const dearer: TariffsResponse = { tariffs: tariffs.tariffs.map((x) => ({ ...x, periods: x.periods.map((p) => (p.days === 90 ? { ...p, price: 80_000 } : p)) })) }
     const list = vi.fn().mockResolvedValueOnce(tariffs).mockResolvedValue(dearer)
-    const s = setup({ giftBuy: giftBuy as never, tariffs: list, gifts: vi.fn(async () => ({ gifts: [] })) }, { balance: 100_000 })
+    const s = setup({ giftBuy: giftBuy as never, giftTariffs: list, gifts: vi.fn(async () => ({ gifts: [] })) }, { balance: 100_000 })
     const done = s.sheet.open({ action: 'giftBuy', tariff_id: 1, days: 90 })
     await settle()
     await s.sheet.pay()
