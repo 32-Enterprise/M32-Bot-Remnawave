@@ -1,7 +1,28 @@
 <script lang="ts">
+  import type { AdminScreenPhotoFile } from '../lib/types.gen'
+  import { api } from './api'
+
   // Чат с ботом в макете «Бренда»: в режиме app сообщение с кнопкой «Открыть», иначе меню бота
   // кнопками; внизу кнопка меню (Mini App или список команд). Цвета палитры бренда, данные примерные.
+  // photo это номер версии своего фото над кнопкой «Открыть», 0: фото нет. Склад фото отдаёт его JSON-ом,
+  // поэтому картинка берёт data-адрес из ответа; склад не ответил, превью остаётся без фото.
   let { title, on, menu, icon, photo }: { title: string; on: boolean; menu: boolean; icon: number; photo: number } = $props()
+
+  let photoSrc = $state('')
+  $effect(() => {
+    const version = photo
+    photoSrc = ''
+    if (!version) return
+    let alive = true
+    api<AdminScreenPhotoFile>('GET', '/design/photo/app')
+      .then((f) => {
+        if (alive) photoSrc = `data:${f.mime};base64,${f.data_base64}`
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  })
 
   const menuRows = [
     ['Моя подписка', 'Подключить'],
@@ -18,7 +39,7 @@
   <div class="thread">
     {#if on}
       <div class="msg">
-        {#if photo}<img class="photo" src={`/api/admin/design/photo/app?v=${photo}`} alt="" />{/if}
+        {#if photoSrc}<img class="photo" src={photoSrc} alt="" />{/if}
         <b class="msg-title">{title}</b>
         <span class="kv"><span>Подписка</span><span>до 29.12</span></span>
         <span class="kv"><span>Устройства</span><span>2 из 3</span></span>
