@@ -176,7 +176,7 @@ func (c *Core) chargeOne(ctx context.Context, id int64) (bool, error) {
 			n = last.N + 1
 		}
 		p = Payment{UserID: cs.UserID, Gateway: cs.Gateway, Amount: cs.Amount, ExtAmount: cs.Amount, ExtCurrency: "RUB",
-			Status: PayPending, CreatedAt: now}
+			Recurring: true, Status: PayPending, CreatedAt: now}
 		if p.ID, err = tx.CreatePayment(p); err != nil {
 			return err
 		}
@@ -510,8 +510,11 @@ func (c *Core) renewAttempt(ctx context.Context, paymentID int64) error {
 			return err
 		}
 		if err == nil && sub.ExpiresAt.After(a.Period) {
-			a.Renewed = true // подписку уже продлили другим путём
-			return tx.SaveAttempt(a)
+			a.Renewed = true // подписку уже продлили другим путём: деньги списания остаются на балансе
+			if err := tx.SaveAttempt(a); err != nil {
+				return err
+			}
+			return keptOnBalance(tx, paymentID, now)
 		}
 		bought, err := c.buyTx(tx, cs.UserID, cs.TariffID, cs.Days, "attempt:"+itoa(a.ID), now)
 		var need *NeedMoney
