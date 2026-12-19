@@ -202,7 +202,7 @@ func (s *CoreStore) CampaignCounts(ctx context.Context, q core.CampaignQuery) (c
 		{[]any{&d.New}, `SELECT COUNT(*) FROM users WHERE campaign_id = ? AND created_at >= ? AND created_at < ?`,
 			[]any{id, from, to}},
 		{[]any{&d.Trials}, `SELECT COUNT(*) FROM subscriptions s JOIN users u ON u.id = s.user_id
-			WHERE u.campaign_id = ? AND u.trial_used = 1 AND s.created_at >= ? AND s.created_at < ?`, []any{id, from, to}},
+			WHERE u.campaign_id = ? AND ` + trialSub + ` AND s.created_at >= ? AND s.created_at < ?`, []any{id, from, to}},
 		{[]any{&d.Payments, &d.Gross}, `SELECT COUNT(*), COALESCE(SUM(p.amount), 0) FROM payments p JOIN users u ON u.id = p.user_id
 			WHERE u.campaign_id = ? AND p.status IN ('paid', 'refunded') AND p.paid_at >= ? AND p.paid_at < ?`, []any{id, from, to}},
 		{[]any{&d.Refunded}, `SELECT COALESCE(SUM(r.back), 0) FROM (` + refundRows + `) r JOIN users u ON u.id = r.user_id

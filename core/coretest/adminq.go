@@ -197,7 +197,7 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 		}
 	}
 	for _, sub := range s.st.subs {
-		if u := s.st.users[sub.UserID]; u.TrialUsed && in(sub.CreatedAt) {
+		if u := s.st.users[sub.UserID]; tookTrial(u, sub) && in(sub.CreatedAt) {
 			d.Trials++
 			if s.paidBetween(u.ID, sub.CreatedAt, q.To) {
 				d.TrialsPaid++
@@ -210,6 +210,12 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 	st := s.stuck(q.StuckBefore)
 	d.StuckTasks, d.StuckUsers = st.Tasks, st.Users
 	return d, nil
+}
+
+// tookTrial говорит, что в этой подписке абонент взял пробный, как trialSub в SQLite: пробный взят, а подписка
+// не перенесена из панели или из другого бота (у перенесённой остаётся снимок лимитов панели).
+func tookTrial(u core.User, sub core.Subscription) bool {
+	return u.TrialUsed && !sub.Imported && sub.Own.Username == ""
 }
 
 // paidBetween говорит, есть ли у абонента оплата (и позже возвращённая) в [from, to). Время секундами, как в SQLite.

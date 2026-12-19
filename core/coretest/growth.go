@@ -239,7 +239,7 @@ func (s *Store) CampaignCounts(_ context.Context, q core.CampaignQuery) (core.Ca
 		}
 	}
 	for _, sub := range s.st.subs {
-		if u := s.st.users[sub.UserID]; mine(sub.UserID) && u.TrialUsed && in(sub.CreatedAt) {
+		if u := s.st.users[sub.UserID]; mine(sub.UserID) && tookTrial(u, sub) && in(sub.CreatedAt) {
 			d.Trials++
 		}
 	}
