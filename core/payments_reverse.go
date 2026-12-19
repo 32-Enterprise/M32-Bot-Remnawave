@@ -26,7 +26,7 @@ func (c *Core) partialRefund(tx Tx, p Payment, back int64, now time.Time) error 
 		return err
 	}
 	return enqueueAdmin(tx, AdminTask{Topic: TopicPayments, Key: "admin.partial_refund", Vars: map[string]string{
-		"payment": itoa(p.ID), "user_id": itoa(p.UserID), "gateway": p.Gateway, "amount": itoa(back)}}, now)
+		"payment": itoa(p.ID), "user_id": itoa(p.UserID), "gateway": p.Gateway, "amount": extMoney(back, p.ExtCurrency)}}, now)
 }
 
 // reverse отменяет зачисление, когда касса сообщила о возврате или оспаривании оплаты: деньги снимаются

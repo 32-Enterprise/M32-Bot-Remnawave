@@ -329,7 +329,7 @@ func (c *Core) amountAlert(ctx context.Context, p Payment, got int64) {
 		}
 		err = enqueueAdmin(tx, AdminTask{Topic: TopicPayments, Key: "admin.amount_mismatch", Vars: map[string]string{
 			"payment": itoa(p.ID), "user_id": itoa(p.UserID), "gateway": p.Gateway,
-			"want": itoa(p.ExtAmount), "got": itoa(got)}}, now)
+			"want": extMoney(p.ExtAmount, p.ExtCurrency), "got": extMoney(got, p.ExtCurrency)}}, now)
 		if err != nil {
 			return err
 		}
