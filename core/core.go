@@ -346,7 +346,7 @@ func New(d Deps) *Core {
 	c.actions["maintenance_text"] = action{perm: PermOwner, fn: c.onMaintenanceTextApproved}
 	c.actions["tariff_save"] = action{perm: PermTariffs, fn: c.onTariffApproved}
 	c.actions["import"] = action{perm: PermOwner, start: c.startImport}
-	c.actions["import_bot"] = action{perm: PermOwner, fn: c.onBotImportApproved}
+	c.actions["import_bot"] = action{perm: PermOwner, start: c.startBotImport}
 	return c
 }
 
