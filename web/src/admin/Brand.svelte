@@ -7,6 +7,7 @@
   import AppPhoto from './AppPhoto.svelte'
   import BrandColor from './BrandColor.svelte'
   import BrandNav from './BrandNav.svelte'
+  import BrandProfile from './BrandProfile.svelte'
   import { settingNote } from './configView'
   import CustomDesign from './CustomDesign.svelte'
   import type { PreviewTarget } from './customView'
@@ -22,7 +23,7 @@
   import Toggle from './ui/Toggle.svelte'
 
   // «Бренд»: как бот и Mini App выглядят у абонента, на одном экране. Разделы сверху вниз: режим, название
-  // и иконка, цвет, вид Mini App; справа один телефон по несохранённым правкам: название, вид и черновик цвета
+  // и иконка, цвет, вид Mini App, профиль бота; справа один телефон по несохранённым правкам: название, вид и черновик цвета
   // (его видит только телефон, админка перекрашивается после «Сохранить цвет»). Каждая настройка сохраняется
   // прежним способом: режим через ядро, строки через /settings/set, цвет через set_many, с «Да», где его ждёт ядро.
   const PARTS = [
@@ -30,6 +31,7 @@
     { id: 'brand-name', title: 'Название и иконка', nav: 'Название' },
     { id: 'brand-color', title: 'Цвет', nav: 'Цвет' },
     { id: 'brand-look', title: 'Вид Mini App', nav: 'Вид' },
+    { id: 'brand-profile', title: 'Профиль бота', nav: 'Профиль' },
   ]
   type Part = 'brand-mode' | 'brand-look'
 
@@ -183,6 +185,11 @@
           </Line>
         </div>
         {@render answer('brand-look')}
+      </section>
+
+      <section id="brand-profile" class="part" aria-labelledby="brand-profile-h">
+        <h2 id="brand-profile-h">{PARTS[4]!.title}</h2>
+        <BrandProfile />
       </section>
     </div>
 

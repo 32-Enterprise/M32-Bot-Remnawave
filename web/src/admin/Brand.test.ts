@@ -301,7 +301,7 @@ describe('«Бренд»: всё в одном месте', () => {
     })
     const root = await showScreen(Brand)
     await settle()
-    expect([...root.querySelectorAll('.part > h2')].map((h) => h.textContent)).toEqual(['Режим', 'Название и иконка', 'Цвет', 'Вид Mini App'])
+    expect([...root.querySelectorAll('.part > h2')].map((h) => h.textContent)).toEqual(['Режим', 'Название и иконка', 'Цвет', 'Вид Mini App', 'Профиль бота'])
     const nav = root.querySelector<HTMLElement>('nav[aria-label="Разделы экрана"]')!
     button(nav, 'Цвет').click()
     await settle()
@@ -319,6 +319,8 @@ describe('«Бренд»: всё в одном месте', () => {
     expect(at('brand-look', 'input[aria-label="Фото экрана «Открыть приложение»"]')).not.toBeNull()
     expect(at('brand-look', '.toggle')?.textContent).toContain('На весь экран')
     expect(at('brand-look', 'a[href="#/look/design"]')?.textContent).toContain('1 из 2 включены')
+    expect(at('brand-profile', 'button')?.textContent).toBe('Поставить иконку аватаром')
+    expect(at('brand-profile', 'a[href="#/look/profile"]')).not.toBeNull()
   })
 
   it('«Океан» до сохранения: телефон сразу в цветах «Океана», сохранённая палитра и админка прежние', async () => {
