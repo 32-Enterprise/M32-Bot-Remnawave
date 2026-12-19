@@ -5,7 +5,6 @@ import (
 	"errors"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -48,8 +47,8 @@ const (
 // ImportBot переносит абонентов, балансы, подписки, рефералов, промокоды и баны из бэкапа чужого бота (набор
 // уже разобран пакетом migrate). Только владелец. Без apply делает всю работу в транзакции, которую откатывает,
 // и отдаёт тот же отчёт; с apply пишет порциями по importBatch, каждая своей транзакцией: упавший переезд можно
-// повторить, перенесённое пропустится как «уже перенесён». Панель только читается: пользователи панели по UUID
-// подписок. Итог пишется в журнал действий и приходит владельцу.
+// повторить, перенесённое пропустится как «уже перенесён». Панель только читается: пользователи панели, на которых
+// ссылаются подписки (botPanel). Итог пишется в журнал действий и приходит владельцу.
 func (c *Core) ImportBot(ctx context.Context, actor Actor, b MigBundle, apply bool) (BotImportReport, error) {
 	rep := BotImportReport{Applied: apply, Source: b.Source, Reasons: map[string]int{}, WarningCount: len(b.Warnings)}
 	rep.Warnings = slices.Clone(b.Warnings[:min(len(b.Warnings), importExamples)])
@@ -78,33 +77,11 @@ func (c *Core) ImportBot(ctx context.Context, actor Actor, b MigBundle, apply bo
 	})
 }
 
-// botPanel читает пользователей панели, на которых ссылаются выбранные подписки, по UUID в нижнем регистре.
-// Подписок с UUID нет: панель не читается.
-func (c *Core) botPanel(ctx context.Context, plan botPlan) (map[string]PanelEntry, error) {
-	want := map[string]bool{}
-	for _, s := range plan.subs {
-		want[strings.ToLower(strings.TrimSpace(s.PanelUUID))] = true
-	}
-	out := map[string]PanelEntry{}
-	if len(want) == 0 {
-		return out, nil
-	}
-	err := c.panel.EachUser(ctx, func(p PanelPage) error {
-		for _, e := range p.Users {
-			if ref := strings.ToLower(e.Ref); want[ref] {
-				out[ref] = e
-			}
-		}
-		return nil
-	})
-	return out, c.panelErr("import.bot", err)
-}
-
 // botRun это один прогон переезда. done копит итог порций, которые записаны (при пробном прогоне всех).
 type botRun struct {
 	c     *Core
 	plan  botPlan
-	panel map[string]PanelEntry
+	panel botLinks
 	src   string
 	tx    Tx // транзакция пробного прогона: она одна на все порции, nil при записи
 	done  BotImportReport

@@ -30,6 +30,7 @@ var (
 type rawUser struct {
 	UUID         json.RawMessage `json:"uuid"`
 	ID           json.RawMessage `json:"id"`
+	ShortUUID    json.RawMessage `json:"shortUuid"`
 	Username     json.RawMessage `json:"username"`
 	Status       json.RawMessage `json:"status"`
 	ExpireAt     json.RawMessage `json:"expireAt"`
@@ -62,6 +63,7 @@ func (c contract) checkUser(item json.RawMessage) (ListedUser, *SkippedUser) {
 		skip.Reason = reason
 		return ListedUser{}, skip
 	}
+	u.ShortUUID, _ = safeText(r.ShortUUID)
 	return u, nil
 }
 

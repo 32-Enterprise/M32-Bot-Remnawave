@@ -73,7 +73,7 @@ func (a CoreAdapter) EachUser(ctx context.Context, fn func(core.PanelPage) error
 		out := core.PanelPage{Users: make([]core.PanelEntry, 0, len(p.Users))}
 		for _, u := range p.Users {
 			out.Users = append(out.Users, core.PanelEntry{Ref: u.PanelID, Username: u.Username, TgID: u.TelegramID,
-				Status: u.Status, ExpireAt: u.ExpireAt, CreatedAt: u.CreatedAt, SubURL: u.SubURL,
+				Status: u.Status, ExpireAt: u.ExpireAt, CreatedAt: u.CreatedAt, SubURL: u.SubURL, ShortUUID: u.ShortUUID,
 				TrafficBytes: u.TrafficLimitBytes, Devices: u.DeviceLimit, Reset: string(u.TrafficReset), Squads: u.Squads})
 		}
 		for _, s := range p.Skipped {
