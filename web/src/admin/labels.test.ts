@@ -36,7 +36,7 @@ describe('подписи журнала', () => {
   it('JSON в подробностях раскрыт, разметка Telegram убрана, длинное обрезано', () => {
     // Запрос на «Да» хранит правку объектом в details: на экране пары без скобок и кавычек.
     expect(detailsText({ details: '{"key":"stars.enabled","value":"true"}' })).toBe('настройка stars.enabled, значение да')
-    const run = detailsText({ details: JSON.stringify({ total: 16, preview: '<b>Новые серверы</b>\nСкорость выше', hash: 'a'.repeat(120) }) })
+    const run = detailsText({ details: JSON.stringify({ total: 16, preview: '<b>Новые серверы</b>\nСкорость выше ' + 'а'.repeat(120) }) })
     expect(run).not.toMatch(/[{}"<>]/)
     expect(run).toContain('Новые серверы Скорость выше')
     expect(run).toContain('всего 16')
@@ -44,6 +44,20 @@ describe('подписи журнала', () => {
     expect(detailsText({ new: '{"btn.buy":{"style":"success"}}' })).toBe('стало btn.buy style success')
     expect(detailsText({ text: 'a &lt; b &amp; c' })).toBe('текст a < b & c')
     expect(targetText('')).toBe('—')
+  })
+})
+
+describe('подробности журнала словами', () => {
+  it('ключи заявок и отчётов подписаны, служебные отпечатки скрыты', () => {
+    const start = { segment: 'trial', button_text: 'Открыть', button_url: 'https://t.me/x', hash: 'abc', preview: 'Текст' }
+    expect(detailsText({ details: JSON.stringify(start) })).toBe('кнопка Открыть, ссылка кнопки https://t.me/x, текст Текст, кому на пробном')
+    expect(detailsText({ amount: '20000', id: '2', reason: 'Банк не принимает' })).toBe('сумма 200,00 ₽, номер 2, причина Банк не принимает')
+    expect(detailsText({ ip: '1.2.3.4', agent: 'Firefox', nonce_hash: 'x' })).toBe('браузер Firefox, адрес 1.2.3.4')
+  })
+
+  it('вид промокода словами, деньги промокода рублями, дни числом', () => {
+    expect(detailsText({ active: 'false', kind: 'money', max_uses: '200', value: '5000' })).toBe('включён нет, вид деньги, активаций 200, значение 50,00 ₽')
+    expect(detailsText({ kind: 'days', value: '7' })).toBe('вид дни, значение 7')
   })
 })
 

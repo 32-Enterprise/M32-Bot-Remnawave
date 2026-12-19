@@ -116,27 +116,30 @@
   {/if}
 </section>
 
+<!-- Слева график и последние платежи, справа «Нужно внимание» на всю высоту: под графиком нет пустого места,
+     когда дел много. На узком экране всё в столбик: график, дела, платежи. -->
 <div class="mid">
-  <Card title={bars?.week ? 'Выручка по неделям' : 'Выручка по дням'} description={view?.payments ?? ''}>
-    {#snippet actions()}
-      {#if view && !view.chart.quiet && view.chart.cur.length > 1}
-        <div class="legend"><span><i class="sw"></i>{view.legend}</span><span><i class="p"></i>{view.period.prev}</span></div>
+  <div class="revenue">
+    <Card title={bars?.week ? 'Выручка по неделям' : 'Выручка по дням'} description={view?.payments ?? ''}>
+      {#snippet actions()}
+        {#if view && !view.chart.quiet && view.chart.cur.length > 1}
+          <div class="legend"><span><i class="sw"></i>{view.legend}</span><span><i class="p"></i>{view.period.prev}</span></div>
+        {/if}
+      {/snippet}
+      {#if !view}
+        <Skeleton rows={4} height={40} />
+      {:else if view.chart.quiet}
+        <p class="quiet">Оплат за этот и прошлый период не было. Линия появится с первой оплатой.</p>
+      {:else if bars && view.chart.cur.length > 1}
+        <BarChart cur={bars.cur} prev={bars.prev} x={bars.x} tip={bars.tip} label={`${bars.week ? 'Выручка по неделям' : 'Выручка по дням'} ${view.period.label}`} />
+      {:else}
+        <p class="quiet">За сегодня график по дням не строится: выручка дня в цифре выше.</p>
       {/if}
-    {/snippet}
-    {#if !view}
-      <Skeleton rows={4} height={40} />
-    {:else if view.chart.quiet}
-      <p class="quiet">Оплат за этот и прошлый период не было. Линия появится с первой оплатой.</p>
-    {:else if bars && view.chart.cur.length > 1}
-      <BarChart cur={bars.cur} prev={bars.prev} x={bars.x} tip={bars.tip} label={`${bars.week ? 'Выручка по неделям' : 'Выручка по дням'} ${view.period.label}`} />
-    {:else}
-      <p class="quiet">За сегодня график по дням не строится: выручка дня в цифре выше.</p>
-    {/if}
-  </Card>
-  <Attention bind:count={signals} />
+    </Card>
+  </div>
+  <div class="side"><Attention bind:count={signals} /></div>
+  <div class="pays"><LastPayments /></div>
 </div>
-
-<LastPayments />
 
 <style>
   .acts {
@@ -158,9 +161,24 @@
   .mid {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'chart side'
+      'pays side';
     align-items: start;
     gap: 16px;
-    margin-bottom: 32px;
+  }
+  .revenue {
+    grid-area: chart;
+    min-width: 0;
+  }
+  .side {
+    grid-area: side;
+  }
+  .pays {
+    grid-area: pays;
+    min-width: 0;
+    padding-top: 16px;
   }
   .legend {
     display: flex;
@@ -196,6 +214,11 @@
     }
     .mid {
       grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+      grid-template-areas:
+        'chart'
+        'side'
+        'pays';
     }
   }
   /* Телефон: период растянут на строку, «Действия» значком рядом. */

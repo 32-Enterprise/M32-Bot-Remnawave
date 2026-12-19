@@ -39,7 +39,7 @@ describe('экран «Платежи»', () => {
     expect(root.querySelectorAll('tr.pr.pend')).toHaveLength(list.items.length)
     expect(root.querySelectorAll('tr.pr')).toHaveLength(list.items.length + 1)
     // Ждущий платёж меткой своего цвета, строка без подкраски.
-    expect(root.querySelector('tr.pend .pill.warn')?.textContent).toMatch(/^ждёт /)
+    expect(root.querySelector('tr.pend .pill.warn')?.textContent).toMatch(/^Ждёт /)
     // Цифры периода из сводки, по умолчанию 30 дней: выручка, оплаты, средний чек, без плитки ждущих.
     expect(calls.map((c) => c.path)).toContain('/overview?period=30d')
     expect([...root.querySelectorAll('.stat-row .lbl')].map((l) => l.textContent)).toEqual(['Выручка', 'Оплаты', 'Средний чек'])
