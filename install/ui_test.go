@@ -361,8 +361,10 @@ func rerun(t *testing.T, extra string) string {
 	_ = os.WriteFile(osr, []byte("PRETTY_NAME=\"Debian GNU/Linux 12 (bookworm)\"\nID=debian\nVERSION_ID=\"12\"\n"), 0o600)
 	_ = os.WriteFile(filepath.Join(etc, "env"), []byte("PUBLIC_URL=https://bot.example.com\n"), 0o600)
 	_ = os.WriteFile(filepath.Join(etc, ".install-done"), nil, 0o600)
+	_ = os.WriteFile(filepath.Join(etc, "worker"), []byte("#!/bin/sh\n"), 0o755)
+	_ = os.WriteFile(filepath.Join(etc, "worker.service"), nil, 0o600)
 	out, err := bash(t, []string{"COLUMNS=80"}, inTerminal+`OS_RELEASE=`+osr+`; ENV_FILE=`+etc+`/env; DONE_FILE=`+etc+`/.install-done
-CADDYFILE=`+etc+`/Caddyfile; sleep() { :; }
+BIN=`+etc+`/worker; UNIT_FILE=`+etc+`/worker.service; CADDYFILE=`+etc+`/Caddyfile; sleep() { :; }
 openssl_version() { echo "OpenSSL 3.0.20 1 Sep 2026 (Library: OpenSSL 3.0.20 1 Sep 2026)"; }
 id() { if [ "${1:-}" = -u ] && [ $# -eq 1 ]; then echo 0; else command id "$@"; fi; }
 check_tools() { :; }; machine() { echo x86_64; }; hostname() { echo vps-d12; }; nproc() { echo 1; }
