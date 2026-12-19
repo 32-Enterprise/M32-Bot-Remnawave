@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -109,6 +110,39 @@ func TestRenewWithDevices(t *testing.T) {
 	sub, err := e.c.Buy(ctx, e.user.ID, tr.ID, 30)
 	if err != nil || before-e.balance(t) != 45000 || sub.ExtraDevices != 2 {
 		t.Fatalf("продление: списано %d, устройств %d (%v)", before-e.balance(t), sub.ExtraDevices, err)
+	}
+}
+
+// У тарифа стало «без лимита» устройств: докупленные устройства ничего не дают, и за них не платят ни при продлении,
+// ни в автопродлении, ни в сумме автоплатежа. Расчёт равен цене срока, как на кнопке срока.
+func TestRenewNoDeviceFeeOnUnlimitedTariff(t *testing.T) {
+	ctx := context.Background()
+	e, tr := addonEnv(t)
+	for range 2 {
+		if _, err := e.c.BuyDevice(ctx, e.user.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tr.Devices = 0
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), tr); err != nil {
+		t.Fatal(err)
+	}
+	if q, err := e.c.Quote(ctx, e.user.ID, tr.ID, 30); err != nil || q.Price != 25000 {
+		t.Fatalf("расчёт продления: %+v %v", q, err)
+	}
+	if pr, err := e.c.ConsentProposal(ctx, e.user.ID); err != nil || pr.Amount != 25000 {
+		t.Fatalf("сумма автоплатежа: %+v %v", pr, err)
+	}
+	if err := e.c.SetAutoRenew(ctx, e.user.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	e.clock.Add(29*day + time.Hour)
+	before := e.balance(t)
+	if n, err := e.c.AutoRenewDue(ctx); err != nil || n != 1 {
+		t.Fatalf("автопродление: %d %v", n, err)
+	}
+	if got := before - e.balance(t); got != 25000 {
+		t.Fatalf("автопродление списало %d, ждали цену срока 25000", got)
 	}
 }
 
