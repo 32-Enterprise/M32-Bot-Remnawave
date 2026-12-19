@@ -27,7 +27,7 @@ func (c *Core) MyPayment(ctx context.Context, userID, paymentID int64) (Payment,
 	}
 	switch {
 	case c.subPayment(p):
-		c.subPaymentSeen(ctx, p, ev) // платёж подписки зачисляет только уведомление о списании
+		c.subPaymentSeen(ctx, p, ev, false) // платёж подписки зачисляет только уведомление о списании, тревогу зовёт сверка
 	case ev.Status == PayPaid:
 		ev.PaymentID = p.ID
 		if err := c.Credit(ctx, p.Gateway, ev); err != nil {

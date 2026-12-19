@@ -389,7 +389,7 @@ func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 			case err != nil:
 				c.log.Warn("касса не ответила на сверку", "gateway", p.Gateway, "payment", p.ID, "err", err)
 			case c.subPayment(p):
-				if c.subPaymentSeen(ctx, p, ev) {
+				if c.subPaymentSeen(ctx, p, ev, true) {
 					continue
 				}
 			case ev.Status == PayPaid:

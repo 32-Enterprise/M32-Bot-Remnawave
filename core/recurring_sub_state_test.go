@@ -242,14 +242,15 @@ func TestSubscriptionPastDueThenLateCharge(t *testing.T) {
 }
 
 // Сверка платежа подписки его не зачисляет: номера списания у неё нет. Подписка не оформилась: платёж закрыт как
-// неудачный. Списание есть, а уведомления не было: админы получают одно сообщение с номером платежа. Сверка
-// фоновой задачей и проверка абонентом ведут себя одинаково.
+// неудачный, это делают и сверка, и проверка абонентом. Списание есть, а уведомления не было: админы получают одно
+// сообщение с номером платежа, но только от сверки и не раньше чем через 35 минут после создания платежа: касса
+// ещё может дослать уведомление, а проверка абонентом раз в 3 секунды тревоги не поднимает.
 func TestSubscriptionReconcile(t *testing.T) {
 	cases := []struct {
 		name   string
 		ev     core.GatewayEvent // ответ кассы на сверку
 		pay    core.PayStatus
-		alerts int
+		alerts int // тревог от сверки после 35 минут
 	}{
 		{"привязка не прошла", core.GatewayEvent{Status: core.PayFailed}, core.PayFailed, 0},
 		{"списание без уведомления", core.GatewayEvent{Status: core.PayPending, ChargedUnseen: true}, core.PayPending, 1},
@@ -265,8 +266,9 @@ func TestSubscriptionReconcile(t *testing.T) {
 				ev := tc.ev
 				ev.ExtAmount = price
 				e.sg.Sub[sub] = ev
-				for range 3 {
-					e.clock.Add(2 * time.Minute)
+				start := e.clock.Now()
+				for _, at := range []time.Duration{2 * time.Minute, 4 * time.Minute, 34 * time.Minute, 36 * time.Minute, 38 * time.Minute} {
+					e.clock.Add(start.Add(at).Sub(e.clock.Now()))
 					var err error
 					if by == "сверка" {
 						_, err = e.c.ReconcilePayments(ctx)
@@ -276,20 +278,24 @@ func TestSubscriptionReconcile(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
+					e.process(t)
+					want := 0
+					if by == "сверка" && at >= 35*time.Minute {
+						want = tc.alerts
+					}
+					alerts := e.adminSent("admin.sub_charge_unseen")
+					if len(alerts) != want {
+						t.Fatalf("через %v сообщений админам %d, ждали %d", at, len(alerts), want)
+					}
+					if len(alerts) == 1 && alerts[0].Vars["payment"] != strconv.FormatInt(p.ID, 10) {
+						t.Fatalf("в сообщении нет номера платежа: %v", alerts[0].Vars)
+					}
 				}
-				e.process(t)
 				if err := moneyOK(t, e.st); err != nil {
 					t.Fatal(err)
 				}
 				if got := e.st.Payment(p.ID); got.Status != tc.pay || got.ExternalID != sub || e.balance(t) != 0 {
 					t.Fatalf("платёж %s с номером %q, баланс %d", got.Status, got.ExternalID, e.balance(t))
-				}
-				alerts := e.adminSent("admin.sub_charge_unseen")
-				if len(alerts) != tc.alerts {
-					t.Fatalf("сообщений админам %d, ждали %d", len(alerts), tc.alerts)
-				}
-				if len(alerts) == 1 && alerts[0].Vars["payment"] != strconv.FormatInt(p.ID, 10) {
-					t.Fatalf("в сообщении нет номера платежа: %v", alerts[0].Vars)
 				}
 			})
 		}
