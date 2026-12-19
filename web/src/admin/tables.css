@@ -246,6 +246,11 @@ table.tbl td .row {
   justify-content: flex-end;
 }
 
+/* «Включить» и «Выключить» одной ширины: соседние кнопки строк стоят друг под другом. */
+.tbox table.tbl td.act button.onoff {
+  min-width: 7em;
+}
+
 .tbox .vh {
   position: absolute;
   width: 1px;

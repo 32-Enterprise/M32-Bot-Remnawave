@@ -44,8 +44,8 @@ describe('настройки бота на эталонах API', () => {
   it('кассы: состояние, ключи, последняя оплата', () => {
     const list = golden<AdminGatewayList>('admin_gateways').items.map(gatewayView)
     const manual = list.find((g) => g.name === 'manual')!
-    expect(manual.state).toBe('включена')
-    expect(manual.keys).toBe('ключи заполнены')
+    expect(manual.state).toBe('Включена')
+    expect(manual.keys).toBe('Ключи заполнены')
     expect(manual.lastPaid).toBe('оплат не было')
     expect(manual.settings.some((s) => s.key === 'manual.details' && s.needsYes)).toBe(true)
   })

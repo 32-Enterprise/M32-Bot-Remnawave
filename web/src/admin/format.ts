@@ -15,6 +15,11 @@ export function parseRub(s: string): number | null {
   return m[1] ? -kop : kop
 }
 
+// cap делает первую букву большой: метки состояния в таблицах пишутся с большой буквы.
+export function cap(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
 export function dt(iso: string | null | undefined): string {
   if (!iso) return '—'
   return new Date(iso).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })

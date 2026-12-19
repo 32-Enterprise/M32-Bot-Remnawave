@@ -13,7 +13,7 @@ describe('платежи на эталоне API', () => {
     const v = list.items.map(payView)
     expect(v.length).toBeGreaterThan(0)
     for (const [i, row] of v.entries()) {
-      expect(row.status).toBe('ожидает')
+      expect(row.status).toBe('Ожидает')
       expect(row.canConfirm).toBe(list.items[i]!.can_confirm)
       expect(row.canRefund).toBe(list.items[i]!.can_refund)
       expect(row.gateway).toBe(list.items[i]!.gateway_title)
