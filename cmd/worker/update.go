@@ -197,7 +197,7 @@ func (u *updater) rollback(ctx context.Context, oldPath, backupPath string, befo
 		}
 		if err != nil {
 			return fmt.Errorf("новая версия не поднялась (%v), прежний бинарник вернул, но схема базы уже новее его, "+
-				"а восстановить базу не вышло: %v; остановите службу и выполните: worker restore %s", cause, err, backupPath)
+				"а восстановить базу не вышло: %v; остановите службу и выполните: %s", cause, err, restoreHint(backupPath))
 		}
 		fmt.Fprintf(u.Out, "Схема базы успела измениться: база восстановлена из бэкапа %s.\n", backupPath)
 		fmt.Fprintln(u.Out, "Внимание: записи за время работы новой версии (оплаты, новые абоненты, покупки) в восстановленной базе "+
