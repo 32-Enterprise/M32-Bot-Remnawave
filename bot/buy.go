@@ -59,6 +59,20 @@ func (b *Bot) forget(key string) {
 	delete(b.pressed, key)
 }
 
+// afterPaid показывает итог действия, за которое деньги уже списаны: покупки, докупки, подарка. Экран ошибки
+// дальше не предлагает «Повторить»: то же нажатие позже купило бы второй раз. Итог, который Telegram не принял
+// правкой (ответ 5xx, обрыв), уходит новым сообщением, иначе абонент не узнает, что покупка прошла.
+func (b *Bot) afterPaid(ctx context.Context, r *req, show func() error) error {
+	r.press = ""
+	err := show()
+	if err == nil || r.msgID == 0 {
+		return err
+	}
+	b.log.Warn("итог покупки не встал правкой, шлём новым сообщением", "user", r.user.ID, "err", err)
+	r.msgID = 0
+	return show()
+}
+
 // showTariffs показывает тарифы, которые продаются.
 func (b *Bot) showTariffs(ctx context.Context, r *req) error {
 	list, err := b.core.Tariffs(ctx)
@@ -159,7 +173,11 @@ func (b *Bot) onBuy(ctx context.Context, r *req, d Data) error {
 	if err != nil {
 		return err
 	}
-	sub := out.Sub
+	return b.afterPaid(ctx, r, func() error { return b.showBought(ctx, r, out.Sub) })
+}
+
+// showBought показывает итог покупки тарифа: подписка продлена или новый тариф ждёт конца текущего.
+func (b *Bot) showBought(ctx context.Context, r *req, sub core.Subscription) error {
 	if sub.NextTariffID != 0 {
 		t, err := b.core.Tariff(ctx, sub.NextTariffID)
 		if err != nil {

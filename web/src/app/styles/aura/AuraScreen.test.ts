@@ -17,12 +17,13 @@ describe('свой экран вида по адресу', () => {
     await f.loader.reload()
     const r = render(AuraScreen, { params: {} }, { 'app.promo_title': 'Промокод', 'app.topup_title': 'Пополнение' }, f.extra)
     stop = r.unmount
-    await vi.waitFor(() => expect(r.root.querySelector('h1')?.textContent).toBe('Промокод'))
+    // Первый показ ждёт отдельный кусок сборки: под нагрузкой его загрузка дольше секунды по умолчанию.
+    await vi.waitFor(() => expect(r.root.querySelector('h1')?.textContent).toBe('Промокод'), { timeout: 5000 })
     window.location.hash = '#/topup'
     await vi.waitFor(() => {
       flushSync()
       expect(r.root.querySelector('h1')?.textContent).toBe('Пополнение')
-    })
+    }, { timeout: 5000 })
     expect(r.root.querySelector('.enter')).not.toBeNull()
   })
 })

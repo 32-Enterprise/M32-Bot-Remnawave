@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
 	"github.com/32-Enterprise/worker/tg"
 )
 
@@ -65,6 +66,70 @@ func TestBuyPressPriceChecked(t *testing.T) {
 			}
 			if got := render(e.api.take()); !strings.Contains(got, "bok:"+strconv.FormatInt(tr.ID, 10)+":30:25000") {
 				t.Fatalf("нет подтверждения с текущей ценой: %s", got)
+			}
+		})
+	}
+}
+
+// editFailOnce это Telegram, у которого первая правка сообщения падает ответом 500, дальше всё как у fakeAPI.
+type editFailOnce struct {
+	*fakeAPI
+	failed *bool
+}
+
+func (a editFailOnce) EditMessageText(ctx context.Context, p tg.EditParams) error {
+	if !*a.failed {
+		*a.failed = true
+		return &tg.Error{Code: 500, Description: "Internal Server Error"}
+	}
+	return a.fakeAPI.EditMessageText(ctx, p)
+}
+
+// Покупка прошла, а экран итога Telegram не принял: итог приходит новым сообщением, а экрана ошибки с «Повторить»,
+// который через 2 минуты купил бы второй раз, нет. Так у тарифа, пакета трафика и подарка.
+func TestBoughtScreenFailNoRetry(t *testing.T) {
+	cases := []struct {
+		name, want string
+		press      func(tr core.Tariff) string
+		left       int64
+		addon      bool
+	}{
+		{name: "тариф", want: "Подписка оплачена", left: 35000,
+			press: func(tr core.Tariff) string { return "bok:" + strconv.FormatInt(tr.ID, 10) + ":30:25000" }},
+		{name: "пакет трафика", want: "Моя подписка", left: 60000 - 25000 - 15000, addon: true,
+			press: func(core.Tariff) string { return "at:10" }},
+		{name: "подарок", want: "Купить или продлить", left: 35000,
+			press: func(tr core.Tariff) string { return "gok:" + strconv.FormatInt(tr.ID, 10) + ":30:25000" }},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			e := newEnv(t)
+			e.set(t, "addons.traffic", "10:15000")
+			u := e.start(t)
+			tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
+			e.topup(t, u.ID, 60000)
+			if c.addon {
+				if _, err := coretest.Buy(context.Background(), e.c, u.ID, tr.ID, 30); err != nil {
+					t.Fatal(err)
+				}
+				e.sync(t)
+			}
+			e.api.take()
+			failed := false
+			e.b = New(Options{Core: e.c, Texts: e.tx, API: editFailOnce{fakeAPI: e.api, failed: &failed}, Config: e.cfg, Now: e.clock.Now,
+				Name: "workerbot", URL: "https://vpn.example", Owner: owner, DLKey: []byte(strings.Repeat("d", 32))})
+			e.notify.b = e.b
+			press := c.press(tr)
+			e.press(t, userTg, 5, press)
+			if b := e.balance(t); b != c.left {
+				t.Fatalf("баланс %d, ждали %d", b, c.left)
+			}
+			got := render(e.api.take())
+			if !strings.Contains(got, c.want) {
+				t.Fatalf("итога покупки нет: %s", got)
+			}
+			if strings.Contains(got, "E1006") || strings.Contains(got, "→ "+press+"]") {
+				t.Fatalf("после покупки показана ошибка с повтором покупки: %s", got)
 			}
 		})
 	}

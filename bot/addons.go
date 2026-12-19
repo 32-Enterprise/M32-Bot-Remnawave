@@ -33,7 +33,7 @@ func (b *Bot) onTrafficPacks(ctx context.Context, r *req, d Data) error {
 			return b.addonError(ctx, r, err)
 		}
 		_ = b.answer(ctx, r, b.t(r, "addons.done", nil))
-		return b.showSub(ctx, r)
+		return b.afterPaid(ctx, r, func() error { return b.showSub(ctx, r) })
 	}
 	offer, err := b.core.Addons(ctx, r.user.ID)
 	if err != nil {
@@ -59,7 +59,7 @@ func (b *Bot) onDevice(ctx context.Context, r *req, d Data) error {
 			return b.addonError(ctx, r, err)
 		}
 		_ = b.answer(ctx, r, b.t(r, "addons.done", nil))
-		return b.showSub(ctx, r)
+		return b.afterPaid(ctx, r, func() error { return b.showSub(ctx, r) })
 	}
 	offer, err := b.core.Addons(ctx, r.user.ID)
 	if err != nil {

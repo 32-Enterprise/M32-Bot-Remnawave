@@ -45,7 +45,11 @@ func (s *Store) row(id int64) *taskRow {
 	return nil
 }
 
-func (s *Store) TaskDone(_ context.Context, id int64, _ time.Time) error {
+// TaskDone и TaskFailed, как запись в SQLite, отказывают с оборванным ctx.
+func (s *Store) TaskDone(ctx context.Context, id int64, _ time.Time) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if r := s.row(id); r != nil {
@@ -55,7 +59,10 @@ func (s *Store) TaskDone(_ context.Context, id int64, _ time.Time) error {
 	return core.ErrNotFound
 }
 
-func (s *Store) TaskFailed(_ context.Context, id int64, attempts int, next time.Time, lastErr string) error {
+func (s *Store) TaskFailed(ctx context.Context, id int64, attempts int, next time.Time, lastErr string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r := s.row(id)
