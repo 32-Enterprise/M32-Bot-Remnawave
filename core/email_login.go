@@ -69,16 +69,11 @@ func (c *Core) newEmailCode(tx Tx, email, purpose string, userID int64, lang str
 	if err := countTry(tx, "email:ip:"+info.limitKey(), emailPerIP, emailWindow, now); err != nil {
 		return err
 	}
-	owner := userID
-	if owner == 0 {
-		if u, err := tx.UserByEmail(email); err == nil {
-			owner = u.ID
-		}
-	}
+	// Знакомый IP смягчает пределы только владельцу адреса. Кто просит код привязки, адрес ещё не доказал:
+	// IP его собственных сессий пределов на чужой адрес не снимает.
 	known := false
-	if owner != 0 {
-		var err error
-		if known, err = tx.SeenIP(owner, info.IP); err != nil {
+	if owner, err := tx.UserByEmail(email); err == nil {
+		if known, err = tx.SeenIP(owner.ID, info.IP); err != nil {
 			return err
 		}
 	}
