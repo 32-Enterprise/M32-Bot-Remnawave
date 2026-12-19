@@ -50,6 +50,10 @@ func newWorld(t *testing.T) *world {
 	if err := cfg.Set("fake.enabled", "true"); err != nil {
 		t.Fatal(err)
 	}
+	// Сквады пробного выбраны, как у настроенного бота: без них пробный не выдаётся.
+	if err := cfg.Set("trial.squads", "sq-trial"); err != nil {
+		t.Fatal(err)
+	}
 	s := store.NewCoreStore(db)
 	w := &world{db: db, s: s, cfg: cfg, notes: &coretest.Notifier{Users: s},
 		clock: coretest.NewClock(time.Now().UTC().Truncate(time.Second)),

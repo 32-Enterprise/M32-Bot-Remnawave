@@ -37,7 +37,7 @@ const (
 )
 
 func init() {
-	settings.AddGateway("mulenpay", "Карты и СБП",
+	settings.AddGateway("mulenpay", "Карты и СБП (MulenPay)",
 		settings.Def{Key: keyAPI, Kind: settings.KindString, Secret: true, Group: "pay.mulenpay",
 			Desc: "API-ключ из кабинета MulenPay"},
 		settings.Def{Key: keyShop, Kind: settings.KindString, Secret: true, Group: "pay.mulenpay",

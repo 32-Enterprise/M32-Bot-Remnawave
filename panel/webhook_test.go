@@ -86,7 +86,7 @@ func TestErrorsHideSecret(t *testing.T) {
 }
 
 const bodyV3 = `{"scope":"user","event":"user.limited","timestamp":"2026-11-25T11:59:00.000Z",
-"data":{"id":42,"uuid":"11111111-2222-3333-4444-555555555555","username":"tg_7","status":"LIMITED",
+"data":{"id":42,"shortUuid":"Ab3dEf6hIj","username":"tg_7","status":"LIMITED",
 "trafficLimitBytes":1000,"telegramId":777,"expireAt":"2026-12-01T00:00:00.000Z",
 "userTraffic":{"usedTrafficBytes":1500,"lifetimeUsedTrafficBytes":9000}},"meta":null}`
 
@@ -104,7 +104,7 @@ func TestParseEventV3(t *testing.T) {
 	if ev.Scope != ScopeUser || ev.Name != EventUserLimited || u == nil {
 		t.Fatalf("событие %+v", ev)
 	}
-	if u.ID != 42 || u.UUID == "" || u.Username != "tg_7" || u.TelegramID != 777 ||
+	if u.ID != 42 || u.UUID != "" || u.Ref() != "42" || u.Username != "tg_7" || u.TelegramID != 777 ||
 		u.Status != "LIMITED" || u.UsedTrafficBytes != 1500 || u.TrafficLimitBytes != 1000 {
 		t.Fatalf("абонент %+v", u)
 	}
@@ -119,7 +119,7 @@ func TestParseEventV2(t *testing.T) {
 		t.Fatal(err)
 	}
 	u := ev.User
-	if ev.Name != EventUserExpired || u == nil || u.ID != 0 || u.UUID == "" ||
+	if ev.Name != EventUserExpired || u == nil || u.ID != 0 || u.UUID == "" || u.Ref() != u.UUID ||
 		u.TelegramID != 0 || u.UsedTrafficBytes != 12 {
 		t.Fatalf("событие %+v %+v", ev, u)
 	}

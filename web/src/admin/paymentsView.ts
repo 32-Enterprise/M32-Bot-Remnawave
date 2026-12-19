@@ -1,5 +1,5 @@
 import type { AdminGatewayName, AdminPayment } from '../lib/types.gen'
-import { dt, rub } from './format'
+import { cap, dt, rub } from './format'
 import { payStatus } from './labels'
 import { longDay } from './overviewView'
 import type { Tone } from './ui/Pill.svelte'
@@ -13,7 +13,7 @@ export function payView(p: AdminPayment) {
     user: p.username ? '@' + p.username : 'абонент ' + p.user_id,
     gateway: p.gateway_title || p.gateway,
     amount: rub(p.amount),
-    status: payStatus[p.status] ?? p.status,
+    status: cap(payStatus[p.status] ?? p.status),
     tone: (p.status === 'paid' ? 'ok' : p.status === 'failed' ? 'danger' : p.status === 'pending' ? 'warn' : 'muted') as Tone,
     created: dt(p.created_at),
     createdAt: p.created_at,

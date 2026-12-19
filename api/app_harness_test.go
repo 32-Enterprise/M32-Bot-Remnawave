@@ -65,7 +65,8 @@ func newAppEnv(t *testing.T) *appEnv {
 	}
 	t.Cleanup(func() { db.Close() })
 	e := &appEnv{t: t, clock: coretest.NewClock(t0), cfg: coretest.NewConfig(t), panel: coretest.NewPanel(), db: db}
-	for k, v := range map[string]string{"manual.enabled": "true", "manual.details": "Карта 0000"} {
+	// Сквады пробного выбраны, как у настроенного бота: без них пробный не выдаётся.
+	for k, v := range map[string]string{"manual.enabled": "true", "manual.details": "Карта 0000", "trial.squads": "sq-trial"} {
 		if err := e.cfg.Set(k, v); err != nil {
 			t.Fatal(err)
 		}

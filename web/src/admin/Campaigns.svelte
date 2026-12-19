@@ -151,7 +151,7 @@
 {#snippet acts(r: Row)}
   <div class="row">
     <button class="btn sm" onclick={() => show(r.id)}>Отчёт</button>
-    {#if edit}<button class="quiet" onclick={() => toggle(r)}>{r.active ? 'Выключить' : 'Включить'}</button>{/if}
+    {#if edit}<button class="quiet onoff" onclick={() => toggle(r)}>{r.active ? 'Выключить' : 'Включить'}</button>{/if}
   </div>
 {/snippet}
 

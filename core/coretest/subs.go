@@ -165,6 +165,17 @@ func (t *tx) ActiveSubsUntil(until time.Time) ([]core.Subscription, error) {
 	return out, nil
 }
 
+func (t *tx) ActiveSubsOfTariff(tariffID int64) ([]core.Subscription, error) {
+	var out []core.Subscription
+	for _, s := range t.st.subs {
+		if s.Status == core.SubActive && s.TariffID == tariffID {
+			out = append(out, s)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
 func (t *tx) ExtraTrafficEnded(until time.Time) ([]core.Subscription, error) {
 	var out []core.Subscription
 	for _, s := range t.st.subs {

@@ -48,7 +48,7 @@
           >
           <td class="ink2 gw" data-label="Касса">{p.gateway}</td>
           <td class="st" data-label="Статус"
-            >{#if p.pending}<Badge tone="warn">ждёт {age(p.createdAt, now)}</Badge>{:else}<Badge tone={p.tone}>{p.status}</Badge>{/if}</td
+            >{#if p.pending}<Badge tone="warn">Ждёт {age(p.createdAt, now)}</Badge>{:else}<Badge tone={p.tone}>{p.status}</Badge>{/if}</td
           >
           <td class="amt" data-label="Сумма"><span class:muted={p.tone !== 'ok' && !p.pending}>{rubles(p.kop)}</span><span class="cur">₽</span></td>
           <td class="x">{#if p.canConfirm || p.canRefund}<PayActions {p} {ondone} />{/if}</td>

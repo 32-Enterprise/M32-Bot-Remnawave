@@ -63,7 +63,7 @@
             {/each}
             {#if m.addons.device_price > 0}
               <li>
-                <button class="au-row" type="button" disabled={act.busy} onclick={() => act.buyDevice()}>
+                <button class="au-row" type="button" disabled={act.busy} onclick={() => act.buyDevice(m.addons.device_price)}>
                   <span class="txt"><span class="t">{$t('app.sub_add_device')}</span></span>
                   <span class="val link num">{money($t, m.addons.device_price, m.lang)}</span>
                 </button>

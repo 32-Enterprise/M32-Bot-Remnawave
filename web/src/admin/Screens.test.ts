@@ -178,8 +178,12 @@ describe('Кассы', () => {
   it('у кассы одна метка, без повторов подписи у выключателя и без «ждут ответа»', async () => {
     fakeServer({ 'GET /gateways': golden<AdminGatewayList>('admin_gateways') })
     const root = await showScreen(Gateways)
-    for (const gw of root.querySelectorAll('.gw')) expect(gw.querySelectorAll('.pill').length).toBeLessThanOrEqual(1)
-    expect(root.textContent).not.toMatch(/Сначала заполните ключи|ждут ответа|Включена/)
+    for (const gw of root.querySelectorAll('.gw')) {
+      expect(gw.querySelectorAll('.pill').length).toBeLessThanOrEqual(1)
+      // «Включена» только на метке: у выключателя подписи нет.
+      expect(gw.textContent?.match(/Включена/g)?.length ?? 0).toBeLessThanOrEqual(1)
+    }
+    expect(root.textContent).not.toMatch(/Сначала заполните ключи|ждут ответа/)
     expect(root.querySelector('.lead')).toBeNull()
   })
 

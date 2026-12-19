@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../lib/api'
 import { golden } from '../../lib/testing/golden'
-import type { MeResponse, SubView } from '../../lib/types.gen'
+import type { ErrorBody, MeResponse, SubView } from '../../lib/types.gen'
 import { SubActions } from './sub.svelte'
 import { testDeps } from './testDeps'
 
@@ -15,12 +16,23 @@ describe('подписка: действия', () => {
     const { d, loader } = testDeps({ buyDevice, buyTraffic }, me)
     const s = new SubActions(d)
     s.asking = 'cancel'
-    await s.buyDevice()
-    expect(buyDevice).toHaveBeenCalledWith(key)
+    await s.buyDevice(10000)
+    expect(buyDevice).toHaveBeenCalledWith(10000, key)
     expect([s.asking, s.failure, s.busy]).toEqual(['', '', false])
     await s.buyTraffic(50)
     expect(buyTraffic).toHaveBeenCalledWith(50, key)
     expect(loader.refresh).toHaveBeenCalledTimes(2)
+  })
+
+  it('цена устройства изменилась: отказ E3016 на экране, главная перечитана с новой ценой', async () => {
+    const changed = new ApiError(409, { ...golden<ErrorBody>('error_not_found'), code: 'E3016', text: 'Цена изменилась' })
+    const buyDevice = vi.fn(async (..._a: unknown[]) => Promise.reject(changed))
+    const { d, loader } = testDeps({ buyDevice }, me)
+    const s = new SubActions(d)
+    await s.buyDevice(10000)
+    expect(buyDevice).toHaveBeenCalledWith(10000, key)
+    expect(s.failure).toBe('Цена изменилась (E3016)')
+    expect(loader.refresh).toHaveBeenCalledOnce()
   })
 
   it('автопродление, отмена смены, автоплатёж: свой вызов и главная перечитана', async () => {

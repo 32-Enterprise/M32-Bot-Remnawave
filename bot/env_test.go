@@ -390,6 +390,10 @@ func newEnv(t *testing.T) *env {
 	if e.cfg, err = settings.New(store.NewSettingsStore(db), key, e.clock.Now); err != nil {
 		t.Fatal(err)
 	}
+	// Сквады пробного выбраны, как у настроенного бота: без них пробный не выдаётся.
+	if err := e.cfg.Set("trial.squads", "sq-trial"); err != nil {
+		t.Fatal(err)
+	}
 	if e.tx, err = texts.New(store.NewTextsStore(db), func() string { return "ru" }, e.clock.Now); err != nil {
 		t.Fatal(err)
 	}

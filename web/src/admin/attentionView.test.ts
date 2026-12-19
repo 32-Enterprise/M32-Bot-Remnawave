@@ -78,6 +78,15 @@ describe('пункты «Нужно внимание»', () => {
     expect(from.href).toBe('#/settings/mail.from')
   })
 
+  it('пробный без сквадов ведёт к сквадам пробного в «Настройках»', () => {
+    const v = signalView(signal({ kind: 'trial_no_squads', screen: 'settings', target: 'trial.squads' }), now)
+    expect(v.title).toBe('Пробный не выдаётся')
+    expect(v.text).toBe('Не выбраны сквады пробного: кнопки пробного у абонентов нет, пока сквады не выбраны.')
+    expect(v.action).toBe('Выбрать сквады')
+    expect(v.href).toBe('#/settings/trial.squads')
+    expect(v.tone).toBe('warn')
+  })
+
   it('группа уведомлений и техработы ведут на свои экраны в «Системе»', () => {
     const chat = signalView(items[1]!, now)
     expect(chat.title).toBe('Группа уведомлений не привязана')
@@ -109,6 +118,7 @@ describe('пункты «Нужно внимание»', () => {
       ['pending_payments', 'warn'],
       ['no_chat', 'warn'],
       ['maintenance', 'warn'],
+      ['trial_no_squads', 'warn'],
       ['requests', 'accent'],
       ['withdrawals', 'accent'],
       ['setup', 'accent'],

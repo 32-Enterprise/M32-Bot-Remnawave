@@ -42,7 +42,7 @@ var userActions = []struct {
 	}},
 	{"корзина", func(ctx context.Context, e *recEnv) error { return e.c.RememberBuy(ctx, e.user.ID, e.plan.ID, 30) }},
 	{"устройство", func(ctx context.Context, e *recEnv) error {
-		_, _, err := e.c.BuyDeviceOnce(ctx, e.user.ID, "dev-key-000000000001")
+		_, _, err := e.c.BuyDeviceOnce(ctx, e.user.ID, 10000, "dev-key-000000000001")
 		return err
 	}},
 	{"трафик", func(ctx context.Context, e *recEnv) error {
@@ -151,7 +151,7 @@ func TestCoreInputRefusals(t *testing.T) {
 		{"длинный комментарий бана", func(e *recEnv) error {
 			return e.c.Ban(ctx, core.AsActor(owner), e.user.ID, strings.Repeat("я", 1001))
 		}, core.ErrTooLong},
-		{"короткий ключ докупки", func(e *recEnv) error { _, _, err := e.c.BuyDeviceOnce(ctx, e.user.ID, "k"); return err }, core.ErrInvalid},
+		{"короткий ключ докупки", func(e *recEnv) error { _, _, err := e.c.BuyDeviceOnce(ctx, e.user.ID, 10000, "k"); return err }, core.ErrInvalid},
 		{"короткий ключ отмены смены", func(e *recEnv) error { _, err := e.c.CancelPlanOnce(ctx, e.user.ID, "k"); return err }, core.ErrInvalid},
 		{"короткий ключ пробного", func(e *recEnv) error {
 			_, err := e.c.BuyTrial(ctx, e.user.ID, e.plan.ID, 30, trialPrice, "k")

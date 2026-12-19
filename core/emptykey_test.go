@@ -23,7 +23,7 @@ func TestEmptyKeyRefused(t *testing.T) {
 	for name, call := range map[string]func() error{
 		"BuyOrRemember":   func() error { return errOf(e.c.BuyOrRemember(ctx, e.user.ID, tr.ID, 30, 100, "")) },
 		"BuyTrafficOnce":  func() error { return err2(e.c.BuyTrafficOnce(ctx, e.user.ID, 10, "")) },
-		"BuyDeviceOnce":   func() error { return err2(e.c.BuyDeviceOnce(ctx, e.user.ID, "")) },
+		"BuyDeviceOnce":   func() error { return err2(e.c.BuyDeviceOnce(ctx, e.user.ID, 100, "")) },
 		"CancelPlanOnce":  func() error { return errOf(e.c.CancelPlanOnce(ctx, e.user.ID, "")) },
 		"BuyGift":         func() error { return errOf(e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), "")) },
 		"BuyTrial":        func() error { return errOf(e.c.BuyTrial(ctx, e.user.ID, tr.ID, 30, 100, "")) },

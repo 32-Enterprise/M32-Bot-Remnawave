@@ -32,6 +32,8 @@ var errDefs = []Def{
 		En: "You've already used the free trial. Choose a plan to continue"},
 	{Key: "err.trial_busy", Default: "Сейчас много желающих. Возьмите пробный период через час или выберите тариф",
 		En: "Lots of requests right now. Try the free trial in an hour or choose a plan"},
+	{Key: "err.trial_no_squad", Default: "Пробный период пока не настроен. Выберите тариф в меню или загляните позже",
+		En: "The free trial isn't set up yet. Choose a plan in the menu or check back later"},
 	{Key: "err.banned", Default: "Аккаунт заблокирован. Если это ошибка, напишите в поддержку",
 		En: "Your account is blocked. If this is a mistake, contact support"},
 	{Key: "err.panel_pending", Default: "Подписка ещё оформляется, обычно это до минуты. Попробуйте чуть позже",
