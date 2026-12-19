@@ -54,7 +54,7 @@
           <Notice me={m} devices={showDevices ? used : null} />
           {#if featureOn(m.features, 'referrals')}<RefRow lang={m.lang} />{/if}
           {#if balance || showDevices}
-            <Tiles me={m} devices={showDevices} {balance} period={offer.own ? offer.period : null} list={devices} />
+            <Tiles me={m} devices={showDevices} {balance} list={devices} />
           {/if}
           <PlanGroup sub={m.sub} {offer} tariffs={list} lang={m.lang} link={live} />
         {:else}

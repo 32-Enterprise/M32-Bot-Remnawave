@@ -1186,6 +1186,9 @@ export interface SubView {
   extra_traffic_bytes: number;
   extra_devices: number;
   next: NextPlanView | null;
+  renew_amount: number;
+  renew_at: string | null;
+  renew_autopay: boolean;
 }
 
 export interface TariffView {

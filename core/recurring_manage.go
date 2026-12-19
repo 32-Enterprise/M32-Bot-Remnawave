@@ -186,22 +186,22 @@ func revokeConsentTx(tx Tx, userID int64, now time.Time) (int64, error) {
 	return cs.ID, tx.SaveConsent(cs)
 }
 
-// autopayCovers говорит, что продлением этой подписки занимается автоплатёж, а не баланс.
-func autopayCovers(tx Tx, s Subscription) (bool, error) {
+// autopayCovers говорит, что продлением этой подписки занимается автоплатёж, а не баланс, и отдаёт его согласие.
+func autopayCovers(tx Tx, s Subscription) (Consent, bool, error) {
 	cs, err := tx.LiveConsent(s.UserID)
 	if errors.Is(err, ErrNotFound) {
-		return false, nil
+		return cs, false, nil
 	}
 	if err != nil {
-		return false, err
+		return cs, false, err
 	}
 	if cs.Status != ConsentActive || cs.TariffID != s.TariffID || cs.Days != s.PeriodDays {
-		return false, nil
+		return cs, false, nil
 	}
 	// Следующее списание не раньше окончания (повтор после отказа через сутки или списание этого срока вернули):
 	// автоплатёж не успевает, продлевает баланс.
 	if !cs.NextAt.Before(s.ExpiresAt) {
-		return false, nil
+		return cs, false, nil
 	}
-	return true, nil
+	return cs, true, nil
 }
