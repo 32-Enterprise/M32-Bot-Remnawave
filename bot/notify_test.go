@@ -347,6 +347,30 @@ func TestDaysButtonOnce(t *testing.T) {
 	}
 }
 
+// Сутки спустя уборка стирает отметки ключей повтора, а «+7 дней» под тем же событием второй раз не продлевает.
+func TestDaysButtonOnceAfterDay(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	u := e.start(t)
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	e.topup(t, u.ID, 1000)
+	if _, err := coretest.Buy(ctx, e.c, u.ID, tr.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := e.c.Sub(ctx, u.ID)
+	days := "adm:days:" + itoa(u.ID) + ":p"
+	e.pressIn(t, chat, owner, 9, days)
+	e.clock.Add(25 * time.Hour)
+	if _, err := e.c.CleanCabinet(ctx); err != nil {
+		t.Fatal(err)
+	}
+	e.pressIn(t, chat, owner, 9, days)
+	after, _ := e.c.Sub(ctx, u.ID)
+	if got := after.ExpiresAt.Sub(before.ExpiresAt).Hours() / 24; got != 7 {
+		t.Fatalf("«+7 дней» через сутки после нажатия: всего %v дней", got)
+	}
+}
+
 func TestStrangerButtonNoAlert(t *testing.T) {
 	e := newEnv(t)
 	u := e.start(t)

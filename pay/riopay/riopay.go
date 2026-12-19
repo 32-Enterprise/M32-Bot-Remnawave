@@ -174,8 +174,9 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	if ev.ExtAmount, err = remote.rubAmount(); err != nil {
 		return ev, err
 	}
+	// Сумма вебхука не сошлась с API или не разобрана: -1 ядро отклонит, какую бы сумму ни ждало.
 	if hookAmount, err := pay.Kopecks(string(hook.Amount)); err != nil || hookAmount != ev.ExtAmount {
-		ev.ExtAmount = hookAmount // сумма вебхука не сошлась с API: ядро отклонит зачисление
+		ev.ExtAmount = -1
 	}
 	return ev, nil
 }

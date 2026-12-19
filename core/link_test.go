@@ -98,7 +98,7 @@ func TestLinkEmailToTelegramAccount(t *testing.T) {
 	}
 	// Теперь по этой почте можно войти, и вход открывает тот же аккаунт.
 	c2 := e.codeFor(t, "new@example.com", core.LoginInfo{IP: "198.51.100.1"})
-	if _, in, err := e.c.EmailVerify(ctx, "new@example.com", c2, web); err != nil || in.ID != u.ID {
+	if _, in, err := e.c.EmailVerify(ctx, "new@example.com", c2, "ru", web); err != nil || in.ID != u.ID {
 		t.Fatalf("вход по привязанной почте: %+v %v", in, err)
 	}
 }
@@ -554,7 +554,7 @@ func TestUnlinkTelegramWindow(t *testing.T) {
 	if !e.c.TgUnlinkUntil(ctx, u).IsZero() {
 		t.Fatal("после срока отмена предлагается")
 	}
-	// Свежая привязка другого аккаунта отменяется, об отмене узнают на почте.
+	// Свежая привязка другого аккаунта отменяется, об отмене узнают на почте и в Telegram, который был привязан.
 	e2 := newEmailEnv(t)
 	st, _ := e2.c.LinkTgStart(ctx, e2.u.ID)
 	p, _ := e2.c.LinkTgOpen(ctx, st.Nonce, 5006)
@@ -569,8 +569,13 @@ func TestUnlinkTelegramWindow(t *testing.T) {
 	if got.TgID != 0 || got.Email == "" {
 		t.Fatalf("после отмены: %+v", got)
 	}
-	if _, mails := e2.sentTo("notify.unlink_tg"); mails != 1 {
-		t.Fatalf("письмо об отмене: %d", mails)
+	if tg, mails := e2.sentTo("notify.unlink_tg"); tg != 1 || mails != 1 {
+		t.Fatalf("об отмене: в Telegram %d, писем %d", tg, mails)
+	}
+	for _, n := range e2.notes.ToUsers {
+		if n.Key == "notify.unlink_tg" && n.TgID != 5006 {
+			t.Fatalf("сообщение об отмене ушло в чат %d", n.TgID)
+		}
 	}
 	if _, err := e2.st.UserByTg(ctx, 5006); !errors.Is(err, core.ErrNotFound) {
 		t.Fatalf("Telegram остался за аккаунтом: %v", err)

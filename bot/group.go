@@ -144,10 +144,13 @@ func (b *Bot) onConfirm(ctx context.Context, r *req, q *tg.CallbackQuery, id int
 	if ans != "y" && ans != "n" {
 		return b.answer(ctx, r, "")
 	}
-	err := b.core.AnswerConfirm(ctx, id, q.From.ID, ans == "y")
+	running, err := b.core.AnswerConfirmRun(ctx, id, q.From.ID, ans == "y")
 	result := "confirm.done"
-	if ans == "n" {
+	switch {
+	case ans == "n":
 		result = "confirm.rejected"
+	case running: // импорт идёт в фоне, итог придёт отдельным сообщением
+		result = "confirm.started"
 	}
 	return b.afterConfirm(ctx, r, q, id, result, err)
 }

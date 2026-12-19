@@ -35,7 +35,7 @@ func (c *Core) subscriptionCharge(ctx context.Context, gateway string, ev Gatewa
 		}
 		now := c.clock.Now()
 		p := Payment{UserID: cs.UserID, Gateway: gateway, Amount: cs.Amount, ExtAmount: cs.Amount, ExtCurrency: "RUB",
-			Status: PayPending, CreatedAt: now}
+			Recurring: true, Status: PayPending, CreatedAt: now}
 		if p.ID, err = tx.CreatePayment(p); err != nil {
 			return err
 		}

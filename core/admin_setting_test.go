@@ -29,6 +29,7 @@ func confirmLast(t *testing.T, e *cfgEnv, yes bool) {
 	if err := e.c.AnswerConfirm(context.Background(), last, owner, yes); err != nil {
 		t.Fatal(err)
 	}
+	e.c.Settle() // импорт после «Да» идёт в фоне: тест смотрит на итог
 }
 
 func TestSetSettingImmediately(t *testing.T) {

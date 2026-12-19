@@ -75,15 +75,20 @@ var userButton = map[string][2]string{
 // noticeHelp это уведомления, под которыми рядом с кнопкой шага стоит «Поддержка»: абонент мог застрять на настройке.
 var noticeHelp = map[string]bool{"notify.not_connected": true}
 
-// User шлёт уведомление абоненту новым сообщением, экран не трогает. Абонент заблокировал бота или чата с ботом
-// у него нет (не нажимал «Старт»): отметка «недоступен», задача считается выполненной, чтобы очередь не повторяла
-// её впустую. Отметку снимает его следующее сообщение боту.
+// User шлёт уведомление абоненту новым сообщением, экран не трогает. Чат задачи (Telegram, который был у аккаунта
+// при его смене) важнее нынешнего Telegram абонента. Абонент заблокировал бота или чата с ботом у него нет (не
+// нажимал «Старт»): отметка «недоступен», задача считается выполненной, чтобы очередь не повторяла её впустую.
+// Отметку снимает его следующее сообщение боту. Недоступен прежний чат: задача выполнена без отметки.
 func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 	u, err := b.core.User(ctx, n.UserID)
 	if err != nil {
 		return err
 	}
-	if u.TgID == 0 {
+	chat := u.TgID
+	if n.TgID != 0 {
+		chat = n.TgID
+	}
+	if chat == 0 {
 		return nil // абонент без Telegram получает письмо, бот ему не пишет
 	}
 	r := &req{user: u, lang: u.Lang}
@@ -104,9 +109,12 @@ func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 		}
 		s.Rows = [][]Button{row}
 	}
-	_, err = b.send(ctx, u.TgID, s)
+	_, err = b.send(ctx, chat, s)
 	var te *tg.Error
 	if errors.As(err, &te) && (te.IsBlocked() || te.IsNoChat()) {
+		if chat != u.TgID {
+			return nil
+		}
 		return b.core.MarkUnreachable(ctx, u.ID)
 	}
 	return err

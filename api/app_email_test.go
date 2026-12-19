@@ -7,10 +7,13 @@ import (
 	"time"
 )
 
+// emailOn включает почту и заполняет SMTP: адрес сервера и отправителя.
 func emailOn(t *testing.T, e *appEnv) {
 	t.Helper()
-	if err := e.cfg.Set("mail.enabled", "true"); err != nil {
-		t.Fatal(err)
+	for k, v := range map[string]string{"mail.enabled": "true", "mail.host": "smtp.example.com", "mail.from": "no-reply@example.com"} {
+		if err := e.cfg.Set(k, v); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -59,6 +62,22 @@ func TestEmailLoginOverHTTP(t *testing.T) {
 	me := e.req("GET", "/api/app/me", "", "Cookie", SessionCookie+"="+c.Value)
 	if me.Code != 200 {
 		t.Fatalf("кабинет после входа: %d %s", me.Code, me.Body)
+	}
+}
+
+// Новый аккаунт по почте заводится на языке страницы из запроса.
+func TestEmailVerifyPageLang(t *testing.T) {
+	e := newAppEnv(t)
+	emailOn(t, e)
+	code := emailCode(t, e, "anna@example.com")
+	rec := e.req("POST", "/api/app/email/verify", `{"email":"anna@example.com","code":"`+code+`","lang":"en"}`)
+	if rec.Code != 200 {
+		t.Fatalf("вход по коду: %d %s", rec.Code, rec.Body)
+	}
+	var out TextsResponse
+	decode(t, e.req("GET", "/api/app/texts", "", "Cookie", SessionCookie+"="+cookieNamed(rec, SessionCookie).Value), &out)
+	if out.Lang != "en" {
+		t.Fatalf("язык нового аккаунта %q", out.Lang)
 	}
 }
 
