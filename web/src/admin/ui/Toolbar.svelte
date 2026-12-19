@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import Icon from './Icon.svelte'
+  import { slashTo } from './slash'
 
   // Строка над таблицей: поле поиска слева, фильтры метками справа от него, действия списка в конце (end).
   // Поиск срабатывает по Enter, фильтры зовут onsearch сами. Клавиша «/» ставит курсор в поле, если он не в другом поле.
@@ -13,17 +14,9 @@
   }: { q?: string; placeholder?: string; onsearch: () => void; children?: Snippet; end?: Snippet } = $props()
 
   let input = $state<HTMLInputElement>()
-
-  function slash(e: KeyboardEvent) {
-    if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
-    const t = e.target
-    if (t instanceof HTMLElement && (t.closest('input, textarea, select') || t.isContentEditable)) return
-    e.preventDefault()
-    input?.focus()
-  }
 </script>
 
-<svelte:window onkeydown={slash} />
+<svelte:window onkeydown={(e) => slashTo(input, e)} />
 
 <form
   class="toolbar"
@@ -50,18 +43,19 @@
     align-items: center;
     margin-bottom: 12px;
   }
+  /* Поле поиска как в списках «Абоненты» и «Выводы»: белое, той же ширины и скругления. */
   .search {
     display: flex;
-    flex: 0 1 300px;
+    flex: 0 1 360px;
     align-items: center;
     gap: 8px;
     min-width: 0;
     height: 32px;
     padding: 0 6px 0 10px;
     border: 1px solid var(--rule);
-    border-radius: var(--r-s);
-    background: var(--fill-1);
-    color: var(--ink-3-fill);
+    border-radius: var(--r-l);
+    background: var(--sheet);
+    color: var(--ink-3);
   }
   .search:focus-within {
     border-color: var(--focus);
