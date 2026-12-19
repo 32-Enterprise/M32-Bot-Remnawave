@@ -32,6 +32,9 @@ type Store interface {
 	WithdrawStore
 	// EmailCode читает код из письма с читающего соединения: письмо собирается вне транзакции.
 	EmailCode(ctx context.Context, id int64) (EmailCode, error)
+	// AbsorbedInto отдаёт аккаунт, в котором сейчас влитый аккаунт from: его записи журнала связываний переезжают при
+	// каждом вливании. Читает с читающего соединения, уведомление собирается вне транзакции. Не вливали: ErrNotFound.
+	AbsorbedInto(ctx context.Context, from int64) (int64, error)
 	RecurringStore
 	// Tx выполняет fn в одной транзакции: либо всё, либо ничего.
 	Tx(ctx context.Context, fn func(Tx) error) error

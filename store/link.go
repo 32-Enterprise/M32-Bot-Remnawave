@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"time"
@@ -125,6 +126,16 @@ func (t *coreTx) LastAccountLink(userID int64) (core.AccountLink, error) {
 	}
 	l.At = time.Unix(at, 0).UTC()
 	return l, err
+}
+
+// AbsorbedInto читает с читающего соединения. Записи без влитого аккаунта (absorbed_id 0) не в счёт.
+func (s *CoreStore) AbsorbedInto(ctx context.Context, from int64) (int64, error) {
+	var into int64
+	err := s.db.R.QueryRowContext(ctx, "SELECT user_id FROM account_links WHERE absorbed_id = ? AND absorbed_id <> 0 ORDER BY id DESC LIMIT 1", from).Scan(&into)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, core.ErrNotFound
+	}
+	return into, err
 }
 
 func (t *coreTx) ClearUserTg(userID int64) error {

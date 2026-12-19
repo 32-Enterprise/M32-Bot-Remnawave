@@ -9,6 +9,13 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
+func (s faultStore) AbsorbedInto(a0 context.Context, a1 int64) (_ int64, err error) {
+	if err = s.f.hit("Store.AbsorbedInto"); err == nil {
+		return s.Inspect.AbsorbedInto(a0, a1)
+	}
+	return
+}
+
 func (s faultStore) ActiveSubs(a0 context.Context, a1 time.Time) (_ int, err error) {
 	if err = s.f.hit("Store.ActiveSubs"); err == nil {
 		return s.Inspect.ActiveSubs(a0, a1)

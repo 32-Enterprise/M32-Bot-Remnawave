@@ -96,6 +96,11 @@ func (c *Core) runTask(ctx context.Context, t Task) error {
 		if err := json.Unmarshal(t.Payload, &n); err != nil {
 			return err
 		}
+		u, ok, err := c.recipient(ctx, n.UserID)
+		if err != nil || !ok {
+			return err
+		}
+		n.UserID = u.ID
 		return c.notifier.User(ctx, n)
 	case KindPanelOp:
 		return runPanelOpTask(ctx, c, t.Payload)
@@ -126,6 +131,23 @@ func (c *Core) runTask(ctx context.Context, t Task) error {
 		return c.notifier.Admin(ctx, n)
 	}
 	return fmt.Errorf("неизвестный вид задачи %q", t.Kind)
+}
+
+// recipient отдаёт абонента, которому теперь идёт уведомление для id: его самого, а влитый аккаунт получает свои
+// уведомления через аккаунт, в который его влили. ok false: абонента нет и его никуда не вливали, слать некому,
+// задача выполнена.
+func (c *Core) recipient(ctx context.Context, id int64) (User, bool, error) {
+	u, err := c.store.User(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		var into int64
+		if into, err = c.store.AbsorbedInto(ctx, id); err == nil {
+			u, err = c.store.User(ctx, into)
+		}
+	}
+	if errors.Is(err, ErrNotFound) {
+		return User{}, false, nil
+	}
+	return u, err == nil, err
 }
 
 // alertStuck один раз сообщает админу о задачах, которые не проходят дольше часа.
