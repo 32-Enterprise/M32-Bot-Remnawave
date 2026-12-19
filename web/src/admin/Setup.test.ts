@@ -83,7 +83,7 @@ describe('экран «Первая настройка»', () => {
   it('скрытая настройка открывается по адресу: пояснение, шаги можно доделать', async () => {
     fakeServer({ 'GET /setup': { ...setup, shown: false } })
     const root = await showScreen(Setup)
-    expect(text(root.querySelector('.note'))).toBe('Первая настройка скрыта, на «Сводке» её нет. Шаги можно доделать здесь.')
+    expect(text(root.querySelector('.note'))).toBe('На «Сводке» первой настройки больше нет. Шаги можно доделать здесь.')
     expect(root.querySelectorAll('ol.steps > li')).toHaveLength(5)
     expect([...root.querySelectorAll('button')].map(text)).toEqual(['Проверить'])
   })

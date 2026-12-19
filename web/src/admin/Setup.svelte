@@ -54,50 +54,53 @@
 
 <ScreenHead title="Первая настройка" note={setup ? setupNote(setup) : ''} />
 
-{#if error}<Note tone="danger">{error}</Note>{/if}
-{#if setup}
-  {#if setup.left === 0}
-    <Note>Все шаги сделаны, на «Сводке» первой настройки больше нет.</Note>
-  {:else if !setup.shown}
-    <Note>Первая настройка скрыта, на «Сводке» её нет. Шаги можно доделать здесь.</Note>
+<div class="column">
+  {#if error}<Note tone="danger">{error}</Note>{/if}
+  {#if setup}
+    {#if setup.left === 0}
+      <Note>Все шаги сделаны, на «Сводке» первой настройки больше нет.</Note>
+    {:else if !setup.shown}
+      <Note>На «Сводке» первой настройки больше нет. Шаги можно доделать здесь.</Note>
+    {/if}
+    <section class="box">
+      <ol class="steps">
+        {#each steps as s (s.key)}
+          <li class:done={s.done}>
+            <span class="n" aria-hidden="true">
+              {#if s.done}<Icon name="check" size={14} />{:else}{s.n}{/if}
+            </span>
+            <div class="txt">
+              <b>{s.title}</b>
+              <p>{s.text}</p>
+              {#if s.key === 'check' && parts.length}
+                <ul class="parts" role="status">
+                  {#each parts as p (p.key)}
+                    <li class:ok={p.ok} class:err={!p.ok}><Icon name={p.ok ? 'check' : 'x'} size={14} />{p.text}</li>
+                  {/each}
+                </ul>
+              {/if}
+            </div>
+            <div class="act">
+              <Badge tone={s.done ? 'ok' : 'muted'}>{s.done ? 'Готово' : 'Нужно'}</Badge>
+              {#if s.href}
+                <a class="btn sm" class:primary={s.next} href={s.href}>{s.action}</a>
+              {:else}
+                <button class="btn sm" class:primary={s.next} disabled={busy} onclick={check}>{s.action}</button>
+              {/if}
+            </div>
+          </li>
+        {/each}
+      </ol>
+    </section>
+    {#if setup.shown}
+      <p class="hide"><button class="quiet" disabled={busy} onclick={hide}>Скрыть настройку</button></p>
+    {/if}
   {/if}
-  <section class="box">
-    <ol class="steps">
-      {#each steps as s (s.key)}
-        <li class:done={s.done}>
-          <span class="n" aria-hidden="true">
-            {#if s.done}<Icon name="check" size={14} />{:else}{s.n}{/if}
-          </span>
-          <div class="txt">
-            <b>{s.title}</b>
-            <p>{s.text}</p>
-            {#if s.key === 'check' && parts.length}
-              <ul class="parts" role="status">
-                {#each parts as p (p.key)}
-                  <li class:ok={p.ok} class:err={!p.ok}><Icon name={p.ok ? 'check' : 'x'} size={14} />{p.text}</li>
-                {/each}
-              </ul>
-            {/if}
-          </div>
-          <div class="act">
-            <Badge tone={s.done ? 'ok' : 'muted'}>{s.done ? 'Готово' : 'Нужно'}</Badge>
-            {#if s.href}
-              <a class="btn sm" class:primary={s.next} href={s.href}>{s.action}</a>
-            {:else}
-              <button class="btn sm" class:primary={s.next} disabled={busy} onclick={check}>{s.action}</button>
-            {/if}
-          </div>
-        </li>
-      {/each}
-    </ol>
-  </section>
-  {#if setup.shown}
-    <p class="hide"><button class="quiet" disabled={busy} onclick={hide}>Скрыть настройку</button></p>
-  {/if}
-{/if}
+</div>
 
 <style>
-  .box {
+  /* Пояснение и шаги одной шириной: строка-пояснение не тянется на весь экран рядом с узким списком. */
+  .column {
     max-width: 760px;
   }
   .steps {
