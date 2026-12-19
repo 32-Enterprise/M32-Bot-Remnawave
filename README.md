@@ -58,7 +58,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/admin-miniapp-dark.webp">
-    <img src="docs/assets/readme/admin-miniapp-light.webp" alt="Раздел Mini App в админке: название, выбор вида и иконка, справа превью на телефоне" width="100%">
+    <img src="docs/assets/readme/admin-miniapp-light.webp" alt="Раздел «Бренд» в админке: название, иконка, цвет и вид Mini App, справа превью на телефоне" width="100%">
   </picture>
 </p>
 
