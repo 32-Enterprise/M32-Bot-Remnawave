@@ -263,9 +263,9 @@ func (t *tx) CloseTgLinks(userID int64, at time.Time) error {
 	return nil
 }
 
-func (t *tx) LastAccountLink(userID int64, kind string) (core.AccountLink, error) {
+func (t *tx) LastAccountLink(userID int64) (core.AccountLink, error) {
 	for i := len(t.st.link.log) - 1; i >= 0; i-- {
-		if l := t.st.link.log[i]; l.UserID == userID && l.Kind == kind {
+		if l := t.st.link.log[i]; l.UserID == userID {
 			return l, nil
 		}
 	}

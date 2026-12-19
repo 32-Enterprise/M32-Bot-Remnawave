@@ -877,9 +877,9 @@ func (s faultTx) HasNotice(a0 int64, a1 string, a2 string) (_ bool, err error) {
 	return
 }
 
-func (s faultTx) LastAccountLink(a0 int64, a1 string) (_ core.AccountLink, err error) {
+func (s faultTx) LastAccountLink(a0 int64) (_ core.AccountLink, err error) {
 	if err = s.f.hit("Tx.LastAccountLink"); err == nil {
-		return s.Tx.LastAccountLink(a0, a1)
+		return s.Tx.LastAccountLink(a0)
 	}
 	return
 }
