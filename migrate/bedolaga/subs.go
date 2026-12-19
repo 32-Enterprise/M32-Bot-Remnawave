@@ -8,7 +8,7 @@ import (
 )
 
 // sub разбирает подписку. Без срока или с лимитом, который не число, подписка пропускается: срок и лимиты
-// неоткуда угадать. Плохие UUID, ссылка и группы серверов не переносятся, подписка остаётся.
+// неоткуда угадать. Плохие UUID, номер пользователя панели, ссылка и группы серверов не переносятся, подписка остаётся.
 func (bl *builder) sub(r *field.Rec) {
 	var ok bool
 	if r.Ref, ok = r.ID("id"); !ok {
@@ -43,6 +43,7 @@ func (bl *builder) sub(r *field.Rec) {
 		r.Warn("connected_squads: %v, группы серверов не перенесены", err)
 	}
 	s.PanelUUID = panelUUID(r, "remnawave_uuid")
+	s.PanelID = r.PanelID("remnawave_id")
 	s.ShortUUID = r.Str("remnawave_short_uuid", 64)
 	if strings.ContainsFunc(s.ShortUUID, func(c rune) bool { return c <= ' ' }) {
 		r.Warn("remnawave_short_uuid: не идентификатор, не перенесён")

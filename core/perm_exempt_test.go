@@ -50,7 +50,7 @@ var permExempt = map[string]string{
 	// Ворота админки: кука или секрет из ссылки и есть проверка, прав у посетителя ещё нет.
 	"AdminGateEnter": whyLogin, "AdminGatePass": whyLogin,
 
-	"AnswerConfirm": whyButton, "AnswerLogin": whyButton, "AnswerLoginCode": whyButton,
+	"AnswerConfirm": whyButton, "AnswerConfirmRun": whyButton, "AnswerLogin": whyButton, "AnswerLoginCode": whyButton,
 	"WebLoginAnswer": whyButton, "LinkTgConfirm": whyButton, "LinkTgCancel": whyButton,
 
 	"AutoRenewDue": whyJob, "ChargeDue": whyJob, "CleanCabinet": whyJob, "CleanSupport": whyJob, "CleanBotImports": whyJob,
@@ -64,7 +64,8 @@ var permExempt = map[string]string{
 	"Buy": whyTestOnly, "BuyDevice": whyTestOnly, "BuyTraffic": whyTestOnly, "CancelPlan": whyTestOnly,
 	"AdminAdjust": whyTestOnly, "GrantDays": whyTestOnly, "ConfirmManual": whyTestOnly,
 
-	"AllowAllAdminIPs": whyStart, "SetOwnerPassword": whyStart, "OnApproved": whyStart,
+	"AllowAllAdminIPs": whyStart, "SetOwnerPassword": whyStart, "OnApproved": whyStart, "Live": whyStart,
+	"Settle":          "служебная: служба ждёт работу после «Да», которая идёт в фоне, перед закрытием базы",
 	"EnsureAdminGate": whyStart, "AdminGateOff": whyStart, "SetBotTitle": whyStart,
 	"SetChatTopics": "служебная: бот записывает темы, которые сам создал в уже привязанной группе",
 

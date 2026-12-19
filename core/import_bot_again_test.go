@@ -68,3 +68,67 @@ func TestImportBotBatches(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Второй бот того же вида с теми же исходными id: его абоненты, связь «кто привёл» и промокоды переносятся, повтор
+// его же бэкапа ничего не удваивает.
+func TestImportBotOtherBackupSameRefs(t *testing.T) {
+	e := newEnv(t)
+	cash := func(ref int64, code string) core.MigPromo {
+		return core.MigPromo{Ref: ref, Code: code, Kind: core.PromoMoney, Value: 5000, MaxUses: 10, Active: true}
+	}
+	e.importBot(t, core.MigBundle{Users: []core.MigUser{{Ref: 1, TgID: 5001, Balance: 70000}}, Promos: []core.MigPromo{cash(21, "FIRST1")}})
+	other := core.MigBundle{Users: []core.MigUser{{Ref: 1, TgID: 6001, Balance: 30000, ReferrerRef: 2}, {Ref: 2, TgID: 6002}},
+		Promos: []core.MigPromo{cash(21, "SECOND")}}
+	rep := e.importBot(t, other)
+	if rep.Created != 2 || rep.Balances != 1 || rep.Referrals != 1 || rep.Promos != 1 || rep.Reasons["уже перенесён"] != 0 {
+		t.Fatalf("второй бот: %+v", rep)
+	}
+	if u := e.tgUser(t, 6001); u.Balance != 30000 || u.ReferrerID != e.tgUser(t, 6002).ID {
+		t.Fatalf("абонент второго бота: %+v", u)
+	}
+	if e.tgUser(t, 5001).Balance != 70000 {
+		t.Fatal("переезд второго бота тронул абонента первого")
+	}
+	again := e.importBot(t, other)
+	if again.Reasons["уже перенесён"] != 3 || again.Created+again.Balances+again.Referrals+again.Promos != 0 ||
+		e.tgUser(t, 6001).Balance != 30000 {
+		t.Fatalf("повтор второго бота: %+v", again)
+	}
+	if err := moneyOK(t, e.st); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Отметки прошлых переездов только с исходным id («бот:id»): повтор того же бэкапа по ним по-прежнему всё пропускает,
+// а абонент и промокод другого бота с тем же id переносятся.
+func TestImportBotOldMarks(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	cash := func(code string) core.MigPromo {
+		return core.MigPromo{Ref: 21, Code: code, Kind: core.PromoMoney, Value: 5000, MaxUses: 10, Active: true}
+	}
+	// Так прошлый переезд оставил абонента 5001 с промокодом FIRST1.
+	if _, err := e.c.Register(ctx, 5001, "old", "ru"); err != nil {
+		t.Fatal(err)
+	}
+	e.promo(t, core.Promo{Code: "FIRST1", Kind: core.PromoMoney, Value: 5000, MaxUses: 10})
+	err := e.st.Tx(ctx, func(tx core.Tx) error {
+		for _, m := range [][2]string{{"import_bot", "bedolaga:1"}, {"import_bot_new", "bedolaga:1"}, {"import_bot", "bedolaga:promo:21"}} {
+			if _, err := tx.AddNotice(0, m[0], m[1], t0); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	same := e.importBot(t, core.MigBundle{Users: []core.MigUser{{Ref: 1, TgID: 5001, Balance: 70000}}, Promos: []core.MigPromo{cash("FIRST1")}})
+	if same.Reasons["уже перенесён"] != 2 || same.Balances != 0 || e.tgUser(t, 5001).Balance != 0 {
+		t.Fatalf("повтор того же бэкапа: %+v", same)
+	}
+	other := e.importBot(t, core.MigBundle{Users: []core.MigUser{{Ref: 1, TgID: 6001, Balance: 30000}}, Promos: []core.MigPromo{cash("SECOND")}})
+	if other.Created != 1 || other.Promos != 1 || e.tgUser(t, 6001).Balance != 30000 {
+		t.Fatalf("другой бот: %+v", other)
+	}
+}
