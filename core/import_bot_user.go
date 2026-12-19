@@ -9,8 +9,8 @@ import (
 // user переносит одного абонента: находит его у нас по Telegram ID (без Telegram по почте) или заводит, дополняет
 // пустого, переносит баланс и подписку. Всё в транзакции порции вместе с отметкой «уже перенесён».
 func (r *botRun) user(tx Tx, m MigUser, rep *BotImportReport, now time.Time) error {
-	key := r.key(m.Ref, false)
-	if done, err := tx.HasNotice(0, botMark, key); err != nil || done {
+	key := r.userKey(m)
+	if done, err := r.userMarked(tx, botMark, m); err != nil || done {
 		if done {
 			rep.skip(m.Ref, false, skipImported)
 		}

@@ -37,7 +37,8 @@ type BotSkip struct {
 	Reason string
 }
 
-// Отметки переезда в notices без абонента: ref это «бот:исходный id». botMark значит, что абонент или промокод
+// Отметки переезда в notices без абонента: ref это «бот:исходный id:Telegram ID» (без Telegram «...:почта»)
+// у абонента и «бот:promo:исходный id:код» у промокода (userKey, promoKey). botMark значит, что абонент или промокод
 // уже перенесён, botMarkNew что абонента завёл или дополнил переезд и ему можно поставить пригласившего.
 const (
 	botMark    = "import_bot"
@@ -153,12 +154,53 @@ func (r *botRun) portion(ctx context.Context, fn func(tx Tx, rep *BotImportRepor
 	return err
 }
 
-// key это ref отметки переезда записи бэкапа: «бот:исходный id» у абонента, «бот:promo:исходный id» у промокода.
+// key это запись бэкапа по исходному id: «бот:исходный id» у абонента, «бот:promo:исходный id» у промокода. Это
+// ключ баланса в истории денег и отметка переезда прежнего вида (marked).
 func (r *botRun) key(ref int64, promo bool) string {
 	if promo {
 		return r.src + ":promo:" + itoa(ref)
 	}
 	return r.src + ":" + itoa(ref)
+}
+
+// userKey это ref отметки переезда абонента: исходный id и Telegram ID, без Telegram почта. У абонентов двух ботов
+// одного вида с одним исходным id отметки разные, у повтора того же бэкапа та же.
+func (r *botRun) userKey(m MigUser) string {
+	if m.TgID > 0 {
+		return r.key(m.Ref, false) + ":" + itoa(m.TgID)
+	}
+	return r.key(m.Ref, false) + ":" + m.Email
+}
+
+// promoKey это ref отметки переезда промокода: исходный id и код.
+func (r *botRun) promoKey(m MigPromo) string {
+	return r.key(m.Ref, true) + ":" + m.Code
+}
+
+// marked говорит, что запись бэкапа уже отмечена отметкой kind: key это её отметка, old это отметка прежнего вида,
+// только с исходным id, какие стоят в базе после прошлых переездов. Прежняя считается, если запись уже есть у нас
+// (have отдаёт ErrNotFound, когда её нет): так повтор того же бэкапа по ней ничего не дублирует, а запись другого бота
+// того же вида с тем же исходным id переносится.
+func marked(tx Tx, kind, key, old string, have func() error) (bool, error) {
+	if done, err := tx.HasNotice(0, kind, key); err != nil || done {
+		return done, err
+	}
+	if done, err := tx.HasNotice(0, kind, old); err != nil || !done {
+		return false, err
+	}
+	err := have()
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// userMarked говорит, что абонент бэкапа уже отмечен отметкой kind (marked).
+func (r *botRun) userMarked(tx Tx, kind string, m MigUser) (bool, error) {
+	return marked(tx, kind, r.userKey(m), r.key(m.Ref, false), func() error {
+		_, err := r.ours(tx, m)
+		return err
+	})
 }
 
 // mark ставит отметку переезда записи в той же транзакции, что и сам перенос.
