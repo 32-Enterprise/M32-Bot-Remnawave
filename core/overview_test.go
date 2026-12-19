@@ -83,6 +83,33 @@ func TestOverviewGrowth(t *testing.T) {
 	}
 }
 
+// Подписка, которая жила на конец прошлого периода и истекла позже, считается живой в прошлом периоде: отток виден.
+// Подписка, отключённая до своего срока (перенесена из панели отключённой), не считается ни сейчас, ни в прошлом периоде.
+func TestOverviewActiveSubsCountsChurned(t *testing.T) {
+	ctx := context.Background()
+	e := newConsoleEnv(t)
+	sep, feb := time.Date(2025, 9, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
+	e.sub(t, 4001, sep, time.Date(2025, 12, 20, 0, 0, 0, 0, time.UTC))
+	e.sub(t, 4002, sep, feb)
+	off := e.userOf(t, 4003)
+	if err := e.st.Tx(ctx, func(tx core.Tx) error {
+		_, err := tx.SaveSub(core.Subscription{UserID: off.ID, Status: core.SubExpired, Imported: true, CreatedAt: sep, UpdatedAt: sep, ExpiresAt: feb})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.ExpireDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	o, err := e.c.Overview(ctx, core.AsActor(owner), core.PeriodMonth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.Prev.ActiveSubs != 2 || o.Now.ActiveSubs != 1 || o.ActiveSubs != (core.Change{Pct: -50, Has: true}) {
+		t.Fatalf("живые подписки: было %d, сейчас %d, изменение %+v", o.Prev.ActiveSubs, o.Now.ActiveSubs, o.ActiveSubs)
+	}
+}
+
 // Границы каждого периода по поясу summary.tz; без оплат и пробных изменений нет, неизвестный период отклоняется.
 func TestOverviewPeriods(t *testing.T) {
 	ctx := context.Background()

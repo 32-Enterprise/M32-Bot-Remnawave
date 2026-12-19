@@ -85,7 +85,7 @@ func statsQuery(from, to, now time.Time) StatsQuery {
 	if to.Before(now) {
 		at = to
 	}
-	return StatsQuery{From: from, To: to, At: at, StuckBefore: now.Add(-stuckAfter), OffsetSec: offset}
+	return StatsQuery{From: from, To: to, At: at, Now: now, StuckBefore: now.Add(-stuckAfter), OffsetSec: offset}
 }
 
 // foldDays раскладывает суммы хранилища по дням периода [from, to) и считает выручку касс за период.

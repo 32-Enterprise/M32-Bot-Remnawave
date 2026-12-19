@@ -203,7 +203,7 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 				d.TrialsPaid++
 			}
 		}
-		if sub.Status == core.SubActive && !sub.CreatedAt.After(q.At) && sub.ExpiresAt.After(q.At) {
+		if !sub.CreatedAt.After(q.At) && sub.ExpiresAt.After(q.At) && (sub.Status == core.SubActive || !sub.ExpiresAt.After(q.Now)) {
 			d.ActiveSubs++
 		}
 	}
