@@ -24,6 +24,9 @@ var growthDefs = []Def{
 
 	{Key: "notify.gift_closed", Default: "<b>Подарок отменён</b>\nПлатёж за него вернули, поэтому ссылка больше не работает.",
 		En: "<b>A gift was cancelled</b>\nThe payment for it was refunded, so the link no longer works."},
+	{Key: "notify.gift_closed_rest", Params: []string{"amount"},
+		Default: "<b>Подарок отменён</b>\nПлатёж, которым его оплатили, вернули, поэтому ссылка больше не работает. Остаток его цены, {amount}, вернулся на баланс.",
+		En:      "<b>A gift was cancelled</b>\nThe payment it was paid with was refunded, so the link no longer works. The rest of its price, {amount}, is back on your balance."},
 	{Key: "err.plan_gift", Default: "Эта смена тарифа пришла подарком, отменить её нельзя. Она включится сама",
 		En: "This plan change came as a gift and can't be cancelled. It starts by itself"},
 	{Key: "sub.next_gift", Params: []string{"tariff", "date"}, Default: "Тариф {tariff} включится {date}, это подарок",

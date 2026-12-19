@@ -22,7 +22,7 @@
 | Lava | карты, СБП | `lava.shop_id`, `lava.secret_key`, `lava.hook_key` | подпись HMAC-SHA256 | нет |
 | CloudPayments | карты | `cloudpayments.public_id`, `cloudpayments.api_secret` | подпись HMAC-SHA256, ответ `{"code":0}`, адрес Pay, Fail, Refund в кабинете | нет |
 | PayPalych | карты, СБП | `paypalych.token`, `paypalych.shop_id` | подпись md5, Result URL в кабинете | нет |
-| Tribute | донат через Telegram | `tribute.api_key`, `tribute.link` | подпись HMAC-SHA256; сумму абонент вводит сам, платёж находится по Telegram ID и сумме | нет |
+| Tribute | донат через Telegram | `tribute.api_key`, `tribute.link` | подпись HMAC-SHA256; сумму абонент вводит сам, платёж находится по Telegram ID и сумме; донат без своего счёта (не та сумма, счёт истёк) сам не зачисляется: админам тревога, абоненту «платёж на проверке» | нет |
 | MulenPay | карты, СБП | `mulenpay.api_key`, `mulenpay.shop_id`, `mulenpay.secret_key` | подпись sha1 в теле, сумма и статус только из API | нет |
 | Antilopay | СБП, карты, SberPay | `antilopay.project_id`, `antilopay.secret_id`, `antilopay.private_key`, `antilopay.public_key` | подпись RSA | нет |
 | SeverPay | карты, СБП | `severpay.mid`, `severpay.token` | подпись HMAC-SHA256, ответ `{"status":true}` | нет |
@@ -47,6 +47,9 @@
 - **Вебхук без подписи** (PayPear, Overpay, MulenPay без подписи) только сигнал: статус и сумма берутся из API кассы. Если API недоступен, оплата не зачисляется, касса повторит уведомление.
 - **Касса ждёт своё слово в ответе** (FreeKassa и Kassa AI `YES`, Robokassa `OK<номер>`, T-Bank `OK`, CloudPayments `{"code":0}`, SeverPay `{"status":true}`, Jupiter `{"status":"ok"}`): M32 отвечает этим словом сам.
 - **Частичный возврат** не отменяет зачисление автоматически: ядро умеет только полный возврат, частичный админ разбирает в кабинете кассы.
+  CloudPayments присылает сумму возврата, у ЮKassa API отдаёт сумму всех возвратов по платежу (`refunded_amount`),
+  Stripe тоже (`amount_refunded` в `charge.refunded`): о частичном возврате админы получают тревогу в теме платежей,
+  предупреждение пишется в журнал.
 - **Тестовые режимы.** CloudPayments: тестовые платежи не зачисляются, пока не включена `cloudpayments.test`.
   Robokassa: `robokassa.test` и тестовые пароли включайте только на тестовом стенде, иначе любой «оплатит» бесплатно.
 

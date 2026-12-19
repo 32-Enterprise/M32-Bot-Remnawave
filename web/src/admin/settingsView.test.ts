@@ -32,6 +32,7 @@ const items: AdminSetting[] = [
   row({ key: 'bot.token', screen: 'settings', secret: true, value: '••••AB12', desc: 'Новый токен бота' }),
   row({ key: 'admin.gate_secret', group: 'internal', desc: 'Секрет ворот' }),
   row({ key: 'mail.host', group: 'mail', confirm: true, changed: true, value: 'smtp.example.com', desc: 'Адрес SMTP-сервера' }),
+  row({ key: 'setup.done', group: 'system', screen: 'setup', kind: 'bool', value: 'true', changed: true, desc: 'Первая настройка скрыта' }),
 ]
 
 describe('экран «Настройки»', () => {
@@ -57,9 +58,16 @@ describe('экран «Настройки»', () => {
     expect(keysOf()).not.toContain('brand.palette')
     expect(keysOf()).not.toContain('admin.gate_secret')
     expect(keysOf()).not.toContain('bot.token')
+    // Первую настройку меняет только её экран: ни строкой, ни поиском, ни в числах отметок.
+    expect(keysOf()).not.toContain('setup.done')
+    expect(keysOf(settingsPage(items, 'первая настройка'))).toEqual([])
     expect(page.token?.value).toBe('••••AB12')
     expect(task('money').links.map((l) => [l.title, l.href])).toEqual([['Кассы', '#/money/gateways']])
-    expect(task('look').links.map((l) => l.href)).toEqual(['#/look/miniapp', '#/look/design', '#/look/brand', '#/look/texts'])
+    expect(task('look').links.map((l) => [l.title, l.href])).toEqual([
+      ['Бренд', '#/look/brand'],
+      ['Меню и кнопки бота', '#/look/design'],
+      ['Тексты', '#/look/texts'],
+    ])
   })
 
   it('раздел кабинета стоит строкой со значением и ведёт на свой экран', () => {
@@ -91,7 +99,7 @@ describe('экран «Настройки»', () => {
 
   it('отметки: числа по строкам, с отметкой видны только строки', () => {
     expect(page.counts).toMatchObject({ changed: 2, confirm: 1, restart: 1 }) // trial.days из эталона тоже изменён
-    expect(page.counts.all).toBe(keysOf().length + 13) // строки и ссылки на 13 экранов
+    expect(page.counts.all).toBe(keysOf().length + 12) // строки и ссылки на 12 экранов: «Mini App» и «Цвет бренда» теперь «Бренд»
     const p = settingsPage(items, '', 'confirm')
     expect(keysOf(p)).toEqual(['mail.host'])
     expect(p.tasks.flatMap((t) => t.links)).toEqual([])

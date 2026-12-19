@@ -257,6 +257,9 @@ func (c *Core) LinkTgConfirm(ctx context.Context, linkID, pressedBy int64, usern
 		if err := tx.SetUserTg(u.ID, pressedBy, username); err != nil {
 			return err
 		}
+		if _, err := keepTgTrial(tx, u.ID, pressedBy); err != nil {
+			return err
+		}
 		l.UsedAt = now
 		if err := tx.SaveTgLink(l); err != nil {
 			return err

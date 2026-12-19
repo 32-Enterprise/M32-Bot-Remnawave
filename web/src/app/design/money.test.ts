@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../lib/api'
 import { golden } from '../../lib/testing/golden'
 import { render } from '../../lib/testing/mountTexts'
-import type { MeResponse, QuoteResponse, TariffsResponse } from '../../lib/types.gen'
+import type { ErrorBody, MeResponse, QuoteResponse, TariffsResponse } from '../../lib/types.gen'
 import type { Endpoints } from '../endpoints'
 import { BridgeFail } from '../model/bridge'
 import { testDeps } from '../model/testDeps'
@@ -140,6 +140,29 @@ describe('лист денег Worker', () => {
     expect(s.pays).toEqual([])
   })
 
+  it('закрыть во время списания нельзя: итог paid и событие pay, а не E7005', async () => {
+    let finish: (r: { queued: boolean }) => void = () => {}
+    const buy = vi.fn(() => new Promise<{ queued: boolean }>((r) => (finish = r)))
+    const s = setup({ quote: vi.fn(async () => ({ price: 25_000, balance: 50_000, missing: 0, queued: false, starts_at: null })), buy: buy as never }, { balance: 50_000 })
+    const done = s.sheet.open({ action: 'buy', tariff_id: 1, days: 30 })
+    let answer: unknown = null
+    done.then((r) => (answer = r), (e: unknown) => (answer = e))
+    await settle()
+    s.button('Оплатить с баланса').click()
+    await settle()
+    expect(buy).toHaveBeenCalledOnce()
+    // «Отмена» в листе недоступна, а фон, Escape и «Назад» Telegram (они зовут close) лист не закрывают.
+    expect(s.button('Отмена').disabled).toBe(true)
+    s.sheet.close()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await settle()
+    expect(answer).toBeNull()
+    expect(s.root.querySelector('[role="dialog"]')).not.toBeNull()
+    finish({ queued: false })
+    expect(await done).toEqual({ action: 'buy', status: 'paid' })
+    expect(s.pays).toEqual([{ action: 'buy', status: 'paid' }])
+  })
+
   it('закрыл во время ожидания: pending, итог позже событием pay', async () => {
     let paid = false
     const payment = vi.fn(async () => ({ id: 9, status: paid ? 'paid' : 'pending', amount: 10_000 }))
@@ -176,7 +199,26 @@ describe('лист денег Worker', () => {
     expect(s.root.textContent).toContain('750 ₽')
     await s.sheet.pay()
     expect(await done).toEqual({ action: 'giftBuy', status: 'paid', gift })
-    expect(giftBuy).toHaveBeenCalledWith(1, 90, expect.any(String))
+    expect(giftBuy).toHaveBeenCalledWith(1, 90, 75_000, expect.any(String))
+  })
+
+  it('подарок: цена изменилась, лист показывает новую и не закрывается', async () => {
+    const e = { ...golden<ErrorBody>('error_not_found'), code: 'E3016', text: 'Цена изменилась' }
+    const giftBuy = vi.fn(async () => Promise.reject(new ApiError(409, e)))
+    const dearer: TariffsResponse = { tariffs: tariffs.tariffs.map((x) => ({ ...x, periods: x.periods.map((p) => (p.days === 90 ? { ...p, price: 80_000 } : p)) })) }
+    const list = vi.fn().mockResolvedValueOnce(tariffs).mockResolvedValue(dearer)
+    const s = setup({ giftBuy: giftBuy as never, tariffs: list, gifts: vi.fn(async () => ({ gifts: [] })) }, { balance: 100_000 })
+    const done = s.sheet.open({ action: 'giftBuy', tariff_id: 1, days: 90 })
+    await settle()
+    await s.sheet.pay()
+    await settle()
+    expect(giftBuy).toHaveBeenCalledWith(1, 90, 75_000, expect.any(String))
+    expect(s.sheet.price).toBe(80_000)
+    expect(s.sheet.failure).toContain('Цена изменилась')
+    expect(s.root.textContent).toContain('800 ₽')
+    expect(s.pays).toEqual([])
+    s.sheet.close()
+    expect((await failOf(done)).code).toBe('E3016')
   })
 
   it('тарифа нет: отказ с кодом «не найдено» после закрытия', async () => {

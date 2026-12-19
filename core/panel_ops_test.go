@@ -176,3 +176,47 @@ func TestPanelSquadsNoAddressIsDown(t *testing.T) {
 		t.Fatalf("сквады: %v", err)
 	}
 }
+
+// cancelPanel это панель, ответа которой абонент не дождался: первый перевыпуск ссылки обрывает ctx обработчика,
+// как его срок в 15 секунд при зависшей панели, и отдаёт ошибку. Дальше панель работает.
+type cancelPanel struct {
+	*coretest.Panel
+	cancel  func()
+	revokes int
+}
+
+func (p *cancelPanel) RevokeLink(ctx context.Context, ref string) (core.PanelResult, error) {
+	p.revokes++
+	if p.revokes == 1 {
+		p.cancel()
+		return core.PanelResult{}, ctx.Err()
+	}
+	return p.Panel.RevokeLink(ctx, ref)
+}
+
+// Перевыпуск ссылки из бота упёрся в срок обработчика: абонент получает ErrPanelDown, задача закрыта, и воркер
+// через 2 минуты не меняет ссылку сам. Иначе ссылка, полученная вторым нажатием, молча перестала бы работать.
+func TestRevokeTimeoutClosesTask(t *testing.T) {
+	e := newEnv(t)
+	sub := e.bought(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	p := &cancelPanel{Panel: e.panel, cancel: cancel}
+	c := core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: p, Notifier: e.notes, OwnerID: owner})
+	if _, err := c.RevokeLink(ctx, e.user.ID); !errors.Is(err, core.ErrPanelDown) {
+		t.Fatalf("ждали ErrPanelDown, получили %v", err)
+	}
+	if n := e.st.Pending(core.KindPanelOp); n != 0 {
+		t.Fatalf("неудавшийся перевыпуск ждёт повтора: %d", n)
+	}
+	e.clock.Add(3 * time.Minute)
+	if _, err := c.ProcessDue(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if p.revokes != 1 {
+		t.Fatalf("ссылку перевыпустили без нажатия: вызовов %d", p.revokes)
+	}
+	if s, _ := c.Sub(context.Background(), e.user.ID); s.SubURL != sub.SubURL {
+		t.Fatalf("ссылка сменилась без нажатия: было %s, стало %s", sub.SubURL, s.SubURL)
+	}
+}

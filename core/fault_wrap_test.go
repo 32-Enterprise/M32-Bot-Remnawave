@@ -37,6 +37,13 @@ func (s faultStore) Admins(a0 context.Context) (_ []core.Admin, err error) {
 	return
 }
 
+func (s faultStore) AnyPaid(a0 context.Context) (_ bool, err error) {
+	if err = s.f.hit("Store.AnyPaid"); err == nil {
+		return s.Inspect.AnyPaid(a0)
+	}
+	return
+}
+
 func (s faultStore) AppIcon(a0 context.Context) (_ []byte, _ time.Time, err error) {
 	if err = s.f.hit("Store.AppIcon"); err == nil {
 		return s.Inspect.AppIcon(a0)
@@ -586,6 +593,13 @@ func (s faultTx) CloseSession(a0 string, a1 time.Time) (err error) {
 func (s faultTx) CloseTgLinks(a0 int64, a1 time.Time) (err error) {
 	if err = s.f.hit("Tx.CloseTgLinks"); err == nil {
 		return s.Tx.CloseTgLinks(a0, a1)
+	}
+	return
+}
+
+func (s faultTx) CloseTgSessions(a0 int64, a1 int64, a2 time.Time) (err error) {
+	if err = s.f.hit("Tx.CloseTgSessions"); err == nil {
+		return s.Tx.CloseTgSessions(a0, a1, a2)
 	}
 	return
 }

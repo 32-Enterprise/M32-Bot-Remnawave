@@ -75,9 +75,8 @@ export const TASKS: TaskDef[] = [
     icon: 'chat',
     desc: 'Что видит абонент: Mini App, меню, цвет, тексты и разделы',
     links: [
-      link('miniapp', 'Mini App', 'Режим бота, название, иконка, полный экран', 'phone'),
+      link('brand', 'Бренд', 'Режим Mini App, название, иконка, цвет и вид', 'drop'),
       link('design', 'Меню и кнопки бота', 'Раскладка, свои пункты, значки, экраны', 'layout'),
-      link('palette', 'Цвет бренда', 'Для Mini App, кабинета и админки', 'drop'),
       link('texts', 'Тексты', 'Что пишут бот, кабинет и письма', 'doc'),
     ],
     subs: [
@@ -110,8 +109,8 @@ const OWNERS: Record<string, string> = {
   gateways: 'gateways',
   notify: 'notifications',
   design: 'design',
-  brand: 'palette',
-  miniapp: 'miniapp',
+  brand: 'brand',
+  miniapp: 'brand',
   maintenance: 'maintenance',
 }
 
@@ -150,6 +149,10 @@ const BY_GROUP: Record<string, string> = {
 
 /** Ключ токена бота: меняется только в «Опасных действиях», строкой не показывается. */
 export const TOKEN_KEY = 'bot.token'
+
+/** Служебный ключ: его меняет само ядро (internal) или кнопки экрана «Первая настройка» (setup). В «Настройках»
+ * и в поиске его нет. */
+export const serviceKey = (s: AdminSetting) => s.group === 'internal' || s.screen === 'setup'
 
 function subOf(s: AdminSetting): string {
   const pre = BY_PREFIX.find(([p]) => s.key.startsWith(p))
@@ -255,7 +258,7 @@ export function settingsPage(items: AdminSetting[], query = '', filter: Filter =
   let token: AdminSetting | null = null
   const values = new Map(items.map((s) => [s.key, s.value]))
   for (const s of items) {
-    if (s.group === 'internal' || !active(s, values)) continue
+    if (serviceKey(s) || !active(s, values)) continue
     if (s.key === TOKEN_KEY) {
       token = s
       continue

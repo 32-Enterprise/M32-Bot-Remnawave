@@ -32,7 +32,26 @@ func backoff(attempts int) time.Duration {
 	return 30 * time.Minute
 }
 
-// ProcessDue выполняет задачи, время которых пришло. Упавшая задача откладывается по backoff.
+// slowFail это отказ, после которого адресат задачи считается зависшим до конца прохода. Отказ сразу (панель ответила
+// ошибкой, соединение отвергнуто) очередь не держит. Зависший адресат держит её на тайм-аут клиента (панель 15 с,
+// почта 30 с) на каждой своей задаче, и подтверждение входа за полусотней таких задач пришло бы после своих 2 минут.
+const slowFail = 5 * time.Second
+
+// target это внешняя система, к которой идёт задача: панель, Telegram или почта. Неизвестный вид сам по себе.
+func target(kind string) string {
+	switch kind {
+	case KindPanelSync, KindPanelOp, KindConnectCheck:
+		return "panel"
+	case KindNotifyUser, KindNotifyAdmin, KindNotifyOwner, KindNotifyConfirm, KindStarsCancel:
+		return "telegram"
+	}
+	return kind
+}
+
+// ProcessDue выполняет задачи, время которых пришло. Упавшая задача откладывается по backoff от момента отказа:
+// отказ панели по тайм-ауту длится секунды, и пауза от начала прохода к его концу уже прошла бы.
+// Адресат отказал после slowFail: остальные его задачи в этом проходе не зовутся, а откладываются как упавшие
+// с той же ошибкой. Так проход держит не дольше одного тайм-аута на адресата, а задачи других адресатов идут.
 // Зовёт его один воркер: сразу после изменений (сигнал Kick) и раз в секунду.
 // Возвращает, сколько задач выполнено.
 func (c *Core) ProcessDue(ctx context.Context) (int, error) {
@@ -42,18 +61,28 @@ func (c *Core) ProcessDue(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	done := 0
+	hung := map[string]error{} // зависший в этом проходе адресат и его ошибка
 	for _, t := range tasks {
-		if err := c.runTask(ctx, t); err != nil {
-			attempts := t.Attempts + 1
-			if ferr := c.store.TaskFailed(ctx, t.ID, attempts, now.Add(backoff(attempts)), c.shortErr(err)); ferr != nil {
-				return done, ferr
+		to := target(t.Kind)
+		terr, skip := hung[to]
+		if !skip {
+			start := c.clock.Now()
+			if terr = c.runTask(ctx, t); terr == nil {
+				if err := c.store.TaskDone(ctx, t.ID, now); err != nil {
+					return done, err
+				}
+				done++
+				continue
 			}
-			continue
+			if c.clock.Now().Sub(start) >= slowFail {
+				hung[to] = terr
+			}
 		}
-		if err := c.store.TaskDone(ctx, t.ID, now); err != nil {
-			return done, err
+		attempts := t.Attempts + 1
+		next := c.clock.Now().Add(backoff(attempts))
+		if ferr := c.store.TaskFailed(ctx, t.ID, attempts, next, c.shortErr(terr)); ferr != nil {
+			return done, ferr
 		}
-		done++
 	}
 	return done, c.alertStuck(ctx, now)
 }

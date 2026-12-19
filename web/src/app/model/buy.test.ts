@@ -105,4 +105,29 @@ describe('покупка: расчёт и оплата', () => {
     expect(buy.failure).toBe('app.offline')
     expect(buyFn.mock.calls[0]?.[3]).toBe(buyFn.mock.calls[1]?.[3])
   })
+
+  it('поздний расчёт прежнего выбора не перетирает расчёт нового: итог и оплата по новому тарифу', async () => {
+    const answers: Record<number, (q: QuoteResponse) => void> = {}
+    const lost: Record<number, (e: unknown) => void> = {}
+    const quoteFn = vi.fn((id: number) => new Promise<QuoteResponse>((ok, no) => ((answers[id] = ok), (lost[id] = no))))
+    const buyFn = vi.fn(async () => golden<BuyResponse>('buy'))
+    const { buy } = flow({ quote: quoteFn, buy: buyFn })
+    const old = buy.loadQuote(1, 30)
+    const fresh = buy.loadQuote(2, 30)
+    answers[2]!({ ...quote, price: 50_000 })
+    await fresh
+    answers[1]!({ ...quote, price: 30_000 })
+    await old
+    expect(buy.quote).toEqual({ view: 'ready', q: { ...quote, price: 50_000 } })
+    await buy.pay(2, 30)
+    expect(buyFn).toHaveBeenCalledWith(2, 30, 50_000, expect.any(String))
+    // Поздний отказ прежнего расчёта тоже не затирает новый.
+    const again = buy.loadQuote(1, 30)
+    const last = buy.loadQuote(2, 30)
+    answers[2]!({ ...quote, price: 50_000 })
+    await last
+    lost[1]!(fail(404, 'E1001'))
+    await again
+    expect(buy.quote).toEqual({ view: 'ready', q: { ...quote, price: 50_000 } })
+  })
 })

@@ -155,8 +155,9 @@ export class MoneySheet {
       const me = get(this.#d.me)
       if (me.status === 'ready' && me.data.paid_trial) this.price = me.data.paid_trial.price
     } else {
-      await f.gift.pay(ask.tariff_id, ask.days)
+      await f.gift.pay(ask.tariff_id, ask.days, this.price)
       failure = f.gift.failure
+      if (failure) await this.#loadPrice(ask) // цена могла измениться (E3016): лист показывает ту, что сейчас
     }
     if (this.#w !== w) return
     this.busy = false
@@ -248,10 +249,11 @@ export class MoneySheet {
     this.#close(r)
   }
 
-  /** Закрыть лист кнопкой или фоном. Идёт ожидание: ответ pending, опрос продолжается до итога. */
+  /** Закрыть лист кнопкой, фоном, Escape или «Назад» Telegram. Идёт списание или счёт в кассе: лист не закрывается,
+   * иначе дизайн получил бы E7005 при уже списанных деньгах. Идёт ожидание: ответ pending, опрос продолжается до итога. */
   close(): void {
     const ask = this.ask
-    if (!ask) return
+    if (!ask || this.busy) return
     const step = this.step
     if (this.result) return this.#close(this.result)
     if (step.kind === 'wait') return this.#close({ action: ask.action, status: 'pending', payment_id: step.id })

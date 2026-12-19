@@ -159,7 +159,7 @@
   <div class="row acts">
     {#if r.link}<button class="quiet" onclick={() => copy(r.link)}>Ссылка</button>{/if}
     <button class="quiet" onclick={() => edit(r.promo)}>Править</button>
-    <button class="quiet" onclick={() => toggle(r.id, !r.active)}>{r.active ? 'Выключить' : 'Включить'}</button>
+    <button class="quiet onoff" onclick={() => toggle(r.id, !r.active)}>{r.active ? 'Выключить' : 'Включить'}</button>
   </div>
 {/snippet}
 {#snippet firstPromo()}<button class="primary" onclick={() => edit(null)}>Создать промокод</button>{/snippet}

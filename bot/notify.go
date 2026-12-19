@@ -22,8 +22,10 @@ func init() {
 
 var _ core.Notifier = (*Bot)(nil)
 
-// moneyVars это подстановки, в которых ядро передаёт копейки: бот пишет их рублями.
-var moneyVars = map[string]bool{"amount": true, "missing": true, "revenue": true}
+// moneyVars это подстановки, в которых ядро передаёт копейки: бот пишет их рублями. want и got это ожидаемая и
+// пришедшая сумма в тревоге о неверной сумме. Сумму не в рублях ядро шлёт готовой строкой с кодом валюты, её бот
+// не трогает.
+var moneyVars = map[string]bool{"amount": true, "missing": true, "revenue": true, "want": true, "got": true}
 
 // userButton это кнопка следующего шага под уведомлением абоненту: куда ведёт и какой текст. Уведомление без
 // кнопки тест пропускает, только если оно в списке noticeNoButton с причиной.
@@ -58,7 +60,9 @@ var userButton = map[string][2]string{
 	"notify.after_trial_unavailable": {"btn.choose_tariff", "buy"},
 	"notify.plan_dropped":            {"btn.balance", "bal"},
 	"notify.gift_refunded":           {"btn.balance", "bal"},
+	"notify.gift_closed_rest":        {"btn.balance", "bal"},
 	"notify.gift_plan_dropped":       {"btn.buy", "buy"},
+	"notify.plan_closed_rest":        {"btn.balance", "bal"},
 	"notify.bought_queued":           {"btn.sub", "sub"},
 	"notify.plan_started":            {"btn.sub", "sub"},
 	"notify.recurring_not_saved":     {"btn.topup", "tp"},
@@ -75,8 +79,9 @@ var userButton = map[string][2]string{
 // noticeHelp это уведомления, под которыми рядом с кнопкой шага стоит «Поддержка»: абонент мог застрять на настройке.
 var noticeHelp = map[string]bool{"notify.not_connected": true}
 
-// User шлёт уведомление абоненту новым сообщением, экран не трогает. Абонент заблокировал бота:
-// отметка «недоступен», задача считается выполненной, чтобы очередь не повторяла её впустую.
+// User шлёт уведомление абоненту новым сообщением, экран не трогает. Абонент заблокировал бота или чата с ботом
+// у него нет (не нажимал «Старт»): отметка «недоступен», задача считается выполненной, чтобы очередь не повторяла
+// её впустую. Отметку снимает его следующее сообщение боту.
 func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 	u, err := b.core.User(ctx, n.UserID)
 	if err != nil {
@@ -105,7 +110,7 @@ func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 	}
 	_, err = b.send(ctx, u.TgID, s)
 	var te *tg.Error
-	if errors.As(err, &te) && te.IsBlocked() {
+	if errors.As(err, &te) && (te.IsBlocked() || te.IsNoChat()) {
 		return b.core.MarkUnreachable(ctx, u.ID)
 	}
 	return err
@@ -124,8 +129,11 @@ var appRoute = map[string]string{
 
 // noticeButton это кнопка следующего шага под уведомлением, цветом по смыслу. В режиме app раздел с экраном в Mini App
 // открывается кнопкой web_app на этот экран; остальное это действие бота, раздел меню с noticeArg, чтобы открылся
-// сам раздел, а не экран «Открыть приложение».
+// сам раздел, а не экран «Открыть приложение». Раздел выключен (баланс, рефералы): уведомление без кнопки.
 func (b *Bot) noticeButton(r *req, key, act string) Button {
+	if !b.sectionOn(r, act) {
+		return Button{}
+	}
 	style := styleMain
 	if payAct[act] {
 		style = stylePay

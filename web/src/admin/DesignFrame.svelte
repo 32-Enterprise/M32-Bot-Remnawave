@@ -17,21 +17,23 @@
   import type { DesignPreview, PreviewLogKind } from '../app/design/preview'
   import type { LogMore } from '../app/design/host'
   import type { HomeKind } from '../app/model/home'
+  import type { PaletteView } from '../lib/types.gen'
   import { errText } from './api'
   import { cabinetTexts, frameBox, type PreviewFail, type PreviewTarget } from './customView'
-  import { session } from './session.svelte'
 
   // Свой дизайн в экране рамки телефона: фрейм-песочница и хост моста на абоненте-примере (app/design/preview.ts).
   // Адрес фрейму ставится, когда хост уже слушает: hello не теряется. До ready фрейм скрыт, как у абонента.
   // Страница не загрузилась: браузер события ошибки у фрейма не даёт, откат приходит от хоста по таймеру.
   // Состояние, тема и ширина меняются без перезагрузки фрейма: дизайн получает события. Новый адрес хостинга,
-  // сохранённый после загрузки страницы, политика страницы не пускает: это тоже откат с причиной csp.
+  // сохранённый после загрузки страницы, политика страницы не пускает: это тоже откат с причиной csp. Палитру
+  // дизайн получает при подключении: другой цвет показывает новый фрейм (его ставит телефон).
   let {
     target,
     kind,
     scheme,
     width,
     name,
+    palette,
     onlog,
     onfail,
   }: {
@@ -40,6 +42,7 @@
     scheme: 'light' | 'dark'
     width: number
     name: string
+    palette: PaletteView | null
     onlog: (kind: PreviewLogKind, detail: string, more?: LogMore) => void
     onfail: (reason: PreviewFail) => void
   } = $props()
@@ -61,14 +64,14 @@
     Promise.all([loadPreview(), cabinetTexts()]).then(
       ([m, texts]) => {
         // Палитра из состояния админки это прокси Svelte: в порт уходит её простая копия.
-        const palette = session.me ? $state.snapshot(session.me.palette) : null
-        if (stopped || !palette) return
+        const colors = palette ? $state.snapshot(palette) : null
+        if (stopped || !colors) return
         const first = frameBox(width)
         preview = m.previewDesign({
           frame,
           origin: t.origin,
           win: window,
-          palette,
+          palette: colors,
           t: texts.t,
           texts: get(texts.dict),
           appName: name.trim(),

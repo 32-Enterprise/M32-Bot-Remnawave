@@ -2,6 +2,7 @@
   import type { AdminBroadcast, AdminBroadcastList, AdminSegmentCount, AdminSettingResult } from '../lib/types.gen'
   import { api, errText, qs } from './api'
   import { bcView, segments } from './broadcastView'
+  import { cap } from './format'
   import { trackPending } from './ui/confirms.svelte'
   import Field from './ui/Field.svelte'
   import Note from './ui/Note.svelte'
@@ -91,7 +92,7 @@
     <h2>Новая рассылка</h2>
     <form class="form2" onsubmit={create}>
       <Field label="Кому" id="seg" hint={count === null ? 'Считаем получателей…' : `Получателей: ${count}`} wide>
-        <select id="seg" bind:value={segment}>{#each segments as s (s.id)}<option value={s.id}>{s.title}</option>{/each}</select>
+        <select id="seg" bind:value={segment}>{#each segments as s (s.id)}<option value={s.id}>{cap(s.title)}</option>{/each}</select>
       </Field>
       <Field label="Текст" id="txt" hint="До 4096 знаков" wide><textarea id="txt" rows="8" maxlength="4096" bind:value={text}></textarea></Field>
       <Field label="Подпись кнопки" id="bt" hint="Необязательно"><input id="bt" maxlength="64" bind:value={buttonText} /></Field>
@@ -112,9 +113,11 @@
 </div>
 
 {#snippet progress(r: Row)}
-  <div class="prog">
-    <progress max="100" value={r.progress}></progress><span class="num">{r.progress}%</span>
-  </div>
+  {#if !r.draft}
+    <div class="prog">
+      <progress max="100" value={r.progress}></progress><span class="num">{r.progress}%</span>
+    </div>
+  {/if}
   <small class="muted">{r.counts}</small>
 {/snippet}
 {#snippet firstBroadcast()}<button onclick={() => document.getElementById('txt')?.focus()}>Написать рассылку</button>{/snippet}
@@ -189,5 +192,13 @@
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+  .prog progress {
+    flex: 1;
+    min-width: 80px;
+  }
+  .prog .num {
+    flex: none;
+    white-space: nowrap;
   }
 </style>

@@ -15,11 +15,11 @@ func TestBuyGiftReplayReturnsSameCode(t *testing.T) {
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
 	e.topup(t, 100000)
-	first, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey)
+	first, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey)
+	again, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if err != nil || !again.Replayed || again.Code != first.Code {
 		t.Fatalf("повтор: %+v %v", again, err)
 	}
@@ -29,12 +29,12 @@ func TestBuyGiftReplayReturnsSameCode(t *testing.T) {
 	if _, err := e.c.ClaimGift(ctx, newEnvUser(t, e, 2002), first.Code); err != nil {
 		t.Fatal(err)
 	}
-	after, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey)
+	after, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if err != nil || !after.Replayed || after.Code != "" {
 		t.Fatalf("повтор после получения: %+v %v", after, err)
 	}
 	// Чужой ключ и чужой абонент дают другой код.
-	other, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, "gift-key-0000000002")
+	other, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), "gift-key-0000000002")
 	if err != nil || other.Code == first.Code {
 		t.Fatalf("другой ключ: %+v %v", other, err)
 	}
@@ -50,18 +50,18 @@ func TestGiftCodeStableAcrossRestart(t *testing.T) {
 	}
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	e.topup(t, 1000)
-	first, err := mk().BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey)
+	first, err := mk().BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := mk().BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey)
+	again, err := mk().BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if err != nil || again.Code != first.Code {
 		t.Fatalf("после перезапуска: %+v %v", again, err)
 	}
 	// С другим секретом код другой: по ключу из базы без секрета ссылку не собрать.
 	other := core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner,
 		GiftKey: []byte("another secret another secret 12")})
-	if got, err := other.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey); err != nil || got.Code == first.Code {
+	if got, err := other.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey); err != nil || got.Code == first.Code {
 		t.Fatalf("другой секрет: %+v %v", got, err)
 	}
 }
@@ -71,7 +71,7 @@ func TestGiftCodeShowAgain(t *testing.T) {
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
 	e.topup(t, 100000)
-	out, _ := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey)
+	out, _ := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	id := out.Gift.ID
 	code, g, err := e.c.GiftCode(ctx, e.user.ID, id)
 	if err != nil || code != out.Code || g.ID != id {
@@ -91,7 +91,7 @@ func TestGiftCodeShowAgain(t *testing.T) {
 		t.Errorf("после получения: %v", err)
 	}
 	// Срок вышел: ссылку не показываем.
-	out2, _ := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, "gift-key-0000000002")
+	out2, _ := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), "gift-key-0000000002")
 	e.clock.Add(31 * 24 * time.Hour)
 	if _, _, err := e.c.GiftCode(ctx, e.user.ID, out2.Gift.ID); !errors.Is(err, core.ErrGiftGone) {
 		t.Errorf("после срока: %v", err)
@@ -103,7 +103,7 @@ func TestCancelGift(t *testing.T) {
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
 	e.topup(t, 30000)
-	out, _ := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey)
+	out, _ := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	stranger := newEnvUser(t, e, 2002)
 	if _, err := e.c.CancelGift(ctx, stranger, out.Gift.ID); !errors.Is(err, core.ErrNotFound) {
 		t.Fatalf("чужой подарок вернули: %v", err)
@@ -119,7 +119,7 @@ func TestCancelGift(t *testing.T) {
 		t.Fatalf("возвращённый подарок получен: %v", err)
 	}
 	// Полученный подарок не возвращается.
-	out2, _ := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, "gift-key-0000000002")
+	out2, _ := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), "gift-key-0000000002")
 	if _, err := e.c.ClaimGift(ctx, stranger, out2.Code); err != nil {
 		t.Fatal(err)
 	}

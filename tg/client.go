@@ -64,6 +64,14 @@ func (e *Error) IsBlocked() bool {
 	return strings.Contains(d, "bot was blocked by the user") || strings.Contains(d, "user is deactivated")
 }
 
+// IsNoChat: у человека нет чата с ботом, писать ему первым бот не может. Он не нажимал «Старт» (вошёл в Mini App
+// из профиля бота, перенесён под новый бот) или такого чата нет.
+func (e *Error) IsNoChat() bool {
+	d := strings.ToLower(e.Description)
+	return (e.Code == http.StatusForbidden && strings.Contains(d, "bot can't initiate conversation")) ||
+		(e.Code == http.StatusBadRequest && strings.Contains(d, "chat not found"))
+}
+
 // IsNotFound: сообщение или тему править нельзя, их нет.
 func (e *Error) IsNotFound() bool {
 	d := strings.ToLower(e.Description)

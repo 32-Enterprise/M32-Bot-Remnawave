@@ -47,6 +47,7 @@ const shellNames = [
   './SettingEdit.svelte',
   './SettingsDanger.svelte',
   './ui/Toggle.svelte',
+  './Setup.svelte',
 ]
 const parts = Object.keys(files).filter((n) => n.startsWith('./ui/') && !shellNames.includes(n))
 const shell = [{ name: 'css', src: [tokens, css].join('\n') }, ...[...shellNames, ...parts].map((name) => ({ name, src: styleOf(files[name] ?? '') }))]

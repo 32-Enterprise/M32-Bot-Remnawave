@@ -203,8 +203,9 @@ func autopayCovers(tx Tx, s Subscription) (bool, error) {
 		// не ждёт, а позднее списание кассы за тот срок второй срок не купит (coveredByOther).
 		return cs.Fails == 0, nil
 	}
-	// После отказа повтор идёт через сутки: если он уже позже окончания, автоплатёж не успевает и продлевает баланс.
-	if cs.Fails > 0 && !cs.NextAt.Before(s.ExpiresAt) {
+	// Следующее списание не раньше окончания (повтор после отказа через сутки или списание этого срока вернули):
+	// автоплатёж не успевает, продлевает баланс.
+	if !cs.NextAt.Before(s.ExpiresAt) {
 		return false, nil
 	}
 	return true, nil

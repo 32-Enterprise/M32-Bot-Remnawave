@@ -15,11 +15,13 @@ import (
 )
 
 // newAttentionEnv это ядро с ручной кассой, Stars и кассой Pally и привязанной группой уведомлений:
-// без сигналов «Нужно внимание» пуст.
+// без сигналов «Нужно внимание» пуст. Первая настройка скрыта, как у бота, который уже работает: её сигнал
+// проверяет TestAttentionSetup.
 func newAttentionEnv(t *testing.T) *consoleEnv {
 	t.Helper()
 	ctx := context.Background()
 	e := newConsoleEnv(t)
+	e.set(t, "setup.done", "true")
 	e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner,
 		Sender: e.sender, Gateways: []core.Gateway{manual.New(e.cfg), stars.New(e.cfg), paypalych.New(e.cfg, "", nil)}})
 	code, err := e.c.NewChatCode(ctx, core.AsActor(owner))

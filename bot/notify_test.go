@@ -64,6 +64,38 @@ func TestBlockedMarksUnreachable(t *testing.T) {
 	}
 }
 
+// Абонент не нажимал «Старт» (вошёл в Mini App из профиля бота, перенесён из панели под новым ботом) или чата с ботом
+// у него нет: Telegram не даёт ему писать. Задача закрывается отметкой «недоступен», как при блоке, а не повторяется
+// каждые 30 минут; «Старт» отметку снимает.
+func TestNoChatMarksUnreachable(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+	}{
+		{"не нажимал Старт", &tg.Error{Code: 403, Description: "Forbidden: bot can't initiate conversation with a user"}},
+		{"чата нет", &tg.Error{Code: 400, Description: "Bad Request: chat not found"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ctx := context.Background()
+			e := newEnv(t)
+			u := e.start(t)
+			e.api.sendErr = c.err
+			if err := e.b.User(ctx, core.NotifyTask{UserID: u.ID, Key: "notify.remind", Vars: map[string]string{"days": "3"}}); err != nil {
+				t.Fatalf("задача должна закрыться, а не повторяться: %v", err)
+			}
+			if got, _ := e.c.User(ctx, u.ID); got.UnreachableAt.IsZero() {
+				t.Fatal("абонент не отмечен недоступным")
+			}
+			e.api.sendErr = nil
+			e.text(t, userTg, "/start")
+			if got, _ := e.c.User(ctx, u.ID); !got.UnreachableAt.IsZero() {
+				t.Fatal("нажал «Старт», а отметка осталась")
+			}
+		})
+	}
+}
+
 func TestBindGroup(t *testing.T) {
 	e := newEnv(t)
 	code, _ := e.c.NewChatCode(context.Background(), e.c.ConsoleActor())
@@ -170,6 +202,18 @@ func TestTopicRecreated(t *testing.T) {
 	got := render(e.api.take())
 	if !strings.Contains(got, "== topic") || !strings.Contains(got, "расхождения: 2") {
 		t.Fatalf("тема не пересоздана: %s", got)
+	}
+}
+
+// Проверочное сообщение первой настройки уходит владельцу в личку коротким текстом по ключу, а не самим ключом.
+func TestSetupCheckToOwner(t *testing.T) {
+	e := newEnv(t)
+	if err := e.b.Owner(context.Background(), core.AdminTask{Key: "admin.setup_check"}); err != nil {
+		t.Fatal(err)
+	}
+	c := e.api.take()
+	if len(c) != 1 || c[0].chat != owner || !strings.HasPrefix(c[0].text, "Проверка из админки") {
+		t.Fatalf("проверочное сообщение: %s", render(c))
 	}
 }
 

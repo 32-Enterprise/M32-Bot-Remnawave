@@ -198,11 +198,17 @@ func TestEvents(t *testing.T) {
 	refund := func(refunded, full string) (core.GatewayEvent, error) {
 		return g.Verify(hook(t, "event_refund.tmpl", p, 0, testHook, "{{REFUNDED}}", refunded, "{{FULL}}", full))
 	}
-	if ev, err := refund("316", "true"); err != nil || ev.Status != core.PayRefunded || ev.PaymentID != 7 || ev.ExternalID != "" {
+	if ev, err := refund("316", "true"); err != nil || ev.Status != core.PayRefunded || ev.PaymentID != 7 || ev.ExternalID != "" || ev.Refunded != 0 {
 		t.Errorf("полный возврат: %+v %v", ev, err)
 	}
-	if ev, err := refund("100", "false"); err != nil || ev.Status != core.PayPending {
+	// Частичный приходит с суммой всех возвратов по платежу: по ней ядро не отменяет зачисление, а шлёт тревогу.
+	if ev, err := refund("100", "false"); err != nil || ev.Status != core.PayRefunded || ev.Refunded != 100 || ev.PaymentID != 7 {
 		t.Errorf("частичный возврат: %+v %v", ev, err)
+	}
+	// Частичный возврат чужого платежа (без нашего номера) не ошибка, как раньше: событие принято и пропущено.
+	foreign := hook(t, "event_refund.tmpl", core.Payment{}, 0, testHook, "{{REFUNDED}}", "100", "{{FULL}}", "false")
+	if ev, err := g.Verify(foreign); err != nil || ev.Status != core.PayPending {
+		t.Errorf("частичный возврат без нашего номера: %+v %v", ev, err)
 	}
 }
 

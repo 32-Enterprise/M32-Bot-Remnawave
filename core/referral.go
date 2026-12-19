@@ -24,10 +24,14 @@ func newRefCode() string {
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 // registerTx создаёт абонента с личным реферальным кодом. Пригласивший записывается только здесь,
-// при первом входе, поэтому старый абонент по чужой ссылке пригласившего не меняет.
+// при первом входе, поэтому старый абонент по чужой ссылке пригласившего не меняет. Telegram, которого отвязали
+// от аккаунта с пробным, приносит новому аккаунту пробный использованным.
 func (c *Core) registerTx(tx Tx, tgID int64, username, lang, refCode string, now time.Time) (User, error) {
 	u, err := createUserTx(tx, tgID, username, lang, refCode, now)
 	if err != nil {
+		return u, err
+	}
+	if u.TrialUsed, err = keepTgTrial(tx, u.ID, tgID); err != nil {
 		return u, err
 	}
 	return u, enqueueAdmin(tx, AdminTask{Topic: TopicNew, Key: "admin.new_user", Vars: userVars(u)}, now)
@@ -70,14 +74,14 @@ func userVars(u User) map[string]string {
 }
 
 // paidEnough говорит, что абонент заплатил настоящими деньгами не меньше порога: с этого момента за него идут
-// реферальные бонусы. Порог это ref.min_paid, но не меньше бонуса приглашённому и хоть что-то при нуле: иначе
-// своя копеечная оплата по своей ссылке приносила бы больше, чем стоила.
-func (c *Core) paidEnough(tx Tx, userID int64) (bool, error) {
+// реферальные бонусы. Порог это ref.min_paid, но не меньше бонуса приглашённому, фиксированной части бонуса fixed
+// и хоть что-то при нуле: иначе своя копеечная оплата по своей ссылке приносила бы больше, чем стоила.
+func (c *Core) paidEnough(tx Tx, userID, fixed int64) (bool, error) {
 	sum, err := tx.PaidSum(userID)
 	if err != nil {
 		return false, err
 	}
-	return sum > 0 && sum >= max(c.cfg.Int("ref.min_paid"), c.cfg.Int("ref.welcome_bonus")), nil
+	return sum > 0 && sum >= max(c.cfg.Int("ref.min_paid"), c.cfg.Int("ref.welcome_bonus"), fixed), nil
 }
 
 // realPart отдаёт, сколько из цены покупки оплачено настоящими деньгами, и списывает это из остатка: оплаты кассой
@@ -117,7 +121,7 @@ func (c *Core) welcomeBonus(tx Tx, userID int64, now time.Time) error {
 	if err != nil || u.ReferrerID == 0 || u.ReferrerID == u.ID {
 		return err
 	}
-	if ok, err := c.paidEnough(tx, userID); err != nil || !ok {
+	if ok, err := c.paidEnough(tx, userID, 0); err != nil || !ok {
 		return err
 	}
 	_, err = credit(tx, now, entry{UserID: u.ID, Amount: bonus, Reason: ReasonReferral, Ref: RefRefWelcome, RefID: u.ID})
@@ -130,8 +134,9 @@ func (c *Core) welcomeBonus(tx Tx, userID int64, now time.Time) error {
 // referralBonus начисляет пригласившему бонус за покупку приглашённого по режиму ref.reward. В режиме дней
 // это дни за первую покупку (daysBonus). В режиме денег за первую покупку действуют ref.first_percent
 // и ref.first_fixed, за следующие ref.each_percent, бонус уникален для каждой покупки. Деньги идут только
-// за абонента, который заплатил настоящими деньгами не меньше порога (paidEnough), а процент считается от той
-// части цены, что оплачена настоящими деньгами (realPart): деньги админа, промокода и подарков процента не дают.
+// за абонента, который заплатил настоящими деньгами не меньше порога (paidEnough) и не меньше ref.first_fixed:
+// фиксированный бонус не больше оплаченного. Процент считается от той части цены, что оплачена настоящими
+// деньгами (realPart): деньги админа, промокода и подарков процента не дают.
 func (c *Core) referralBonus(tx Tx, buyer User, refType RefType, refID, price int64, now time.Time) error {
 	if buyer.ReferrerID == 0 || buyer.ReferrerID == buyer.ID || price <= 0 || !c.Feature(FeatureReferrals) {
 		return nil
@@ -144,7 +149,7 @@ func (c *Core) referralBonus(tx Tx, buyer User, refType RefType, refID, price in
 	if c.RefReward() == RefRewardDays {
 		return c.daysBonus(tx, buyer, now)
 	}
-	if ok, err := c.paidEnough(tx, buyer.ID); err != nil || !ok {
+	if ok, err := c.paidEnough(tx, buyer.ID, c.cfg.Int("ref.first_fixed")); err != nil || !ok {
 		return err
 	}
 	first, err := tx.AddNotice(buyer.ID, "ref_first_buy", "1", now)

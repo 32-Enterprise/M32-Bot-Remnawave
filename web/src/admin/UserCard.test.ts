@@ -39,7 +39,7 @@ describe('карточка абонента', () => {
     flushSync()
     const pays = r.root.querySelector('table[aria-label="Платежи абонента"]')!
     expect(pays.querySelectorAll('tbody tr')).toHaveLength(2)
-    expect(pays.querySelector('tbody tr .pill.ok')?.textContent).toBe('оплачен')
+    expect(pays.querySelector('tbody tr .pill.ok')?.textContent).toBe('Оплачен')
     let text = r.root.textContent ?? ''
     expect(text).toContain('Telegram Stars')
     expect(text).toContain('покупка')

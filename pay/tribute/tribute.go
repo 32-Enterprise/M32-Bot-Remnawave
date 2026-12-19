@@ -147,7 +147,8 @@ func (g *Gateway) donation(ctx context.Context, h hook) (core.GatewayEvent, erro
 	case err == nil:
 		ev.PaymentID = p.ID
 	case errors.Is(err, core.ErrNotFound):
-		// Ожидающего платежа нет: ядро ответит «неизвестный платёж», вебхук принят.
+		// Ожидающего платежа нет: ядро ответит «неизвестный платёж», вебхук принят. Донат знакомого абонента
+		// не теряется молча: о нём ядро уже сообщило админам и абоненту (core.FindPending).
 	default:
 		return ev, errors.New("платёж Tribute не найден из-за ошибки хранилища")
 	}

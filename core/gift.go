@@ -60,12 +60,17 @@ type GiftOutcome struct {
 	Short    *Shortfall
 }
 
-// BuyGift покупает подарок с баланса по ключу повтора: цена тарифа на сегодня списывается, подарок записывается
-// и отдаётся его код. Не хватает денег: ничего не списано, отдаётся недостача, пополнить можно на разницу.
+// BuyGift покупает подарок с баланса по ключу повтора. price это цена срока, которую абонент видел на экране
+// (GiftQuote или список тарифов): другая цена в транзакции даёт ErrPriceChanged, ничего не списано, как у покупки
+// тарифа. Цена совпала: она списывается, подарок записывается и отдаётся его код. Не хватает денег: ничего
+// не списано, отдаётся недостача, пополнить можно на разницу.
 // Повтор с тем же ключом отдаёт тот же подарок и тот же код, пока подарок не забран. Пока подарок не забрали, он ничего не продлевает и реферальный бонус не начисляется.
-func (c *Core) BuyGift(ctx context.Context, userID, tariffID int64, days int, key string) (GiftOutcome, error) {
+func (c *Core) BuyGift(ctx context.Context, userID, tariffID int64, days int, price int64, key string) (GiftOutcome, error) {
 	if err := CheckRequestKey(key); err != nil {
 		return GiftOutcome{}, err
+	}
+	if price <= 0 {
+		return GiftOutcome{}, ErrInvalid
 	}
 	if !c.cfg.Bool("gifts.enabled") {
 		return GiftOutcome{}, ErrGiftOff
@@ -87,6 +92,9 @@ func (c *Core) BuyGift(ctx context.Context, userID, tariffID int64, days int, ke
 		}
 		if p.Price <= 0 {
 			return false, ErrInvalid
+		}
+		if p.Price != price {
+			return false, ErrPriceChanged
 		}
 		if buyer.Balance < p.Price {
 			out.Short = &Shortfall{Price: p.Price, Balance: buyer.Balance, Missing: p.Price - buyer.Balance}

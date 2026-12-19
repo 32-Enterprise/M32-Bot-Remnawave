@@ -235,7 +235,7 @@ func TestRefundClosesOpenGift(t *testing.T) {
 	if err := c.Credit(ctx, "stars", core.GatewayEvent{PaymentID: p.ID, ExternalID: "gift-ch", ExtAmount: inv.ExtAmount, Status: core.PayPaid}); err != nil {
 		t.Fatal(err)
 	}
-	out, err := c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey)
+	out, err := c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,12 +277,12 @@ func TestRefundKeepsClaimedGift(t *testing.T) {
 	if err := c.Credit(ctx, "stars", core.GatewayEvent{PaymentID: p.ID, ExternalID: "gift-ch2", ExtAmount: inv.ExtAmount, Status: core.PayPaid}); err != nil {
 		t.Fatal(err)
 	}
-	old, _ := c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey)
+	old, _ := c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if _, err := c.ClaimGift(ctx, newEnvUser(t, e.env, 2002), old.Code); err != nil {
 		t.Fatal(err)
 	}
-	fresh1, _ := c.BuyGift(ctx, e.user.ID, tr.ID, 30, "gift-key-0000000002")
-	fresh2, _ := c.BuyGift(ctx, e.user.ID, tr.ID, 30, "gift-key-0000000003")
+	fresh1, _ := c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), "gift-key-0000000002")
+	fresh2, _ := c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), "gift-key-0000000003")
 	// На балансе 0, остаток 30000: закрываются оба открытых, полученный остаётся.
 	if err := c.RefundStars(ctx, core.AsActor(owner), p.ID); err != nil {
 		t.Fatal(err)

@@ -1,4 +1,5 @@
 import { dt, rub } from './format'
+import { segments } from './segments'
 
 // Подробности записи журнала по-человечески: подписи ключей, деньги рублями, JSON раскрыт, разметка убрана.
 // Экраны берут detailsText и plain через labels.ts.
@@ -8,27 +9,41 @@ const detailTitles: Record<string, string> = {
   action: 'действие',
   active: 'включён',
   admin: 'админ',
+  agent: 'браузер',
   amount: 'сумма',
+  balances: 'балансов',
+  blocked: 'заблокировали бота',
+  button_text: 'кнопка',
+  button_url: 'ссылка кнопки',
   by: 'кто',
   bytes: 'размер, байт',
   chat: 'группа',
   code: 'код',
+  codes: 'коды',
   comment: 'комментарий',
   count: 'количество',
+  created: 'создано',
+  data: 'данные',
   days: 'дней',
   email: 'почта',
   error: 'ошибка',
+  failed: 'не удалось',
+  fields: 'поля',
   file: 'файл',
+  files: 'файлов',
+  filled: 'дополнено',
   from: 'откуда',
   gateway: 'касса',
   id: 'номер',
   ip: 'адрес',
+  items: 'настройки',
   key: 'настройка',
   kind: 'вид',
   lang: 'язык',
   len: 'длина',
   max: 'предел',
   max_uses: 'активаций',
+  message: 'сообщение ушло',
   mime: 'тип',
   minutes: 'минут',
   new: 'стало',
@@ -36,7 +51,14 @@ const detailTitles: Record<string, string> = {
   new_only: 'только новым',
   old: 'было',
   on: 'включено',
+  panel: 'панель отвечает',
   payment_id: 'платёж',
+  percent: 'процент',
+  perms: 'права',
+  preview: 'текст',
+  prices: 'цены',
+  promos: 'промокодов',
+  reason: 'причина',
   reset: 'сброс',
   result: 'итог',
   screen: 'экран',
@@ -63,10 +85,18 @@ const detailTitles: Record<string, string> = {
 const money = new Set(['amount'])
 const times = new Set(['until'])
 const flags: Record<string, string> = { true: 'да', false: 'нет' }
+// Служебные отпечатки (текст рассылки, вход в админку) владельцу ничего не говорят: в подробностях их нет.
+const hidden = new Set(['hash', 'nonce_hash'])
+// Вид промокода словами; у промокода на деньги значение в копейках и показывается рублями.
+const kindTitles: Record<string, string> = { money: 'деньги', days: 'дни' }
+const segmentTitles: Record<string, string> = Object.fromEntries(segments.map((s) => [s.id, s.title]))
 
-function detailValue(key: string, v: string): string {
-  if (money.has(key) && /^-?\d+$/.test(v)) return rub(Number(v))
+function detailValue(key: string, v: string, all: Record<string, unknown>): string {
+  const kop = money.has(key) || (key === 'value' && all.kind === 'money')
+  if (kop && /^-?\d+$/.test(v)) return rub(Number(v))
   if (times.has(key) && /^\d{4}-\d{2}-\d{2}T/.test(v)) return dt(v)
+  if (key === 'kind' && kindTitles[v]) return kindTitles[v]
+  if (key === 'segment' && segmentTitles[v]) return segmentTitles[v]
   return flags[v] ?? (shorten(plain(v)) || '—')
 }
 
@@ -98,6 +128,7 @@ function jsonObject(v: string): Record<string, unknown> | null {
 
 function pairs(details: Record<string, unknown>): string[] {
   return Object.keys(details)
+    .filter((k) => !hidden.has(k))
     .sort()
     .flatMap((k) => {
       const raw = details[k]
@@ -106,7 +137,7 @@ function pairs(details: Record<string, unknown>): string[] {
       // Обёртка запроса на «Да» (details) раскрывается без своей подписи.
       if (inner && k === 'details') return pairs(inner)
       if (inner) return [`${detailTitles[k] ?? k} ${pairs(inner).join(', ')}`]
-      return [`${detailTitles[k] ?? k} ${detailValue(k, v)}`]
+      return [`${detailTitles[k] ?? k} ${detailValue(k, v, details)}`]
     })
 }
 
