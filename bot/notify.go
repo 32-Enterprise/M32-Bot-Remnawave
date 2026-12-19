@@ -121,8 +121,11 @@ var appRoute = map[string]string{
 
 // noticeButton это кнопка следующего шага под уведомлением, цветом по смыслу. В режиме app раздел с экраном в Mini App
 // открывается кнопкой web_app на этот экран; остальное это действие бота, раздел меню с noticeArg, чтобы открылся
-// сам раздел, а не экран «Открыть приложение».
+// сам раздел, а не экран «Открыть приложение». Раздел выключен (баланс, рефералы): уведомление без кнопки.
 func (b *Bot) noticeButton(r *req, key, act string) Button {
+	if !b.sectionOn(r, act) {
+		return Button{}
+	}
 	style := styleMain
 	if payAct[act] {
 		style = stylePay
