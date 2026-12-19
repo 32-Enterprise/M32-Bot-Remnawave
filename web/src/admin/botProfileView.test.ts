@@ -55,7 +55,7 @@ describe('профиль бота', () => {
     const max = st.photo_max_bytes
     expect(photoProblem({ type: 'image/jpeg', size: max }, max)).toBe('')
     expect(photoProblem({ type: 'image/png', size: 10 }, max)).toBe('')
-    expect(photoProblem({ type: 'image/png', size: max + 1 }, max)).toBe('Файл тяжелее 5.0 МБ')
+    expect(photoProblem({ type: 'image/png', size: max + 1 }, max)).toBe('Файл тяжелее 5 МБ')
     expect(photoProblem({ type: 'image/gif', size: 10 }, max)).toBe('Нужен файл JPG или PNG')
   })
 })

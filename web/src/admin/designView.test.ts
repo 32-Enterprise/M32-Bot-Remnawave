@@ -138,6 +138,6 @@ describe('фото экрана', () => {
     const max = design.limits.photo_bytes
     expect(photoProblem({ size: 1000 }, max)).toBe('')
     expect(photoProblem({ size: 10 }, max)).toBe('')
-    expect(photoProblem({ size: max + 1 }, max)).toContain('5.0 МБ')
+    expect(photoProblem({ size: max + 1 }, max)).toContain('5 МБ')
   })
 })

@@ -113,7 +113,7 @@ describe('подписи вместо кодов в карточке', () => {
     const v = cardView({ ...c, payments: [pay] })
     expect(v.ledger.map((e) => e.reason)).toEqual(['покупка', 'правка админом'])
     expect(v.ledger[0]?.minus).toBe(true)
-    expect(v.payments[0]).toMatchObject({ gateway: 'Перевод по реквизитам', status: 'ожидает' })
+    expect(v.payments[0]).toMatchObject({ gateway: 'Перевод по реквизитам', status: 'Ожидает' })
     expect(v.audit[0]?.action).toBe('правка баланса')
     expect(v.lang).toBe('русский')
     expect(v.plates.map((p) => p.text)).toEqual(['Активна', 'с января 2026'])

@@ -153,9 +153,9 @@ describe('«Бренд»: картинки экранов бота', () => {
   })
 
   it('картинка не уложилась в предел: понятный отказ, ставить нечего', async () => {
-    vi.mocked(makeShots).mockRejectedValueOnce(new Error('Картинка тяжелее 5.0 МБ даже при сжатии'))
+    vi.mocked(makeShots).mockRejectedValueOnce(new Error('Картинка тяжелее 5 МБ даже при сжатии'))
     const { root } = await made()
-    expect(alert(root)).toBe('Картинка тяжелее 5.0 МБ даже при сжатии')
+    expect(alert(root)).toBe('Картинка тяжелее 5 МБ даже при сжатии')
     expect(thumbs(root)).toEqual([])
     expect(root.textContent).not.toContain('Поставить на экраны без фото')
   })
