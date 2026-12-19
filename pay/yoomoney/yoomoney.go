@@ -143,10 +143,17 @@ func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent
 			other = true
 			continue
 		}
-		// В истории amount это сумма на кошельке получателя, то есть за вычетом комиссии карты. Сверяется как есть:
-		// не сошлась, значит ядро не зачислит, и админ получит тревогу. Подгонять сумму под счёт нельзя.
-		if ev.ExtAmount, err = pay.Kopecks(string(op.Amount)); err != nil {
+		// В истории amount это сумма на кошельке получателя, то есть за вычетом комиссии, а суммы списания
+		// с плательщика API не отдаёт. Поэтому сверяется, как в уведомлении, сумма списания: это сумма счёта,
+		// если пришедшее с ней сходится по правилу feeFits. Не сходится: сверяется пришедшее как есть,
+		// ядро не зачислит, и админ получит тревогу.
+		got, err := pay.Kopecks(string(op.Amount))
+		if err != nil {
 			return ev, err
+		}
+		ev.ExtAmount = got
+		if feeFits(p.ExtAmount, got) {
+			ev.ExtAmount = p.ExtAmount
 		}
 		ev.Status = core.PayPaid
 		return ev, nil
@@ -253,7 +260,7 @@ func parse(f url.Values) (core.GatewayEvent, error) {
 	k := got
 	if raw := f.Get("withdraw_amount"); raw != "" {
 		w, err := pay.Kopecks(raw)
-		if err != nil || w < got || (w-got)*100 > w*maxFeePercent {
+		if err != nil || !feeFits(w, got) {
 			return core.GatewayEvent{}, errors.New("сумма списания в уведомлении ЮMoney не сходится с подписанной суммой")
 		}
 		k = w
@@ -264,6 +271,12 @@ func parse(f url.Values) (core.GatewayEvent, error) {
 
 // maxFeePercent это предел комиссии ЮMoney при оплате картой, с запасом: разница сумм больше считается подменой.
 const maxFeePercent = 5
+
+// feeFits говорит, что сумма списания с плательщика w сходится с суммой got, пришедшей на кошелёк:
+// w не меньше got и больше него не дальше комиссии ЮMoney.
+func feeFits(w, got int64) bool {
+	return w >= got && (w-got)*100 <= w*maxFeePercent
+}
 
 // rubles превращает копейки в строку рублей без float: 12345 это "123.45".
 func rubles(kop int64) string {
