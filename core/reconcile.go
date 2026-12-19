@@ -2,12 +2,15 @@ package core
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"time"
 )
 
 // Reconcile сверяет базу с панелью. Если абонент в панели расходится с базой (кто-то поправил его руками),
-// ставится задача вернуть панель к базе, а админ получает одно сообщение о расхождениях.
+// ставится задача вернуть панель к базе, а админ получает одно сообщение о расхождениях. Абонента, которого
+// в панели нет (удалили руками, панель восстановили из старой копии), сверка видит выключенным: у живой подписки
+// это расхождение, и синхронизация создаёт его заново.
 // Возвращает число расхождений.
 func (c *Core) Reconcile(ctx context.Context) (int, error) {
 	subs, err := c.store.SubsInPanel(ctx)
@@ -22,7 +25,9 @@ func (c *Core) Reconcile(ctx context.Context) (int, error) {
 	var diff []int64
 	for _, s := range subs {
 		got, err := c.panel.Get(ctx, s.PanelUUID)
-		if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			got = PanelResult{}
+		} else if err != nil {
 			c.log.Warn("сверка: панель не ответила", "sub", s.ID, "err", err)
 			continue
 		}

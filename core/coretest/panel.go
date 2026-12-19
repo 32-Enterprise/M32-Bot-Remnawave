@@ -112,6 +112,14 @@ func (p *Panel) Edit(username string, fn func(*core.PanelUser)) {
 	}
 }
 
+// Remove удаляет абонента из панели, как админ руками или восстановление панели из старой копии.
+func (p *Panel) Remove(ref string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.users, ref)
+	delete(p.devices, ref)
+}
+
 // AddDevice привязывает устройство абоненту.
 func (p *Panel) AddDevice(ref, hwid string) {
 	p.mu.Lock()
