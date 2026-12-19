@@ -18,6 +18,8 @@ type ConsoleStore interface {
 	WaitingRequests(ctx context.Context, now time.Time) ([]Confirm, error)
 	// ChatBound говорит, привязана ли группа уведомлений.
 	ChatBound(ctx context.Context) (bool, error)
+	// AnyPaid говорит, была ли у бота хоть одна оплаченная покупка: платёж оплачен, в том числе потом возвращён.
+	AnyPaid(ctx context.Context) (bool, error)
 	// Stuck считает невыполненные задачи очереди старше before (кроме уведомлений админам) и их абонентов.
 	Stuck(ctx context.Context, before time.Time) (Stuck, error)
 	// SearchUsers ищет абонентов по ID или Telegram ID, иначе по началу ника без учёта регистра: точное совпадение
