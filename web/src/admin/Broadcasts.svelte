@@ -112,9 +112,11 @@
 </div>
 
 {#snippet progress(r: Row)}
-  <div class="prog">
-    <progress max="100" value={r.progress}></progress><span class="num">{r.progress}%</span>
-  </div>
+  {#if !r.draft}
+    <div class="prog">
+      <progress max="100" value={r.progress}></progress><span class="num">{r.progress}%</span>
+    </div>
+  {/if}
   <small class="muted">{r.counts}</small>
 {/snippet}
 {#snippet firstBroadcast()}<button onclick={() => document.getElementById('txt')?.focus()}>Написать рассылку</button>{/snippet}
