@@ -35,6 +35,15 @@ func (c *Core) CreateSavingPayment(ctx context.Context, userID int64, gateway st
 	if !rec && !sub {
 		return Payment{}, Invoice{}, ErrNotRecurring
 	}
+	if !rec { // подписка кассы на тариф, который включится ждущей сменой, списывала бы раньше его начала
+		queued, err := c.switchQueued(ctx, userID, req.TariffID)
+		if err != nil {
+			return Payment{}, Invoice{}, err
+		}
+		if queued {
+			return Payment{}, Invoice{}, ErrNotRecurring
+		}
+	}
 	terms, price, err := c.consentTerms(ctx, userID, req.TariffID, req.Days)
 	if err != nil {
 		return Payment{}, Invoice{}, err

@@ -142,3 +142,38 @@ func TestAutopayGatewaysPaidTrial(t *testing.T) {
 		t.Fatalf("касса с сохранением способа для платного пробного: %v", got)
 	}
 }
+
+// Пока идёт тариф, другой тариф покупается ждущей сменой и включится только после текущего, а подписка кассы
+// списывает раз в срок от первого списания. Для такого выбора кассы-подписки не видны, прямой запрос подписки
+// получает ErrNotRecurring без платежа и без запроса в кассу. Подписка на текущий тариф оформляется.
+func TestSubscriptionOtherTariffWhileRunning(t *testing.T) {
+	e := newSubEnv(t)
+	ctx := context.Background()
+	e.topup(t, price)
+	if _, err := e.c.Buy(ctx, e.user.ID, e.plan.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	other := e.tariff(t, "Другой", core.Period{Days: 30, Price: 30000})
+	if err := e.c.RememberBuy(ctx, e.user.ID, other.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(e.c.AutopayGateways(ctx, e.user.ID)); len(got) != 0 {
+		t.Fatalf("касса-подписка для другого тарифа, пока идёт текущий: %v", got)
+	}
+	_, amount, err := e.c.ConsentTerms(ctx, e.user.ID, other.ID, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := len(e.st.AllPayments())
+	req := core.ConsentRequest{TariffID: other.ID, Days: 30, Agree: true, Amount: amount}
+	if _, _, err := e.c.CreateSavingPayment(ctx, e.user.ID, "fake", amount, "", req); !errors.Is(err, core.ErrNotRecurring) ||
+		len(e.st.AllPayments()) != before || len(e.sg.Created()) != 0 {
+		t.Fatalf("подписка на другой тариф: %v, платежей %d", err, len(e.st.AllPayments())-before)
+	}
+	if err := e.c.RememberBuy(ctx, e.user.ID, e.plan.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(e.c.AutopayGateways(ctx, e.user.ID)); len(got) != 1 {
+		t.Fatalf("касса-подписка для текущего тарифа: %v", got)
+	}
+}

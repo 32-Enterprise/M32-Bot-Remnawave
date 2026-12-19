@@ -161,15 +161,16 @@ func (c *Core) RecurringGateways(days int, amount int64) []GatewayInfo {
 
 // AutopayGateways отдаёт кассы с автоплатежом для запомненного выбора абонента: срок выбора и сумма продления
 // из условий согласия. Выбора нет или условий нет (срок слишком короткий, тарифа нет): кассы с автоплатежом без
-// проверки срока и суммы, отказ абонент увидит в условиях. Выбор это платный пробный: кассы-подписки не видны,
-// пробный дешевле продления, и одной суммой подписку на него не оформить (planPayment).
+// проверки срока и суммы, отказ абонент увидит в условиях. Выбор это платный пробный (он дешевле продления,
+// одной суммой подписку на него не оформить, planPayment) или другой тариф, пока идёт текущий (switchQueued):
+// кассы-подписки не видны.
 func (c *Core) AutopayGateways(ctx context.Context, userID int64) []GatewayInfo {
 	all := func(Gateway) bool { return true }
 	pb, ok := c.PendingChoice(ctx, userID)
 	if !ok {
 		return c.recurringGateways(all)
 	}
-	if pb.Trial {
+	if queued, err := c.switchQueued(ctx, userID, pb.TariffID); pb.Trial || queued || err != nil {
 		return c.recurringGateways(func(Gateway) bool { return false })
 	}
 	_, amount, err := c.consentTerms(ctx, userID, pb.TariffID, pb.Days)
@@ -177,6 +178,22 @@ func (c *Core) AutopayGateways(ctx context.Context, userID int64) []GatewayInfo 
 		return c.recurringGateways(all)
 	}
 	return c.RecurringGateways(pb.Days, amount)
+}
+
+// switchQueued говорит, что тариф tariffID абонент сейчас купит ждущей сменой: идёт другой тариф, не пробный.
+// Подписку кассы на такой тариф не оформить: касса списывает раз в срок от первого списания, а тариф включится
+// только после текущего.
+func (c *Core) switchQueued(ctx context.Context, userID, tariffID int64) (bool, error) {
+	var sub Subscription
+	err := c.store.Tx(ctx, func(tx Tx) error {
+		var err error
+		sub, err = tx.SubByUser(userID)
+		return err
+	})
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return err == nil && sub.switchWaits(tariffID, c.clock.Now()), err
 }
 
 // recurringGateways отдаёт видимые кассы с автоплатежом: умеющие сохранять способ и кассы-подписки, которые
