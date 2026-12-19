@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -244,52 +243,6 @@ func (c *Core) syncSub(ctx context.Context, subID int64) error {
 		}
 		return c.enqueueConnectCheck(tx, subID, c.clock.Now())
 	})
-}
-
-// resetGiveUp это после скольких неудачных попыток задача перестаёт ждать сброса счётчика трафика: подписка
-// всё равно приводится к состоянию, а админы узнают о сбое.
-const resetGiveUp = 5
-
-func runPanelSync(ctx context.Context, c *Core, payload []byte, attempts int) error {
-	var t PanelSyncTask
-	if err := json.Unmarshal(payload, &t); err != nil {
-		return err
-	}
-	if t.ResetTraffic {
-		if err := c.resetTraffic(ctx, t, attempts); err != nil {
-			return err
-		}
-	}
-	return c.syncSub(ctx, t.SubID)
-}
-
-// resetTraffic обнуляет счётчик трафика до синхронизации, если подписка всё ещё в том положении, ради которого
-// сброс ставили: тот же мягкий доступ идёт (вход) или он тот же закончился продлением (выход). Иначе ничего не
-// делает. После resetGiveUp неудач сбрасывать перестаёт и зовёт админов.
-func (c *Core) resetTraffic(ctx context.Context, t PanelSyncTask, attempts int) error {
-	want, sub, err := c.loadWant(ctx, t.SubID)
-	if errors.Is(err, ErrNotFound) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	same := sub.GraceUntil.Unix() == t.Grace
-	if t.Leave {
-		same = sub.GraceUntil.IsZero() && sub.GraceEndedAt.Unix() == t.Grace
-	}
-	if !same || sub.PanelUUID == "" {
-		return nil // положение изменилось или абонента в панели ещё нет: сбрасывать нечего
-	}
-	err = c.panel.ResetTraffic(ctx, want)
-	if err == nil || errors.Is(err, ErrNotFound) {
-		return nil
-	}
-	if attempts < resetGiveUp {
-		return err
-	}
-	c.log.Warn("счётчик трафика не сброшен", "sub", sub.ID, "err", c.shortErr(err))
-	return c.ReportError(ctx, "admin.traffic_reset_failed", map[string]string{"user_id": itoa(sub.UserID)})
 }
 
 // splitList разбирает «a, b,,c» в [a b c].
