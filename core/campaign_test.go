@@ -129,6 +129,29 @@ func TestCampaignHitsByLocalDay(t *testing.T) {
 	}
 }
 
+// Период кончается после перехода на зимнее время: день конца периода считается по своему смещению, запуск
+// следующего дня в отчёт не входит.
+func TestCampaignHitsDST(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	if err := e.cfg.Set("summary.tz", "Europe/Berlin"); err != nil {
+		t.Fatal(err)
+	}
+	blog := newCampaign(t, e, "blog1", 0)
+	e.clock.Add(time.Date(2026, 10, 27, 10, 0, 0, 0, time.UTC).Sub(e.clock.Now()))
+	if _, err := e.c.RegisterCampaign(ctx, 2002, "a", "ru", "blog1"); err != nil {
+		t.Fatal(err)
+	}
+	from := time.Date(2026, 10, 20, 0, 0, 0, 0, e.c.Location())
+	for i, want := range []int{0, 1} {
+		start := from.AddDate(0, 0, i)
+		rep, err := e.c.CampaignReport(ctx, core.AsActor(owner), blog.ID, start, start.AddDate(0, 0, 7))
+		if err != nil || rep.Hits != want {
+			t.Fatalf("с %s: %d запусков (%v), ждали %d", start.Format("02.01"), rep.Hits, err, want)
+		}
+	}
+}
+
 func TestCampaignPermissions(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()

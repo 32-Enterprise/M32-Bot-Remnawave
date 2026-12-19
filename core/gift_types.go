@@ -42,11 +42,12 @@ type Campaign struct {
 	CreatedAt      time.Time
 }
 
-// CampaignQuery это запрос цифр кампании за период [From, To). Дни запусков считаются со сдвигом OffsetSec от UTC.
+// CampaignQuery это запрос цифр кампании за период [From, To). Запуски считаются по номерам местных дней
+// [FromDay, ToDay).
 type CampaignQuery struct {
-	CampaignID int64
-	From, To   time.Time
-	OffsetSec  int
+	CampaignID     int64
+	From, To       time.Time
+	FromDay, ToDay int64
 }
 
 // CampaignCounts это то, что хранилище считает по кампании за период.

@@ -161,7 +161,15 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 	defer s.mu.Unlock()
 	d := core.StatsData{Paid: map[int64]map[string]int64{}, Refunded: map[int64]map[string]int64{}}
 	in := func(t time.Time) bool { return !t.Before(q.From) && t.Before(q.To) }
-	day := func(t time.Time) int64 { return (t.Unix() + int64(q.OffsetSec)) / 86400 }
+	day := func(t time.Time) int64 { // смещение части периода, в которую попал момент, как в SQLite
+		off := 0
+		for _, z := range q.Zones {
+			if !t.Before(z.From) {
+				off = z.OffsetSec
+			}
+		}
+		return (t.Unix() + int64(off)) / 86400
+	}
 	add := func(m map[int64]map[string]int64, t time.Time, gw string, v int64) {
 		if m[day(t)] == nil {
 			m[day(t)] = map[string]int64{}

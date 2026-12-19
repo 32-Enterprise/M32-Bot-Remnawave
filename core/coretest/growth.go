@@ -225,10 +225,8 @@ func (s *Store) CampaignCounts(_ context.Context, q core.CampaignQuery) (core.Ca
 	defer s.mu.Unlock()
 	var d core.CampaignCounts
 	in := func(t time.Time) bool { return !t.Before(q.From) && t.Before(q.To) }
-	fromDay := (q.From.Unix() + int64(q.OffsetSec)) / 86400
-	toDay := (q.To.Unix() + int64(q.OffsetSec) + 86399) / 86400
 	for k, n := range s.st.grow.hits {
-		if k[0] == q.CampaignID && k[1] >= fromDay && k[1] < toDay {
+		if k[0] == q.CampaignID && k[1] >= q.FromDay && k[1] < q.ToDay {
 			d.Hits += n
 		}
 	}

@@ -137,8 +137,11 @@ func (c *Core) CampaignReport(ctx context.Context, actor Actor, id int64, from, 
 	if err != nil {
 		return CampaignReport{}, err
 	}
-	_, off := from.Zone()
-	d, err := c.store.CampaignCounts(ctx, CampaignQuery{CampaignID: id, From: from, To: to, OffsetSec: off})
+	// Дни запусков по местному времени пояса from: у начала и конца периода своё смещение (между ними бывает
+	// переход на летнее время), день, в котором период кончается не в полночь, входит.
+	_, offTo := to.In(from.Location()).Zone()
+	d, err := c.store.CampaignCounts(ctx, CampaignQuery{CampaignID: id, From: from, To: to,
+		FromDay: localDay(from), ToDay: (to.Unix() + int64(offTo) + 86399) / 86400})
 	if err != nil {
 		return CampaignReport{}, err
 	}

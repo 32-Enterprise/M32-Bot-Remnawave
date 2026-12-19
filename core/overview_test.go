@@ -146,6 +146,32 @@ func TestOverviewPaidTrialPaymentIsNotConversion(t *testing.T) {
 	check("оплата после начала пробного", 1)
 }
 
+// Пояс с переходом на летнее время: у каждого дня своё смещение. 29 марта Берлин перешёл на летнее время, 31 марта
+// неделя считает оплату дня перехода один раз, а сегодняшнюю в сегодняшнем дне.
+func TestOverviewDSTKeepsToday(t *testing.T) {
+	ctx := context.Background()
+	e := newConsoleEnv(t)
+	if err := e.cfg.Set("summary.tz", "Europe/Berlin"); err != nil {
+		t.Fatal(err)
+	}
+	payAt := func(at time.Time, amount int64) {
+		t.Helper()
+		e.clock.Add(at.Sub(e.clock.Now()))
+		if err := e.c.ConfirmManual(ctx, core.AsActor(owner), e.pending(t, 4001, amount).ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	payAt(time.Date(2026, 3, 29, 12, 0, 0, 0, time.UTC), 50000)
+	payAt(time.Date(2026, 3, 31, 10, 0, 0, 0, time.UTC), 100000)
+	o, err := e.c.Overview(ctx, core.AsActor(owner), core.PeriodWeek)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int64{0, 0, 0, 0, 50000, 0, 100000}; o.Now.Revenue != 150000 || !slices.Equal(o.Days, want) {
+		t.Fatalf("выручка %d, по дням %v, ждали 150000 и %v", o.Now.Revenue, o.Days, want)
+	}
+}
+
 // Границы каждого периода по поясу summary.tz; без оплат и пробных изменений нет, неизвестный период отклоняется.
 func TestOverviewPeriods(t *testing.T) {
 	ctx := context.Background()

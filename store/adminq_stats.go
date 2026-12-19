@@ -28,7 +28,7 @@ const refundRows = `SELECT id, user_id, gateway, COALESCE(refunded_at, paid_at) 
 
 func (s *CoreStore) StatsData(ctx context.Context, q core.StatsQuery) (core.StatsData, error) {
 	d := core.StatsData{Paid: map[int64]map[string]int64{}, Refunded: map[int64]map[string]int64{}}
-	from, to, off := q.From.Unix(), q.To.Unix(), q.OffsetSec
+	from, to := q.From.Unix(), q.To.Unix()
 	sums := func(into map[int64]map[string]int64, query string, args ...any) error {
 		rows, err := s.db.R.QueryContext(ctx, query, args...)
 		if err != nil {
@@ -44,17 +44,24 @@ func (s *CoreStore) StatsData(ctx context.Context, q core.StatsQuery) (core.Stat
 			if into[day] == nil {
 				into[day] = map[string]int64{}
 			}
-			into[day][gw] = sum
+			into[day][gw] += sum
 		}
 		return rows.Err()
 	}
-	if err := sums(d.Paid, `SELECT (paid_at + ?) / 86400, gateway, SUM(amount) FROM payments
-		WHERE status IN ('paid', 'refunded') AND paid_at >= ? AND paid_at < ? GROUP BY 1, 2`, off, from, to); err != nil {
-		return d, err
-	}
-	if err := sums(d.Refunded, `SELECT (at + ?3) / 86400, gateway, SUM(back) FROM (`+refundRows+`) GROUP BY 1, 2`,
-		from, to, off); err != nil {
-		return d, err
+	// Части периода с одним смещением пояса: у дней после перехода на летнее время и обратно смещение своё.
+	for i, z := range q.Zones {
+		start, end := z.From.Unix(), to
+		if i+1 < len(q.Zones) {
+			end = q.Zones[i+1].From.Unix()
+		}
+		if err := sums(d.Paid, `SELECT (paid_at + ?3) / 86400, gateway, SUM(amount) FROM payments
+			WHERE status IN ('paid', 'refunded') AND paid_at >= ?1 AND paid_at < ?2 GROUP BY 1, 2`, start, end, z.OffsetSec); err != nil {
+			return d, err
+		}
+		if err := sums(d.Refunded, `SELECT (at + ?3) / 86400, gateway, SUM(back) FROM (`+refundRows+`) GROUP BY 1, 2`,
+			start, end, z.OffsetSec); err != nil {
+			return d, err
+		}
 	}
 	one := func(dst *int, query string, args ...any) error {
 		return s.db.R.QueryRowContext(ctx, query, args...).Scan(dst)

@@ -190,7 +190,6 @@ func (s *CoreStore) CampaignByID(ctx context.Context, id int64) (core.Campaign, 
 func (s *CoreStore) CampaignCounts(ctx context.Context, q core.CampaignQuery) (core.CampaignCounts, error) {
 	var d core.CampaignCounts
 	from, to := q.From.Unix(), q.To.Unix()
-	fromDay, toDay := (from+int64(q.OffsetSec))/86400, (to+int64(q.OffsetSec)+86399)/86400
 	id := q.CampaignID
 	for _, c := range []struct {
 		dst   []any
@@ -198,7 +197,7 @@ func (s *CoreStore) CampaignCounts(ctx context.Context, q core.CampaignQuery) (c
 		args  []any
 	}{
 		{[]any{&d.Hits}, `SELECT COALESCE(SUM(hits), 0) FROM campaign_hits WHERE campaign_id = ? AND day >= ? AND day < ?`,
-			[]any{id, fromDay, toDay}},
+			[]any{id, q.FromDay, q.ToDay}},
 		{[]any{&d.New}, `SELECT COUNT(*) FROM users WHERE campaign_id = ? AND created_at >= ? AND created_at < ?`,
 			[]any{id, from, to}},
 		{[]any{&d.Trials}, `SELECT COUNT(*) FROM subscriptions s JOIN users u ON u.id = s.user_id
