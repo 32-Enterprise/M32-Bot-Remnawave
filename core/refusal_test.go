@@ -50,7 +50,7 @@ var userActions = []struct {
 		return err
 	}},
 	{"подарок", func(ctx context.Context, e *recEnv) error {
-		_, err := e.c.BuyGift(ctx, e.user.ID, e.plan.ID, 30, giftKey)
+		_, err := e.c.BuyGift(ctx, e.user.ID, e.plan.ID, 30, price, giftKey)
 		return err
 	}},
 	{"получение подарка", func(ctx context.Context, e *recEnv) error {

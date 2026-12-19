@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
@@ -98,5 +99,70 @@ func TestReferralPercentOnlyFromRealMoney(t *testing.T) {
 	}
 	if b := balance(t, e.st, e.user.ID); b != 500+5000 {
 		t.Fatalf("10%% от настоящих 500 ₽: %d", b)
+	}
+}
+
+// Порог бонуса пригласившему не меньше его фиксированного бонуса ref.first_fixed: свой второй аккаунт, оплативший
+// 1 ₽, не приносит 100 ₽ ни покупкой на деньги админа, ни платным пробным. Когда оплаты дошли до фиксированного
+// бонуса, следующая покупка приносит его как первая.
+func TestReferralThresholdAtLeastFixed(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name string
+		buy  func(e *env, friend int64, tr core.Tariff) error
+	}{
+		{"покупка на деньги админа", func(e *env, friend int64, tr core.Tariff) error {
+			if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), friend, 10000, "тест"); err != nil {
+				return err
+			}
+			_, err := e.c.Buy(ctx, friend, tr.ID, 30)
+			return err
+		}},
+		{"платный пробный за 1 ₽", func(e *env, friend int64, tr core.Tariff) error {
+			for k, v := range map[string]string{"trial.enabled": "true", "trial.mode": "paid", "trial.price": "100", "trial.paid_days": "3"} {
+				if err := e.cfg.Set(k, v); err != nil {
+					return err
+				}
+			}
+			out, err := e.c.BuyTrial(ctx, friend, tr.ID, 30, 100, "trial-key-000000001")
+			if err == nil && out.Short != nil {
+				err = errors.New("пробный не куплен: не хватило денег")
+			}
+			return err
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv(t)
+			if err := e.cfg.Set("ref.first_fixed", "10000"); err != nil {
+				t.Fatal(err)
+			}
+			tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 10000})
+			friend, err := e.c.RegisterRef(ctx, 2002, "petr", "ru", e.user.RefCode)
+			if err != nil {
+				t.Fatal(err)
+			}
+			e.pay(t, friend.ID, 100)
+			if err := tc.buy(e, friend.ID, tr); err != nil {
+				t.Fatal(err)
+			}
+			if b := e.balance(t); b != 0 {
+				t.Fatalf("пригласивший получил %d за друга, оплатившего 1 ₽", b)
+			}
+			// Оплаты дошли до фиксированного бонуса: он приходит со следующей покупкой вместе с процентом от настоящих денег.
+			e.pay(t, friend.ID, 9900)
+			if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), friend.ID, 10000, "тест"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.c.Buy(ctx, friend.ID, tr.ID, 30); err != nil {
+				t.Fatal(err)
+			}
+			if b := e.balance(t); b != 10000+990 {
+				t.Fatalf("после порога: ждали 10990, получили %d", b)
+			}
+			if err := moneyOK(t, e.st); err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }

@@ -19,7 +19,7 @@ func TestBuyGiftEnoughMoney(t *testing.T) {
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
 	e.topup(t, 30000)
 
-	out, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey)
+	out, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestBuyGiftNotEnoughMoney(t *testing.T) {
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
 	e.topup(t, 10000)
 
-	out, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey)
+	out, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestBuyGiftNotEnoughMoney(t *testing.T) {
 	}
 	// Пополнили на разницу: тот же ключ покупает.
 	e.topup(t, 15000)
-	out, err = e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey)
+	out, err = e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if err != nil || out.Code == "" || out.Short != nil || e.balance(t) != 0 {
 		t.Fatalf("после пополнения: %+v %v, баланс %d", out, err, e.balance(t))
 	}
@@ -83,11 +83,11 @@ func TestBuyGiftDoubleClick(t *testing.T) {
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
 	e.topup(t, 100000)
 
-	first, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey)
+	first, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if err != nil || first.Code == "" {
 		t.Fatal(first, err)
 	}
-	again, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey)
+	again, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if err != nil || !again.Replayed || again.Code != first.Code || again.Gift.ID == 0 {
 		t.Fatalf("повтор с тем же ключом: %+v %v", again, err)
 	}
@@ -98,7 +98,7 @@ func TestBuyGiftDoubleClick(t *testing.T) {
 		t.Fatalf("подарков %d, ждали 1", len(gifts))
 	}
 	// Другое нажатие с другим ключом это другой подарок.
-	second, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, "gift-key-0000000002")
+	second, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), "gift-key-0000000002")
 	if err != nil || second.Code == "" || second.Code == first.Code || e.balance(t) != 50000 {
 		t.Fatalf("второй подарок: %+v %v баланс %d", second, err, e.balance(t))
 	}
@@ -127,7 +127,7 @@ func TestBuyGiftRejects(t *testing.T) {
 		{"плохой ключ", tr.ID, 30, "короткий", core.ErrInvalid},
 	}
 	for _, tc := range cases {
-		if _, err := e.c.BuyGift(ctx, e.user.ID, tc.tariff, tc.days, tc.key); !errors.Is(err, tc.want) {
+		if _, err := e.c.BuyGift(ctx, e.user.ID, tc.tariff, tc.days, 25000, tc.key); !errors.Is(err, tc.want) {
 			t.Errorf("%s: ждали %v, получили %v", tc.name, tc.want, err)
 		}
 	}
@@ -137,7 +137,7 @@ func TestBuyGiftRejects(t *testing.T) {
 	if err := e.cfg.Set("gifts.enabled", "false"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey); !errors.Is(err, core.ErrGiftOff) {
+	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey); !errors.Is(err, core.ErrGiftOff) {
 		t.Errorf("подарки выключены: %v", err)
 	}
 }
@@ -150,7 +150,7 @@ func TestBuyGiftBanned(t *testing.T) {
 	if err := e.c.Ban(ctx, core.AsActor(owner), e.user.ID, "тест"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey); !errors.Is(err, core.ErrBanned) {
+	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey); !errors.Is(err, core.ErrBanned) {
 		t.Fatalf("забаненный купил подарок: %v", err)
 	}
 }
@@ -166,7 +166,7 @@ func TestGiftTTLSetting(t *testing.T) {
 	if err := e.cfg.Set("gifts.ttl_days", "7"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey); err != nil {
+	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey); err != nil {
 		t.Fatal(err)
 	}
 	gifts, _ := e.c.MyGifts(ctx, e.user.ID)

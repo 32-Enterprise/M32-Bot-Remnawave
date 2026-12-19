@@ -99,7 +99,7 @@ describe('Gift', () => {
     expect(root.textContent).not.toContain('Не хватает')
     click(root, 'Подарить с баланса')
     await vi.waitFor(() => expect(root.textContent).toContain('Подарок готов'))
-    expect(giftBuy).toHaveBeenCalledWith(1, 30, expect.stringMatching(/^[A-Za-z0-9_-]{16,64}$/))
+    expect(giftBuy).toHaveBeenCalledWith(1, 30, 25000, expect.stringMatching(/^[A-Za-z0-9_-]{16,64}$/))
     const link = golden<GiftBuyResponse>('gift_buy').link
     expect(root.querySelector('code')?.textContent).toBe(link)
     expect(root.querySelector('svg.qr')).not.toBeNull()
@@ -134,6 +134,19 @@ describe('Gift', () => {
     expect(root.querySelector('code')).toBeNull()
   })
 
+  it('цена изменилась: E3016, ничего не куплено, на экране новая цена', async () => {
+    const e = { ...golden<ErrorBody>('error_not_found'), code: 'E3016', text: 'Цена изменилась' }
+    const giftBuy = vi.fn(async () => Promise.reject(new ApiError(409, e)))
+    const dearer: TariffsResponse = { tariffs: tariffs.tariffs.map((x) => ({ ...x, periods: x.periods.map((p) => (p.days === 30 ? { ...p, price: 27000 } : p)) })) }
+    const list = vi.fn().mockResolvedValueOnce(tariffs).mockResolvedValue(dearer)
+    const { root } = await show({ tariff: '1', days: '30' }, { giftBuy, tariffs: list })
+    click(root, 'Подарить с баланса')
+    await vi.waitFor(() => expect(root.querySelector('[role=alert]')?.textContent).toContain('E3016'))
+    expect(giftBuy).toHaveBeenCalledWith(1, 30, 25000, expect.any(String))
+    await vi.waitFor(() => expect(root.textContent).toContain('270 ₽'))
+    expect(root.querySelector('code')).toBeNull()
+  })
+
   it('после обрыва связи повтор шлёт тот же ключ', async () => {
     const giftBuy = vi.fn().mockRejectedValueOnce(new NetworkError()).mockResolvedValue(golden<GiftBuyResponse>('gift_buy'))
     const { root } = await show({ tariff: '1', days: '30' }, { giftBuy })
@@ -142,7 +155,7 @@ describe('Gift', () => {
     await vi.waitFor(() => expect((root.querySelector('button.btn') as HTMLButtonElement).disabled).toBe(false))
     click(root, 'Подарить с баланса')
     await vi.waitFor(() => expect(giftBuy).toHaveBeenCalledTimes(2))
-    expect(giftBuy.mock.calls[1]?.[2]).toBe(giftBuy.mock.calls[0]?.[2])
+    expect(giftBuy.mock.calls[1]?.[3]).toBe(giftBuy.mock.calls[0]?.[3])
   })
 })
 

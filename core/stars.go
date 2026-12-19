@@ -162,9 +162,9 @@ func (c *Core) RefundStars(ctx context.Context, actor Actor, paymentID int64) er
 }
 
 // undoPayment отменяет зачисление платежа после возврата: сначала бонусы за него (unwindRef), потом деньги самого
-// платежа с баланса вместе с замороженными в открытой заявке на вывод (takeBack), чего не хватило, закрытием
-// подарков и днями подписки. Абонент получает сообщение «платёж возвращён» один раз: статус меняется из «оплачен»
-// только однажды.
+// платежа с баланса вместе с замороженными в открытой заявке на вывод (takeBack), чего не хватило, покрывает coverRest:
+// ждущая смена тарифа, незабранные подарки, дни подписки. Абонент получает сообщение «платёж возвращён» один раз:
+// статус меняется из «оплачен» только однажды.
 func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 	spent, err := refSpent(tx, p)
 	if err != nil {
@@ -185,53 +185,7 @@ func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	rest, err := c.closeGifts(tx, p.UserID, p.Amount-take, now)
-	if err != nil || rest <= 0 {
-		return err
-	}
-	sub, err := tx.SubByUser(p.UserID)
-	if errors.Is(err, ErrNotFound) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if !sub.cutForRefund(rest, now) {
-		return nil
-	}
-	if _, err := tx.SaveSub(sub); err != nil {
-		return err
-	}
-	return enqueueSync(tx, sub.ID, now)
-}
-
-// closeGifts закрывает незабранные подарки покупателя, начиная с новых, пока не покроет невозвращённый остаток:
-// деньги за них уже ушли с возвратом платежа, поэтому на баланс ничего не зачисляется. Отдаёт, сколько осталось.
-func (c *Core) closeGifts(tx Tx, userID, rest int64, now time.Time) (int64, error) {
-	if rest <= 0 {
-		return rest, nil
-	}
-	open, err := tx.OpenGifts(userID)
-	if err != nil {
-		return rest, err
-	}
-	for _, g := range open {
-		if rest <= 0 {
-			break
-		}
-		ok, err := tx.RefundGiftRow(g.ID, now)
-		if err != nil {
-			return rest, err
-		}
-		if !ok {
-			continue
-		}
-		rest -= g.Price
-		if err := enqueueNotify(tx, NotifyTask{UserID: userID, Key: "notify.gift_closed"}, now); err != nil {
-			return rest, err
-		}
-	}
-	return rest, nil
+	return c.coverRest(tx, p.UserID, p.Amount-take, now)
 }
 
 // StarsFor30 отдаёт цену автоплатежа звёздами на тариф: 30-дневный срок по текущему курсу, с округлением вверх.

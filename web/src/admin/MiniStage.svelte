@@ -3,6 +3,7 @@
   import type { PreviewLogKind } from '../app/design/preview'
   import type { HomeKind } from '../app/model/home'
   import { DEFAULT_STYLE } from '../app/styles/names'
+  import type { PaletteView } from '../lib/types.gen'
   import BridgeLog from './BridgeLog.svelte'
   import ChatMock from './ChatMock.svelte'
   import { FAIL_TEXT, LOG_LIMIT, logEntry, type LogEntry, type LogKind, type PreviewFail, type PreviewTarget } from './customView'
@@ -12,11 +13,11 @@
   import PreviewTools from './PreviewTools.svelte'
   import { session } from './session.svelte'
 
-  // Колонка с телефоном в разделе «Mini App»: что видит абонент. Чат с ботом (как отвечает бот в нынешнем режиме)
+  // Колонка с телефоном на «Бренде»: что видит абонент. Чат с ботом (как отвечает бот в нынешнем режиме)
   // или кабинет: главная выбранного вида настоящим кодом вида на примере, в палитре бренда и теме админки.
-  // Всё по несохранённым правкам слева: название, вид, режим. Вид «Свой»: дизайн владельца через мост на примере,
-  // над телефоном состояние, тема и ширина, под ним журнал моста. Дизайн не ответил: на телефоне «Карта», как
-  // у абонента.
+  // Всё по несохранённым правкам слева: название, вид, режим и черновик цвета (palette, без него сохранённая
+  // палитра); черновик красит только телефон. Вид «Свой»: дизайн владельца через мост на примере, над телефоном
+  // состояние, тема и ширина, под ним журнал моста. Дизайн не ответил: на телефоне «Карта», как у абонента.
   let {
     on,
     menu,
@@ -25,11 +26,22 @@
     design = null,
     icon = 0,
     photo = 0,
-  }: { on: boolean; menu: boolean; name: string; style: AdminStyle; design?: PreviewTarget | null; icon?: number; photo?: number } = $props()
+    palette = null,
+  }: {
+    on: boolean
+    menu: boolean
+    name: string
+    style: AdminStyle
+    design?: PreviewTarget | null
+    icon?: number
+    photo?: number
+    palette?: PaletteView | null
+  } = $props()
 
   let chat = $state(false)
   let kind = $state<HomeKind>('active')
-  let scheme = $state<'light' | 'dark'>(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark')
+  let page = $state(themeSide()) // тема админки
+  let scheme = $state<'light' | 'dark'>(themeSide())
   let width = $state(375)
   let log = $state<LogEntry[]>([])
   let fail = $state<PreviewFail | null>(null)
@@ -37,7 +49,14 @@
   let seq = 0
   const title = $derived(shownName(name, session.me?.name_fallback ?? ''))
   const custom = $derived(style === 'custom' && !chat)
-  const side = $derived(session.me?.palette[scheme])
+  const pal = $derived(palette ?? session.me?.palette ?? null)
+  const side = $derived(pal?.[custom ? scheme : page])
+  // Другой цвет перезапускает свой дизайн: палитру он получает при подключении.
+  const tone = $derived(pal ? `${pal.name} ${pal.light.accent} ${pal.dark.accent}` : '')
+
+  function themeSide(): 'light' | 'dark' {
+    return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
+  }
 
   function add(kind: LogKind, detail: string, more?: LogMore) {
     log = [...log.slice(1 - LOG_LIMIT), logEntry(++seq, new Date(), kind, detail, more)]
@@ -61,6 +80,12 @@
     log = []
     fail = null
   })
+
+  $effect(() => {
+    const watch = new MutationObserver(() => (page = themeSide()))
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => watch.disconnect()
+  })
 </script>
 
 <div class="stage-in" class:custom>
@@ -69,9 +94,12 @@
     <button type="button" aria-pressed={!chat} onclick={() => (chat = false)}>{on ? 'Mini App' : 'После включения'}</button>
   </div>
   {#if custom}<PreviewTools bind:kind bind:scheme bind:width />{/if}
-  <!-- Свой дизайн в выбранной теме: шапка Telegram цветами стороны палитры, как у абонента. -->
+  <!-- Кнопки чата цветом бренда из черновика. Свой дизайн в выбранной теме: шапка Telegram цветами стороны палитры,
+       как у абонента. -->
   <div
     class="phone"
+    style:--accent={side?.accent}
+    style:--accent-text={side?.accent_text}
     style:--bg={custom ? side?.bg : undefined}
     style:--surface={custom ? side?.surface : undefined}
     style:--text={custom ? side?.text : undefined}
@@ -91,17 +119,17 @@
         </div>
         <div class="slot">
           {#if !custom}
-            <KabPhone style={style === 'custom' ? DEFAULT_STYLE : style} name={title} />
+            <KabPhone style={style === 'custom' ? DEFAULT_STYLE : style} name={title} palette={pal} />
           {:else if fail && fail !== 'csp'}
-            <KabPhone style={DEFAULT_STYLE} name={title} />
+            <KabPhone style={DEFAULT_STYLE} name={title} palette={pal} />
           {:else if fail === 'csp'}
             <div class="msg-in">
               <p>{FAIL_TEXT.csp}</p>
               <button type="button" onclick={() => location.reload()}>Обновить страницу</button>
             </div>
           {:else if design}
-            {#key `${design.url} ${run}`}
-              <DesignFrame target={design} {kind} {scheme} {width} name={title} onlog={(k: PreviewLogKind, d: string, m?: LogMore) => add(k, d, m)} onfail={failed} />
+            {#key `${design.url} ${run} ${tone}`}
+              <DesignFrame target={design} {kind} {scheme} {width} name={title} palette={pal} onlog={(k: PreviewLogKind, d: string, m?: LogMore) => add(k, d, m)} onfail={failed} />
             {/key}
           {:else}
             <div class="msg-in"><p>Загрузите архив или сохраните адрес своего хостинга: дизайн появится здесь</p></div>

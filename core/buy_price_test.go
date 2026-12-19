@@ -75,3 +75,39 @@ func TestPaidTrialExpectedPrice(t *testing.T) {
 		t.Fatalf("баланс %d", b)
 	}
 }
+
+// Подарок сверяет цену так же, как покупка: владелец поднял цену срока, пока абонент смотрел на экран с прежней,
+// ничего не списано и подарка нет. Тот же ключ с новой ценой покупает подарок один раз.
+func TestBuyGiftPriceChanged(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 19900})
+	e.topup(t, 30000)
+	q, err := e.c.GiftQuote(ctx, e.user.ID, tr.ID, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.Periods = []core.Period{{Days: 30, Price: 25000}}
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), tr); err != nil {
+		t.Fatal(err)
+	}
+	for _, seen := range []int64{q.Price, 0} {
+		want := core.ErrPriceChanged
+		if seen == 0 {
+			want = core.ErrInvalid
+		}
+		if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, seen, giftKey); !errors.Is(err, want) {
+			t.Fatalf("цена %d: ждали %v, получили %v", seen, want, err)
+		}
+	}
+	if gifts, _ := e.c.MyGifts(ctx, e.user.ID); e.balance(t) != 30000 || len(gifts) != 0 {
+		t.Fatalf("списано по старой цене: баланс %d, подарков %d", e.balance(t), len(gifts))
+	}
+	out, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, 25000, giftKey)
+	if err != nil || out.Code == "" || e.balance(t) != 5000 {
+		t.Fatalf("покупка по новой цене: %+v %v, баланс %d", out, err, e.balance(t))
+	}
+	if err := moneyOK(t, e.st); err != nil {
+		t.Fatal(err)
+	}
+}
