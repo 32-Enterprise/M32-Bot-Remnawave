@@ -7,9 +7,10 @@ import (
 	"strconv"
 )
 
-// runMail отправляет письмо из очереди. Адрес и язык берутся из базы сейчас, не из задачи. Нет почты у абонента
-// или отписка от неслужебных писем к этому моменту: письмо не нужно, задача выполнена. Выключенная почта тоже
-// не повод повторять: ErrMailOff закрывает задачу.
+// runMail отправляет письмо из очереди. Адрес и язык берутся из базы сейчас, не из задачи: письмо влитого аккаунта
+// идёт на почту аккаунта, в который его влили (recipient). Нет почты у абонента или отписка от неслужебных писем
+// к этому моменту: письмо не нужно, задача выполнена. Выключенная почта тоже не повод повторять: ErrMailOff
+// закрывает задачу.
 func (c *Core) runMail(ctx context.Context, payload []byte) error {
 	var n MailTask
 	if err := json.Unmarshal(payload, &n); err != nil {
@@ -51,11 +52,8 @@ func (c *Core) withURL(vars map[string]string) map[string]string {
 
 // userMail собирает письмо абоненту по уведомлению. ok false значит, что письмо уже не нужно.
 func (c *Core) userMail(ctx context.Context, n MailTask) (MailMessage, bool, error) {
-	u, err := c.store.User(ctx, n.UserID)
-	if errors.Is(err, ErrNotFound) {
-		return MailMessage{}, false, nil
-	}
-	if err != nil {
+	u, ok, err := c.recipient(ctx, n.UserID)
+	if err != nil || !ok {
 		return MailMessage{}, false, err
 	}
 	if u.Email == "" || (!n.Force && !mailWanted(u, n.Key)) {

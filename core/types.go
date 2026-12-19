@@ -234,12 +234,18 @@ type Payment struct {
 	Amount      int64 // копейки
 	ExtAmount   int64 // сумма в валюте кассы, например в звёздах
 	ExtCurrency string
-	Recurring   bool
+	Recurring   bool // списание автоплатежа (звёзды, карта по согласию, подписка кассы): деньги сразу идут на продление
 	Status      PayStatus
 	ExternalID  string
 	CreatedAt   time.Time
 	PaidAt      time.Time
 	RefundedAt  time.Time // когда возвращён; нулевое время, если не возвращён
+	// PartRefunded это сколько из Amount касса вернула частичными возвратами, копейки, PartRefundedExt то же в валюте
+	// кассы, как ExtAmount. Возврат остатка снимает с абонента только Amount - PartRefunded. PartRefundedAt это когда
+	// записан последний частичный возврат; нулевое время, если их не было.
+	PartRefunded    int64
+	PartRefundedExt int64
+	PartRefundedAt  time.Time
 	// Source это откуда создан платёж: пусто бот и Mini App, PaySourceWeb кабинет в браузере. От этого зависит адрес возврата из кассы.
 	Source string
 }

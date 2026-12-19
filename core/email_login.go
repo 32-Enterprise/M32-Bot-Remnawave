@@ -36,11 +36,26 @@ func (c *Core) emailKeyPart(email string) string {
 	return fmt.Sprintf("%x", m.Sum(nil)[:8])
 }
 
-// emailEnabled говорит, что вход по почте включён и почта настроена.
-func (c *Core) emailEnabled() bool { return c.cfg.Bool("mail.enabled") }
+// emailEnabled говорит, что вход по почте включён и почта настроена: заданы адрес SMTP-сервера и отправителя.
+func (c *Core) emailEnabled() bool { return c.cfg.Bool("mail.enabled") && c.mailMissing() == "" }
 
-// EmailOn говорит, что вход по почте и письма включены. Кабинет по нему показывает форму входа.
-func (c *Core) EmailOn() bool { return c.emailEnabled() }
+// mailMissing отдаёт первую пустую настройку SMTP, без которой письма не уходят: адрес сервера или отправителя.
+// Пусто, когда почта выключена или настроена.
+func (c *Core) mailMissing() string {
+	switch {
+	case !c.cfg.Bool("mail.enabled"):
+		return ""
+	case c.cfg.String("mail.host") == "":
+		return "mail.host"
+	case c.cfg.String("mail.from") == "":
+		return "mail.from"
+	}
+	return ""
+}
+
+// EmailOn говорит, что вход по почте и письма включены, а Mini App и кабинет открыты. Кабинет по нему показывает
+// форму входа.
+func (c *Core) EmailOn() bool { return c.Feature(FeatureApp) && c.emailEnabled() }
 
 // Пределы запросов кода. Письма на адрес считаются отдельно от IP: счётчик «адрес и IP» не даёт постороннему
 // исчерпать запросы владельца, а общий счётчик на адрес у IP, с которого владелец уже входил, не действует.
@@ -244,9 +259,10 @@ func (c *Core) noteEmailFail(tx Tx, email string, now time.Time) error {
 	return nil
 }
 
-// EmailVerify проверяет код и открывает сессию кабинета в браузере. Нет аккаунта с такой почтой: он заводится.
-// Забаненному сессия не выдаётся. Mini App и кабинет выключены: E1007 до проверки кода, аккаунт не заводится.
-func (c *Core) EmailVerify(ctx context.Context, rawEmail, code string, info LoginInfo) (string, User, error) {
+// EmailVerify проверяет код и открывает сессию кабинета в браузере. Нет аккаунта с такой почтой: он заводится
+// на языке страницы lang, как письмо с кодом (EmailStart). Забаненному сессия не выдаётся. Mini App и кабинет
+// выключены: E1007 до проверки кода, аккаунт не заводится.
+func (c *Core) EmailVerify(ctx context.Context, rawEmail, code, lang string, info LoginInfo) (string, User, error) {
 	if err := c.Need(FeatureApp); err != nil {
 		return "", User{}, err
 	}
@@ -275,7 +291,7 @@ func (c *Core) EmailVerify(ctx context.Context, rawEmail, code string, info Logi
 		}
 		u, err := tx.UserByEmail(email)
 		if err == ErrNotFound {
-			u, err = c.registerEmailTx(tx, email, c.cfg.String("lang.default"), now)
+			u, err = c.registerEmailTx(tx, email, c.Lang(lang), now)
 		}
 		if err != nil {
 			return err

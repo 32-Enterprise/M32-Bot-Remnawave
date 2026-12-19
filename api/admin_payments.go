@@ -20,15 +20,17 @@ type AdminGatewayName struct {
 	Title string `json:"title"`
 }
 
-// parseDay читает дату из запроса: 2026-01-31 или полное время RFC 3339. Пусто: нулевое время.
-func parseDay(s string) (time.Time, error) {
+// parseDay читает дату из запроса: 2026-01-31 это начало дня в поясе сводки loc (summary.tz), как на «Сводке»,
+// или полное время RFC 3339. Пусто: нулевое время.
+func parseDay(s string, loc *time.Location) (time.Time, error) {
 	if s == "" {
 		return time.Time{}, nil
 	}
-	for _, layout := range []string{"2006-01-02", time.RFC3339} {
-		if t, err := time.Parse(layout, s); err == nil {
-			return t, nil
-		}
+	if t, err := time.ParseInLocation(dayLayout, s, loc); err == nil {
+		return t, nil
+	}
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t, nil
 	}
 	return time.Time{}, core.ErrInvalid
 }
@@ -43,10 +45,10 @@ func (a *adminAPI) paymentsList(_ http.ResponseWriter, r *http.Request, ad admin
 	if f.ID, err = queryID(q.Get("id")); err != nil {
 		return nil, err
 	}
-	if f.From, err = parseDay(q.Get("from")); err != nil {
+	if f.From, err = parseDay(q.Get("from"), a.loc()); err != nil {
 		return nil, err
 	}
-	if f.To, err = parseDay(q.Get("to")); err != nil {
+	if f.To, err = parseDay(q.Get("to"), a.loc()); err != nil {
 		return nil, err
 	}
 	if !f.To.IsZero() && len(q.Get("to")) == 10 {

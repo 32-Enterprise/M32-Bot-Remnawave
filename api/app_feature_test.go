@@ -41,6 +41,11 @@ func TestAppFeatureOff(t *testing.T) {
 		t.Fatalf("вход в выключенный Mini App: %d %+v", rec.Code, out)
 	}
 	emailOn(t, e)
+	var methods LoginMethodsResponse
+	decode(t, e.req("GET", "/api/app/login/methods", ""), &methods)
+	if methods.Email {
+		t.Fatal("вход по почте предлагается в выключенный кабинет")
+	}
 	var mail ErrorBody
 	rec = e.req("POST", "/api/app/email/start", `{"email":"x@example.com","lang":"ru"}`)
 	decode(t, rec, &mail)
