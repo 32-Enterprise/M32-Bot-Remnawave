@@ -39,7 +39,7 @@
   {#if short > 0}
     <button class="w-btn w-tap" type="button" onclick={() => router.go(`/topup/${short}`)}>{$t('app.buy_topup_diff', { amount: cash(short) })}</button>
   {:else}
-    <button class="w-btn w-tap" type="button" disabled={flow.busy} onclick={() => flow.pay(tariffId, period.days)}>{$t('app.gift_pay')}</button>
+    <button class="w-btn w-tap" type="button" disabled={flow.busy} onclick={() => flow.pay(tariffId, period.days, period.price)}>{$t('app.gift_pay')}</button>
   {/if}
   {#if flow.failure}<p class="w-error" role="alert">{flow.failure}</p>{/if}
   <Terms {me} />

@@ -190,7 +190,7 @@ var base = []Def{
 	{Key: "ref.first_percent", Kind: KindInt, Default: "10", Group: "referral", Money: true, When: refMoney,
 		Desc: "Процент пригласившему с первой покупки приглашённого, от части цены, оплаченной настоящими деньгами"},
 	{Key: "ref.first_fixed", Kind: KindMoney, Default: "0", Group: "referral", Money: true, When: refMoney,
-		Desc: "Фиксированный бонус пригласившему за первую покупку приглашённого, копейки"},
+		Desc: "Фиксированный бонус пригласившему за первую покупку приглашённого, копейки. Приходит, когда оплаты приглашённого дошли до этой суммы"},
 	{Key: "ref.each_percent", Kind: KindInt, Default: "0", Group: "referral", Money: true, When: refMoney,
 		Desc: "Процент пригласившему с каждой следующей покупки приглашённого, от настоящих денег, 0 выключено"},
 	{Key: "ref.welcome_bonus", Kind: KindMoney, Default: "0", Group: "referral", Money: true, When: refMoney,

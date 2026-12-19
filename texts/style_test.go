@@ -25,6 +25,7 @@ var adminOnly = map[string]bool{
 	"err.bridge_preview": true, "err.campaign_code": true, "err.bad_login": true, "err.confirm_gone": true, "err.not_confirmed": true,
 	"err.weak_password": true, "err.no_password": true, "err.bad_token": true, "err.owner_only": true,
 	"err.confirm_pending": true, "err.bad_backup": true, "err.backup_too_big": true, "err.import_busy": true,
+	"err.setup_elsewhere": true,
 }
 
 // adminPrefixes это группы текстов админки. Письма (mail.*) идут своим набором: у письма другая длина.

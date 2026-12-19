@@ -205,6 +205,18 @@ func TestTopicRecreated(t *testing.T) {
 	}
 }
 
+// Проверочное сообщение первой настройки уходит владельцу в личку коротким текстом по ключу, а не самим ключом.
+func TestSetupCheckToOwner(t *testing.T) {
+	e := newEnv(t)
+	if err := e.b.Owner(context.Background(), core.AdminTask{Key: "admin.setup_check"}); err != nil {
+		t.Fatal(err)
+	}
+	c := e.api.take()
+	if len(c) != 1 || c[0].chat != owner || !strings.HasPrefix(c[0].text, "Проверка из админки") {
+		t.Fatalf("проверочное сообщение: %s", render(c))
+	}
+}
+
 func TestSecurityToOwner(t *testing.T) {
 	e := newEnv(t)
 	task := core.AdminTask{Topic: core.TopicSecurity, Key: "admin.login_bruteforce", Vars: map[string]string{"admin": "1", "ip": "1.2.3.4"}}

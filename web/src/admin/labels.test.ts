@@ -28,6 +28,8 @@ describe('подписи журнала', () => {
     expect(row.target).toBe('абонент 7')
     expect(detailsText({ amount: '-15000', comment: 'возврат', active: 'true' })).toBe('включён да, сумма −150,00 ₽, комментарий возврат')
     expect(detailsText({})).toBe('')
+    // Проверка бота с первой настройки: части словами, да или нет.
+    expect(detailsText({ panel: 'false', message: 'true' })).toBe('сообщение ушло да, панель отвечает нет')
     expect(targetText('bot.menu')).toBe('bot.menu')
   })
 

@@ -37,6 +37,13 @@ func (s faultStore) Admins(a0 context.Context) (_ []core.Admin, err error) {
 	return
 }
 
+func (s faultStore) AnyPaid(a0 context.Context) (_ bool, err error) {
+	if err = s.f.hit("Store.AnyPaid"); err == nil {
+		return s.Inspect.AnyPaid(a0)
+	}
+	return
+}
+
 func (s faultStore) AppIcon(a0 context.Context) (_ []byte, _ time.Time, err error) {
 	if err = s.f.hit("Store.AppIcon"); err == nil {
 		return s.Inspect.AppIcon(a0)

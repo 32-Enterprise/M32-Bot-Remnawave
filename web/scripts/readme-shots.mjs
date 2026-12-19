@@ -180,7 +180,7 @@ const pictures = {
   },
   async 'admin-miniapp'(each) {
     await look()
-    await each((t) => desk(t, 'miniapp', 'admin-miniapp'))
+    await each((t) => desk(t, 'look/brand', 'admin-miniapp'))
   },
 }
 

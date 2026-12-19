@@ -189,32 +189,38 @@ func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent
 	if p.ExternalID == "" {
 		return core.GatewayEvent{}, errors.New("у платежа нет номера в ЮKassa")
 	}
-	return g.fetch(ctx, p.ExternalID)
+	ev, _, err := g.fetch(ctx, p.ExternalID)
+	return ev, err
 }
 
-// fetch спрашивает платёж у API и переводит ответ в событие.
-func (g *Gateway) fetch(ctx context.Context, id string) (core.GatewayEvent, error) {
+// fetch спрашивает платёж у API и переводит ответ в событие. Отдаёт и сумму refunded_amount: сколько ЮKassa
+// вернула по платежу всего. Поле есть только у платежа с успешными возвратами, без него это 0.
+func (g *Gateway) fetch(ctx context.Context, id string) (core.GatewayEvent, int64, error) {
 	r, err := g.call(ctx, http.MethodGet, "/payments/"+id, "", nil)
 	if err != nil {
-		return core.GatewayEvent{}, err
+		return core.GatewayEvent{}, 0, err
 	}
 	if r.ID != id {
-		return core.GatewayEvent{}, errors.New("ЮKassa вернула другой платёж")
+		return core.GatewayEvent{}, 0, errors.New("ЮKassa вернула другой платёж")
 	}
 	cents, err := pay.Kopecks(r.Amount.Value)
 	if err != nil {
-		return core.GatewayEvent{}, err
+		return core.GatewayEvent{}, 0, err
 	}
 	if r.Amount.Currency != "RUB" {
-		return core.GatewayEvent{}, errors.New("валюта платежа не рубли")
+		return core.GatewayEvent{}, 0, errors.New("валюта платежа не рубли")
+	}
+	back, berr := pay.Kopecks(r.RefundedAmount.Value)
+	if berr != nil {
+		back = 0
 	}
 	ev := core.GatewayEvent{ExternalID: r.ID, ExtAmount: cents, Status: core.PayPending}
 	switch r.Status {
 	case "succeeded":
 		ev.Status = core.PayPaid
-		// Платёж возвращён целиком: зачисление отменяется. Частичный возврат магазин делает сам
-		// и сам решает, что делать с балансом, поэтому оплата остаётся оплатой.
-		if back, err := pay.Kopecks(r.RefundedAmount.Value); err == nil && back >= cents {
+		// Платёж возвращён целиком: зачисление отменяется. Частичный возврат оплату не отменяет,
+		// о нём говорит уведомление refund.succeeded (Verify).
+		if berr == nil && back >= cents {
 			ev.Status = core.PayRefunded
 		}
 	case "canceled":
@@ -224,7 +230,7 @@ func (g *Gateway) fetch(ctx context.Context, id string) (core.GatewayEvent, erro
 	if r.Status == "succeeded" && r.PaymentMethod.Saved && validMethod(r.PaymentMethod.ID) {
 		ev.Method = r.PaymentMethod.ID
 	}
-	return ev, nil
+	return ev, back, nil
 }
 
 // Verify берёт из уведомления только номер платежа и перепроверяет его через API.
@@ -252,7 +258,7 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	if id == "" || strings.ContainsAny(id, "/?#") {
 		return core.GatewayEvent{}, pay.ErrBadSignature
 	}
-	ev, err := g.fetch(r.Context(), id)
+	ev, back, err := g.fetch(r.Context(), id)
 	if errors.Is(err, errNotFound) {
 		return core.GatewayEvent{}, pay.ErrBadSignature
 	}
@@ -260,7 +266,12 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 		return core.GatewayEvent{}, err
 	}
 	if hook.Event == "refund.succeeded" && ev.Status != core.PayRefunded {
-		// Частичный возврат: отвечаем «принято», чтобы ЮKassa не повторяла, а зачисление не трогаем.
+		// Частичный возврат: вернули часть оплаченного платежа. Сумма refunded_amount уходит ядру, оно зачисление
+		// не отменяет, а шлёт админам тревогу.
+		if ev.Status == core.PayPaid && back > 0 {
+			return core.GatewayEvent{PaymentID: ev.PaymentID, ExternalID: ev.ExternalID, Status: core.PayRefunded, Refunded: back}, nil
+		}
+		// Возврата API ещё не показывает: отвечаем «принято», чтобы ЮKassa не повторяла, зачисление не трогаем.
 		return core.GatewayEvent{ExternalID: ev.ExternalID, Status: core.PayPending}, nil
 	}
 	if ev.Status == core.PayPending {

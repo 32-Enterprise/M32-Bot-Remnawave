@@ -28,7 +28,7 @@
   const days = $derived(Number(params.days ?? 0))
   const lang = $derived(langOf($me))
   const balance = $derived($me.status === 'ready' ? $me.data.balance : 0)
-  const flow = new GiftFlow({ ...app, t }, gifts)
+  const flow = new GiftFlow({ ...app, t }, gifts, tariffs)
   const clip = new Copier(win, null)
 </script>
 
@@ -113,7 +113,7 @@
                   <div class="miss"><dt>{$t('app.buy_missing')}</dt><dd class="num">{money($t, missing(p.price, balance), lang)}</dd></div>
                 {/if}
               </dl>
-              <button class="btn wide" type="button" disabled={flow.busy} onclick={() => flow.pay(tariffId, days)}>
+              <button class="btn wide" type="button" disabled={flow.busy} onclick={() => flow.pay(tariffId, days, p.price)}>
                 {missing(p.price, balance) > 0 ? $t('app.buy_topup_diff', { amount: money($t, missing(p.price, balance), lang) }) : $t('app.gift_pay')}
               </button>
             {/if}
