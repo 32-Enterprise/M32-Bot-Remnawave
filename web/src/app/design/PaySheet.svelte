@@ -95,7 +95,7 @@
     {#if sheet.failure}<p class="wd-error" role="alert">{sheet.failure}</p>{/if}
 
     <div class="wd-acts">
-      <button class="btn soft" type="button" onclick={() => sheet.close()}>{$t(step.kind === 'wait' ? 'app.wd_close' : 'app.wd_cancel')}</button>
+      <button class="btn soft" type="button" disabled={sheet.busy} onclick={() => sheet.close()}>{$t(step.kind === 'wait' ? 'app.wd_close' : 'app.wd_cancel')}</button>
       {#if step.kind === 'confirm'}
         <button class="btn" type="button" disabled={sheet.price === null || sheet.busy} onclick={() => sheet.pay()}>{payText()}</button>
       {:else if step.kind === 'topup'}

@@ -35,17 +35,22 @@ export class BuyFlow {
   failure = $state('')
   #d: ModelDeps
   #key = actionKey()
+  #asked = 0
 
   constructor(d: ModelDeps) {
     this.#d = d
   }
 
+  /** Расчёт для выбора. Выбор сменили, пока расчёт шёл: на экран попадает ответ последнего запроса, поздний
+   * ответ для прежнего тарифа или срока его не перетирает. */
   async loadQuote(tariffId: number, days: number): Promise<void> {
+    const n = ++this.#asked
     this.quote = { view: 'loading' }
     try {
-      this.quote = { view: 'ready', q: await this.#d.ep.quote(tariffId, days) }
+      const q = await this.#d.ep.quote(tariffId, days)
+      if (n === this.#asked) this.quote = { view: 'ready', q }
     } catch (e) {
-      this.quote = { view: 'error', text: failText(e, get(this.#d.t)) }
+      if (n === this.#asked) this.quote = { view: 'error', text: failText(e, get(this.#d.t)) }
     }
   }
 

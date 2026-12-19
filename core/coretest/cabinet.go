@@ -64,6 +64,22 @@ func (t *tx) CloseUserSessions(userID int64, at time.Time) error {
 	return nil
 }
 
+func (t *tx) CloseTgSessions(userID, tgID int64, at time.Time) error {
+	viaBot := map[string]bool{}
+	for _, l := range t.st.cab.logins {
+		if l.TgID == tgID && len(l.SessionHash) > 0 {
+			viaBot[hex.EncodeToString(l.SessionHash)] = true
+		}
+	}
+	for k, s := range t.st.cab.sessions {
+		if s.UserID == userID && s.ClosedAt.IsZero() && (s.Kind == core.SessionTg || viaBot[k]) {
+			s.ClosedAt = at
+			t.st.cab.sessions[k] = s
+		}
+	}
+	return nil
+}
+
 func (t *tx) CreateUserLogin(l core.UserLogin) (int64, error) {
 	if t.st.cab.logins == nil {
 		t.st.cab.logins = map[int64]core.UserLogin{}

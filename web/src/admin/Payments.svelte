@@ -46,7 +46,10 @@
   let loaded = $state(false)
   let now = $state(new Date()) // для «ждёт N мин», обновляется с каждым ответом
   const today = new Date() // от него считаются периоды: обновление now не перезапрашивает список
+  // Номера последних запросов списка, группы ждущих и сводки: в экран попадает ответ последнего.
   let asked = 0
+  let askedWait = 0
+  let askedOverview = 0
 
   // Адрес ждущих ставит фильтр до первого запроса.
   $effect.pre(() => {
@@ -73,28 +76,34 @@
     }
   }
 
-  // Ждущие ответа кассы отдельной группой сверху: свой запрос, без периода, первая страница.
+  // Ждущие ответа кассы отдельной группой сверху: свой запрос, без периода, первая страница. Поздний ответ прошлого
+  // фильтра не возвращает группу во вкладку другого состояния.
   async function loadWaiting() {
+    const n = ++askedWait
     if (one || status) {
       waiting = []
       return
     }
     try {
-      waiting = (await api<AdminPaymentList>('GET', '/payments' + qs({ status: 'pending', gateway }))).items
+      const res = await api<AdminPaymentList>('GET', '/payments' + qs({ status: 'pending', gateway }))
+      if (n === askedWait) waiting = res.items
     } catch (e) {
-      error = errText(e)
+      if (n === askedWait) error = errText(e)
     }
   }
 
+  // Цифры периода: годовая сводка считается дольше недельной, поэтому поздний ответ прошлого периода отбрасывается.
   async function loadOverview(p: PayPeriod | '') {
+    const n = ++askedOverview
     if (!p) {
       overview = null
       return
     }
     try {
-      overview = await api<AdminOverview>('GET', '/overview' + qs({ period: p }))
+      const o = await api<AdminOverview>('GET', '/overview' + qs({ period: p }))
+      if (n === askedOverview) overview = o
     } catch (e) {
-      error = errText(e)
+      if (n === askedOverview) error = errText(e)
     }
   }
 

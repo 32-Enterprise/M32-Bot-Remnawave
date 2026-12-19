@@ -72,6 +72,36 @@ func TestFeatureOffScenarios(t *testing.T) {
 	}
 }
 
+// Mini App и кабинет выключены: вход по почте отвечает E1007 до любых изменений. Письмо с кодом не уходит,
+// код, выданный до выключения, аккаунт не заводит и сессию не открывает.
+func TestEmailLoginFeatureOff(t *testing.T) {
+	e := newEmailEnv(t)
+	mailOn(t, e)
+	ctx := context.Background()
+	code := e.codeFor(t, "new@example.com", web)
+	if err := e.cfg.Set("feature.app", "false"); err != nil {
+		t.Fatal(err)
+	}
+	before := len(e.mail.Messages())
+	if err := e.c.EmailStart(ctx, "x@example.com", "ru", web); !errors.Is(err, core.ErrFeatureOff) {
+		t.Fatalf("код на почту при выключенном Mini App: %v", err)
+	}
+	e.process(t)
+	if sent := len(e.mail.Messages()) - before; sent != 0 {
+		t.Fatalf("писем с кодом при выключенном Mini App: %d", sent)
+	}
+	if _, _, err := e.c.EmailVerify(ctx, "new@example.com", code, web); !errors.Is(err, core.ErrFeatureOff) {
+		t.Fatalf("вход по коду при выключенном Mini App: %v", err)
+	}
+	err := e.st.Tx(ctx, func(tx core.Tx) error {
+		_, err := tx.UserByEmail("new@example.com")
+		return err
+	})
+	if !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("аккаунт заведён при выключенном Mini App: %v", err)
+	}
+}
+
 // Без раздела баланса пополнение идёт только на недостачу к покупке, а деньги на балансе тратятся как обычно.
 func TestBalanceOffStillSpends(t *testing.T) {
 	e := newPayEnv(t)

@@ -84,15 +84,15 @@ describe('методы моста зовут модель кабинета', () 
     expect(deleteDevice).toHaveBeenCalledWith('h-1')
   })
 
-  it('withdraw: через лист Worker, в ответ «Друзья» заново; без листа метода нет; отказ сервера кодом', async () => {
+  it('withdraw: через лист Worker, в ответ «Друзья» из ответа заявки; без листа метода нет; отказ сервера кодом', async () => {
     const after = golden<RefResponse>('ref_withdraw')
     const withdraw = vi.fn(async () => after)
     const ref = vi.fn(async () => after)
-    const sheet = vi.fn(async () => {})
+    const sheet = vi.fn(async () => after)
     const s = setup({ withdraw, ref }, { withdraw: sheet })
     expect(await s.call('withdraw', { amount: 100000, details: 'Карта 0000 0000 0000 1234' })).toEqual(after)
     expect(sheet).toHaveBeenCalledWith({ amount: 100000, details: 'Карта 0000 0000 0000 1234' })
-    expect(ref).toHaveBeenCalled()
+    expect(ref).not.toHaveBeenCalled()
     expect((await failOf(setup({ withdraw }).call('withdraw', { amount: 1, details: 'x' }))).code).toBe('E7001')
     expect(withdraw).not.toHaveBeenCalled()
     const refused = setup({ withdrawCancel: vi.fn(async () => Promise.reject(new ApiError(409, { code: 'E5094', text: 'Уже решена' }))) })
@@ -100,6 +100,26 @@ describe('методы моста зовут модель кабинета', () 
     const preview = setup({ withdraw }, { mode: 'preview' })
     expect((await failOf(preview.call('withdraw', { amount: 1, details: 'x' }))).code).toBe('E7007')
     expect(capsFor(ALL, { ...me, features: [] }, true, true)).not.toContain('withdraw')
+  })
+
+  it('withdrawCancel и withdraw: «Друзья» из ответа запроса, даже если перечитать их не удалось', async () => {
+    const before = golden<RefResponse>('ref_withdraw')
+    const after: RefResponse = { ...before, withdraw: { ...before.withdraw!, open: null, available: 150_000 } }
+    const ref = vi.fn().mockResolvedValueOnce(before).mockRejectedValue(new NetworkError())
+    const s = setup({ ref, withdrawCancel: vi.fn(async () => after) })
+    expect(await s.call('ref')).toEqual(before)
+    s.tick(READ_TTL + 1)
+    expect(await s.call('withdrawCancel', { id: 1 })).toEqual(after)
+    expect(await s.call('ref')).toEqual(after)
+
+    const made: RefResponse = { ...after, withdraw: { ...after.withdraw!, open: before.withdraw!.open, available: 50_000 } }
+    const late = vi.fn().mockResolvedValueOnce(after).mockRejectedValue(new NetworkError())
+    // Лист отдаёт ответ заявки: она ушла из нажатия в нём.
+    const w = setup({ ref: late }, { withdraw: vi.fn(async () => made) })
+    expect(await w.call('ref')).toEqual(after)
+    w.tick(READ_TTL + 1)
+    expect(await w.call('withdraw', { amount: 100_000, details: 'Карта 0000 0000 0000 1234' })).toEqual(made)
+    expect(await w.call('ref')).toEqual(made)
   })
 
   it('openLink только https: javascript: и http: отказ E7002, ничего не открыто', async () => {
