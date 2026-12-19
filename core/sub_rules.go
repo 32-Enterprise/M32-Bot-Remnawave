@@ -80,7 +80,7 @@ func renewBase(s *Subscription, now time.Time, days int) time.Time {
 	case s.Status != SubActive:
 	case s.ExpiresAt.After(now):
 		base = s.ExpiresAt
-	case s.InGrace(now) && s.ExpiresAt.Add(time.Duration(days)*day).After(now):
+	case s.InGrace(now) && s.ExpiresAt.Add(daysOf(days)).After(now):
 		base = s.ExpiresAt
 	}
 	s.endGrace()
@@ -92,7 +92,7 @@ func renewBase(s *Subscription, now time.Time, days int) time.Time {
 func (s *Subscription) extend(days int, now time.Time) bool {
 	fromGrace := s.InGrace(now)
 	base := renewBase(s, now, days)
-	s.ExpiresAt = base.Add(time.Duration(days) * day)
+	s.ExpiresAt = base.Add(daysOf(days))
 	s.Status, s.UpdatedAt = SubActive, now
 	return fromGrace
 }
@@ -205,7 +205,7 @@ func (s *Subscription) clearPlan(now time.Time) {
 // поэтому докупленное сгорает.
 func (s *Subscription) switchPlan(now time.Time) {
 	s.TariffID, s.PeriodDays, s.Price, s.Imported = s.NextTariffID, s.NextDays, s.NextPrice, false
-	s.ExpiresAt = s.ExpiresAt.Add(time.Duration(s.NextDays) * day)
+	s.ExpiresAt = s.ExpiresAt.Add(daysOf(s.NextDays))
 	s.clearPlan(now)
 	s.dropExtras()
 	s.Status = SubActive
@@ -264,7 +264,7 @@ func (s *Subscription) cutForRefund(rest int64, now time.Time) bool {
 		return false
 	}
 	cut := (rest*int64(s.PeriodDays) + s.Price - 1) / s.Price
-	s.ExpiresAt = s.ExpiresAt.Add(-time.Duration(cut) * day)
+	s.ExpiresAt = s.ExpiresAt.Add(-daysOf(int(cut)))
 	if s.ExpiresAt.Before(now) {
 		s.ExpiresAt = now
 	}

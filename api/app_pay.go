@@ -30,7 +30,7 @@ func (a *App) topup(w http.ResponseWriter, r *http.Request, au Auth) (any, error
 	var inv core.Invoice
 	var err error
 	if in.Autopay != nil {
-		if in.Autopay.TariffID <= 0 || in.Autopay.Days <= 0 || in.Autopay.Days > 3650 {
+		if in.Autopay.TariffID <= 0 || in.Autopay.Days <= 0 {
 			return nil, core.ErrInvalid
 		}
 		p, inv, err = a.Core.CreateSavingPayment(r.Context(), au.User.ID, in.Gateway, in.Amount, paySource(au),

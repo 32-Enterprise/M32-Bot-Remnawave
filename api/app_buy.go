@@ -51,13 +51,14 @@ func tariffsView(list []core.Tariff) TariffsResponse {
 	return out
 }
 
-// choice разбирает тело «тариф и срок» для расчёта. Нулевые и отрицательные значения это неверные данные.
+// choice разбирает тело «тариф и срок» для расчёта. Нулевые и отрицательные значения это неверные данные, а срок
+// любой длины проверяет ядро: есть ли он у тарифа.
 func choice(w http.ResponseWriter, r *http.Request) (QuoteRequest, error) {
 	var in QuoteRequest
 	if err := Decode(w, r, &in); err != nil {
 		return in, err
 	}
-	if in.TariffID <= 0 || in.Days <= 0 || in.Days > 3650 {
+	if in.TariffID <= 0 || in.Days <= 0 {
 		return in, core.ErrInvalid
 	}
 	return in, nil
@@ -86,7 +87,7 @@ func (a *App) buy(w http.ResponseWriter, r *http.Request, au Auth) (any, error) 
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	if in.TariffID <= 0 || in.Days <= 0 || in.Days > 3650 {
+	if in.TariffID <= 0 || in.Days <= 0 {
 		return nil, core.ErrInvalid
 	}
 	o, err := a.Core.BuyOrRemember(r.Context(), au.User.ID, in.TariffID, in.Days, in.Price, in.Key)

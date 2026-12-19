@@ -205,3 +205,32 @@ func TestTariffsOwnHidden(t *testing.T) {
 		t.Fatalf("тарифы другого абонента: %s", got)
 	}
 }
+
+// Срок, который есть у тарифа, кабинет считает и продаёт при любой длине, как бот: предел срока держит ядро
+// при сохранении тарифа.
+func TestQuoteLongPeriod(t *testing.T) {
+	e := newAppEnv(t)
+	tok := e.login(21)
+	tr := e.tariff("Навсегда", 15000, 3, 100)
+	tr.Periods = append(tr.Periods, core.Period{Days: 9999, Price: 500000})
+	if err := e.db2().Tx(t.Context(), func(tx core.Tx) error {
+		_, err := tx.SaveTariff(tr)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	choice := `{"tariff_id":` + strconv.FormatInt(tr.ID, 10) + `,"days":9999`
+	var q QuoteResponse
+	rec := e.as(tok, "POST", "/api/app/quote", choice+`}`)
+	decode(t, rec, &q)
+	if rec.Code != 200 || q.Price != 500000 {
+		t.Fatalf("расчёт срока 9999 дней: %d %s", rec.Code, rec.Body)
+	}
+	e.topup(21, 500000)
+	var b BuyResponse
+	rec = e.as(tok, "POST", "/api/app/buy", choice+`,"price":500000}`)
+	decode(t, rec, &b)
+	if rec.Code != 200 || !b.Sub.ExpiresAt.Equal(t0.Add(9999*24*time.Hour)) {
+		t.Fatalf("покупка срока 9999 дней: %d %s", rec.Code, rec.Body)
+	}
+}

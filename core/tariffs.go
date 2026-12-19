@@ -18,6 +18,10 @@ var resetPeriods = map[string]bool{"NO_RESET": true, "DAY": true, "WEEK": true, 
 // minPeriodPrice это самая низкая цена срока, копейки: 1 ₽. Бесплатное даёт пробный период и промокод, а не нулевая цена.
 const minPeriodPrice = 100
 
+// maxPeriodDays это самый длинный срок тарифа, десять лет. Предел один для админки, бота и кабинета: срок, который
+// есть у тарифа, продаётся везде одинаково.
+const maxPeriodDays = 3650
+
 // validTariff проверяет тариф перед сохранением.
 func validTariff(t *Tariff) error {
 	t.Name = strings.TrimSpace(t.Name)
@@ -29,7 +33,10 @@ func validTariff(t *Tariff) error {
 	}
 	seen := map[int]bool{}
 	for _, p := range t.Periods {
-		if p.Days <= 0 || p.Price < minPeriodPrice || seen[p.Days] {
+		if p.Days < 1 || p.Days > maxPeriodDays {
+			return ErrTariffDays
+		}
+		if p.Price < minPeriodPrice || seen[p.Days] {
 			return ErrInvalid
 		}
 		seen[p.Days] = true
