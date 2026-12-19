@@ -53,7 +53,7 @@ func (c *Core) UnlinkTelegram(ctx context.Context, userID int64) error {
 		if u.TgID == 0 || u.Email == "" || lerr != nil || !now.Before(l.At.Add(unlinkWindow)) {
 			return ErrUnlinkLate
 		}
-		// Уведомление в Telegram ставится до отвязки: после неё писать уже некуда.
+		// Уведомление ставится до отвязки: оно запоминает этот Telegram, и бот напишет туда и после неё.
 		if err := notifyAll(tx, userID, "notify.unlink_tg", nil, now); err != nil {
 			return err
 		}

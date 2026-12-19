@@ -25,8 +25,9 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	e := &env{st: newStore(t), clock: coretest.NewClock(t0), cfg: coretest.NewConfig(t),
-		panel: coretest.NewPanel(), notes: &coretest.Notifier{}}
+	st := newStore(t)
+	e := &env{st: st, clock: coretest.NewClock(t0), cfg: coretest.NewConfig(t),
+		panel: coretest.NewPanel(), notes: &coretest.Notifier{Users: st}}
 	e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner})
 	u, err := e.c.Register(context.Background(), 1001, "ivan", "ru")
 	if err != nil {

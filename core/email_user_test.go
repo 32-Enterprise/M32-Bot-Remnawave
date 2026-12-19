@@ -23,8 +23,9 @@ type emailEnv struct {
 
 func newEmailEnv(t *testing.T) *emailEnv {
 	t.Helper()
-	e := &env{st: newStore(t), clock: coretest.NewClock(t0), cfg: coretest.NewConfig(t),
-		panel: coretest.NewPanel(), notes: &coretest.Notifier{}}
+	st := newStore(t)
+	e := &env{st: st, clock: coretest.NewClock(t0), cfg: coretest.NewConfig(t),
+		panel: coretest.NewPanel(), notes: &coretest.Notifier{Users: st}}
 	m := &coretest.Mailer{}
 	e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, Mailer: m, OwnerID: owner})
 	var id int64

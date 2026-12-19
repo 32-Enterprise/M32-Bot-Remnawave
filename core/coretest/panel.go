@@ -228,8 +228,16 @@ func (p *Panel) RevokeLink(_ context.Context, ref string) (core.PanelResult, err
 	return p.result(ref), nil
 }
 
+// UserReader читает абонента: так фейк уведомлений видит его Telegram, как бот.
+type UserReader interface {
+	User(ctx context.Context, id int64) (core.User, error)
+}
+
 // Notifier запоминает уведомления вместо отправки.
 type Notifier struct {
+	// Users это абоненты. С ним сообщение абоненту запоминается, только если бот его отправил бы: в чат задачи,
+	// если он задан, иначе в Telegram абонента; без Telegram сообщения нет.
+	Users     UserReader
 	mu        sync.Mutex
 	ToUsers   []core.NotifyTask
 	ToOwner   []core.AdminTask
@@ -237,7 +245,16 @@ type Notifier struct {
 	ToConfirm []core.ConfirmTask
 }
 
-func (n *Notifier) User(_ context.Context, t core.NotifyTask) error {
+func (n *Notifier) User(ctx context.Context, t core.NotifyTask) error {
+	if n.Users != nil {
+		u, err := n.Users.User(ctx, t.UserID)
+		if err != nil {
+			return err
+		}
+		if u.TgID == 0 && t.TgID == 0 {
+			return nil
+		}
+	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.ToUsers = append(n.ToUsers, t)

@@ -44,14 +44,15 @@ func absorbInto(tx Tx, into, other User) error {
 }
 
 // notifyAll шлёт уведомление о смене аккаунта на все каналы абонента: в Telegram, если он есть, и на почту,
-// если она есть, вне его выбора и отписки. О привязке нужно знать везде, где можно достать.
+// если она есть, вне его выбора и отписки. О привязке нужно знать везде, где можно достать. В Telegram оно идёт
+// в чат, который был у аккаунта при смене, даже если Telegram потом отвязали.
 func notifyAll(tx Tx, userID int64, key string, vars map[string]string, now time.Time) error {
 	u, err := tx.User(userID)
 	if err != nil {
 		return err
 	}
 	if u.TgID != 0 {
-		body, err := json.Marshal(NotifyTask{UserID: userID, Key: key, Vars: vars})
+		body, err := json.Marshal(NotifyTask{UserID: userID, Key: key, Vars: vars, TgID: u.TgID})
 		if err != nil {
 			return err
 		}
