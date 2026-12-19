@@ -52,6 +52,12 @@ func (c *Core) ChargeDue(ctx context.Context) (int, error) {
 	return sent, nil
 }
 
+// consentQueued говорит, что согласие дано на тариф и срок ждущей смены подписки: следующий срок оплатила смена,
+// согласие списывает в конце её срока.
+func consentQueued(cs Consent, s Subscription) bool {
+	return s.Status == SubActive && s.NextTariffID != 0 && s.NextTariffID == cs.TariffID && s.NextDays == cs.Days
+}
+
 // consentFits говорит, что подписка по тарифу и сроку та, на которую дано согласие.
 func consentFits(cs Consent, s Subscription) bool {
 	if s.Status != SubActive || s.NextTariffID != 0 {
@@ -85,6 +91,8 @@ func (c *Core) review(tx Tx, cs Consent, now time.Time) (Subscription, bool, err
 	switch {
 	case !hasPeriod || price != cs.Amount:
 		return sub, false, c.pause(tx, cs, PausePrice, now)
+	case has && consentQueued(cs, sub):
+		return sub, false, nil // до смены списывать нечего, условия те
 	case !has || !consentFits(cs, sub):
 		if has && sub.Status != SubActive && sub.TariffID == cs.TariffID {
 			return sub, false, nil // подписка кончилась: списывать нечего, согласие ждёт новой покупки

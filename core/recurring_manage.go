@@ -119,9 +119,10 @@ func (c *Core) revokeSweep(ctx context.Context) {
 }
 
 // ConfirmConsent подтверждает новые условия приостановленного согласия (цена или тариф изменились): сохранённый
-// способ оплаты остаётся, согласие записывается заново с новой суммой и текстом условий. tariffID и amount это то,
-// что абонент видел на экране: не совпали с текущими, ErrConsentChanged и экран показывается заново. Приостановленное
-// двумя отказами согласие так не включить: способ мог перестать работать, нужна новая оплата с согласием.
+// способ оплаты остаётся, согласие записывается заново с новой суммой и текстом условий (proposal, при ждущей смене
+// на её тариф и срок, и до дня смены тоже). tariffID и amount это то, что абонент видел на экране: не совпали
+// с текущими, ErrConsentChanged и экран показывается заново. Приостановленное двумя отказами согласие так не включить:
+// способ мог перестать работать, нужна новая оплата с согласием.
 func (c *Core) ConfirmConsent(ctx context.Context, userID, tariffID, amount int64) (Consent, error) {
 	if err := c.asUser(ctx, userID, userAct{legal: true}, "", nil); err != nil {
 		return Consent{}, err
@@ -146,7 +147,7 @@ func (c *Core) ConfirmConsent(ctx context.Context, userID, tariffID, amount int6
 		if err != nil {
 			return err
 		}
-		if sub.Status != SubActive || sub.NextTariffID != 0 {
+		if sub.Status != SubActive {
 			return ErrInvalid
 		}
 		pr, err := c.proposal(tx, userID)

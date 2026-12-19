@@ -229,7 +229,8 @@ func (c *Core) renewPrice(t Tariff, p Period, s Subscription, has bool, now time
 	return p.Price
 }
 
-// ConsentProposal это условия, на которые можно подтвердить приостановленное согласие: по текущей подписке и цене.
+// ConsentProposal это условия, на которые можно подтвердить приостановленное согласие: по текущей подписке и цене,
+// а при ждущей смене по её тарифу и сроку.
 type ConsentProposal struct {
 	TariffID int64
 	Tariff   string
@@ -238,14 +239,18 @@ type ConsentProposal struct {
 	Terms    string
 }
 
-// proposal считает условия по текущей подписке абонента. У платного пробного это тариф после него.
+// proposal считает условия по текущей подписке абонента. У платного пробного это тариф после него, при ждущей смене
+// её тариф и срок: автоплатёж продлевает уже его.
 func (c *Core) proposal(tx Tx, userID int64) (ConsentProposal, error) {
 	sub, err := tx.SubByUser(userID)
 	if err != nil {
 		return ConsentProposal{}, err
 	}
 	tid, days := sub.TariffID, sub.PeriodDays
-	if sub.Trial {
+	switch {
+	case sub.NextTariffID != 0:
+		tid, days = sub.NextTariffID, sub.NextDays
+	case sub.Trial:
 		tid, days = sub.AfterTariffID, sub.AfterDays
 	}
 	t, err := tx.Tariff(tid)
