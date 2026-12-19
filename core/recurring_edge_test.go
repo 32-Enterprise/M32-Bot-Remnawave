@@ -173,14 +173,14 @@ func TestChargeHooksClosedByDefault(t *testing.T) {
 // Кассы с автоплатежом показываются, только когда автоплатёж включён, и только те, что его умеют.
 func TestRecurringGateways(t *testing.T) {
 	e := newRecEnv(t)
-	got := e.c.RecurringGateways()
+	got := e.c.RecurringGateways(30, price)
 	if len(got) != 1 || got[0].Name != "fake" {
 		t.Fatalf("кассы автоплатежа: %+v", got)
 	}
 	if err := e.cfg.Set("recurring.enabled", "false"); err != nil {
 		t.Fatal(err)
 	}
-	if got := e.c.RecurringGateways(); got != nil {
+	if got := e.c.RecurringGateways(30, price); got != nil {
 		t.Fatalf("автоплатёж выключен, а кассы есть: %+v", got)
 	}
 }

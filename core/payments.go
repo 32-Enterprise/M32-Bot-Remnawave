@@ -158,31 +158,19 @@ func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, 
 			return Payment{}, Invoice{}, ErrNoGateway
 		}
 	}
-	create := g.Create
-	if offer != nil {
-		switch r := g.(type) {
-		case Recurrer:
-			create = r.CreateSaving
-		case Subscriber:
-			// Касса списывает сумму подписки за каждый период, первый тоже: это цена продления из согласия, а не
-			// сумма пополнения. Платный пробный дешевле продления, одной суммой его не оформить.
-			if offer.Trial {
-				return Payment{}, Invoice{}, ErrNotRecurring
-			}
-			amount = offer.Amount
-			days := offer.Days
-			create = func(ctx context.Context, p Payment) (Invoice, error) { return r.CreateSubscription(ctx, p, days) }
-		default:
-			return Payment{}, Invoice{}, ErrNotRecurring
-		}
+	plan, err := planPayment(g, offer, amount)
+	if err != nil {
+		return Payment{}, Invoice{}, err
 	}
+	amount = plan.amount
 	min, max := c.cfg.Int(gateway+".min"), c.cfg.Int(gateway+".max")
 	if amount <= 0 || (min > 0 && amount < min) || (max > 0 && amount > max) {
 		return Payment{}, Invoice{}, &LimitError{Min: min, Max: max}
 	}
-	p := Payment{UserID: userID, Gateway: gateway, Amount: amount, Status: PayPending, CreatedAt: c.clock.Now(), Source: source}
+	p := Payment{UserID: userID, Gateway: gateway, Amount: amount, Recurring: plan.recurring, Status: PayPending,
+		CreatedAt: c.clock.Now(), Source: source}
 	var u User
-	err := c.tx(ctx, func(tx Tx) error {
+	err = c.tx(ctx, func(tx Tx) error {
 		var err error
 		if u, err = activeUser(tx, userID); err != nil {
 			return err
@@ -208,7 +196,7 @@ func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, 
 	// Покупатель уходит только в запрос к кассе: в базе и в ответе ядра его нет.
 	req := p
 	req.Buyer = buyerOf(u)
-	inv, err := create(ctx, req)
+	inv, err := plan.create(ctx, req)
 	if err != nil {
 		c.log.Warn("касса не создала счёт", "gateway", gateway, "payment", p.ID, "err", err)
 		_ = c.tx(ctx, func(tx Tx) error { _, err := tx.SetPaymentStatus(p.ID, PayPending, PayFailed); return err })

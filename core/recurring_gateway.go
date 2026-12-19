@@ -37,6 +37,19 @@ type Subscriber interface {
 	Revoke(ctx context.Context, ref string) error
 }
 
+// SubscriptionLimits это касса-подписка, которая оформляет не любой срок и не любую сумму (Platega: интервал «день»
+// до 31, сумма целыми рублями). Интерфейс необязательный: касса без него оформляет любые.
+type SubscriptionLimits interface {
+	// Subscribes говорит, оформит ли касса подписку на days дней с суммой amount копеек за период.
+	Subscribes(days int, amount int64) bool
+}
+
+// subscribes говорит, оформит ли касса g подписку на срок и сумму. Касса без пределов оформит любые.
+func subscribes(g Gateway, days int, amount int64) bool {
+	l, ok := g.(SubscriptionLimits)
+	return !ok || l.Subscribes(days, amount)
+}
+
 // ChargeHooks это проверки ядра на один вызов Charge. Нулевое значение списание запрещает: касса, которую позвали
 // без проверок, денег не берёт.
 type ChargeHooks struct {
@@ -128,18 +141,75 @@ func (c *Core) subscriber(name string) (Subscriber, bool) {
 // RecurringOn говорит, включён ли автоплатёж: настройка и ключ шифрования способов оплаты.
 func (c *Core) RecurringOn() bool { return c.cfg.Bool("recurring.enabled") && c.methods != nil }
 
-// RecurringGateways отдаёт кассы, которыми можно оплатить с автоплатежом: видимые и умеющие сохранять способ.
-func (c *Core) RecurringGateways() []GatewayInfo {
+// RecurringGateways отдаёт кассы, которыми можно оплатить с автоплатежом срок days с суммой продления amount:
+// видимые, умеющие сохранять способ или вести подписку. Касса-подписка с пределами видна, только если оформит
+// такой срок и сумму.
+func (c *Core) RecurringGateways(days int, amount int64) []GatewayInfo {
+	return c.recurringGateways(func(g Gateway) bool { return subscribes(g, days, amount) })
+}
+
+// AutopayGateways отдаёт кассы с автоплатежом для запомненного выбора абонента: срок выбора и сумма продления
+// из условий согласия. Выбора нет или условий нет (срок слишком короткий, тарифа нет): кассы с автоплатежом без
+// проверки срока и суммы, как раньше, отказ абонент увидит в условиях.
+func (c *Core) AutopayGateways(ctx context.Context, userID int64) []GatewayInfo {
+	all := func(Gateway) bool { return true }
+	pb, ok := c.PendingChoice(ctx, userID)
+	if !ok {
+		return c.recurringGateways(all)
+	}
+	_, amount, err := c.consentTerms(ctx, userID, pb.TariffID, pb.Days)
+	if err != nil {
+		return c.recurringGateways(all)
+	}
+	return c.RecurringGateways(pb.Days, amount)
+}
+
+// recurringGateways отдаёт видимые кассы с автоплатежом: умеющие сохранять способ и кассы-подписки, которые
+// пропускает fits.
+func (c *Core) recurringGateways(fits func(Gateway) bool) []GatewayInfo {
 	if !c.RecurringOn() {
 		return nil
 	}
 	var out []GatewayInfo
-	for _, g := range c.Gateways() {
-		_, rec := c.recurrer(g.Name)
-		_, sub := c.subscriber(g.Name)
-		if rec || sub {
-			out = append(out, g)
+	for _, info := range c.Gateways() {
+		g, _ := c.gateway(info.Name)
+		_, rec := g.(Recurrer)
+		_, sub := g.(Subscriber)
+		if rec || (sub && fits(g)) {
+			out = append(out, info)
 		}
 	}
 	return out
+}
+
+// payPlan это путь счёта в кассе: чем касса его создаёт, сумма платежа и признак платежа подписки.
+type payPlan struct {
+	create    func(context.Context, Payment) (Invoice, error)
+	amount    int64
+	recurring bool
+}
+
+// planPayment выбирает путь счёта: обычный, с сохранением способа (Recurrer) или подписка кассы (Subscriber).
+// Подписка списывает сумму за каждый период, первый тоже: это цена продления из согласия, а не сумма пополнения.
+// Платёж подписки помечается Recurring: пока он ждёт, номер кассы у него это номер подписки.
+func planPayment(g Gateway, offer *ConsentOffer, amount int64) (payPlan, error) {
+	plan := payPlan{create: g.Create, amount: amount}
+	if offer == nil {
+		return plan, nil
+	}
+	switch r := g.(type) {
+	case Recurrer:
+		plan.create = r.CreateSaving
+	case Subscriber:
+		// Платный пробный дешевле продления, одной суммой его не оформить. Касса с пределами не оформит любой срок.
+		if offer.Trial || !subscribes(g, offer.Days, offer.Amount) {
+			return payPlan{}, ErrNotRecurring
+		}
+		days := offer.Days
+		plan = payPlan{amount: offer.Amount, recurring: true,
+			create: func(ctx context.Context, p Payment) (Invoice, error) { return r.CreateSubscription(ctx, p, days) }}
+	default:
+		return payPlan{}, ErrNotRecurring
+	}
+	return plan, nil
 }

@@ -19,6 +19,12 @@ type FakeSubscriber struct {
 	created  []int // периоды оформленных подписок
 	revoked  []string
 	RevokeOK bool
+	// Limit это пределы подписки кассы (core.SubscriptionLimits): какой срок и сумму она оформит. nil: любые.
+	Limit func(days int, amount int64) bool
+}
+
+func (f *FakeSubscriber) Subscribes(days int, amount int64) bool {
+	return f.Limit == nil || f.Limit(days, amount)
 }
 
 // NewFakeSubscriber собирает кассу с ключом вебхука secret.
