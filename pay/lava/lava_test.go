@@ -141,6 +141,43 @@ func TestVerifyExactBytes(t *testing.T) {
 	}
 }
 
+// Подпись вебхука приходит в заголовке Signature (так в документации Lava) или в Authorization (так шлёт и проверяет
+// SDK Lava). Обе это HMAC дополнительного ключа от тела: верная в любом заголовке принимается, чужая нигде не проходит.
+func TestVerifySignatureHeaders(t *testing.T) {
+	g := New(full, "", nil)
+	body := strings.NewReplacer("{{ORDER}}", orderPrefix+"5", "{{AMOUNT}}", "300.00", "{{STATUS}}", "success").Replace(mustRead("webhook.tmpl"))
+	ours := hex.EncodeToString(sign([]byte(body), "hk-test"))
+	foreign := hex.EncodeToString(sign([]byte(body), "чужой-ключ"))
+	for _, tc := range []struct {
+		name, signature, authorization string
+		ok                             bool
+	}{
+		{"в Signature", ours, "", true},
+		{"в Authorization", "", ours, true},
+		{"верная рядом с чужой", foreign, ours, true},
+		{"чужая в Signature", foreign, "", false},
+		{"чужая в Authorization", "", foreign, false},
+		{"чужая в обоих", foreign, foreign, false},
+		{"без подписи", "", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodPost, "/pay/lava", strings.NewReader(body))
+			r.Header.Set("Signature", tc.signature)
+			r.Header.Set("Authorization", tc.authorization)
+			ev, err := g.Verify(r)
+			if !tc.ok {
+				if err != pay.ErrBadSignature {
+					t.Fatalf("ждали ErrBadSignature, получили %+v %v", ev, err)
+				}
+				return
+			}
+			if err != nil || ev.PaymentID != 5 || ev.ExtAmount != 30000 || ev.Status != core.PayPaid {
+				t.Fatalf("%+v %v", ev, err)
+			}
+		})
+	}
+}
+
 func TestVerifyEdge(t *testing.T) {
 	g := New(full, "", nil)
 	r := hook(core.Payment{ID: 5}, 30000, "hk-test", "success")
