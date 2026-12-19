@@ -106,3 +106,25 @@ func TestGiftQuoteRefusals(t *testing.T) {
 		t.Fatalf("подарки выключены: %v", err)
 	}
 }
+
+// Почта, которую привязывают, у пустого аккаунта со своим Telegram: этот Telegram не теряет аккаунт, а текущему
+// аккаунту не предлагают отменить привязку его собственного Telegram.
+func TestLinkEmailOfAccountWithOwnTelegram(t *testing.T) {
+	e := newEmailEnv(t)
+	mailOn(t, e)
+	ctx := context.Background()
+	e.linkTg(t, e.u.ID, 5007)
+	u := e.botUser(t, 4001)
+	code := e.linkCode(t, u.ID, "ivan@example.com")
+	before := e.st.Fingerprint()
+	_, err := e.c.LinkEmailConfirm(ctx, u.ID, "ivan@example.com", code, web)
+	if owner, terr := e.st.UserByTg(ctx, 5007); terr != nil || owner.ID != e.u.ID {
+		t.Errorf("Telegram почтового аккаунта у аккаунта %d: %v", owner.ID, terr)
+	}
+	if got, _ := e.st.User(ctx, u.ID); !e.c.TgUnlinkUntil(ctx, got).IsZero() {
+		t.Error("аккаунту предлагают отменить привязку его собственного Telegram")
+	}
+	if !errors.Is(err, core.ErrLinkHasTg) || e.st.Fingerprint() != before {
+		t.Fatalf("привязка почты аккаунта со своим Telegram: %v", err)
+	}
+}

@@ -31,7 +31,7 @@ func (a *App) emailVerify(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	token, _, err := a.Core.EmailVerify(r.Context(), in.Email, in.Code, info(r))
+	token, _, err := a.Core.EmailVerify(r.Context(), in.Email, in.Code, in.Lang, info(r))
 	if err != nil {
 		return nil, err
 	}

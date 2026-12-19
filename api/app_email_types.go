@@ -13,15 +13,22 @@ type EmailStartRequest struct {
 	Lang  string `json:"lang"`
 }
 
-// EmailVerifyRequest это почта и код из письма.
+// EmailVerifyRequest это почта и код из письма. Lang это язык интерфейса страницы: на нём заводится новый аккаунт.
 type EmailVerifyRequest struct {
 	Email string `json:"email"`
 	Code  string `json:"code"`
+	Lang  string `json:"lang"`
 }
 
 // LinkEmailStartRequest просит код на новую почту аккаунта.
 type LinkEmailStartRequest struct {
 	Email string `json:"email"`
+}
+
+// LinkEmailVerifyRequest это новая почта аккаунта и код из письма.
+type LinkEmailVerifyRequest struct {
+	Email string `json:"email"`
+	Code  string `json:"code"`
 }
 
 // LinkTgResponse это ссылка в бота для привязки Telegram к аккаунту по почте.
