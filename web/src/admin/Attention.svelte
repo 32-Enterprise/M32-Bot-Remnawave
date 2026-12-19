@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { AdminAttention } from '../lib/types.gen'
   import { api, errText } from './api'
-  import { signalView, type Signal } from './attentionView'
+  import { signalView, sortSignals, type Signal } from './attentionView'
   import Card from './ui/Card.svelte'
   import Icon from './ui/Icon.svelte'
 
@@ -15,7 +15,7 @@
   $effect(() => {
     api<AdminAttention>('GET', '/attention')
       .then((r) => {
-        items = r.items.map((s) => signalView(s, new Date()))
+        items = sortSignals(r.items.map((s) => signalView(s, new Date())))
         count = items.length
       })
       .catch((e: unknown) => (error = errText(e)))
@@ -33,7 +33,7 @@
       <ul>
         {#each items as s, i (s.key)}
           <li class="att">
-            <span class="ic" class:warn={s.warn}><Icon name={s.icon} /></span>
+            <span class="ic" class:warn={s.tone !== 'accent'}><Icon name={s.icon} /></span>
             <div class="att-b">
               <b>{s.title}</b>
               <p>

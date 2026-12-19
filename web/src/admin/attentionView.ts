@@ -6,12 +6,18 @@ import { rubles } from './overviewView'
 import type { IconName } from './ui/icons'
 
 // Пункт «Нужно внимание» для экрана. Что важно и на каком экране это решается, говорит ядро (kind, screen,
-// target), здесь подписи и адрес экрана решения на новом месте.
+// target), здесь подписи, тон плашки и адрес экрана решения на новом месте.
+
+/** Тон плашки: danger ломает продажи или доступ (касса без ключей, зависшая панель, поддержка в тупик), warn ждёт
+ * владельца или мешает (платежи без ответа, нет группы, техработы), accent обычное дело (заявки на вывод и «Да»). */
+export type Tone = 'danger' | 'warn' | 'accent'
+
+const RANK: Record<Tone, number> = { danger: 0, warn: 1, accent: 2 }
 
 export interface Signal {
   key: string
   icon: IconName
-  warn: boolean
+  tone: Tone
   title: string
   text: string
   action: string
@@ -32,7 +38,7 @@ export function age(since: string | null, now: Date): string {
 const n = (count: number, forms: string[]) => `${count} ${plural(count, forms)}`
 
 export function signalView(s: AdminSignal, now: Date): Signal {
-  const base = { key: `${s.kind}:${s.target}`, warn: true, users: [], href: place(s.screen) }
+  const base = { key: `${s.kind}:${s.target}`, tone: 'warn' as Tone, users: [], href: place(s.screen) }
   switch (s.kind) {
     case 'pending_payments':
       return {
@@ -47,6 +53,7 @@ export function signalView(s: AdminSignal, now: Date): Signal {
       return {
         ...base,
         icon: 'out',
+        tone: 'accent',
         title: `${n(s.count, ['заявка на вывод ждёт', 'заявки на вывод ждут', 'заявок на вывод ждут'])} решения`,
         text: `На ${rubles(s.amount)} ₽. Самая старая ждёт ${age(s.since, now)}.`,
         action: 'Открыть',
@@ -55,6 +62,7 @@ export function signalView(s: AdminSignal, now: Date): Signal {
       return {
         ...base,
         icon: 'key',
+        tone: 'danger',
         title: `Касса ${s.title || s.target} без ключей`,
         text: 'Включена, но абоненты её не видят, пока нет ключей магазина.',
         action: 'Добавить ключи',
@@ -64,7 +72,7 @@ export function signalView(s: AdminSignal, now: Date): Signal {
       return {
         ...base,
         icon: 'shield',
-        warn: false,
+        tone: 'accent',
         title: `${n(s.count, ['заявка ждёт', 'заявки ждут', 'заявок ждут'])} «Да»`,
         text: `Первая: ${confirmKinds[s.target] ?? s.target}, ждёт ${age(s.since, now)}. Ответ в боте у владельца.`,
         action: 'Открыть',
@@ -73,6 +81,7 @@ export function signalView(s: AdminSignal, now: Date): Signal {
       return {
         ...base,
         icon: 'refresh',
+        tone: 'danger',
         title: n(s.count, ['задача панели зависла', 'задачи панели зависли', 'задач панели зависли']),
         text: 'Панель не отвечает дольше часа. Абоненты:',
         action: 'Открыть абонента',
@@ -83,7 +92,6 @@ export function signalView(s: AdminSignal, now: Date): Signal {
       return {
         ...base,
         icon: 'bell',
-        warn: false,
         title: 'Группа уведомлений не привязана',
         text: 'Уведомления о платежах и заявках никуда не приходят.',
         action: 'Привязать',
@@ -92,6 +100,7 @@ export function signalView(s: AdminSignal, now: Date): Signal {
       return {
         ...base,
         icon: 'alert',
+        tone: 'danger',
         title: 'Поддержка ведёт в тупик',
         text: 'Раздел включён, но вопросы не уходят в группу (её нет или тема «Поддержка» выключена), а контакта нет: вопрос абонента никуда не уйдёт.',
         action: 'Указать контакт',
@@ -108,4 +117,9 @@ export function signalView(s: AdminSignal, now: Date): Signal {
     default:
       return { ...base, icon: 'alert', title: s.kind, text: '', action: 'Открыть' }
   }
+}
+
+/** Срочное сверху: опасность, потом внимание, потом обычные дела; внутри тона порядок ядра (сортировка устойчивая). */
+export function sortSignals(list: Signal[]): Signal[] {
+  return [...list].sort((a, b) => RANK[a.tone] - RANK[b.tone])
 }

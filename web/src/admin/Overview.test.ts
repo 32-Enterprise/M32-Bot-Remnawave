@@ -102,17 +102,18 @@ describe('экран «Сводка»', () => {
     const attn = root.querySelector('.attn')!
     expect(text(attn.querySelector('h2'))).toBe('Нужно внимание')
     expect(text(attn.querySelector('.n'))).toBe('4')
+    // Срочное сверху: поддержка в тупик (опасность) раньше ждущих платежей, дальше порядок ядра.
     expect([...attn.querySelectorAll('.att b')].map((b) => b.textContent)).toEqual([
+      'Поддержка ведёт в тупик',
       '2 платежа ждут ответа кассы',
       'Группа уведомлений не привязана',
-      'Поддержка ведёт в тупик',
       'Включены техработы',
     ])
     const go = [...attn.querySelectorAll<HTMLAnchorElement>('.go a')]
     expect(go.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Указать контакт', '#/settings/support.contact'],
       ['Проверить', '#/money/payments/pending'],
       ['Привязать', '#/system/notifications'],
-      ['Указать контакт', '#/settings/support.contact'],
       ['Открыть', '#/system/maintenance'],
     ])
     expect(go.map((a) => a.classList.contains('primary'))).toEqual([true, false, false, false])
