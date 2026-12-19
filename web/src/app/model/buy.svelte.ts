@@ -35,6 +35,8 @@ export class BuyFlow {
   failure = $state('')
   #d: ModelDeps
   #key = actionKey()
+  // Тариф, срок и цена, с которыми ушёл текущий ключ: повтор после обрыва идёт с ним, другой выбор с новым.
+  #keyFor = ''
   #asked = 0
 
   constructor(d: ModelDeps) {
@@ -59,6 +61,9 @@ export class BuyFlow {
     if (this.quote.view !== 'ready' || this.busy) return
     const { ep, me, router } = this.#d
     const price = this.quote.q.price
+    const what = `${tariffId}:${days}:${price}`
+    if (what !== this.#keyFor) this.#key.reset()
+    this.#keyFor = what
     this.busy = true
     this.failure = ''
     try {
