@@ -76,12 +76,14 @@ describe('покупка: расчёт и оплата', () => {
     expect(go).toHaveBeenCalledWith('/sub')
   })
 
-  it('не хватает: пополнение на разницу', async () => {
+  it('не хватает: главная перечитана, затем пополнение на разницу', async () => {
     const e = golden<ErrorBody>('buy_need_money')
-    const { buy, go } = flow({ buy: vi.fn(async () => Promise.reject(new ApiError(402, e))) })
+    const { buy, go, loader } = flow({ buy: vi.fn(async () => Promise.reject(new ApiError(402, e))) })
     await buy.loadQuote(1, 30)
     await buy.pay(1, 30)
     expect(go).toHaveBeenCalledWith(`/topup/${e.money?.missing}`)
+    // Выбор запомнил сервер: экран пополнения берёт его из свежей главной для галки автоплатежа.
+    expect(vi.mocked(loader.refresh).mock.invocationCallOrder[0]).toBeLessThan(go.mock.invocationCallOrder[0]!)
     expect(buy.failure).toBe('')
   })
 
