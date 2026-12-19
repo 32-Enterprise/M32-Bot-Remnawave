@@ -2,9 +2,9 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi, type MockIns
 import { loadScreens as cardScreens } from '../app/styles/card/load'
 import { loadScreens as walletScreens } from '../app/styles/wallet/load'
 import { golden } from '../lib/testing/golden'
-import type { AdminDesign, AdminMe, AdminTariffList, AdminTextList } from '../lib/types.gen'
+import type { AdminDesign, AdminMe, AdminPalette, AdminTariffList, AdminTextList } from '../lib/types.gen'
 import { ApiError } from './api'
-import MiniApp from './MiniApp.svelte'
+import Brand from './Brand.svelte'
 import { appState, modeProblem, modeWords, readiness, shownName, STYLES, styleTitle } from './miniappView'
 import { setting } from './screenTesting'
 import { session } from './session.svelte'
@@ -21,6 +21,10 @@ const items = (mode: string, menu = 'false', style = 'card') => [
   setting('support.contact', '@help'),
 ]
 
+const sets = golden<AdminPalette>('admin_palette').sets
+const ocean = sets.find((x) => x.name === 'ocean')!
+
+// Превью готового набора отдаёт сам набор, как сервер.
 function server(mode: string, extra: Record<string, unknown> = {}) {
   return fakeServer({
     'GET /settings': { items: items(mode) },
@@ -28,6 +32,8 @@ function server(mode: string, extra: Record<string, unknown> = {}) {
     'GET /design': golden<AdminDesign>('admin_design'),
     'GET /texts': golden<AdminTextList>('admin_texts'),
     'GET /tariffs': golden<AdminTariffList>('admin_tariffs'),
+    'GET /palette': golden<AdminPalette>('admin_palette'),
+    'POST /palette/preview': (b: unknown) => ({ palette: sets.find((x) => x.name === (b as { palette: string }).palette), problems: [] }),
     ...extra,
   })
 }
@@ -48,6 +54,8 @@ afterEach(() => {
 afterAll(() => Promise.all([cardScreens(), walletScreens()]))
 
 const posts = (calls: Call[], path: string) => calls.filter((c) => c.method === 'POST' && c.path === path)
+const toggle = (root: HTMLElement, label: string) =>
+  [...root.querySelectorAll<HTMLElement>('.toggle')].find((t) => t.querySelector('.toggle-text span')?.textContent === label)!.querySelector('input')!
 const modeButton = (root: HTMLElement) => root.querySelector('.turn button') as HTMLButtonElement
 const chat = (root: HTMLElement) => root.querySelector('[data-mock="chat"]')?.textContent ?? ''
 const showChat = async (root: HTMLElement) => {
@@ -72,7 +80,7 @@ async function phoneShows(root: HTMLElement, style: string) {
   )
 }
 
-describe('раздел «Mini App»: помощники', () => {
+describe('«Бренд»: помощники Mini App', () => {
   it('состояние из настроек и слова режима', () => {
     expect(appState(items('app', 'true', 'wallet'))).toMatchObject({ on: true, menu: true, name: 'Север VPN', style: 'wallet', fullscreen: true })
     expect(appState(items('text')).features).toEqual({ on: 1, all: 2 })
@@ -105,10 +113,10 @@ describe('раздел «Mini App»: помощники', () => {
   })
 })
 
-describe('раздел «Mini App»: режим', () => {
+describe('«Бренд»: режим', () => {
   it('включение одной правкой ядра: состояние словами, в чате кнопка «Открыть»', async () => {
     const calls = server('text', { 'POST /miniapp/mode': {} })
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     expect(root.querySelector('.state')?.textContent).toBe('Сейчас выключен')
     expect(root.querySelector('.title')?.textContent).toBe('Бот отвечает кнопками в чате')
     await showChat(root)
@@ -123,12 +131,12 @@ describe('раздел «Mini App»: режим', () => {
     expect(modeButton(root).textContent).toBe('Выключить Mini App')
     expect(chat(root)).toContain('Открыть Север VPN')
     // Вместе с режимом ядро включило кнопку меню: переключатель это показывает.
-    expect(([...root.querySelectorAll('.toggle input')] as HTMLInputElement[])[1]!.checked).toBe(true)
+    expect(toggle(root, 'Кнопка меню бота открывает Mini App').checked).toBe(true)
   })
 
   it('нет https: отказ E1061 с подсказкой, режим прежний', async () => {
     const calls = server('text', { 'POST /miniapp/mode': [409, { code: 'E1061', text: 'нужен https' }] })
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     modeButton(root).click()
     await settle()
     expect(root.textContent).toContain('нужен адрес сервиса на https')
@@ -139,7 +147,7 @@ describe('раздел «Mini App»: режим', () => {
 
   it('выключение: бот снова отвечает кнопками', async () => {
     const calls = server('app', { 'POST /miniapp/mode': {} })
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     expect(root.querySelector('.state')?.textContent).toBe('Сейчас включён')
     modeButton(root).click()
     await settle()
@@ -151,7 +159,7 @@ describe('раздел «Mini App»: режим', () => {
 
   it('готовность из настроек и тарифов', async () => {
     server('text')
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     await settle()
     const ready = root.querySelector('.ready')?.textContent ?? ''
     expect(ready).toContain('Название задано')
@@ -162,17 +170,17 @@ describe('раздел «Mini App»: режим', () => {
   it('свежая установка без названия: готовность честная, телефон с запасным названием', async () => {
     session.me = { ...golden<AdminMe>('admin_me_owner'), name_fallback: 'Бот Севера' }
     server('app', { 'GET /settings': { items: items('app').map((s) => (s.key === 'app.name' ? { ...s, value: '' } : s)) } })
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     await settle()
     expect(root.querySelector('.ready')?.textContent).toContain('Нет названия: абонент видит «Бот Севера»')
     expect(root.querySelector('[data-mock="app"] .mock-title')?.textContent).toBe('Бот Севера')
   })
 })
 
-describe('раздел «Mini App»: название и флаги', () => {
-  it('название: телефон меняется сразу, сохраняется кнопкой', async () => {
+describe('«Бренд»: название и флаги', () => {
+  it('название в превью: шапка Mini App и кнопка в чате до сохранения, пишется кнопкой', async () => {
     const calls = server('app', { 'POST /settings/set': { pending: false, confirm_id: 0, expires_at: null } })
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     expect(button(root, 'Сохранить').disabled).toBe(true)
     type(root.querySelector('#app-name') as HTMLInputElement, 'Тундра')
     expect(root.querySelector('[data-mock="app"] .mock-title')?.textContent).toBe('Тундра')
@@ -187,12 +195,11 @@ describe('раздел «Mini App»: название и флаги', () => {
 
   it('полный экран и кнопка меню сохраняются сразу', async () => {
     const calls = server('text', { 'POST /settings/set': { pending: false, confirm_id: 0, expires_at: null } })
-    const root = await showScreen(MiniApp)
-    const toggles = [...root.querySelectorAll('.toggle input')] as HTMLInputElement[]
-    expect(toggles).toHaveLength(2)
-    toggles[0]!.click()
+    const root = await showScreen(Brand)
+    expect(root.querySelectorAll('.toggle input')).toHaveLength(2)
+    toggle(root, 'На весь экран').click()
     await settle()
-    toggles[1]!.click()
+    toggle(root, 'Кнопка меню бота открывает Mini App').click()
     await settle()
     expect(posts(calls, '/settings/set').map((c) => c.body)).toEqual([
       { key: 'app.fullscreen', value: 'false' },
@@ -203,10 +210,10 @@ describe('раздел «Mini App»: название и флаги', () => {
   })
 })
 
-describe('раздел «Mini App»: выбор вида', () => {
+describe('«Бренд»: выбор вида', () => {
   it('переключение вида сразу меняет телефон и ничего не пишет, сохранённый вид отмечен', async () => {
     const calls = server('app')
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     await phoneShows(root, 'card')
     expect(savedMark(root)).toBe('Карта')
     const order: [string, string][] = [
@@ -226,7 +233,7 @@ describe('раздел «Mini App»: выбор вида', () => {
 
   it('«Сохранить» пишет app.style одним /settings/set, отметка сохранённого переезжает', async () => {
     const calls = server('app', { 'POST /settings/set': { pending: false, confirm_id: 0, expires_at: null } })
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     expect(saveStyle(root)).toBeNull() // выбран сохранённый: сохранять нечего
     radio(root, 'Кошелёк').click()
     await settle()
@@ -241,7 +248,7 @@ describe('раздел «Mini App»: выбор вида', () => {
 
   it('Esc возвращает сохранённый вид в выбор и на телефон', async () => {
     const calls = server('app')
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     radio(root, 'Свет').click()
     await settle()
     await phoneShows(root, 'aura')
@@ -256,7 +263,7 @@ describe('раздел «Mini App»: выбор вида', () => {
   it('у помощника без права настроек вид только смотрится: полосы сохранения нет', async () => {
     session.me = { ...golden<AdminMe>('admin_me_helper'), perms: ['stats'] }
     server('app')
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     radio(root, 'Кошелёк').click()
     await settle()
     await phoneShows(root, 'wallet')
@@ -266,7 +273,7 @@ describe('раздел «Mini App»: выбор вида', () => {
   it('телефон в теме админки и палитре бренда, без единого запроса к API кабинета', async () => {
     const calls = server('app')
     document.documentElement.dataset.theme = 'light'
-    const root = await showScreen(MiniApp)
+    const root = await showScreen(Brand)
     await phoneShows(root, 'card')
     const k = kab(root)!
     const light = golden<AdminMe>('admin_me_owner').palette.light
@@ -278,9 +285,53 @@ describe('раздел «Mini App»: выбор вида', () => {
     for (const b of k.querySelectorAll('button')) b.click()
     await settle()
     expect(calls.filter((c) => c.path.startsWith('/api/app'))).toEqual([])
-    expect(calls.every((c) => c.method === 'GET')).toBe(true)
+    expect(calls.filter((c) => c.method !== 'GET' && c.path !== '/palette/preview')).toEqual([]) // только чтение и превью цвета
     expect(xhrSpy).not.toHaveBeenCalled()
     expect(openSpy).not.toHaveBeenCalled()
     delete document.documentElement.dataset.theme
+  })
+})
+
+describe('«Бренд»: всё в одном месте', () => {
+  it('разделы по порядку, сегменты ведут к ним, каждая настройка прежних «Mini App» и «Цвет бренда» в своём разделе', async () => {
+    server('app')
+    const scrolled: string[] = []
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      scrolled.push(this.id)
+    })
+    const root = await showScreen(Brand)
+    await settle()
+    expect([...root.querySelectorAll('.part > h2')].map((h) => h.textContent)).toEqual(['Режим', 'Название и иконка', 'Цвет', 'Вид Mini App'])
+    const nav = root.querySelector<HTMLElement>('nav[aria-label="Разделы экрана"]')!
+    button(nav, 'Цвет').click()
+    await settle()
+    expect(scrolled).toEqual(['brand-color'])
+    expect(nav.querySelector('[aria-current="true"]')?.textContent).toBe('Цвет')
+
+    const at = (part: string, sel: string) => root.querySelector(`#${part} ${sel}`)
+    expect(at('brand-mode', '.turn button')?.textContent).toBe('Выключить Mini App')
+    expect(at('brand-mode', '.toggle')?.textContent).toContain('Кнопка меню бота открывает Mini App')
+    expect(at('brand-name', '#app-name')).not.toBeNull()
+    expect(at('brand-name', 'input[aria-label="Иконка кабинета, PNG"]')).not.toBeNull()
+    expect(root.querySelectorAll('#brand-color input[name="palette"]')).toHaveLength(sets.length + 1) // наборы и свой цвет
+    expect(at('brand-color', 'button.primary')?.textContent).toBe('Сохранить цвет')
+    expect(root.querySelectorAll('#brand-look input[name="app-style"]')).toHaveLength(4)
+    expect(at('brand-look', 'input[aria-label="Фото экрана «Открыть приложение»"]')).not.toBeNull()
+    expect(at('brand-look', '.toggle')?.textContent).toContain('На весь экран')
+    expect(at('brand-look', 'a[href="#/look/design"]')?.textContent).toContain('1 из 2 включены')
+  })
+
+  it('«Океан» до сохранения: телефон сразу в цветах «Океана», сохранённая палитра и админка прежние', async () => {
+    const calls = server('app')
+    const before = JSON.stringify(session.me!.palette)
+    const root = await showScreen(Brand)
+    await settle()
+    root.querySelector<HTMLInputElement>('#brand-color input[value="ocean"]')!.click()
+    await settle(300)
+    expect(root.querySelector<HTMLElement>('.phone')!.style.getPropertyValue('--accent')).toBe(ocean.dark.accent)
+    expect(kab(root)!.style.getPropertyValue('--accent')).toBe(ocean.dark.accent)
+    expect(JSON.stringify(session.me!.palette)).toBe(before)
+    expect(document.documentElement.style.getPropertyValue('--accent')).toBe('')
+    expect(posts(calls, '/settings/set_many')).toHaveLength(0)
   })
 })
