@@ -94,7 +94,7 @@ func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelU
 	if s.Own.Username != "" { // перенесён из панели: имя там остаётся своё
 		p.Username = s.Own.Username
 	} else if u.TgID != 0 && u.Email != "" {
-		p.AltUsername = mailName(u.ID)
+		p.AltUsername = MailName(u.ID)
 	}
 	if s.InGrace(now) {
 		return c.graceUser(p, s, t)
@@ -262,11 +262,11 @@ func splitList(raw string) []string {
 // У перенесённой подписки имя своё и остаётся.
 func panelName(u User) string {
 	if u.TgID == 0 {
-		return mailName(u.ID)
+		return MailName(u.ID)
 	}
 	return fmt.Sprintf("u%d", u.TgID)
 }
 
-// mailName это почтовое имя абонента в панели: e<номер>, не короче трёх знаков, как требует панель: e01-e09,
-// дальше e10, e11 и так далее.
-func mailName(id int64) string { return fmt.Sprintf("e%02d", id) }
+// MailName это почтовое имя абонента без Telegram: e<номер>, не короче трёх знаков, как требует панель: e01-e09,
+// дальше e10, e11 и так далее. Под этим именем абонент и в панели, и в сообщениях админам.
+func MailName(id int64) string { return fmt.Sprintf("e%02d", id) }
