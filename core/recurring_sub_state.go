@@ -155,15 +155,20 @@ func (c *Core) subPayment(p Payment) bool {
 }
 
 // subCallbackWait это сколько ждём уведомления о списании подписки, прежде чем звать админов: касса досылает его
-// повторами до получаса (Platega: три попытки за 30 минут).
-const subCallbackWait = 35 * time.Minute
+// повторами до получаса (Platega: три попытки за 30 минут). Первое списание идёт, когда абонент подтвердит подписку
+// в банке, а на это у него тоже до получаса (subConfirmWait): уведомление о нём ждём от создания платежа дольше.
+const (
+	subCallbackWait = 35 * time.Minute
+	subConfirmWait  = 30 * time.Minute
+)
 
 // subPaymentSeen доводит ответ кассы на сверку ждущего платежа подписки. Зачислить его сверка не может: номера
 // списания у неё нет, а уведомление о том же списании потом зачислило бы его второй раз. Подписка не оформилась
 // или отменена без списаний (PayFailed): платёж закрывается как неудачный, ответ true. Списание есть, а уведомления
 // не было (ChargedUnseen или касса считает платёж оплаченным): платёж ждёт уведомления, его можно повторить
 // из кабинета кассы. Админы получают одно сообщение, если зовёт сверка (alert) и уведомление не пришло за
-// subCallbackWait от создания платежа: проверка абонентом идёт раньше, чем касса успела бы дослать уведомление.
+// subConfirmWait и subCallbackWait от создания платежа: проверка абонентом идёт раньше, чем касса успела бы
+// дослать уведомление.
 func (c *Core) subPaymentSeen(ctx context.Context, p Payment, ev GatewayEvent, alert bool) bool {
 	switch {
 	case ev.Status == PayFailed:
@@ -177,7 +182,7 @@ func (c *Core) subPaymentSeen(ctx context.Context, p Payment, ev GatewayEvent, a
 			c.log.Warn("платёж подписки не закрыт", "payment", p.ID, "err", err)
 		}
 		return closed
-	case alert && (ev.ChargedUnseen || ev.Status == PayPaid) && c.clock.Now().Sub(p.CreatedAt) >= subCallbackWait:
+	case alert && (ev.ChargedUnseen || ev.Status == PayPaid) && c.clock.Now().Sub(p.CreatedAt) >= subConfirmWait+subCallbackWait:
 		c.chargeUnseen(ctx, p)
 	}
 	return false

@@ -370,14 +370,15 @@ func TestSubscriptionOverdueRenewsFromBalance(t *testing.T) {
 
 // Сверка платежа подписки его не зачисляет: номера списания у неё нет. Подписка не оформилась: платёж закрыт как
 // неудачный, это делают и сверка, и проверка абонентом. Списание есть, а уведомления не было: админы получают одно
-// сообщение с номером платежа, но только от сверки и не раньше чем через 35 минут после создания платежа: касса
-// ещё может дослать уведомление, а проверка абонентом раз в 3 секунды тревоги не поднимает.
+// сообщение с номером платежа, но только от сверки и не раньше чем через 65 минут после создания платежа: абонент
+// подтверждает подписку в банке до получаса, касса досылает уведомление ещё до получаса, а проверка абонентом
+// раз в 3 секунды тревоги не поднимает.
 func TestSubscriptionReconcile(t *testing.T) {
 	cases := []struct {
 		name   string
 		ev     core.GatewayEvent // ответ кассы на сверку
 		pay    core.PayStatus
-		alerts int // тревог от сверки после 35 минут
+		alerts int // тревог от сверки после 65 минут
 	}{
 		{"привязка не прошла", core.GatewayEvent{Status: core.PayFailed}, core.PayFailed, 0},
 		{"списание без уведомления", core.GatewayEvent{Status: core.PayPending, ChargedUnseen: true}, core.PayPending, 1},
@@ -394,7 +395,7 @@ func TestSubscriptionReconcile(t *testing.T) {
 				ev.ExtAmount = price
 				e.sg.Sub[sub] = ev
 				start := e.clock.Now()
-				for _, at := range []time.Duration{2 * time.Minute, 4 * time.Minute, 34 * time.Minute, 36 * time.Minute, 38 * time.Minute} {
+				for _, at := range []time.Duration{2 * time.Minute, 34 * time.Minute, 36 * time.Minute, 64 * time.Minute, 66 * time.Minute, 68 * time.Minute} {
 					e.clock.Add(start.Add(at).Sub(e.clock.Now()))
 					var err error
 					if by == "сверка" {
@@ -407,7 +408,7 @@ func TestSubscriptionReconcile(t *testing.T) {
 					}
 					e.process(t)
 					want := 0
-					if by == "сверка" && at >= 35*time.Minute {
+					if by == "сверка" && at >= 65*time.Minute {
 						want = tc.alerts
 					}
 					alerts := e.adminSent("admin.sub_charge_unseen")
