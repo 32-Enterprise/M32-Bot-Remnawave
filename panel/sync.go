@@ -43,7 +43,7 @@ func (c *Client) Sync(ctx context.Context, s State) (Result, error) {
 	return ct.result(u, false), nil
 }
 
-// find ищет абонента: сначала по сохранённому идентификатору, потом по имени.
+// find ищет абонента: сначала по сохранённому идентификатору, потом по имени, потом по второму имени.
 func (c *Client) find(ctx context.Context, ct contract, s State) (wireUser, bool, error) {
 	if ct.validRef(s.PanelID) {
 		u, err := c.byRef(ctx, s.PanelID)
@@ -54,14 +54,20 @@ func (c *Client) find(ctx context.Context, ct contract, s State) (wireUser, bool
 			return wireUser{}, false, err
 		}
 	}
-	u, err := c.byUsername(ctx, s.Username)
-	if err == nil {
-		return u, true, nil
+	names := []string{s.Username}
+	if s.AltUsername != "" && s.AltUsername != s.Username {
+		names = append(names, s.AltUsername)
 	}
-	if IsNotFound(err) {
-		return wireUser{}, false, nil
+	for _, name := range names {
+		u, err := c.byUsername(ctx, name)
+		if err == nil {
+			return u, true, nil
+		}
+		if !IsNotFound(err) {
+			return wireUser{}, false, err
+		}
 	}
-	return wireUser{}, false, err
+	return wireUser{}, false, nil
 }
 
 // userPath это путь абонента для действий над ним.

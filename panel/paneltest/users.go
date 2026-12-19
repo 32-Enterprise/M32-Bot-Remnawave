@@ -98,7 +98,8 @@ func (p *Panel) findName(name string) *User {
 }
 
 // apply переносит поля запроса в абонента. Ошибка это текст отказа панели. update: это обновление (PATCH),
-// а не создание: срок в прошлом в обновлении обе версии отклоняют, при создании принимают.
+// а не создание: срок в прошлом в обновлении обе версии отклоняют, при создании принимают. Имя в обновлении
+// только ищет абонента, как в настоящей панели: переименования нет.
 func (p *Panel) apply(u *User, b userBody, update bool) string {
 	exp, err := time.Parse(time.RFC3339, b.ExpireAt)
 	if err != nil {
@@ -110,7 +111,10 @@ func (p *Panel) apply(u *User, b userBody, update bool) string {
 	if b.Status != "ACTIVE" && b.Status != "DISABLED" {
 		return "bad status"
 	}
-	u.Username, u.Status, u.ExpireAt = b.Username, b.Status, exp
+	if !update {
+		u.Username = b.Username
+	}
+	u.Status, u.ExpireAt = b.Status, exp
 	u.TrafficMax, u.Strategy, u.DeviceLimit = b.TrafficMax, b.Strategy, b.DeviceLimit
 	if b.TelegramID.set {
 		u.TelegramID = b.TelegramID.id

@@ -25,6 +25,9 @@ type State struct {
 	// число (id) в 3.x, строкой. Пустой, если абонента ещё не создавали.
 	PanelID  string
 	Username string
+	// AltUsername это второе имя для поиска, когда абонента нет под Username: панель имя при обновлении не меняет,
+	// и абонент может остаться под прежним. Пусто: искать только по Username.
+	AltUsername string
 	// TelegramID равен нулю, если у абонента нет Telegram: создание поле не шлёт, обновление стирает его в панели.
 	TelegramID int64
 	ExpireAt   time.Time

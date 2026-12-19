@@ -111,3 +111,78 @@ func TestRefundCutDisablesPanelUser(t *testing.T) {
 		})
 	}
 }
+
+// Абонент без Telegram привязал Telegram: в панели он остаётся под почтовым именем, панель имя при обновлении не
+// меняет. Панель обновили с 2.x до 3.x, и сохранённый uuid не годится: синхронизация находит пользователя по
+// почтовому имени и не заводит второго.
+func TestLinkedEmailUserKeepsOnePanelUser(t *testing.T) {
+	s, _ := newCoreStore(t)
+	ctx := context.Background()
+	fake := paneltest.New(t, paneltest.V3)
+	clock := coretest.NewClock(time.Now().UTC().Truncate(time.Second))
+	c := core.New(core.Deps{Store: s, Clock: clock, Config: coretest.NewConfig(t),
+		Panel: panel.CoreAdapter{Client: panel.New(fake.URL(), paneltest.Token, nil)}, OwnerID: 1})
+	var uid int64
+	err := s.Tx(ctx, func(tx core.Tx) error {
+		var err error
+		uid, err = tx.CreateUser(core.User{Email: "ivan@example.com", EmailVerifiedAt: clock.Now(), Lang: "ru", RefCode: "mail1", CreatedAt: clock.Now()})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr, err := c.SaveTariff(ctx, c.ConsoleActor(), core.Tariff{Name: "Месяц", Active: true, Squads: []string{"11111111-1111-1111-1111-111111111111"},
+		Periods: []core.Period{{Days: 30, Price: 100}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coretest.Adjust(ctx, c, uid, 100, "тест"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coretest.Buy(ctx, c, uid, tr.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	process := func() {
+		t.Helper()
+		if _, err := c.ProcessDue(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	process()
+	users := fake.Users()
+	if len(users) != 1 || users[0].TelegramID != 0 {
+		t.Fatalf("в панели не то: %+v", users)
+	}
+	mailName := users[0].Username
+
+	link, err := c.LinkTgStart(ctx, uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := c.LinkTgOpen(ctx, link.Nonce, 777)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.LinkTgConfirm(ctx, p.ID, 777, ""); err != nil {
+		t.Fatal(err)
+	}
+	process()
+	if users = fake.Users(); len(users) != 1 || users[0].Username != mailName || users[0].TelegramID != 777 {
+		t.Fatalf("после привязки Telegram: %+v", users)
+	}
+
+	if _, err := s.db.W.ExecContext(ctx, "UPDATE subscriptions SET panel_uuid = ? WHERE user_id = ?",
+		"11111111-2222-3333-4444-555555555555", uid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	process()
+	if users = fake.Users(); len(users) != 1 {
+		t.Fatalf("после обновления панели пользователей %d: %+v", len(users), users)
+	}
+	if saved, _ := s.SubByUser(ctx, uid); saved.PanelUUID != fake.Ref(mailName) {
+		t.Fatalf("подписка ведёт на %q, а не на %q", saved.PanelUUID, fake.Ref(mailName))
+	}
+}

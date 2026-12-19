@@ -350,39 +350,6 @@ func contains(s, sub string) bool {
 	return false
 }
 
-// Подписка почтового абонента после привязки Telegram переименовывается в панели при следующей синхронизации.
-func TestLinkTelegramQueuesPanelSync(t *testing.T) {
-	e := newEmailEnv(t)
-	ctx := context.Background()
-	e.bought2(t)
-	e.st.DropTasks()
-	st, _ := e.c.LinkTgStart(ctx, e.u.ID)
-	p, _ := e.c.LinkTgOpen(ctx, st.Nonce, 5005)
-	if _, err := e.c.LinkTgConfirm(ctx, p.ID, 5005, ""); err != nil {
-		t.Fatal(err)
-	}
-	if e.st.Pending(core.KindPanelSync) != 1 {
-		t.Fatal("синхронизация с панелью не поставлена")
-	}
-	e.process(t)
-	if _, ok := e.panel.User("u5005"); !ok {
-		t.Fatal("в панели нет имени u<Telegram ID>")
-	}
-}
-
-func (e *emailEnv) bought2(t *testing.T) {
-	t.Helper()
-	ctx := context.Background()
-	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
-	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), e.u.ID, 5000, "тест"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.c.Buy(ctx, e.u.ID, tr.ID, 30); err != nil {
-		t.Fatal(err)
-	}
-	e.process(t)
-}
-
 // Telegram уже у пустого аккаунта: он вливается. С деньгами: отказ, и в боте об этом сразу при открытии ссылки.
 func TestLinkTelegramAbsorbsEmptyBotAccount(t *testing.T) {
 	e := newEmailEnv(t)
