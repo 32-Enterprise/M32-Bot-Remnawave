@@ -151,6 +151,8 @@ func notSubCharge(_ Payment, err error) error {
 }
 
 // renewSubscription продлевает подписку после зачисления списания кассы. Один раз на списание (отметка по его номеру).
+// Как у попытки списания (renewAttempt): если срок абонента уже покрывает просроченный период этого списания,
+// второй срок не покупается, деньги остаются на балансе.
 func (c *Core) renewSubscription(ctx context.Context, cs Consent, chargeID string) {
 	err := c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
@@ -165,12 +167,26 @@ func (c *Core) renewSubscription(ctx context.Context, cs Consent, chargeID strin
 		if cur.Status != ConsentActive {
 			return ErrNoConsent
 		}
-		if sub, err := tx.SubByUser(cs.UserID); err == nil && sub.switchWaits(cs.TariffID, now) {
+		sub, err := tx.SubByUser(cs.UserID)
+		if err == nil && sub.switchWaits(cs.TariffID, now) {
 			return ErrOtherTariff
 		} else if err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
-		sub, err := c.buyTx(tx, cs.UserID, cs.TariffID, cs.Days, requestKey("recurring_sub", chargeID), now)
+		// Списание пришло после просрочки, а срок абонента уже покрывает её период: подписку продлили другим путём,
+		// деньги остаются на балансе. Отметка просрочки снимается любым списанием.
+		covered := err == nil && coveredByOther(cur, sub)
+		if cur.Fails > 0 || !cur.NextAt.IsZero() {
+			cur.Fails, cur.NextAt = 0, time.Time{}
+			if err := tx.SaveConsent(cur); err != nil {
+				return err
+			}
+		}
+		if covered {
+			return enqueueNotify(tx, NotifyTask{UserID: cs.UserID, Key: "notify.recurring_sub_covered",
+				Vars: map[string]string{"amount": itoa(cs.Amount)}}, now)
+		}
+		sub, err = c.buyTx(tx, cs.UserID, cs.TariffID, cs.Days, requestKey("recurring_sub", chargeID), now)
 		if err != nil {
 			return err
 		}

@@ -187,6 +187,60 @@ func TestSubscriptionPastDueOncePerPeriod(t *testing.T) {
 	}
 }
 
+// Списание не прошло, абонент по просьбе продлил подписку сам, а касса списала позже: срок уже покрывает период
+// этого списания, деньги остаются на балансе, второй срок не покупается, автоплатёж остаётся. Без ручного
+// продления позднее списание продлевает, как обычно. Следующее списание после этого продлевает тоже.
+func TestSubscriptionPastDueThenLateCharge(t *testing.T) {
+	for _, manual := range []bool{true, false} {
+		t.Run(map[bool]string{true: "продлил сам", false: "не продлевал"}[manual], func(t *testing.T) {
+			e := newSubEnv(t)
+			ctx := context.Background()
+			e.subscribe(t)
+			end := e.sub(t).ExpiresAt
+			e.clock.Add(end.Sub(e.clock.Now()) + time.Minute)
+			if err := e.hookState(subRef, "past_due"); err != nil {
+				t.Fatal(err)
+			}
+			if manual {
+				e.topup(t, price)
+				if _, err := e.c.Buy(ctx, e.user.ID, e.plan.ID, 30); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before := e.sub(t).ExpiresAt
+			e.clock.Add(time.Hour)
+			if err := e.renewal("charge-late", price); err != nil {
+				t.Fatal(err)
+			}
+			e.process(t)
+			want, balance, covered := e.clock.Now().Add(month), int64(0), 0
+			if manual {
+				want, balance, covered = before, price, 1
+			}
+			if got := e.sub(t).ExpiresAt; !got.Equal(want) {
+				t.Fatalf("срок после позднего списания %v, ждали %v", got, want)
+			}
+			if got := e.balance(t); got != balance {
+				t.Fatalf("баланс %d, ждали %d", got, balance)
+			}
+			if got := e.sent("notify.recurring_sub_covered"); got != covered {
+				t.Fatalf("сообщений «уже продлена» %d, ждали %d", got, covered)
+			}
+			if e.consent(t).Status != core.ConsentActive {
+				t.Fatal("позднее списание выключило автоплатёж")
+			}
+			next := e.sub(t).ExpiresAt
+			e.clock.Add(next.Sub(e.clock.Now()))
+			if err := e.renewal("charge-next", price); err != nil {
+				t.Fatal(err)
+			}
+			if got := e.sub(t).ExpiresAt; !got.Equal(next.Add(month)) {
+				t.Fatalf("следующее списание: срок %v, ждали %v", got, next.Add(month))
+			}
+		})
+	}
+}
+
 // Сверка платежа подписки его не зачисляет: номера списания у неё нет. Подписка не оформилась: платёж закрыт как
 // неудачный. Списание есть, а уведомления не было: админы получают одно сообщение с номером платежа. Сверка
 // фоновой задачей и проверка абонентом ведут себя одинаково.

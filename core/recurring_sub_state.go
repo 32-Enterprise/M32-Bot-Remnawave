@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"time"
 )
 
 // SubState это перемена у подписки, которую ведёт касса: о ней касса шлёт своё уведомление, без платежа.
@@ -84,7 +85,9 @@ func subFailedTx(tx Tx, gateway, sub string) error {
 }
 
 // subPastDueTx: очередное списание подписки не прошло. Абонент получает одно сообщение со ссылкой на оплату за
-// период (отметка по согласию и сроку его подписки), согласие остаётся: касса может списать позже.
+// период (отметка по согласию и сроку его подписки), согласие остаётся: касса может списать позже. Согласие
+// запоминает просроченный период (overdueTx): позднее списание за него не купит второй срок, если абонент
+// продлил подписку сам.
 func (c *Core) subPastDueTx(tx Tx, gateway, sub string) error {
 	cs, err := tx.ConsentByRef(gateway, refHash(gateway, sub))
 	if errors.Is(err, ErrNotFound) {
@@ -93,19 +96,42 @@ func (c *Core) subPastDueTx(tx Tx, gateway, sub string) error {
 	if err != nil || cs.Status != ConsentActive {
 		return err
 	}
+	now := c.clock.Now()
 	period := ""
 	if s, err := tx.SubByUser(cs.UserID); err == nil {
 		period = strconv.FormatInt(s.ExpiresAt.Unix(), 10)
+		if err := overdueTx(tx, cs, s.ExpiresAt); err != nil {
+			return err
+		}
 	} else if !errors.Is(err, ErrNotFound) {
 		return err
 	}
-	now := c.clock.Now()
 	fresh, err := tx.AddNotice(cs.UserID, "recurring_past_due", itoa(cs.ID)+":"+period, now)
 	if err != nil || !fresh {
 		return err
 	}
 	return enqueueNotify(tx, NotifyTask{UserID: cs.UserID, Key: "notify.recurring_past_due",
 		Vars: map[string]string{"amount": itoa(cs.Amount)}}, now)
+}
+
+// overdueTx запоминает в согласии подписки кассы, что списание за период до end не дошло: Fails больше нуля,
+// NextAt это конец срока, который это списание продлевало. Уже запомнен более ранний период: он и остаётся.
+// Отметку снимает следующее списание кассы.
+func overdueTx(tx Tx, cs Consent, end time.Time) error {
+	if cs.Fails > 0 && !cs.NextAt.IsZero() {
+		return nil
+	}
+	cs.Fails, cs.NextAt = 1, end
+	return tx.SaveConsent(cs)
+}
+
+// coveredByOther говорит, что срок абонента sub уже покрывает весь просроченный период согласия cs: позднее
+// списание за этот период продлением не нужно, абонент продлил подписку другим путём.
+func coveredByOther(cs Consent, sub Subscription) bool {
+	if cs.Fails == 0 || cs.NextAt.IsZero() {
+		return false
+	}
+	return !sub.ExpiresAt.Before(cs.NextAt.Add(time.Duration(cs.Days) * day))
 }
 
 // subPaymentByRef отдаёт платёж подписки кассы, который ещё ждёт под номером подписки sub. Нет такого: пустой.

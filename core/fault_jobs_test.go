@@ -107,6 +107,19 @@ func TestFaultRecurring(t *testing.T) {
 			_, sub := e.firstSub(t)
 			return e.st, func() error { return e.hookCharge(sub, "charge-1", price) }
 		}},
+		{name: "позднее списание подписки после ручного продления", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newSubEnv(t)
+			e.subscribe(t)
+			e.clock.Add(e.sub(t).ExpiresAt.Sub(e.clock.Now()) + time.Minute)
+			if err := e.hookState(subRef, "past_due"); err != nil {
+				t.Fatal(err)
+			}
+			e.topup(t, price)
+			if _, err := e.c.Buy(ctxBg, e.user.ID, e.plan.ID, 30); err != nil {
+				t.Fatal(err)
+			}
+			return e.st, func() error { return e.renewal("charge-late", price) }
+		}},
 		{name: "списание подписки без согласия", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newSubEnv(t)
 			e.subscribe(t)
