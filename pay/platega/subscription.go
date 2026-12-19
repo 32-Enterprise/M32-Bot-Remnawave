@@ -2,6 +2,7 @@ package platega
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -80,4 +81,100 @@ func (g *Gateway) Revoke(ctx context.Context, ref string) error {
 		return errors.New("касса Platega не подтвердила отмену подписки")
 	}
 	return nil
+}
+
+// subStates переводит статусы подписки из уведомлений Platega (без приставки SUBSCRIPTION_) в состояния ядра.
+var subStates = map[string]core.SubState{
+	"ACTIVATED": core.SubStateActivated,
+	"PAST_DUE":  core.SubStatePastDue,
+	"CANCELLED": core.SubStateCancelled,
+	"CANCELED":  core.SubStateCancelled,
+	"FAILED":    core.SubStateFailed,
+}
+
+// stateEvent разбирает уведомление о статусе подписки: id в нём это номер подписки, как и subscriptionId.
+// Номеров платежа и списания у события нет, статуса платежа тоже: деньги приходят только уведомлением о списании.
+// Незнакомый статус уходит ядру словом из [a-z0-9_], ядро запишет его в журнал и ничего не сделает.
+func stateEvent(hook apiTx, state string) (core.GatewayEvent, error) {
+	sub := hook.SubscriptionID
+	if sub == "" {
+		sub = hook.id()
+	}
+	if sub == "" {
+		return core.GatewayEvent{}, errors.New("в уведомлении Platega о подписке нет её номера")
+	}
+	if id := hook.id(); id != "" && id != sub {
+		return core.GatewayEvent{}, errors.New("в уведомлении Platega о подписке два разных номера")
+	}
+	s, ok := subStates[state]
+	if !ok {
+		s = core.SubState(stateWord(state))
+	}
+	return core.GatewayEvent{Subscription: sub, SubState: s}, nil
+}
+
+// stateWord оставляет от незнакомого статуса строчные латинские буквы, цифры и _, не длиннее 32 знаков.
+func stateWord(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		if b.Len() == 32 {
+			break
+		}
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_' {
+			b.WriteRune(r)
+		}
+	}
+	if b.Len() == 0 {
+		return "unknown"
+	}
+	return b.String()
+}
+
+// subInfo это нужное сверке из GET /subscription/{id}: статус и число успешных списаний. Остальное (почта
+// плательщика, ссылка отмены) не читается.
+type subInfo struct {
+	Status  subStatus `json:"status"`
+	Metrics struct {
+		Success int64 `json:"chargesSuccess"`
+	} `json:"chargeMetrics"`
+}
+
+// subStatus это статус подписки строкой. В списке подписок документация даёт его числом: такое значение
+// не разбирается и считается незнакомым.
+type subStatus string
+
+func (s *subStatus) UnmarshalJSON(b []byte) error {
+	var str string
+	if json.Unmarshal(b, &str) == nil {
+		*s = subStatus(str)
+	}
+	return nil
+}
+
+// ended: подписка не оформилась (Failed) или отменена.
+func (s subStatus) ended() bool {
+	switch strings.ToLower(string(s)) {
+	case "failed", "cancelled", "canceled":
+		return true
+	}
+	return false
+}
+
+// checkSub сверяет платёж подписки. Оплатой сверка его не делает никогда: номера списания у неё нет, а зачисление
+// без него зачло бы то же списание второй раз, когда придёт уведомление. Успешные списания есть: ChargedUnseen,
+// ядро позовёт админов повторить уведомление из кабинета Platega. Подписка не оформилась или отменена без списаний:
+// платёж не удался.
+func (g *Gateway) checkSub(ctx context.Context, p core.Payment) (core.GatewayEvent, error) {
+	var s subInfo
+	if err := g.do(ctx, http.MethodGet, "/subscription/"+url.PathEscape(p.ExternalID), nil, &s); err != nil {
+		return core.GatewayEvent{}, err
+	}
+	ev := core.GatewayEvent{ExternalID: p.ExternalID, Status: core.PayPending}
+	switch {
+	case s.Metrics.Success > 0:
+		ev.ChargedUnseen = true
+	case s.Status.ended():
+		ev.Status = core.PayFailed
+	}
+	return ev, nil
 }

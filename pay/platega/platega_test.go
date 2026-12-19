@@ -41,6 +41,14 @@ type fakeAPI struct {
 	cancelBody string
 }
 
+// confirm кладёт в API оплаченную транзакцию id на amount копеек: так API подтверждает списание из уведомления.
+func (f *fakeAPI) confirm(id string, amount int64) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.txs[id] = map[string]any{"id": id, "status": "CONFIRMED",
+		"paymentDetails": map[string]any{"amount": json.Number(pay.Rubles(amount)), "currency": "RUB"}}
+}
+
 // cancels отдаёт номера подписок, отмену которых получил API.
 func (f *fakeAPI) cancels() []string {
 	f.mu.Lock()
@@ -232,7 +240,7 @@ func FuzzVerify(f *testing.F) {
 // newAPI собирает фейковый API Platega и кассу с ключами, которая в него ходит.
 func newAPI(t *testing.T) (*fakeAPI, *Gateway) {
 	t.Helper()
-	api := &fakeAPI{txs: map[string]map[string]any{}}
+	api := &fakeAPI{txs: map[string]map[string]any{}, subs: map[string]map[string]any{}}
 	srv := httptest.NewServer(api)
 	t.Cleanup(srv.Close)
 	c := cfg{"platega.merchant_id": "shop", "platega.secret": "s3cret", "platega.method": "2",

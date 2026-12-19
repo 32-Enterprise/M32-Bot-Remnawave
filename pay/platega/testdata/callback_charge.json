@@ -1,0 +1,10 @@
+{
+  "id": "33333333-3333-3333-3333-333333333333",
+  "amount": 299,
+  "currency": "RUB",
+  "status": "CONFIRMED",
+  "paymentMethod": 6,
+  "payload": "",
+  "subscriptionId": "11111111-1111-1111-1111-111111111111",
+  "nextChargeAt": "2027-01-18T09:10:00Z"
+}

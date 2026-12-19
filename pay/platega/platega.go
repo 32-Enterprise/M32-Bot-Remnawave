@@ -125,6 +125,8 @@ type apiTx struct {
 	Currency      string      `json:"currency"`
 	Payload       string      `json:"payload"`
 	Details       *details    `json:"paymentDetails"`
+	// SubscriptionID есть в уведомлении о списании по подписке и о статусе подписки.
+	SubscriptionID string `json:"subscriptionId"`
 }
 
 func (t apiTx) id() string {
@@ -195,6 +197,9 @@ func (g *Gateway) Create(ctx context.Context, p core.Payment) (core.Invoice, err
 }
 
 func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent, error) {
+	if p.Recurring { // платёж подписки: номер у кассы это номер подписки
+		return g.checkSub(ctx, p)
+	}
 	tx, err := g.fetch(ctx, p.ExternalID)
 	if err != nil {
 		return core.GatewayEvent{}, err
@@ -226,8 +231,12 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&hook); err != nil {
 		return core.GatewayEvent{}, errors.New("вебхук кассы Platega не разобран")
 	}
-	ev := core.GatewayEvent{ExternalID: hook.id(), Status: mapStatus(hook.Status)}
-	if n, ok := strings.CutPrefix(hook.Payload, payloadPrefix); ok {
+	if state, ok := strings.CutPrefix(strings.ToUpper(hook.Status), "SUBSCRIPTION_"); ok {
+		return stateEvent(hook, state)
+	}
+	ev := core.GatewayEvent{ExternalID: hook.id(), Status: mapStatus(hook.Status), Subscription: hook.SubscriptionID}
+	// Списание по подписке ядро узнаёт по номеру подписки: нашего номера платежа в нём нет, payload не читается.
+	if n, ok := strings.CutPrefix(hook.Payload, payloadPrefix); ok && ev.Subscription == "" {
 		ev.PaymentID, _ = strconv.ParseInt(n, 10, 64)
 	}
 	if ev.ExternalID == "" {
@@ -255,8 +264,10 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	if ev.ExtAmount, err = remote.rubAmount(); err != nil {
 		return ev, err
 	}
+	// Сумма вебхука не сошлась с API: -1 ядро отклонит, какую бы сумму ни ждало. Сумма вебхука тут не годится:
+	// подделка с суммой согласия на чужое списание в 1 ₽ продлила бы подписку, сверить номер кассы ей не с чем.
 	if hasHook && hookAmount != ev.ExtAmount {
-		ev.ExtAmount = hookAmount // сумма вебхука не сошлась с API: ядро отклонит зачисление
+		ev.ExtAmount = -1
 	}
 	return ev, nil
 }

@@ -1,12 +1,20 @@
 package platega
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/pay"
+	"github.com/32-Enterprise/worker/pay/gatewaytest"
 )
 
 // tgBuyer это покупатель из спеки: Telegram ID 5512345678, номер у нас 42.
@@ -117,4 +125,242 @@ func TestRevokeSubscription(t *testing.T) {
 			}
 		}
 	}
+}
+
+// Номера из примеров уведомлений в testdata.
+const (
+	docSub    = "11111111-1111-1111-1111-111111111111"
+	docCharge = "33333333-3333-3333-3333-333333333333"
+)
+
+// signedCallback это уведомление Platega с верными заголовками мерчанта.
+func signedCallback(body []byte) *http.Request {
+	r := httptest.NewRequest(http.MethodPost, "/pay/platega", bytes.NewReader(body))
+	r.Header.Set("X-MerchantId", "shop")
+	r.Header.Set("X-Secret", "s3cret")
+	return r
+}
+
+// callback собирает подписанное уведомление из примера testdata/name, заменив поля из set (nil убирает поле).
+func callback(t *testing.T, name string, set map[string]any) *http.Request {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal(fixture(t, name), &m); err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range set {
+		if v == nil {
+			delete(m, k)
+			continue
+		}
+		m[k] = v
+	}
+	body, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return signedCallback(body)
+}
+
+// Уведомления по подписке (примеры документации в testdata, у CANCELED ключи с большой буквы, как в ней).
+// Списание: номер списания, номер подписки и сумма, подтверждённая API;
+// нашего номера платежа нет, payload списания не читается. Статус подписки: номер подписки и состояние, без статуса
+// платежа и номера списания, оплатой он не становится. Незнакомый статус доходит до ядра очищенным словом.
+func TestVerifySubscriptionCallbacks(t *testing.T) {
+	charge := core.GatewayEvent{ExternalID: docCharge, Subscription: docSub, Status: core.PayPaid, ExtAmount: 29900}
+	state := func(s core.SubState) core.GatewayEvent { return core.GatewayEvent{Subscription: docSub, SubState: s} }
+	cases := []struct {
+		name string
+		file string
+		set  map[string]any
+		want core.GatewayEvent
+		err  bool
+	}{
+		{"списание", "callback_charge.json", nil, charge, false},
+		{"списание с нашим payload", "callback_charge.json", map[string]any{"payload": "worker:7"}, charge, false},
+		{"списание без даты следующего", "callback_charge.json", map[string]any{"nextChargeAt": nil}, charge, false},
+		{"списание не прошло", "callback_charge.json", map[string]any{"status": "CANCELED"},
+			core.GatewayEvent{ExternalID: docCharge, Subscription: docSub, Status: core.PayFailed, ExtAmount: 29900}, false},
+		{"списание не прошло, ключи с большой буквы", "callback_charge_failed.json", nil,
+			core.GatewayEvent{ExternalID: docCharge, Subscription: docSub, Status: core.PayFailed, ExtAmount: 10000}, false},
+		{"подписка отменена", "callback_subscription.json", nil, state(core.SubStateCancelled), false},
+		{"отменена, CANCELED", "callback_subscription.json", map[string]any{"status": "SUBSCRIPTION_CANCELED"},
+			state(core.SubStateCancelled), false},
+		{"привязка не удалась", "callback_subscription.json", map[string]any{"status": "SUBSCRIPTION_FAILED"},
+			state(core.SubStateFailed), false},
+		{"списание просрочено", "callback_subscription.json", map[string]any{"status": "SUBSCRIPTION_PAST_DUE"},
+			state(core.SubStatePastDue), false},
+		{"подписка активна", "callback_subscription.json", map[string]any{"status": "SUBSCRIPTION_ACTIVATED"},
+			state(core.SubStateActivated), false},
+		{"номер подписки только в id", "callback_subscription.json", map[string]any{"subscriptionId": nil},
+			state(core.SubStateCancelled), false},
+		{"незнакомый статус", "callback_subscription.json", map[string]any{"status": "SUBSCRIPTION_PAUSED"},
+			state("paused"), false},
+		{"статус с мусором", "callback_subscription.json", map[string]any{"status": "SUBSCRIPTION_Paused\n\"x=1\""},
+			state("pausedx1"), false},
+		{"пустой статус подписки", "callback_subscription.json", map[string]any{"status": "SUBSCRIPTION_"},
+			state("unknown"), false},
+		{"номера подписки разные", "callback_subscription.json", map[string]any{"subscriptionId": docCharge},
+			core.GatewayEvent{}, true},
+		{"без номера подписки", "callback_subscription.json", map[string]any{"id": nil, "subscriptionId": nil},
+			core.GatewayEvent{}, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			api, g := newAPI(t)
+			api.confirm(docCharge, 29900)
+			api.confirm(docSub, 29900) // статус подписки оплатой не становится, даже если API знает такой номер
+			ev, err := g.Verify(callback(t, tc.file, tc.set))
+			if (err != nil) != tc.err {
+				t.Fatalf("ошибка: %v", err)
+			}
+			if !tc.err && ev != tc.want {
+				t.Fatalf("событие %+v, ждали %+v", ev, tc.want)
+			}
+		})
+	}
+}
+
+// Списание по подписке верится только API. API не знает списания: ошибка. API знает другую сумму (уведомление
+// подделано или касса ошиблась): сумма -1, ядро отклонит её, какую бы сумму ни ждало. Иначе уведомление с суммой
+// согласия на чужое списание в 1 ₽ продлило бы подписку: платежа под списание подписки у нас заранее нет,
+// сверять номер кассы не с чем.
+func TestVerifySubscriptionChargeConfirmed(t *testing.T) {
+	api, g := newAPI(t)
+	if _, err := g.Verify(callback(t, "callback_charge.json", nil)); err == nil {
+		t.Fatal("списание принято без подтверждения API")
+	}
+	api.confirm(docCharge, 100)
+	ev, err := g.Verify(callback(t, "callback_charge.json", nil))
+	if err != nil || ev.ExtAmount != -1 || ev.Status != core.PayPaid {
+		t.Fatalf("сумма уведомления 299 ₽, в API 1 ₽: %+v (%v)", ev, err)
+	}
+}
+
+// Сверка платежа подписки спрашивает GET /subscription/{id}: оплатой она не становится никогда. Видно только, что
+// подписка не оформилась (Failed, отмена без списаний) или что списание было, а уведомления о нём нет.
+func TestSubscriptionStatus(t *testing.T) {
+	cases := []struct {
+		name    string
+		status  any
+		success int
+		want    core.PayStatus
+		unseen  bool
+	}{
+		{"ждёт подтверждения", "PendingAgreement", 0, core.PayPending, false},
+		{"активна без списаний", "Active", 0, core.PayPending, false},
+		{"списание было", "Active", 1, core.PayPending, true},
+		{"не оформилась", "Failed", 0, core.PayFailed, false},
+		{"отменена до списания", "Cancelled", 0, core.PayFailed, false},
+		{"отменена, Canceled", "Canceled", 0, core.PayFailed, false},
+		{"отменена после списания", "Cancelled", 1, core.PayPending, true},
+		{"просрочена после списания", "PastDue", 1, core.PayPending, true},
+		{"незнакомый статус", "Paused", 0, core.PayPending, false},
+		{"статус числом", 3, 0, core.PayPending, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			api, g := newAPI(t)
+			api.subs["sub-x"] = map[string]any{"id": "sub-x", "status": tc.status, "customerEmail": "payer@example.com",
+				"chargeMetrics": map[string]any{"chargesTotal": tc.success, "chargesSuccess": tc.success}}
+			ev, err := g.Status(t.Context(), core.Payment{ID: 7, ExternalID: "sub-x", Amount: 29900, Recurring: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := core.GatewayEvent{ExternalID: "sub-x", Status: tc.want, ChargedUnseen: tc.unseen}
+			if ev != want {
+				t.Fatalf("сверка %+v, ждали %+v", ev, want)
+			}
+		})
+	}
+}
+
+// Ответ из документации (testdata/subscription_get.json): одно успешное списание, уведомления не было.
+// Подписки нет у кассы: ошибка, ядро спросит снова. Обычный платёж той же кассы сверяется по транзакции.
+func TestSubscriptionStatusDoc(t *testing.T) {
+	api, g := newAPI(t)
+	var doc map[string]any
+	if err := json.Unmarshal(fixture(t, "subscription_get.json"), &doc); err != nil {
+		t.Fatal(err)
+	}
+	api.subs[docSub] = doc
+	ev, err := g.Status(t.Context(), core.Payment{ID: 7, ExternalID: docSub, Recurring: true})
+	if err != nil || !ev.ChargedUnseen || ev.Status != core.PayPending {
+		t.Fatalf("сверка по примеру документации: %+v (%v)", ev, err)
+	}
+	if _, err := g.Status(t.Context(), core.Payment{ID: 8, ExternalID: "sub-unknown", Recurring: true}); err == nil {
+		t.Fatal("сверка неизвестной подписки без ошибки")
+	}
+	api.confirm(docSub, 29900)
+	if ev, err := g.Status(t.Context(), core.Payment{ID: 9, ExternalID: docSub}); err != nil || ev.Status != core.PayPaid {
+		t.Fatalf("обычный платёж: %+v (%v)", ev, err)
+	}
+}
+
+// Platega проходит общий набор кассы-подписки через настоящее ядро и обработчик вебхуков.
+func TestSubscriberSuite(t *testing.T) {
+	api, g := newAPI(t)
+	hook := func(m map[string]any) *http.Request {
+		body, _ := json.Marshal(m)
+		return signedCallback(body)
+	}
+	gatewaytest.RunSubscriber(t, gatewaytest.SubCase{Gateway: g, Amount: 29900, Revoked: api.cancels,
+		Charged: func(sub, charge string, ext int64) *http.Request {
+			api.confirm(charge, ext)
+			return hook(map[string]any{"id": charge, "amount": json.Number(pay.Rubles(ext)), "currency": "RUB",
+				"status": "CONFIRMED", "paymentMethod": 6, "payload": "", "subscriptionId": sub})
+		},
+		Cancelled: func(sub string) *http.Request {
+			return hook(map[string]any{"id": sub, "amount": 299, "currency": "RUB", "status": "SUBSCRIPTION_CANCELLED",
+				"payload": "", "subscriptionId": sub})
+		},
+	})
+}
+
+// stateRe это вид состояния подписки, которое разбор отдаёт ядру.
+var stateRe = regexp.MustCompile(`^[a-z0-9_]{1,32}$`)
+
+// Подписанное уведомление любой формы не роняет разбор, а принятое событие держит правила: без подтверждения API
+// (этот API пуст) нет ни оплаты, ни возврата; состояние подписки идёт с номером подписки и словом из [a-z0-9_],
+// без статуса платежа и номеров; уведомление с номером подписки не несёт нашего номера платежа.
+func FuzzVerifySigned(f *testing.F) {
+	for _, name := range []string{"callback_charge.json", "callback_charge_failed.json", "callback_subscription.json"} {
+		b, err := os.ReadFile(filepath.Join("testdata", name))
+		if err != nil {
+			f.Fatal(err)
+		}
+		f.Add(b)
+	}
+	for _, s := range []string{`{"id":"x","status":"SUBSCRIPTION_","subscriptionId":"y"}`,
+		`{"id":"x","status":"CONFIRMED","payload":"worker:7","subscriptionId":"s"}`,
+		`{"id":"x","amount":"1e400","status":"CANCELED"}`, `{"status":"subscription_cancelled","id":"s"}`, `[]`, ``} {
+		f.Add([]byte(s))
+	}
+	api := &fakeAPI{txs: map[string]map[string]any{}, subs: map[string]map[string]any{}}
+	g := New(cfg{"platega.merchant_id": "shop", "platega.secret": "s3cret"}, "http://platega.test",
+		&http.Client{Transport: inMemory{api}})
+	f.Fuzz(func(t *testing.T, body []byte) {
+		ev, err := g.Verify(signedCallback(body))
+		switch {
+		case err != nil:
+		case ev.Status == core.PayPaid || ev.Status == core.PayRefunded:
+			t.Fatalf("оплата или возврат без подтверждения API: %+v", ev)
+		case ev.SubState != "" && (ev.Status != "" || ev.ExternalID != "" || ev.PaymentID != 0 || ev.Subscription == "" ||
+			!stateRe.MatchString(string(ev.SubState))):
+			t.Fatalf("состояние подписки не то: %+v", ev)
+		case ev.SubState == "" && ev.Status == "":
+			t.Fatalf("событие без статуса и без состояния подписки: %+v", ev)
+		case ev.Subscription != "" && ev.PaymentID != 0:
+			t.Fatalf("уведомление подписки с нашим номером платежа: %+v", ev)
+		}
+	})
+}
+
+// inMemory отдаёт ответы фейкового API без сети: fuzz шлёт сотни тысяч запросов, сокетов на них не хватит.
+type inMemory struct{ h http.Handler }
+
+func (m inMemory) RoundTrip(r *http.Request) (*http.Response, error) {
+	w := httptest.NewRecorder()
+	m.h.ServeHTTP(w, r)
+	return w.Result(), nil
 }
