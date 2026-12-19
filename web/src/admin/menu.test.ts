@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AdminMe } from '../lib/types.gen'
 import { golden } from '../lib/testing/golden'
-import { LEGACY, SETTINGS, can, items, menuFor, place, route, visible, type Route } from './menu'
+import { LEGACY, SETTINGS, SETUP, can, items, menuFor, place, route, routable, visible, type Route } from './menu'
 
 const owner = golden<AdminMe>('admin_me_owner')
 const helper = golden<AdminMe>('admin_me_helper')
@@ -38,7 +38,7 @@ describe('меню по задачам', () => {
 
   it('каждый экран меню есть в таблице экранов и наоборот', async () => {
     const { screens } = await import('./screens')
-    expect(Object.keys(screens).sort()).toEqual(items.map((i) => i.id).sort())
+    expect(Object.keys(screens).sort()).toEqual(routable.map((i) => i.id).sort())
     expect(new Set(items.map((i) => i.path)).size).toBe(items.length)
     expect(new Set(items.map((i) => i.title)).size).toBe(items.length)
   })
@@ -90,6 +90,15 @@ describe('адреса', () => {
     expect(open(route('#/nope/1', owner))).toBe('-> #/overview')
     expect(open(route('#/money/gateways', helper))).toBe('-> #/users')
     expect(open(route('#/', { ...helper, perms: [] }))).toBe('none')
+  })
+
+  it('первая настройка открывается по адресу только владельцу, в меню её нет', () => {
+    expect(open(route('#/setup', owner))).toBe('setup|')
+    expect(open(route('#/setup', helper))).toBe('-> #/users')
+    expect(place('setup')).toBe('#/setup')
+    expect(items).not.toContain(SETUP)
+    expect(menuFor(owner).flatMap((s) => s.items)).not.toContain(SETUP)
+    expect(visible(owner)).not.toContain(SETUP)
   })
 
   it('экран сигнала ядра по старому имени', () => {

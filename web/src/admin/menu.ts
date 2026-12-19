@@ -83,6 +83,13 @@ export const SETTINGS: Item = item('settings', 'settings', 'Настройки',
 /** Все экраны админки: разделы по порядку и «Настройки». */
 export const items: Item[] = [...SECTIONS.flatMap((s) => s.items), SETTINGS]
 
+/** Первая настройка: экран без пункта меню и без поиска. Его открывают плашка «Нужно внимание» и первый вход
+ * владельца, по адресу #/setup. */
+export const SETUP: Item = item('setup', 'setup', 'Первая настройка', 'owner')
+
+/** Экраны, которые открываются по адресу: пункты меню и первая настройка. */
+export const routable: Item[] = [...items, SETUP]
+
 /** Прежние адреса #/<id> и экраны сигналов ядра: старое имя экрана и его новый адрес. Закладки и ссылки
  * из уведомлений бота открывают те же экраны на новых местах. Экрана «Бот» больше нет: поддержка и подключение
  * в «Настройках», токен и ссылка входа в их опасных действиях, туда и ведёт его адрес. */
@@ -137,7 +144,7 @@ export function route(hash: string, me: AdminMe): Route {
   if (!head) return home
   const old = LEGACY[head]
   if (old && old !== head) return { redirect: place(head, parts.slice(1).join('/')) }
-  const found = items.find((i) => {
+  const found = routable.find((i) => {
     const p = i.path.split('/')
     return p.every((x, n) => parts[n] === x)
   })
