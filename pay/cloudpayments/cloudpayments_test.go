@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/pay/gatewaytest"
@@ -43,6 +44,17 @@ func sample(t *testing.T, name string, id, amount int64) string {
 // fakeAPI изображает API CloudPayments: проверяет Basic-вход и отдаёт записанные ответы.
 func fakeAPI(t *testing.T, paid map[int64]int64) *httptest.Server {
 	t.Helper()
+	return fakeAPIWith(t, func(id int64) (string, int64) {
+		if a, ok := paid[id]; ok {
+			return "find_paid.json", a
+		}
+		return "find_notfound.json", 0
+	})
+}
+
+// fakeAPIWith как fakeAPI, но ответ payments/find по счёту id выбирает find: файл образца и сумму.
+func fakeAPIWith(t *testing.T, find func(id int64) (string, int64)) *httptest.Server {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if u, p, ok := r.BasicAuth(); !ok || u != testID || p != testSecret {
 			w.WriteHeader(http.StatusUnauthorized)
@@ -59,11 +71,8 @@ func fakeAPI(t *testing.T, paid map[int64]int64) *httptest.Server {
 			_, _ = io.WriteString(w, sample(t, "create_ok.json", 0, 0))
 		case "/payments/find":
 			id, _ := strconv.ParseInt(req["InvoiceId"].(string), 10, 64)
-			if a, ok := paid[id]; ok {
-				_, _ = io.WriteString(w, sample(t, "find_paid.json", id, a))
-				return
-			}
-			_, _ = io.WriteString(w, sample(t, "find_notfound.json", 0, 0))
+			name, a := find(id)
+			_, _ = io.WriteString(w, sample(t, name, id, a))
 		default:
 			http.NotFound(w, r)
 		}
@@ -200,6 +209,40 @@ func TestTestModeNotCredited(t *testing.T) {
 	test[keyTest] = "true"
 	if ev, err = New(test, "", nil).Verify(req()); err != nil || ev.Status != core.PayPaid {
 		t.Fatalf("на тестовом стенде не зачислен: %+v %v", ev, err)
+	}
+}
+
+// Тестовую оплату не зачисляет и сверка: кнопка «Проверить оплату» и фоновая сверка спрашивают payments/find,
+// а тот отвечает Completed и TestMode. Иначе тестовая карта пополняла бы настоящий баланс сколько угодно раз.
+func TestTestModeNotCreditedByStatus(t *testing.T) {
+	for _, tc := range []struct {
+		name, test string
+		want       int64
+	}{
+		{"боевая касса", "", 0},
+		{"тестовый стенд", "true", 30000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			srv := fakeAPIWith(t, func(int64) (string, int64) { return "find_paid_testmode.json", 30000 })
+			conf := good()
+			conf[keyTest] = tc.test
+			e := gatewaytest.NewEnv(t, New(conf, srv.URL, srv.Client()))
+			p, _, err := e.Core.CreatePayment(ctx, e.User.ID, "cloudpayments", 30000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.Core.MyPayment(ctx, e.User.ID, p.ID); err != nil {
+				t.Fatal(err)
+			}
+			e.Clock.Add(2 * time.Minute)
+			if _, err := e.Core.ReconcilePayments(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if b := e.Balance(t); b != tc.want {
+				t.Fatalf("баланс %d, ждали %d", b, tc.want)
+			}
+		})
 	}
 }
 

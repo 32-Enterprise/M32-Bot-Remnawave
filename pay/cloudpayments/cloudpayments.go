@@ -128,9 +128,10 @@ type tx struct {
 	Currency  string      `json:"Currency"`
 	Status    string      `json:"Status"`
 	InvoiceID string      `json:"InvoiceId"`
+	TestMode  bool        `json:"TestMode"`
 }
 
-// Status ищет платёж по InvoiceId. Платежа ещё нет: ждём дальше.
+// Status ищет платёж по InvoiceId. Платежа ещё нет: ждём дальше. Тестовая оплата остаётся «ожидает», как в Verify.
 func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent, error) {
 	id := strconv.FormatInt(p.ID, 10)
 	var t tx
@@ -141,6 +142,9 @@ func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent
 	}
 	if t.InvoiceID != "" && t.InvoiceID != id {
 		return core.GatewayEvent{}, errors.New("касса CloudPayments ответила про другой счёт")
+	}
+	if t.TestMode && !g.testPaid() {
+		return ev, nil
 	}
 	ev.Status = mapStatus(t.Status)
 	if ev.Status != core.PayPaid {
@@ -160,6 +164,10 @@ func mapStatus(s string) core.PayStatus {
 	}
 	return core.PayPending
 }
+
+// testPaid говорит, что тестовые оплаты (TestMode) зачисляются: так только на тестовом стенде. Сайт в тестовом
+// режиме шлёт настоящие подписанные уведомления и отвечает Completed на payments/find, а денег за ними нет.
+func (g *Gateway) testPaid() bool { return g.cfg.String(keyTest) == "true" }
 
 // rubAmount переводит сумму в копейки, валюта обязана быть рублями (пустая допускается).
 func rubAmount(n json.Number, cur string) (int64, error) {
@@ -191,8 +199,7 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 		return core.GatewayEvent{}, errors.New("в уведомлении CloudPayments нет нашего номера платежа")
 	}
 	ev := core.GatewayEvent{PaymentID: n, ExternalID: strconv.FormatInt(n, 10), Status: core.PayPending}
-	// Сайт в тестовом режиме шлёт настоящие подписанные уведомления по тестовым картам: денег за ними нет.
-	if f.Get("TestMode") == "1" && g.cfg.String(keyTest) != "true" {
+	if f.Get("TestMode") == "1" && !g.testPaid() {
 		return ev, nil
 	}
 	switch {
