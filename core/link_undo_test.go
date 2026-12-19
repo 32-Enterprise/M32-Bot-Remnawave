@@ -26,7 +26,7 @@ func (e *emailEnv) linkTg(t *testing.T, uid, tg int64) {
 }
 
 // Пробный взят, пока Telegram был привязан, и привязку отменили: этот Telegram пробный уже не получит ни у другой
-// почты, ни в новом аккаунте бота. Иначе один Telegram брал бы пробный снова и снова через одноразовые почты.
+// почты, ни в новом аккаунте бота. Пробный один на Telegram за всё время.
 func TestTrialNotAgainAfterUnlink(t *testing.T) {
 	ctx := context.Background()
 	trialThenUnlink := func(t *testing.T) *emailEnv {
