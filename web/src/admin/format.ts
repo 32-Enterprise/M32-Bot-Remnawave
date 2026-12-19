@@ -17,7 +17,7 @@ export function parseRub(s: string): number | null {
 
 // cap делает первую букву большой: метки состояния в таблицах пишутся с большой буквы.
 export function cap(s: string): string {
-  return s ? s[0].toUpperCase() + s.slice(1) : s
+  return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
 export function dt(iso: string | null | undefined): string {
