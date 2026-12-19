@@ -10,7 +10,7 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
-// trialPay заводит абонента с пробным периодом и, если amount больше нуля, его оплату ручной кассой.
+// trialPay заводит абонента с пробным периодом и, если amount больше нуля, его оплату ручной кассой через минуту.
 func (e *consoleEnv) trialPay(t *testing.T, tg, amount int64) {
 	t.Helper()
 	ctx := context.Background()
@@ -21,6 +21,7 @@ func (e *consoleEnv) trialPay(t *testing.T, tg, amount int64) {
 	if amount == 0 {
 		return
 	}
+	e.clock.Add(time.Minute)
 	p := e.pending(t, tg, amount)
 	if err := e.c.ConfirmManual(ctx, core.AsActor(owner), p.ID); err != nil {
 		t.Fatal(err)
@@ -108,6 +109,41 @@ func TestOverviewActiveSubsCountsChurned(t *testing.T) {
 	if o.Prev.ActiveSubs != 2 || o.Now.ActiveSubs != 1 || o.ActiveSubs != (core.Change{Pct: -50, Has: true}) {
 		t.Fatalf("живые подписки: было %d, сейчас %d, изменение %+v", o.Prev.ActiveSubs, o.Now.ActiveSubs, o.ActiveSubs)
 	}
+}
+
+// Оплата, которой куплен сам платный пробный, не считается переходом пробного в оплату: корзина выдаёт пробный
+// в тот же момент, что и зачисление. Оплата после начала пробного считается.
+func TestOverviewPaidTrialPaymentIsNotConversion(t *testing.T) {
+	ctx := context.Background()
+	e := newTrialEnv(t, "paid")
+	if out, err := e.buyTrial(t, "trial-key-000000010"); err != nil || out.Short == nil {
+		t.Fatalf("без денег: %+v %v", out, err)
+	}
+	pay := func() {
+		t.Helper()
+		p, _, err := e.c.CreatePayment(ctx, e.user.ID, "manual", trialPrice)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := e.c.ConfirmManual(ctx, core.AsActor(owner), p.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(name string, paid int) {
+		t.Helper()
+		o, err := e.c.Overview(ctx, core.AsActor(owner), core.PeriodToday)
+		if err != nil || o.Now.Trials != 1 || o.Now.TrialsPaid != paid {
+			t.Fatalf("%s: пробных %d, из них в оплату %d (%v), ждали 1 и %d", name, o.Now.Trials, o.Now.TrialsPaid, err, paid)
+		}
+	}
+	pay()
+	if !e.sub(t).Trial {
+		t.Fatal("после оплаты нет пробного")
+	}
+	check("оплата пробного", 0)
+	e.clock.Add(time.Hour)
+	pay()
+	check("оплата после начала пробного", 1)
 }
 
 // Границы каждого периода по поясу summary.tz; без оплат и пробных изменений нет, неизвестный период отклоняется.

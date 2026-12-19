@@ -199,7 +199,7 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 	for _, sub := range s.st.subs {
 		if u := s.st.users[sub.UserID]; tookTrial(u, sub) && in(sub.CreatedAt) {
 			d.Trials++
-			if s.paidBetween(u.ID, sub.CreatedAt, q.To) {
+			if s.paidAfter(u.ID, sub.CreatedAt, q.To) {
 				d.TrialsPaid++
 			}
 		}
@@ -218,11 +218,12 @@ func tookTrial(u core.User, sub core.Subscription) bool {
 	return u.TrialUsed && !sub.Imported && sub.Own.Username == ""
 }
 
-// paidBetween говорит, есть ли у абонента оплата (и позже возвращённая) в [from, to). Время секундами, как в SQLite.
-func (s *Store) paidBetween(userID int64, from, to time.Time) bool {
+// paidAfter говорит, есть ли у абонента оплата (и позже возвращённая) позже after и до to. Время секундами,
+// как в SQLite: оплата в ту же секунду, что и after, не считается.
+func (s *Store) paidAfter(userID int64, after, to time.Time) bool {
 	for _, p := range s.st.pays {
 		if p.UserID == userID && (p.Status == core.PayPaid || p.Status == core.PayRefunded) &&
-			p.PaidAt.Unix() >= from.Unix() && p.PaidAt.Unix() < to.Unix() {
+			p.PaidAt.Unix() > after.Unix() && p.PaidAt.Unix() < to.Unix() {
 			return true
 		}
 	}
