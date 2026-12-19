@@ -3,13 +3,9 @@ import { dt } from './format'
 import { plain } from './labels'
 import type { Tone } from './ui/Pill.svelte'
 
-export const segments = [
-  { id: 'all', title: 'все' },
-  { id: 'active', title: 'с подпиской' },
-  { id: 'none', title: 'без подписки' },
-  { id: 'expired30', title: 'истекла за 30 дней' },
-  { id: 'trial', title: 'на пробном' },
-]
+import { segments } from './segments'
+
+export { segments }
 
 export const statusTitle: Record<string, string> = {
   draft: 'черновик',
