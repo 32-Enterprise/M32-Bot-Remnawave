@@ -1,6 +1,7 @@
-/* Админка: нейтральная основа, серый и белый. Цвет бренда только у главной кнопки, выбранного пункта меню
-   и вкладки, ссылок, фокуса, включённого переключателя и данных графиков; цвет статусов только у меток.
-   Шрифт Onest 400, 500, 600: заголовок страницы 20, раздела 15, текст 14, таблица 13, подпись 12.
+/* Админка как кабинет: тёплый фон палитры, белые карточки, меню на подложке с оттенком бренда. Цвет бренда
+   у главной кнопки, выбранного пункта меню, вкладки, ссылок, фокуса, включённого переключателя и данных графиков;
+   цвет статусов только у меток и плашек «Нужно внимание».
+   Шрифт Onest 400, 500, 600: заголовок страницы 32, раздела 15, текст 14, таблица 13, подпись 12.
    Стиль в файлах по порядку подключения (main.ts): tokens.css (шрифт и производные токены), style.css (основа
    и каркас), controls.css (кнопки, поля, сегменты), blocks.css (блоки экранов, цифры, формы), tables.css
    (таблицы, метки состояния, кружки с буквами), lists.css (экраны-списки во всю ширину листа), responsive.css
@@ -34,8 +35,8 @@ a:hover {
 
 h1 {
   margin: 0;
-  font-size: 20px;
-  line-height: 1.25;
+  font-size: 32px;
+  line-height: 1.2;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
@@ -81,7 +82,7 @@ svg.i {
   white-space: nowrap;
 }
 
-/* Каркас: меню на серой подложке, страница на листе с тонкой рамкой. */
+/* Каркас: меню слева на своей подложке, страница прямо на фоне, содержимое в карточках. */
 .app {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
@@ -90,11 +91,7 @@ svg.i {
 
 .sheet {
   min-width: 0;
-  min-height: calc(100vh - 16px);
-  margin: 8px 8px 8px 0;
-  border: 1px solid var(--rule-2);
-  border-radius: var(--r-l);
-  background: var(--sheet);
+  min-height: 100vh;
 }
 
 .page {
@@ -108,8 +105,8 @@ main.center {
   text-align: center;
 }
 
-/* Меню: пункт со значком и названием, справа счётчик; группы с подписью раздела. Выбранный пункт на ступень
-   темнее подложки, значок цветом бренда. */
+/* Меню: пункт со значком и названием, справа счётчик; группы с подписью раздела заглавными. Выбранный пункт
+   залит цветом бренда, как в кабинете. */
 .nav {
   display: flex;
   flex-direction: column;
@@ -120,9 +117,9 @@ main.center {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 32px;
-  padding: 0 8px;
-  border-radius: var(--r-s);
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--r-l);
   color: var(--ink-2);
   font-size: 14px;
   font-weight: 400;
@@ -130,7 +127,7 @@ main.center {
 }
 
 .nav a:hover {
-  background: var(--n3);
+  background: var(--fill-2);
   color: var(--ink);
   text-decoration: none;
 }
@@ -148,35 +145,37 @@ main.center {
 }
 
 .nav a.on {
-  background: var(--nav-on);
-  color: var(--ink);
+  background: var(--accent);
+  color: var(--accent-text);
   font-weight: 500;
 }
 
 .nav a.on svg.i {
-  color: var(--link);
+  color: currentColor;
 }
 
 .nav .grp {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-top: 16px;
+  margin-top: 18px;
 }
 
 .nav .grp-t {
-  padding: 0 8px 4px;
+  padding: 0 10px 6px;
   color: var(--ink-3);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-/* Счётчик справа от пункта: серая метка с числом. */
+/* Счётчик справа от пункта: метка с числом, у выбранного пункта светлая с числом цветом бренда. */
 .nav .count {
   min-width: 20px;
   padding: 0 6px;
-  border-radius: var(--r-xs);
-  background: var(--n4);
+  border-radius: var(--r-pill);
+  background: var(--fill-2);
   color: var(--ink-2);
   font-size: 12px;
   font-weight: 500;
@@ -186,7 +185,8 @@ main.center {
 }
 
 .nav a.on .count {
-  background: var(--sheet);
+  background: var(--accent-text);
+  color: var(--accent);
 }
 
 /* Знак админки: иконка бота на сером квадрате. */

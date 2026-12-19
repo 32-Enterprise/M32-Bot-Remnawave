@@ -21,7 +21,7 @@
   gap: 8px;
 }
 
-/* Поля и кнопки: высота 32, радиус 6, рамка линией, текст 14. */
+/* Поля и кнопки: высота 32, радиус 12, рамка линией, текст 14. */
 input,
 select,
 textarea,
@@ -31,7 +31,7 @@ button,
   min-height: 32px;
   padding: 0 12px;
   border: 1px solid var(--rule-2);
-  border-radius: var(--r-s);
+  border-radius: var(--r-l);
   background: var(--btn-bg);
   color: var(--ink);
   font: inherit;
@@ -85,7 +85,7 @@ input[type='file']::file-selector-button {
   margin-right: 10px;
   padding: 4px 12px;
   border: 1px solid var(--rule);
-  border-radius: var(--r-s);
+  border-radius: var(--r-pill);
   background: var(--surface-2);
   color: var(--ink);
   font: inherit;
@@ -100,12 +100,14 @@ textarea {
   line-height: 1.5;
 }
 
+/* Кнопки таблетками, как в кабинете. */
 button,
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  border-radius: var(--r-pill);
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
@@ -207,12 +209,12 @@ progress {
   accent-color: var(--accent);
 }
 
-/* Сегменты: выбор одного из нескольких, выбранный поднят поверхностью. */
+/* Сегменты таблеткой: выбор одного из нескольких, выбранный поднят поверхностью. */
 .seg {
   display: inline-flex;
   gap: 2px;
   padding: 3px;
-  border-radius: calc(var(--r-s) + 2px);
+  border-radius: var(--r-pill);
   background: var(--surface-2);
 }
 
@@ -220,7 +222,7 @@ progress {
   min-height: 26px;
   padding: 0 10px;
   border: 0;
-  border-radius: var(--r-xs);
+  border-radius: var(--r-pill);
   background: none;
   color: var(--ink-3-fill);
   font-size: 13px;

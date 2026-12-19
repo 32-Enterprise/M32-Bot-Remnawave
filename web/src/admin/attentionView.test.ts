@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { golden } from '../lib/testing/golden'
 import type { AdminAttention, AdminSignal } from '../lib/types.gen'
-import { age, signalView } from './attentionView'
+import { age, signalView, sortSignals } from './attentionView'
 
 const items = golden<AdminAttention>('admin_attention').items
 const now = new Date('2026-01-01T14:14:00Z')
@@ -23,7 +23,7 @@ describe('пункты «Нужно внимание»', () => {
     expect(v.text).toBe('На 400 ₽. Самый старый ждёт 2 ч 14 мин.')
     expect(v.action).toBe('Проверить')
     expect(v.href).toBe('#/money/payments/pending')
-    expect(v.warn).toBe(true)
+    expect(v.tone).toBe('warn')
   })
 
   it('заявки на вывод: число, сумма, самая старая и кнопка к «Выводам»', () => {
@@ -31,7 +31,7 @@ describe('пункты «Нужно внимание»', () => {
     expect(v.title).toBe('2 заявки на вывод ждут решения')
     expect(v.text.replace(/\s/g, ' ')).toBe('На 2 500 ₽. Самая старая ждёт 2 ч 14 мин.')
     expect(v.href).toBe('#/money/withdrawals')
-    expect(v.warn).toBe(true)
+    expect(v.tone).toBe('accent')
   })
 
   it('касса без ключей открывает «Кассы» на этой кассе', () => {
@@ -46,7 +46,7 @@ describe('пункты «Нужно внимание»', () => {
     expect(v.title).toBe('2 заявки ждут «Да»')
     expect(v.text).toContain('токен бота, ждёт 14 мин')
     expect(v.href).toBe('#/system/team')
-    expect(v.warn).toBe(false)
+    expect(v.tone).toBe('accent')
   })
 
   it('зависшие задачи дают ссылки на абонентов, кнопка к первому', () => {
@@ -71,10 +71,32 @@ describe('пункты «Нужно внимание»', () => {
     const chat = signalView(items[1]!, now)
     expect(chat.title).toBe('Группа уведомлений не привязана')
     expect(chat.href).toBe('#/system/notifications')
-    expect(chat.warn).toBe(false)
+    expect(chat.tone).toBe('warn')
     const off = signalView(items[3]!, now)
     expect(off.title).toBe('Включены техработы')
     expect(off.href).toBe('#/system/maintenance')
+  })
+
+  it('тон плашки по срочности: опасность, внимание, цвет бренда', () => {
+    const cases: [string, string][] = [
+      ['gateway_no_keys', 'danger'],
+      ['stuck_tasks', 'danger'],
+      ['no_support', 'danger'],
+      ['pending_payments', 'warn'],
+      ['no_chat', 'warn'],
+      ['maintenance', 'warn'],
+      ['requests', 'accent'],
+      ['withdrawals', 'accent'],
+      ['новый_сигнал', 'warn'],
+    ]
+    for (const [kind, tone] of cases) expect(signalView(signal({ kind, screen: 'users' }), now).tone, kind).toBe(tone)
+  })
+
+  it('срочное сверху: опасность, потом внимание, потом цвет бренда, внутри тона порядок ядра', () => {
+    const kinds = ['withdrawals', 'pending_payments', 'stuck_tasks', 'no_chat', 'requests', 'gateway_no_keys']
+    const sorted = sortSignals(kinds.map((kind) => signalView(signal({ kind, screen: 'users', target: kind }), now)))
+    expect(sorted.map((s) => s.key.split(':')[0])).toEqual(['stuck_tasks', 'gateway_no_keys', 'pending_payments', 'no_chat', 'withdrawals', 'requests'])
+    expect(kinds[0]).toBe('withdrawals')
   })
 
   it('незнакомый сигнал не ломает экран', () => {

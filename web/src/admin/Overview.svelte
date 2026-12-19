@@ -6,12 +6,15 @@
   import { groups, sums } from './chart'
   import LastPayments from './LastPayments.svelte'
   import { can, place } from './menu'
+  import { menuLive } from './menuState.svelte'
   import { overviewView, PERIODS, rubles, shift, shortDay, type Period } from './overviewView'
   import { session } from './session.svelte'
+  import { overviewStatus } from './statusView'
   import BarActions from './ui/BarActions.svelte'
   import Card from './ui/Card.svelte'
   import MoreMenu, { type MoreItem } from './ui/MoreMenu.svelte'
   import Note from './ui/Note.svelte'
+  import ScreenHead from './ui/ScreenHead.svelte'
   import Skeleton from './ui/Skeleton.svelte'
   import Stat from './ui/Stat.svelte'
 
@@ -21,6 +24,7 @@
   let period = $state<Period>('30d')
   let data = $state<AdminOverview | null>(null)
   let error = $state('')
+  let signals = $state<number | null>(null)
   let asked = 0
 
   async function load(p: Period) {
@@ -89,6 +93,8 @@
   )
 </script>
 
+<ScreenHead note={overviewStatus(menuLive.data?.active_subs ?? null, signals)} />
+
 <BarActions>
   <div class="acts">
     <div class="seg period" role="group" aria-label="Период">
@@ -127,7 +133,7 @@
       <p class="quiet">За сегодня график по дням не строится: выручка дня в цифре выше.</p>
     {/if}
   </Card>
-  <Attention />
+  <Attention bind:count={signals} />
 </div>
 
 <LastPayments />
