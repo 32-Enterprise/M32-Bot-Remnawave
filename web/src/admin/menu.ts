@@ -57,10 +57,9 @@ const SECTIONS: Section[] = [
     title: 'Бот и оформление',
     icon: 'chat',
     items: [
-      item('miniapp', 'look/miniapp', 'Mini App', 'owner', 'miniapp'),
+      item('brand', 'look/brand', 'Бренд', 'owner', 'miniapp'),
       item('profile', 'look/profile', 'Профиль бота', 'owner'),
       item('design', 'look/design', 'Меню и кнопки', 'owner'),
-      item('palette', 'look/brand', 'Цвет бренда', 'owner'),
       item('texts', 'look/texts', 'Тексты', 'owner'),
     ],
   },
@@ -92,8 +91,15 @@ export const routable: Item[] = [...items, SETUP]
 
 /** Прежние адреса #/<id> и экраны сигналов ядра: старое имя экрана и его новый адрес. Закладки и ссылки
  * из уведомлений бота открывают те же экраны на новых местах. Экрана «Бот» больше нет: поддержка и подключение
- * в «Настройках», токен и ссылка входа в их опасных действиях, туда и ведёт его адрес. */
-export const LEGACY: Record<string, string> = { ...Object.fromEntries(items.map((i) => [i.id, i.path])), bot: 'settings/danger' }
+ * в «Настройках», токен и ссылка входа в их опасных действиях, туда и ведёт его адрес. «Mini App» и «Цвет
+ * бренда» собраны в «Бренд»: туда ведут их имена и прежний адрес look/miniapp. */
+export const LEGACY: Record<string, string> = {
+  ...Object.fromEntries(items.map((i) => [i.id, i.path])),
+  bot: 'settings/danger',
+  miniapp: 'look/brand',
+  palette: 'look/brand',
+  'look/miniapp': 'look/brand',
+}
 
 /** Есть ли у админа право: владельцу можно всё, 'owner' только владельцу. Сайт лишь прячет кнопки, проверяет сервер. */
 export function can(me: AdminMe, perm: string): boolean {
@@ -142,6 +148,9 @@ export function route(hash: string, me: AdminMe): Route {
   const home: Route = first ? { redirect: '#/' + first.path } : { none: true }
   const head = parts[0]
   if (!head) return home
+  const two = parts.slice(0, 2).join('/')
+  const moved = LEGACY[two]
+  if (two !== head && moved && moved !== two) return { redirect: place(two, parts.slice(2).join('/')) }
   const old = LEGACY[head]
   if (old && old !== head) return { redirect: place(head, parts.slice(1).join('/')) }
   const found = routable.find((i) => {

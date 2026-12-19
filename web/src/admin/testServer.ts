@@ -11,7 +11,7 @@ export interface Call {
   type?: string // Content-Type запроса
 }
 
-/** Ответ на запрос: тело JSON или [статус, тело]. Нет ответа: 404. */
+/** Ответ на запрос: тело JSON, [статус, тело] или готовый Response (файл как есть). Нет ответа: 404. */
 export type Route = (body: unknown, path: string) => unknown
 
 export function fakeServer(routes: Record<string, Route | unknown>) {
@@ -26,6 +26,7 @@ export function fakeServer(routes: Record<string, Route | unknown>) {
     const hit = routes[`${method} ${path}`] ?? routes[`${method} ${bare}`]
     if (hit === undefined) return new Response('{"code":"E404","text":"нет"}', { status: 404 })
     const out = typeof hit === 'function' ? (hit as Route)(body, path) : hit
+    if (out instanceof Response) return out
     if (Array.isArray(out) && typeof out[0] === 'number') return new Response(JSON.stringify(out[1]), { status: out[0] })
     return new Response(JSON.stringify(out), { status: 200 })
   })

@@ -163,9 +163,9 @@ export function plainQuery(q: string): string {
 
 // Экран, где настраивается ключ со своим экраном (settings.Screen*): имя экрана в screens.ts.
 const SETTING_SCREENS: Record<string, string> = {
-  miniapp: 'miniapp',
+  miniapp: 'brand',
   design: 'design',
-  brand: 'palette',
+  brand: 'brand',
   gateways: 'gateways',
   notify: 'notifications',
   maintenance: 'maintenance',

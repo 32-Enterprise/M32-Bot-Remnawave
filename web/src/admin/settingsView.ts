@@ -75,9 +75,8 @@ export const TASKS: TaskDef[] = [
     icon: 'chat',
     desc: 'Что видит абонент: Mini App, меню, цвет, тексты и разделы',
     links: [
-      link('miniapp', 'Mini App', 'Режим бота, название, иконка, полный экран', 'phone'),
+      link('brand', 'Бренд', 'Режим Mini App, название, иконка, цвет и вид', 'drop'),
       link('design', 'Меню и кнопки бота', 'Раскладка, свои пункты, значки, экраны', 'layout'),
-      link('palette', 'Цвет бренда', 'Для Mini App, кабинета и админки', 'drop'),
       link('texts', 'Тексты', 'Что пишут бот, кабинет и письма', 'doc'),
     ],
     subs: [
@@ -110,8 +109,8 @@ const OWNERS: Record<string, string> = {
   gateways: 'gateways',
   notify: 'notifications',
   design: 'design',
-  brand: 'palette',
-  miniapp: 'miniapp',
+  brand: 'brand',
+  miniapp: 'brand',
   maintenance: 'maintenance',
 }
 
