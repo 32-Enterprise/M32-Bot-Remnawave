@@ -161,12 +161,16 @@ func (c *Core) RecurringGateways(days int, amount int64) []GatewayInfo {
 
 // AutopayGateways отдаёт кассы с автоплатежом для запомненного выбора абонента: срок выбора и сумма продления
 // из условий согласия. Выбора нет или условий нет (срок слишком короткий, тарифа нет): кассы с автоплатежом без
-// проверки срока и суммы, как раньше, отказ абонент увидит в условиях.
+// проверки срока и суммы, отказ абонент увидит в условиях. Выбор это платный пробный: кассы-подписки не видны,
+// пробный дешевле продления, и одной суммой подписку на него не оформить (planPayment).
 func (c *Core) AutopayGateways(ctx context.Context, userID int64) []GatewayInfo {
 	all := func(Gateway) bool { return true }
 	pb, ok := c.PendingChoice(ctx, userID)
 	if !ok {
 		return c.recurringGateways(all)
+	}
+	if pb.Trial {
+		return c.recurringGateways(func(Gateway) bool { return false })
 	}
 	_, amount, err := c.consentTerms(ctx, userID, pb.TariffID, pb.Days)
 	if err != nil {

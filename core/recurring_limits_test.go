@@ -92,7 +92,7 @@ func TestRecurringMarksOnlySubscription(t *testing.T) {
 	}
 }
 
-// Без запомненного выбора список касс с автоплатежом прежний: пределы спрашивать не о чем. Выбор без условий
+// Без запомненного выбора видны все кассы с автоплатежом: пределы спрашивать не о чем. Выбор без условий
 // (срок на 1 день) тоже не скрывает кассы, отказ абонент увидит в условиях.
 func TestAutopayGatewaysWithoutChoice(t *testing.T) {
 	e := newSubEnv(t)
@@ -113,5 +113,32 @@ func TestAutopayGatewaysWithoutChoice(t *testing.T) {
 	}
 	if got := e.c.AutopayGateways(ctx, e.user.ID); len(got) != 0 {
 		t.Fatalf("автоплатёж выключен, а кассы есть: %v", names(got))
+	}
+}
+
+// Платный пробный дешевле продления: касса-подписка одной суммой его не оформит, и в списке касс с автоплатежом
+// для выбора пробного её нет. Касса, которая сохраняет способ оплаты, для пробного видна.
+func TestAutopayGatewaysPaidTrial(t *testing.T) {
+	ctx := context.Background()
+	trialChosen := func(t *testing.T, e *recEnv) {
+		t.Helper()
+		for k, v := range map[string]string{"trial.mode": "paid", "trial.price": "1000", "trial.paid_days": "3", "trial.enabled": "true"} {
+			if err := e.cfg.Set(k, v); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if out, err := e.buyTrial(t, "trial-key-000000001"); err != nil || out.Short == nil {
+			t.Fatalf("пробный без денег: %+v %v", out, err)
+		}
+	}
+	sub := newSubEnv(t)
+	trialChosen(t, sub.recEnv)
+	if got := names(sub.c.AutopayGateways(ctx, sub.user.ID)); len(got) != 0 {
+		t.Fatalf("касса-подписка в списке для платного пробного: %v", got)
+	}
+	rec := newRecEnv(t)
+	trialChosen(t, rec)
+	if got := names(rec.c.AutopayGateways(ctx, rec.user.ID)); len(got) != 1 {
+		t.Fatalf("касса с сохранением способа для платного пробного: %v", got)
 	}
 }
