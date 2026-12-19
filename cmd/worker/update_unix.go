@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"syscall"
@@ -103,8 +104,18 @@ func binDirProblem(dir string, mode os.FileMode, uid uint32) error {
 
 // guardSignals перехватывает сигналы, которые иначе убили бы процесс посреди замены бинарника: Ctrl+C, обрыв ssh,
 // SIGTERM и SIGPIPE (запись в закрытый терминал). Возвращает функцию, которая возвращает обычное поведение.
+// Перехват действует только на сам update, дочерние systemctl и restore защищает ownGroup.
 func guardSignals() func() {
 	ch := make(chan os.Signal, 8)
 	signal.Notify(ch, syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM, syscall.SIGPIPE)
 	return func() { signal.Stop(ch) }
+}
+
+// ownGroup запускает дочернюю команду в своей группе процессов. Ctrl+C в терминале и обрыв ssh приходят всей группе
+// update, и systemctl или restore в ней умерли бы посреди замены или отката. В своей группе они доходят до конца.
+func ownGroup(cmd *exec.Cmd) {
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.Setpgid = true
 }
