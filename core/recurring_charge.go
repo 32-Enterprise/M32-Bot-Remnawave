@@ -101,8 +101,8 @@ func (c *Core) review(tx Tx, cs Consent, now time.Time) (Subscription, bool, err
 	return sub, true, nil
 }
 
-// pause приостанавливает согласие и говорит об этом абоненту: уведомление несёт новые тариф и сумму,
-// на которые согласие можно подтвердить.
+// pause приостанавливает согласие и говорит об этом абоненту: уведомление несёт тариф и сумму, на которые согласие
+// можно подтвердить. Абонент сменил тариф: оно называет тариф, на который был автоплатёж.
 func (c *Core) pause(tx Tx, cs Consent, why string, now time.Time) error {
 	if cs.Scheduled {
 		// Подписку ведёт касса с прежней суммой: её отменяет revokeSweep, абонента просим оформить заново.
@@ -116,8 +116,11 @@ func (c *Core) pause(tx Tx, cs Consent, why string, now time.Time) error {
 	name, amount := "", cs.Amount
 	if pr, err := c.proposal(tx, cs.UserID); err == nil {
 		name, amount = pr.Tariff, pr.Amount
-	} else if t, err := tx.Tariff(cs.TariffID); err == nil {
-		name = t.Name
+	}
+	if name == "" || (why == PauseTariff && !cs.Scheduled) {
+		if t, err := tx.Tariff(cs.TariffID); err == nil {
+			name = t.Name
+		}
 	}
 	key := "notify.recurring_paused_" + why
 	if cs.Scheduled {
