@@ -164,7 +164,7 @@ func TestPaymentBuyer(t *testing.T) {
 				got := log.all()
 				want := core.PayBuyer{Email: uc.want, UserRef: strconv.FormatInt(u.ID, 10)}
 				if len(got) != 2 || got[0] != want || got[1] != want {
-					t.Fatalf("касса получила %d запросов, покупатель не тот или разный (ждали адрес %q)", len(got), uc.want)
+					t.Fatalf("касса получила %d запросов, покупатель не тот или разный (%s)", len(got), uc.name)
 				}
 				if uc.want != "" && strings.Contains(out.String(), uc.want) {
 					t.Fatal("адрес покупателя в журнале")
@@ -190,7 +190,7 @@ func TestPaymentBuyerNotLogged(t *testing.T) {
 	}
 	for _, s := range []string{"telegram.org", "5512345678", "ivan@example.com"} {
 		if strings.Contains(text, s) {
-			t.Fatalf("покупатель в журнале: %q", s)
+			t.Fatal("адрес покупателя в журнале")
 		}
 	}
 }

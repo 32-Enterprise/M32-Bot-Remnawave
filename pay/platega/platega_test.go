@@ -219,7 +219,8 @@ func TestCreateMetadata(t *testing.T) {
 			}
 			email, has := sent.Metadata["user_email"]
 			if has != tc.email || email != tc.buyer.Email || sent.Metadata["userId"] != tc.buyer.UserRef {
-				t.Fatalf("metadata %v, покупатель %+v", sent.Metadata, tc.buyer)
+				t.Fatalf("metadata не та: адрес передан %v, совпал %v, номер совпал %v", has, email == tc.buyer.Email,
+					sent.Metadata["userId"] == tc.buyer.UserRef)
 			}
 		})
 	}
@@ -247,7 +248,10 @@ func TestBuyerNotInError(t *testing.T) {
 	defer srv.Close()
 	g := New(cfg{"platega.merchant_id": "shop", "platega.secret": "s3cret"}, srv.URL, srv.Client())
 	_, err := g.Create(t.Context(), core.Payment{ID: 7, Amount: 10000, Buyer: core.PayBuyer{Email: "5512345678@telegram.org", UserRef: "42"}})
-	if err == nil || strings.Contains(err.Error(), "5512345678") || strings.Contains(err.Error(), "telegram.org") {
-		t.Fatalf("ошибка: %v", err)
+	if err == nil {
+		t.Fatal("отказ кассы не дошёл")
+	}
+	if strings.Contains(err.Error(), "5512345678") || strings.Contains(err.Error(), "telegram.org") {
+		t.Fatal("адрес покупателя в тексте ошибки")
 	}
 }
