@@ -25,7 +25,7 @@ type State struct {
 	// число (id) в 3.x, строкой. Пустой, если абонента ещё не создавали.
 	PanelID  string
 	Username string
-	// TelegramID равен нулю, если у абонента нет Telegram.
+	// TelegramID равен нулю, если у абонента нет Telegram: создание поле не шлёт, обновление стирает его в панели.
 	TelegramID int64
 	ExpireAt   time.Time
 	// TrafficLimitBytes равен нулю, если трафик не ограничен.

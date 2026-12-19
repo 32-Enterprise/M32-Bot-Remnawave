@@ -13,12 +13,27 @@ type userBody struct {
 	Username    string   `json:"username"`
 	Status      string   `json:"status"`
 	ExpireAt    string   `json:"expireAt"`
-	TelegramID  int64    `json:"telegramId"`
+	TelegramID  tgField  `json:"telegramId"`
 	TrafficMax  int64    `json:"trafficLimitBytes"`
 	Strategy    string   `json:"trafficLimitStrategy"`
 	DeviceLimit int64    `json:"hwidDeviceLimit"`
 	Squads      []string `json:"activeInternalSquads"`
 	Description *string  `json:"description"` // нет в запросе: панель оставляет прежнее
+}
+
+// tgField это telegramId из запроса. set говорит, что поле пришло: числом или null (стереть). Поля нет в запросе:
+// панель оставляет прежний Telegram ID.
+type tgField struct {
+	set bool
+	id  int64
+}
+
+func (f *tgField) UnmarshalJSON(b []byte) error {
+	f.set, f.id = true, 0
+	if string(b) == "null" {
+		return nil
+	}
+	return json.Unmarshal(b, &f.id)
 }
 
 // view это абонент в виде ответа панели своего поколения.
@@ -96,8 +111,10 @@ func (p *Panel) apply(u *User, b userBody, update bool) string {
 		return "bad status"
 	}
 	u.Username, u.Status, u.ExpireAt = b.Username, b.Status, exp
-	u.TelegramID, u.TrafficMax, u.Strategy = b.TelegramID, b.TrafficMax, b.Strategy
-	u.DeviceLimit = b.DeviceLimit
+	u.TrafficMax, u.Strategy, u.DeviceLimit = b.TrafficMax, b.Strategy, b.DeviceLimit
+	if b.TelegramID.set {
+		u.TelegramID = b.TelegramID.id
+	}
 	if b.Description != nil {
 		u.Description = *b.Description
 	}

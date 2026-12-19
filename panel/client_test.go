@@ -165,6 +165,29 @@ func TestSyncDisablesUser(t *testing.T) {
 	}
 }
 
+// Абонент без Telegram: обновление стирает Telegram ID в панели (telegramId null), а не оставляет прежний.
+func TestSyncClearsTelegramID(t *testing.T) {
+	for _, g := range generations {
+		t.Run(g.name, func(t *testing.T) {
+			p := paneltest.New(t, g.gen)
+			c := newClient(p)
+			ctx := context.Background()
+			st := sampleState()
+			res, err := c.Sync(ctx, st)
+			if err != nil || p.Users()[0].TelegramID != 4242 {
+				t.Fatalf("создание: %+v %v", p.Users(), err)
+			}
+			st.PanelID, st.TelegramID = res.PanelID, 0
+			if _, err := c.Sync(ctx, st); err != nil {
+				t.Fatal(err)
+			}
+			if got := p.Users()[0].TelegramID; got != 0 {
+				t.Fatalf("Telegram ID в панели остался %d", got)
+			}
+		})
+	}
+}
+
 func TestSyncFindsUserAfterPanelUpgrade(t *testing.T) {
 	p := paneltest.New(t, paneltest.V3)
 	c := newClient(p)

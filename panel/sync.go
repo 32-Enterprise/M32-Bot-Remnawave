@@ -31,6 +31,9 @@ func (c *Client) Sync(ctx context.Context, s State) (Result, error) {
 	}
 	key, id := ct.identity(ct.refOf(existing))
 	body[key] = id
+	if s.TelegramID == 0 {
+		body["telegramId"] = nil // без Telegram: панель стирает прежний Telegram ID, поля нет, и она его оставит
+	}
 	if s.Description == "" && s.StaleDescription != "" && existing.Description != nil && *existing.Description == s.StaleDescription {
 		body["description"] = "" // служебная подпись прежних версий, панель показала бы её в приложении
 	}
