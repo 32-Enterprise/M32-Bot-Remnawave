@@ -140,6 +140,29 @@ describe('лист денег Worker', () => {
     expect(s.pays).toEqual([])
   })
 
+  it('закрыть во время списания нельзя: итог paid и событие pay, а не E7005', async () => {
+    let finish: (r: { queued: boolean }) => void = () => {}
+    const buy = vi.fn(() => new Promise<{ queued: boolean }>((r) => (finish = r)))
+    const s = setup({ quote: vi.fn(async () => ({ price: 25_000, balance: 50_000, missing: 0, queued: false, starts_at: null })), buy: buy as never }, { balance: 50_000 })
+    const done = s.sheet.open({ action: 'buy', tariff_id: 1, days: 30 })
+    let answer: unknown = null
+    done.then((r) => (answer = r), (e: unknown) => (answer = e))
+    await settle()
+    s.button('Оплатить с баланса').click()
+    await settle()
+    expect(buy).toHaveBeenCalledOnce()
+    // «Отмена» в листе недоступна, а фон, Escape и «Назад» Telegram (они зовут close) лист не закрывают.
+    expect(s.button('Отмена').disabled).toBe(true)
+    s.sheet.close()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await settle()
+    expect(answer).toBeNull()
+    expect(s.root.querySelector('[role="dialog"]')).not.toBeNull()
+    finish({ queued: false })
+    expect(await done).toEqual({ action: 'buy', status: 'paid' })
+    expect(s.pays).toEqual([{ action: 'buy', status: 'paid' }])
+  })
+
   it('закрыл во время ожидания: pending, итог позже событием pay', async () => {
     let paid = false
     const payment = vi.fn(async () => ({ id: 9, status: paid ? 'paid' : 'pending', amount: 10_000 }))
