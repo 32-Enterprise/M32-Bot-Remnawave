@@ -110,6 +110,7 @@ func (b *Bot) onGiftBuy(ctx context.Context, r *req, d Data) error {
 		b.forget(pressKey(r.from.ID, r.msgID, d))
 		return b.onGiftPeriod(ctx, r, d) // баланс успел уменьшиться: покажем недостачу
 	}
+	r.press = "" // подарок куплен: повтор нажатия после ошибки ниже купил бы второй, а ссылка есть в «Мои подарки»
 	link := b.giftLink(out.Code)
 	if err := b.say(ctx, r.chatID, b.t(r, "gift.done", map[string]string{"link": link, "ttl": strconv.Itoa(b.core.GiftTTLDays())})); err != nil {
 		return err
@@ -118,7 +119,7 @@ func (b *Bot) onGiftBuy(ctx context.Context, r *req, d Data) error {
 	if r.user, uerr = b.core.UserByTg(ctx, r.from.ID); uerr != nil {
 		return uerr
 	}
-	return b.showMenu(ctx, r)
+	return b.afterPaid(ctx, r, func() error { return b.showMenu(ctx, r) })
 }
 
 // claimGift отдаёт подарок по ссылке g_<код>: итог экраном, ошибка текстом с кодом и меню.
