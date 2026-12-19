@@ -107,6 +107,29 @@ func TestFaultRecurring(t *testing.T) {
 			_, sub := e.firstSub(t)
 			return e.st, func() error { return e.hookCharge(sub, "charge-1", price) }
 		}},
+		{name: "отмена подписки у кассы", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newSubEnv(t)
+			_, sub := e.firstSub(t)
+			if err := e.hookCharge(sub, "charge-1", price); err != nil {
+				t.Fatal(err)
+			}
+			return e.st, func() error { return e.hookState(sub, "cancelled") }
+		}},
+		{name: "просрочка подписки у кассы", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newSubEnv(t)
+			_, sub := e.firstSub(t)
+			if err := e.hookCharge(sub, "charge-1", price); err != nil {
+				t.Fatal(err)
+			}
+			return e.st, func() error { return e.hookState(sub, "past_due") }
+		}},
+		{name: "сверка платежа подписки", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newSubEnv(t)
+			_, sub := e.firstSub(t)
+			e.sg.Sub[sub] = core.GatewayEvent{Status: core.PayFailed}
+			e.clock.Add(2 * time.Minute)
+			return e.st, func() error { _, err := e.c.ReconcilePayments(ctxBg); return err }
+		}},
 	})
 }
 

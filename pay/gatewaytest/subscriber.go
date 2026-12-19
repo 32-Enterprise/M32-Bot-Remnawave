@@ -21,6 +21,9 @@ type FakeSubscriber struct {
 	RevokeOK bool
 	// Limit это пределы подписки кассы (core.SubscriptionLimits): какой срок и сумму она оформит. nil: любые.
 	Limit func(days int, amount int64) bool
+	// Sub это ответ сверки платежа подписки по номеру подписки, как у кассы, которая на сверку отдаёт состояние
+	// подписки, а не платежа. Номера нет: сверка как у Fake.
+	Sub map[string]core.GatewayEvent
 }
 
 func (f *FakeSubscriber) Subscribes(days int, amount int64) bool {
@@ -29,7 +32,16 @@ func (f *FakeSubscriber) Subscribes(days int, amount int64) bool {
 
 // NewFakeSubscriber собирает кассу с ключом вебхука secret.
 func NewFakeSubscriber(secret string) *FakeSubscriber {
-	return &FakeSubscriber{Fake: &Fake{Secret: secret, Paid: map[string]bool{}}, RevokeOK: true}
+	return &FakeSubscriber{Fake: &Fake{Secret: secret, Paid: map[string]bool{}}, RevokeOK: true, Sub: map[string]core.GatewayEvent{}}
+}
+
+// Status отвечает на сверку платежа подписки из Sub, остальных платежей как Fake.
+func (f *FakeSubscriber) Status(ctx context.Context, p core.Payment) (core.GatewayEvent, error) {
+	if ev, ok := f.Sub[p.ExternalID]; ok {
+		ev.ExternalID = p.ExternalID
+		return ev, nil
+	}
+	return f.Fake.Status(ctx, p)
 }
 
 func (f *FakeSubscriber) CreateSubscription(ctx context.Context, p core.Payment, days int) (core.Invoice, error) {
@@ -67,7 +79,17 @@ func (f *FakeSubscriber) Created() []int {
 // paymentID 0 значит списание без нашего платежа: очередной период или первый, если номер подписки это номер платежа
 // в кассе (касса выдала его при оформлении).
 func (f *FakeSubscriber) HookCharge(paymentID int64, chargeID, ref string, amount int64) *http.Request {
-	body, _ := json.Marshal(fakeHook{PaymentID: paymentID, ID: chargeID, Amount: amount, Status: "paid", Method: ref, Subscription: ref})
+	return f.signed(fakeHook{PaymentID: paymentID, ID: chargeID, Amount: amount, Status: "paid", Method: ref, Subscription: ref})
+}
+
+// HookState собирает подписанный вебхук о перемене у подписки ref (state: cancelled, failed, past_due, activated
+// или незнакомое кассе слово). Номеров платежа и списания в нём нет.
+func (f *FakeSubscriber) HookState(ref, state string) *http.Request {
+	return f.signed(fakeHook{Subscription: ref, SubState: state})
+}
+
+func (f *FakeSubscriber) signed(h fakeHook) *http.Request {
+	body, _ := json.Marshal(h)
 	r := httptest.NewRequest(http.MethodPost, "/pay/fake", strings.NewReader(string(body)))
 	r.Header.Set("X-Signature", f.sign(body))
 	return r

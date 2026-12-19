@@ -63,6 +63,8 @@ var userButton = map[string][2]string{
 	"notify.plan_started":            {"btn.sub", "sub"},
 	"notify.recurring_not_saved":     {"btn.topup", "tp"},
 	"notify.recurring_off_admin":     {"btn.sub", "sub"},
+	"notify.recurring_off_gateway":   {"btn.sub", "sub"},
+	"notify.recurring_past_due":      {"btn.extend", "buy"},
 	"notify.trial_ending":            {"btn.buy", "buy"},
 	"notify.trial_expired":           {"btn.buy", "buy"},
 	"notify.trial_traffic":           {"btn.buy", "buy"},

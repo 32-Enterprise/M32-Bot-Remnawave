@@ -28,6 +28,12 @@ type GatewayEvent struct {
 	Method string
 	// Subscription это номер подписки в кассе, если уведомление о списании идёт от подписки, которую ведёт касса.
 	Subscription string
+	// SubState это перемена у подписки Subscription (отменена, не оформилась, списание просрочено): уведомление
+	// о самой подписке, статуса и номеров платежа у него нет.
+	SubState SubState
+	// ChargedUnseen: сверка видит у подписки успешное списание, а уведомления о нём не было. Номера списания у сверки
+	// нет, поэтому платёж не зачисляется, а админы получают одно сообщение.
+	ChargedUnseen bool
 }
 
 // Gateway это касса глазами ядра. Каждая касса лежит своим файлом в пакете pay.
@@ -211,6 +217,9 @@ func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, 
 // платёж переводится в «оплачен» условным обновлением, а строка истории денег уникальна для платежа.
 // Возврат или оспаривание оплаты (PayRefunded) отменяет зачисление.
 func (c *Core) Credit(ctx context.Context, gateway string, ev GatewayEvent) error {
+	if ev.SubState != "" {
+		return c.subscriptionState(ctx, gateway, ev)
+	}
 	if ev.Status == PayPaid && ev.Subscription != "" {
 		if handled, err := c.subscriptionCharge(ctx, gateway, ev); handled {
 			return err
@@ -376,9 +385,14 @@ func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 		g, ok := c.gateway(p.Gateway)
 		if ok && p.ExternalID != "" {
 			ev, err := g.Status(ctx, p)
-			if err != nil {
+			switch {
+			case err != nil:
 				c.log.Warn("касса не ответила на сверку", "gateway", p.Gateway, "payment", p.ID, "err", err)
-			} else if ev.Status == PayPaid {
+			case c.subPayment(p):
+				if c.subPaymentSeen(ctx, p, ev) {
+					continue
+				}
+			case ev.Status == PayPaid:
 				ev.PaymentID = p.ID
 				if err := c.Credit(ctx, p.Gateway, ev); err != nil {
 					c.log.Warn("сверка не зачислила", "payment", p.ID, "err", err)
