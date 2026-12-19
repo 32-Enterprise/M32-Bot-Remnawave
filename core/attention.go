@@ -14,6 +14,7 @@ const (
 	SignalStuck       = "stuck_tasks"      // зависшие задачи очереди
 	SignalNoChat      = "no_chat"          // группа уведомлений не привязана
 	SignalNoSupport   = "no_support"       // поддержка включена, вопросы не уходят в группу, а контакта нет: абонент в тупике
+	SignalTrialSquads = "trial_no_squads"  // пробный включён, а сквады пробного не выбраны: пробный не выдаётся
 	SignalMaintenance = "maintenance"      // включены техработы
 	SignalSetup       = "setup"            // первая настройка не пройдена: сколько шагов осталось
 )
@@ -108,6 +109,9 @@ func (c *Core) Attention(ctx context.Context, actor Actor) ([]Signal, error) {
 	}
 	if dead {
 		out = append(out, Signal{Kind: SignalNoSupport, Screen: "settings", Target: "support.contact", Count: 1})
+	}
+	if _, paid := c.PaidTrial(); (c.FreeTrialOn() || paid) && !c.trialReady() {
+		out = append(out, Signal{Kind: SignalTrialSquads, Screen: "settings", Target: "trial.squads", Count: 1})
 	}
 	if c.cfg.Bool("maintenance.on") {
 		out = append(out, Signal{Kind: SignalMaintenance, Screen: "maintenance", Count: 1})

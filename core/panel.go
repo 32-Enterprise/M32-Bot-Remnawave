@@ -101,7 +101,7 @@ func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelU
 		p.TrafficBytes = c.cfg.Int("trial.traffic_gb") * gib
 		p.Devices = int(c.cfg.Int("trial.devices"))
 		p.Reset = "NO_RESET"
-		p.Squads = splitList(c.cfg.String("trial.squads"))
+		p.Squads = c.trialSquads()
 		return p
 	}
 	p.Reset, p.Squads = t.Reset, t.Squads

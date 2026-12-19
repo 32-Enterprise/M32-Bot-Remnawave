@@ -136,8 +136,20 @@ func TestAttention(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Пробный включён, а сквады пробного не выбраны: пробный не выдаётся. Выключенный пробный без сквадов не сигнал.
+	noTrialSquads := func(t *testing.T, e *consoleEnv) {
+		if err := e.cfg.Set("trial.squads", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	trialOff := func(t *testing.T, e *consoleEnv) {
+		noTrialSquads(t, e)
+		if err := e.cfg.Set("trial.enabled", "false"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	all := func(t *testing.T, e *consoleEnv) {
-		for _, f := range []func(*testing.T, *consoleEnv){pendings, noKeys, stuck, unbind, maintenance, request} {
+		for _, f := range []func(*testing.T, *consoleEnv){pendings, noKeys, stuck, unbind, maintenance, request, noTrialSquads} {
 			f(t, e)
 		}
 	}
@@ -148,6 +160,7 @@ func TestAttention(t *testing.T) {
 		wantNoChat  = "no_chat>notifications n=1"
 		wantNoSup   = "no_support>settings support.contact «» n=1"
 		wantMaint   = "maintenance>maintenance n=1"
+		wantTrial   = "trial_no_squads>settings trial.squads «» n=1"
 	)
 	cases := []struct {
 		name  string
@@ -167,8 +180,10 @@ func TestAttention(t *testing.T) {
 		{"группа есть, тема поддержки выключена, контакта нет: тупик", topicOff, owner, nil, wantNoSup},
 		{"группа есть, тема поддержки выключена, контакт есть", topicOffContact, owner, nil, ""},
 		{"техработы", maintenance, owner, nil, wantMaint},
+		{"пробный без сквадов", noTrialSquads, owner, nil, wantTrial},
+		{"пробный выключен, сквадов нет", trialOff, owner, nil, ""},
 		{"всё сразу у владельца", all, owner, nil, strings.Join([]string{wantPending, wantNoKeys,
-			"requests>team add_admin «» n=2 since=1h0m0s", wantStuck, wantNoChat, wantNoSup, wantMaint}, "; ")},
+			"requests>team add_admin «» n=2 since=1h0m0s", wantStuck, wantNoChat, wantNoSup, wantTrial, wantMaint}, "; ")},
 		{"помощник с правом абонентов", all, 50, []core.Perm{core.PermUsers}, wantStuck},
 		{"помощник с правом статистики", all, 50, []core.Perm{core.PermStats}, wantPending},
 		{"помощник со всеми правами", all, 50, core.HelperPerms, wantPending + "; " + wantStuck},

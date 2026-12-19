@@ -8,13 +8,16 @@ import (
 
 // Trial выдаёт пробный период. Один раз за всё время и только тому, у кого ещё не было подписки.
 // Всем вместе не больше trial.max_per_hour за час: пачка новых аккаунтов Telegram не разберёт серверы,
-// а владелец узнает о потоке тревогой.
+// а владелец узнает о потоке тревогой. Сквады пробного не выбраны: ErrTrialNoSquad, пробный не выдаётся.
 func (c *Core) Trial(ctx context.Context, userID int64) (Subscription, error) {
 	if err := c.asUser(ctx, userID, userAct{legal: true}, "", nil); err != nil {
 		return Subscription{}, err
 	}
 	if !c.FreeTrialOn() {
 		return Subscription{}, ErrTrialOff
+	}
+	if !c.trialReady() {
+		return Subscription{}, ErrTrialNoSquad
 	}
 	if err := c.trialForEmail(ctx, userID); err != nil {
 		return Subscription{}, err
@@ -75,15 +78,22 @@ func (c *Core) Trial(ctx context.Context, userID int64) (Subscription, error) {
 	return out, err
 }
 
-// TrialOpen говорит, предлагать ли абоненту пробный период: он включён, абонент его не брал и подписки не было.
-// Бот и кабинет показывают кнопку по этому правилу, а выдаёт и проверяет Trial.
+// TrialOpen говорит, предлагать ли абоненту пробный период: он включён, сквады пробного выбраны, абонент его
+// не брал и подписки не было. Бот и кабинет показывают кнопку по этому правилу, а выдаёт и проверяет Trial.
 func (c *Core) TrialOpen(u User, hasSub bool) bool {
 	if u.TgID == 0 && !c.cfg.Bool("trial.email") {
 		return false
 	}
 	_, paid := c.PaidTrial()
-	return (c.FreeTrialOn() || paid) && !u.TrialUsed && !hasSub
+	return (c.FreeTrialOn() || paid) && c.trialReady() && !u.TrialUsed && !hasSub
 }
+
+// trialSquads это сквады пробного периода из настроек.
+func (c *Core) trialSquads() []string { return splitList(c.cfg.String("trial.squads")) }
+
+// trialReady говорит, что пробный можно выдать: сквады выбраны. Без них абонент появился бы в панели без единого
+// сервера, поэтому пробный (обычный и платный) не выдаётся, а владелец видит это в «Нужно внимание».
+func (c *Core) trialReady() bool { return len(c.trialSquads()) > 0 }
 
 // trialForEmail не даёт пробный абоненту без Telegram, пока он не включён настройкой trial.email:
 // завести почту проще, чем Telegram, поэтому по умолчанию пробный им не выдаётся.

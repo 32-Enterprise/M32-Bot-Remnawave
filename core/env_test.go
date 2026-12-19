@@ -23,9 +23,22 @@ type env struct {
 	user  core.User
 }
 
+// trialSquad это сквад пробного периода в тестах ядра.
+const trialSquad = "sq-trial"
+
+// newConfig это настройки по умолчанию у настроенного бота: сквады пробного выбраны, без них пробный не выдаётся.
+func newConfig(t *testing.T) *settings.Settings {
+	t.Helper()
+	cfg := coretest.NewConfig(t)
+	if err := cfg.Set("trial.squads", trialSquad); err != nil {
+		t.Fatal(err)
+	}
+	return cfg
+}
+
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	e := &env{st: newStore(t), clock: coretest.NewClock(t0), cfg: coretest.NewConfig(t),
+	e := &env{st: newStore(t), clock: coretest.NewClock(t0), cfg: newConfig(t),
 		panel: coretest.NewPanel(), notes: &coretest.Notifier{}}
 	e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner})
 	u, err := e.c.Register(context.Background(), 1001, "ivan", "ru")
