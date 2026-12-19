@@ -150,3 +150,61 @@ func refund(t *testing.T, e *refBackEnv, p core.Payment) {
 		t.Fatal(err)
 	}
 }
+
+// Возврат платежа друга снимает бонус, на котором стоит открытая заявка, а баланса хватает только потому, что на нём
+// лежат удержанный свежий бонус или свои деньги абонента: заявку больше не покрывает заработанное без выплаченного
+// и удержанного, поэтому она отклоняется сама, а бонус снимается с её денег. Удержанное остаётся на балансе для
+// возврата платежа свежего друга, свои деньги не уходят выводом.
+func TestRefundRejectsUncoveredWithdraw(t *testing.T) {
+	cases := []struct {
+		name string
+		// run готовит деньги и заявку на 1500, отдаёт платёж друга, бонус за который в заявке, и платёж за удержанный.
+		run          func(t *testing.T, e *refBackEnv) (old, fresh core.Payment)
+		bal, later   int64 // после возврата старого платежа
+		finalBal     int64 // после возврата свежего
+		finalTakenBy int64 // снято строками «бонус за друга снят» за оба возврата
+	}{
+		{"на балансе удержанный бонус", func(t *testing.T, e *refBackEnv) (core.Payment, core.Payment) {
+			setCfg(t, e.env, "ref.withdraw_hold_days", "14")
+			_, old := e.friendBuysVia(t, "fake")
+			e.clock.Add(15 * day)
+			_, fresh := e.friendBuysVia(t, "fake")
+			return old, fresh
+		}, 1500, 1500, 0, 3000},
+		{"на балансе свои деньги", func(t *testing.T, e *refBackEnv) (core.Payment, core.Payment) {
+			_, old := e.friendBuysVia(t, "fake")
+			e.payVia(t, e.user.ID, "fake", 5000)
+			return old, core.Payment{}
+		}, 5000, 0, 5000, 1500},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			e := newRefBackEnv(t)
+			old, fresh := c.run(t, e)
+			w := mustWithdraw(t, e, e.user.ID, 1500)
+			e.clock.Add(day)
+			refund(t, e, old)
+			got := e.withdrawal(t, w.ID)
+			reason := coretest.NewTexts(t).Raw("ref.withdraw_reason_friend_refund", "ru")
+			if got.Status != core.WithdrawRejected || got.AdminTg != 0 || got.Reason != reason {
+				t.Fatalf("заявка %+v, ждали отказ без админа", got)
+			}
+			if m := e.money(t); m.Balance != c.bal || m.Pending != 0 || m.Available != 0 || m.Later != c.later {
+				t.Fatalf("после возврата старого платежа: %+v", m)
+			}
+			if fresh.ID != 0 {
+				refund(t, e, fresh)
+			}
+			var taken int64
+			for _, l := range e.backRows() {
+				taken -= l.Amount
+			}
+			if b := e.balance(t); b != c.finalBal || taken != c.finalTakenBy {
+				t.Fatalf("баланс %d, снято %d; ждали %d и %d", b, taken, c.finalBal, c.finalTakenBy)
+			}
+			if err := moneyOK(t, e.st); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

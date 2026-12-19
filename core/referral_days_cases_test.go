@@ -64,7 +64,7 @@ func TestReferralDaysGift(t *testing.T) {
 	before, friend := daysEnv(t, e)
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
 	e.pay(t, friend.ID, 15000)
-	out, err := e.c.BuyGift(ctx, friend.ID, tr.ID, 30, giftKey)
+	out, err := e.c.BuyGift(ctx, friend.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if err != nil {
 		t.Fatal(err)
 	}

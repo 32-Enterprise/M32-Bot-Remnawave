@@ -22,8 +22,10 @@ func init() {
 
 var _ core.Notifier = (*Bot)(nil)
 
-// moneyVars это подстановки, в которых ядро передаёт копейки: бот пишет их рублями.
-var moneyVars = map[string]bool{"amount": true, "missing": true, "revenue": true}
+// moneyVars это подстановки, в которых ядро передаёт копейки: бот пишет их рублями. want и got это ожидаемая и
+// пришедшая сумма в тревоге о неверной сумме. Сумму не в рублях ядро шлёт готовой строкой с кодом валюты, её бот
+// не трогает.
+var moneyVars = map[string]bool{"amount": true, "missing": true, "revenue": true, "want": true, "got": true}
 
 // userButton это кнопка следующего шага под уведомлением абоненту: куда ведёт и какой текст. Уведомление без
 // кнопки тест пропускает, только если оно в списке noticeNoButton с причиной.
@@ -58,7 +60,9 @@ var userButton = map[string][2]string{
 	"notify.after_trial_unavailable": {"btn.choose_tariff", "buy"},
 	"notify.plan_dropped":            {"btn.balance", "bal"},
 	"notify.gift_refunded":           {"btn.balance", "bal"},
+	"notify.gift_closed_rest":        {"btn.balance", "bal"},
 	"notify.gift_plan_dropped":       {"btn.buy", "buy"},
+	"notify.plan_closed_rest":        {"btn.balance", "bal"},
 	"notify.bought_queued":           {"btn.sub", "sub"},
 	"notify.plan_started":            {"btn.sub", "sub"},
 	"notify.recurring_not_saved":     {"btn.topup", "tp"},

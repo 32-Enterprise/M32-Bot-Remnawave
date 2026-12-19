@@ -1,4 +1,4 @@
-// Package freekassa это касса FreeKassa: оплата по ссылке формы (SCI), уведомление с подписью MD5,
+// Package freekassa это касса FreeKassa: оплата по ссылке формы (SCI), уведомление с подписью MD5 и ответом YES,
 // проверка статуса через API v1 (подпись HMAC-SHA256).
 //
 // Ссылка: https://pay.fk.money/?m=<магазин>&oa=<сумма>&currency=RUB&o=<наш номер платежа>&s=<подпись>,
@@ -63,6 +63,11 @@ type Gateway struct {
 	nets    []*net.IPNet
 }
 
+var (
+	_ pay.Gateway = (*Gateway)(nil)
+	_ pay.Acker   = (*Gateway)(nil)
+)
+
 // New собирает кассу. Пустой baseURL означает боевой API, nil вместо клиента означает клиент с таймаутом.
 func New(cfg Config, baseURL string, client *http.Client) *Gateway {
 	if baseURL == "" {
@@ -97,6 +102,9 @@ func (g *Gateway) Configured() bool {
 	return g.cfg.Secret("freekassa.shop_id") != "" && g.cfg.Secret("freekassa.secret1") != "" &&
 		g.cfg.Secret("freekassa.secret2") != ""
 }
+
+// Ack это ответ на принятое уведомление: без слова YES касса считает его недоставленным и повторяет.
+func (g *Gateway) Ack(core.GatewayEvent) string { return "YES" }
 
 func md5hex(s string) string {
 	sum := md5.Sum([]byte(s))

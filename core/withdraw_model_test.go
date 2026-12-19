@@ -44,7 +44,7 @@ func TestRefEarnedOneRule(t *testing.T) {
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
 	friend := friendBuys(t, e, 2001, tr, 15000) // 10% с первой покупки: 1500
 	e.pay(t, friend.ID, 15000)
-	out, err := e.c.BuyGift(ctx, friend.ID, tr.ID, 30, giftKey)
+	out, err := e.c.BuyGift(ctx, friend.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestRefEarnedOneRule(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.pay(t, friend.ID, 15000)
-	out, err = e.c.BuyGift(ctx, friend.ID, tr.ID, 30, giftKey+"2")
+	out, err = e.c.BuyGift(ctx, friend.ID, tr.ID, 30, periodPrice(tr, 30), giftKey+"2")
 	if err != nil {
 		t.Fatal(err)
 	}
