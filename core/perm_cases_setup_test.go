@@ -15,6 +15,9 @@ func init() {
 		"SetupCheck": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 			return errOf(f.c.SetupCheck(ctx, a))
 		}},
+		"SetupHide": {onlyOwner, "", func(ctx context.Context, f *permFix, a core.Actor) error {
+			return errOf(f.c.SetupHide(ctx, a))
+		}},
 	} {
 		permTable[name] = pc
 	}

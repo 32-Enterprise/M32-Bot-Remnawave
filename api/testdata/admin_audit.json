@@ -91,6 +91,7 @@
     "session.close",
     "setting.set",
     "setup.check",
+    "setup.hide",
     "sub.grant_days",
     "tariff.save",
     "text.reset",

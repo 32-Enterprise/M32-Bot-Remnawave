@@ -87,6 +87,7 @@ export const actionTitles: Record<string, string> = {
   'session.close': 'закрыта сессия',
   'setting.set': 'настройка изменена',
   'setup.check': 'проверка бота',
+  'setup.hide': 'первая настройка скрыта',
   'sub.grant_days': 'выданы дни',
   'tariff.save': 'тариф сохранён',
   'text.reset': 'текст сброшен',

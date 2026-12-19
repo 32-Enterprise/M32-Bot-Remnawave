@@ -170,3 +170,36 @@ func TestSetupCheckHelper(t *testing.T) {
 		t.Error("отказ записал отметку проверки")
 	}
 }
+
+// «Скрыть настройку» ставит отметку и пишет журнал одной транзакцией: первая настройка больше не показывается,
+// хотя шаги не сделаны. Помощнику отказ в журнал, ничего не меняется.
+func TestSetupHide(t *testing.T) {
+	ctx := context.Background()
+	e := newSetupEnv(t)
+	e.addHelper(t, 50, core.HelperPerms...)
+	if _, err := e.c.SetupHide(ctx, core.AsActor(50)); !errors.Is(err, core.ErrOwnerOnly) {
+		t.Fatalf("помощник: ждали ErrOwnerOnly, получили %v", err)
+	}
+	if _, ok := e.st.StoredSetting("setup.done"); ok || deniedAudit(e.env, 50, "setup.hide") != 1 {
+		t.Fatal("отказ помощнику скрыл настройку или не записан в журнал")
+	}
+	before := len(e.st.Audit())
+	got, err := e.c.SetupHide(ctx, core.AsActor(owner))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line := setupLine(got); line != "-brand -tariffs -gateway -support -check left=5 shown=false" {
+		t.Errorf("после скрытия: %s", line)
+	}
+	if v, ok := e.st.StoredSetting("setup.done"); !ok || v != "true" || !e.cfg.Bool("setup.done") {
+		t.Errorf("отметка скрытия %q (%v)", v, ok)
+	}
+	audit := e.st.Audit()[before:]
+	if len(audit) != 1 || audit[0].Action != "setup.hide" || audit[0].AdminTg != owner {
+		t.Errorf("журнал: %+v, ждали одну запись setup.hide", audit)
+	}
+	st, err := e.c.SetupState(ctx, core.AsActor(owner))
+	if err != nil || st.Shown {
+		t.Errorf("после скрытия показ %v (%v)", st.Shown, err)
+	}
+}

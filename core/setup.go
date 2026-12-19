@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"strings"
+	"time"
 )
 
 // Шаги первой настройки по порядку.
@@ -33,6 +34,22 @@ type Setup struct {
 // SetupState отдаёт первую настройку, только владельцу. Журнал не пишется: это чтение.
 func (c *Core) SetupState(ctx context.Context, actor Actor) (Setup, error) {
 	if _, err := c.readAs(ctx, actor, PermOwner, "setup.get"); err != nil {
+		return Setup{}, err
+	}
+	return c.setup(ctx)
+}
+
+// SetupHide скрывает первую настройку по кнопке «Скрыть настройку», только владелец: отметка setup.done и запись
+// журнала одной транзакцией. Отдаёт первую настройку после скрытия: шаги те же, показа больше нет.
+func (c *Core) SetupHide(ctx context.Context, actor Actor) (Setup, error) {
+	cfg, err := c.configAdmin()
+	if err != nil {
+		return Setup{}, err
+	}
+	err = c.ownerAction(ctx, actor, "setup.hide", func(tx Tx, now time.Time, res *ownerResult) error {
+		return c.setupWrite(tx, cfg, "setup.done", "true", now, res)
+	})
+	if err != nil {
 		return Setup{}, err
 	}
 	return c.setup(ctx)
