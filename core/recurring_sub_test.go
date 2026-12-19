@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
@@ -152,6 +153,39 @@ func TestSubscriptionRenewalFailsKeepsMoney(t *testing.T) {
 	e.process(t)
 	if !e.sub(t).ExpiresAt.Equal(end) || e.balance(t) != price {
 		t.Fatalf("забаненному продлили: срок %v, баланс %d", e.sub(t).ExpiresAt, e.balance(t))
+	}
+}
+
+// Абонент оформил вторую подписку, а касса прислала списание по первой: деньги на балансе, отменяется только
+// первая подписка, новое согласие и его подписка остаются.
+func TestSubscriptionLateChargeOldConsent(t *testing.T) {
+	e := newSubEnv(t)
+	e.subscribe(t)
+	old := e.consent(t)
+	_, sub2 := e.firstSub(t)
+	if err := e.hookCharge(sub2, "c-2", price); err != nil {
+		t.Fatal(err)
+	}
+	e.process(t)
+	cur := e.consent(t)
+	if cur.ID == old.ID {
+		t.Fatal("вторая подписка не создала нового согласия")
+	}
+	balance := e.balance(t)
+	if err := e.renewal("c-old", price); err != nil {
+		t.Fatal(err)
+	}
+	e.process(t)
+	if got := e.consent(t); got.ID != cur.ID || got.Status != core.ConsentActive {
+		t.Fatalf("после списания по первой подписке живое согласие %d (%s), ждали %d", got.ID, got.Status, cur.ID)
+	}
+	revoked := e.sg.Revoked()
+	if slices.Contains(revoked, sub2) || !slices.Contains(revoked, subRef) {
+		t.Fatalf("отменены у кассы %d подписок, новая среди них: %v, первая: %v", len(revoked),
+			slices.Contains(revoked, sub2), slices.Contains(revoked, subRef))
+	}
+	if got := e.balance(t); got != balance+price {
+		t.Fatalf("баланс %d, ждали %d", got, balance+price)
 	}
 }
 

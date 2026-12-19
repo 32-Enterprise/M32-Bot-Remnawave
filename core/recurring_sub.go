@@ -113,7 +113,6 @@ func notSubCharge(_ Payment, err error) error {
 
 // renewSubscription продлевает подписку после зачисления списания кассы. Один раз на списание (отметка по его номеру).
 func (c *Core) renewSubscription(ctx context.Context, cs Consent, chargeID string) {
-	var revoked int64
 	err := c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
 		fresh, err := tx.AddNotice(cs.UserID, "recurring_sub", chargeID, now)
@@ -143,11 +142,18 @@ func (c *Core) renewSubscription(ctx context.Context, cs Consent, chargeID strin
 		return
 	}
 	c.log.Warn("подписка кассы: деньги зачислены, продлить не вышло", "user", cs.UserID, "consent", cs.ID, "err", err)
+	// Отзывается только согласие этого списания: у абонента может быть уже новое согласие с другой подпиской.
 	_ = c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
-		var rerr error
-		if revoked, rerr = revokeConsentTx(tx, cs.UserID, now); rerr != nil { // подписка у кассы больше не нужна
-			return rerr
+		cur, err := tx.Consent(cs.ID)
+		if err != nil {
+			return err
+		}
+		if cur.Status != ConsentRevoked {
+			cur.Status, cur.RevokedAt = ConsentRevoked, now // подписка у кассы больше не нужна
+			if err := tx.SaveConsent(cur); err != nil {
+				return err
+			}
 		}
 		if err := enqueueNotify(tx, NotifyTask{UserID: cs.UserID, Key: "notify.recurring_failed",
 			Vars: map[string]string{"amount": itoa(cs.Amount)}}, now); err != nil {
@@ -156,7 +162,5 @@ func (c *Core) renewSubscription(ctx context.Context, cs Consent, chargeID strin
 		return enqueueAdmin(tx, AdminTask{Topic: TopicErrors, Key: "admin.sub_failed",
 			Vars: map[string]string{"user_id": itoa(cs.UserID), "tariff": itoa(cs.TariffID)}}, now)
 	})
-	if revoked != 0 {
-		c.revokeAtGateway(ctx, revoked)
-	}
+	c.revokeAtGateway(ctx, cs.ID)
 }
