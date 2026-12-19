@@ -2,17 +2,19 @@
   import type { AdminAppIcon, AdminPalette, AdminPalettePreview, AdminSettingResult, PaletteView } from '../lib/types.gen'
   import { api, errText } from './api'
   import { CUSTOM, paletteDraft, paletteItems, paletteTitle, previewProblem } from './paletteView'
-  import PaletteSample from './PaletteSample.svelte'
   import { session } from './session.svelte'
   import { paintBrand } from './theme.svelte'
-  import Note from './ui/Note.svelte'
-  import ScreenHead from './ui/ScreenHead.svelte'
   import { trackPending } from './ui/confirms.svelte'
+  import Note from './ui/Note.svelte'
+
+  // Цвет бренда: готовый набор или свой цвет. Черновик уходит на превью к серверу: он подбирает фоны, ссылки
+  // и тёмную сторону и проверяет контраст. Ответ превью отдаётся наружу (preview), его рисует только превью рядом;
+  // админка, кабинет и Mini App перекрашиваются после «Сохранить цвет» (settings/set_many, «Да», если нужно).
+  let { preview = $bindable(null) }: { preview?: PaletteView | null } = $props()
 
   let data = $state<AdminPalette | null>(null)
   let name = $state('')
   let accent = $state('')
-  let preview = $state<PaletteView | null>(null)
   let problem = $state('')
   let error = $state('')
   let note = $state('')
@@ -99,64 +101,46 @@
   })
 </script>
 
-<ScreenHead title="Цвет бренда" note="Цвета кабинета, Mini App и админки: готовый набор или свой цвет.">
-  {#snippet action()}
-    <button class="primary" disabled={!canSave} onclick={save}>Сохранить</button>
-  {/snippet}
-</ScreenHead>
-
 {#if error}<p class="err">{error}</p>{/if}
 
 {#if data}
-  <div class="split palette">
-    <section class="box">
-      <h2 class="first">Набор</h2>
-      <div class="sets" role="radiogroup" aria-label="Набор палитры">
-        {#each data.sets as s (s.name)}
-          <label class="set" class:on={name === s.name}>
-            <input type="radio" name="palette" value={s.name} checked={name === s.name} onchange={() => pick(s.name)} />
-            <span class="swatch" aria-hidden="true">
-              <i style:background={s.light.bg}></i><i style:background={s.light.accent}></i><i style:background={s.dark.bg}></i><i
-                style:background={s.dark.accent}
-              ></i>
-            </span>
-            <span>{paletteTitle(s.name)}</span>
-          </label>
-        {/each}
-        <label class="set" class:on={name === CUSTOM}>
-          <input type="radio" name="palette" value={CUSTOM} checked={name === CUSTOM} onchange={() => pick(CUSTOM)} />
-          <span class="swatch" aria-hidden="true"><i style:background={accent}></i></span>
-          <span>{paletteTitle(CUSTOM)}</span>
-        </label>
-      </div>
+  <div class="sets" role="radiogroup" aria-label="Набор палитры">
+    {#each data.sets as s (s.name)}
+      <label class="set" class:on={name === s.name}>
+        <input type="radio" name="palette" value={s.name} checked={name === s.name} onchange={() => pick(s.name)} />
+        <span class="swatch" aria-hidden="true">
+          <i style:background={s.light.bg}></i><i style:background={s.light.accent}></i><i style:background={s.dark.bg}></i><i
+            style:background={s.dark.accent}
+          ></i>
+        </span>
+        <span>{paletteTitle(s.name)}</span>
+      </label>
+    {/each}
+    <label class="set" class:on={name === CUSTOM}>
+      <input type="radio" name="palette" value={CUSTOM} checked={name === CUSTOM} onchange={() => pick(CUSTOM)} />
+      <span class="swatch" aria-hidden="true"><i style:background={accent}></i></span>
+      <span>{paletteTitle(CUSTOM)}</span>
+    </label>
+  </div>
 
-      {#if name === CUSTOM}
-        <div class="custom">
-          <label for="accent-hex">Цвет кнопок</label>
-          <div class="row">
-            <input type="color" aria-label="Выбрать цвет" bind:value={accent} oninput={() => (note = '')} />
-            <input id="accent-hex" class="hex" maxlength="7" autocomplete="off" spellcheck="false" bind:value={accent} oninput={() => (note = '')} />
-          </div>
-          <small class="muted">В виде #rrggbb. Фоны, ссылки и тёмную сторону сервер подберёт к нему сам.</small>
-        </div>
-      {/if}
-      {#if problem}<Note tone="danger">{problem}</Note>{/if}
-      {#if note}<p class="ok">{note}</p>{/if}
-    </section>
-
-    {#if preview}
-      <div class="samples" aria-label="Пример кабинета">
-        <PaletteSample side={preview.light} title="Светлая" />
-        <PaletteSample side={preview.dark} title="Тёмная" />
+  {#if name === CUSTOM}
+    <div class="custom">
+      <label for="accent-hex">Цвет кнопок</label>
+      <div class="row">
+        <input type="color" aria-label="Выбрать цвет" bind:value={accent} oninput={() => (note = '')} />
+        <input id="accent-hex" class="hex" maxlength="7" autocomplete="off" spellcheck="false" bind:value={accent} oninput={() => (note = '')} />
       </div>
-    {/if}
+      <small class="muted">В виде #rrggbb. Фоны, ссылки и тёмную сторону сервер подберёт к нему сам.</small>
+    </div>
+  {/if}
+  {#if problem}<Note tone="danger">{problem}</Note>{/if}
+  <div class="bar">
+    <button class="primary" disabled={!canSave} onclick={save}>Сохранить цвет</button>
+    {#if note}<span class="ok" role="status">{note}</span>{/if}
   </div>
 {/if}
 
 <style>
-  h2.first {
-    margin-top: 0;
-  }
   .sets {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -214,8 +198,14 @@
     width: 120px;
     font-family: var(--mono);
   }
-  .samples {
-    display: grid;
-    gap: 12px;
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-top: 16px;
+  }
+  .ok {
+    font-size: 12px;
   }
 </style>

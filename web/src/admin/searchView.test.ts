@@ -55,6 +55,14 @@ describe('настройки на странице', () => {
     expect(settingHits(settings, 'секрет')).toEqual([])
   })
 
+  it('ключи Mini App и цвета бренда ведут на «Бренд»', () => {
+    const brand = [
+      setting('app.name', 'Север', { desc: 'Название Mini App', group: 'app', screen: 'miniapp' }),
+      setting('brand.palette', 'forest', { desc: 'Палитра кабинета', group: 'brand', screen: 'brand' }),
+    ]
+    for (const q of ['название', 'палитра']) expect(settingHits(brand, q)[0], q).toMatchObject({ href: '#/look/brand', side: 'Бот и оформление / Бренд' })
+  })
+
   it('@ и # ищут только на сервере', () => {
     expect(settingHits(settings, '@help')).toEqual([])
     expect(actionHits(owner, '#48213')).toEqual([])
