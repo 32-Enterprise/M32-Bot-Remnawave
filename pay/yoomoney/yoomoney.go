@@ -122,6 +122,7 @@ func paymentType(s string) string {
 }
 
 // Status спрашивает историю операций по label. Без токена API отвечает «ждём»: оплату принесёт уведомление.
+// label это наш номер платежа, поэтому операция до создания платежа относится к другому счёту и не засчитывается.
 func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent, error) {
 	label := labelOf(p.ID)
 	ev := core.GatewayEvent{PaymentID: p.ID, ExternalID: label, Status: core.PayPending}
@@ -133,8 +134,13 @@ func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent
 	if err != nil {
 		return ev, err
 	}
+	other := false
 	for _, op := range ops {
 		if op.Label != label || op.Direction != "in" || op.Status != "success" {
+			continue
+		}
+		if at, err := time.Parse(time.RFC3339, op.Datetime); err == nil && pay.PaidBefore(at, p) {
+			other = true
 			continue
 		}
 		// В истории amount это сумма на кошельке получателя, то есть за вычетом комиссии карты. Сверяется как есть:
@@ -145,6 +151,9 @@ func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent
 		ev.Status = core.PayPaid
 		return ev, nil
 	}
+	if other {
+		return ev, pay.ErrOtherInvoice
+	}
 	return ev, nil
 }
 
@@ -153,6 +162,7 @@ type operation struct {
 	Status    string      `json:"status"`
 	Direction string      `json:"direction"`
 	Amount    json.Number `json:"amount"`
+	Datetime  string      `json:"datetime"` // ISO 8601 с поясом: 2026-11-20T13:15:30.000+03:00
 }
 
 // history зовёт operation-history. Токен идёт только в заголовок и в ошибки не попадает.
