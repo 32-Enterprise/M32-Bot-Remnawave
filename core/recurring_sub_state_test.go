@@ -304,6 +304,70 @@ func TestSubscriptionCoveredKeepsOverdue(t *testing.T) {
 	}
 }
 
+// Касса не списала в конце срока, и подписка истекла. После отметки просрочки (уведомление о просрочке или сверка
+// без продления через 35 минут) подписка с автопродлением продлевается с баланса, как продлилась бы без
+// автоплатежа: окно до конца срока держало согласие, такое же окно даётся после конца. Денег не хватило: одно
+// сообщение о недостаче, после пополнения в окне подписка продлевается; после окна нет.
+func TestSubscriptionOverdueRenewsFromBalance(t *testing.T) {
+	for _, via := range []string{"уведомление о просрочке", "сверка без уведомления"} {
+		t.Run(via, func(t *testing.T) {
+			e := newSubEnv(t)
+			ctx := context.Background()
+			e.subscribe(t)
+			if err := e.c.SetAutoRenew(ctx, e.user.ID, true); err != nil {
+				t.Fatal(err)
+			}
+			end := e.sub(t).ExpiresAt
+			e.clock.Add(end.Sub(e.clock.Now()) + time.Minute)
+			if _, err := e.c.ExpireDue(ctx); err != nil || e.sub(t).Status != core.SubExpired {
+				t.Fatalf("подписка не истекла: %v", err)
+			}
+			if via == "уведомление о просрочке" {
+				if err := e.hookState(subRef, "past_due"); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				e.clock.Add(40 * time.Minute)
+				if _, err := e.c.ReconcilePayments(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if n, err := e.c.AutoRenewDue(ctx); err != nil || n != 0 {
+				t.Fatalf("продление без денег: %d (%v)", n, err)
+			}
+			e.process(t)
+			if got := e.sent("notify.autorenew_fail"); got != 1 {
+				t.Fatalf("сообщений о недостаче %d", got)
+			}
+			e.clock.Add(time.Hour)
+			e.topup(t, price)
+			if n, err := e.c.AutoRenewDue(ctx); err != nil || n != 1 {
+				t.Fatalf("продление с баланса после просрочки кассы: %d (%v)", n, err)
+			}
+			if sub := e.sub(t); sub.Status != core.SubActive || !sub.ExpiresAt.Equal(e.clock.Now().Add(month)) || e.balance(t) != 0 {
+				t.Fatalf("подписка после продления: %+v, баланс %d", sub, e.balance(t))
+			}
+		})
+	}
+	t.Run("после окна", func(t *testing.T) {
+		e := newSubEnv(t)
+		ctx := context.Background()
+		e.subscribe(t)
+		if err := e.c.SetAutoRenew(ctx, e.user.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		e.clock.Add(e.sub(t).ExpiresAt.Sub(e.clock.Now()) + time.Minute)
+		if err := e.hookState(subRef, "past_due"); err != nil {
+			t.Fatal(err)
+		}
+		e.clock.Add(25 * time.Hour)
+		e.topup(t, price)
+		if n, err := e.c.AutoRenewDue(ctx); err != nil || n != 0 || e.balance(t) != price {
+			t.Fatalf("продление через сутки после конца срока: %d (%v)", n, err)
+		}
+	})
+}
+
 // Сверка платежа подписки его не зачисляет: номера списания у неё нет. Подписка не оформилась: платёж закрыт как
 // неудачный, это делают и сверка, и проверка абонентом. Списание есть, а уведомления не было: админы получают одно
 // сообщение с номером платежа, но только от сверки и не раньше чем через 35 минут после создания платежа: касса

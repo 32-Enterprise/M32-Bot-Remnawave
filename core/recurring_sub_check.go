@@ -118,3 +118,44 @@ func (c *Core) subOverdue(ctx context.Context, d subDue, charged bool) {
 		c.log.Warn("сверка подписки кассы не записана", "consent", d.cs.ID, "err", err)
 	}
 }
+
+// overdueSubs отдаёт подписки с автопродлением, срок которых кончился без продления кассой-подпиской
+// (overdueOf): их AutoRenewDue продлевает и после конца срока.
+func overdueSubs(tx Tx, before time.Duration, now time.Time) ([]Subscription, error) {
+	live, err := tx.LiveConsents()
+	if err != nil {
+		return nil, err
+	}
+	var out []Subscription
+	for _, cs := range live {
+		s, err := tx.SubByUser(cs.UserID)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if s.AutoRenew && !s.Trial && overdueOf(cs, s, renewWindow(s, before), now) {
+			out = append(out, s)
+		}
+	}
+	return out, nil
+}
+
+// overdueEnd говорит, что срок подписки s кончился без продления кассой-подпиской (overdueOf по живому согласию
+// абонента).
+func overdueEnd(tx Tx, s Subscription, window time.Duration, now time.Time) (bool, error) {
+	cs, err := tx.LiveConsent(s.UserID)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return err == nil && overdueOf(cs, s, window, now), err
+}
+
+// overdueOf говорит, что согласие подписки кассы cs помнит просрочку именно того конца срока, которым кончилась
+// подписка s, и после него прошло не больше window: до конца срока продление ждало кассу, такое же окно даётся
+// после.
+func overdueOf(cs Consent, s Subscription, window time.Duration, now time.Time) bool {
+	return cs.Scheduled && cs.Status == ConsentActive && cs.Fails > 0 && cs.NextAt.Equal(s.ExpiresAt) &&
+		!s.ExpiresAt.After(now) && now.Sub(s.ExpiresAt) <= window
+}
