@@ -241,6 +241,69 @@ func TestSubscriptionPastDueThenLateCharge(t *testing.T) {
 	}
 }
 
+// Касса не списала в конце срока (просрочка), абонент продлил подписку сам, а касса списала в следующий плановый
+// день: это продление следующего срока, а не позднее списание за просроченный. Срок покупается, отметка просрочки
+// снимается, сообщения «уже продлена» нет.
+func TestSubscriptionPlannedChargeAfterPastDue(t *testing.T) {
+	e := newSubEnv(t)
+	ctx := context.Background()
+	e.subscribe(t)
+	end := e.sub(t).ExpiresAt
+	e.clock.Add(end.Sub(e.clock.Now()) + time.Minute)
+	if err := e.hookState(subRef, "past_due"); err != nil {
+		t.Fatal(err)
+	}
+	e.topup(t, price)
+	if _, err := e.c.Buy(ctx, e.user.ID, e.plan.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	manual := e.sub(t).ExpiresAt
+	e.clock.Add(end.Add(month).Sub(e.clock.Now()))
+	if err := e.renewal("charge-planned", price); err != nil {
+		t.Fatal(err)
+	}
+	e.process(t)
+	if got := e.sub(t).ExpiresAt; !got.Equal(manual.Add(month)) {
+		t.Fatalf("плановое списание после просрочки: срок %v, ждали %v", got, manual.Add(month))
+	}
+	if n := e.sent("notify.recurring_sub_covered"); n != 0 || e.balance(t) != 0 || e.consent(t).Fails != 0 {
+		t.Fatalf("плановое списание принято за позднее: «уже продлена» %d, баланс %d, отметка %d", n, e.balance(t), e.consent(t).Fails)
+	}
+}
+
+// Позднее списание за просроченный срок, который абонент уже оплатил сам, уходит на баланс, а отметка просрочки
+// остаётся: к концу оплаченного срока подписка продлевается с баланса, не дожидаясь кассы.
+func TestSubscriptionCoveredKeepsOverdue(t *testing.T) {
+	e := newSubEnv(t)
+	ctx := context.Background()
+	e.subscribe(t)
+	if err := e.c.SetAutoRenew(ctx, e.user.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	end := e.sub(t).ExpiresAt
+	e.clock.Add(end.Sub(e.clock.Now()) + time.Minute)
+	if err := e.hookState(subRef, "past_due"); err != nil {
+		t.Fatal(err)
+	}
+	e.topup(t, price)
+	if _, err := e.c.Buy(ctx, e.user.ID, e.plan.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	manual := e.sub(t).ExpiresAt
+	e.clock.Add(48 * time.Hour)
+	if err := e.renewal("charge-late", price); err != nil {
+		t.Fatal(err)
+	}
+	e.process(t)
+	if e.balance(t) != price || e.sent("notify.recurring_sub_covered") != 1 {
+		t.Fatalf("позднее списание: баланс %d, «уже продлена» %d", e.balance(t), e.sent("notify.recurring_sub_covered"))
+	}
+	e.clock.Add(manual.Sub(e.clock.Now()) - 12*time.Hour)
+	if n, err := e.c.AutoRenewDue(ctx); err != nil || n != 1 || !e.sub(t).ExpiresAt.Equal(manual.Add(month)) {
+		t.Fatalf("продление с баланса после позднего списания: %d (%v), срок %v", n, err, e.sub(t).ExpiresAt)
+	}
+}
+
 // Сверка платежа подписки его не зачисляет: номера списания у неё нет. Подписка не оформилась: платёж закрыт как
 // неудачный, это делают и сверка, и проверка абонентом. Списание есть, а уведомления не было: админы получают одно
 // сообщение с номером платежа, но только от сверки и не раньше чем через 35 минут после создания платежа: касса

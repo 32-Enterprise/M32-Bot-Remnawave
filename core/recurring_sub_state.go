@@ -116,7 +116,8 @@ func (c *Core) subPastDueTx(tx Tx, gateway, sub string) error {
 
 // overdueTx запоминает в согласии подписки кассы, что списание за период до end не дошло: Fails больше нуля,
 // NextAt это конец срока, который это списание продлевало. Уже запомнен более ранний период: он и остаётся.
-// Отметку снимает следующее списание кассы.
+// Отметку снимает списание кассы, которое продлевает подписку; позднее списание за срок, который абонент уже
+// оплатил сам, её оставляет.
 func overdueTx(tx Tx, cs Consent, end time.Time) error {
 	if cs.Fails > 0 && !cs.NextAt.IsZero() {
 		return nil
@@ -125,13 +126,16 @@ func overdueTx(tx Tx, cs Consent, end time.Time) error {
 	return tx.SaveConsent(cs)
 }
 
-// coveredByOther говорит, что срок абонента sub уже покрывает весь просроченный период согласия cs: позднее
-// списание за этот период продлением не нужно, абонент продлил подписку другим путём.
-func coveredByOther(cs Consent, sub Subscription) bool {
+// coveredByOther говорит, что списание кассы в момент now это позднее списание за просроченный срок согласия cs,
+// а срок абонента sub этот срок уже покрывает: абонент продлил подписку другим путём. Позднее списание приходит
+// в первой половине срока после просроченного; позже приходит плановое списание за следующий срок, и оно
+// продлевает подписку, как обычно.
+func coveredByOther(cs Consent, sub Subscription, now time.Time) bool {
 	if cs.Fails == 0 || cs.NextAt.IsZero() {
 		return false
 	}
-	return !sub.ExpiresAt.Before(cs.NextAt.Add(time.Duration(cs.Days) * day))
+	period := time.Duration(cs.Days) * day
+	return now.Before(cs.NextAt.Add(period/2)) && !sub.ExpiresAt.Before(cs.NextAt.Add(period))
 }
 
 // subPaymentByRef отдаёт платёж подписки кассы, который ещё ждёт под номером подписки sub. Нет такого: пустой.
