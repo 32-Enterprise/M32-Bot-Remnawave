@@ -53,27 +53,54 @@ describe('экран «Палитра»: помощники', () => {
 })
 
 describe('экран «Палитра»', () => {
+  // Превью готового набора отдаёт сам набор, своего цвета: эталон превью (или отказ контраста на #777777).
   function palServer() {
     const good = golden<AdminPalettePreview>('admin_palette_preview')
     const bad = golden<AdminPalettePreview>('admin_palette_preview_problems')
+    const sets = golden<AdminPalette>('admin_palette').sets
+    const reply = (b: { palette: string; accent: string }) =>
+      b.palette !== 'custom' ? { palette: sets.find((x) => x.name === b.palette)!, problems: [] } : b.accent === '#777777' ? bad : good
     return fakeServer({
       '/palette': () => ({ body: golden<AdminPalette>('admin_palette') }),
-      '/palette/preview': (b) => ({ body: (b as { accent: string }).accent === '#777777' ? bad : good }),
+      '/palette/preview': (b) => ({ body: reply(b as { palette: string; accent: string }) }),
       '/settings/set_many': () => ({ body: { pending: false, confirm_id: 0, expires_at: null } }),
       '/app-icon': () => ({ body: { custom: false, updated_at: null, url: '/app/icon.png?v=default-c2410c-ffffff' } }),
     })
   }
 
-  it('«Сохранить» ждёт превью именно этого черновика: старое превью не сохраняется как новое', async () => {
+  it('выбор набора красит только превью: сохранённая палитра и админка прежние до «Сохранить цвет»', async () => {
+    session.me = golden<AdminMe>('admin_me_owner')
+    const before = JSON.stringify(session.me.palette)
+    const ocean = golden<AdminPalette>('admin_palette').sets.find((x) => x.name === 'ocean')!
+    const calls = palServer()
+    const root = show(Palette)
+    await settle()
+    ;(root.querySelector('input[value="ocean"]') as HTMLInputElement).click()
+    flushSync()
+    await settle(300)
+    const sample = root.querySelector('.sample') as HTMLElement
+    expect(sample.style.getPropertyValue('--accent')).toBe(ocean.light.accent)
+    expect(JSON.stringify(session.me.palette)).toBe(before)
+    expect(inline(document.documentElement)).toEqual([])
+    expect(calls.some((c) => c.path === '/settings/set_many')).toBe(false)
+
+    button(root, 'Сохранить цвет').click()
+    await settle()
+    expect(calls.find((c) => c.path === '/settings/set_many')?.body).toEqual({ items: [{ key: 'brand.palette', value: 'ocean' }] })
+    expect(session.me.palette.name).toBe('ocean')
+    expect(document.documentElement.style.getPropertyValue('--accent')).toBe(ocean.dark.accent)
+  })
+
+  it('«Сохранить цвет» ждёт превью именно этого черновика: старое превью не сохраняется как новое', async () => {
     palServer()
     const root = show(Palette)
     await settle()
     const other = golden<AdminPalette>('admin_palette').sets.find((x) => x.name !== golden<AdminPalette>('admin_palette').name)!
     ;(root.querySelector(`input[value="${other.name}"]`) as HTMLInputElement).click()
     flushSync()
-    expect(button(root, 'Сохранить').disabled).toBe(true)
+    expect(button(root, 'Сохранить цвет').disabled).toBe(true)
     await settle(300)
-    expect(button(root, 'Сохранить').disabled).toBe(false)
+    expect(button(root, 'Сохранить цвет').disabled).toBe(false)
   })
 
   it('свой цвет: живой пример в двух сторонах, после сохранения админка перекрашена', async () => {
@@ -88,7 +115,7 @@ describe('экран «Палитра»', () => {
     await settle(300)
     const sample = root.querySelector('.sample') as HTMLElement
     expect(sample.style.getPropertyValue('--accent')).toBe('#c2410c')
-    button(root, 'Сохранить').click()
+    button(root, 'Сохранить цвет').click()
     await settle()
     expect(calls.find((c) => c.path === '/settings/set_many')?.body).toEqual({
       items: [
@@ -125,11 +152,11 @@ describe('экран «Палитра»', () => {
     flushSync()
     type(root.querySelector('#accent-hex') as HTMLInputElement, '#3b82f6')
     await settle(300)
-    button(root, 'Сохранить').click()
+    button(root, 'Сохранить цвет').click()
     await settle(300)
     expect(root.textContent).toContain('Сохранено')
     expect((root.querySelector('#accent-hex') as HTMLInputElement).value).toBe('#3b82f6')
-    expect(button(root, 'Сохранить').disabled).toBe(true)
+    expect(button(root, 'Сохранить цвет').disabled).toBe(true)
   })
 
   it('нечитаемый цвет: текст сервера, сохранить нельзя', async () => {
@@ -141,6 +168,6 @@ describe('экран «Палитра»', () => {
     type(root.querySelector('#accent-hex') as HTMLInputElement, '#777777')
     await settle(300)
     expect(root.textContent).toContain('не читается ни белый, ни тёмный текст')
-    expect(button(root, 'Сохранить').disabled).toBe(true)
+    expect(button(root, 'Сохранить цвет').disabled).toBe(true)
   })
 })
