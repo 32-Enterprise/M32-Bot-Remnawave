@@ -229,21 +229,31 @@ func (c *Core) Credit(ctx context.Context, gateway string, ev GatewayEvent) erro
 		credited, seen, err = c.creditTx(tx, gateway, ev, c.clock.Now())
 		return err
 	})
+	return c.afterCredit(ctx, gateway, ev, credited, seen, err)
+}
+
+// afterCredit доводит зачисление после транзакции creditTx (её итог в credited, seen и err): повтор уведомления
+// ошибкой не считается, другая сумма это тревога админам, сохранённый способ включает автоплатёж, зачисленный
+// платёж продлевает по согласию и покупает запомненный выбор.
+func (c *Core) afterCredit(ctx context.Context, gateway string, ev GatewayEvent, credited, seen Payment, err error) error {
 	if errors.Is(err, ErrDuplicate) && c.paidAlready(ctx, gateway, ev) {
 		return nil // платёж уже оплачен: второй вебхук ничего не меняет
 	}
 	if errors.Is(err, ErrAmountMismatch) && seen.ID != 0 {
 		c.amountAlert(ctx, seen, ev.ExtAmount)
 	}
-	if err == nil && ev.Method != "" {
+	if err != nil {
+		return err
+	}
+	if ev.Method != "" {
 		c.saveMethod(ctx, gateway, ev)
 	}
-	if err == nil && credited.ID != 0 {
+	if credited.ID != 0 {
 		c.log.Info("платёж зачислен", "payment", credited.ID, "gateway", gateway, "amount", credited.Amount)
 		c.afterRecurringCredit(ctx, credited)
 		c.buyFromCart(ctx, credited.UserID)
 	}
-	return err
+	return nil
 }
 
 // creditTx зачисляет платёж внутри транзакции. Отдаёт зачисленный платёж (пустой, если зачислять нечего)

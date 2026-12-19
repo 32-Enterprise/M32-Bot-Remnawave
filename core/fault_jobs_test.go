@@ -102,6 +102,11 @@ func TestFaultRecurring(t *testing.T) {
 			e.clock.Add(end.Sub(e.clock.Now()))
 			return e.st, func() error { return e.renewal("charge-2", price) }
 		}},
+		{name: "первое списание подписки кассы", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newSubEnv(t)
+			_, sub := e.firstSub(t)
+			return e.st, func() error { return e.hookCharge(sub, "charge-1", price) }
+		}},
 	})
 }
 

@@ -32,6 +32,8 @@ type Recurrer interface {
 type Subscriber interface {
 	// CreateSubscription оформляет подписку: ссылка, по которой абонент подтверждает её и платит первый период.
 	// p.Amount это сумма каждого списания, days период. Номер подписки касса вернёт в уведомлении (GatewayEvent.Method).
+	// Касса, которая выдаёт номер подписки сразу, отдаёт его в Invoice.ExternalID: первое списание придёт с ним
+	// в GatewayEvent.Subscription и своим номером в ExternalID, без нашего номера платежа, и ядро зачтёт его этому платежу.
 	CreateSubscription(ctx context.Context, p Payment, days int) (Invoice, error)
 	// Revoke отменяет подписку у кассы по её номеру. Если её уже нет, это не ошибка.
 	Revoke(ctx context.Context, ref string) error

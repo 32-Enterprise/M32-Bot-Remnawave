@@ -64,7 +64,8 @@ func (f *FakeSubscriber) Created() []int {
 }
 
 // HookCharge собирает подписанный вебхук списания по подписке: номер списания, номер подписки и сумма.
-// paymentID 0 значит списание очередного периода, без нашего платежа.
+// paymentID 0 значит списание без нашего платежа: очередной период или первый, если номер подписки это номер платежа
+// в кассе (касса выдала его при оформлении).
 func (f *FakeSubscriber) HookCharge(paymentID int64, chargeID, ref string, amount int64) *http.Request {
 	body, _ := json.Marshal(fakeHook{PaymentID: paymentID, ID: chargeID, Amount: amount, Status: "paid", Method: ref, Subscription: ref})
 	r := httptest.NewRequest(http.MethodPost, "/pay/fake", strings.NewReader(string(body)))
