@@ -1014,6 +1014,7 @@ export interface LoginStartResponse {
   code: string;
   link: string;
   expires_at: string;
+  expires_in: number;
 }
 
 export interface MeResponse {
