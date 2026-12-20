@@ -95,23 +95,44 @@ func (s *Store) UserPayments(_ context.Context, userID int64, limit int) ([]core
 func (s *Store) Payments(_ context.Context, f core.PaymentFilter, limit int) ([]core.PaymentRow, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var all []core.Payment
-	for _, p := range s.st.pays {
-		all = append(all, p)
-	}
-	sort.Slice(all, func(i, j int) bool { return all[i].ID > all[j].ID })
 	var out []core.PaymentRow
-	for _, p := range all {
-		switch {
-		case len(out) >= limit, f.After > 0 && p.ID >= f.After, f.ID > 0 && p.ID != f.ID, f.Status != "" && p.Status != f.Status,
-			f.Gateway != "" && p.Gateway != f.Gateway, !f.From.IsZero() && p.CreatedAt.Before(f.From),
-			!f.To.IsZero() && !p.CreatedAt.Before(f.To):
+	for _, p := range s.payments(f) {
+		if len(out) >= limit {
+			break
+		}
+		if f.After > 0 && p.ID >= f.After {
 			continue
 		}
 		u := s.st.users[p.UserID]
 		out = append(out, core.PaymentRow{Payment: p, Username: u.Username, TgID: u.TgID})
 	}
 	return out, nil
+}
+
+func (s *Store) PaymentTotal(_ context.Context, f core.PaymentFilter) (core.PayTotal, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var t core.PayTotal
+	for _, p := range s.payments(f) {
+		t.Count++
+		t.Amount += p.Amount
+	}
+	return t, nil
+}
+
+// payments это платежи фильтра без курсора, новые первыми. Блокировку держит вызывающий.
+func (s *Store) payments(f core.PaymentFilter) []core.Payment {
+	var out []core.Payment
+	for _, p := range s.st.pays {
+		switch {
+		case f.ID > 0 && p.ID != f.ID, f.Status != "" && p.Status != f.Status, f.Gateway != "" && p.Gateway != f.Gateway,
+			!f.From.IsZero() && p.CreatedAt.Before(f.From), !f.To.IsZero() && !p.CreatedAt.Before(f.To):
+			continue
+		}
+		out = append(out, p)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID > out[j].ID })
+	return out
 }
 
 func (s *Store) PromoList(_ context.Context, after int64, limit int) ([]core.Promo, error) {

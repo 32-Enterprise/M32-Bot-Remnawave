@@ -1,7 +1,8 @@
 <script lang="ts" module>
   import type { PayRow } from './paymentsView'
 
-  /** Группа строк: день или «ждут ответа кассы» (wait), справа итог оплаченных, если он известен. */
+  /** Группа строк: день или «ждут ответа кассы» (wait), справа итог оплаченных, если он известен. more: кнопка
+   * под строками группы, которая подгружает её следующие строки. */
   export interface Group {
     key: string
     title: string
@@ -9,6 +10,7 @@
     wait?: boolean
     total: string
     rows: PayRow[]
+    more?: { label: string; go: () => void }
   }
 </script>
 
@@ -54,6 +56,9 @@
           <td class="x">{#if p.canConfirm || p.canRefund}<PayActions {p} {ondone} />{/if}</td>
         </tr>
       {/each}
+      {#if g.more}
+        <tr class="more"><td colspan="6" data-label=""><button type="button" class="btn sm" onclick={g.more.go}>{g.more.label}</button></td></tr>
+      {/if}
     {/each}
   </tbody>
 </table>
@@ -116,6 +121,9 @@
   }
   .t .no {
     margin-left: 12px;
+  }
+  tr.more td {
+    text-align: center;
   }
   td.x {
     width: 1%;

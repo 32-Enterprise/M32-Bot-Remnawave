@@ -7,11 +7,18 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
-// AdminPaymentList это страница платежей и все подключённые кассы для фильтра.
+// AdminPaymentList это страница платежей, все подключённые кассы для фильтра и итог всех платежей фильтра.
 type AdminPaymentList struct {
 	Items    []AdminPayment     `json:"items"`
 	Next     int64              `json:"next"`
 	Gateways []AdminGatewayName `json:"gateways"`
+	Total    AdminPayTotal      `json:"total"`
+}
+
+// AdminPayTotal это все платежи фильтра, а не одной страницы: сколько и на какую сумму.
+type AdminPayTotal struct {
+	Count  int   `json:"count"`
+	Amount int64 `json:"amount"` // копейки
 }
 
 // AdminGatewayName это касса для фильтра и подписи: имя и название, которое видит абонент.
@@ -59,7 +66,7 @@ func (a *adminAPI) paymentsList(_ http.ResponseWriter, r *http.Request, ad admin
 		return nil, err
 	}
 	out := AdminPaymentList{Items: make([]AdminPayment, 0, len(page.Items)), Next: page.Next,
-		Gateways: make([]AdminGatewayName, 0, len(page.Gateways))}
+		Gateways: make([]AdminGatewayName, 0, len(page.Gateways)), Total: AdminPayTotal{Count: page.Total.Count, Amount: page.Total.Amount}}
 	for _, row := range page.Items {
 		out.Items = append(out.Items, paymentDTO(row))
 	}

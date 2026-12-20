@@ -1,6 +1,6 @@
 <script lang="ts">
   import { plural } from '../lib/texts'
-  import type { AdminGatewayName, AdminOverview, AdminPayment, AdminPaymentList } from '../lib/types.gen'
+  import type { AdminGatewayName, AdminOverview, AdminPayment, AdminPaymentList, AdminPayTotal } from '../lib/types.gen'
   import { api, errText, qs } from './api'
   import { place } from './menu'
   import { menuLive } from './menuState.svelte'
@@ -38,6 +38,8 @@
   let to = $state('')
   let items = $state<AdminPayment[]>([])
   let waiting = $state<AdminPayment[]>([])
+  let waitTotal = $state<AdminPayTotal | null>(null) // все ждущие кассы (с учётом кассы в фильтре) по ответу сервера
+  let waitNext = $state(0)
   let kassas = $state<AdminGatewayName[]>([])
   let overview = $state<AdminOverview | null>(null)
   let next = $state(0)
@@ -83,17 +85,24 @@
     }
   }
 
-  // Ждущие ответа кассы отдельной группой сверху: свой запрос, без периода, первая страница. Поздний ответ прошлого
-  // фильтра не возвращает группу во вкладку другого состояния.
-  async function loadWaiting() {
-    const n = ++askedWait
+  // Ждущие ответа кассы отдельной группой сверху: свой запрос без периода, страницами. Число и сумма в заголовке
+  // группы по всем ждущим с сервера, «Ещё» подгружает следующую страницу. Поздний ответ прошлого фильтра не
+  // возвращает группу во вкладку другого состояния.
+  async function loadWaiting(cursor = 0) {
+    const n = cursor ? askedWait : ++askedWait
     if (one || status) {
       waiting = []
+      waitTotal = null
+      waitNext = 0
       return
     }
     try {
-      const res = await api<AdminPaymentList>('GET', '/payments' + qs({ status: 'pending', gateway }))
-      if (n === askedWait) waiting = res.items
+      const res = await api<AdminPaymentList>('GET', '/payments' + qs({ status: 'pending', gateway, cursor }))
+      if (n !== askedWait) return
+      // Двойное нажатие «Ещё» отдаёт ту же страницу дважды: строка платежа на экране одна.
+      waiting = cursor ? [...waiting, ...res.items.filter((p) => !waiting.some((w) => w.id === p.id))] : res.items
+      waitTotal = res.total
+      waitNext = res.next
     } catch (e) {
       if (n === askedWait) error = errText(e)
     }
@@ -146,9 +155,11 @@
       total: g.total && g.total.count ? `${g.total.count} ${plural(g.total.count, ['оплата', 'оплаты', 'оплат'])} на ${rubles(g.total.sum)} ₽` : '',
     }))
     if (!waiting.length) return days
-    const sum = waiting.reduce((a, p) => a + p.amount, 0)
+    const all = waitTotal ?? { count: waiting.length, amount: waiting.reduce((a, p) => a + p.amount, 0) }
     const head = { key: 'wait', title: 'Ждут ответа кассы', hint: 'абонент начал оплату, касса ещё не ответила', wait: true }
-    return [{ ...head, total: `${waiting.length} на ${rubles(sum)} ₽`, rows: waiting.map(payView) }, ...days]
+    const rest = all.count - waiting.length
+    const more = waitNext && rest > 0 ? { label: `Ещё ${num(rest)}`, go: () => void loadWaiting(waitNext) } : undefined
+    return [{ ...head, total: `${num(all.count)} на ${rubles(all.amount)} ₽`, rows: waiting.map(payView), more }, ...days]
   })
 </script>
 
