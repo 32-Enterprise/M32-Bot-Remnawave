@@ -3,6 +3,7 @@ package bot
 import (
 	"context"
 	"errors"
+	"html"
 	"strings"
 
 	"github.com/32-Enterprise/worker/core"
@@ -39,7 +40,8 @@ var errNext = map[string]string{
 	"E3070": nextOK, "E3071": nextOK, "E3072": nextOK, "E3073": "topup", "E3074": "autopay", "E3075": nextOK, "E3076": "buy",
 	"E4001": "topup", "E4002": nextRetry, "E4003": nextOK, "E4004": "topup",
 	"E5001": nextOK, "E5002": nextOK, "E5003": nextOK, "E5004": nextOK, "E5005": nextOK, "E5006": "buy", "E5007": nextOK,
-	"E5070": nextMenu, "E5071": "sub", "E5072": nextOK, "E5073": nextOK, "E5074": nextOK, "E5075": nextOK,
+	"E5070": nextMenu, "E5071": "sub", "E5072": nextOK, "E5073": nextOK, "E5074": nextOK, "E5075": nextOK, "E5076": nextOK,
+	"E5077": nextOK, "E5078": nextOK,
 	"E5090": nextMenu, "E5091": nextOK, "E5092": nextOK, "E5093": nextOK, "E5094": nextMenu, "E5095": nextOK,
 	"E6002": nextOK, "E6008": nextOK, "E6040": nextOK, "E6041": nextOK, "E6042": nextOK,
 	"E6050": nextOK, "E6051": nextOK, "E6052": nextOK, "E6053": nextOK, "E6054": "support", "E6055": nextOK,
@@ -60,7 +62,7 @@ func (b *Bot) fail(ctx context.Context, r *req, err error) error {
 		b.log.Warn("ошибка в обработчике", "user", r.user.ID, "err", err)
 		ce = core.ErrInternal
 	}
-	text, code := b.t(r, ce.Key, nil), b.t(r, "bot.err_code", map[string]string{"code": ce.Code})
+	text, code := b.t(r, ce.Key, b.errVars(r, err)), b.t(r, "bot.err_code", map[string]string{"code": ce.Code})
 	next, ok := errNext[ce.Code]
 	if !ok {
 		next = nextInternal
@@ -68,7 +70,8 @@ func (b *Bot) fail(ctx context.Context, r *req, err error) error {
 	if r.staff || next == nextOK && r.cbID != "" {
 		id := r.cbID
 		r.cbID = ""
-		return b.api.AnswerCallbackQuery(ctx, id, text+"\n"+code, true)
+		// Всплывающее окно без разметки: подстановки в нём видны как есть, без замены знаков на сущности HTML.
+		return b.api.AnswerCallbackQuery(ctx, id, html.UnescapeString(text+"\n"+code), true)
 	}
 	line := text + "\n\n<i>" + code + "</i>"
 	if next == nextMenu {
@@ -99,6 +102,15 @@ func (b *Bot) fail(ctx context.Context, r *req, err error) error {
 		return err
 	}
 	return b.answer(ctx, r, "")
+}
+
+// errVars это подстановки текста ошибки ядра (тариф, дата): даты словами, как в уведомлениях. У ошибки без них nil.
+func (b *Bot) errVars(r *req, err error) map[string]string {
+	var tv interface{ TextVars() map[string]string }
+	if !errors.As(err, &tv) {
+		return nil
+	}
+	return b.datesFmt(r, tv.TextVars())
 }
 
 // menuNotice показывает главное меню с подсказкой сверху: кнопка устарела, объекта уже нет.

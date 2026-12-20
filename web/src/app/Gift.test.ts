@@ -18,6 +18,7 @@ const dict = {
   'app.gift_line': '{tariff}, {days} дн.',
   'app.gift_until': 'до {date}',
   'app.gift_status_open': 'ждёт получателя',
+  'app.gift_status_refunded': 'вернулся на баланс',
   'app.gift_claim_open': 'У меня есть подарок',
   'app.gift_show': 'Показать ссылку',
   'app.gift_return': 'Вернуть деньги',
@@ -177,6 +178,22 @@ describe('Gift: мои подарки', () => {
     await vi.waitFor(() => expect(root.querySelector('[role=status]')?.textContent).toContain('Вернулось 250 ₽'))
     expect(giftCancel).toHaveBeenCalledOnce()
     await vi.waitFor(() => expect(gifts).toHaveBeenCalledTimes(2))
+  })
+
+  it('возврат: второе нажатие не уходит, пока идёт первое; после возврата подарок вернулся, кнопок нет', async () => {
+    let done: (r: { refunded: number }) => void = () => {}
+    const giftCancel = vi.fn(() => new Promise<{ refunded: number }>((r) => (done = r)))
+    // Список отвечает один раз: тихое перечитывание после возврата не кончается, на экране то, что положил поток.
+    const gifts = vi.fn().mockResolvedValueOnce(golden<GiftsResponse>('gifts')).mockReturnValue(new Promise(() => {}))
+    const { root } = await show({}, { giftCancel, gifts })
+    click(root, 'Вернуть деньги')
+    click(root, 'Вернуть деньги')
+    expect(giftCancel).toHaveBeenCalledOnce()
+    done({ refunded: 25000 })
+    await vi.waitFor(() => expect(root.querySelector('[role=status]')?.textContent).toContain('Вернулось 250 ₽'))
+    expect(root.textContent).toContain('вернулся на баланс')
+    expect([...root.querySelectorAll('button')].some((b) => b.textContent?.includes('Вернуть деньги'))).toBe(false)
+    expect(root.querySelector('[role=alert]')).toBeNull()
   })
 
   it('ошибка возврата: текст и код', async () => {

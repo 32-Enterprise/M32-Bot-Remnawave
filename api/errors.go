@@ -67,6 +67,8 @@ var statuses = map[*core.Error]int{
 	core.ErrLoginExpired:   http.StatusGone,
 	core.ErrGiftNotFound:   http.StatusNotFound,
 	core.ErrGiftGone:       http.StatusGone,
+	core.ErrGiftBack:       http.StatusGone,
+	core.ErrGiftClosed:     http.StatusGone,
 	core.ErrLegalRequired:  http.StatusPreconditionRequired,
 	core.ErrBadEmail:       http.StatusBadRequest,
 	core.ErrEmailCode:      http.StatusBadRequest,
@@ -116,7 +118,13 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.As(err, &lerr) {
 		lang = lerr.lang
 	}
-	body := ErrorBody{Code: ce.Code, Text: s.deps.Text(ce.Key, lang)}
+	// Подстановки текста ошибки (тариф, дата) несёт сама ошибка ядра.
+	var vars map[string]string
+	var tv interface{ TextVars() map[string]string }
+	if errors.As(err, &tv) {
+		vars = tv.TextVars()
+	}
+	body := ErrorBody{Code: ce.Code, Text: s.deps.Text(ce.Key, lang, vars)}
 	var need *core.NeedMoney
 	if errors.As(err, &need) {
 		body.Money = &MoneyDetails{Price: need.Price, Balance: need.Balance, Missing: need.Missing}

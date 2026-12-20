@@ -213,8 +213,11 @@ func TestGiftShowAndCancel(t *testing.T) {
 	if rec.Code != 410 || bad.Code != "E5072" {
 		t.Fatalf("получение возвращённого: %d %+v", rec.Code, bad)
 	}
-	if rec = e.as(buyer, "POST", "/api/app/gift/show", `{"id":`+id+`}`); rec.Code != 410 {
-		t.Errorf("показ возвращённого: %d", rec.Code)
+	// Покупателю отвечают про его деньги, а не текстом для получателя.
+	rec = e.as(buyer, "POST", "/api/app/gift/show", `{"id":`+id+`}`)
+	decode(t, rec, &bad)
+	if rec.Code != 410 || bad.Code != "E5077" || bad.Text != "ru:err.gift_back" {
+		t.Errorf("показ возвращённого: %d %+v", rec.Code, bad)
 	}
 }
 

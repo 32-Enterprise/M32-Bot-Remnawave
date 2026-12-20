@@ -46,7 +46,7 @@ func remindLink(t *testing.T, e *appEnv, addr string) string {
 }
 
 func unsubReq(e *appEnv, method, link string, body string) *httptest.ResponseRecorder {
-	h := Unsub(UnsubDeps{Core: e.c, Text: fakeTexts})
+	h := Unsub(UnsubDeps{Core: e.c, Text: func(key, lang string) string { return fakeTexts(key, lang, nil) }})
 	target := strings.TrimPrefix(link, "https://w.test")
 	r := httptest.NewRequest(method, target, strings.NewReader(body))
 	rec := httptest.NewRecorder()

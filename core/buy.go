@@ -44,7 +44,7 @@ func planBuy(c *Core, tx Tx, userID, tariffID int64, days int, now time.Time) (b
 	}
 	// Ждущая смена одна: пока она не включилась или не отменена, ничего больше не покупается.
 	if b.exists && b.sub.NextTariffID != 0 {
-		return b, ErrPlanQueued
+		return b, planQueued(tx, b.sub)
 	}
 	b.queue = b.exists && b.sub.switchWaits(tariffID, now)
 	b.cost = b.period.Price
@@ -55,6 +55,19 @@ func planBuy(c *Core, tx Tx, userID, tariffID int64, days int, now time.Time) (b
 		b.cost += renewDevicesCost(c, b.sub, b.tariff, days, now)
 	}
 	return b, nil
+}
+
+// planQueued это отказ, пока ждёт смена тарифа. Подаренную смену отменить нельзя, поэтому отказ называет её тариф
+// и день начала (GiftPlanWait): продлить или сменить тариф можно после этого.
+func planQueued(tx Tx, s Subscription) error {
+	if !s.NextGift {
+		return ErrPlanQueued
+	}
+	t, err := tx.Tariff(s.NextTariffID)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	return &GiftPlanWait{Tariff: t.Name, From: s.ExpiresAt}
 }
 
 // buyTx это покупка внутри уже открытой транзакции. key это ключ повтора списания: ключ запроса или событие,
