@@ -14,7 +14,13 @@ export async function loadMe(): Promise<void> {
   session.loaded = true
 }
 
+// Выход. Сессия уже закрыта (401: час без запросов, её закрыл владелец, помощника убрали): сервер её не знает,
+// страница сразу показывает вход. Другой отказ уходит вызывающему: сессия на сервере может быть ещё открыта.
 export async function logout(): Promise<void> {
-  await api('POST', '/logout')
+  try {
+    await api('POST', '/logout')
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.status !== 401) throw e
+  }
   session.me = null
 }
