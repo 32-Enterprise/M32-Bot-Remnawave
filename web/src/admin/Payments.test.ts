@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { golden } from '../lib/testing/golden'
-import type { AdminMenu, AdminOverview, AdminPaymentList } from '../lib/types.gen'
-import { menuLive } from './menuState.svelte'
+import type { AdminMe, AdminMenu, AdminOverview, AdminPaymentList } from '../lib/types.gen'
+import App from './App.svelte'
+import { menuLive, resetMenu } from './menuState.svelte'
 import Payments from './Payments.svelte'
+import { session } from './session.svelte'
 import { shell } from './ui/shell.svelte'
 import { button, fakeServer, settle, showScreen, type, unmountScreen } from './testServer'
 
@@ -117,5 +119,43 @@ describe('экран «Платежи»', () => {
     expect(calls.some((c) => c.path.startsWith('/overview'))).toBe(false)
     expect(root.textContent).toContain('Платёж №70')
     expect(root.querySelector('tr.sel')).not.toBeNull()
+  })
+
+  it('ждущий платёж по ссылке из поиска виден, с «Подтвердить»', async () => {
+    const wait = { ...list.items[0]!, id: 70 } // ручной перевод ждёт подтверждения
+    fakeServer({ 'GET /payments': { ...list, items: [wait] } })
+    const root = await showScreen(Payments, { arg: '70' })
+    expect(root.textContent).toContain('Платёж №70')
+    expect(root.querySelector('tr.sel')).not.toBeNull()
+    expect(button(root, 'Подтвердить')).toBeTruthy()
+  })
+
+  it('ссылка на платёж не берёт фильтр, оставшийся на экране, «Все платежи» ведут ко всем', async () => {
+    session.me = null
+    session.loaded = false
+    resetMenu()
+    location.hash = '#/money/payments/pending'
+    const calls = fakeServer({
+      'GET /me': golden<AdminMe>('admin_me_owner'),
+      'GET /menu': golden<AdminMenu>('admin_menu'),
+      'GET /confirms': { items: [] },
+      'GET /payments': { ...list, items: [paid] },
+      'GET /overview': overview,
+    })
+    await showScreen(App)
+    await settle()
+    await settle()
+    expect(lists(calls.map((c) => c.path)).at(-1)).toMatch(/^\/payments\?status=pending&/)
+    location.hash = '#/money/payments/70'
+    await settle()
+    expect(lists(calls.map((c) => c.path)).at(-1)).toBe('/payments?id=70')
+    const before = calls.length
+    location.hash = '#/money/payments'
+    await settle()
+    const after = lists(calls.slice(before).map((c) => c.path))
+    expect(after.some((p) => /^\/payments\?from=/.test(p))).toBe(true)
+    expect(after.some((p) => /^\/payments\?status=pending&/.test(p))).toBe(false)
+    location.hash = ''
+    session.me = null
   })
 })
