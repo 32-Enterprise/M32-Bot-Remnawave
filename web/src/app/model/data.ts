@@ -39,4 +39,5 @@ export function refGot(r: RefResponse, t: Translate, lang: string): { value: str
   return { value: money(t, r.earned, lang), label: t('app.ref_earned') }
 }
 
-export const giftsLoader = (d: Deps, on = true, opts: Opts = {}): Loader<GiftsResponse> => quiet(on, () => d.ep.gifts(), { gifts: [] }, opts)
+/** Свои подарки. После возврата подарка поток кладёт сюда список, где подарок уже возвращён (set). */
+export const giftsLoader = (d: Deps, on = true, opts: Opts = {}): DataLoader<GiftsResponse> => quiet(on, () => d.ep.gifts(), { gifts: [] }, opts)
