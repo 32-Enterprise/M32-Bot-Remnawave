@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -23,7 +24,9 @@ type GatewayEvent struct {
 	PaymentID  int64  // наш номер платежа, если касса его вернула
 	ExternalID string // номер платежа в кассе
 	ExtAmount  int64  // сколько оплачено в валюте кассы
-	Status     PayStatus
+	// ExtCurrency это валюта ExtAmount, если касса её сообщает. Пусто: валюта счёта.
+	ExtCurrency string
+	Status      PayStatus
 	// Method это ссылка кассы на способ оплаты, который платёж сохранил для автоплатежа. Пусто, если не сохранён.
 	Method string
 	// Subscription это номер подписки в кассе, если уведомление о списании идёт от подписки, которую ведёт касса.
@@ -245,7 +248,7 @@ func (c *Core) Credit(ctx context.Context, gateway string, ev GatewayEvent) erro
 		return nil // платёж уже оплачен: второй вебхук ничего не меняет
 	}
 	if errors.Is(err, ErrAmountMismatch) && seen.ID != 0 {
-		c.amountAlert(ctx, seen, ev.ExtAmount)
+		c.amountAlert(ctx, seen, ev)
 	}
 	if err == nil && ev.Method != "" {
 		c.saveMethod(ctx, gateway, ev)
@@ -274,9 +277,11 @@ func (c *Core) creditTx(tx Tx, gateway string, ev GatewayEvent, now time.Time) (
 	if err := sameExt(p, ev); err != nil {
 		return Payment{}, p, err
 	}
-	// Сумму без записи о том, сколько ждём, не зачисляем: сверять было бы не с чем.
-	if p.ExtAmount <= 0 || ev.ExtAmount != p.ExtAmount {
-		c.log.Warn("сумма оплаты не совпала", "payment", p.ID, "want", p.ExtAmount, "got", ev.ExtAmount)
+	// Сумму без записи о том, сколько ждём, не зачисляем: сверять было бы не с чем. Сумму в другой валюте,
+	// чем выставлен счёт, тоже: её не сравнить с суммой счёта.
+	if p.ExtAmount <= 0 || ev.ExtAmount != p.ExtAmount || !sameCurrency(p, ev) {
+		c.log.Warn("сумма оплаты не совпала", "payment", p.ID, "want", p.ExtAmount, "got", ev.ExtAmount,
+			"currency", ev.ExtCurrency)
 		return Payment{}, p, ErrAmountMismatch
 	}
 	ok, err := tx.MarkPaid(p.ID, ev.ExternalID, now)
@@ -319,9 +324,18 @@ func sameExt(p Payment, ev GatewayEvent) error {
 	return nil
 }
 
+// sameCurrency проверяет, что оплата пришла в валюте счёта. Валюту сверяем, только если её знают и счёт, и касса.
+func sameCurrency(p Payment, ev GatewayEvent) bool {
+	return ev.ExtCurrency == "" || p.ExtCurrency == "" || strings.EqualFold(ev.ExtCurrency, p.ExtCurrency)
+}
+
 // amountAlert сообщает админам, что пришла оплата не на ту сумму. Касса будет повторять уведомление,
-// поэтому тревога уходит один раз на платёж.
-func (c *Core) amountAlert(ctx context.Context, p Payment, got int64) {
+// поэтому тревога уходит один раз на платёж. Пришедшая сумма пишется в валюте оплаты, если касса её сообщила.
+func (c *Core) amountAlert(ctx context.Context, p Payment, ev GatewayEvent) {
+	cur := p.ExtCurrency
+	if ev.ExtCurrency != "" {
+		cur = strings.ToUpper(ev.ExtCurrency)
+	}
 	now := c.clock.Now()
 	_ = c.tx(ctx, func(tx Tx) error {
 		first, err := tx.AddNotice(p.UserID, "amount_mismatch", itoa(p.ID), now)
@@ -330,7 +344,7 @@ func (c *Core) amountAlert(ctx context.Context, p Payment, got int64) {
 		}
 		err = enqueueAdmin(tx, AdminTask{Topic: TopicPayments, Key: "admin.amount_mismatch", Vars: map[string]string{
 			"payment": itoa(p.ID), "user_id": itoa(p.UserID), "gateway": p.Gateway,
-			"want": extMoney(p.ExtAmount, p.ExtCurrency), "got": extMoney(got, p.ExtCurrency)}}, now)
+			"want": extMoney(p.ExtAmount, p.ExtCurrency), "got": extMoney(ev.ExtAmount, cur)}}, now)
 		if err != nil {
 			return err
 		}
