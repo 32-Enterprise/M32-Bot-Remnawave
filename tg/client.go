@@ -157,7 +157,17 @@ func (c *Client) throttle(ctx context.Context) error {
 	}
 }
 
-// call шлёт POST с JSON и разбирает ответ. На 429 ждёт retry_after и повторяет, всего до 3 попыток.
+// noWaitKey помечает контекст NoWait.
+type noWaitKey struct{}
+
+// NoWait отдаёт контекст, в котором запрос не ждёт retry_after: ответ 429 сразу уходит наверх с RetryAfter.
+// Для очереди задач: задача сама ждёт этот срок, а остальные задачи прохода идут дальше.
+func NoWait(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noWaitKey{}, true)
+}
+
+// call шлёт POST с JSON и разбирает ответ. На 429 ждёт retry_after и повторяет, всего до 3 попыток. В контексте
+// NoWait отказ 429 сразу уходит наверх.
 func (c *Client) call(ctx context.Context, method string, params, out any) error {
 	var err error
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
@@ -166,7 +176,7 @@ func (c *Client) call(ctx context.Context, method string, params, out any) error
 		}
 		err = c.once(ctx, method, params, out)
 		var te *Error
-		if !errors.As(err, &te) || te.Code != http.StatusTooManyRequests || attempt == maxAttempts {
+		if !errors.As(err, &te) || te.Code != http.StatusTooManyRequests || attempt == maxAttempts || ctx.Value(noWaitKey{}) != nil {
 			return err
 		}
 		wait := time.Duration(max(te.RetryAfter, 1)) * time.Second

@@ -211,6 +211,25 @@ func TestRetryGivesUpAfterThree(t *testing.T) {
 	}
 }
 
+// В контексте NoWait ответ 429 сразу уходит наверх с retry_after, клиент не ждёт и не повторяет.
+func TestNoWait429(t *testing.T) {
+	var calls int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		w.WriteHeader(429)
+		_, _ = w.Write([]byte(`{"ok":false,"error_code":429,"description":"Too Many Requests","parameters":{"retry_after":30}}`))
+	}))
+	defer srv.Close()
+	fc := &fakeClock{t: time.Unix(1000, 0)}
+	c := newTestClient(srv)
+	c.Now, c.Sleep = fc.Now, fc.Sleep
+	_, err := c.SendMessage(NoWait(context.Background()), SendParams{ChatID: -100, Text: "x"})
+	var te *Error
+	if !errors.As(err, &te) || te.Code != 429 || te.RetryAfter != 30 || calls != 1 || len(fc.sleeps) != 0 {
+		t.Fatalf("err=%v calls=%d sleeps=%v", err, calls, fc.sleeps)
+	}
+}
+
 func TestRetrySleepCanceled(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(429)
