@@ -9,6 +9,9 @@
 после закрытия с `true`. Если страница не ответила
 за 15 секунд или не загрузилась, абонент видит встроенный вид «Карта», а сервер пишет запись в журнал.
 
+В браузере, не в Telegram, Worker рисует справа сверху над страницей свою небольшую кнопку «Выйти». Место под неё
+страница получает отступом сверху: `insets.top` и `--wd-inset-top`.
+
 ## Быстрый старт
 
 Возьмите шаблон [examples/design-starter](../examples/design-starter): страница без сборщика, главная во всех
@@ -194,8 +197,9 @@ wd.on('pay', (r) => {
 
 SDK ставит на корень страницы `data-theme` (`light` или `dark`) и переменные палитры бренда: `--wd-bg`,
 `--wd-surface`, `--wd-surface-2`, `--wd-text`, `--wd-hint`, `--wd-line`, `--wd-accent`, `--wd-accent-text`,
-`--wd-link`, `--wd-danger`, `--wd-ok`, `--wd-warn`. Отступы Telegram: `--wd-inset-top`, `--wd-inset-right`,
-`--wd-inset-bottom`, `--wd-inset-left`. При смене темы переменные меняются сами. Свою тему ставьте сами через
+`--wd-link`, `--wd-danger`, `--wd-ok`, `--wd-warn`. Отступы: `--wd-inset-top`, `--wd-inset-right`,
+`--wd-inset-bottom`, `--wd-inset-left`; в Telegram это отступы Telegram, в браузере сверху место под кнопку «Выйти».
+При смене темы переменные меняются сами. Свою тему ставьте сами через
 `connect({ theme: false })` и `wd.state.palette`.
 
 ## Ошибки
