@@ -239,15 +239,24 @@ func ownGift(tx Tx, userID, giftID int64) (Gift, error) {
 	return g, nil
 }
 
-// giftOpenErr говорит, почему подарок уже не ждёт получателя: получен или срок вышел и деньги вернулись.
-func giftOpenErr(g Gift) error {
+// giftOpenErr говорит покупателю, почему подарок уже не ждёт получателя: получен; вернулся, и цена целиком на балансе
+// (срок вышел или покупатель отменил его сам); закрыт возвратом платежа покупателя. Закрытый так подарок возвращает
+// на баланс только то, что сверх возвращённого платежа (closeGifts), поэтому меньше своей цены.
+func giftOpenErr(tx Tx, g Gift) error {
 	switch {
 	case g.ClaimedBy != 0:
 		return ErrGiftClaimed
-	case !g.RefundedAt.IsZero():
-		return ErrGiftGone
+	case g.RefundedAt.IsZero():
+		return nil
 	}
-	return nil
+	back, err := tx.AmountByRef(RefGiftRefund, g.ID)
+	if err != nil {
+		return err
+	}
+	if back < g.Price {
+		return ErrGiftClosed
+	}
+	return ErrGiftBack
 }
 
 // GiftCode отдаёт код подарка, который ждёт получателя, чтобы покупатель мог показать ссылку заново.
@@ -258,7 +267,7 @@ func (c *Core) GiftCode(ctx context.Context, userID, giftID int64) (string, Gift
 		if g, err = ownGift(tx, userID, giftID); err != nil {
 			return err
 		}
-		if err := giftOpenErr(g); err != nil {
+		if err := giftOpenErr(tx, g); err != nil {
 			return err
 		}
 		if !c.clock.Now().Before(g.ExpiresAt) || g.ReqKey == "" {
@@ -281,7 +290,7 @@ func (c *Core) CancelGift(ctx context.Context, userID, giftID int64) (Gift, erro
 		if g, err = ownGift(tx, userID, giftID); err != nil {
 			return err
 		}
-		if err := giftOpenErr(g); err != nil {
+		if err := giftOpenErr(tx, g); err != nil {
 			return err
 		}
 		now := c.clock.Now()

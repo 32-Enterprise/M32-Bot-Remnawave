@@ -66,6 +66,8 @@ var statuses = map[*core.Error]int{
 	core.ErrLoginExpired:   http.StatusGone,
 	core.ErrGiftNotFound:   http.StatusNotFound,
 	core.ErrGiftGone:       http.StatusGone,
+	core.ErrGiftBack:       http.StatusGone,
+	core.ErrGiftClosed:     http.StatusGone,
 	core.ErrLegalRequired:  http.StatusPreconditionRequired,
 	core.ErrBadEmail:       http.StatusBadRequest,
 	core.ErrEmailCode:      http.StatusBadRequest,

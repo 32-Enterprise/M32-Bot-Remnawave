@@ -168,9 +168,10 @@ func TestGiftMineShowAndBack(t *testing.T) {
 	if got := render(e.api.take()); !strings.Contains(got, "E5072") {
 		t.Fatalf("получение возвращённого: %s", got)
 	}
-	// Повторное нажатие «Вернуть» по старой кнопке денег не двигает.
+	// Повторное нажатие «Вернуть» по старой кнопке денег не двигает и говорит покупателю, что деньги уже на балансе.
 	e.press(t, userTg, 5, "gr:1")
-	if got := render(e.api.take()); !strings.Contains(got, "E5072") || e.balance(t) != 30000 {
+	if got := render(e.api.take()); !strings.Contains(got, "Подарок уже вернулся, его цена на балансе") ||
+		!strings.Contains(got, "E5077") || e.balance(t) != 30000 {
 		t.Fatalf("повторный возврат: %s, баланс %d", got, e.balance(t))
 	}
 }

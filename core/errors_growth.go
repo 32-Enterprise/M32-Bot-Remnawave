@@ -11,6 +11,8 @@ var (
 	ErrGiftOff      = newErr("E5074", "err.gift_off", "подарки сейчас выключены")
 	ErrPlanGift     = newErr("E5075", "err.plan_gift", "смена тарифа пришла подарком, отменить её нельзя")
 	ErrGiftPlanWait = newErr("E5076", "err.gift_plan_wait", "ждёт смена тарифа подарком: продлить или сменить тариф можно после её начала")
+	ErrGiftBack     = newErr("E5077", "err.gift_back", "подарок уже вернулся покупателю, его цена на балансе")
+	ErrGiftClosed   = newErr("E5078", "err.gift_closed", "подарок закрыт: платёж покупателя за него вернули")
 	ErrCampaignCode = newErr("E5080", "err.campaign_code", "такой код кампании уже есть")
 )
 
