@@ -80,23 +80,42 @@ func (c *Core) stats(ctx context.Context, from, to time.Time) (Stats, error) {
 // statsQuery это запрос сводки за [from, to) на момент now: активные подписки на конец периода или на сейчас,
 // если период ещё идёт; дни по часовому поясу from.
 func statsQuery(from, to, now time.Time) StatsQuery {
-	_, offset := from.Zone()
 	at := now
 	if to.Before(now) {
 		at = to
 	}
-	return StatsQuery{From: from, To: to, At: at, StuckBefore: now.Add(-stuckAfter), OffsetSec: offset}
+	return StatsQuery{From: from, To: to, At: at, Now: now, StuckBefore: now.Add(-stuckAfter), Zones: zoneSpans(from, to)}
+}
+
+// zoneSpans делит период [from, to) на части с одним смещением пояса from от UTC.
+func zoneSpans(from, to time.Time) []ZoneSpan {
+	var out []ZoneSpan
+	for t := from; t.Before(to); {
+		_, off := t.Zone()
+		out = append(out, ZoneSpan{From: t, OffsetSec: off})
+		_, end := t.ZoneBounds()
+		if !end.After(t) {
+			break // смещение больше не меняется
+		}
+		t = end
+	}
+	return out
+}
+
+// localDay это номер местного дня момента t в его поясе: (unix + смещение в этот момент) / 86400.
+func localDay(t time.Time) int64 {
+	_, off := t.Zone()
+	return (t.Unix() + int64(off)) / 86400
 }
 
 // foldDays раскладывает суммы хранилища по дням периода [from, to) и считает выручку касс за период.
-// Дни считаются в часовом поясе from.
+// Дни считаются в часовом поясе from, у каждого дня своё смещение.
 func foldDays(data StatsData, from, to time.Time) ([]DayStat, map[string]int64) {
-	_, offset := from.Zone()
 	var days []DayStat
 	byGateway := map[string]int64{}
 	for i := 0; from.AddDate(0, 0, i).Before(to); i++ {
 		day := from.AddDate(0, 0, i)
-		key := (day.Unix() + int64(offset)) / 86400
+		key := localDay(day)
 		d := DayStat{Day: day}
 		for gw, v := range data.Paid[key] {
 			d.Gross += v

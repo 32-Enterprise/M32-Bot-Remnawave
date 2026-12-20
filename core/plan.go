@@ -19,6 +19,15 @@ func devicesCost(c *Core, n, days int) int64 {
 	return int64(n) * ((month*int64(days) + 29) / 30)
 }
 
+// renewDevicesCost это доплата за докупленные устройства при продлении тарифа t на days дней (renewDevices).
+// У тарифа без лимита устройств докупленные ничего не дают (Limits), поэтому за них не платят.
+func renewDevicesCost(c *Core, s Subscription, t Tariff, days int, now time.Time) int64 {
+	if t.Devices <= 0 {
+		return 0
+	}
+	return devicesCost(c, s.renewDevices(t.ID, now), days)
+}
+
 // dropPlan стирает ждущую смену и возвращает её цену на баланс одной транзакцией.
 // Цена подарочной смены не деньги абонента, её не возвращают.
 func (c *Core) dropPlan(tx Tx, sub Subscription, now time.Time) error {

@@ -203,3 +203,74 @@ func TestImportedBuyQueuesPlan(t *testing.T) {
 		t.Fatalf("панель после смены: %+v %v", p, ok)
 	}
 }
+
+// Подписки, перенесённые из панели, не считаются взятыми пробными: ни в день переноса, ни после покупки тарифа,
+// которая снимает отметку «перенесена». Пробный, взятый в тот же день, считается.
+func TestStatsImportedSubsAreNotTrials(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	e.listed("r1", "old_one", 2001, 0)
+	e.listed("r2", "old_two", 2002, 1)
+	e.panel.AddListed(core.PanelEntry{Ref: "r3", Username: "old_three", TgID: 2003, Status: "EXPIRED", ExpireAt: t0.AddDate(0, 0, -5),
+		CreatedAt: t0.AddDate(0, 0, -90), SubURL: "https://sub.example/r3"})
+	if rep, err := e.c.ImportPanel(ctx, core.AsActor(owner), true); err != nil || rep.Subs != 3 {
+		t.Fatalf("перенос: %+v %v", rep, err)
+	}
+	trials := func(name string, want, paid int) {
+		t.Helper()
+		st, err := e.c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(2))
+		if err != nil {
+			t.Fatal(err)
+		}
+		o, err := e.c.Overview(ctx, core.AsActor(owner), core.PeriodToday)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.Trials != want || o.Now.Trials != want || o.Now.TrialsPaid != paid {
+			t.Fatalf("%s: пробных %d и %d, из них в оплату %d, ждали %d и %d", name, st.Trials, o.Now.Trials, o.Now.TrialsPaid, want, paid)
+		}
+	}
+	trials("после переноса", 0, 0)
+	e.clock.Add(time.Minute)
+	u, err := e.c.UserByTg(ctx, 2003)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.pay(t, u.ID, 10000)
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	if _, err := e.c.Buy(ctx, u.ID, tr.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	if sub, err := e.c.Sub(ctx, u.ID); err != nil || sub.Imported {
+		t.Fatalf("после покупки тарифа: %+v %v", sub, err)
+	}
+	if _, err := e.c.Trial(ctx, e.user.ID); err != nil {
+		t.Fatal(err)
+	}
+	trials("после покупки и пробного", 1, 0)
+}
+
+// Подписка, перенесённая из другого бота, тоже не пробный: ни в сводке, ни в отчёте кампании абонента.
+func TestStatsMigratedSubIsNotTrial(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	blog := newCampaign(t, e, "blog1", 0)
+	if _, err := e.c.RegisterCampaign(ctx, 2002, "a", "ru", "blog1"); err != nil {
+		t.Fatal(err)
+	}
+	e.inPanel(1, 40, "ACTIVE")
+	rep := e.importBot(t, core.MigBundle{Users: []core.MigUser{{Ref: 1, TgID: 2002}},
+		Subs: []core.MigSub{{Ref: 1, UserRef: 1, PanelUUID: botUUID(1), ExpireAt: t0.AddDate(0, 0, 40), Status: "active"}}})
+	if rep.Subs != 1 {
+		t.Fatalf("переезд: %+v", rep)
+	}
+	st, err := e.c.Stats(ctx, core.AsActor(owner), janDay(1), janDay(2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	from := time.Date(2026, 1, 1, 0, 0, 0, 0, e.c.Location())
+	cr, err := e.c.CampaignReport(ctx, core.AsActor(owner), blog.ID, from, from.AddDate(0, 0, 1))
+	if err != nil || st.Trials != 0 || cr.Trials != 0 {
+		t.Fatalf("пробных в сводке %d, в отчёте кампании %d (%v)", st.Trials, cr.Trials, err)
+	}
+}

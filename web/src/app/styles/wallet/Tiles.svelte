@@ -1,9 +1,10 @@
 <script lang="ts">
-  // Две плитки главной: устройства (занято из предела и шкала мест) и баланс (хватит ли на продление).
+  // Две плитки главной: устройства (занято из предела и шкала мест) и баланс (хватит ли на следующее продление тем же
+  // сроком, сумму считает сервер).
   // Выключенный раздел пропадает, одна плитка встаёт во всю ширину. Список устройств грузит главная.
   import { useT } from '../../../lib/context'
   import { money } from '../../../lib/texts'
-  import type { DevicesResponse, MeResponse, PeriodView } from '../../../lib/types.gen'
+  import type { DevicesResponse, MeResponse } from '../../../lib/types.gen'
   import type { Loader } from '../../../lib/view'
   import { useApp } from '../../context'
   import { missing } from '../../model/buy.svelte'
@@ -16,17 +17,16 @@
     devices: boolean
     /** Показывать баланс: раздел включён. */
     balance: boolean
-    /** Срок, которым продлевается подписка: по его цене подпись под балансом. */
-    period: PeriodView | null
     /** Устройства абонента: грузит главная, их видит и плашка предупреждения. */
     list: Loader<DevicesResponse>
   }
-  let { me, devices, balance, period, list }: Props = $props()
+  let { me, devices, balance, list }: Props = $props()
   const t = useT()
   const { router } = useApp()
   const used = $derived($list.status === 'ready' ? $list.data.devices.length : null)
   const max = $derived(me.sub?.devices ?? 0)
-  const short = $derived(period ? missing(period.price, me.balance) : null)
+  const renew = $derived(me.sub?.renew_amount ?? 0)
+  const short = $derived(renew > 0 ? missing(renew, me.balance) : null)
 </script>
 
 <div class="w-tiles">

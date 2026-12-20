@@ -50,7 +50,7 @@ afterEach(() => {
 
 async function show(params: Record<string, string>, ep: Record<string, unknown>, me: MeResponse = rich) {
   const f = fakeApp(me, {
-    tariffs: vi.fn(async () => tariffs),
+    giftTariffs: vi.fn(async () => tariffs),
     gifts: vi.fn(async () => golden<GiftsResponse>('gifts')),
     ...ep,
   } as never)
@@ -139,7 +139,7 @@ describe('Gift', () => {
     const giftBuy = vi.fn(async () => Promise.reject(new ApiError(409, e)))
     const dearer: TariffsResponse = { tariffs: tariffs.tariffs.map((x) => ({ ...x, periods: x.periods.map((p) => (p.days === 30 ? { ...p, price: 27000 } : p)) })) }
     const list = vi.fn().mockResolvedValueOnce(tariffs).mockResolvedValue(dearer)
-    const { root } = await show({ tariff: '1', days: '30' }, { giftBuy, tariffs: list })
+    const { root } = await show({ tariff: '1', days: '30' }, { giftBuy, giftTariffs: list })
     click(root, 'Подарить с баланса')
     await vi.waitFor(() => expect(root.querySelector('[role=alert]')?.textContent).toContain('E3016'))
     expect(giftBuy).toHaveBeenCalledWith(1, 30, 25000, expect.any(String))

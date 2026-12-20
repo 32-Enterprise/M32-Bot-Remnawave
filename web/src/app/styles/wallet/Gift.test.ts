@@ -34,7 +34,7 @@ const me = (over: Partial<MeResponse> = {}): MeResponse => ({ ...golden<MeRespon
 
 async function show(m: MeResponse, over: Record<string, unknown> = {}) {
   const ep = {
-    tariffs: vi.fn(async () => tariffs),
+    giftTariffs: vi.fn(async () => tariffs),
     gifts: vi.fn(async () => golden<GiftsResponse>('gifts')),
     giftBuy: vi.fn(async () => golden<GiftBuyResponse>('gift_buy')),
     giftShow: vi.fn(async () => golden<GiftBuyResponse>('gift_buy')),

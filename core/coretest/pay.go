@@ -127,6 +127,16 @@ func (t *tx) MarkPaid(id int64, ext string, at time.Time) (bool, error) {
 	return true, nil
 }
 
+func (t *tx) MarkPartRefund(id, back, backExt int64, at time.Time) (bool, error) {
+	p, ok := t.st.pays[id]
+	if !ok || p.Status == core.PayRefunded || backExt <= p.PartRefundedExt {
+		return false, nil
+	}
+	p.PartRefunded, p.PartRefundedExt, p.PartRefundedAt = back, backExt, at
+	t.st.pays[id] = p
+	return true, nil
+}
+
 func (t *tx) SetPaymentStatus(id int64, from, to core.PayStatus) (bool, error) {
 	p, ok := t.st.pays[id]
 	if !ok || p.Status != from {
