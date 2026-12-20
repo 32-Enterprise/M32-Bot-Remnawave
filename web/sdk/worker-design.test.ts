@@ -72,7 +72,7 @@ describe('SDK против хоста кабинета', () => {
     const { win } = framed(
       {
         me: async () => me,
-        tariffs: async () => tariffs,
+        tariffs: async (p?: { gift?: boolean }) => (p?.gift ? { tariffs: [] } : tariffs),
         promo: async () => Promise.reject({ e: { code: 'E5001', text: 'No such code' } }),
       },
       ['me', 'tariffs', 'promo'],
@@ -84,6 +84,7 @@ describe('SDK против хоста кабинета', () => {
     expect(wd.has('promo')).toBe(true)
     expect(wd.has('buy')).toBe(false)
     expect(await wd.tariffs()).toEqual(tariffs)
+    expect(await wd.tariffs({ gift: true })).toEqual({ tariffs: [] })
     const err = await wd.promo({ code: 'NOPE' }).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(DesignError)
     expect(err).toMatchObject({ code: 'E5001', text: 'No such code' })
