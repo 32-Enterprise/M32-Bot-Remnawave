@@ -7,7 +7,7 @@
   import { useApp } from '../../context'
   import { missing } from '../../model/buy.svelte'
   import { buyChoice } from '../../model/choice'
-  import { giftsLoader, tariffsLoader } from '../../model/data'
+  import { giftTariffsLoader, giftsLoader } from '../../model/data'
   import { GiftFlow } from '../../model/gift.svelte'
   import Bar from './Bar.svelte'
   import Block from './Block.svelte'
@@ -29,7 +29,7 @@
   const app = useApp()
   const { router } = app
   const me = app.me
-  const tariffs = tariffsLoader(app)
+  const tariffs = giftTariffsLoader(app)
   const gifts = giftsLoader(app)
   const flow = new GiftFlow({ ...app, t }, gifts, tariffs)
 

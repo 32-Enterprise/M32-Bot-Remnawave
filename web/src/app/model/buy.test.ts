@@ -76,12 +76,14 @@ describe('покупка: расчёт и оплата', () => {
     expect(go).toHaveBeenCalledWith('/sub')
   })
 
-  it('не хватает: пополнение на разницу', async () => {
+  it('не хватает: главная перечитана, затем пополнение на разницу', async () => {
     const e = golden<ErrorBody>('buy_need_money')
-    const { buy, go } = flow({ buy: vi.fn(async () => Promise.reject(new ApiError(402, e))) })
+    const { buy, go, loader } = flow({ buy: vi.fn(async () => Promise.reject(new ApiError(402, e))) })
     await buy.loadQuote(1, 30)
     await buy.pay(1, 30)
     expect(go).toHaveBeenCalledWith(`/topup/${e.money?.missing}`)
+    // Выбор запомнил сервер: экран пополнения берёт его из свежей главной для галки автоплатежа.
+    expect(vi.mocked(loader.refresh).mock.invocationCallOrder[0]).toBeLessThan(go.mock.invocationCallOrder[0]!)
     expect(buy.failure).toBe('')
   })
 
@@ -104,6 +106,34 @@ describe('покупка: расчёт и оплата', () => {
     await buy.pay(1, 30)
     expect(buy.failure).toBe('app.offline')
     expect(buyFn.mock.calls[0]?.[3]).toBe(buyFn.mock.calls[1]?.[3])
+  })
+
+  it('другой выбор после «Нет связи» это новое действие с новым ключом', async () => {
+    const buyFn = vi.fn(async (..._a: unknown[]) => golden<BuyResponse>('buy'))
+    buyFn.mockRejectedValueOnce(new NetworkError())
+    const quoteFn = vi.fn(async (id: number) => ({ ...quote, price: id === 2 ? 50_000 : quote.price }))
+    const { buy, go } = flow({ quote: quoteFn, buy: buyFn })
+    await buy.loadQuote(1, 30)
+    await buy.pay(1, 30)
+    expect(buy.failure).toBe('app.offline')
+    await buy.loadQuote(2, 365)
+    await buy.pay(2, 365)
+    expect(buyFn).toHaveBeenLastCalledWith(2, 365, 50_000, expect.any(String))
+    expect(buyFn.mock.calls[1]?.[3]).not.toBe(buyFn.mock.calls[0]?.[3])
+    expect(go).toHaveBeenCalledWith('/connect')
+  })
+
+  it('тот же тариф и срок по другой цене после «Нет связи» это новое действие с новым ключом', async () => {
+    const buyFn = vi.fn(async (..._a: unknown[]) => Promise.reject(new NetworkError()))
+    const quoteFn = vi.fn(async () => quote)
+    const { buy } = flow({ quote: quoteFn, buy: buyFn })
+    await buy.loadQuote(1, 30)
+    await buy.pay(1, 30)
+    quoteFn.mockResolvedValue({ ...quote, price: quote.price + 10_000 })
+    await buy.loadQuote(1, 30)
+    await buy.pay(1, 30)
+    expect(buyFn.mock.calls[1]?.[2]).toBe(quote.price + 10_000)
+    expect(buyFn.mock.calls[1]?.[3]).not.toBe(buyFn.mock.calls[0]?.[3])
   })
 
   it('поздний расчёт прежнего выбора не перетирает расчёт нового: итог и оплата по новому тарифу', async () => {

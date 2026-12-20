@@ -15,6 +15,7 @@ var (
 	ErrAlreadyPaid   = newErr("E2050", "err.already_paid", "платёж уже зачислен")
 	ErrNoKeys        = newErr("E4050", "err.no_keys", "сначала заполните ключи кассы")
 	ErrGraceNoSquad  = newErr("E3060", "err.grace_no_squad", "сначала укажите сквады мягкого доступа")
+	ErrTariffDays    = newErr("E3061", "err.tariff_days", "срок тарифа от 1 до 3650 дней")
 )
 
 // ErrTokenOnBotScreen отвечает на bot.token общим путём настроек: токен меняют опасные действия «Настроек»

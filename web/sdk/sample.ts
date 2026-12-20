@@ -102,7 +102,12 @@ export function sampleHost(win: Window, withPlate = true): Sample {
       case 'giftBuy':
         return pay(m, q)
       case 'autorenew':
-        if (data.me.sub) data.me.sub.auto_renew = q.on
+        if (data.me.sub) {
+          // Как на сервере: автопродление с баланса спишет в конце срока, у кончившейся подписки продления нет.
+          const s = data.me.sub
+          s.auto_renew = q.on
+          s.renew_at = q.on && s.state !== 'expired' ? s.expires_at : null
+        }
         emit('me', data.me)
         return data.me
       case 'deviceDelete':

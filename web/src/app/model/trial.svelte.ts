@@ -36,7 +36,7 @@ export class FreeTrial {
 }
 
 /** Платный пробный: цена из предложения сервера, тариф и срок после него. Не хватает денег: выбор запомнил сервер,
- * дальше пополнение на разницу. Цена изменилась: главная перечитывается, на кнопке новая цена. */
+ * главная перечитывается, дальше пополнение на разницу. Цена изменилась: главная перечитывается, на кнопке новая цена. */
 export class PaidTrial {
   busy = $state(false)
   failure = $state('')
@@ -57,6 +57,8 @@ export class PaidTrial {
       router.go('/connect')
     } catch (e) {
       if (e instanceof ApiError && e.money) {
+        // Выбор запомнил сервер: пополнение берёт его из свежей главной для галки автоплатежа.
+        await me.refresh()
         router.go(`/topup/${e.money.missing}`)
       } else {
         this.failure = failText(e, get(this.#d.t))
