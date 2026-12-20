@@ -22,7 +22,8 @@ const (
 // Живого согласия с таким номером подписки нет: ждущий платёж подписки это первое списание (firstChargeTx),
 // иначе согласие подписки отозвано или не включилось, и списание идёт на баланс (strayTx).
 // Повтор уведомления о списании, которое уже зачислено, продлевает подписку, если продления ещё нет (repeatTx):
-// сбой базы после зачисления касса получает ошибкой, и её повтор доводит продление.
+// сбой базы после зачисления касса получает ошибкой, и её повтор доводит продление. Деньги первого списания идут
+// на покупку из выбора, и его повтор ничего не меняет.
 // handled false значит, что это не списание подписки (первый платёж уже наш или номер платежа известен).
 func (c *Core) subscriptionCharge(ctx context.Context, gateway string, ev GatewayEvent) (bool, error) {
 	if _, ok := c.subscriber(gateway); !ok {
@@ -121,6 +122,8 @@ func (c *Core) subChargeTx(tx Tx, gateway string, cs Consent, ev GatewayEvent, n
 // меняется на номер списания в той же транзакции, поэтому повтор уведомления найдёт платёж уже оплаченным,
 // а номер подписки переходит в согласие (bindSubTx), и следующее списание найдёт его. Зачисляется только платёж
 // подписки, который ещё не оплачен (ждёт, истёк или закрыт как неудачный: деньги касса всё равно взяла).
+// Отметка продления по номеру списания пишется тут же: повтор уведомления узнаётся как повтор списания (repeatTx)
+// и второй срок не покупает.
 func (c *Core) firstChargeTx(tx Tx, gateway string, ev GatewayEvent, now time.Time) (Payment, Payment, subOff, error) {
 	if ev.ExternalID == "" {
 		return Payment{}, Payment{}, subOff{}, errNotSubscriptionCharge
@@ -143,15 +146,18 @@ func (c *Core) firstChargeTx(tx Tx, gateway string, ev GatewayEvent, now time.Ti
 	if err != nil || credited.ID == 0 {
 		return credited, seen, subOff{}, err
 	}
+	if _, err := tx.AddNotice(credited.UserID, "recurring_sub", ev.ExternalID, now); err != nil {
+		return credited, seen, subOff{}, err
+	}
 	off, err := c.bindSubTx(tx, credited, ev.Subscription, now)
 	return credited, seen, off, err
 }
 
-// repeatTx узнаёт повтор уведомления о списании подписки, которое уже зачислено платежом p: это списание
-// по живому согласию с тем же абонентом, а не первый платёж подписки. Отдаёт согласие, иначе errNotSubscriptionCharge,
-// и повтор идёт обычным путём.
+// repeatTx узнаёт повтор уведомления о списании подписки, которое уже зачислено платежом p по живому согласию
+// с тем же абонентом. Отдаёт согласие, иначе errNotSubscriptionCharge, и повтор идёт обычным путём. Повтор первого
+// списания тоже узнаётся, но ничего не продлевает: его отметку продления записал firstChargeTx.
 func repeatTx(tx Tx, gateway string, ev GatewayEvent, p Payment) (Consent, error) {
-	if p.Recurring || p.Status != PayPaid {
+	if p.Status != PayPaid {
 		return Consent{}, errNotSubscriptionCharge
 	}
 	cs, err := tx.ConsentByRef(gateway, refHash(gateway, ev.Subscription))

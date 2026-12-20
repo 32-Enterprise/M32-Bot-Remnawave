@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/pay/gatewaytest"
@@ -261,5 +262,88 @@ func TestSubscriptionDisableCancelsAtGateway(t *testing.T) {
 	}
 	if got := e.sg.Revoked(); len(got) != 1 || got[0] != subRef {
 		t.Fatalf("отмена у кассы: %v", got)
+	}
+}
+
+// Списание подписки кассы сразу идёт на продление, поэтому «Баланс пополнен» абоненту не приходит. О деньгах
+// говорит одно сообщение: подписка продлена, срок уже оплачен самим абонентом, продлить нельзя или автоплатёж
+// отключён. Повтор уведомления после сбоя базы продлевает подписку один раз.
+func TestSubscriptionChargeMessages(t *testing.T) {
+	cases := []struct {
+		name    string
+		prep    func(t *testing.T, e *subEnv)
+		retry   bool // первое уведомление падает на сбое базы, касса присылает его снова
+		want    string
+		renewed bool
+		balance int64 // на балансе после списания
+	}{
+		{name: "продлено", want: "notify.recurring_ok", renewed: true},
+		{name: "повтор после сбоя базы", retry: true, want: "notify.recurring_ok", renewed: true},
+		{name: "срок уже оплачен абонентом", prep: func(t *testing.T, e *subEnv) {
+			e.clock.Add(time.Minute)
+			if err := e.hookState(subRef, "past_due"); err != nil {
+				t.Fatal(err)
+			}
+			e.topup(t, price)
+			if _, err := e.c.Buy(context.Background(), e.user.ID, e.plan.ID, 30); err != nil {
+				t.Fatal(err)
+			}
+			e.clock.Add(48 * time.Hour)
+		}, want: "notify.recurring_sub_covered", balance: price},
+		{name: "продлить нельзя", prep: func(t *testing.T, e *subEnv) {
+			if _, err := e.c.SaveTariff(context.Background(), core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц",
+				Active: true, Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}}); err != nil {
+				t.Fatal(err)
+			}
+		}, want: "notify.recurring_failed", balance: price},
+		{name: "автоплатёж отключён", prep: func(t *testing.T, e *subEnv) {
+			if err := e.c.DisableRecurring(context.Background(), e.user.ID); err != nil {
+				t.Fatal(err)
+			}
+		}, want: "notify.recurring_sub_stray", balance: price},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fault{}
+			faults.Store(t, f)
+			t.Cleanup(func() { faults.Delete(t) })
+			e := newSubEnv(t)
+			e.subscribe(t)
+			e.clock.Add(e.sub(t).ExpiresAt.Sub(e.clock.Now()))
+			if tc.prep != nil {
+				tc.prep(t, e)
+			}
+			e.process(t)
+			e.notes.ToUsers = nil
+			before := e.sub(t).ExpiresAt
+			if tc.retry {
+				f.armName("Tx.SaveSub", 0)
+				if err := e.renewal("charge-2", price); !errors.Is(err, errFault) {
+					t.Fatalf("сбой продления не дошёл до кассы: %v", err)
+				}
+				f.arm(0)
+			}
+			if err := e.renewal("charge-2", price); err != nil {
+				t.Fatal(err)
+			}
+			e.process(t)
+			if err := moneyOK(t, e.st); err != nil {
+				t.Fatal(err)
+			}
+			var keys []string
+			for _, n := range e.notes.ToUsers {
+				keys = append(keys, n.Key)
+			}
+			if !slices.Equal(keys, []string{tc.want}) {
+				t.Fatalf("сообщения после списания: %v, ждали %s", keys, tc.want)
+			}
+			want := before
+			if tc.renewed {
+				want = before.Add(month)
+			}
+			if got := e.sub(t).ExpiresAt; !got.Equal(want) || e.balance(t) != tc.balance {
+				t.Fatalf("срок %v, ждали %v; баланс %d, ждали %d", got, want, e.balance(t), tc.balance)
+			}
+		})
 	}
 }

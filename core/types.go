@@ -234,12 +234,14 @@ type Payment struct {
 	Amount      int64 // копейки
 	ExtAmount   int64 // сумма в валюте кассы, например в звёздах
 	ExtCurrency string
-	Recurring   bool // списание автоплатежа (звёзды, карта по согласию, подписка кассы): деньги сразу идут на продление
-	Status      PayStatus
-	ExternalID  string
-	CreatedAt   time.Time
-	PaidAt      time.Time
-	RefundedAt  time.Time // когда возвращён; нулевое время, если не возвращён
+	// Recurring: списание автоплатежа (звёзды, карта по согласию, подписка кассы), деньги сразу идут на продление.
+	// Так же помечен первый платёж подписки кассы: пока он ждёт, номер кассы у него это номер подписки.
+	Recurring  bool
+	Status     PayStatus
+	ExternalID string
+	CreatedAt  time.Time
+	PaidAt     time.Time
+	RefundedAt time.Time // когда возвращён; нулевое время, если не возвращён
 	// Source это откуда создан платёж: пусто бот и Mini App, PaySourceWeb кабинет в браузере. От этого зависит адрес возврата из кассы.
 	Source string
 	// Buyer это покупатель для запроса к кассе. Ядро заполняет его перед Create, CreateSaving и CreateSubscription,
