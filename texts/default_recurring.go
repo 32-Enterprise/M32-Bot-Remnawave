@@ -10,6 +10,8 @@ var recurringDefs = []Def{
 		En: "This payment method doesn't support autopay, choose another one"},
 	{Key: "err.subscribe_later", Default: "Автоплатёж на этот тариф подключается, когда закончится текущий. Купить тариф можно и без автоплатежа",
 		En: "Autopay for this plan can be set up when your current plan ends. You can buy the plan without autopay"},
+	{Key: "err.stars_sub_on", Default: "Автоплатёж звёздами на этот тариф уже подключён. Посмотреть или отключить его можно в разделе «Автоплатёж»",
+		En: "Stars autopay for this plan is already on. You can view or turn it off in the Autopay section"},
 
 	{Key: "err.consent_changed", Default: "Условия автоплатежа изменились, посмотрите их ещё раз",
 		En: "The autopay terms have changed, please review them again"},
@@ -69,6 +71,9 @@ var recurringDefs = []Def{
 	{Key: "notify.recurring_sub_covered", Params: []string{"amount"},
 		Default: "<b>Подписка уже продлена</b>\nПлатёжная система списала {amount} позже срока, а подписку вы к этому времени продлили сами. Деньги на балансе, автоплатёж остаётся включён.",
 		En:      "<b>Your subscription is already renewed</b>\nThe payment system charged {amount} late, and you had already renewed the subscription yourself. The money is on your balance, autopay stays on."},
+	{Key: "notify.stars_sub_twice", Params: []string{"amount"},
+		Default: "<b>Деньги на балансе</b>\nАвтоплатёж звёздами на этот тариф у вас уже есть, поэтому второй мы отменили. Списанные {amount} лежат на балансе.",
+		En:      "<b>The money is on your balance</b>\nYou already have Stars autopay for this plan, so we cancelled the second one. The {amount} charged is on your balance."},
 	{Key: "notify.recurring_sub_stray", Params: []string{"amount"},
 		Default: "<b>Деньги на балансе</b>\nПлатёжная система списала {amount} по отключённому автоплатежу. Мы зачислили их на баланс и отменяем этот автоплатёж в платёжной системе.",
 		En:      "<b>The money is on your balance</b>\nThe payment system charged {amount} for an autopay that is turned off. We put the money on your balance and are cancelling that autopay in the payment system."},

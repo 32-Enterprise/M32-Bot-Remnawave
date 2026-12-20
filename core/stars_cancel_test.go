@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"sync"
 	"testing"
@@ -146,5 +147,77 @@ func TestLiveStarSubsAfterDisable(t *testing.T) {
 	}
 	if subs, err := e.c.LiveStarSubs(ctx, e.user.ID); err != nil || len(subs) != 0 {
 		t.Fatalf("после отключения: %+v %v", subs, err)
+	}
+}
+
+// Первое списание второго автоплатежа звёздами на тот же тариф, пока идёт первый (по старому счёту): номер первого
+// остаётся, и отключение или бан отменяют в Telegram обе подписки. Вторая отменяется сразу, её деньги остаются
+// на балансе и срок не продлевают, абонент получает одно сообщение.
+func TestSecondStarSubSameTariff(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name string
+		stop func(t *testing.T, e *starsEnv)
+	}{
+		{"отключение", func(t *testing.T, e *starsEnv) {
+			if err := e.c.DisableRecurring(ctx, e.user.ID); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"бан", func(t *testing.T, e *starsEnv) {
+			if err := e.c.Ban(ctx, core.AsActor(owner), e.user.ID, ""); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e, f := newStarSubsEnv(t)
+			before, err := e.c.Sub(ctx, e.user.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			money := balance(t, e.st, e.user.ID)
+			for range 2 { // повтор того же списания ничего не добавляет
+				if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "second-1", 100, true); err != nil {
+					t.Fatal(err)
+				}
+			}
+			tc.stop(t, e)
+			for range 2 {
+				e.process(t)
+			}
+			tg := strconv.FormatInt(e.user.TgID, 10)
+			got := f.list()
+			slices.Sort(got)
+			if want := []string{tg + ":second-1", tg + ":sub-1"}; !slices.Equal(got, want) {
+				t.Fatalf("отмена в Telegram: %v, ждали %v", got, want)
+			}
+			after, err := e.c.Sub(ctx, e.user.ID)
+			if err != nil || !after.ExpiresAt.Equal(before.ExpiresAt) {
+				t.Fatalf("вторая подписка продлила срок: %v → %v (%v)", before.ExpiresAt, after.ExpiresAt, err)
+			}
+			if b := balance(t, e.st, e.user.ID); b != money+15000 {
+				t.Fatalf("деньги второй подписки: баланс %d, ждали %d", b, money+15000)
+			}
+			if n := notified(e.env, "notify.stars_sub_twice"); n != 1 {
+				t.Fatalf("сообщений о второй подписке %d, ждали 1", n)
+			}
+		})
+	}
+}
+
+// Пока идёт автоплатёж звёздами на тариф, второй на этот тариф не оформляется. Отключённый не мешает оформить заново.
+func TestCheckStarsSubLive(t *testing.T) {
+	ctx := context.Background()
+	e, _ := newStarSubsEnv(t)
+	if err := e.c.CheckStarsSub(ctx, e.user.ID, e.tariff.ID); !errors.Is(err, core.ErrStarsSubOn) {
+		t.Fatalf("второй автоплатёж на тот же тариф: %v", err)
+	}
+	if err := e.c.DisableRecurring(ctx, e.user.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.c.CheckStarsSub(ctx, e.user.ID, e.tariff.ID); err != nil {
+		t.Fatalf("после отключения: %v", err)
 	}
 }
