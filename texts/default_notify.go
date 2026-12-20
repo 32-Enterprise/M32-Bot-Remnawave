@@ -152,6 +152,8 @@ var notifyDefs = []Def{
 		En: "🌐 Money moved from the web admin: {amount}, user {user_id} ({action}), session address {ip}. Not you? Close the sessions in settings."},
 	{Key: "admin.owner_web_action", Params: []string{"action", "details", "ip"}, Default: "🌐 Действие из веб-админки: {action}, {details}, адрес сессии {ip}. Не вы? Закройте сессии в настройках.",
 		En: "🌐 Action from the web admin: {action}, {details}, session address {ip}. Not you? Close the sessions in settings."},
+	{Key: "admin.owner_stars_refund", Params: []string{"payment", "stars", "amount", "ip"}, Default: "🌐 Звёзды вернули из веб-админки: платёж {payment}, {stars|звезда|звезды|звёзд} = {amount}, адрес сессии {ip}. Не вы? Закройте сессии в настройках.",
+		En: "🌐 Stars refunded from the web admin: payment {payment}, {stars|star|stars} = {amount}, session address {ip}. Not you? Close the sessions in settings."},
 	{Key: "admin.helper_days", Params: []string{"admin", "user_id", "days"}, Default: "💸 Помощник {admin} выдал {days|день|дня|дней} абоненту {user_id}",
 		En: "💸 Helper {admin} gave {days|day|days} to user {user_id}"},
 	{Key: "admin.promo_bruteforce", Default: "🚨 Подбор промокодов: больше 300 попыток за 10 минут",

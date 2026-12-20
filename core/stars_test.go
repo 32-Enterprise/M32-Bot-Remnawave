@@ -100,8 +100,12 @@ func TestRefundStars(t *testing.T) {
 	e.process(t)
 	web := 0
 	for _, n := range e.notes.ToAdmins {
-		if n.Key == "admin.owner_web_action" && n.Vars["ip"] == "203.0.113.9" {
+		if n.Key == "admin.owner_stars_refund" && n.Vars["ip"] == "203.0.113.9" {
 			web++
+			// Сумма звёздами и рублями, как в других тревогах о звёздах: копейки бот пишет рублями.
+			if n.Vars["payment"] != fmt.Sprint(p.ID) || n.Vars["stars"] != fmt.Sprint(inv.ExtAmount) || n.Vars["amount"] != "30000" {
+				t.Fatalf("сумма в уведомлении о возврате: %+v", n.Vars)
+			}
 		}
 	}
 	if web != 1 {

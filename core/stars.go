@@ -150,7 +150,9 @@ func (c *Core) RefundStars(ctx context.Context, actor Actor, paymentID int64) er
 		if err := c.undoPayment(tx, p, now); err != nil {
 			return "", nil, err
 		}
-		if err := c.ownerWeb(ctx, tx, a, "payment.refund", "платёж "+itoa(p.ID)+", "+itoa(p.Amount), now); err != nil {
+		// Сумма звёздами и рублями, как в других тревогах о звёздах: копейки бот пишет рублями.
+		vars := map[string]string{"payment": itoa(p.ID), "stars": itoa(p.ExtAmount), "amount": itoa(p.Amount)}
+		if err := c.ownerWebAlert(ctx, tx, a, "admin.owner_stars_refund", vars, now); err != nil {
 			return "", nil, err
 		}
 		return itoa(p.ID), map[string]string{"amount": itoa(p.Amount)}, nil
