@@ -27,6 +27,15 @@ func (s Subscription) InGrace(now time.Time) bool {
 	return s.Status == SubActive && !s.GraceUntil.IsZero() && now.Before(s.GraceUntil)
 }
 
+// consentPlan это тариф и срок, на которые у подписки берётся согласие на автоплатёж: у платного пробного это тариф
+// после него.
+func (s Subscription) consentPlan() (tariffID int64, days int) {
+	if s.Trial {
+		return s.AfterTariffID, s.AfterDays
+	}
+	return s.TariffID, s.PeriodDays
+}
+
 // EndsAt это когда панель отключит абонента: конец мягкого доступа, а без него срок подписки.
 func (s Subscription) EndsAt() time.Time {
 	if !s.GraceUntil.IsZero() {

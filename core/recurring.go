@@ -216,10 +216,7 @@ func (c *Core) proposal(tx Tx, userID int64) (ConsentProposal, error) {
 	if err != nil {
 		return ConsentProposal{}, err
 	}
-	tid, days := sub.TariffID, sub.PeriodDays
-	if sub.Trial {
-		tid, days = sub.AfterTariffID, sub.AfterDays
-	}
+	tid, days := sub.consentPlan()
 	t, err := tx.Tariff(tid)
 	if err != nil {
 		return ConsentProposal{}, err
