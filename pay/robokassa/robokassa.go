@@ -186,13 +186,14 @@ func shpParams(form url.Values) []string {
 // Ack это ответ на ResultURL: слово OK и номер счёта, иначе касса повторяет уведомление.
 func (g *Gateway) Ack(ev core.GatewayEvent) string { return "OK" + ev.ExternalID }
 
-// opState это ответ OpState: код результата, код состояния счёта и сумма в валюте магазина.
+// opState это ответ OpState: код результата, код и время состояния счёта и сумма в валюте магазина.
 type opState struct {
 	Result struct {
 		Code int `xml:"Code"`
 	} `xml:"Result"`
 	State struct {
-		Code int `xml:"Code"`
+		Code int    `xml:"Code"`
+		Date string `xml:"StateDate"` // 2026-11-27T12:00:05.0000000+03:00
 	} `xml:"State"`
 	Info struct {
 		OutSum string `xml:"OutSum"`
@@ -224,11 +225,13 @@ func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent
 	if resp.StatusCode/100 != 2 {
 		return core.GatewayEvent{}, fmt.Errorf("касса Robokassa ответила кодом %d", resp.StatusCode)
 	}
-	return eventFromXML(raw, id)
+	return eventFromXML(raw, id, p)
 }
 
 // eventFromXML разбирает ответ OpState. Состояния: 100 оплачен, 10 отменён, 60 возврат, остальные ждут.
-func eventFromXML(raw []byte, id int64) (core.GatewayEvent, error) {
+// InvId это наш номер платежа, поэтому счёт, оплаченный до создания платежа p, относится к другому счёту
+// с тем же номером и не засчитывается.
+func eventFromXML(raw []byte, id int64, p core.Payment) (core.GatewayEvent, error) {
 	var st opState
 	if err := xml.Unmarshal(raw, &st); err != nil {
 		return core.GatewayEvent{}, errors.New("ответ Robokassa не разобран")
@@ -239,6 +242,9 @@ func eventFromXML(raw []byte, id int64) (core.GatewayEvent, error) {
 	ev := core.GatewayEvent{PaymentID: id, ExternalID: strconv.FormatInt(id, 10), Status: core.PayPending}
 	switch st.State.Code {
 	case 100:
+		if at, err := time.Parse(time.RFC3339, st.State.Date); err == nil && pay.PaidBefore(at, p) {
+			return ev, pay.ErrOtherInvoice
+		}
 		cents, err := pay.Kopecks(st.Info.OutSum)
 		if err != nil {
 			return core.GatewayEvent{}, errors.New("сумма счёта Robokassa не разобрана")

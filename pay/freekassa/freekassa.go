@@ -169,9 +169,12 @@ type apiOrder struct {
 	Amount   json.Number `json:"amount"`
 	Currency string      `json:"currency"`
 	Status   int         `json:"status"`
+	Date     string      `json:"date"` // дата заказа без пояса: 2026-11-27 12:00:00
 }
 
 // Status спрашивает заказ у API (POST /orders). Без API-ключа сверка недоступна.
+// paymentId это наш номер платежа, поэтому заказ, созданный до платежа, относится к другому счёту
+// с тем же номером и не засчитывается.
 func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent, error) {
 	shop, key := g.cfg.Secret("freekassa.shop_id"), g.cfg.Secret("freekassa.api_key")
 	if key == "" {
@@ -198,11 +201,12 @@ func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent
 	if resp.StatusCode/100 != 2 {
 		return core.GatewayEvent{}, fmt.Errorf("FreeKassa ответила кодом %d", resp.StatusCode)
 	}
-	return eventFromAPI(raw, p.ExternalID)
+	return eventFromAPI(raw, p)
 }
 
-// eventFromAPI разбирает ответ API и находит в нём наш заказ.
-func eventFromAPI(raw []byte, order string) (core.GatewayEvent, error) {
+// eventFromAPI разбирает ответ API и находит в нём заказ платежа p.
+func eventFromAPI(raw []byte, p core.Payment) (core.GatewayEvent, error) {
+	order := p.ExternalID
 	var out struct {
 		Type   string     `json:"type"`
 		Orders []apiOrder `json:"orders"`
@@ -222,6 +226,10 @@ func eventFromAPI(raw []byte, order string) (core.GatewayEvent, error) {
 		ev := core.GatewayEvent{PaymentID: id, ExternalID: order, ExtAmount: cents, Status: core.PayPending}
 		switch o.Status {
 		case 1:
+			// дату без пояса читаем как UTC: по Москве она только позже, и оплата платежа не отсекается
+			if at, err := time.Parse(time.DateTime, o.Date); err == nil && pay.PaidBefore(at, p) {
+				return ev, pay.ErrOtherInvoice
+			}
 			ev.Status = core.PayPaid
 		case 6:
 			ev.Status = core.PayRefunded

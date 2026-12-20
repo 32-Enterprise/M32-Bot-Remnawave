@@ -167,20 +167,19 @@ func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent
 	case res.Status == "expired":
 		ev.Status = core.PayFailed
 	}
-	return g.withAmount(ev, res)
+	return withAmount(ev, res)
 }
 
-// withAmount кладёт в оплаченное событие сумму сессии, если валюта та, что в настройках.
-// Другая валюта это ошибка: сверять центы с чужой валютой нельзя.
-func (g *Gateway) withAmount(ev core.GatewayEvent, s session) (core.GatewayEvent, error) {
+// withAmount кладёт в оплаченное событие сумму и валюту сессии. С валютой счёта, которая сохранена у платежа,
+// их сверяет ядро: счёт мог быть выставлен до смены stripe.currency, а сумму в другой валюте ядро не зачислит.
+func withAmount(ev core.GatewayEvent, s session) (core.GatewayEvent, error) {
 	if ev.Status != core.PayPaid {
 		return ev, nil
 	}
-	cur, _ := currencyCode(g.cfg.String(keyCurrency))
-	if !strings.EqualFold(s.Currency, cur) {
-		return core.GatewayEvent{}, errors.New("валюта оплаты Stripe не совпала с настройкой")
+	if s.Currency == "" {
+		return core.GatewayEvent{}, errors.New("в оплате Stripe нет валюты")
 	}
-	ev.ExtAmount = s.AmountTotal
+	ev.ExtAmount, ev.ExtCurrency = s.AmountTotal, strings.ToUpper(s.Currency)
 	return ev, nil
 }
 

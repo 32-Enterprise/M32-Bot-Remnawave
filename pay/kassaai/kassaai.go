@@ -244,7 +244,8 @@ func (g *Gateway) allowed(remote string) bool {
 	return false
 }
 
-// Status спрашивает заказ у API (POST /orders) по нашему номеру платежа.
+// Status спрашивает заказ у API (POST /orders) по нашему номеру платежа. Заказ, созданный до платежа,
+// относится к другому счёту с тем же номером и не засчитывается.
 func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent, error) {
 	if !g.Configured() || p.ExternalID == "" {
 		return core.GatewayEvent{}, errors.New("нет ключей Kassa AI или номера платежа")
@@ -260,6 +261,7 @@ func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent
 			Amount   json.Number `json:"amount"`
 			Currency string      `json:"currency"`
 			Status   int         `json:"status"`
+			Date     string      `json:"date"` // дата заказа без пояса: 2026-11-27 12:00:00
 		} `json:"orders"`
 	}
 	if json.Unmarshal(raw, &out) != nil || out.Type != "success" {
@@ -277,6 +279,10 @@ func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent
 		ev := core.GatewayEvent{PaymentID: id, ExternalID: p.ExternalID, ExtAmount: cents, Status: core.PayPending}
 		switch o.Status {
 		case 1:
+			// дату без пояса читаем как UTC: по Москве она только позже, и оплата платежа не отсекается
+			if at, err := time.Parse(time.DateTime, o.Date); err == nil && pay.PaidBefore(at, p) {
+				return ev, pay.ErrOtherInvoice
+			}
 			ev.Status = core.PayPaid
 		case 6:
 			ev.Status = core.PayRefunded

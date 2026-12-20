@@ -76,3 +76,36 @@ func TestAlertSumsInGatewayCurrency(t *testing.T) {
 		})
 	}
 }
+
+// Касса, которая сообщает валюту оплаты, зачисляется, только если это валюта счёта (регистр кода не важен):
+// суммы в разных валютах не сравнить. В тревоге о сумме пришедшая сумма идёт в валюте оплаты.
+func TestCreditInvoiceCurrency(t *testing.T) {
+	e := newEnv(t)
+	if err := e.cfg.Set("fake.enabled", "true"); err != nil {
+		t.Fatal(err)
+	}
+	e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner,
+		Gateways: []core.Gateway{&curFake{Fake: gatewaytest.Fake{Secret: "s"}, cur: "USD", ext: 316}}})
+	ctx := context.Background()
+	p, _, err := e.c.CreatePayment(ctx, e.user.ID, "fake", 30000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := core.GatewayEvent{ExternalID: p.ExternalID, ExtAmount: 316, ExtCurrency: "EUR", Status: core.PayPaid}
+	if err := e.c.Credit(ctx, "fake", ev); !errors.Is(err, core.ErrAmountMismatch) {
+		t.Fatalf("оплата в другой валюте: ждали ErrAmountMismatch, получили %v", err)
+	}
+	got := ""
+	for _, a := range adminTasks(t, e) {
+		if a.Key == "admin.amount_mismatch" {
+			got = a.Vars["got"]
+		}
+	}
+	if got != "3,16 EUR" || e.balance(t) != 0 {
+		t.Fatalf("оплата в другой валюте: в тревоге %q, баланс %d", got, e.balance(t))
+	}
+	ev.ExtCurrency = "usd"
+	if err := e.c.Credit(ctx, "fake", ev); err != nil || e.balance(t) != 30000 {
+		t.Fatalf("оплата в валюте счёта: %v, баланс %d", err, e.balance(t))
+	}
+}
