@@ -1,7 +1,8 @@
 <script lang="ts">
   // Подписка вида «Карта»: сама карта, срок, трафик и места реквизитами (название слева, значение справа),
   // автопродление переключателем, подключить и продлить, автоплатёж, ждущая смена тарифа, докупка, новая ссылка
-  // и выход словами внизу. Опасное подтверждается шторкой. Действия в model/sub.svelte.ts.
+  // и выход словами внизу. Без подписки «Купить», а в браузере под ним тоже выход. Опасное подтверждается шторкой.
+  // Действия в model/sub.svelte.ts.
   import Async from '../../../lib/Async.svelte'
   import { useT } from '../../../lib/context'
   import { date, devices, money, traffic } from '../../../lib/texts'
@@ -30,6 +31,11 @@
       {#if !s}
         <p class="lead rise d1">{$t('app.home_none_hint')}</p>
         <button class="btn wide rise d2" type="button" onclick={() => router.go('/buy')}>{$t('app.home_buy')}</button>
+        {#if !tg}
+          <Block class="d3">
+            <List>{@render out()}</List>
+          </Block>
+        {/if}
       {:else}
         <div class="solo rise d1"><SubCard sub={s} brand={m.app_name} lang={m.lang} ending={homeKind(m) === 'ending'} /></div>
         <Block class="d2">
@@ -61,24 +67,27 @@
         <Block class="d5">
           <List>
             <Row tone="danger" title={$t('app.sub_revoke')} sub={$t('app.card_revoke_hint')} onclick={() => (act.asking = 'revoke')} />
-            {#if !tg}
-              <Row title={$t('app.logout')} onclick={() => app.session.logout(false)} />
-              <Row tone="danger" title={$t('app.logout_all')} onclick={() => (act.asking = 'all')} />
-            {/if}
+            {#if !tg}{@render out()}{/if}
           </List>
         </Block>
 
         {#if act.asking === 'revoke'}
           <Ask title={$t('app.sub_revoke_confirm')} hint={$t('app.sub_revoke_hint')} ok={$t('app.sub_revoke')} busy={act.busy} failure={act.failure} onok={() => act.revokeLink()} onclose={() => (act.asking = '')} />
-        {:else if act.asking === 'all'}
-          <Ask title={$t('app.logout_all_confirm')} ok={$t('app.logout_all')} onok={() => app.session.logout(true)} onclose={() => (act.asking = '')} />
         {:else if act.asking === 'cancel' && s.next}
           <Ask title={$t('app.sub_cancel_confirm')} ok={$t('app.sub_cancel')} busy={act.busy} failure={act.failure} onok={() => act.cancelPlan()} onclose={() => (act.asking = '')} />
         {/if}
       {/if}
+      {#if act.asking === 'all'}
+        <Ask title={$t('app.logout_all_confirm')} ok={$t('app.logout_all')} onok={() => app.session.logout(true)} onclose={() => (act.asking = '')} />
+      {/if}
     {/snippet}
   </Async>
 </Page>
+
+{#snippet out()}
+  <Row title={$t('app.logout')} onclick={() => app.session.logout(false)} />
+  <Row tone="danger" title={$t('app.logout_all')} onclick={() => (act.asking = 'all')} />
+{/snippet}
 
 <style>
   .lead {

@@ -220,11 +220,11 @@ func (c *Core) PendingChoice(ctx context.Context, userID int64) (PendingBuy, boo
 const minAutopayDays = 2
 
 // renewPrice это цена продления в момент now: цена срока и, для того же тарифа, пока период продолжается,
-// оплаченные докупленные устройства. Ровно столько спишет покупка (buyTx), поэтому столько же стоит в согласии
-// и в списании.
+// оплаченные докупленные устройства (у тарифа без лимита устройств без них). Ровно столько спишет покупка
+// (buyTx), поэтому столько же стоит в согласии и в списании.
 func (c *Core) renewPrice(t Tariff, p Period, s Subscription, has bool, now time.Time) int64 {
 	if has {
-		return p.Price + devicesCost(c, s.renewDevices(t.ID, now), p.Days)
+		return p.Price + renewDevicesCost(c, s, t, p.Days, now)
 	}
 	return p.Price
 }

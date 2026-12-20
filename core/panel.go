@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -58,17 +57,27 @@ type PanelDevice struct {
 	App  string
 }
 
+// ErrPanelOther значит, что под сохранённым номером абонента в панели другой пользователь. Для ядра это то же, что
+// «не найдено»: errors.Is(err, ErrNotFound) для неё истинно.
+var ErrPanelOther = fmt.Errorf("под номером абонента в панели другой пользователь: %w", ErrNotFound)
+
 // Panel это панель Remnawave глазами ядра. Реализует её пакет panel, в тестах стоит фейк.
+// Пользователь под сохранённым идентификатором u.Ref это абонент u, только если совпадает имя, второе имя или
+// Telegram ID: панель могли восстановить из копии или сменить на новую, и номер в 3.x мог достаться другому.
 type Panel interface {
-	// Sync приводит абонента к состоянию u. Повторный вызов с тем же u ничего не меняет.
+	// Sync приводит абонента к состоянию u. Повторный вызов с тем же u ничего не меняет. Другого пользователя под
+	// u.Ref не трогает: ищет абонента по имени, а нет его, заводит заново.
 	Sync(ctx context.Context, u PanelUser) (PanelResult, error)
-	Get(ctx context.Context, ref string) (PanelResult, error)
-	Devices(ctx context.Context, ref string) ([]PanelDevice, error)
-	DeleteDevice(ctx context.Context, ref, hwid string) error
-	ResetDevices(ctx context.Context, ref string) error
-	RevokeLink(ctx context.Context, ref string) (PanelResult, error)
-	// ResetTraffic обнуляет счётчик израсходованного трафика абонента.
-	ResetTraffic(ctx context.Context, ref string) error
+	// Get читает абонента u по u.Ref. Под ним другой пользователь: ErrPanelOther, как будто абонента нет.
+	Get(ctx context.Context, u PanelUser) (PanelResult, error)
+	// Devices, DeleteDevice, ResetDevices и RevokeLink работают с абонентом u: тем, кого нашла бы Sync. Нет его:
+	// ErrNotFound.
+	Devices(ctx context.Context, u PanelUser) ([]PanelDevice, error)
+	DeleteDevice(ctx context.Context, u PanelUser, hwid string) error
+	ResetDevices(ctx context.Context, u PanelUser) error
+	RevokeLink(ctx context.Context, u PanelUser) (PanelResult, error)
+	// ResetTraffic обнуляет счётчик израсходованного трафика абонента u: того, кого нашла бы Sync. Нет его: ErrNotFound.
+	ResetTraffic(ctx context.Context, u PanelUser) error
 	// EachUser читает всех пользователей панели страницами. Только чтение, для импорта.
 	EachUser(ctx context.Context, fn func(PanelPage) error) error
 }
@@ -80,19 +89,10 @@ const gib = 1 << 30
 // чтобы сверка не переименовывала перенесённых пользователей. Описание не пишется: панель может показать его
 // абоненту в приложении строкой объявления, а служебная подпись там не нужна. Подпись прежних версий стирается.
 func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelUser {
-	p := PanelUser{
-		Ref:              s.PanelUUID,
-		Username:         panelName(u),
-		TgID:             u.TgID,
-		ExpireAt:         s.EndsAt(),
-		Enabled:          s.Live(now) && u.BannedAt.IsZero(),
-		StaleDescription: fmt.Sprintf("worker user %d", u.ID),
-	}
-	if s.Own.Username != "" { // перенесён из панели: имя там остаётся своё
-		p.Username = s.Own.Username
-	} else if u.TgID != 0 && u.Email != "" {
-		p.AltUsername = mailName(u.ID)
-	}
+	p := panelWho(s, u)
+	p.ExpireAt = s.EndsAt()
+	p.Enabled = s.Live(now) && u.BannedAt.IsZero()
+	p.StaleDescription = fmt.Sprintf("worker user %d", u.ID)
 	if s.InGrace(now) {
 		return c.graceUser(p, s, t)
 	}
@@ -112,6 +112,18 @@ func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelU
 	p.Reset, p.Squads = t.Reset, t.Squads
 	p.TrafficBytes, p.Devices = Limits(s, t)
 	p.Squads = keptSquads(p.Squads, s)
+	return p
+}
+
+// panelWho это абонент в панели без лимитов: сохранённый номер, имя, второе имя и Telegram ID. По ним панель узнаёт
+// своего абонента под номером, а нет его там, находит по имени.
+func panelWho(s Subscription, u User) PanelUser {
+	p := PanelUser{Ref: s.PanelUUID, Username: panelName(u), TgID: u.TgID}
+	if s.Own.Username != "" { // перенесён из панели: имя там остаётся своё
+		p.Username = s.Own.Username
+	} else if u.TgID != 0 && u.Email != "" {
+		p.AltUsername = MailName(u.ID)
+	}
 	return p
 }
 
@@ -167,10 +179,10 @@ func (c *Core) loadWant(ctx context.Context, subID int64) (PanelUser, Subscripti
 }
 
 // keepSquads снимает сквады абонента в панели перед тем, как мягкий доступ их заменит. Снимок один на мягкий доступ.
-func (c *Core) keepSquads(ctx context.Context, sub Subscription) error {
+func (c *Core) keepSquads(ctx context.Context, want PanelUser, sub Subscription) error {
 	var squads []string
 	if sub.PanelUUID != "" {
-		got, err := c.panel.Get(ctx, sub.PanelUUID)
+		got, err := c.panel.Get(ctx, want)
 		if err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
@@ -205,7 +217,7 @@ func (c *Core) dropKeptSquads(ctx context.Context, subID int64) error {
 func (c *Core) syncSub(ctx context.Context, subID int64) error {
 	want, sub, err := c.loadWant(ctx, subID)
 	if err == nil && sub.InGrace(c.clock.Now()) && !sub.GraceSquadsKept {
-		if err = c.keepSquads(ctx, sub); err == nil {
+		if err = c.keepSquads(ctx, want, sub); err == nil {
 			want, sub, err = c.loadWant(ctx, subID)
 		}
 	}
@@ -242,57 +254,6 @@ func (c *Core) syncSub(ctx context.Context, subID int64) error {
 	})
 }
 
-// resetGiveUp это после скольких неудачных попыток задача перестаёт ждать сброса счётчика трафика: подписка
-// всё равно приводится к состоянию, а админы узнают о сбое.
-const resetGiveUp = 5
-
-func runPanelSync(ctx context.Context, c *Core, payload []byte, attempts int) error {
-	var t PanelSyncTask
-	if err := json.Unmarshal(payload, &t); err != nil {
-		return err
-	}
-	if t.ResetTraffic {
-		if err := c.resetTraffic(ctx, t, attempts); err != nil {
-			return err
-		}
-	}
-	return c.syncSub(ctx, t.SubID)
-}
-
-// resetTraffic обнуляет счётчик трафика до синхронизации, если подписка всё ещё в том положении, ради которого
-// сброс ставили: тот же мягкий доступ идёт (вход) или он тот же закончился продлением (выход). Иначе ничего не
-// делает. После resetGiveUp неудач сбрасывать перестаёт и зовёт админов.
-func (c *Core) resetTraffic(ctx context.Context, t PanelSyncTask, attempts int) error {
-	var sub Subscription
-	err := c.store.Tx(ctx, func(tx Tx) error {
-		var err error
-		sub, err = tx.Sub(t.SubID)
-		return err
-	})
-	if errors.Is(err, ErrNotFound) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	same := sub.GraceUntil.Unix() == t.Grace
-	if t.Leave {
-		same = sub.GraceUntil.IsZero() && sub.GraceEndedAt.Unix() == t.Grace
-	}
-	if !same || sub.PanelUUID == "" {
-		return nil // положение изменилось или абонента в панели ещё нет: сбрасывать нечего
-	}
-	err = c.panel.ResetTraffic(ctx, sub.PanelUUID)
-	if err == nil || errors.Is(err, ErrNotFound) {
-		return nil
-	}
-	if attempts < resetGiveUp {
-		return err
-	}
-	c.log.Warn("счётчик трафика не сброшен", "sub", sub.ID, "err", c.shortErr(err))
-	return c.ReportError(ctx, "admin.traffic_reset_failed", map[string]string{"user_id": itoa(sub.UserID)})
-}
-
 // splitList разбирает «a, b,,c» в [a b c].
 func splitList(raw string) []string {
 	var out []string
@@ -310,11 +271,11 @@ func splitList(raw string) []string {
 // У перенесённой подписки имя своё и остаётся.
 func panelName(u User) string {
 	if u.TgID == 0 {
-		return mailName(u.ID)
+		return MailName(u.ID)
 	}
 	return fmt.Sprintf("u%d", u.TgID)
 }
 
-// mailName это почтовое имя абонента в панели: e<номер>, не короче трёх знаков, как требует панель: e01-e09,
-// дальше e10, e11 и так далее.
-func mailName(id int64) string { return fmt.Sprintf("e%02d", id) }
+// MailName это почтовое имя абонента без Telegram: e<номер>, не короче трёх знаков, как требует панель: e01-e09,
+// дальше e10, e11 и так далее. Под этим именем абонент и в панели, и в сообщениях админам.
+func MailName(id int64) string { return fmt.Sprintf("e%02d", id) }

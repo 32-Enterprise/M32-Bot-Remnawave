@@ -180,8 +180,9 @@ func (c *Core) RefundStars(ctx context.Context, actor Actor, paymentID int64) er
 
 // undoPayment отменяет зачисление платежа после возврата: сначала бонусы за него (unwindRef), потом деньги самого
 // платежа с баланса вместе с замороженными в открытой заявке на вывод (takeBack), чего не хватило, покрывает coverRest:
-// ждущая смена тарифа, незабранные подарки, дни подписки. Абонент получает сообщение «платёж возвращён» один раз:
-// статус меняется из «оплачен» только однажды.
+// ждущая смена тарифа, незабранные подарки, дни подписки. Снимается только остаток Amount - PartRefunded: записанные
+// частичные возвраты админ правит по тревоге. Абонент получает сообщение «платёж возвращён» один раз: статус
+// меняется из «оплачен» только однажды.
 func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 	spent, err := refSpent(tx, p)
 	if err != nil {
@@ -198,11 +199,12 @@ func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 	if err := enqueueNotify(tx, NotifyTask{UserID: p.UserID, Key: "notify.refunded", Vars: vars}, now); err != nil {
 		return err
 	}
-	take, err := c.takeBack(tx, entry{UserID: p.UserID, Reason: ReasonRefund, Ref: RefRefund, RefID: p.ID}, p.Amount, reasonOwnRefund, now)
+	rest := p.Amount - p.PartRefunded
+	take, err := c.takeBack(tx, entry{UserID: p.UserID, Reason: ReasonRefund, Ref: RefRefund, RefID: p.ID}, rest, reasonOwnRefund, now)
 	if err != nil {
 		return err
 	}
-	return c.coverRest(tx, p.UserID, p.Amount-take, now)
+	return c.coverRest(tx, p.UserID, rest-take, now)
 }
 
 // StarsFor30 отдаёт цену автоплатежа звёздами на тариф: 30-дневный срок по текущему курсу, с округлением вверх.

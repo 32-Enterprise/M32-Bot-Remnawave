@@ -171,9 +171,7 @@ func (c *Core) chargeOne(ctx context.Context, id int64) (bool, error) {
 		if cs.Scheduled {
 			return nil // списывает касса, нам остаётся принять уведомление
 		}
-		before := time.Duration(c.cfg.Int("recurring.before_hours")) * time.Hour
-		window := min(before, time.Duration(sub.PeriodDays)*day/2)
-		if !sub.Live(now) || sub.ExpiresAt.Sub(now) > window || now.Before(cs.NextAt) {
+		if !sub.Live(now) || sub.ExpiresAt.Sub(now) > c.autopayWindow(sub.PeriodDays) || now.Before(cs.NextAt) {
 			return nil
 		}
 		n := 1

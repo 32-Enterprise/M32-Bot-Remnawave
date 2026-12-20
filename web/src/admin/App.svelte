@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { errText } from './api'
   import { session, loadMe, logout } from './session.svelte'
   import { SETTINGS, can, menuFor, partsOf, place, route, sectionOf } from './menu'
   import { menuLive, refreshMenu, resetMenu } from './menuState.svelte'
@@ -33,10 +34,15 @@
     return () => confirms.stop()
   })
 
+  // Выход не дошёл до сервера: сообщение вместо админки, после перезагрузки страница спросит сервер заново.
   async function out() {
     confirms.stop()
     resetMenu()
-    await logout()
+    try {
+      await logout()
+    } catch (e) {
+      fail = errText(e)
+    }
   }
 
   const me = $derived(session.me)

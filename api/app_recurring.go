@@ -101,7 +101,7 @@ func (a *App) paidTrial(w http.ResponseWriter, r *http.Request, au Auth) (any, e
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	if in.TariffID <= 0 || in.Days <= 0 || in.Days > 3650 {
+	if in.TariffID <= 0 || in.Days <= 0 {
 		return nil, core.ErrInvalid
 	}
 	o, err := a.Core.BuyTrial(r.Context(), au.User.ID, in.TariffID, in.Days, in.Price, in.Key)

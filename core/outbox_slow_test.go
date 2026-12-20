@@ -33,7 +33,7 @@ func (p *hangPanel) Sync(context.Context, core.PanelUser) (core.PanelResult, err
 	return core.PanelResult{}, p.hang()
 }
 
-func (p *hangPanel) Get(context.Context, string) (core.PanelResult, error) {
+func (p *hangPanel) Get(context.Context, core.PanelUser) (core.PanelResult, error) {
 	return core.PanelResult{}, p.hang()
 }
 
@@ -178,7 +178,7 @@ func TestHungMailDoesNotHoldPanel(t *testing.T) {
 	if n := e.st.Pending(core.KindPanelSync); n != 0 {
 		t.Fatalf("синхронизация ждёт за письмами: писем отправлялось %d", slow.calls)
 	}
-	if got, err := e.panel.Get(ctx, sub.PanelUUID); err != nil || !got.ExpireAt.Equal(sub.ExpiresAt) {
+	if got, err := e.panel.Get(ctx, core.PanelUser{Ref: sub.PanelUUID, Username: mailName(e.u.ID)}); err != nil || !got.ExpireAt.Equal(sub.ExpiresAt) {
 		t.Fatalf("в панели срок %v (%v), в базе %v", got.ExpireAt, err, sub.ExpiresAt)
 	}
 	if n := e.st.Pending(core.KindMail); n != 60 {

@@ -214,8 +214,10 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	case core.PayPaid:
 		ev.ExtAmount, err = rubAmount(amount, f.Get("Currency"))
 	case core.PayRefunded:
-		// В Refund сумма это сколько вернули: возврат бывает частичным, ядро сверит её с платежом.
+		// Refund приходит на каждый возврат отдельно: сумма этого возврата и его номер TransactionId. Ядро складывает
+		// возвраты платежа и по номеру узнаёт повтор уведомления.
 		ev.Refunded, err = rubAmount(amount, f.Get("Currency"))
+		ev.RefundID = f.Get("TransactionId")
 	}
 	if ev.Status == core.PayPaid && validToken(f.Get("Token")) {
 		ev.Method = f.Get("Token")

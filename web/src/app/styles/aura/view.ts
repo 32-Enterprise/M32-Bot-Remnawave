@@ -111,14 +111,15 @@ export function orbsOf(me: MeResponse, main: { kind: string; to: string; key: st
   return out.slice(0, 4)
 }
 
-/** Третья плитка главной: автоплатёж с картой, автопродление с баланса, продление с ценой или покупка для пробной. */
+/** Третья плитка главной: автоплатёж с картой, автопродление с баланса, продление с ценой или покупка для пробной.
+ * Запланировано ли продление и чем спишут, говорит сервер: в мягком доступе с баланса уже не продлить. */
 export type RenewTile = 'autopay' | 'autorenew' | 'renew' | 'buy'
 
 export function renewTile(me: MeResponse): RenewTile {
   const s = me.sub
   if (!s || s.trial || s.imported) return 'buy'
-  if (me.recurring.consent?.status === 'active') return 'autopay'
-  return s.auto_renew ? 'autorenew' : 'renew'
+  if (s.renew_at) return s.renew_autopay ? 'autopay' : 'autorenew'
+  return 'renew'
 }
 
 /** Срок словами: целые годы по 365 дней годами, целые месяцы по 30 дней месяцами («3 месяца»), остальное днями. */

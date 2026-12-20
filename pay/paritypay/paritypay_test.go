@@ -45,6 +45,12 @@ func read(t testing.TB, name string) string {
 // fakeAPI проверяет ключи и отдаёт записанные ответы. Сумма счёта 300 рублей.
 func fakeAPI(t *testing.T, statusFile string) *httptest.Server {
 	t.Helper()
+	return fakeAPIAmount(t, statusFile, "300.00")
+}
+
+// fakeAPIAmount то же, но статус счёта приходит с суммой amount.
+func fakeAPIAmount(t *testing.T, statusFile, amount string) *httptest.Server {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-ShopId") != "shop-test" || r.Header.Get("X-SecretKey") != "key-one" {
 			w.WriteHeader(http.StatusUnauthorized)
@@ -60,7 +66,7 @@ func fakeAPI(t *testing.T, statusFile string) *httptest.Server {
 			}
 			_, _ = w.Write([]byte(read(t, "create_ok.json")))
 		case r.Method == http.MethodGet && r.URL.Path == "/v2/invoice/status" && r.URL.Query().Get("id") == extID:
-			_, _ = w.Write([]byte(strings.ReplaceAll(read(t, statusFile), "{{AMOUNT}}", "300.00")))
+			_, _ = w.Write([]byte(strings.ReplaceAll(read(t, statusFile), "{{AMOUNT}}", amount)))
 		default:
 			http.NotFound(w, r)
 		}
@@ -119,6 +125,24 @@ func TestStatus(t *testing.T) {
 		if want == core.PayPaid && ev.ExtAmount != 30000 {
 			t.Fatalf("сумма %d", ev.ExtAmount)
 		}
+	}
+}
+
+// Вебхук называет сумму счёта, а API кассы меньшую: ядру уходит сумма -1, и оплата не зачисляется.
+func TestHookAmountMismatchNotCredited(t *testing.T) {
+	srv := fakeAPIAmount(t, "status_paid.json", "100.00")
+	g := newGW(srv)
+	if ev, err := g.Verify(hook(core.Payment{ID: 1}, 30000, "key-two")); err != nil || ev.ExtAmount != -1 {
+		t.Errorf("вебхук на 300 ₽, в API 100 ₽: %+v (%v)", ev, err)
+	}
+	e := gatewaytest.NewEnv(t, g)
+	p, _, err := e.Core.CreatePayment(t.Context(), e.User.ID, "paritypay", 30000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Post(hook(e.Store.Payment(p.ID), 30000, "key-two"))
+	if b := e.Balance(t); b != 0 {
+		t.Fatalf("зачислено %d по сумме вебхука", b)
 	}
 }
 

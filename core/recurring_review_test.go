@@ -10,13 +10,21 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
-// setDevices докупает устройства подписке в обход ядра: цена продления растёт на их стоимость.
+// setDevices даёт тарифу предел устройств и докупает их подписке в обход ядра: цена продления растёт на их стоимость.
 func (e *recEnv) setDevices(t *testing.T, n int) {
 	t.Helper()
 	if err := e.cfg.Set("addons.device_month", "3000"); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.st.Tx(context.Background(), func(tx core.Tx) error {
+		tr, err := tx.Tariff(e.plan.ID)
+		if err != nil {
+			return err
+		}
+		tr.Devices = 3
+		if _, err := tx.SaveTariff(tr); err != nil {
+			return err
+		}
 		s, err := tx.SubByUser(e.user.ID)
 		if err != nil {
 			return err
