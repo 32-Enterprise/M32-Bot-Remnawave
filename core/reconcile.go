@@ -173,12 +173,13 @@ func differs(s Subscription, got PanelResult, banned bool, wantDevices int, now 
 }
 
 // deviceLimitToCheck это лимит устройств, который сверка ждёт в панели. Минус один: не сверять. Безлимитные тарифы
-// (0) и перенесённые из панели подписки сверка не трогает: у них лимит в панели может быть своим.
+// (0) и перенесённые из панели подписки сверка не трогает: у них лимит в панели может быть своим. У пробного лимит
+// из trial.devices сверяется и при 0: экраны тогда пишут «без лимита», и в панели лимита быть не должно.
 func (c *Core) deviceLimitToCheck(s Subscription, t Tariff, u User, now time.Time) int {
 	if s.Imported {
 		return -1
 	}
-	if want := c.panelUser(s, u, t, now).Devices; want > 0 {
+	if want := c.panelUser(s, u, t, now).Devices; want > 0 || (s.Trial && want == 0) {
 		return want
 	}
 	return -1
