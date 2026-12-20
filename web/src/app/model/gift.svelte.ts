@@ -1,5 +1,5 @@
 // Подарок: оплата с баланса по цене с экрана, одноразовая ссылка, показ ссылки незабранного подарка заново и возврат
-// денег за него.
+// денег за него. Ключ повтора оплаты по тарифу, сроку и цене, как у покупки себе.
 import { get } from 'svelte/store'
 import { actionKey, withKey } from '../../lib/actionKey'
 import { ApiError } from '../../lib/api'
@@ -26,6 +26,8 @@ export class GiftFlow {
   #gifts: Loader<GiftsResponse>
   #tariffs: Loader<TariffsResponse> | null
   #key = actionKey()
+  // Тариф, срок и цена, с которыми ушёл текущий ключ: повтор после обрыва идёт с ним, другой выбор с новым.
+  #keyFor = ''
 
   /** tariffs это список, из которого экран берёт цену: после E3016 он перечитывается. */
   constructor(d: ModelDeps, gifts: Loader<GiftsResponse>, tariffs: Loader<TariffsResponse> | null = null) {
@@ -38,6 +40,9 @@ export class GiftFlow {
    * сервер ничего не списал, список тарифов перечитывается, и экран показывает новую цену. */
   async pay(tariffId: number, days: number, price: number): Promise<void> {
     const { ep, me, router } = this.#d
+    const what = `${tariffId}:${days}:${price}`
+    if (what !== this.#keyFor) this.#key.reset()
+    this.#keyFor = what
     this.busy = true
     this.failure = ''
     try {
