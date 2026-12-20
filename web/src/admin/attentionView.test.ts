@@ -49,14 +49,31 @@ describe('пункты «Нужно внимание»', () => {
     expect(v.tone).toBe('accent')
   })
 
-  it('зависшие задачи дают ссылки на абонентов, кнопка к первому', () => {
-    const v = signalView(signal({ kind: 'stuck_tasks', screen: 'users', count: 5, users: [5, 7] }), now)
+  it('зависшие задачи панели дают ссылки на абонентов, кнопка к первому', () => {
+    const v = signalView(signal({ kind: 'stuck_tasks', screen: 'users', target: 'panel', count: 5, users: [5, 7] }), now)
     expect(v.title).toBe('5 задач панели зависли')
+    expect(v.text).toContain('Панель не отвечает')
     expect(v.users).toEqual([
       { id: 5, href: '#/users/5' },
       { id: 7, href: '#/users/7' },
     ])
     expect(v.href).toBe('#/users/5')
+  })
+
+  it('зависшие письма, уведомления в Telegram и отмены звёзд называют свой вид, а не панель', () => {
+    const view = (target: string, count: number) => signalView(signal({ kind: 'stuck_tasks', screen: 'users', target, count, users: [5] }), now)
+    const mail = view('mail', 3)
+    expect(mail.title).toBe('3 письма абонентам не уходят')
+    expect(mail.text).toContain('почт')
+    const tg = view('telegram', 3)
+    expect(tg.title).toBe('3 уведомления в Telegram не уходят')
+    expect(tg.text).toContain('Telegram')
+    const stars = view('stars', 1)
+    expect(stars.title).toBe('1 отмена автоплатежа звёздами не проходит')
+    for (const v of [mail, tg, stars]) {
+      expect(`${v.title} ${v.text}`).not.toMatch(/[Пп]анел/)
+      expect(v.users).toEqual([{ id: 5, href: '#/users/5' }])
+    }
   })
 
   it('поддержка без группы и контакта ведёт к контакту в «Настройках»', () => {
