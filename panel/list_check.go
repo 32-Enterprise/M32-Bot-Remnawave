@@ -213,12 +213,17 @@ func squadsOf(raw json.RawMessage) ([]string, string) {
 
 func subURLOf(raw json.RawMessage) (string, bool) {
 	s, ok := safeText(raw)
-	if !ok {
-		return "", false
-	}
-	u, err := url.Parse(s)
-	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+	if !ok || linkOf(s) == "" {
 		return "", false
 	}
 	return s, true
+}
+
+// linkOf это ссылка подписки s, если это адрес http или https с хостом, иначе пусто.
+func linkOf(s string) string {
+	u, err := url.Parse(s)
+	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+		return ""
+	}
+	return s
 }

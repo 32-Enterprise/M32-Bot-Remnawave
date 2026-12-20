@@ -13,7 +13,8 @@ import (
 // это расхождение, и синхронизация создаёт его заново. Другой пользователь под номером абонента для сверки то же,
 // что пустое место: его она не трогает, а у подписки без доступа сбрасывает такой номер (dropStaleRefs). Проход
 // идёт долго, и найденная разница перепроверяется по свежей подписке, её тарифу и текущему времени (stillDiffers):
-// что поменялось за проход, то не расхождение. Возвращает число расхождений.
+// что поменялось за проход, то не расхождение. Ссылку подписки выдаёт панель: сменённую там (перевыпуск в панели,
+// новый домен подписок) сверка записывает в базу, и это не расхождение. Возвращает число расхождений.
 func (c *Core) Reconcile(ctx context.Context) (int, error) {
 	subs, err := c.store.SubsInPanel(ctx)
 	if err != nil {
@@ -45,6 +46,11 @@ func (c *Core) Reconcile(ctx context.Context) (int, error) {
 		} else if err != nil {
 			c.log.Warn("сверка: панель не ответила", "sub", s.ID, "err", err)
 			continue
+		}
+		if got.SubURL != "" && got.SubURL != s.SubURL {
+			if err := c.takeLink(ctx, s, got.SubURL); err != nil {
+				return 0, err
+			}
 		}
 		if !differs(s, got, !u.BannedAt.IsZero(), c.deviceLimitToCheck(s, t, u, now), now) {
 			continue
