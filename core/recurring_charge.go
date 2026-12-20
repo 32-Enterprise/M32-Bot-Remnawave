@@ -171,6 +171,13 @@ func (c *Core) chargeOne(ctx context.Context, id int64) (bool, error) {
 		case last.Status != AttemptFailed || last.N >= consentMaxFails:
 			return nil // ждём ответа кассы, уже оплачено или попытки кончились
 		default:
+			prev, err := tx.Payment(last.PaymentID)
+			if err != nil {
+				return err
+			}
+			if prev.Status == PayRefunded {
+				return nil // списание этого срока вернули: в этом сроке не повторяем, и в мягком доступе тоже (dropRefunded)
+			}
 			n = last.N + 1
 		}
 		p = Payment{UserID: cs.UserID, Gateway: cs.Gateway, Amount: cs.Amount, ExtAmount: cs.Amount, ExtCurrency: "RUB",
