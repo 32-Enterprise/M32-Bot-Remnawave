@@ -64,17 +64,18 @@ func (r *botRun) ours(tx Tx, m MigUser) (User, error) {
 	return tx.UserByEmail(m.Email)
 }
 
-// create заводит абонента бота: с Telegram ID и именем в Telegram или по подтверждённой почте. Событие
-// «новый абонент» админам не идёт, итог переезда приходит владельцу одним сообщением.
+// create заводит абонента бота: с Telegram ID и именем в Telegram или по подтверждённой почте, с датой регистрации
+// из бэкапа (signupAt). Событие «новый абонент» админам не идёт, итог переезда приходит владельцу одним сообщением.
 func (r *botRun) create(tx Tx, m MigUser, now time.Time) (User, error) {
 	lang := m.Lang
 	if !validLang(lang) {
 		lang = cmp.Or(r.c.cfg.String("lang.default"), "ru")
 	}
+	at := signupAt(m.CreatedAt, now)
 	if m.TgID > 0 {
-		return createUserTx(tx, m.TgID, m.Username, lang, "", now)
+		return newUserTx(tx, User{TgID: m.TgID, Username: m.Username, Lang: lang, CreatedAt: at}, "")
 	}
-	return newUserTx(tx, User{Email: m.Email, EmailVerifiedAt: now, Lang: lang, CreatedAt: now}, "")
+	return newUserTx(tx, User{Email: m.Email, EmailVerifiedAt: now, Lang: lang, CreatedAt: at}, "")
 }
 
 // emptyUser говорит, что у абонента у нас нет ни денег, ни подписки: его можно дополнить данными бота.
