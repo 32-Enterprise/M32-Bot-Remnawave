@@ -123,7 +123,8 @@ func (c *Core) subChargeTx(tx Tx, gateway string, cs Consent, ev GatewayEvent, n
 // а номер подписки переходит в согласие (bindSubTx), и следующее списание найдёт его. Зачисляется только платёж
 // подписки, который ещё не оплачен (ждёт, истёк или закрыт как неудачный: деньги касса всё равно взяла).
 // Отметка продления по номеру списания пишется тут же: повтор уведомления узнаётся как повтор списания (repeatTx)
-// и второй срок не покупает.
+// и второй срок не покупает. Первый платёж абонент оплатил сам, как пополнение, а покупка из выбора идёт после
+// зачисления и может не выйти (цена выросла, выбор устарел): «Баланс пополнен» говорит ему, что деньги на балансе.
 func (c *Core) firstChargeTx(tx Tx, gateway string, ev GatewayEvent, now time.Time) (Payment, Payment, subOff, error) {
 	if ev.ExternalID == "" {
 		return Payment{}, Payment{}, subOff{}, errNotSubscriptionCharge
@@ -147,6 +148,10 @@ func (c *Core) firstChargeTx(tx Tx, gateway string, ev GatewayEvent, now time.Ti
 		return credited, seen, subOff{}, err
 	}
 	if _, err := tx.AddNotice(credited.UserID, "recurring_sub", ev.ExternalID, now); err != nil {
+		return credited, seen, subOff{}, err
+	}
+	if err := enqueueNotify(tx, NotifyTask{UserID: credited.UserID, Key: "notify.topup",
+		Vars: map[string]string{"amount": itoa(credited.Amount)}}, now); err != nil {
 		return credited, seen, subOff{}, err
 	}
 	off, err := c.bindSubTx(tx, credited, ev.Subscription, now)

@@ -378,6 +378,7 @@ func findPayment(tx Tx, gateway string, ev GatewayEvent) (Payment, error) {
 
 // afterTopup сообщает абоненту и админам о пополнении. Деньги списания автоплатежа сразу идут на продление:
 // абонент узнаёт о нём сообщением о продлении или о том, что продлить не вышло (renewAttempt, renewSubscription).
+// У первого платежа подписки кассы та же отметка, «Баланс пополнен» о нём пишет firstChargeTx.
 func (c *Core) afterTopup(tx Tx, p Payment, now time.Time) error {
 	amount := strconv.FormatInt(p.Amount, 10)
 	if !p.Recurring {

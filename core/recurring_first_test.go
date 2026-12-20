@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -226,6 +227,49 @@ func TestSubscriptionFirstChargeEdges(t *testing.T) {
 			}
 			if e.consent(t).Status != core.ConsentActive || paidCount(e.st) != 2 {
 				t.Fatalf("второе списание по согласию: оплачено %d", paidCount(e.st))
+			}
+		})
+	}
+}
+
+// Первый платёж подписки абонент платит сам, как пополнение: «Баланс пополнен», «Автоплатёж подключён» и покупка
+// тарифа из выбора. Покупка не вышла (цена выросла, пока абонент подтверждал подписку в банке): деньги на балансе,
+// и абонент знает это из «Баланс пополнен».
+func TestSubscriptionFirstChargeMessages(t *testing.T) {
+	cases := []struct {
+		name    string
+		price   int64 // цена тарифа к первому списанию
+		want    []string
+		balance int64
+	}{
+		{"тариф куплен из выбора", price, []string{"notify.topup", "notify.recurring_on", "notify.bought"}, 0},
+		{"покупка не вышла", 30000, []string{"notify.topup", "notify.recurring_on"}, price},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newSubEnv(t)
+			_, sub := e.firstSub(t)
+			if tc.price != price {
+				if _, err := e.c.SaveTariff(context.Background(), core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц",
+					Active: true, Periods: []core.Period{{Days: 30, Price: tc.price}}, Squads: []string{"a", "b"}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e.process(t)
+			e.notes.ToUsers = nil
+			if err := e.hookCharge(sub, "charge-1", price); err != nil {
+				t.Fatal(err)
+			}
+			e.process(t)
+			if err := moneyOK(t, e.st); err != nil {
+				t.Fatal(err)
+			}
+			var keys []string
+			for _, n := range e.notes.ToUsers {
+				keys = append(keys, n.Key)
+			}
+			if !slices.Equal(keys, tc.want) || e.balance(t) != tc.balance {
+				t.Fatalf("сообщения после первого списания: %v, ждали %v; баланс %d, ждали %d", keys, tc.want, e.balance(t), tc.balance)
 			}
 		})
 	}
