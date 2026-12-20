@@ -36,8 +36,11 @@ type ListedUser struct {
 	DeviceLimit       int
 	TrafficReset      Strategy
 	// Squads это uuid внутренних сквадов.
-	Squads    []string
-	SubURL    string
+	Squads []string
+	SubURL string
+	// ShortUUID это короткий UUID из ссылки подписки. Пусто, если панель его не прислала или он не годится:
+	// пользователь из-за этого не пропускается.
+	ShortUUID string
 	CreatedAt time.Time
 }
 

@@ -223,3 +223,62 @@ func TestShortEmailUserCreatedInPanel(t *testing.T) {
 		t.Fatalf("в панели не то, ждали %s: %+v", want, users)
 	}
 }
+
+// Переезд на новую панель 3.x с той же базой: номера в панели идут заново, и под номером абонента там другой
+// пользователь. Сверка и синхронизация его не трогают, абонент заводится заново, подписка ведёт на его новый номер.
+func TestNewPanelOtherUserBehindSavedID(t *testing.T) {
+	s, uid := newCoreStore(t)
+	ctx := context.Background()
+	clock := coretest.NewClock(time.Now().UTC().Truncate(time.Second))
+	cfg := coretest.NewConfig(t)
+	world := func(p *paneltest.Panel) *core.Core {
+		return core.New(core.Deps{Store: s, Clock: clock, Config: cfg,
+			Panel: panel.CoreAdapter{Client: panel.New(p.URL(), paneltest.Token, nil)}, OwnerID: 1})
+	}
+	c := world(paneltest.New(t, paneltest.V3))
+	tr, err := c.SaveTariff(ctx, c.ConsoleActor(), core.Tariff{Name: "Месяц", Active: true, Squads: []string{"11111111-1111-1111-1111-111111111111"},
+		Periods: []core.Period{{Days: 30, Price: 100}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coretest.Adjust(ctx, c, uid, 100, "тест"); err != nil {
+		t.Fatal(err)
+	}
+	sub, err := coretest.Buy(ctx, c, uid, tr.ID, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ProcessDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	saved, _ := s.SubByUser(ctx, uid)
+
+	fresh := paneltest.New(t, paneltest.V3)
+	until := clock.Now().Add(90 * 24 * time.Hour)
+	if ref := fresh.Add(paneltest.User{Username: "u2002", TelegramID: 2002, Status: "ACTIVE", ExpireAt: until}); ref != saved.PanelUUID {
+		t.Fatalf("у другого пользователя номер %s, ждали %s", ref, saved.PanelUUID)
+	}
+	c = world(fresh)
+	if n, err := c.Reconcile(ctx); err != nil || n != 1 {
+		t.Fatalf("сверка: ждали одно расхождение, получили %d (%v)", n, err)
+	}
+	if _, err := c.ProcessDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	users := fresh.Users()
+	if len(users) != 2 {
+		t.Fatalf("в панели %d пользователей: %+v", len(users), users)
+	}
+	if o := users[0]; o.Username != "u2002" || o.TelegramID != 2002 || o.Status != "ACTIVE" || !o.ExpireAt.Equal(until) {
+		t.Fatalf("другой пользователь изменён: %+v", o)
+	}
+	if n := users[1]; n.Username != "u1001" || n.Status != "ACTIVE" || !n.ExpireAt.Equal(sub.ExpiresAt) {
+		t.Fatalf("абонент заведён не так: %+v", n)
+	}
+	if got, _ := s.SubByUser(ctx, uid); got.PanelUUID != fresh.Ref("u1001") || got.SubURL == saved.SubURL {
+		t.Fatalf("подписка ведёт на %q (%s), а не на %q", got.PanelUUID, got.SubURL, fresh.Ref("u1001"))
+	}
+	if n, err := c.Reconcile(ctx); err != nil || n != 0 {
+		t.Fatalf("после синхронизации остались расхождения: %d (%v)", n, err)
+	}
+}

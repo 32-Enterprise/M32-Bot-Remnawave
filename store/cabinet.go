@@ -122,8 +122,10 @@ func (t *coreTx) PruneCabinet(before time.Time) error {
 	if _, err := t.q.ExecContext(t.ctx, "DELETE FROM email_codes WHERE expires_at < ?", before.Unix()); err != nil {
 		return err
 	}
-	// Отметки ключей повтора покупок нужны на время, пока страница может повторить запрос.
-	if _, err := t.q.ExecContext(t.ctx, `DELETE FROM notices WHERE kind LIKE 'req\_%' ESCAPE '\' AND sent_at < ?`, before.Unix()); err != nil {
+	// Отметки ключей повтора покупок нужны на время, пока страница может повторить запрос. Отметка выдачи дней
+	// остаётся: кнопка «+7 дней» под событием срабатывает один раз навсегда.
+	if _, err := t.q.ExecContext(t.ctx, `DELETE FROM notices WHERE kind LIKE 'req\_%' ESCAPE '\' AND kind <> ? AND sent_at < ?`,
+		core.GrantMark, before.Unix()); err != nil {
 		return err
 	}
 	// Отметки недостач для сводки хранятся 30 дней: before это «сейчас минус сутки», поэтому отступаем ещё на 29.

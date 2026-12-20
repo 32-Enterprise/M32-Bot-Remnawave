@@ -34,9 +34,9 @@ var permExempt = map[string]string{
 	"LinkEmailConfirm": whyUser, "LinkEmailStart": whyUser, "LinkTgStart": whyUser, "LiveConsent": whyUser,
 	"LiveStarSubs": whyUser, "LogoutAll": whyUser, "MarkReachable": whyUser, "MarkUnreachable": whyUser,
 	"MyGifts": whyUser, "MyPayment": whyUser, "PendingChoice": whyUser, "Quote": whyUser, "RefStats": whyUser, "RefMoney": whyUser, "RequestWithdraw": whyUser, "CancelWithdraw": whyUser, "UserWithdraw": whyUser,
-	"RememberBuy": whyUser, "RenameDevice": whyUser, "ResetDevices": whyUser, "RevokeLink": whyUser,
+	"RememberBuy": whyUser, "RenewOf": whyUser, "RenameDevice": whyUser, "ResetDevices": whyUser, "RevokeLink": whyUser,
 	"SetAutoRenew": whyUser, "SetLang": whyUser, "SetMailSubscription": whyUser, "SetNotifyMail": whyUser,
-	"SetScreen": whyUser, "Sub": whyUser, "Trial": whyUser, "AutoTrial": whyUser, "UnlinkTelegram": whyUser, "Serving": whyUser,
+	"SetScreen": whyUser, "Sub": whyUser, "TariffsFor": whyUser, "Trial": whyUser, "AutoTrial": whyUser, "UnlinkTelegram": whyUser, "Serving": whyUser,
 	"Feature": whyRead, "Features": whyRead, "Need": whyRead, "ScreenPhotoFor": whyRead, "AppMode": whyRead, "Palette": whyRead, "AppName": whyRead, "AppNameOf": whyRead, "EndingSoon": whyRead, "RefDays": whyRead, "RefReward": whyRead, "WithdrawOn": whyRead, "WithdrawMin": whyRead,
 	"RefreshScreenPhoto": whyJob,
 	"User":               whyUser, "UserByTg": whyUser, "TgUnlinkUntil": whyUser, "LegalNeeded": whyUser, "TrialOpen": whyUser,
@@ -50,7 +50,7 @@ var permExempt = map[string]string{
 	// Ворота админки: кука или секрет из ссылки и есть проверка, прав у посетителя ещё нет.
 	"AdminGateEnter": whyLogin, "AdminGatePass": whyLogin,
 
-	"AnswerConfirm": whyButton, "AnswerLogin": whyButton, "AnswerLoginCode": whyButton,
+	"AnswerConfirm": whyButton, "AnswerConfirmRun": whyButton, "AnswerLogin": whyButton, "AnswerLoginCode": whyButton,
 	"WebLoginAnswer": whyButton, "LinkTgConfirm": whyButton, "LinkTgCancel": whyButton,
 
 	"AutoRenewDue": whyJob, "ChargeDue": whyJob, "CleanCabinet": whyJob, "CleanSupport": whyJob, "CleanBotImports": whyJob,
@@ -64,7 +64,8 @@ var permExempt = map[string]string{
 	"Buy": whyTestOnly, "BuyDevice": whyTestOnly, "BuyTraffic": whyTestOnly, "CancelPlan": whyTestOnly,
 	"AdminAdjust": whyTestOnly, "GrantDays": whyTestOnly, "ConfirmManual": whyTestOnly,
 
-	"AllowAllAdminIPs": whyStart, "SetOwnerPassword": whyStart, "OnApproved": whyStart,
+	"AllowAllAdminIPs": whyStart, "SetOwnerPassword": whyStart, "OnApproved": whyStart, "Live": whyStart,
+	"Settle":          "служебная: служба ждёт работу после «Да», которая идёт в фоне, перед закрытием базы",
 	"EnsureAdminGate": whyStart, "AdminGateOff": whyStart, "SetBotTitle": whyStart,
 	"SetChatTopics": "служебная: бот записывает темы, которые сам создал в уже привязанной группе",
 

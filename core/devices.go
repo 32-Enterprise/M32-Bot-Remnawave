@@ -17,6 +17,20 @@ func (c *Core) panelSub(ctx context.Context, userID int64) (Subscription, error)
 	return s, nil
 }
 
+// panelOwner отдаёт абонента в панели для подписки с номером: сам номер, имя, второе имя и Telegram ID. По ним панель
+// находит своего абонента, а не того, кто сейчас под сохранённым номером.
+func (c *Core) panelOwner(ctx context.Context, userID int64) (PanelUser, error) {
+	s, err := c.panelSub(ctx, userID)
+	if err != nil {
+		return PanelUser{}, err
+	}
+	u, err := c.store.User(ctx, userID)
+	if err != nil {
+		return PanelUser{}, err
+	}
+	return panelWho(s, u), nil
+}
+
 // panelErr прячет ошибку панели от абонента за понятным кодом, а саму ошибку пишет в журнал.
 func (c *Core) panelErr(op string, err error) error {
 	if err == nil || errors.Is(err, ErrPanelPending) || errors.Is(err, ErrNotFound) {
@@ -27,15 +41,19 @@ func (c *Core) panelErr(op string, err error) error {
 }
 
 // Devices отдаёт устройства абонента из панели: к ним добавлены своё имя абонента и приложение из белого списка.
+// Абонента в панели нет ни под номером, ни под именем: устройств нет.
 func (c *Core) Devices(ctx context.Context, userID int64) ([]PanelDevice, error) {
 	if err := c.Need(FeatureDevices); err != nil {
 		return nil, err
 	}
-	s, err := c.panelSub(ctx, userID)
+	who, err := c.panelOwner(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	list, err := c.panel.Devices(ctx, s.PanelUUID)
+	list, err := c.panel.Devices(ctx, who)
+	if errors.Is(err, ErrNotFound) {
+		list, err = nil, nil
+	}
 	if err := c.panelErr("devices", err); err != nil {
 		return nil, err
 	}

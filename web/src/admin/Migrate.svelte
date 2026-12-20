@@ -48,6 +48,7 @@
 
   async function apply() {
     note = ''
+    error = ''
     const res = await send<AdminSettingResult>('apply')
     if (res) {
       trackPending(res)

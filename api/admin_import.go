@@ -25,7 +25,11 @@ type AdminImportReport struct {
 	Skipped  []AdminImportSkip   `json:"skipped"` // первые из пропущенных, для примера
 }
 
-func (a *adminAPI) importPreview(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
+// importPreview это пробный прогон импорта: он читает всю панель, поэтому сроки ответа у него длиннее общих.
+func (a *adminAPI) importPreview(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
+	if err := longRequest(w); err != nil {
+		return nil, err
+	}
 	rep, err := a.d.Core.PreviewImport(r.Context(), ad.Actor)
 	if err != nil {
 		return nil, err

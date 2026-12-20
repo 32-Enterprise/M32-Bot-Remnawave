@@ -17,7 +17,7 @@ import (
 var adminCodes = map[string]bool{
 	"E1051": true, "E1052": true, "E1053": true, "E1054": true, "E1055": true, "E1056": true, "E1057": true, "E1058": true, "E1059": true,
 	"E1060": true, "E1061": true, "E1062": true, "E1063": true, "E1064": true, "E1065": true,
-	"E2002": true, "E2003": true, "E2050": true, "E4005": true, "E4050": true, "E4051": true, "E3060": true, "E5080": true,
+	"E2002": true, "E2003": true, "E2050": true, "E4005": true, "E4050": true, "E4051": true, "E3060": true, "E3061": true, "E5080": true,
 	"E6001": true, "E6003": true, "E6004": true, "E6005": true, "E6006": true, "E6007": true, "E6009": true, "E6010": true,
 	// Свой дизайн Mini App: настройки и архив правит владелец, превью смотрит он же.
 	"E7050": true, "E7051": true, "E7052": true, "E7060": true, "E7061": true, "E7062": true, "E7063": true, "E7064": true,
