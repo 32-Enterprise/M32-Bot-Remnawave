@@ -50,7 +50,7 @@ func planGift(tx Tx, userID int64, g Gift, now time.Time) (buyPlan, error) {
 	same := b.exists && !b.sub.Trial && b.sub.TariffID == g.TariffID
 	// Ждущая смена одна. Тот же тариф её не трогает и просто продлевается, другой подождёт: подарок остаётся целым.
 	if b.exists && b.sub.NextTariffID != 0 && !same {
-		return b, ErrPlanQueued
+		return b, planQueued(tx, b.sub)
 	}
 	b.queue = b.exists && b.sub.switchWaits(g.TariffID, now)
 	// Денег подарок не списывает, поэтому в ждущей смене нечего возвращать на баланс получателя.

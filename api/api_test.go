@@ -14,7 +14,7 @@ import (
 )
 
 // fakeTexts отдаёт текст «<язык>:<ключ>», чтобы тест видел, что текст взят по ключу и на нужном языке.
-func fakeTexts(key, lang string) string {
+func fakeTexts(key, lang string, _ map[string]string) string {
 	if lang == "" {
 		lang = "ru"
 	}

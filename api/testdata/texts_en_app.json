@@ -591,6 +591,7 @@
     "err.gift_gone": "This gift has expired. Ask your friend to send a new one",
     "err.gift_not_found": "Gift not found, check the link",
     "err.gift_off": "Gifts aren't available right now",
+    "err.gift_plan_wait": "The “{tariff}” gift begins on {date}. You can renew or change your plan after that",
     "err.gift_self": "You can't claim your own gift, send the link to a friend",
     "err.grace_no_squad": "Set the grace access squads first",
     "err.import_busy": "A move is already running. Wait for the result in Telegram",

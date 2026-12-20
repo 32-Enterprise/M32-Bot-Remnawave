@@ -250,7 +250,7 @@ func (a *app) serve(ctx context.Context, ln net.Listener) error {
 
 // appAPI собирает HTTP API кабинета: ядро, тексты на языке абонента и счета Stars через Telegram.
 func appAPI(c *core.Core, cfg *settings.Settings, tx *texts.Texts, t *telegram, env Env, botToken func() string, log *slog.Logger) http.Handler {
-	srv := api.New(api.Deps{Log: log, Text: func(key, lang string) string { return tx.Render(key, lang, nil) }})
+	srv := api.New(api.Deps{Log: log, Text: tx.Render})
 	api.RegisterApp(srv, api.AppDeps{
 		Core: c, Config: cfg, BotToken: botToken, BotName: t.botName,
 		PublicURL: env.PublicURL, DLKey: env.SecretKey, Texts: tx.ByPrefix,

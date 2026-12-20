@@ -1,6 +1,7 @@
 package api
 
 import (
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -185,5 +186,41 @@ func TestAddonsNeedMoneyAndTrial(t *testing.T) {
 	decode(t, rec, &body)
 	if rec.Code != 402 || body.Money == nil || body.Money.Price != 15000 || body.Money.Missing != 15000 {
 		t.Fatalf("нет денег на докупку: %d %+v", rec.Code, body)
+	}
+}
+
+// Пока ждёт смена тарифа подарком, покупка в кабинете получает отказ E5076: в тексте тариф подарка и день, когда он
+// включится, совета отменить смену нет.
+func TestGiftPlanWaitErrorText(t *testing.T) {
+	e := newAppEnv(t)
+	s := realTextsServer(t, e)
+	buyer, friend := e.login(21), e.login(22)
+	month := e.tariff("Месяц", 25000, 3, 100)
+	year := e.tariff("Год", 200000, 5, 0)
+	e.bought(22, month)
+	e.topup(21, 200000)
+	var gift GiftBuyResponse
+	decode(t, e.as(buyer, "POST", "/api/app/gift/buy", giftBody(year, "")), &gift)
+	if rec := e.as(friend, "POST", "/api/app/gift/claim", `{"code":"`+gift.Code+`"}`); rec.Code != 200 {
+		t.Fatalf("подарок: %d %s", rec.Code, rec.Body)
+	}
+	body := e.withKey("/api/app/buy", `{"tariff_id":`+itoa(month.ID)+`,"days":30,"price":25000}`)
+	r := httptest.NewRequest("POST", "/api/app/buy", strings.NewReader(body))
+	r.RemoteAddr = "10.0.0.1:5555"
+	for k, v := range map[string]string{"Content-Type": "application/json", "X-Worker": "1", "Authorization": "Bearer " + friend} {
+		r.Header.Set(k, v)
+	}
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, r)
+	var bad ErrorBody
+	decode(t, rec, &bad)
+	u, _ := e.c.UserByTg(t.Context(), 22)
+	sub, err := e.c.Sub(t.Context(), u.ID)
+	if err != nil || sub.NextTariffID != year.ID {
+		t.Fatalf("смена подарком не ждёт: %+v %v", sub, err)
+	}
+	want := "Подарок «Год» включится " + sub.ExpiresAt.Format("02.01.2006") + ". Продлить или сменить тариф можно после этого"
+	if rec.Code != 409 || bad.Code != "E5076" || bad.Text != want {
+		t.Fatalf("покупка при подарочной смене: %d %+v", rec.Code, bad)
 	}
 }

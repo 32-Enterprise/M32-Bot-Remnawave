@@ -20,8 +20,8 @@ type Handler func(w http.ResponseWriter, r *http.Request) (any, error)
 
 // Deps это то, что нужно серверу снаружи.
 type Deps struct {
-	// Text отдаёт текст по ключу на языке lang. Пустой lang значит язык по умолчанию.
-	Text func(key, lang string) string
+	// Text отдаёт текст по ключу на языке lang с подстановками vars. Пустой lang значит язык по умолчанию.
+	Text func(key, lang string, vars map[string]string) string
 	// Log принимает подробности внутренних ошибок. Секреты чистит сам журнал.
 	Log *slog.Logger
 	// Now это часы для лимита запросов. Пусто: настоящее время.
