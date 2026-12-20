@@ -22,6 +22,8 @@ export function payView(p: AdminPayment) {
     paid: dt(p.paid_at),
     canConfirm: p.can_confirm,
     canRefund: p.can_refund,
+    // Частичные возвраты кассы: сколько вернули всего и когда последний. Зачисление они не отменяют.
+    partRefund: p.part_refunded > 0 ? `Частично возвращено ${rub(p.part_refunded)} (${dt(p.part_refunded_at)})` : '',
   }
 }
 

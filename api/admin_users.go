@@ -84,6 +84,10 @@ type AdminPayment struct {
 	GatewayTitle string `json:"gateway_title"`
 	CanConfirm   bool   `json:"can_confirm"`
 	CanRefund    bool   `json:"can_refund"`
+	// PartRefunded это сколько касса вернула по платежу частями, копейки, а PartRefundedAt когда пришёл последний
+	// частичный возврат. Зачисление они не отменяют.
+	PartRefunded   int64      `json:"part_refunded"`
+	PartRefundedAt *time.Time `json:"part_refunded_at"`
 }
 
 // AdminAudit это строка журнала действий.
@@ -231,7 +235,7 @@ func paymentDTO(r core.PaymentRow) AdminPayment {
 	p := r.Payment
 	return AdminPayment{ID: p.ID, UserID: p.UserID, Username: r.Username, Gateway: p.Gateway, Amount: p.Amount,
 		Status: string(p.Status), CreatedAt: p.CreatedAt, PaidAt: optTime(p.PaidAt), GatewayTitle: r.GatewayTitle,
-		CanConfirm: r.CanConfirm, CanRefund: r.CanRefund}
+		CanConfirm: r.CanConfirm, CanRefund: r.CanRefund, PartRefunded: p.PartRefunded, PartRefundedAt: optTime(p.PartRefundedAt)}
 }
 
 func auditDTO(e core.AuditRow) AdminAudit {

@@ -46,7 +46,7 @@ func (c *Core) partialRefund(tx Tx, p Payment, ev GatewayEvent, now time.Time) (
 }
 
 // reverse отменяет зачисление, когда касса сообщила о возврате или оспаривании оплаты: деньги снимаются
-// с баланса, а чего не хватило, срезается днями подписки. Админы получают сообщение.
+// с баланса, а чего не хватило, срезается днями подписки. Админы получают сообщение с возвращённым остатком.
 // Возврат раньше оплаты запоминается: платёж становится «возвращён», и поздняя оплата его не зачислит.
 // Частичный возврат (всего вернули меньше суммы платежа) зачисление не трогает, а записывается, см. partialRefund.
 // Возврат остатка после частичных снимает только то, что ещё не возвращалось (undoPayment).
@@ -82,6 +82,6 @@ func (c *Core) reverse(ctx context.Context, gateway string, ev GatewayEvent) err
 			return err
 		}
 		return enqueueAdmin(tx, AdminTask{Topic: TopicPayments, Key: "admin.payment_reversed", Vars: map[string]string{
-			"payment": itoa(p.ID), "user_id": itoa(p.UserID), "gateway": p.Gateway, "amount": itoa(p.Amount)}}, now)
+			"payment": itoa(p.ID), "user_id": itoa(p.UserID), "gateway": p.Gateway, "amount": itoa(p.Amount - p.PartRefunded)}}, now)
 	})
 }

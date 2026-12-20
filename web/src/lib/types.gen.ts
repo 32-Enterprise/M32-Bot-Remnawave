@@ -519,6 +519,8 @@ export interface AdminPayment {
   gateway_title: string;
   can_confirm: boolean;
   can_refund: boolean;
+  part_refunded: number;
+  part_refunded_at: string | null;
 }
 
 export interface AdminPaymentList {

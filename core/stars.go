@@ -164,8 +164,8 @@ func (c *Core) RefundStars(ctx context.Context, actor Actor, paymentID int64) er
 // undoPayment отменяет зачисление платежа после возврата: сначала бонусы за него (unwindRef), потом деньги самого
 // платежа с баланса вместе с замороженными в открытой заявке на вывод (takeBack), чего не хватило, покрывает coverRest:
 // ждущая смена тарифа, незабранные подарки, дни подписки. Снимается только остаток Amount - PartRefunded: записанные
-// частичные возвраты админ правит по тревоге. Абонент получает сообщение «платёж возвращён» один раз: статус
-// меняется из «оплачен» только однажды.
+// частичные возвраты админ правит по тревоге. Абонент получает сообщение «платёж возвращён» с этим остатком один раз:
+// статус меняется из «оплачен» только однажды.
 func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 	spent, err := refSpent(tx, p)
 	if err != nil {
@@ -178,11 +178,11 @@ func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 	if err := c.unwindRef(tx, p, spent, now); err != nil {
 		return err
 	}
-	vars := map[string]string{"amount": itoa(p.Amount), "gateway": p.Gateway, "payment_id": itoa(p.ID)}
+	rest := p.Amount - p.PartRefunded
+	vars := map[string]string{"amount": itoa(rest), "gateway": p.Gateway, "payment_id": itoa(p.ID)}
 	if err := enqueueNotify(tx, NotifyTask{UserID: p.UserID, Key: "notify.refunded", Vars: vars}, now); err != nil {
 		return err
 	}
-	rest := p.Amount - p.PartRefunded
 	take, err := c.takeBack(tx, entry{UserID: p.UserID, Reason: ReasonRefund, Ref: RefRefund, RefID: p.ID}, rest, reasonOwnRefund, now)
 	if err != nil {
 		return err

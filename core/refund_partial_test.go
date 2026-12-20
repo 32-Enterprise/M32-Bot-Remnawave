@@ -77,6 +77,21 @@ func TestPartialRefundKeepsCredit(t *testing.T) {
 	if b, st := e.balance(t), e.st.Payment(p.ID).Status; b != 15000 || st != core.PayRefunded {
 		t.Fatalf("полный возврат: баланс %d, платёж %s, ждали 15000 и refunded", b, st)
 	}
+	// Сообщения о возврате остатка называют остаток, а не всю сумму платежа.
+	var reversed, refunded string
+	for _, a := range adminTasks(t, e.env) {
+		if a.Key == "admin.payment_reversed" {
+			reversed = a.Vars["amount"]
+		}
+	}
+	for _, n := range notifyTasks(t, e.env) {
+		if n.Key == "notify.refunded" {
+			refunded = n.Vars["amount"]
+		}
+	}
+	if reversed != "15000" || refunded != "15000" {
+		t.Fatalf("возврат остатка 150 ₽: админам %q, абоненту %q", reversed, refunded)
+	}
 }
 
 // paidVia пополняет баланс абонента платежом кассы fake на amount и отдаёт платёж.
