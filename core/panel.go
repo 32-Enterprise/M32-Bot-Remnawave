@@ -260,8 +260,9 @@ func runPanelSync(ctx context.Context, c *Core, payload []byte, attempts int) er
 }
 
 // resetTraffic обнуляет счётчик трафика до синхронизации, если подписка всё ещё в том положении, ради которого
-// сброс ставили: тот же мягкий доступ идёт (вход) или он тот же закончился продлением (выход). Иначе ничего не
-// делает. После resetGiveUp неудач сбрасывать перестаёт и зовёт админов.
+// сброс ставили: тот же мягкий доступ идёт (вход), он тот же закончился продлением (выход) или подписка уже
+// не пробная и не в мягком доступе (переход с пробного на тариф). Иначе ничего не делает. После resetGiveUp
+// неудач сбрасывать перестаёт и зовёт админов.
 func (c *Core) resetTraffic(ctx context.Context, t PanelSyncTask, attempts int) error {
 	var sub Subscription
 	err := c.store.Tx(ctx, func(tx Tx) error {
@@ -276,7 +277,10 @@ func (c *Core) resetTraffic(ctx context.Context, t PanelSyncTask, attempts int) 
 		return err
 	}
 	same := sub.GraceUntil.Unix() == t.Grace
-	if t.Leave {
+	switch {
+	case t.Trial:
+		same = !sub.Trial && sub.GraceUntil.IsZero()
+	case t.Leave:
 		same = sub.GraceUntil.IsZero() && sub.GraceEndedAt.Unix() == t.Grace
 	}
 	if !same || sub.PanelUUID == "" {
