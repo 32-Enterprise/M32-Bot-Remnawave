@@ -52,6 +52,21 @@ func (c *Client) statusError(method, path string, status int, body []byte) *Erro
 	return &Error{Status: status, Msg: text}
 }
 
+// redirectError это ответ-перенаправление: по адресу из PANEL_URL панели нет (переехала, на старом адресе стоит
+// перенаправление). Клиент по перенаправлениям не ходит, и до панели он не достучался.
+func (c *Client) redirectError(method, path string, status int, location string) *Error {
+	text := fmt.Sprintf("panel: %s %s: ответ %d, перенаправление", method, path, status)
+	if location = strings.TrimSpace(location); location != "" {
+		text += " на " + cut(c.redact(location), 200)
+	}
+	return &Error{Status: 0, Msg: text + ": проверьте адрес панели в PANEL_URL"}
+}
+
+// emptyError это ответ без тела там, где панель отдаёт данные: так отвечает прокси без нужного маршрута, а не панель.
+func emptyError(method, path string, status int) *Error {
+	return &Error{Status: 0, Msg: fmt.Sprintf("panel: %s %s: ответ %d без тела: проверьте адрес панели в PANEL_URL", method, path, status)}
+}
+
 func (c *Client) netError(method, path string, err error) *Error {
 	text := fmt.Sprintf("panel: %s %s: панель недоступна: %s", method, path, c.redact(err.Error()))
 	return &Error{Status: 0, Msg: text}

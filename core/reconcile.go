@@ -33,6 +33,9 @@ func (c *Core) Reconcile(ctx context.Context) (int, error) {
 		}
 		t := tariffIn(tariffs, s.TariffID)
 		got, err := c.panel.Get(ctx, c.panelUser(s, u, t, now))
+		if err == nil && got.Ref == "" {
+			err = errPanelEmpty
+		}
 		if errors.Is(err, ErrPanelOther) && !s.Live(now) {
 			stale = append(stale, s)
 			continue
