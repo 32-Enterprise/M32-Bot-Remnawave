@@ -86,11 +86,17 @@ func (c *Core) adminAdjust(ctx context.Context, actor Actor, userID, amount int6
 // ownerWeb шлёт владельцу уведомление о действии, которое он сделал из веб-админки (есть адрес сессии): деньги, дни,
 // цены. Угнанная сессия владельца так видна. Из бота и с сервера адреса нет, уведомления тоже.
 func (c *Core) ownerWeb(ctx context.Context, tx Tx, a Admin, action, details string, now time.Time) error {
+	return c.ownerWebAlert(ctx, tx, a, "admin.owner_web_action", map[string]string{"action": action, "details": details}, now)
+}
+
+// ownerWebAlert это уведомление ownerWeb со своим текстом key и подстановками vars, к ним добавляется адрес сессии.
+func (c *Core) ownerWebAlert(ctx context.Context, tx Tx, a Admin, key string, vars map[string]string, now time.Time) error {
 	ip := ipOf(ctx)
 	if !a.Owner || ip == "" {
 		return nil
 	}
-	return c.alert(tx, "admin.owner_web_action", map[string]string{"action": action, "details": details, "ip": ip}, now)
+	vars["ip"] = ip
+	return c.alert(tx, key, vars, now)
 }
 
 // helperMoney шлёт владельцу тревогу, если деньги двинул помощник. Деньги самого владельца из бота и с сервера не шумят,

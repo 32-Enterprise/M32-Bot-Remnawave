@@ -96,6 +96,9 @@ func TestImportBotSubs(t *testing.T) {
 			if before.ID != 0 && got.ID != before.ID {
 				t.Fatalf("кончившаяся подписка не заменена, а заведена новая: %d, была %d", got.ID, before.ID)
 			}
+			if before.ID != 0 && !got.CreatedAt.Equal(before.CreatedAt) {
+				t.Fatalf("у заменённой подписки сменилась дата создания: %v, была %v", got.CreatedAt, before.CreatedAt)
+			}
 			if !e.tgUser(t, 1001).TrialUsed {
 				t.Fatal("пробный не отмечен взятым")
 			}

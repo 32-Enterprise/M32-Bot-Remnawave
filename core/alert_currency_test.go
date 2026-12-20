@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
@@ -74,6 +75,29 @@ func TestAlertSumsInGatewayCurrency(t *testing.T) {
 				t.Errorf("частичный возврат: amount %q, ждали %q", partial["amount"], tc.out)
 			}
 		})
+	}
+}
+
+// Касса не подтвердила сумму оплаты (сумма -1): тревога говорит об этом и называет ожидаемую сумму, полученной нет.
+func TestAlertAmountUnconfirmed(t *testing.T) {
+	e := newPayEnv(t)
+	ctx := context.Background()
+	p, _, err := e.c.CreatePayment(ctx, e.user.ID, "fake", 30000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := core.GatewayEvent{ExternalID: p.ExternalID, ExtAmount: -1, Status: core.PayPaid}
+	if err := e.c.Credit(ctx, "fake", ev); !errors.Is(err, core.ErrAmountMismatch) {
+		t.Fatalf("ждали ErrAmountMismatch, получили %v", err)
+	}
+	var got []core.AdminTask
+	for _, a := range adminTasks(t, e.env) {
+		if strings.HasPrefix(a.Key, "admin.amount_") {
+			got = append(got, a)
+		}
+	}
+	if len(got) != 1 || got[0].Key != "admin.amount_unconfirmed" || got[0].Vars["want"] != "30000" || got[0].Vars["got"] != "" {
+		t.Fatalf("тревога о сумме: %+v", got)
 	}
 }
 

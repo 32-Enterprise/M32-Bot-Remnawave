@@ -134,7 +134,7 @@ type Subscription struct {
 	UserID     int64
 	TariffID   int64
 	PeriodDays int
-	Price      int64
+	Price      int64 // копейки: цена купленного срока вместе с продлёнными докупленными устройствами
 	Trial      bool
 	PanelUUID  string
 	SubURL     string

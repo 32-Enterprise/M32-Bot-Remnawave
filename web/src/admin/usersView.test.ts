@@ -109,7 +109,7 @@ describe('подписи вместо кодов в карточке', () => {
   it('причины денег, кассы, статусы платежей и действия журнала словами', () => {
     const c = golden<AdminUserCard>('admin_user_card')
     const pay = { id: 3, user_id: 7, username: 'ivan', gateway: 'manual', amount: 10000, status: 'pending', created_at: '2026-01-01T12:00:00Z',
-      paid_at: null, gateway_title: 'Перевод по реквизитам', can_confirm: true, can_refund: false }
+      paid_at: null, gateway_title: 'Перевод по реквизитам', can_confirm: true, can_refund: false, part_refunded: 0, part_refunded_at: null }
     const v = cardView({ ...c, payments: [pay] })
     expect(v.ledger.map((e) => e.reason)).toEqual(['покупка', 'правка админом'])
     expect(v.ledger[0]?.minus).toBe(true)

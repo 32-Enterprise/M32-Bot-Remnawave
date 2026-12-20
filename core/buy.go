@@ -121,7 +121,9 @@ func (c *Core) applyBuy(tx Tx, b buyPlan, days int, buyID int64, now time.Time) 
 	if b.gift {
 		fromGrace = sub.addGiftDays(tariffID, days, b.period.Price, now)
 	} else {
-		fromGrace = sub.addPaidDays(tariffID, days, b.period.Price, now)
+		// Цена подписки это списанное за срок вместе с продлёнными устройствами: по ней возврат платежа срезает
+		// ровно купленные дни (cutForRefund).
+		fromGrace = sub.addPaidDays(tariffID, days, b.cost, now)
 	}
 	if sub.ID, err = tx.SaveSub(sub); err != nil {
 		return Subscription{}, err
