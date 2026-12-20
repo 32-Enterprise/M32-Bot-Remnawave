@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -72,5 +73,27 @@ func TestSessionsCheckPerms(t *testing.T) {
 	}
 	if _, _, _, err := e.c.SessionAdmin(ctx, helperToken, core.LoginInfo{}); !errors.Is(err, core.ErrSessionGone) {
 		t.Fatalf("закрытая сессия работает: %v", err)
+	}
+}
+
+// «Открытые сессии» показывают только живые сессии: без запросов дольше часа сессия уже не пускает в админку
+// и в списке не видна. Ровно час без запросов она ещё жива.
+func TestSessionsSkipIdle(t *testing.T) {
+	e := newSecEnv(t)
+	ctx := context.Background()
+	idle := e.login(t, owner, ownerPw)
+	e.clock.Add(30 * time.Minute)
+	e.login(t, owner, ownerPw)
+	e.clock.Add(30 * time.Minute)
+	if list, err := e.c.Sessions(ctx, core.AsActor(owner)); err != nil || len(list) != 2 {
+		t.Fatalf("ровно час без запросов: %+v %v", list, err)
+	}
+	e.clock.Add(time.Minute)
+	list, err := e.c.Sessions(ctx, core.AsActor(owner))
+	if err != nil || len(list) != 1 || !list[0].CreatedAt.Equal(e.clock.Now().Add(-31*time.Minute)) {
+		t.Fatalf("сессия после часа простоя в списке: %+v %v", list, err)
+	}
+	if _, _, _, err := e.c.SessionAdmin(ctx, idle, core.LoginInfo{IP: info}); !errors.Is(err, core.ErrSessionGone) {
+		t.Fatalf("сессия после часа простоя пускает: %v", err)
 	}
 }

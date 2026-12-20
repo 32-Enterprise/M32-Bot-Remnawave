@@ -91,6 +91,26 @@ describe('Login: вход в браузере', () => {
     expect(root.textContent).toContain('Время вышло, начните заново')
   })
 
+  it('часы устройства спешат: опрос идёт, вход проходит', async () => {
+    vi.setSystemTime(new Date('2026-03-10T12:06:00Z')) // сервер выдал вход в 12:00, срок по его часам 12:05
+    const { ep, onDone } = show([golden('login_confirmed')])
+    await tick(0)
+    await tick(1000)
+    expect(ep.loginPoll).toHaveBeenCalledWith('LOGIN-ID')
+    expect(onDone).toHaveBeenCalledTimes(1)
+  })
+
+  it('окно ожидания считается от ответа сервера, а не по часам устройства', async () => {
+    vi.setSystemTime(new Date('2026-03-10T12:04:00Z'))
+    const { root } = show([])
+    await tick(0)
+    await tick(4 * 60 * 1000)
+    expect(root.textContent).not.toContain('Время вышло, начните заново')
+    expect(root.querySelector('[data-testid=code]')).not.toBeNull()
+    await tick(60 * 1000 + 2000)
+    expect(root.textContent).toContain('Время вышло, начните заново')
+  })
+
   it('связь моргнула во время опроса: опрос продолжается', async () => {
     const polls = [() => Promise.reject(new NetworkError()), () => Promise.resolve(golden<LoginPollResponse>('login_confirmed'))]
     const ep = { loginStart: vi.fn(async () => start), loginPoll: vi.fn(() => (polls.shift() ?? polls[0])!()) }
