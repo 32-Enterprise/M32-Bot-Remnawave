@@ -1,6 +1,7 @@
 <script lang="ts">
   // Подписка: тариф, состояние строкой, срок, трафик и устройства, «Подключить» и «Продлить», автопродление
   // переключателем, автоплатёж и ждущая смена, докупка, ссылка подписки и выход в браузере (model/sub.svelte.ts).
+  // Без подписки «Купить» и тот же выход в браузере.
   import Async from '../../../../lib/Async.svelte'
   import { useT } from '../../../../lib/context'
   import { devices, money, traffic } from '../../../../lib/texts'
@@ -85,17 +86,17 @@
           <span class="txt"><span class="t">{$t(act.asking === 'revoke' ? 'app.sub_revoke_confirm' : 'app.sub_revoke')}</span></span>
         </button>
         <p class="au-note">{$t('app.sub_revoke_hint')}</p>
+      {/if}
 
-        {#if !tg}
-          <div class="out">
-            <button class="btn wide quiet" type="button" onclick={() => app.session.logout(false)}>{$t('app.logout')}</button>
-            {#if act.asking === 'all'}
-              <button class="btn wide danger" type="button" onclick={() => app.session.logout(true)}>{$t('app.logout_all_confirm')}</button>
-            {:else}
-              <button class="btn wide quiet" type="button" onclick={() => (act.asking = 'all')}>{$t('app.logout_all')}</button>
-            {/if}
-          </div>
-        {/if}
+      {#if !tg}
+        <div class="out">
+          <button class="btn wide quiet" type="button" onclick={() => app.session.logout(false)}>{$t('app.logout')}</button>
+          {#if act.asking === 'all'}
+            <button class="btn wide danger" type="button" onclick={() => app.session.logout(true)}>{$t('app.logout_all_confirm')}</button>
+          {:else}
+            <button class="btn wide quiet" type="button" onclick={() => (act.asking = 'all')}>{$t('app.logout_all')}</button>
+          {/if}
+        </div>
       {/if}
     {/snippet}
   </Async>

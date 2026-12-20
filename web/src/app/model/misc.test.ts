@@ -1,7 +1,8 @@
+import { get } from 'svelte/store'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, NetworkError } from '../../lib/api'
 import { golden } from '../../lib/testing/golden'
-import type { AppView, ErrorBody, GiftBuyResponse, GiftClaimResponse, MeResponse, PromoResponse, SubView, TariffsResponse } from '../../lib/types.gen'
+import type { AppView, ErrorBody, GiftBuyResponse, GiftClaimResponse, GiftsResponse, MeResponse, PromoResponse, SubView, TariffsResponse } from '../../lib/types.gen'
 import { createLoader } from '../../lib/view'
 import { ClaimFlow } from './claim.svelte'
 import { pickApp } from './connect'
@@ -151,5 +152,23 @@ describe('подписка и подарок', () => {
     const poor = testDeps({ giftBuy: vi.fn(async () => Promise.reject(new ApiError(402, e))), gifts }, me)
     await new GiftFlow(poor.d, createLoader(() => poor.d.ep.gifts())).pay(1, 30, 25000)
     expect(poor.go).toHaveBeenCalledWith(`/topup/${e.money?.missing}`)
+  })
+
+  it('возврат подарка: второе нажатие не уходит, пока идёт первое; после возврата подарок сразу возвращён', async () => {
+    let done: (r: { refunded: number }) => void = () => {}
+    const giftCancel = vi.fn(() => new Promise<{ refunded: number }>((r) => (done = r)))
+    // Список отвечает один раз: тихое перечитывание после возврата не кончается, на экране то, что положил поток.
+    const gifts = vi.fn().mockResolvedValueOnce(golden<GiftsResponse>('gifts')).mockReturnValue(new Promise(() => {}))
+    const { d } = testDeps({ giftCancel, gifts }, me, { 'app.money': '{amount} ₽' })
+    const list = createLoader(() => d.ep.gifts(), { auto: false })
+    await list.reload()
+    const f = new GiftFlow(d, list)
+    const a = f.giveBack(1)
+    const b = f.giveBack(1)
+    expect(giftCancel).toHaveBeenCalledOnce()
+    done({ refunded: 25000 })
+    await Promise.all([a, b])
+    expect([f.failure, f.returned, f.busy]).toEqual(['', '250 ₽', false])
+    expect(get(list)).toMatchObject({ status: 'ready', data: { gifts: [{ id: 1, status: 'refunded' }] } })
   })
 })

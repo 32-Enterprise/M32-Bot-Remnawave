@@ -10,7 +10,7 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
-// trialPay заводит абонента с пробным периодом и, если amount больше нуля, его оплату ручной кассой.
+// trialPay заводит абонента с пробным периодом и, если amount больше нуля, его оплату ручной кассой через минуту.
 func (e *consoleEnv) trialPay(t *testing.T, tg, amount int64) {
 	t.Helper()
 	ctx := context.Background()
@@ -21,6 +21,7 @@ func (e *consoleEnv) trialPay(t *testing.T, tg, amount int64) {
 	if amount == 0 {
 		return
 	}
+	e.clock.Add(time.Minute)
 	p := e.pending(t, tg, amount)
 	if err := e.c.ConfirmManual(ctx, core.AsActor(owner), p.ID); err != nil {
 		t.Fatal(err)
@@ -80,6 +81,94 @@ func TestOverviewGrowth(t *testing.T) {
 	}
 	if len(o.Gateways) != 1 || o.Gateways[0] != (core.GatewayRevenue{Gateway: "manual", Title: "Перевод по реквизитам", Revenue: 18_430_000}) {
 		t.Errorf("кассы: %+v", o.Gateways)
+	}
+}
+
+// Подписка, которая жила на конец прошлого периода и истекла позже, считается живой в прошлом периоде: отток виден.
+// Подписка, отключённая до своего срока (перенесена из панели отключённой), не считается ни сейчас, ни в прошлом периоде.
+func TestOverviewActiveSubsCountsChurned(t *testing.T) {
+	ctx := context.Background()
+	e := newConsoleEnv(t)
+	sep, feb := time.Date(2025, 9, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
+	e.sub(t, 4001, sep, time.Date(2025, 12, 20, 0, 0, 0, 0, time.UTC))
+	e.sub(t, 4002, sep, feb)
+	off := e.userOf(t, 4003)
+	if err := e.st.Tx(ctx, func(tx core.Tx) error {
+		_, err := tx.SaveSub(core.Subscription{UserID: off.ID, Status: core.SubExpired, Imported: true, CreatedAt: sep, UpdatedAt: sep, ExpiresAt: feb})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.ExpireDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	o, err := e.c.Overview(ctx, core.AsActor(owner), core.PeriodMonth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.Prev.ActiveSubs != 2 || o.Now.ActiveSubs != 1 || o.ActiveSubs != (core.Change{Pct: -50, Has: true}) {
+		t.Fatalf("живые подписки: было %d, сейчас %d, изменение %+v", o.Prev.ActiveSubs, o.Now.ActiveSubs, o.ActiveSubs)
+	}
+}
+
+// Оплата, которой куплен сам платный пробный, не считается переходом пробного в оплату: корзина выдаёт пробный
+// в тот же момент, что и зачисление. Оплата после начала пробного считается.
+func TestOverviewPaidTrialPaymentIsNotConversion(t *testing.T) {
+	ctx := context.Background()
+	e := newTrialEnv(t, "paid")
+	if out, err := e.buyTrial(t, "trial-key-000000010"); err != nil || out.Short == nil {
+		t.Fatalf("без денег: %+v %v", out, err)
+	}
+	pay := func() {
+		t.Helper()
+		p, _, err := e.c.CreatePayment(ctx, e.user.ID, "manual", trialPrice)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := e.c.ConfirmManual(ctx, core.AsActor(owner), p.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(name string, paid int) {
+		t.Helper()
+		o, err := e.c.Overview(ctx, core.AsActor(owner), core.PeriodToday)
+		if err != nil || o.Now.Trials != 1 || o.Now.TrialsPaid != paid {
+			t.Fatalf("%s: пробных %d, из них в оплату %d (%v), ждали 1 и %d", name, o.Now.Trials, o.Now.TrialsPaid, err, paid)
+		}
+	}
+	pay()
+	if !e.sub(t).Trial {
+		t.Fatal("после оплаты нет пробного")
+	}
+	check("оплата пробного", 0)
+	e.clock.Add(time.Hour)
+	pay()
+	check("оплата после начала пробного", 1)
+}
+
+// Пояс с переходом на летнее время: у каждого дня своё смещение. 29 марта Берлин перешёл на летнее время, 31 марта
+// неделя считает оплату дня перехода один раз, а сегодняшнюю в сегодняшнем дне.
+func TestOverviewDSTKeepsToday(t *testing.T) {
+	ctx := context.Background()
+	e := newConsoleEnv(t)
+	if err := e.cfg.Set("summary.tz", "Europe/Berlin"); err != nil {
+		t.Fatal(err)
+	}
+	payAt := func(at time.Time, amount int64) {
+		t.Helper()
+		e.clock.Add(at.Sub(e.clock.Now()))
+		if err := e.c.ConfirmManual(ctx, core.AsActor(owner), e.pending(t, 4001, amount).ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	payAt(time.Date(2026, 3, 29, 12, 0, 0, 0, time.UTC), 50000)
+	payAt(time.Date(2026, 3, 31, 10, 0, 0, 0, time.UTC), 100000)
+	o, err := e.c.Overview(ctx, core.AsActor(owner), core.PeriodWeek)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int64{0, 0, 0, 0, 50000, 0, 100000}; o.Now.Revenue != 150000 || !slices.Equal(o.Days, want) {
+		t.Fatalf("выручка %d, по дням %v, ждали 150000 и %v", o.Now.Revenue, o.Days, want)
 	}
 }
 

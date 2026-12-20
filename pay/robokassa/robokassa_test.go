@@ -2,6 +2,7 @@ package robokassa
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -9,8 +10,10 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/pay"
 	"github.com/32-Enterprise/worker/pay/gatewaytest"
 )
 
@@ -197,4 +200,26 @@ func FuzzVerify(f *testing.F) {
 		g := New(full, srv.URL, srv.Client())
 		return g
 	})
+}
+
+// InvId это наш номер платежа, поэтому OpState может ответить про оплату другого счёта с тем же номером.
+// Счёт, оплаченный до создания платежа, к нему не относится: сверка его не засчитывает.
+func TestStatusPaidBeforePayment(t *testing.T) {
+	srv := httptest.NewServer(fakeAPI(t, map[string]string{"1": "opstate_paid.xml"}))
+	defer srv.Close()
+	g := New(full, srv.URL, srv.Client())
+	for _, tc := range []struct {
+		name    string
+		created time.Time
+		paid    bool
+	}{
+		{"оплачен за сутки до платежа", time.Date(2026, 11, 28, 9, 0, 5, 0, time.UTC), false},
+		{"оплачен после платежа", time.Date(2026, 11, 27, 8, 59, 0, 0, time.UTC), true},
+		{"часы кассы отстают на минуту", time.Date(2026, 11, 27, 9, 1, 5, 0, time.UTC), true},
+	} {
+		ev, err := g.Status(context.Background(), core.Payment{ID: 1, ExternalID: "1", CreatedAt: tc.created})
+		if paid := ev.Status == core.PayPaid; paid != tc.paid || !tc.paid && !errors.Is(err, pay.ErrOtherInvoice) {
+			t.Fatalf("%s: оплачен %v, ждали %v: %+v %v", tc.name, paid, tc.paid, ev, err)
+		}
+	}
 }

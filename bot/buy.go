@@ -73,9 +73,10 @@ func (b *Bot) afterPaid(ctx context.Context, r *req, show func() error) error {
 	return show()
 }
 
-// showTariffs показывает тарифы, которые продаются.
+// showTariffs показывает тарифы, которые абонент может купить: продаваемые и тариф его подписки, даже скрытый.
+// Сюда ведут «Купить» и «Продлить».
 func (b *Bot) showTariffs(ctx context.Context, r *req) error {
-	list, err := b.core.Tariffs(ctx)
+	list, err := b.core.TariffsFor(ctx, r.user.ID)
 	if err != nil {
 		return err
 	}
@@ -106,7 +107,7 @@ func (b *Bot) onTariff(ctx context.Context, r *req, d Data) error {
 		s.Rows = append(s.Rows, []Button{{Key: "btn.period", Text: b.t(r, "btn.period", map[string]string{"days": strconv.Itoa(p.Days), "price": money(p.Price)}),
 			Data: data("bp", t.ID, p.Days)}})
 	}
-	if b.core.StarsFor30(t) > 0 {
+	if b.core.StarsFor30(t) > 0 && b.core.CheckStarsSub(ctx, r.user.ID, t.ID) == nil {
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.stars_sub", data("ss", t.ID))})
 	}
 	s.Rows = append(s.Rows, b.up(r, "periods"))

@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"github.com/32-Enterprise/worker/pay"
 	"io"
 	"net/http"
@@ -193,8 +194,8 @@ func TestStatusPolling(t *testing.T) {
 	g, api, _, _ := setup(t)
 	api.paid.Store(5)
 	api.amount.Store(15050)
-	ev, err := g.Status(t.Context(), core.Payment{ID: 5, ExternalID: "ap-5"})
-	if err != nil || ev.Status != core.PayPaid || ev.ExtAmount != 15050 || ev.ExternalID != "ap-5" {
+	ev, err := g.Status(t.Context(), core.Payment{ID: 5, ExternalID: "ap-7f3a91"})
+	if err != nil || ev.Status != core.PayPaid || ev.ExtAmount != 15050 || ev.ExternalID != "ap-7f3a91" {
 		t.Fatalf("оплата: %+v %v", ev, err)
 	}
 	ev, err = g.Status(t.Context(), core.Payment{ID: 6})
@@ -253,4 +254,20 @@ func FuzzVerify(f *testing.F) {
 		g, _, _, _ := setup(t)
 		return g
 	})
+}
+
+// Оплата под нашим номером заказа, но с другим номером платежа Antilopay относится к другому счёту:
+// сверка её не засчитывает. Оплата с номером, который касса выдала платежу, засчитывается.
+func TestStatusOtherPayment(t *testing.T) {
+	g, api, _, _ := setup(t)
+	api.paid.Store(5)
+	api.amount.Store(30000)
+	ev, err := g.Status(t.Context(), core.Payment{ID: 5, ExternalID: "ap-other"})
+	if ev.Status == core.PayPaid || !errors.Is(err, pay.ErrOtherInvoice) {
+		t.Fatalf("оплата другого платежа кассы засчитана: %+v %v", ev, err)
+	}
+	ev, err = g.Status(t.Context(), core.Payment{ID: 5, ExternalID: "ap-7f3a91"})
+	if err != nil || ev.Status != core.PayPaid || ev.ExtAmount != 30000 {
+		t.Fatalf("оплата своего платежа: %+v %v", ev, err)
+	}
 }

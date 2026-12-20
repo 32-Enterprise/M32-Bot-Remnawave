@@ -1,0 +1,15 @@
+{
+  "paymentMethod": 2,
+  "paymentDetails": {
+    "amount": 299.00,
+    "currency": "RUB"
+  },
+  "description": "Пополнение 7",
+  "return": "https://t.me/bot?start=paid_7",
+  "failedUrl": "https://t.me/bot?start=paid_7",
+  "payload": "worker:7",
+  "metadata": {
+    "user_email": "5512345678@telegram.org",
+    "userId": "42"
+  }
+}

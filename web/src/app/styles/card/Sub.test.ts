@@ -51,7 +51,7 @@ async function show(comp: Component<never>, m: MeResponse, ep: Record<string, un
     revokeLink: vi.fn(async () => ({})),
     buyTraffic: vi.fn(async () => sub),
     cancelPlan: vi.fn(async () => sub),
-    tariffs: vi.fn(async () => golden<TariffsResponse>('tariffs')),
+    giftTariffs: vi.fn(async () => golden<TariffsResponse>('tariffs')),
     gifts: vi.fn(async () => golden<GiftsResponse>('gifts')),
     giftBuy: vi.fn(async () => golden<GiftBuyResponse>('gift_buy')),
     giftClaim: vi.fn(async () => golden<GiftClaimResponse>('gift_claim')),

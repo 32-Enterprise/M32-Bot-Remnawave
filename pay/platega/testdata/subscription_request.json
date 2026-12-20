@@ -1,0 +1,14 @@
+{
+  "paymentMethod": 6,
+  "paymentDetails": {
+    "amount": 299,
+    "currency": "RUB",
+    "interval": 1,
+    "intervalCount": 30
+  },
+  "description": "Подписка «Месяц»",
+  "metadata": {
+    "user_email": "5512345678@telegram.org",
+    "userId": "42"
+  }
+}

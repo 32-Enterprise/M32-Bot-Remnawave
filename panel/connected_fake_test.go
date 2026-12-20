@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/panel"
 	"github.com/32-Enterprise/worker/panel/paneltest"
 )
@@ -20,13 +21,14 @@ func TestGetFirstConnected(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := a.Get(context.Background(), res.PanelID)
+			who := core.PanelUser{Ref: res.PanelID, Username: state.Username}
+			got, err := a.Get(context.Background(), who)
 			if err != nil || !got.FirstConnectedAt.IsZero() {
 				t.Fatalf("до подключения: %v %v", got.FirstConnectedAt, err)
 			}
 			at := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
 			p.Edit(state.Username, func(u *paneltest.User) { u.FirstConnectedAt = at })
-			got, err = a.Get(context.Background(), res.PanelID)
+			got, err = a.Get(context.Background(), who)
 			if err != nil || !got.FirstConnectedAt.Equal(at) {
 				t.Fatalf("после подключения: %v %v", got.FirstConnectedAt, err)
 			}

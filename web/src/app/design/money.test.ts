@@ -4,6 +4,7 @@ import { ApiError } from '../../lib/api'
 import { golden } from '../../lib/testing/golden'
 import { render } from '../../lib/testing/mountTexts'
 import type { ErrorBody, MeResponse, QuoteResponse, TariffsResponse } from '../../lib/types.gen'
+import { createLoader } from '../../lib/view'
 import type { Endpoints } from '../endpoints'
 import { BridgeFail } from '../model/bridge'
 import { testDeps } from '../model/testDeps'
@@ -28,8 +29,17 @@ afterEach(() => {
   cleanup = undefined
 })
 
-function setup(ep: Partial<Endpoints>, over: Partial<MeResponse> = {}) {
-  const { d } = testDeps({ tariffs: vi.fn(async () => tariffs), ...ep }, { ...me, ...over }, DICT)
+/** Главная before, которая при перечитывании приходит с сервера как after. */
+function meLoader(before: MeResponse, after: MeResponse) {
+  const loader = createLoader(async () => after, { auto: false })
+  loader.set(before)
+  return loader
+}
+
+/** after: главная, которую сервер отдаст при перечитывании; без него главная одна и та же. */
+function setup(ep: Partial<Endpoints>, over: Partial<MeResponse> = {}, after?: MeResponse) {
+  const t = testDeps({ tariffs: vi.fn(async () => tariffs), giftTariffs: vi.fn(async () => tariffs), ...ep }, { ...me, ...over }, DICT)
+  const d = after ? { ...t.d, me: meLoader({ ...me, ...over }, after) } : t.d
   const popup = { opener: {}, location: { href: '' }, close: vi.fn() }
   d.win = { open: vi.fn(() => popup), navigator: window.navigator } as unknown as Window
   const pays: PayResult[] = []
@@ -92,6 +102,23 @@ describe('лист денег Worker', () => {
     expect(topup).toHaveBeenCalledWith('yookassa', 29_900)
     expect(s.popup.location.href).toBe('https://pay.example.org/7')
     expect(s.pays).toEqual([{ action: 'buy', status: 'paid', payment_id: 7 }])
+  })
+
+  it('не хватает денег: на шаге пополнения галка автоплатежа для тарифа, который запомнил сервер', async () => {
+    const q: QuoteResponse = { price: 34_900, balance: 5_000, missing: 29_900, queued: false, starts_at: null }
+    const short = new ApiError(402, { code: 'E3001', text: 'Не хватает', money: { price: 34_900, balance: 5_000, missing: 29_900 } })
+    const recurringTerms = vi.fn(async () => ({ text: 'Списание 349 ₽ раз в 30 дней', amount: 34_900 }))
+    const recurring = { ...me.recurring, enabled: true, gateways: ['yookassa'], pending: null }
+    const after = { ...me, recurring: { ...recurring, pending: { tariff_id: 1, days: 30, trial: false } } }
+    const s = setup({ quote: vi.fn(async () => q), buy: vi.fn(async () => Promise.reject(short)), recurringTerms: recurringTerms as never }, { recurring }, after)
+    s.sheet.open({ action: 'buy', tariff_id: 1, days: 30 }).catch(() => {})
+    await settle()
+    s.button('Пополнить на 299 ₽').click()
+    await settle()
+    expect(s.sheet.step).toEqual({ kind: 'topup', amount: 29_900 })
+    flushSync()
+    expect(s.root.querySelector('input[type="checkbox"]')).not.toBeNull()
+    expect(recurringTerms).toHaveBeenCalledWith(1, 30)
   })
 
   it('пополнение: та же галка автоплатежа, что на встроенном экране, и тот же счёт с согласием', async () => {
@@ -207,7 +234,7 @@ describe('лист денег Worker', () => {
     const giftBuy = vi.fn(async () => Promise.reject(new ApiError(409, e)))
     const dearer: TariffsResponse = { tariffs: tariffs.tariffs.map((x) => ({ ...x, periods: x.periods.map((p) => (p.days === 90 ? { ...p, price: 80_000 } : p)) })) }
     const list = vi.fn().mockResolvedValueOnce(tariffs).mockResolvedValue(dearer)
-    const s = setup({ giftBuy: giftBuy as never, tariffs: list, gifts: vi.fn(async () => ({ gifts: [] })) }, { balance: 100_000 })
+    const s = setup({ giftBuy: giftBuy as never, giftTariffs: list, gifts: vi.fn(async () => ({ gifts: [] })) }, { balance: 100_000 })
     const done = s.sheet.open({ action: 'giftBuy', tariff_id: 1, days: 90 })
     await settle()
     await s.sheet.pay()

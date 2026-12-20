@@ -28,11 +28,18 @@ func (a *App) trial(w http.ResponseWriter, r *http.Request, au Auth) (any, error
 	return a.subView(r, sub)
 }
 
-func (a *App) tariffs(_ http.ResponseWriter, r *http.Request, _ Auth) (any, error) {
-	list, err := a.Core.Tariffs(r.Context())
+// tariffs отдаёт тарифы, которые абонент может купить себе: продаваемые и тариф его подписки, даже скрытый.
+// По ним идут «Купить» и «Продлить».
+func (a *App) tariffs(_ http.ResponseWriter, r *http.Request, au Auth) (any, error) {
+	list, err := a.Core.TariffsFor(r.Context(), au.User.ID)
 	if err != nil {
 		return nil, err
 	}
+	return tariffsView(list), nil
+}
+
+// tariffsView это тарифы со сроками для страницы.
+func tariffsView(list []core.Tariff) TariffsResponse {
 	out := TariffsResponse{Tariffs: []TariffView{}}
 	for _, t := range list {
 		v := TariffView{ID: t.ID, Name: t.Name, TrafficBytes: t.TrafficBytes, Devices: t.Devices, Periods: []PeriodView{}}
@@ -41,16 +48,17 @@ func (a *App) tariffs(_ http.ResponseWriter, r *http.Request, _ Auth) (any, erro
 		}
 		out.Tariffs = append(out.Tariffs, v)
 	}
-	return out, nil
+	return out
 }
 
-// choice разбирает тело «тариф и срок» для расчёта. Нулевые и отрицательные значения это неверные данные.
+// choice разбирает тело «тариф и срок» для расчёта. Нулевые и отрицательные значения это неверные данные, а срок
+// любой длины проверяет ядро: есть ли он у тарифа.
 func choice(w http.ResponseWriter, r *http.Request) (QuoteRequest, error) {
 	var in QuoteRequest
 	if err := Decode(w, r, &in); err != nil {
 		return in, err
 	}
-	if in.TariffID <= 0 || in.Days <= 0 || in.Days > 3650 {
+	if in.TariffID <= 0 || in.Days <= 0 {
 		return in, core.ErrInvalid
 	}
 	return in, nil
@@ -79,7 +87,7 @@ func (a *App) buy(w http.ResponseWriter, r *http.Request, au Auth) (any, error) 
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	if in.TariffID <= 0 || in.Days <= 0 || in.Days > 3650 {
+	if in.TariffID <= 0 || in.Days <= 0 {
 		return nil, core.ErrInvalid
 	}
 	o, err := a.Core.BuyOrRemember(r.Context(), au.User.ID, in.TariffID, in.Days, in.Price, in.Key)

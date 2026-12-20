@@ -2,10 +2,18 @@ package core
 
 import (
 	"context"
+	"math"
 	"time"
 )
 
 const day = 24 * time.Hour
+
+// daysOf это n дней длительностью. time.Duration вмещает около 292 лет: срок длиннее считается этим пределом,
+// дата окончания уходит вперёд, а не в прошлое.
+func daysOf(n int) time.Duration {
+	const most = int(math.MaxInt64 / int64(day))
+	return time.Duration(min(n, most)) * day
+}
 
 // Sub отдаёт подписку абонента. Нет подписки: ErrNotFound.
 func (c *Core) Sub(ctx context.Context, userID int64) (Subscription, error) {

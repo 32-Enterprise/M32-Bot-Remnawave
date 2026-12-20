@@ -22,7 +22,7 @@
   const { ep, router, tg, win } = app
   const me = app.me
 
-  const tariffs = createLoader(() => ep.tariffs())
+  const tariffs = createLoader(() => ep.giftTariffs())
   const gifts = createLoader(() => ep.gifts())
   const tariffId = $derived(Number(params.tariff ?? 0))
   const days = $derived(Number(params.days ?? 0))
@@ -80,7 +80,7 @@
                     {#if x.status === 'open'}
                       <span class="acts">
                         <button class="btn soft" type="button" onclick={() => flow.again(x.id)}>{$t('app.gift_show')}</button>
-                        <button class="btn soft" type="button" onclick={() => flow.giveBack(x.id)}>{$t('app.gift_return')}</button>
+                        <button class="btn soft" type="button" disabled={flow.busy} onclick={() => flow.giveBack(x.id)}>{$t('app.gift_return')}</button>
                       </span>
                     {/if}
                   </li>

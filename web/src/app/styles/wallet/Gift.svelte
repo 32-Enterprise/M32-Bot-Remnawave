@@ -10,7 +10,7 @@
   import { useApp } from '../../context'
   import { missing } from '../../model/buy.svelte'
   import { buyChoice } from '../../model/choice'
-  import { giftsLoader, tariffsLoader } from '../../model/data'
+  import { giftTariffsLoader, giftsLoader } from '../../model/data'
   import { GiftFlow } from '../../model/gift.svelte'
   import GiftConfirm from './GiftConfirm.svelte'
   import GiftMine from './GiftMine.svelte'
@@ -28,7 +28,7 @@
   const app = useApp()
   const { router, tg } = app
   const me = app.me
-  const tariffs = tariffsLoader(app)
+  const tariffs = giftTariffsLoader(app)
   const gifts = giftsLoader(app)
   const flow = new GiftFlow({ ...app, t }, gifts, tariffs)
 

@@ -947,6 +947,13 @@ func (s faultTx) MarkPaid(a0 int64, a1 string, a2 time.Time) (_ bool, err error)
 	return
 }
 
+func (s faultTx) MarkPartRefund(a0 int64, a1 int64, a2 int64, a3 time.Time) (_ bool, err error) {
+	if err = s.f.hit("Tx.MarkPartRefund"); err == nil {
+		return s.Tx.MarkPartRefund(a0, a1, a2, a3)
+	}
+	return
+}
+
 func (s faultTx) MarkRefunded(a0 int64, a1 time.Time) (_ bool, err error) {
 	if err = s.f.hit("Tx.MarkRefunded"); err == nil {
 		return s.Tx.MarkRefunded(a0, a1)

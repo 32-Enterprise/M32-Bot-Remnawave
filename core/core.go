@@ -153,6 +153,9 @@ type Tx interface {
 	// false значит, что платёж уже оплачен или возвращён.
 	// Пустой externalID оставляет прежний номер.
 	MarkPaid(id int64, externalID string, at time.Time) (bool, error)
+	// MarkPartRefund записывает у платежа сумму частичных возвратов: back в копейках, backExt в валюте кассы, и время.
+	// Пишет, только если backExt больше записанной и платёж не возвращён целиком; false значит, что записывать нечего.
+	MarkPartRefund(id, back, backExt int64, at time.Time) (bool, error)
 	// Promo ищет промокод без учёта регистра.
 	Promo(code string) (Promo, error)
 	SavePromo(p Promo) (int64, error)

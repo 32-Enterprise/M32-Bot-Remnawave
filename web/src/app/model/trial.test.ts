@@ -37,11 +37,12 @@ describe('платный пробный', () => {
     expect(go).toHaveBeenCalledWith('/connect')
   })
 
-  it('не хватает: пополнение на разницу', async () => {
+  it('не хватает: главная перечитана, затем пополнение на разницу', async () => {
     const e = golden<ErrorBody>('buy_need_money')
-    const { d, go } = testDeps({ paidTrial: vi.fn(async () => Promise.reject(new ApiError(402, e))) }, me)
+    const { d, go, loader } = testDeps({ paidTrial: vi.fn(async () => Promise.reject(new ApiError(402, e))) }, me)
     await new PaidTrial(d).pay(1, 30, 1000)
     expect(go).toHaveBeenCalledWith(`/topup/${e.money?.missing}`)
+    expect(vi.mocked(loader.refresh).mock.invocationCallOrder[0]).toBeLessThan(go.mock.invocationCallOrder[0]!)
   })
 
   it('цена изменилась: главная перечитана, текст отказа; нет связи: «нет связи»', async () => {

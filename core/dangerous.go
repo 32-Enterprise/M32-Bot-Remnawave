@@ -127,7 +127,8 @@ func (c *Core) RequestBotToken(ctx context.Context, actor Actor, token string) (
 }
 
 // RequestAddHelper просит добавить помощника с правами и паролем. Пароль хэшируется сразу,
-// в подтверждении лежит только хэш.
+// в подтверждении лежит только хэш. Повторное добавление того же помощника меняет ему пароль и права
+// и закрывает его открытые сессии.
 func (c *Core) RequestAddHelper(ctx context.Context, actor Actor, helperTg int64, perms []Perm, password string) (Pending, error) {
 	if _, err := c.readAs(ctx, actor, PermOwner, "admins.add"); err != nil {
 		return Pending{}, err
@@ -367,5 +368,9 @@ func (c *Core) changeAdmin(tx Tx, kind string, p adminPayload, now time.Time) er
 		}
 		return tx.CloseAdminSessions(p.TgID, now)
 	}
-	return tx.SaveAdmin(Admin{TgID: p.TgID, PassHash: p.Hash, Perms: p.Perms, CreatedAt: now})
+	if err := tx.SaveAdmin(Admin{TgID: p.TgID, PassHash: p.Hash, Perms: p.Perms, CreatedAt: now}); err != nil {
+		return err
+	}
+	// Сессии, открытые с прежним паролем и правами, закрываются той же транзакцией.
+	return tx.CloseAdminSessions(p.TgID, now)
 }

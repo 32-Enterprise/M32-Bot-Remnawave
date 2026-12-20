@@ -131,6 +131,14 @@ func (a *App) subView(r *http.Request, s core.Subscription) (*SubView, error) {
 			v.Next = &NextPlanView{TariffID: t.ID, Tariff: t.Name, Days: s.NextDays, StartsAt: s.ExpiresAt, Gift: s.NextGift}
 		}
 	}
+	n, err := a.Core.RenewOf(r.Context(), s)
+	if err != nil {
+		return nil, err
+	}
+	v.RenewAmount, v.RenewAutopay = n.Amount, n.Autopay
+	if !n.At.IsZero() {
+		v.RenewAt = &n.At
+	}
 	return v, nil
 }
 

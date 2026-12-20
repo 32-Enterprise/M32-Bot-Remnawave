@@ -141,25 +141,32 @@ func permanent(err error) bool {
 // AutoRenewDue продлевает с баланса подписки с автопродлением за autorenew.days_before дней до окончания
 // тем же сроком, что куплен в прошлый раз. Окно не больше половины срока подписки, поэтому одна подписка
 // не продлится дважды подряд. Не хватает денег: абонент один раз получает сумму, которой не хватает,
-// а попытки идут дальше, и после пополнения продление пройдёт.
+// а попытки идут дальше, и после пополнения продление пройдёт. Подписку, срок которой кончился без продления
+// кассой-подпиской (просрочка в согласии), продлевает и после конца срока, в таком же окне: до конца срока
+// продление ждало кассу.
 func (c *Core) AutoRenewDue(ctx context.Context) (int, error) {
 	now := c.clock.Now()
 	before := time.Duration(c.cfg.Int("autorenew.days_before")) * day
-	var subs []Subscription
+	var subs, overdue []Subscription
 	if err := c.store.Tx(ctx, func(tx Tx) error {
 		var err error
-		subs, err = tx.ActiveSubsUntil(now.Add(before))
+		if subs, err = tx.ActiveSubsUntil(now.Add(before)); err != nil {
+			return err
+		}
+		overdue, err = overdueSubs(tx, before, now)
 		return err
 	}); err != nil {
 		return 0, err
 	}
-	renewed := 0
+	var due []Subscription
 	for _, s := range subs {
-		window := min(before, time.Duration(s.PeriodDays)*day/2)
-		if !s.AutoRenew || s.Trial || !s.ExpiresAt.After(now) || s.ExpiresAt.Sub(now) > window {
-			continue
+		if s.AutoRenew && !s.Trial && s.ExpiresAt.After(now) && s.ExpiresAt.Sub(now) <= renewWindow(s, before) {
+			due = append(due, s)
 		}
-		ok, err := c.renewOne(ctx, s, window, now)
+	}
+	renewed := 0
+	for _, s := range append(due, overdue...) {
+		ok, err := c.renewOne(ctx, s, renewWindow(s, before), now)
 		if err != nil {
 			c.log.Warn("автопродление не прошло", "sub", s.ID, "err", err)
 			continue
@@ -171,9 +178,15 @@ func (c *Core) AutoRenewDue(ctx context.Context) (int, error) {
 	return renewed, nil
 }
 
+// renewWindow это окно автопродления подписки s: autorenew.days_before, но не больше половины её срока.
+func renewWindow(s Subscription, before time.Duration) time.Duration {
+	return min(before, time.Duration(s.PeriodDays)*day/2)
+}
+
 // renewOne продлевает одну подписку. После продления дата окончания уходит за окно, повтора нет.
 // Окно проверяется заново внутри транзакции по свежей подписке: если абонент сам продлил её, пока шёл
 // прогон, второго списания не будет. Тариф и срок тоже берутся из свежей подписки, а не из снимка.
+// Истёкшую подписку продлевает, только если её срок кончился без продления кассой-подпиской (overdueEnd).
 func (c *Core) renewOne(ctx context.Context, s Subscription, window time.Duration, now time.Time) (bool, error) {
 	var sub Subscription
 	skipped := false
@@ -183,13 +196,19 @@ func (c *Core) renewOne(ctx context.Context, s Subscription, window time.Duratio
 			return err
 		}
 		// Ждущая смена тарифа уже оплатила следующий период: продлевать текущий не нужно.
-		if !cur.AutoRenew || cur.Status != SubActive || cur.ExpiresAt.Sub(now) > window || cur.NextTariffID != 0 {
+		if !cur.AutoRenew || cur.Status == SubDisabled || cur.ExpiresAt.Sub(now) > window || cur.NextTariffID != 0 {
 			skipped = true
 			return nil
 		}
+		if cur.Status != SubActive || !cur.ExpiresAt.After(now) {
+			if over, err := overdueEnd(tx, cur, window, now); err != nil || !over {
+				skipped = true
+				return err
+			}
+		}
 		// Автоплатёж раньше баланса: пока согласие в силе, продлевает оно. Отказы приостанавливают согласие,
 		// и тогда продление идёт с баланса, как обычно.
-		if covered, err := autopayCovers(tx, cur); err != nil || covered {
+		if _, covered, err := autopayCovers(tx, cur); err != nil || covered {
 			skipped = true
 			return err
 		}

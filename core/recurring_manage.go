@@ -119,9 +119,10 @@ func (c *Core) revokeSweep(ctx context.Context) {
 }
 
 // ConfirmConsent подтверждает новые условия приостановленного согласия (цена или тариф изменились): сохранённый
-// способ оплаты остаётся, согласие записывается заново с новой суммой и текстом условий. tariffID и amount это то,
-// что абонент видел на экране: не совпали с текущими, ErrConsentChanged и экран показывается заново. Приостановленное
-// двумя отказами согласие так не включить: способ мог перестать работать, нужна новая оплата с согласием.
+// способ оплаты остаётся, согласие записывается заново с новой суммой и текстом условий (proposal, при ждущей смене
+// на её тариф и срок, и до дня смены тоже). tariffID и amount это то, что абонент видел на экране: не совпали
+// с текущими, ErrConsentChanged и экран показывается заново. Приостановленное двумя отказами согласие так не включить:
+// способ мог перестать работать, нужна новая оплата с согласием.
 func (c *Core) ConfirmConsent(ctx context.Context, userID, tariffID, amount int64) (Consent, error) {
 	if err := c.asUser(ctx, userID, userAct{legal: true}, "", nil); err != nil {
 		return Consent{}, err
@@ -146,7 +147,7 @@ func (c *Core) ConfirmConsent(ctx context.Context, userID, tariffID, amount int6
 		if err != nil {
 			return err
 		}
-		if sub.Status != SubActive || sub.NextTariffID != 0 {
+		if sub.Status != SubActive {
 			return ErrInvalid
 		}
 		pr, err := c.proposal(tx, userID)
@@ -186,22 +187,27 @@ func revokeConsentTx(tx Tx, userID int64, now time.Time) (int64, error) {
 	return cs.ID, tx.SaveConsent(cs)
 }
 
-// autopayCovers говорит, что продлением этой подписки занимается автоплатёж, а не баланс.
-func autopayCovers(tx Tx, s Subscription) (bool, error) {
+// autopayCovers говорит, что продлением этой подписки занимается автоплатёж, а не баланс, и отдаёт его согласие.
+func autopayCovers(tx Tx, s Subscription) (Consent, bool, error) {
 	cs, err := tx.LiveConsent(s.UserID)
 	if errors.Is(err, ErrNotFound) {
-		return false, nil
+		return cs, false, nil
 	}
 	if err != nil {
-		return false, err
+		return cs, false, err
 	}
 	if cs.Status != ConsentActive || cs.TariffID != s.TariffID || cs.Days != s.PeriodDays {
-		return false, nil
+		return cs, false, nil
+	}
+	if cs.Scheduled {
+		// Подписку ведёт касса. Прошлый срок она не продлила (просрочка, Fails больше нуля): продление с баланса её
+		// не ждёт, а позднее списание кассы за тот срок второй срок не купит (coveredByOther).
+		return cs, cs.Fails == 0, nil
 	}
 	// Следующее списание не раньше окончания (повтор после отказа через сутки или списание этого срока вернули):
 	// автоплатёж не успевает, продлевает баланс.
 	if !cs.NextAt.Before(s.ExpiresAt) {
-		return false, nil
+		return cs, false, nil
 	}
-	return true, nil
+	return cs, true, nil
 }

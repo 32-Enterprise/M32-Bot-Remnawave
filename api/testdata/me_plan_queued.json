@@ -36,7 +36,10 @@
       "days": 30,
       "starts_at": "2026-04-09T12:00:00Z",
       "gift": false
-    }
+    },
+    "renew_amount": 25000,
+    "renew_at": null,
+    "renew_autopay": false
   },
   "gateways": [
     {

@@ -2,7 +2,7 @@ package platega
 
 import (
 	"encoding/json"
-	"github.com/32-Enterprise/worker/pay"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,12 +10,14 @@ import (
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/pay"
 	"github.com/32-Enterprise/worker/pay/gatewaytest"
 )
 
 type cfg map[string]string
 
 func (c cfg) String(k string) string { return c[k] }
+func (c cfg) Bool(k string) bool     { return c[k] == "true" }
 func (c cfg) Secret(k string) string { return c[k] }
 func (c cfg) Int(k string) int64 {
 	var n int64
@@ -25,10 +27,52 @@ func (c cfg) Int(k string) int64 {
 	return n
 }
 
-// fakeAPI изображает API Platega: помнит созданные транзакции и проверяет заголовки.
+// fakeAPI изображает API Platega: помнит созданные транзакции и тела запросов, проверяет заголовки.
 type fakeAPI struct {
-	mu  sync.Mutex
-	txs map[string]map[string]any
+	mu     sync.Mutex
+	txs    map[string]map[string]any
+	subs   map[string]map[string]any // подписки: ответ GET /subscription/{id}
+	bodies [][]byte                  // тела запросов POST по порядку
+	// created это ответ на создание платежа вместо собранного фейком: пример из документации.
+	created []byte
+	// cancelled это номера подписок, отмену которых получил API. cancelCode и cancelBody: ответ на отмену вместо
+	// настоящего (пустое тело: эхо номера подписки).
+	cancelled  []string
+	cancelCode int
+	cancelBody string
+	url        string // адрес фейкового API: ещё одна касса с другими настройками ходит туда же
+}
+
+// posts отдаёт, сколько запросов POST получил API.
+func (f *fakeAPI) posts() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.bodies)
+}
+
+// confirm кладёт в API оплаченную транзакцию id на amount копеек: так API подтверждает списание из уведомления.
+func (f *fakeAPI) confirm(id string, amount int64) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.txs[id] = map[string]any{"id": id, "status": "CONFIRMED",
+		"paymentDetails": map[string]any{"amount": json.Number(pay.Rubles(amount)), "currency": "RUB"}}
+}
+
+// cancels отдаёт номера подписок, отмену которых получил API.
+func (f *fakeAPI) cancels() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.cancelled...)
+}
+
+// lastBody отдаёт тело последнего запроса POST.
+func (f *fakeAPI) lastBody() []byte {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.bodies) == 0 {
+		return nil
+	}
+	return f.bodies[len(f.bodies)-1]
 }
 
 func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -38,14 +82,57 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	var body []byte
+	if r.Method == http.MethodPost {
+		body, _ = io.ReadAll(r.Body)
+		f.bodies = append(f.bodies, body)
+	}
+	if f.subs == nil {
+		f.subs = map[string]map[string]any{}
+	}
+	var in struct {
+		PaymentMethod  int `json:"paymentMethod"`
+		PaymentDetails struct {
+			Amount json.Number `json:"amount"`
+		} `json:"paymentDetails"`
+	}
+	_ = json.Unmarshal(body, &in)
+	sub, cancel := strings.CutSuffix(strings.TrimPrefix(r.URL.Path, "/subscription/"), "/cancel")
 	switch {
-	case r.Method == http.MethodPost && r.URL.Path == "/transaction/process":
-		var in struct {
-			PaymentDetails struct {
-				Amount json.Number `json:"amount"`
-			} `json:"paymentDetails"`
+	case r.Method == http.MethodPost && r.URL.Path == "/transaction/process" && f.created != nil:
+		_, _ = w.Write(f.created)
+	case r.Method == http.MethodPost && r.URL.Path == "/transaction/process" && in.PaymentMethod == methodSubscription:
+		id := "sub-" + string(rune('a'+len(f.subs)))
+		f.subs[id] = map[string]any{"id": id, "status": "Pending", "amount": in.PaymentDetails.Amount, "currencyCode": "RUB",
+			"customerEmail": "payer@example.com", "chargeMetrics": map[string]any{"chargesTotal": 0, "chargesSuccess": 0, "chargesFailed": 0}}
+		_ = json.NewEncoder(w).Encode(map[string]any{"paymentMethod": "Subscription", "transactionId": id,
+			"redirect": "https://pay.test/subscription/" + id, "status": "PENDING", "merchantId": "shop"})
+	case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/subscription/") && cancel:
+		if f.cancelCode != 0 {
+			body := f.cancelBody
+			if body == "" {
+				body = "subscription " + sub
+			}
+			w.WriteHeader(f.cancelCode)
+			_, _ = io.WriteString(w, body)
+			return
 		}
-		_ = json.NewDecoder(r.Body).Decode(&in)
+		s, ok := f.subs[sub]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		f.cancelled = append(f.cancelled, sub)
+		s["status"] = "Cancelled"
+		_ = json.NewEncoder(w).Encode(map[string]any{"subscriptionId": sub, "status": "cancelled"})
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/subscription/"):
+		s, ok := f.subs[sub]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(s)
+	case r.Method == http.MethodPost && r.URL.Path == "/transaction/process":
 		id := "tx-" + string(rune('a'+len(f.txs)))
 		f.txs[id] = map[string]any{"id": id, "status": "CONFIRMED", "paymentDetails": map[string]any{"amount": in.PaymentDetails.Amount, "currency": "RUB"}}
 		_ = json.NewEncoder(w).Encode(map[string]any{"transactionId": id, "status": "PENDING", "redirect": "https://pay.test/" + id})
@@ -157,4 +244,81 @@ func FuzzVerify(f *testing.F) {
 		g := New(full, srv.URL, srv.Client())
 		return g
 	})
+}
+
+// newAPI собирает фейковый API Platega и кассу с ключами, которая в него ходит.
+func newAPI(t *testing.T) (*fakeAPI, *Gateway) {
+	t.Helper()
+	api := &fakeAPI{txs: map[string]map[string]any{}, subs: map[string]map[string]any{}}
+	srv := httptest.NewServer(api)
+	t.Cleanup(srv.Close)
+	api.url = srv.URL
+	c := cfg{"platega.merchant_id": "shop", "platega.secret": "s3cret", "platega.method": "2",
+		"platega.return_url": "https://t.me/bot?start=paid_{payment}", "platega.subscriptions": "true"}
+	return api, New(c, srv.URL, srv.Client())
+}
+
+// Покупатель уходит в metadata каждого счёта: адрес и номер абонента у нас. Пустой адрес не передаётся, форма
+// спросит почту сама. Эталоны запросов: go test ./pay/platega -update, потом дифф глазами.
+func TestCreateMetadata(t *testing.T) {
+	cases := []struct {
+		name  string
+		buyer core.PayBuyer
+		email bool
+	}{
+		{"create_telegram", core.PayBuyer{Email: "5512345678@telegram.org", UserRef: "42"}, true},
+		{"create_email", core.PayBuyer{Email: "ivan@example.com", UserRef: "43"}, true},
+		{"create_no_email", core.PayBuyer{UserRef: "44"}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			api, g := newAPI(t)
+			if _, err := g.Create(t.Context(), core.Payment{ID: 7, Amount: 29900, Buyer: tc.buyer}); err != nil {
+				t.Fatal(err)
+			}
+			body := api.lastBody()
+			golden(t, tc.name, body)
+			var sent struct {
+				Metadata map[string]string `json:"metadata"`
+			}
+			if err := json.Unmarshal(body, &sent); err != nil {
+				t.Fatal(err)
+			}
+			email, has := sent.Metadata["user_email"]
+			if has != tc.email || email != tc.buyer.Email || sent.Metadata["userId"] != tc.buyer.UserRef {
+				t.Fatalf("metadata не та: адрес передан %v, совпал %v, номер совпал %v", has, email == tc.buyer.Email,
+					sent.Metadata["userId"] == tc.buyer.UserRef)
+			}
+		})
+	}
+}
+
+// Ответ на создание платежа из документации: paymentDetails в нём строка «100 RUB», а не объект.
+func TestCreateDocResponse(t *testing.T) {
+	api, g := newAPI(t)
+	api.created = fixture(t, "create_response.json")
+	inv, err := g.Create(t.Context(), core.Payment{ID: 7, Amount: 10000, Buyer: core.PayBuyer{UserRef: "42"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if inv.ExternalID != "3fa85f64-5717-4562-b3fc-2c463f66afa6" || inv.URL != "https://pay.example/form?qrsbp" {
+		t.Fatalf("счёт: %+v", inv)
+	}
+}
+
+// Адрес покупателя не попадает в текст ошибки: касса отказала, а в ответе эхо запроса.
+func TestBuyerNotInError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		http.Error(w, string(b), http.StatusBadRequest)
+	}))
+	defer srv.Close()
+	g := New(cfg{"platega.merchant_id": "shop", "platega.secret": "s3cret"}, srv.URL, srv.Client())
+	_, err := g.Create(t.Context(), core.Payment{ID: 7, Amount: 10000, Buyer: core.PayBuyer{Email: "5512345678@telegram.org", UserRef: "42"}})
+	if err == nil {
+		t.Fatal("отказ кассы не дошёл")
+	}
+	if strings.Contains(err.Error(), "5512345678") || strings.Contains(err.Error(), "telegram.org") {
+		t.Fatal("адрес покупателя в тексте ошибки")
+	}
 }

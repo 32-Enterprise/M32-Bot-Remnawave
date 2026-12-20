@@ -222,3 +222,30 @@ func TestGatewayLimitsText(t *testing.T) {
 		}
 	}
 }
+
+// Пока идёт «Месяц», автоплатёж звёздами на «Про» не оформляется: кнопки нет, старая кнопка отвечает ошибкой без
+// ссылки на оплату, а старый счёт Telegram не оплатит (ответ на pre_checkout_query «нет»), звёзды не списываются.
+func TestStarsSubOtherTariffWhileRunning(t *testing.T) {
+	e := payEnv(t)
+	e.set(t, "stars.subscription", "true")
+	month := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 30000})
+	pro := e.tariff(t, "Про", core.Period{Days: 30, Price: 45000})
+	e.paid(t, userTg, &tg.SuccessfulPayment{Currency: "XTR", TotalAmount: 200, InvoicePayload: "s:" + strconv.FormatInt(month.ID, 10),
+		TelegramPaymentChargeID: "rc-1", IsRecurring: true, IsFirstRecurring: true}, nil)
+	e.api.take()
+	id := strconv.FormatInt(pro.ID, 10)
+	e.press(t, userTg, 5, "bt:"+id)
+	if strings.Contains(render(e.api.take()), "ss:"+id) {
+		t.Fatal("кнопка автоплатежа звёздами на другой тариф при идущей подписке")
+	}
+	e.press(t, userTg, 5, "ss:"+id)
+	if got := render(e.api.take()); strings.Contains(got, "XTR s:"+id) || !strings.Contains(got, "E3076") {
+		t.Fatalf("старая кнопка: %s", got)
+	}
+	if got := e.precheckout(t, userTg, "XTR", "s:"+id, 300); !strings.HasPrefix(got, "ok=false") {
+		t.Fatalf("старый счёт: %s", got)
+	}
+	if got := e.precheckout(t, userTg, "XTR", "s:"+strconv.FormatInt(month.ID, 10), 200); got != "ok=true " {
+		t.Fatalf("свой тариф: %s", got)
+	}
+}

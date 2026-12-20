@@ -11,7 +11,7 @@ import (
 
 // Частичный возврат в Stripe: charge.refunded с refunded=false и amount_refunded меньше суммы. Зачисление остаётся,
 // админы получают одну тревогу admin.partial_refund, повтор события её не повторяет. Возврат всей суммы отменяет
-// зачисление, как раньше.
+// зачисление остатка: 100 центов из 316 это 94,93 ₽ из 300 ₽, снимаются остальные 205,07 ₽.
 func TestPartialRefundKeepsCredit(t *testing.T) {
 	srv := fakeAPI(t)
 	e := gatewaytest.NewEnv(t, newGateway(good(), srv.URL))
@@ -45,7 +45,7 @@ func TestPartialRefundKeepsCredit(t *testing.T) {
 	if w := refund("316", "true"); w.Code != http.StatusOK {
 		t.Fatalf("полный возврат: код %d", w.Code)
 	}
-	if b, st := e.Balance(t), e.Store.Payment(p.ID).Status; b != 0 || st != core.PayRefunded {
-		t.Fatalf("полный возврат: баланс %d, платёж %s", b, st)
+	if b, st := e.Balance(t), e.Store.Payment(p.ID).Status; b != 9493 || st != core.PayRefunded {
+		t.Fatalf("полный возврат: баланс %d, платёж %s, ждали 9493 и refunded", b, st)
 	}
 }

@@ -118,4 +118,16 @@ describe('экран «Платежи»', () => {
     expect(root.textContent).toContain('Платёж №70')
     expect(root.querySelector('tr.sel')).not.toBeNull()
   })
+
+  it('частичные возвраты видны в строке платежа: сколько вернули и когда', async () => {
+    const part = { ...paid, part_refunded: 5000, part_refunded_at: '2026-01-02T10:00:00Z' }
+    fakeServer({
+      'GET /payments': (_: unknown, path: string) => (path.includes('status=pending') ? { ...list, items: [] } : { ...list, items: [part, { ...paid, id: 69 }] }),
+      'GET /overview': overview,
+    })
+    const root = await showScreen(Payments)
+    const notes = [...root.querySelectorAll('tr.pr .part')].map((n) => n.textContent)
+    expect(notes).toHaveLength(1)
+    expect(notes[0]).toMatch(/^Частично возвращено 50,00 ₽ \(.+\)$/)
+  })
 })

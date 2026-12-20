@@ -95,6 +95,13 @@ describe('главная «Кошелька»', () => {
     expect(root.textContent).toContain('app.reason_topup')
   })
 
+  it('баланс: хватит ли на следующее продление тем же сроком, сумму называет сервер', async () => {
+    // Куплено 90 дней за 800 ₽, на балансе 750 ₽: на продление не хватает 50 ₽.
+    const { root } = await show(sub({ renew_amount: 80000 }))
+    expect(root.textContent).toContain('Не хватает 50 ₽')
+    expect(root.textContent).not.toContain('app.wallet_balance_enough')
+  })
+
   it('действия ведут куда надо: продление на свой тариф, подключение, пополнение, подарок, все операции', async () => {
     const want: [string, string][] = [
       ['app.home_renew', '#/buy/1'],

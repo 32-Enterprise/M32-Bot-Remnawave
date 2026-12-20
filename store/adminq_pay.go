@@ -50,7 +50,8 @@ func (s *CoreStore) Payments(ctx context.Context, f core.PaymentFilter, limit in
 		add("p.created_at < ?", f.To.Unix())
 	}
 	rows, err := s.db.R.QueryContext(ctx,
-		"SELECT p.id, p.user_id, p.gateway, p.amount, p.ext_amount, p.ext_currency, p.recurring, p.status, p.external_id, p.created_at, p.paid_at, p.refunded_at, u.username, COALESCE(u.tg_id, 0) "+
+		"SELECT p.id, p.user_id, p.gateway, p.amount, p.ext_amount, p.ext_currency, p.recurring, p.status, p.external_id, p.created_at, p.paid_at, p.refunded_at, "+
+			"p.part_refunded, p.part_refunded_at, u.username, COALESCE(u.tg_id, 0) "+
 			"FROM payments p JOIN users u ON u.id = p.user_id WHERE "+strings.Join(where, " AND ")+" ORDER BY p.id DESC LIMIT ?",
 		append(args, limit)...)
 	if err != nil {
@@ -63,13 +64,14 @@ func (s *CoreStore) Payments(ctx context.Context, f core.PaymentFilter, limit in
 		var status string
 		var ext sql.NullString
 		var created int64
-		var paid, refunded sql.NullInt64
+		var paid, refunded, partAt sql.NullInt64
 		p := &r.Payment
 		if err := rows.Scan(&p.ID, &p.UserID, &p.Gateway, &p.Amount, &p.ExtAmount, &p.ExtCurrency, &p.Recurring, &status, &ext,
-			&created, &paid, &refunded, &r.Username, &r.TgID); err != nil {
+			&created, &paid, &refunded, &p.PartRefunded, &partAt, &r.Username, &r.TgID); err != nil {
 			return nil, err
 		}
 		p.Status, p.ExternalID, p.CreatedAt, p.PaidAt, p.RefundedAt = core.PayStatus(status), ext.String, time.Unix(created, 0).UTC(), unix(paid), unix(refunded)
+		p.PartRefundedAt = unix(partAt)
 		out = append(out, r)
 	}
 	return out, rows.Err()

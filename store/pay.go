@@ -9,15 +9,17 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
-const payCols = `id, user_id, gateway, amount, ext_amount, ext_currency, recurring, status, external_id, created_at, paid_at, source, refunded_at`
+const payCols = `id, user_id, gateway, amount, ext_amount, ext_currency, recurring, status, external_id, created_at, paid_at, source, refunded_at,
+	part_refunded, part_refunded_ext, part_refunded_at`
 
 func scanPayment(r scanner) (core.Payment, error) {
 	var p core.Payment
 	var status string
 	var ext sql.NullString
 	var created int64
-	var paid, refunded sql.NullInt64
-	err := r.Scan(&p.ID, &p.UserID, &p.Gateway, &p.Amount, &p.ExtAmount, &p.ExtCurrency, &p.Recurring, &status, &ext, &created, &paid, &p.Source, &refunded)
+	var paid, refunded, partAt sql.NullInt64
+	err := r.Scan(&p.ID, &p.UserID, &p.Gateway, &p.Amount, &p.ExtAmount, &p.ExtCurrency, &p.Recurring, &status, &ext, &created, &paid, &p.Source, &refunded,
+		&p.PartRefunded, &p.PartRefundedExt, &partAt)
 	if err != nil {
 		return p, err
 	}
@@ -27,7 +29,7 @@ func scanPayment(r scanner) (core.Payment, error) {
 	if paid.Valid {
 		p.PaidAt = time.Unix(paid.Int64, 0).UTC()
 	}
-	p.RefundedAt = unix(refunded)
+	p.RefundedAt, p.PartRefundedAt = unix(refunded), unix(partAt)
 	return p, nil
 }
 
@@ -124,6 +126,15 @@ func (t *coreTx) MarkPaid(id int64, externalID string, at time.Time) (bool, erro
 	}
 	n, err := res.RowsAffected()
 	return n == 1, err
+}
+
+// MarkPartRefund записывает сумму частичных возвратов, только если она больше записанной: повтор уведомления
+// и накопленная сумма не по порядку затронут 0 строк. Возвращённый целиком платёж не меняется.
+func (t *coreTx) MarkPartRefund(id, back, backExt int64, at time.Time) (bool, error) {
+	res, err := t.q.ExecContext(t.ctx,
+		`UPDATE payments SET part_refunded = ?, part_refunded_ext = ?, part_refunded_at = ?
+		 WHERE id = ? AND part_refunded_ext < ? AND status <> 'refunded'`, back, backExt, at.Unix(), id, backExt)
+	return changed(res, err)
 }
 
 func (t *coreTx) SetPaymentStatus(id int64, from, to core.PayStatus) (bool, error) {

@@ -42,21 +42,22 @@ type Campaign struct {
 	CreatedAt      time.Time
 }
 
-// CampaignQuery это запрос цифр кампании за период [From, To). Дни запусков считаются со сдвигом OffsetSec от UTC.
+// CampaignQuery это запрос цифр кампании за период [From, To). Запуски считаются по номерам местных дней
+// [FromDay, ToDay).
 type CampaignQuery struct {
-	CampaignID int64
-	From, To   time.Time
-	OffsetSec  int
+	CampaignID     int64
+	From, To       time.Time
+	FromDay, ToDay int64
 }
 
 // CampaignCounts это то, что хранилище считает по кампании за период.
 type CampaignCounts struct {
 	Hits     int   // запусков по ссылке
 	New      int   // новых абонентов, закреплённых за кампанией
-	Trials   int   // из закреплённых взяли пробный период
+	Trials   int   // из закреплённых взяли пробный период, перенесённые не считаются
 	Payments int   // оплаченных платежей закреплённых
 	Gross    int64 // сумма оплаченных, копейки
-	Refunded int64 // сумма возвратов, копейки
+	Refunded int64 // сумма возвратов за период вместе с частичными, копейки
 }
 
 // CampaignReport это отчёт кампании за период. Доля партнёра это расчётная цифра, выплаты вручную.
@@ -77,6 +78,6 @@ type PayFunnel struct {
 	Paid      int   // из созданных оплачено (в том числе потом возвращённых)
 	Failed    int   // неудачных покупок: с недостачи прошли сутки, а оплаты не было
 	Pending   int   // недостач моложе суток без оплаты: абонент ещё может оплатить
-	Refunds   int   // возвратов за период
-	RefundSum int64 // сумма возвратов, копейки
+	Refunds   int   // платежей, по которым за период был возврат: частичный или остатка
+	RefundSum int64 // сумма возвратов вместе с частичными, копейки
 }

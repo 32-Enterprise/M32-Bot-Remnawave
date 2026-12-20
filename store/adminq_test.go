@@ -285,7 +285,7 @@ func TestStatsData(t *testing.T) {
 		return nil
 	})
 	from, to := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
-	d, err := s.StatsData(ctx, core.StatsQuery{From: from, To: to, At: to, StuckBefore: tNow})
+	d, err := s.StatsData(ctx, core.StatsQuery{From: from, To: to, At: to, StuckBefore: tNow, Zones: []core.ZoneSpan{{From: from}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +298,8 @@ func TestStatsData(t *testing.T) {
 	}
 	// Сдвиг часового пояса +3 часа: платёж в 22:00 UTC 31 декабря уже 1 января по местному времени.
 	off := 3 * 3600
-	d, _ = s.StatsData(ctx, core.StatsQuery{From: from.Add(-3 * h), To: to.Add(-3 * h), At: to, StuckBefore: tNow, OffsetSec: off})
+	d, _ = s.StatsData(ctx, core.StatsQuery{From: from.Add(-3 * h), To: to.Add(-3 * h), At: to, StuckBefore: tNow,
+		Zones: []core.ZoneSpan{{From: from.Add(-3 * h), OffsetSec: off}}})
 	if d.Paid[(from.Unix()+int64(off)-3*3600)/86400]["manual"] != 100000 {
 		t.Errorf("со сдвигом пояса: %+v", d.Paid)
 	}

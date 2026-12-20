@@ -40,7 +40,8 @@ const int = (min: number, max: number, opt = false): Field => ({ t: 'int', min, 
 const str = (min: number, max: number, opt = false, re?: RegExp): Field => ({ t: 'str', min, max, opt, re })
 const bool: Field = { t: 'bool', opt: true }
 const ID = int(1, MAX_ID)
-const TARIFF = { tariff_id: ID, days: int(1, 3660) }
+// Срок любой, какой есть у тарифа: предел срока держит ядро при сохранении тарифа.
+const TARIFF = { tariff_id: ID, days: int(1, MAX_ID) }
 const KEY = str(1, 64, false, /^[A-Za-z0-9._-]+$/)
 
 /** Схема каждого метода. Сервер всё равно проверяет заново: схема отсекает мусор до модели. */

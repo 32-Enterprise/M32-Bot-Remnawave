@@ -1,5 +1,5 @@
-// Покупка тарифа: расчёт суммы с балансом и оплата. Не хватает денег: выбор запоминает сервер, дальше пополнение
-// на разницу. Цена изменилась между расчётом и нажатием: сервер ничего не списал, расчёт перечитывается.
+// Покупка тарифа: расчёт суммы с балансом и оплата. Не хватает денег: выбор запоминает сервер, главная перечитывается,
+// дальше пополнение на разницу. Цена изменилась между расчётом и нажатием: сервер ничего не списал, расчёт перечитывается.
 import { get } from 'svelte/store'
 import { actionKey, withKey } from '../../lib/actionKey'
 import { ApiError } from '../../lib/api'
@@ -35,6 +35,8 @@ export class BuyFlow {
   failure = $state('')
   #d: ModelDeps
   #key = actionKey()
+  // Тариф, срок и цена, с которыми ушёл текущий ключ: повтор после обрыва идёт с ним, другой выбор с новым.
+  #keyFor = ''
   #asked = 0
 
   constructor(d: ModelDeps) {
@@ -59,6 +61,9 @@ export class BuyFlow {
     if (this.quote.view !== 'ready' || this.busy) return
     const { ep, me, router } = this.#d
     const price = this.quote.q.price
+    const what = `${tariffId}:${days}:${price}`
+    if (what !== this.#keyFor) this.#key.reset()
+    this.#keyFor = what
     this.busy = true
     this.failure = ''
     try {
@@ -67,6 +72,8 @@ export class BuyFlow {
       router.go(r.queued ? '/sub' : '/connect')
     } catch (e) {
       if (e instanceof ApiError && e.money) {
+        // Выбор запомнил сервер: пополнение берёт его из свежей главной для галки автоплатежа.
+        await me.refresh()
         router.go(`/topup/${e.money.missing}`)
       } else {
         const text = failText(e, get(this.#d.t))
