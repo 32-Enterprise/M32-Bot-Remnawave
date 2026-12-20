@@ -116,20 +116,6 @@ func (p *Panel) Remove(ref string) {
 	delete(p.devices, ref)
 }
 
-// AddDevice привязывает устройство абоненту.
-func (p *Panel) AddDevice(ref, hwid string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.devices[ref] = append(p.devices[ref], core.PanelDevice{HWID: hwid})
-}
-
-// AddFullDevice привязывает устройство с платформой и моделью.
-func (p *Panel) AddFullDevice(ref string, d core.PanelDevice) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.devices[ref] = append(p.devices[ref], d)
-}
-
 func (p *Panel) result(ref string) core.PanelResult {
 	u := p.users[ref]
 	return core.PanelResult{Ref: ref, ExpireAt: u.ExpireAt, Enabled: u.Enabled, Devices: u.Devices, Squads: slices.Clone(u.Squads),
@@ -150,13 +136,7 @@ func (p *Panel) Sync(_ context.Context, u core.PanelUser) (core.PanelResult, err
 	if err := p.enter(); err != nil {
 		return core.PanelResult{}, err
 	}
-	ref := u.Ref
-	if _, ok := p.users[ref]; !ok {
-		ref = p.byName(u.Username)
-		if ref == "" && u.AltUsername != "" {
-			ref = p.byName(u.AltUsername)
-		}
-	}
+	ref := p.find(u)
 	if ref == "" {
 		if len(u.Username) < 3 { // как настоящая панель: имя от трёх знаков
 			return core.PanelResult{}, errors.New("панель: имя короче трёх знаков")
@@ -187,55 +167,21 @@ func (p *Panel) byName(name string) string {
 	return ""
 }
 
-func (p *Panel) Get(_ context.Context, ref string) (core.PanelResult, error) {
+// Get читает абонента u по сохранённому идентификатору. Под ним другой пользователь: core.ErrPanelOther.
+func (p *Panel) Get(_ context.Context, u core.PanelUser) (core.PanelResult, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err := p.enter(); err != nil {
 		return core.PanelResult{}, err
 	}
-	if _, ok := p.users[ref]; !ok {
+	got, ok := p.users[u.Ref]
+	if !ok {
 		return core.PanelResult{}, core.ErrNotFound
 	}
-	return p.result(ref), nil
-}
-
-func (p *Panel) Devices(_ context.Context, ref string) ([]core.PanelDevice, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if err := p.enter(); err != nil {
-		return nil, err
+	if !owns(got, u) {
+		return core.PanelResult{}, core.ErrPanelOther
 	}
-	return slices.Clone(p.devices[ref]), nil
-}
-
-func (p *Panel) DeleteDevice(_ context.Context, ref, hwid string) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if err := p.enter(); err != nil {
-		return err
-	}
-	p.devices[ref] = slices.DeleteFunc(p.devices[ref], func(d core.PanelDevice) bool { return d.HWID == hwid })
-	return nil
-}
-
-func (p *Panel) ResetDevices(_ context.Context, ref string) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if err := p.enter(); err != nil {
-		return err
-	}
-	delete(p.devices, ref)
-	return nil
-}
-
-func (p *Panel) RevokeLink(_ context.Context, ref string) (core.PanelResult, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if err := p.enter(); err != nil {
-		return core.PanelResult{}, err
-	}
-	p.links[ref]++
-	return p.result(ref), nil
+	return p.result(u.Ref), nil
 }
 
 // UserReader читает абонента: так фейк уведомлений видит его Telegram, как бот.
@@ -293,8 +239,8 @@ func (n *Notifier) Confirm(_ context.Context, t core.ConfirmTask) error {
 	return nil
 }
 
-// ResetTraffic считает сброс счётчика трафика абонента.
-func (p *Panel) ResetTraffic(_ context.Context, ref string) error {
+// ResetTraffic считает сброс счётчика трафика абонента u: того, кого нашла бы синхронизация.
+func (p *Panel) ResetTraffic(_ context.Context, u core.PanelUser) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err := p.enter(); err != nil {
@@ -303,7 +249,8 @@ func (p *Panel) ResetTraffic(_ context.Context, ref string) error {
 	if p.FailReset {
 		return ErrPanelDown
 	}
-	if _, ok := p.users[ref]; !ok {
+	ref := p.find(u)
+	if ref == "" {
 		return core.ErrNotFound
 	}
 	p.resets[ref]++

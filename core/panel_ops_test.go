@@ -19,19 +19,19 @@ type queueSpy struct {
 
 func (p *queueSpy) seen() { p.queued = append(p.queued, p.st.Pending(core.KindPanelOp)) }
 
-func (p *queueSpy) DeleteDevice(ctx context.Context, ref, hwid string) error {
+func (p *queueSpy) DeleteDevice(ctx context.Context, u core.PanelUser, hwid string) error {
 	p.seen()
-	return p.Panel.DeleteDevice(ctx, ref, hwid)
+	return p.Panel.DeleteDevice(ctx, u, hwid)
 }
 
-func (p *queueSpy) ResetDevices(ctx context.Context, ref string) error {
+func (p *queueSpy) ResetDevices(ctx context.Context, u core.PanelUser) error {
 	p.seen()
-	return p.Panel.ResetDevices(ctx, ref)
+	return p.Panel.ResetDevices(ctx, u)
 }
 
-func (p *queueSpy) RevokeLink(ctx context.Context, ref string) (core.PanelResult, error) {
+func (p *queueSpy) RevokeLink(ctx context.Context, u core.PanelUser) (core.PanelResult, error) {
 	p.seen()
-	return p.Panel.RevokeLink(ctx, ref)
+	return p.Panel.RevokeLink(ctx, u)
 }
 
 // Действия абонента и админа с панелью идут через очередь: задача записана до вызова панели, после успеха закрыта.
@@ -75,7 +75,7 @@ func TestPanelOpsGoThroughQueue(t *testing.T) {
 		t.Fatalf("выполненные действия остались в очереди: %d", n)
 	}
 	saved, _ := e.c.Sub(ctx, e.user.ID)
-	if got, _ := e.panel.Get(ctx, sub.PanelUUID); saved.SubURL != got.SubURL {
+	if got, _ := e.panel.Get(ctx, core.PanelUser{Ref: sub.PanelUUID, TgID: e.user.TgID}); saved.SubURL != got.SubURL {
 		t.Fatalf("в базе %s, в панели %s", saved.SubURL, got.SubURL)
 	}
 }
@@ -135,7 +135,7 @@ func TestRevokeSaveFailedRetried(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved, _ := e.c.Sub(ctx, e.user.ID)
-	if got, _ := e.panel.Get(ctx, saved.PanelUUID); saved.SubURL != got.SubURL {
+	if got, _ := e.panel.Get(ctx, core.PanelUser{Ref: saved.PanelUUID, TgID: e.user.TgID}); saved.SubURL != got.SubURL {
 		t.Fatalf("в базе %s, в панели %s", saved.SubURL, got.SubURL)
 	}
 	if n := e.st.Pending(core.KindPanelOp); n != 0 {
@@ -185,13 +185,13 @@ type cancelPanel struct {
 	revokes int
 }
 
-func (p *cancelPanel) RevokeLink(ctx context.Context, ref string) (core.PanelResult, error) {
+func (p *cancelPanel) RevokeLink(ctx context.Context, u core.PanelUser) (core.PanelResult, error) {
 	p.revokes++
 	if p.revokes == 1 {
 		p.cancel()
 		return core.PanelResult{}, ctx.Err()
 	}
-	return p.Panel.RevokeLink(ctx, ref)
+	return p.Panel.RevokeLink(ctx, u)
 }
 
 // Перевыпуск ссылки из бота упёрся в срок обработчика: абонент получает ErrPanelDown, задача закрыта, и воркер
