@@ -40,6 +40,10 @@ const dict = {
   'app.buy_days': '{days|день|дня|дней}',
   'app.notice_ending': 'Осталось {n|день|дня|дней}',
   'app.notice_no_devices': 'Ни одного устройства',
+  'app.autopay_title': 'Автоплатёж',
+  'app.aura_autorenew': 'Автопродление',
+  'app.aura_autopay_next': '{date} спишем {amount}',
+  'app.aura_autorenew_next': '{date} продлим за {amount} с баланса',
 }
 
 const DAY = 86_400_000
@@ -111,6 +115,24 @@ describe('главная «Свет»', () => {
     stop?.()
     const any = await show(withSub({ devices: 0 }))
     expect(text(any.root, '.count')).toBe('2 устройства')
+  })
+
+  it('плитка продления: сумму и дату следующего продления называет сервер', async () => {
+    const consent = { status: 'active', why: '', tariff_id: 1, tariff: 'Месяц', days: 30, amount: 30000, gateway: 'yookassa', created_at: '', can_confirm: false, proposal: null }
+    const base = withSub({ expires_at: '2026-12-18T12:00:00Z', renew_amount: 30000, renew_at: '2026-12-16T12:00:00Z', renew_autopay: true })
+    const autopay = await show({ ...base, recurring: { ...base.recurring, consent } })
+    expect(text(autopay.root, '.auto')).toBe('Автоплатёж 16 декабря спишем 300 ₽')
+    stop?.()
+    // Куплено 90 дней: продление тем же сроком, а не самым коротким сроком тарифа.
+    const quarter = withSub({ auto_renew: true, expires_at: '2026-12-18T12:00:00Z', renew_amount: 80000, renew_at: '2026-12-18T12:00:00Z', renew_autopay: false })
+    const balance = await show(quarter)
+    expect(text(balance.root, '.auto')).toBe('Автопродление 18 декабря продлим за 800 ₽ с баланса')
+    stop?.()
+    // Мягкий доступ: с баланса уже не продлить, плитка зовёт продлить самому.
+    const me = golden<MeResponse>('me_grace')
+    const grace = await show({ ...me, sub: { ...me.sub!, auto_renew: true, renew_at: null, renew_autopay: false } })
+    expect(grace.root.querySelector('.auto')).toBeNull()
+    expect(text(grace.root, '.renew')).toMatch(/^Продлить /)
   })
 
   it('кнопки ведут куда нужно', async () => {

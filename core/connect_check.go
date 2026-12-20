@@ -49,9 +49,13 @@ func (c *Core) runConnectCheck(ctx context.Context, payload []byte) error {
 	if err != nil || !ok {
 		return err
 	}
-	got, err := c.panel.Get(ctx, sub.PanelUUID)
+	want, _, err := c.loadWant(ctx, sub.ID)
+	var got PanelResult
+	if err == nil {
+		got, err = c.panel.Get(ctx, want)
+	}
 	if errors.Is(err, ErrNotFound) {
-		return nil // абонента в панели уже нет: подключаться не к чему
+		return nil // подписки или абонента в панели уже нет: подключаться не к чему
 	}
 	if err != nil {
 		return err

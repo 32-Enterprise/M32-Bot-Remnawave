@@ -150,12 +150,12 @@ func TestSubImportedFields(t *testing.T) {
 	}
 }
 
-// Миграция 020: у платной подписки срок и цена своей покупки равны сроку и цене подписки, у пробной и подписки
+// Миграция 021: у платной подписки срок и цена своей покупки равны сроку и цене подписки, у пробной и подписки
 // без цены своих оплаченных дней нет.
 func TestPaidRateMigration(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "old.db")
 	raw := rawDBAt(t, path)
-	if err := migrate(raw, subsetFS(t, 19)); err != nil {
+	if err := migrate(raw, subsetFS(t, 20)); err != nil {
 		t.Fatal(err)
 	}
 	for _, q := range []string{

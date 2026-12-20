@@ -38,11 +38,14 @@ const (
 )
 
 // WebLoginStarted это начатый вход: браузер хранит ID и показывает Code, ссылка бота несёт Nonce.
+// TTL это сколько живёт запрос: страница отсчитывает его от ответа по своим часам, а они могут не совпадать
+// с часами сервера, по которым стоит ExpiresAt.
 type WebLoginStarted struct {
 	ID        string
 	Nonce     string
 	Code      string
 	ExpiresAt time.Time
+	TTL       time.Duration
 }
 
 // WebLoginPrompt это то, что бот показывает абоненту, открывшему ссылку: откуда входят и три кода.
@@ -104,7 +107,7 @@ func (c *Core) WebLoginStart(ctx context.Context, info LoginInfo) (WebLoginStart
 		return WebLoginStarted{}, err
 	}
 	info = cleanInfo(info)
-	st := WebLoginStarted{ID: randomToken(), Nonce: randomToken()}
+	st := WebLoginStarted{ID: randomToken(), Nonce: randomToken(), TTL: webLoginTTL}
 	st.Code, _ = loginCodes()
 	err := c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()

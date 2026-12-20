@@ -380,6 +380,10 @@ func TestClaimGiftEndsExtraDevices(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	month := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	month.Devices = 3 // докупленные устройства платные только у тарифа с пределом устройств
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), month); err != nil {
+		t.Fatal(err)
+	}
 	e.topup(t, 10000)
 	friend := newEnvUser(t, e, 2002)
 	e.st.SetUser(core.User{ID: friend, TgID: 2002, Lang: "ru", RefCode: "FRIENDREF", Balance: 5000, CreatedAt: t0})

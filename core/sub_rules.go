@@ -53,6 +53,12 @@ func (s Subscription) periodOver(now time.Time) bool {
 	return !s.running(now) && !s.InGrace(now)
 }
 
+// ownTariff говорит, что tariffID это тариф самой подписки, не пробной: скрытый тариф продлевает только тот,
+// у кого он уже есть.
+func (s Subscription) ownTariff(tariffID int64) bool {
+	return !s.Trial && s.TariffID == tariffID
+}
+
 // switchWaits говорит, что покупка тарифа tariffID встанет ждущей сменой: идёт платная подписка другого тарифа,
 // она доживает свой срок, новый тариф включится со следующего периода.
 func (s Subscription) switchWaits(tariffID int64, now time.Time) bool {
@@ -75,7 +81,7 @@ func renewBase(s *Subscription, now time.Time, days int) time.Time {
 	case s.Status != SubActive:
 	case s.ExpiresAt.After(now):
 		base = s.ExpiresAt
-	case s.InGrace(now) && s.ExpiresAt.Add(time.Duration(days)*day).After(now):
+	case s.InGrace(now) && s.ExpiresAt.Add(daysOf(days)).After(now):
 		base = s.ExpiresAt
 	}
 	s.endGrace()
@@ -87,7 +93,7 @@ func renewBase(s *Subscription, now time.Time, days int) time.Time {
 func (s *Subscription) extend(days int, now time.Time) bool {
 	fromGrace := s.InGrace(now)
 	base := renewBase(s, now, days)
-	s.ExpiresAt = base.Add(time.Duration(days) * day)
+	s.ExpiresAt = base.Add(daysOf(days))
 	s.Status, s.UpdatedAt = SubActive, now
 	return fromGrace
 }
@@ -214,7 +220,7 @@ func (s *Subscription) switchPlan(now time.Time) {
 	if s.NextGift {
 		s.PaidDays, s.PaidPrice = 0, 0
 	}
-	s.ExpiresAt = s.ExpiresAt.Add(time.Duration(s.NextDays) * day)
+	s.ExpiresAt = s.ExpiresAt.Add(daysOf(s.NextDays))
 	s.clearPlan(now)
 	s.dropExtras()
 	s.Status = SubActive
@@ -274,7 +280,7 @@ func (s *Subscription) cutForRefund(rest int64, now time.Time) bool {
 		return false
 	}
 	cut := (rest*int64(s.PaidDays) + s.PaidPrice - 1) / s.PaidPrice
-	s.ExpiresAt = s.ExpiresAt.Add(-time.Duration(cut) * day)
+	s.ExpiresAt = s.ExpiresAt.Add(-daysOf(int(cut)))
 	if s.ExpiresAt.Before(now) {
 		s.ExpiresAt = now
 	}

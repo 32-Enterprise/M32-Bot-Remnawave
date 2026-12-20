@@ -156,3 +156,46 @@ func TestBannedCannotBuy(t *testing.T) {
 		t.Fatalf("ждали ErrBanned, получили %v", err)
 	}
 }
+
+// Тариф в базе со сроком длиннее 3650 дней продаётся как есть: покупка и ждущая смена на этот срок продлевают
+// подписку вперёд, даже когда срок не помещается в time.Duration.
+func TestBuyLongPeriodGoesForward(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	month := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	long := e.tariff(t, "Навсегда", core.Period{Days: 30, Price: 100})
+	long.Periods = append(long.Periods, core.Period{Days: 200000, Price: 500})
+	if err := e.st.Tx(ctx, func(tx core.Tx) error {
+		_, err := tx.SaveTariff(long)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	far := t0.AddDate(290, 0, 0)
+
+	e.topup(t, 5000)
+	if _, err := e.c.Buy(ctx, e.user.ID, month.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	if sub, err := e.c.Buy(ctx, e.user.ID, long.ID, 200000); err != nil || sub.NextTariffID != long.ID {
+		t.Fatalf("смена на срок 200000 дней не встала ждущей: %+v %v", sub, err)
+	}
+	e.clock.Add(31 * day)
+	if _, err := e.c.ExpireDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.c.Sub(ctx, e.user.ID); got.TariffID != long.ID || !got.ExpiresAt.After(far) {
+		t.Fatalf("ждущая смена: тариф %d до %v", got.TariffID, got.ExpiresAt)
+	}
+
+	other, err := e.c.Register(ctx, 2002, "petr", "ru")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), other.ID, 500, "тест"); err != nil {
+		t.Fatal(err)
+	}
+	if sub, err := e.c.Buy(ctx, other.ID, long.ID, 200000); err != nil || !sub.ExpiresAt.After(far) {
+		t.Fatalf("покупка срока 200000 дней: до %v, %v", sub.ExpiresAt, err)
+	}
+}

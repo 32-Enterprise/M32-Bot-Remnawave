@@ -116,4 +116,23 @@ describe.each(Object.keys(SUB) as (keyof typeof SUB)[])('подписка в в�
     const tg = await show(style, withSub, {}, { session: { logout }, tg: { openTelegramLink: vi.fn() } }, screen)
     expect([...tg.root.querySelectorAll('button')].some((b) => text(b).trim() === 'app.logout')).toBe(false)
   })
+
+  it('без подписки в браузере тоже есть «Выйти» и «Выйти на всех устройствах» с подтверждением', async () => {
+    const logout = vi.fn(async () => {})
+    const screen = style === 'wallet' ? (WalletMore as typeof CardSub) : SUB[style]
+    const web = await show(style, golden<MeResponse>('me_no_sub'), {}, { session: { logout } }, screen)
+    const exact = (label: string) => [...document.querySelectorAll<HTMLElement>('button, [role=button]')].filter((b) => text(b).trim() === label)
+    expect(exact('app.logout')).toHaveLength(1)
+    exact('app.logout')[0]!.click()
+    expect(logout).toHaveBeenCalledWith(false)
+    const all = exact('app.logout_all')
+    expect(all).toHaveLength(1)
+    all[0]!.click()
+    flushSync()
+    // Подтверждение: шторка с той же кнопкой или кнопка «Точно выйти везде?» на месте прежней.
+    const sure = [...exact('app.logout_all'), ...exact('app.logout_all_confirm')].find((b) => b !== all[0])
+    expect(sure).toBeDefined()
+    sure!.click()
+    expect(logout).toHaveBeenCalledWith(true)
+  })
 })

@@ -161,7 +161,15 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 	defer s.mu.Unlock()
 	d := core.StatsData{Paid: map[int64]map[string]int64{}, Refunded: map[int64]map[string]int64{}}
 	in := func(t time.Time) bool { return !t.Before(q.From) && t.Before(q.To) }
-	day := func(t time.Time) int64 { return (t.Unix() + int64(q.OffsetSec)) / 86400 }
+	day := func(t time.Time) int64 { // смещение части периода, в которую попал момент, как в SQLite
+		off := 0
+		for _, z := range q.Zones {
+			if !t.Before(z.From) {
+				off = z.OffsetSec
+			}
+		}
+		return (t.Unix() + int64(off)) / 86400
+	}
 	add := func(m map[int64]map[string]int64, t time.Time, gw string, v int64) {
 		if m[day(t)] == nil {
 			m[day(t)] = map[string]int64{}
@@ -180,8 +188,10 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 		if first, ok := firstPaid[p.UserID]; !ok || p.PaidAt.Before(first) {
 			firstPaid[p.UserID] = p.PaidAt
 		}
-		if at := cmpTime(p.RefundedAt, p.PaidAt); p.Status == core.PayRefunded && in(at) {
-			add(d.Refunded, at, p.Gateway, p.Amount)
+		for _, r := range refundsOf(p) {
+			if in(r.at) {
+				add(d.Refunded, r.at, p.Gateway, r.back)
+			}
 		}
 	}
 	for _, t := range firstPaid {
@@ -195,13 +205,13 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 		}
 	}
 	for _, sub := range s.st.subs {
-		if u := s.st.users[sub.UserID]; u.TrialUsed && in(sub.CreatedAt) {
+		if u := s.st.users[sub.UserID]; tookTrial(u, sub) && in(sub.CreatedAt) {
 			d.Trials++
-			if s.paidBetween(u.ID, sub.CreatedAt, q.To) {
+			if s.paidAfter(u.ID, sub.CreatedAt, q.To) {
 				d.TrialsPaid++
 			}
 		}
-		if sub.Status == core.SubActive && !sub.CreatedAt.After(q.At) && sub.ExpiresAt.After(q.At) {
+		if !sub.CreatedAt.After(q.At) && sub.ExpiresAt.After(q.At) && (sub.Status == core.SubActive || !sub.ExpiresAt.After(q.Now)) {
 			d.ActiveSubs++
 		}
 	}
@@ -210,23 +220,53 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 	return d, nil
 }
 
-// paidBetween говорит, есть ли у абонента оплата (и позже возвращённая) в [from, to). Время секундами, как в SQLite.
-func (s *Store) paidBetween(userID int64, from, to time.Time) bool {
+// tookTrial говорит, что в этой подписке абонент взял пробный, как trialSub в SQLite: пробный взят, а подписка
+// не перенесена из панели или из другого бота (у перенесённой остаётся снимок лимитов панели).
+func tookTrial(u core.User, sub core.Subscription) bool {
+	return u.TrialUsed && !sub.Imported && sub.Own.Username == ""
+}
+
+// paidAfter говорит, есть ли у абонента оплата (и позже возвращённая) позже after и до to. Время секундами,
+// как в SQLite: оплата в ту же секунду, что и after, не считается.
+func (s *Store) paidAfter(userID int64, after, to time.Time) bool {
 	for _, p := range s.st.pays {
 		if p.UserID == userID && (p.Status == core.PayPaid || p.Status == core.PayRefunded) &&
-			p.PaidAt.Unix() >= from.Unix() && p.PaidAt.Unix() < to.Unix() {
+			p.PaidAt.Unix() > after.Unix() && p.PaidAt.Unix() < to.Unix() {
 			return true
 		}
 	}
 	return false
 }
 
-// cmpTime отдаёт время возврата, а если его нет (старая запись), время оплаты.
-func cmpTime(refunded, paid time.Time) time.Time {
-	if refunded.IsZero() {
-		return paid
+// refund это возврат по платежу: когда и сколько, копейки.
+type refund struct {
+	at   time.Time
+	back int64
+}
+
+// refundsOf отдаёт возвраты зачисленного платежа, как refundRows в SQLite. Возврат остатка (сумма платежа без
+// частичных возвратов) идёт в день возврата, у старой записи без времени возврата в день оплаты. Частичные возвраты
+// (их сумма) идут в день последнего из них, а если оплату зачислили позже, в день оплаты.
+func refundsOf(p core.Payment) []refund {
+	if p.PaidAt.IsZero() || (p.Status != core.PayPaid && p.Status != core.PayRefunded) {
+		return nil
 	}
-	return refunded
+	var out []refund
+	if p.Status == core.PayRefunded {
+		at := p.RefundedAt
+		if at.IsZero() {
+			at = p.PaidAt
+		}
+		out = append(out, refund{at, p.Amount - p.PartRefunded})
+	}
+	if p.PartRefunded > 0 {
+		at := p.PartRefundedAt
+		if p.PaidAt.After(at) {
+			at = p.PaidAt
+		}
+		out = append(out, refund{at, p.PartRefunded})
+	}
+	return out
 }
 
 func (t *tx) PromoByID(id int64) (core.Promo, error) {

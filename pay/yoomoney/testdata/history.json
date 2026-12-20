@@ -1,0 +1,1 @@
+{"next_record":"1","operations":[{"operation_id":"1234568","status":"success","datetime":"{{DATETIME}}","title":"Пополнение с банковской карты","direction":"in","amount":{{AMOUNT}},"label":"worker-{{ID}}","type":"deposition"}]}

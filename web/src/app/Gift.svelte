@@ -22,7 +22,7 @@
   const { ep, router, tg, win } = app
   const me = app.me
 
-  const tariffs = createLoader(() => ep.tariffs())
+  const tariffs = createLoader(() => ep.giftTariffs())
   const gifts = createLoader(() => ep.gifts())
   const tariffId = $derived(Number(params.tariff ?? 0))
   const days = $derived(Number(params.days ?? 0))

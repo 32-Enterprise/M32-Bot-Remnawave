@@ -225,10 +225,8 @@ func (s *Store) CampaignCounts(_ context.Context, q core.CampaignQuery) (core.Ca
 	defer s.mu.Unlock()
 	var d core.CampaignCounts
 	in := func(t time.Time) bool { return !t.Before(q.From) && t.Before(q.To) }
-	fromDay := (q.From.Unix() + int64(q.OffsetSec)) / 86400
-	toDay := (q.To.Unix() + int64(q.OffsetSec) + 86399) / 86400
 	for k, n := range s.st.grow.hits {
-		if k[0] == q.CampaignID && k[1] >= fromDay && k[1] < toDay {
+		if k[0] == q.CampaignID && k[1] >= q.FromDay && k[1] < q.ToDay {
 			d.Hits += n
 		}
 	}
@@ -239,7 +237,7 @@ func (s *Store) CampaignCounts(_ context.Context, q core.CampaignQuery) (core.Ca
 		}
 	}
 	for _, sub := range s.st.subs {
-		if u := s.st.users[sub.UserID]; mine(sub.UserID) && u.TrialUsed && in(sub.CreatedAt) {
+		if u := s.st.users[sub.UserID]; mine(sub.UserID) && tookTrial(u, sub) && in(sub.CreatedAt) {
 			d.Trials++
 		}
 	}
@@ -251,8 +249,10 @@ func (s *Store) CampaignCounts(_ context.Context, q core.CampaignQuery) (core.Ca
 			d.Payments++
 			d.Gross += p.Amount
 		}
-		if at := cmpTime(p.RefundedAt, p.PaidAt); p.Status == core.PayRefunded && in(at) {
-			d.Refunded += p.Amount
+		for _, r := range refundsOf(p) {
+			if in(r.at) {
+				d.Refunded += r.back
+			}
 		}
 	}
 	return d, nil
@@ -270,9 +270,15 @@ func (s *Store) PayFunnel(_ context.Context, from, to, now time.Time) (core.PayF
 				d.Paid++
 			}
 		}
-		if at := cmpTime(p.RefundedAt, p.PaidAt); p.Status == core.PayRefunded && in(at) {
+		refunded := false
+		for _, r := range refundsOf(p) {
+			if in(r.at) {
+				d.RefundSum += r.back
+				refunded = true
+			}
+		}
+		if refunded {
 			d.Refunds++
-			d.RefundSum += p.Amount
 		}
 	}
 	for _, sh := range s.st.grow.shorts {

@@ -47,6 +47,7 @@ var statuses = map[*core.Error]int{
 	core.ErrBadText:        http.StatusBadRequest,
 	core.ErrBadSetting:     http.StatusBadRequest,
 	core.ErrPeriodTooLong:  http.StatusBadRequest,
+	core.ErrTariffDays:     http.StatusBadRequest,
 	core.ErrZeroAmount:     http.StatusBadRequest,
 	core.ErrAmountLimits:   http.StatusBadRequest,
 	core.ErrNeedComment:    http.StatusBadRequest,

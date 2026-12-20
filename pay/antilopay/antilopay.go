@@ -131,7 +131,8 @@ func (g *Gateway) Create(ctx context.Context, p core.Payment) (core.Invoice, err
 	return core.Invoice{ExternalID: res.PaymentID, URL: res.URL, ExtAmount: p.Amount, ExtCurrency: "RUB"}, nil
 }
 
-// Status спрашивает кассу о платеже по нашему номеру заказа (POST /payment/check).
+// Status спрашивает кассу о платеже по нашему номеру заказа (POST /payment/check). Оплата с другим номером
+// платежа Antilopay, чем касса выдала при создании счёта, относится к другому счёту и не засчитывается.
 func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent, error) {
 	in := map[string]any{
 		"project_identificator": g.cfg.Secret(keyProject),
@@ -144,6 +145,10 @@ func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent
 	ev := core.GatewayEvent{PaymentID: p.ID, ExternalID: p.ExternalID, Status: mapStatus(res.Status)}
 	if ev.Status != core.PayPaid {
 		return ev, nil
+	}
+	if res.PaymentID != "" && p.ExternalID != "" && res.PaymentID != p.ExternalID {
+		ev.Status = core.PayPending
+		return ev, pay.ErrOtherInvoice
 	}
 	var err error
 	ev.ExtAmount, err = paidAmount(res.Original, res.Amount)

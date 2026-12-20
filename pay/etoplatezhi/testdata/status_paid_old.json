@@ -1,0 +1,1 @@
+{"project_id":4242,"payment":{"id":"worker_1","type":"purchase","status":"success","date":"2026-11-19T08:02:30+0000","method":"card","sum":{"amount":{{AMOUNT}},"currency":"RUB"},"description":"Пополнение 1"},"customer":{"id":"99"},"operations":[{"id":8001,"type":"sale","status":"success","date":"2026-11-19T08:02:30+0000"}]}

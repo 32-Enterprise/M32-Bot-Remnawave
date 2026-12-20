@@ -38,10 +38,8 @@ func planBuy(c *Core, tx Tx, userID, tariffID int64, days int, now time.Time) (b
 	}
 	b.exists = err == nil
 	b.live = b.exists && b.sub.running(now)
-	same := b.exists && !b.sub.Trial && b.sub.TariffID == tariffID
-
 	// Скрытый тариф продлевает только тот, у кого он уже есть.
-	if !b.tariff.Active && !same {
+	if !b.tariff.Active && !(b.exists && b.sub.ownTariff(tariffID)) {
 		return b, ErrTariffHidden
 	}
 	// Ждущая смена одна: пока она не включилась или не отменена, ничего больше не покупается.
@@ -51,9 +49,10 @@ func planBuy(c *Core, tx Tx, userID, tariffID int64, days int, now time.Time) (b
 	b.queue = b.exists && b.sub.switchWaits(tariffID, now)
 	b.cost = b.period.Price
 	// Докупленные устройства своего тарифа продлеваются за деньги вместе со сроком, пока период продолжается
-	// (renewDevices): у закончившегося периода продление новое, без докупленного.
+	// (renewDevices): у закончившегося периода продление новое, без докупленного. У тарифа без лимита устройств
+	// за них не платят.
 	if b.exists {
-		b.cost += devicesCost(c, b.sub.renewDevices(tariffID, now), days)
+		b.cost += renewDevicesCost(c, b.sub, b.tariff, days, now)
 	}
 	return b, nil
 }
