@@ -88,13 +88,13 @@ func TestAddonsBuy(t *testing.T) {
 	e.bought(72, e.tariff("Месяц", 25000, 3, 100))
 	u, _ := e.c.UserByTg(t.Context(), 72)
 
-	rec := e.as(tok, "POST", "/api/app/addons/traffic", `{"gb":10}`)
+	rec := e.as(tok, "POST", "/api/app/addons/traffic", `{"gb":10,"price":15000}`)
 	var sub SubView
 	decode(t, rec, &sub)
 	if rec.Code != 200 || sub.ExtraTrafficBytes != 10<<30 || sub.TrafficBytes != 110<<30 {
 		t.Fatalf("докупка трафика: %d %s", rec.Code, rec.Body)
 	}
-	if rec := e.as(tok, "POST", "/api/app/addons/traffic", `{"gb":7}`); rec.Code != 409 {
+	if rec := e.as(tok, "POST", "/api/app/addons/traffic", `{"gb":7,"price":15000}`); rec.Code != 409 {
 		t.Fatalf("пакета нет в настройке: %d", rec.Code)
 	}
 	rec = e.as(tok, "POST", "/api/app/addons/device", `{"price":10000}`)
@@ -156,6 +156,29 @@ func TestDevicePriceChanged(t *testing.T) {
 	}
 }
 
+// Цена пакета трафика изменилась между главной и нажатием: докупка отвечает E3016, ничего не списано и не докуплено.
+func TestTrafficPriceChanged(t *testing.T) {
+	e := newAppEnv(t)
+	if err := e.cfg.Set("addons.traffic", "10:15000"); err != nil {
+		t.Fatal(err)
+	}
+	tok := e.login(75)
+	e.bought(75, e.tariff("Месяц", 25000, 3, 100))
+	e.topup(75, 100000)
+	before, _ := e.c.UserByTg(t.Context(), 75)
+	if err := e.cfg.Set("addons.traffic", "10:45000"); err != nil {
+		t.Fatal(err)
+	}
+	rec := e.as(tok, "POST", "/api/app/addons/traffic", `{"gb":10,"price":15000}`)
+	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "E3016") {
+		t.Fatalf("другая цена: %d %s", rec.Code, rec.Body)
+	}
+	sub, _ := e.c.Sub(t.Context(), before.ID)
+	if after, _ := e.c.UserByTg(t.Context(), 75); after.Balance != before.Balance || sub.ExtraTrafficBytes != 0 {
+		t.Fatalf("списано %d, докуплено %d", before.Balance-after.Balance, sub.ExtraTrafficBytes)
+	}
+}
+
 func TestAddonsNeedMoneyAndTrial(t *testing.T) {
 	e := newAppEnv(t)
 	if err := e.cfg.Set("addons.traffic", "10:15000"); err != nil {
@@ -168,7 +191,7 @@ func TestAddonsNeedMoneyAndTrial(t *testing.T) {
 	if rec := e.as(tok, "POST", "/api/app/trial", "{}"); rec.Code != 200 {
 		t.Fatal(rec.Body)
 	}
-	if rec := e.as(tok, "POST", "/api/app/addons/traffic", `{"gb":10}`); rec.Code != 409 {
+	if rec := e.as(tok, "POST", "/api/app/addons/traffic", `{"gb":10,"price":15000}`); rec.Code != 409 {
 		t.Fatalf("докупка к пробной: %d", rec.Code)
 	}
 	if rec := e.as(tok, "POST", "/api/app/plan/cancel", "{}"); rec.Code != 404 {
@@ -181,7 +204,7 @@ func TestAddonsNeedMoneyAndTrial(t *testing.T) {
 		t.Fatal(err)
 	}
 	var body ErrorBody
-	rec := e.as(e2, "POST", "/api/app/addons/traffic", `{"gb":10}`)
+	rec := e.as(e2, "POST", "/api/app/addons/traffic", `{"gb":10,"price":15000}`)
 	decode(t, rec, &body)
 	if rec.Code != 402 || body.Money == nil || body.Money.Price != 15000 || body.Money.Missing != 15000 {
 		t.Fatalf("нет денег на докупку: %d %+v", rec.Code, body)

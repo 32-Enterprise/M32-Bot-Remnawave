@@ -78,6 +78,25 @@ describe.each(Object.keys(SUB) as (keyof typeof SUB)[])('подписка в в�
     if (style === 'wallet') expect(text(sheet()!)).toContain('app.sub_add_device за 300 ₽?')
   })
 
+  it('пакет трафика докупается по показанной цене; цена изменилась: главная перечитана, на экране новая цена', async () => {
+    const changed = new ApiError(409, { ...golden<ErrorBody>('error_not_found'), code: 'E3016', text: 'Цена изменилась' })
+    let current = addons
+    const buyTraffic = vi.fn(async (..._a: unknown[]) => {
+      const traffic = addons.addons.traffic.map((p) => (p.gb === 10 ? { ...p, price: 45000 } : p)) // цену подняли до нажатия
+      current = { ...addons, addons: { ...addons.addons, traffic } }
+      throw changed
+    })
+    const me = createLoader(async () => current)
+    await me.reload()
+    const r = await show(style, addons, { buyTraffic }, { me })
+    press(r.root, '+10 ГБ')
+    const sheet = () => document.querySelector<HTMLElement>('[role="dialog"]')
+    if (style === 'wallet') press(sheet()!, 'app.trial_pay')
+    await vi.waitFor(() => expect(buyTraffic).toHaveBeenCalledWith(10, 15000, expect.any(String)))
+    await vi.waitFor(() => expect(text(r.root)).toContain('450 ₽'))
+    if (style === 'wallet') expect(text(sheet()!)).toContain('+10 ГБ за 450 ₽?')
+  })
+
   it('ждущую смену можно отменить, смену подарком нельзя', async () => {
     const own = await show(style, queued)
     expect(text(own.root)).toContain('app.sub_next')

@@ -121,8 +121,8 @@ describe('подписка и подарок', () => {
     const { d } = testDeps({ buyTraffic }, me)
     const s = new SubActions(d)
     s.asking = 'cancel'
-    const first = s.buyTraffic(10)
-    await s.buyTraffic(10)
+    const first = s.buyTraffic(10, 15000)
+    await s.buyTraffic(10, 15000)
     await first
     expect(buyTraffic).toHaveBeenCalledOnce()
     expect([s.failure, s.missing, s.asking]).toEqual(['Отказ (E3001)', 5000, 'cancel'])

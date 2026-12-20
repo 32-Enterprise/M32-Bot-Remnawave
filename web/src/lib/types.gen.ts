@@ -1225,6 +1225,7 @@ export interface TopupResponse {
 
 export interface TrafficRequest {
   gb: number;
+  price: number;
   key: string;
 }
 
