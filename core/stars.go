@@ -113,6 +113,23 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 	return sub, nil
 }
 
+// CheckStarsSub проверяет, можно ли оформить автоплатёж звёздами на тариф tariffID: тариф есть и не встанет ждущей
+// сменой. Telegram списывает раз в 30 дней от первой оплаты, а ждущая смена начнётся только после текущего тарифа:
+// такой автоплатёж абонент подключит, когда текущий закончится (ErrSubscribeLater), как и подписку кассы.
+func (c *Core) CheckStarsSub(ctx context.Context, userID, tariffID int64) error {
+	if _, err := c.Tariff(ctx, tariffID); err != nil {
+		return err
+	}
+	queued, err := c.switchQueued(ctx, userID, tariffID)
+	if err != nil {
+		return err
+	}
+	if queued {
+		return ErrSubscribeLater
+	}
+	return nil
+}
+
 // RefundStars возвращает оплату Stars. Сначала возврат в Telegram, и только после его подтверждения
 // отменяется зачисление: со счёта абонента списываются деньги, а если их не хватает, срок подписки.
 // Если Telegram отказал, ничего не меняется, а ошибка несёт причину.

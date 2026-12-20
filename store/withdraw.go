@@ -20,29 +20,47 @@ var refEarnedSQL = func() string {
 	return "ref_type IN (" + strings.Join(q, ", ") + ")"
 }()
 
-// refMoneySQL считает баланс, заработанное на друзьях, выплаченное, замороженное в открытой заявке и удержанное:
-// бонусы, начисленные позже границы ?2, без снятых долей, и время самого раннего из них.
-var refMoneySQL = `
-	WITH held AS (
-		SELECT l.created_at AS at, ` + refNetSQL + ` AS net
-		FROM ledger l WHERE l.user_id = ?1 AND ` + refEarnedSQL + ` AND l.created_at > ?2)
+// refHeldSQL это удержанные бонусы абонента ?1: заработанное на друзьях строками позже границы ?2 без снятых долей.
+var refHeldSQL = `WITH held AS (
+		SELECT l.id, l.created_at AS at, ` + refNetSQL + ` AS net
+		FROM ledger l WHERE l.user_id = ?1 AND ` + refEarnedSQL + ` AND l.created_at > ?2)`
+
+// refMoneySQL считает баланс, заработанное на друзьях, выплаченное, замороженное в открытой заявке и удержанное.
+var refMoneySQL = refHeldSQL + `
 	SELECT u.balance, ` + refEarnedOf("u.id") + `,
 		(SELECT COALESCE(SUM(amount), 0) FROM withdrawals WHERE user_id = u.id AND status = 'paid'),
 		(SELECT COALESCE(SUM(amount), 0) FROM withdrawals WHERE user_id = u.id AND status = 'open'),
-		(SELECT COALESCE(SUM(net), 0) FROM held WHERE net > 0),
-		(SELECT MIN(at) FROM held WHERE net > 0)
+		(SELECT COALESCE(SUM(net), 0) FROM held WHERE net > 0)
 	FROM users u WHERE u.id = ?1`
+
+// refHoldsSQL отдаёт удержанные бонусы по одному, ранние первыми.
+var refHoldsSQL = refHeldSQL + ` SELECT at, net FROM held WHERE net > 0 ORDER BY at, id`
 
 func refMoney(ctx context.Context, q querier, userID int64, heldAfter time.Time) (core.RefMoney, error) {
 	var m core.RefMoney
-	var from sql.NullInt64
 	err := q.QueryRowContext(ctx, refMoneySQL, userID, heldAfter.Unix()).
-		Scan(&m.Balance, &m.Earned, &m.Paid, &m.Pending, &m.Held, &from)
+		Scan(&m.Balance, &m.Earned, &m.Paid, &m.Pending, &m.Held)
 	if errors.Is(err, sql.ErrNoRows) {
 		return m, core.ErrNotFound
 	}
-	m.HeldFrom = unix(from)
-	return m, err
+	if err != nil {
+		return m, err
+	}
+	rows, err := q.QueryContext(ctx, refHoldsSQL, userID, heldAfter.Unix())
+	if err != nil {
+		return m, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var at int64
+		var h core.RefHold
+		if err := rows.Scan(&at, &h.Amount); err != nil {
+			return m, err
+		}
+		h.At = time.Unix(at, 0).UTC()
+		m.Holds = append(m.Holds, h)
+	}
+	return m, rows.Err()
 }
 
 func (s *CoreStore) RefMoney(ctx context.Context, userID int64, heldAfter time.Time) (core.RefMoney, error) {

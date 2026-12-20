@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -23,11 +24,19 @@ type GatewayEvent struct {
 	PaymentID  int64  // наш номер платежа, если касса его вернула
 	ExternalID string // номер платежа в кассе
 	ExtAmount  int64  // сколько оплачено в валюте кассы
-	Status     PayStatus
+	// ExtCurrency это валюта ExtAmount, если касса её сообщает. Пусто: валюта счёта.
+	ExtCurrency string
+	Status      PayStatus
 	// Method это ссылка кассы на способ оплаты, который платёж сохранил для автоплатежа. Пусто, если не сохранён.
 	Method string
 	// Subscription это номер подписки в кассе, если уведомление о списании идёт от подписки, которую ведёт касса.
 	Subscription string
+	// SubState это перемена у подписки Subscription (отменена, не оформилась, списание просрочено): уведомление
+	// о самой подписке, статуса и номеров платежа у него нет.
+	SubState SubState
+	// ChargedUnseen: сверка видит у подписки успешное списание, а уведомления о нём не было. Номера списания у сверки
+	// нет, поэтому платёж не зачисляется, а админы получают одно сообщение.
+	ChargedUnseen bool
 	// Refunded это сумма возврата в валюте кассы, если касса сообщает её в уведомлении о возврате (PayRefunded):
 	// всех возвратов по платежу (ЮKassa, Stripe) или одного возврата с номером RefundID (CloudPayments). Пока всего
 	// вернули меньше суммы платежа, возврат частичный: зачисление не отменяется, сумма записывается у платежа
@@ -166,38 +175,35 @@ func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, 
 			return Payment{}, Invoice{}, ErrNoGateway
 		}
 	}
-	create := g.Create
-	if offer != nil {
-		switch r := g.(type) {
-		case Recurrer:
-			create = r.CreateSaving
-		case Subscriber:
-			// Касса списывает сумму подписки за каждый период, первый тоже: это цена продления из согласия, а не
-			// сумма пополнения. Платный пробный дешевле продления, одной суммой его не оформить.
-			if offer.Trial {
-				return Payment{}, Invoice{}, ErrNotRecurring
-			}
-			amount = offer.Amount
-			days := offer.Days
-			create = func(ctx context.Context, p Payment) (Invoice, error) { return r.CreateSubscription(ctx, p, days) }
-		default:
-			return Payment{}, Invoice{}, ErrNotRecurring
-		}
+	plan, err := planPayment(g, offer, amount)
+	if err != nil {
+		return Payment{}, Invoice{}, err
 	}
+	amount = plan.amount
 	min, max := c.cfg.Int(gateway+".min"), c.cfg.Int(gateway+".max")
 	if amount <= 0 || (min > 0 && amount < min) || (max > 0 && amount > max) {
 		return Payment{}, Invoice{}, &LimitError{Min: min, Max: max}
 	}
-	p := Payment{UserID: userID, Gateway: gateway, Amount: amount, Status: PayPending, CreatedAt: c.clock.Now(), Source: source}
-	err := c.tx(ctx, func(tx Tx) error {
-		if _, err := activeUser(tx, userID); err != nil {
+	p := Payment{UserID: userID, Gateway: gateway, Amount: amount, Recurring: plan.recurring, Status: PayPending,
+		CreatedAt: c.clock.Now(), Source: source}
+	var u User
+	tariff := ""
+	err = c.tx(ctx, func(tx Tx) error {
+		var err error
+		if u, err = activeUser(tx, userID); err != nil {
 			return err
+		}
+		if plan.recurring { // подписке кассы нужно описание для формы оплаты
+			t, err := tx.Tariff(offer.TariffID)
+			if err != nil {
+				return err
+			}
+			tariff = t.Name
 		}
 		// Счета в кассе без предела позволяли бы наплодить их тысячи, и касса ограничила бы магазин.
 		if err := countTry(tx, "pay:"+itoa(userID), payTries, payWindow, p.CreatedAt); err != nil {
 			return err
 		}
-		var err error
 		if p.ID, err = tx.CreatePayment(p); err != nil {
 			return err
 		}
@@ -212,7 +218,13 @@ func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, 
 		return p, Invoice{}, err
 	}
 
-	inv, err := create(ctx, p)
+	// Покупатель и описание подписки уходят только в запрос к кассе: в базе и в ответе ядра их нет.
+	req := p
+	req.Buyer = buyerOf(u)
+	if plan.recurring {
+		req.Description = c.subDescription(u.Lang, tariff)
+	}
+	inv, err := plan.create(ctx, req)
 	if err != nil {
 		c.log.Warn("касса не создала счёт", "gateway", gateway, "payment", p.ID, "err", err)
 		_ = c.tx(ctx, func(tx Tx) error { _, err := tx.SetPaymentStatus(p.ID, PayPending, PayFailed); return err })
@@ -227,6 +239,9 @@ func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, 
 // платёж переводится в «оплачен» условным обновлением, а строка истории денег уникальна для платежа.
 // Возврат или оспаривание оплаты (PayRefunded) отменяет зачисление, частичный возврат только сообщается админам.
 func (c *Core) Credit(ctx context.Context, gateway string, ev GatewayEvent) error {
+	if ev.SubState != "" {
+		return c.subscriptionState(ctx, gateway, ev)
+	}
 	if ev.Status == PayPaid && ev.Subscription != "" {
 		if handled, err := c.subscriptionCharge(ctx, gateway, ev); handled {
 			return err
@@ -245,21 +260,31 @@ func (c *Core) Credit(ctx context.Context, gateway string, ev GatewayEvent) erro
 		credited, seen, err = c.creditTx(tx, gateway, ev, c.clock.Now())
 		return err
 	})
+	return c.afterCredit(ctx, gateway, ev, credited, seen, err)
+}
+
+// afterCredit доводит зачисление после транзакции creditTx (её итог в credited, seen и err): повтор уведомления
+// ошибкой не считается, другая сумма это тревога админам, сохранённый способ включает автоплатёж, зачисленный
+// платёж продлевает по согласию и покупает запомненный выбор.
+func (c *Core) afterCredit(ctx context.Context, gateway string, ev GatewayEvent, credited, seen Payment, err error) error {
 	if errors.Is(err, ErrDuplicate) && c.paidAlready(ctx, gateway, ev) {
 		return nil // платёж уже оплачен: второй вебхук ничего не меняет
 	}
 	if errors.Is(err, ErrAmountMismatch) && seen.ID != 0 {
-		c.amountAlert(ctx, seen, ev.ExtAmount)
+		c.amountAlert(ctx, seen, ev)
 	}
-	if err == nil && ev.Method != "" {
+	if err != nil {
+		return err
+	}
+	if ev.Method != "" {
 		c.saveMethod(ctx, gateway, ev)
 	}
-	if err == nil && credited.ID != 0 {
+	if credited.ID != 0 {
 		c.log.Info("платёж зачислен", "payment", credited.ID, "gateway", gateway, "amount", credited.Amount)
 		c.afterRecurringCredit(ctx, credited)
 		c.buyFromCart(ctx, credited.UserID)
 	}
-	return err
+	return nil
 }
 
 // creditTx зачисляет платёж внутри транзакции. Отдаёт зачисленный платёж (пустой, если зачислять нечего)
@@ -278,9 +303,11 @@ func (c *Core) creditTx(tx Tx, gateway string, ev GatewayEvent, now time.Time) (
 	if err := sameExt(p, ev); err != nil {
 		return Payment{}, p, err
 	}
-	// Сумму без записи о том, сколько ждём, не зачисляем: сверять было бы не с чем.
-	if p.ExtAmount <= 0 || ev.ExtAmount != p.ExtAmount {
-		c.log.Warn("сумма оплаты не совпала", "payment", p.ID, "want", p.ExtAmount, "got", ev.ExtAmount)
+	// Сумму без записи о том, сколько ждём, не зачисляем: сверять было бы не с чем. Сумму в другой валюте,
+	// чем выставлен счёт, тоже: её не сравнить с суммой счёта.
+	if p.ExtAmount <= 0 || ev.ExtAmount != p.ExtAmount || !sameCurrency(p, ev) {
+		c.log.Warn("сумма оплаты не совпала", "payment", p.ID, "want", p.ExtAmount, "got", ev.ExtAmount,
+			"currency", ev.ExtCurrency)
 		return Payment{}, p, ErrAmountMismatch
 	}
 	ok, err := tx.MarkPaid(p.ID, ev.ExternalID, now)
@@ -323,10 +350,19 @@ func sameExt(p Payment, ev GatewayEvent) error {
 	return nil
 }
 
+// sameCurrency проверяет, что оплата пришла в валюте счёта. Валюту сверяем, только если её знают и счёт, и касса.
+func sameCurrency(p Payment, ev GatewayEvent) bool {
+	return ev.ExtCurrency == "" || p.ExtCurrency == "" || strings.EqualFold(ev.ExtCurrency, p.ExtCurrency)
+}
+
 // amountAlert сообщает админам, что пришла оплата не на ту сумму. Касса будет повторять уведомление,
-// поэтому тревога уходит один раз на платёж. Сумма меньше нуля значит, что касса сумму не подтвердила: тревога
-// говорит об этом и называет только ожидаемую сумму.
-func (c *Core) amountAlert(ctx context.Context, p Payment, got int64) {
+// поэтому тревога уходит один раз на платёж. Пришедшая сумма пишется в валюте оплаты, если касса её сообщила.
+// Сумма меньше нуля значит, что касса сумму не подтвердила: тревога говорит об этом и называет только ожидаемую сумму.
+func (c *Core) amountAlert(ctx context.Context, p Payment, ev GatewayEvent) {
+	cur := p.ExtCurrency
+	if ev.ExtCurrency != "" {
+		cur = strings.ToUpper(ev.ExtCurrency)
+	}
 	now := c.clock.Now()
 	_ = c.tx(ctx, func(tx Tx) error {
 		first, err := tx.AddNotice(p.UserID, "amount_mismatch", itoa(p.ID), now)
@@ -335,10 +371,10 @@ func (c *Core) amountAlert(ctx context.Context, p Payment, got int64) {
 		}
 		key, vars := "admin.amount_mismatch", map[string]string{"payment": itoa(p.ID), "user_id": itoa(p.UserID),
 			"gateway": p.Gateway, "want": extMoney(p.ExtAmount, p.ExtCurrency)}
-		if got < 0 {
+		if ev.ExtAmount < 0 {
 			key = "admin.amount_unconfirmed"
 		} else {
-			vars["got"] = extMoney(got, p.ExtCurrency)
+			vars["got"] = extMoney(ev.ExtAmount, cur)
 		}
 		err = enqueueAdmin(tx, AdminTask{Topic: TopicPayments, Key: key, Vars: vars}, now)
 		if err != nil {
@@ -366,6 +402,7 @@ func findPayment(tx Tx, gateway string, ev GatewayEvent) (Payment, error) {
 
 // afterTopup сообщает абоненту и админам о пополнении. Деньги списания автоплатежа сразу идут на продление:
 // абонент узнаёт о нём сообщением о продлении или о том, что продлить не вышло (renewAttempt, renewSubscription).
+// У первого платежа подписки кассы та же отметка, «Баланс пополнен» о нём пишет firstChargeTx.
 func (c *Core) afterTopup(tx Tx, p Payment, now time.Time) error {
 	amount := strconv.FormatInt(p.Amount, 10)
 	if !p.Recurring {
@@ -389,7 +426,10 @@ func keptOnBalance(tx Tx, paymentID int64, now time.Time) error {
 }
 
 // ReconcilePayments сверяет зависшие платежи с кассами: оплаченный зачисляется, просроченный помечается «истёк».
-// Срок жизни платежа в часах берётся из настройки pay.pending_hours.
+// Срок жизни платежа в часах берётся из настройки pay.pending_hours. Платёж подписки кассы, по которой касса уже
+// списала без уведомления, истекает без сообщения абоненту: деньги у него списаны, админы об этом знают
+// (subPaymentSeen), а позднее уведомление его зачислит. Потом ищет потерянные уведомления о продлении подписок,
+// которые ведёт касса (reconcileSubs).
 func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 	now := c.clock.Now()
 	list, err := c.store.PendingPayments(ctx, now.Add(-time.Minute))
@@ -399,12 +439,19 @@ func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 	ttl := time.Duration(c.cfg.Int("pay.pending_hours")) * time.Hour
 	credited := 0
 	for _, p := range list {
+		charged := false
 		g, ok := c.gateway(p.Gateway)
 		if ok && p.ExternalID != "" {
 			ev, err := g.Status(ctx, p)
-			if err != nil {
+			switch {
+			case err != nil:
 				c.log.Warn("касса не ответила на сверку", "gateway", p.Gateway, "payment", p.ID, "err", err)
-			} else if ev.Status == PayPaid {
+			case c.subPayment(p):
+				if c.subPaymentSeen(ctx, p, ev, true) {
+					continue
+				}
+				charged = ev.ChargedUnseen || ev.Status == PayPaid
+			case ev.Status == PayPaid:
 				ev.PaymentID = p.ID
 				if err := c.Credit(ctx, p.Gateway, ev); err != nil {
 					c.log.Warn("сверка не зачислила", "payment", p.ID, "err", err)
@@ -415,18 +462,19 @@ func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 			}
 		}
 		if ttl > 0 && now.Sub(p.CreatedAt) > ttl {
-			if err := c.tx(ctx, func(tx Tx) error { return c.expirePayment(tx, p, now) }); err != nil {
+			if err := c.tx(ctx, func(tx Tx) error { return c.expirePayment(tx, p, !charged, now) }); err != nil {
 				return credited, err
 			}
 		}
 	}
+	c.reconcileSubs(ctx)
 	return credited, nil
 }
 
-// expirePayment помечает платёж «истёк» и говорит об этом абоненту, чтобы он не ждал зачисления молча.
-func (c *Core) expirePayment(tx Tx, p Payment, now time.Time) error {
+// expirePayment помечает платёж «истёк», а с notify говорит об этом абоненту, чтобы он не ждал зачисления молча.
+func (c *Core) expirePayment(tx Tx, p Payment, notify bool, now time.Time) error {
 	changed, err := tx.SetPaymentStatus(p.ID, PayPending, PayExpired)
-	if err != nil || !changed {
+	if err != nil || !changed || !notify {
 		return err
 	}
 	vars := map[string]string{"amount": strconv.FormatInt(p.Amount, 10), "gateway": p.Gateway, "payment_id": strconv.FormatInt(p.ID, 10)}

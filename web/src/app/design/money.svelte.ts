@@ -6,7 +6,7 @@ import type { GatewayView, MeResponse } from '../../lib/types.gen'
 import type { Loader } from '../../lib/view'
 import { bridgeFail, BridgeFail, watched } from '../model/bridge'
 import { BuyFlow, periodOf } from '../model/buy.svelte'
-import { giftsLoader, tariffsLoader } from '../model/data'
+import { giftTariffsLoader, giftsLoader, tariffsLoader } from '../model/data'
 import type { ModelDeps } from '../model/deps'
 import { GiftFlow } from '../model/gift.svelte'
 import { paymentLost, PaymentWatch } from '../model/pay.svelte'
@@ -103,7 +103,8 @@ export class MoneySheet {
   async #loadPrice(ask: Exclude<MoneyAsk, { action: 'topup' }>): Promise<void> {
     const w = this.#w!
     const buy = this.#flows!.buy
-    const tariffs = tariffsLoader(w.d, { auto: false })
+    // Подарок выбирают из продаваемых тарифов, покупку себе из своих: там и тариф подписки, даже скрытый.
+    const tariffs = (ask.action === 'giftBuy' ? giftTariffsLoader : tariffsLoader)(w.d, { auto: false })
     await Promise.all([tariffs.reload(), ask.action === 'buy' ? buy.loadQuote(ask.tariff_id, ask.days) : null])
     if (this.#w !== w) return
     const list = get(tariffs)

@@ -47,9 +47,15 @@ func (c *Core) ChargeDue(ctx context.Context) (int, error) {
 	if err := c.settleAttempts(ctx); err != nil {
 		c.log.Warn("автоплатёж: ждущие попытки не разобраны", "err", err)
 	}
+	c.dropOffers(ctx) // до отзыва: подписку кассы из закрытого предложения отменит этот же прогон
 	c.revokeSweep(ctx)
-	c.dropOffers(ctx)
 	return sent, nil
+}
+
+// consentQueued говорит, что согласие дано на тариф и срок ждущей смены подписки: следующий срок оплатила смена,
+// согласие списывает в конце её срока.
+func consentQueued(cs Consent, s Subscription) bool {
+	return s.Status == SubActive && s.NextTariffID != 0 && s.NextTariffID == cs.TariffID && s.NextDays == cs.Days
 }
 
 // consentFits говорит, что подписка по тарифу и сроку та, на которую дано согласие.
@@ -85,6 +91,8 @@ func (c *Core) review(tx Tx, cs Consent, now time.Time) (Subscription, bool, err
 	switch {
 	case !hasPeriod || price != cs.Amount:
 		return sub, false, c.pause(tx, cs, PausePrice, now)
+	case has && consentQueued(cs, sub):
+		return sub, false, nil // до смены списывать нечего, условия те
 	case !has || !consentFits(cs, sub):
 		if has && sub.Status != SubActive && sub.TariffID == cs.TariffID {
 			return sub, false, nil // подписка кончилась: списывать нечего, согласие ждёт новой покупки
@@ -101,8 +109,8 @@ func (c *Core) review(tx Tx, cs Consent, now time.Time) (Subscription, bool, err
 	return sub, true, nil
 }
 
-// pause приостанавливает согласие и говорит об этом абоненту: уведомление несёт новые тариф и сумму,
-// на которые согласие можно подтвердить.
+// pause приостанавливает согласие и говорит об этом абоненту: уведомление несёт тариф и сумму, на которые согласие
+// можно подтвердить. Абонент сменил тариф: оно называет тариф, на который был автоплатёж.
 func (c *Core) pause(tx Tx, cs Consent, why string, now time.Time) error {
 	if cs.Scheduled {
 		// Подписку ведёт касса с прежней суммой: её отменяет revokeSweep, абонента просим оформить заново.
@@ -116,8 +124,11 @@ func (c *Core) pause(tx Tx, cs Consent, why string, now time.Time) error {
 	name, amount := "", cs.Amount
 	if pr, err := c.proposal(tx, cs.UserID); err == nil {
 		name, amount = pr.Tariff, pr.Amount
-	} else if t, err := tx.Tariff(cs.TariffID); err == nil {
-		name = t.Name
+	}
+	if name == "" || (why == PauseTariff && !cs.Scheduled) {
+		if t, err := tx.Tariff(cs.TariffID); err == nil {
+			name = t.Name
+		}
 	}
 	key := "notify.recurring_paused_" + why
 	if cs.Scheduled {
@@ -160,9 +171,7 @@ func (c *Core) chargeOne(ctx context.Context, id int64) (bool, error) {
 		if cs.Scheduled {
 			return nil // списывает касса, нам остаётся принять уведомление
 		}
-		before := time.Duration(c.cfg.Int("recurring.before_hours")) * time.Hour
-		window := min(before, time.Duration(sub.PeriodDays)*day/2)
-		if !sub.Live(now) || sub.ExpiresAt.Sub(now) > window || now.Before(cs.NextAt) {
+		if !sub.Live(now) || sub.ExpiresAt.Sub(now) > c.autopayWindow(sub.PeriodDays) || now.Before(cs.NextAt) {
 			return nil
 		}
 		n := 1
@@ -489,7 +498,8 @@ func (c *Core) afterRecurringCredit(ctx context.Context, p Payment) {
 
 // renewAttempt продлевает подписку по оплаченной попытке. Попытка закрывается в той же транзакции, что и покупка,
 // поэтому двойного продления нет, а другой путь (баланс), уже продливший подписку, не даёт второго срока.
-// Деньги к этому моменту на балансе: если продлить нельзя, они там и остаются, абонент об этом знает.
+// Деньги к этому моменту на балансе: если продлить нельзя, они там и остаются, абонент об этом знает. Оплаченная
+// попытка сбрасывает счётчик отказов и тогда, когда подписку уже продлили другим путём.
 func (c *Core) renewAttempt(ctx context.Context, paymentID int64) error {
 	err := c.tx(ctx, func(tx Tx) error {
 		a, err := tx.AttemptByPayment(paymentID)
@@ -512,6 +522,10 @@ func (c *Core) renewAttempt(ctx context.Context, paymentID int64) error {
 		if err == nil && sub.ExpiresAt.After(a.Period) {
 			a.Renewed = true // подписку уже продлили другим путём: деньги списания остаются на балансе
 			if err := tx.SaveAttempt(a); err != nil {
+				return err
+			}
+			cs.Fails, cs.NextAt = 0, time.Time{} // списание прошло: способ работает, отказы подряд кончились
+			if err := tx.SaveConsent(cs); err != nil {
 				return err
 			}
 			return keptOnBalance(tx, paymentID, now)

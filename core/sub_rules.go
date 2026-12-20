@@ -2,9 +2,10 @@ package core
 
 import "time"
 
-// Правила подписки: срок, статус, докупленные устройства и трафик, мягкий доступ и ждущая смена тарифа меняются
-// только здесь. Это чистые функции без хранилища: сценарий зовёт правило, сохраняет подписку и ставит синхронизацию.
-// Другие файлы ядра эти поля не присваивают, хранилище заполняет их только при чтении строки (arch_sub_test.go).
+// Правила подписки: срок, статус, докупленные устройства и трафик, мягкий доступ, ждущая смена тарифа и цена своей
+// покупки меняются только здесь. Это чистые функции без хранилища: сценарий зовёт правило, сохраняет подписку
+// и ставит синхронизацию. Другие файлы ядра эти поля не присваивают, хранилище заполняет их только при чтении строки
+// (arch_sub_test.go).
 
 // newTrialSub это пробная подписка на days дней с этого момента.
 func newTrialSub(userID int64, days int, now time.Time) Subscription {
@@ -52,6 +53,12 @@ func (s Subscription) periodOver(now time.Time) bool {
 	return !s.running(now) && !s.InGrace(now)
 }
 
+// ownTariff говорит, что tariffID это тариф самой подписки, не пробной: скрытый тариф продлевает только тот,
+// у кого он уже есть.
+func (s Subscription) ownTariff(tariffID int64) bool {
+	return !s.Trial && s.TariffID == tariffID
+}
+
 // switchWaits говорит, что покупка тарифа tariffID встанет ждущей сменой: идёт платная подписка другого тарифа,
 // она доживает свой срок, новый тариф включится со следующего периода.
 func (s Subscription) switchWaits(tariffID int64, now time.Time) bool {
@@ -74,7 +81,7 @@ func renewBase(s *Subscription, now time.Time, days int) time.Time {
 	case s.Status != SubActive:
 	case s.ExpiresAt.After(now):
 		base = s.ExpiresAt
-	case s.InGrace(now) && s.ExpiresAt.Add(time.Duration(days)*day).After(now):
+	case s.InGrace(now) && s.ExpiresAt.Add(daysOf(days)).After(now):
 		base = s.ExpiresAt
 	}
 	s.endGrace()
@@ -86,24 +93,34 @@ func renewBase(s *Subscription, now time.Time, days int) time.Time {
 func (s *Subscription) extend(days int, now time.Time) bool {
 	fromGrace := s.InGrace(now)
 	base := renewBase(s, now, days)
-	s.ExpiresAt = base.Add(time.Duration(days) * day)
+	s.ExpiresAt = base.Add(daysOf(days))
 	s.Status, s.UpdatedAt = SubActive, now
 	return fromGrace
 }
 
-// addPaidDays это купленный срок тарифа: тариф, срок и цена подписки становятся купленными, пробный и перенос
-// из панели снимаются.
+// addPaidDays это купленный срок тарифа: по его сроку и цене возврат платежа срезает дни (cutForRefund).
 func (s *Subscription) addPaidDays(tariffID int64, days int, price int64, now time.Time) bool {
+	s.PaidDays, s.PaidPrice = days, price
+	return s.addTariffDays(tariffID, days, price, now)
+}
+
+// addGiftDays это подаренный срок тарифа: как покупка, но докупленные устройства подарком не продлеваются, а возврат
+// платежа срезает дни по цене своей покупки, не подарка. Свой срок уже кончился: своих оплаченных дней больше нет.
+func (s *Subscription) addGiftDays(tariffID int64, days int, price int64, now time.Time) bool {
+	s.endPaidDevices(now)
+	if !s.running(now) {
+		s.PaidDays, s.PaidPrice = 0, 0
+	}
+	return s.addTariffDays(tariffID, days, price, now)
+}
+
+// addTariffDays продлевает подписку сроком тарифа: тариф, срок и цена подписки становятся этим сроком, пробный
+// и перенос из панели снимаются.
+func (s *Subscription) addTariffDays(tariffID int64, days int, price int64, now time.Time) bool {
 	s.keepExtras(tariffID, now)
 	s.TariffID, s.PeriodDays, s.Price, s.Trial, s.Imported = tariffID, days, price, false, false
 	s.AfterTariffID, s.AfterDays = 0, 0
 	return s.extend(days, now)
-}
-
-// addGiftDays это подаренный срок тарифа: как покупка, но докупленные устройства подарком не продлеваются.
-func (s *Subscription) addGiftDays(tariffID int64, days int, price int64, now time.Time) bool {
-	s.endPaidDevices(now)
-	return s.addPaidDays(tariffID, days, price, now)
 }
 
 // addFreeDays это бесплатные дни к текущей подписке (дни от админа, промокод): тариф прежний, докупленные
@@ -196,10 +213,14 @@ func (s *Subscription) clearPlan(now time.Time) {
 }
 
 // switchPlan включает ждущую смену: новый тариф продлевает срок от старой даты окончания, у него свои лимиты,
-// поэтому докупленное сгорает.
+// поэтому докупленное сгорает. Идущий срок теперь весь из смены: у подаренной своих оплаченных дней нет.
 func (s *Subscription) switchPlan(now time.Time) {
 	s.TariffID, s.PeriodDays, s.Price, s.Imported = s.NextTariffID, s.NextDays, s.NextPrice, false
-	s.ExpiresAt = s.ExpiresAt.Add(time.Duration(s.NextDays) * day)
+	s.PaidDays, s.PaidPrice = s.NextDays, s.NextPrice
+	if s.NextGift {
+		s.PaidDays, s.PaidPrice = 0, 0
+	}
+	s.ExpiresAt = s.ExpiresAt.Add(daysOf(s.NextDays))
 	s.clearPlan(now)
 	s.dropExtras()
 	s.Status = SubActive
@@ -245,20 +266,21 @@ func (s *Subscription) endGrace() bool {
 }
 
 // cutForRefund срезает срок за возврат платежа, который баланс не покрыл: столько дней, сколько стоит остаток
-// rest по цене подписки, но не раньше этого момента. Дата окончания вперёд не сдвигается никогда: срезается
-// только идущий срок. Новый мягкий доступ на этот срок не открывается, а идущий кончается сейчас: срок уже
-// вышел, бесплатный доступ после невозвращённых денег не продолжается, и следующее продление начнёт новый
-// период от дня покупки. false: подписка не изменилась (срок не идёт, пробная подписка или без цены).
+// rest по цене своей покупки (PaidPrice за PaidDays, подарок её не меняет), но не раньше этого момента. Дата
+// окончания вперёд не сдвигается никогда: срезается только идущий срок. Новый мягкий доступ на этот срок
+// не открывается, а идущий кончается сейчас: срок уже вышел, бесплатный доступ после невозвращённых денег
+// не продолжается, и следующее продление начнёт новый период от дня покупки. false: подписка не изменилась
+// (срок не идёт, пробная подписка или своих оплаченных дней нет).
 func (s *Subscription) cutForRefund(rest int64, now time.Time) bool {
 	if s.InGrace(now) {
 		s.GraceUntil, s.UpdatedAt = now, now
 		return true
 	}
-	if !s.running(now) || s.Trial || s.Price <= 0 || s.PeriodDays <= 0 {
+	if !s.running(now) || s.Trial || s.PaidPrice <= 0 || s.PaidDays <= 0 {
 		return false
 	}
-	cut := (rest*int64(s.PeriodDays) + s.Price - 1) / s.Price
-	s.ExpiresAt = s.ExpiresAt.Add(-time.Duration(cut) * day)
+	cut := (rest*int64(s.PaidDays) + s.PaidPrice - 1) / s.PaidPrice
+	s.ExpiresAt = s.ExpiresAt.Add(-daysOf(int(cut)))
 	if s.ExpiresAt.Before(now) {
 		s.ExpiresAt = now
 	}

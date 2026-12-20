@@ -11,7 +11,11 @@ type Opts = { auto?: boolean }
 
 const quiet = <T>(on: boolean, call: () => Promise<T>, empty: T, opts: Opts): DataLoader<T> => createLoader(() => (on ? call() : Promise.resolve(empty)), opts)
 
+/** Тарифы для покупки себе: продаваемые и тариф своей подписки, даже скрытый. */
 export const tariffsLoader = (d: Deps, opts: Opts = {}): Loader<TariffsResponse> => createLoader(() => d.ep.tariffs(), opts)
+
+/** Тарифы для подарка: только те, что продаются. */
+export const giftTariffsLoader = (d: Deps, opts: Opts = {}): Loader<TariffsResponse> => createLoader(() => d.ep.giftTariffs(), opts)
 
 export const devicesLoader = (d: Deps, on = true, opts: Opts = {}): Loader<DevicesResponse> => quiet(on, () => d.ep.devices(), { devices: [] }, opts)
 
@@ -39,4 +43,5 @@ export function refGot(r: RefResponse, t: Translate, lang: string): { value: str
   return { value: money(t, r.earned, lang), label: t('app.ref_earned') }
 }
 
-export const giftsLoader = (d: Deps, on = true, opts: Opts = {}): Loader<GiftsResponse> => quiet(on, () => d.ep.gifts(), { gifts: [] }, opts)
+/** Свои подарки. После возврата подарка поток кладёт сюда список, где подарок уже возвращён (set). */
+export const giftsLoader = (d: Deps, on = true, opts: Opts = {}): DataLoader<GiftsResponse> => quiet(on, () => d.ep.gifts(), { gifts: [] }, opts)

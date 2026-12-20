@@ -25,7 +25,8 @@ const subRulesFile = "sub_rules.go"
 
 // subRuleFields это поля Subscription, которые меняют только правила.
 var subRuleFields = []string{"ExpiresAt", "Status", "ExtraDevices", "ExtraDevicesUntil", "ExtraTrafficBytes",
-	"ExtraTrafficUntil", "GraceUntil", "GraceEndedAt", "NextTariffID", "NextDays", "NextPrice", "NextBuyID", "NextGift"}
+	"ExtraTrafficUntil", "GraceUntil", "GraceEndedAt", "NextTariffID", "NextDays", "NextPrice", "NextBuyID", "NextGift",
+	"PaidDays", "PaidPrice"}
 
 // storeSubReaders это функции хранилища, которые собирают подписку из строки базы.
 var storeSubReaders = []string{"scanSub"}

@@ -50,6 +50,7 @@ func (s *Store) AllLedger() []core.LedgerEntry {
 
 func (t *tx) CreatePayment(p core.Payment) (int64, error) {
 	p.ID = t.st.id()
+	p.Buyer = core.PayBuyer{} // покупателя база не хранит
 	t.st.pays[p.ID] = p
 	return p.ID, nil
 }

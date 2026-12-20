@@ -18,6 +18,7 @@ func (b *Bot) registerRecurring() {
 }
 
 // autopayRows добавляет к кассам варианты «с автоплатежом»: нужен запомненный выбор тарифа, по которому подключается автоплатёж.
+// Кассы для выбора отдаёт ядро: касса-подписка с пределами срока и суммы видна не на каждый выбор.
 func (b *Bot) autopayRows(ctx context.Context, r *req, s *Screen, amount int64) {
 	if !b.core.RecurringOn() {
 		return
@@ -25,7 +26,7 @@ func (b *Bot) autopayRows(ctx context.Context, r *req, s *Screen, amount int64) 
 	if _, ok := b.core.PendingChoice(ctx, r.user.ID); !ok {
 		return
 	}
-	for _, g := range b.core.RecurringGateways() {
+	for _, g := range b.core.AutopayGateways(ctx, r.user.ID) {
 		s.Rows = append(s.Rows, []Button{{Key: "btn.gw_autopay", Text: b.t(r, "btn.gw_autopay", map[string]string{"title": g.Title}), Data: data("tpc", g.Name, amount)}})
 	}
 }

@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -50,7 +51,7 @@ func TestWithdrawPaid(t *testing.T) {
 		t.Fatalf("выплата: %+v %v", got, err)
 	}
 	m, err := e.c.RefMoney(ctx, e.user.ID)
-	if err != nil || m != (core.RefMoney{Balance: 300, Earned: 1500, Paid: 1200, Available: 300}) {
+	if err != nil || !reflect.DeepEqual(m, core.RefMoney{Balance: 300, Earned: 1500, Paid: 1200, Available: 300}) {
 		t.Fatalf("деньги после выплаты %+v %v", m, err)
 	}
 	if n, ok := notifyOf(t, e, "notify.withdraw_paid"); !ok || n.Vars["amount"] != "1200" || n.UserID != e.user.ID {

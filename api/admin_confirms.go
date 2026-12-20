@@ -38,12 +38,12 @@ func (a *adminAPI) confirmsList(_ http.ResponseWriter, r *http.Request, ad admin
 }
 
 // confirmOf переводит заявку ядра в ответ. У сбоя после «Да» только код и текст по ключу: подробности в журнале.
-func confirmOf(c core.ConfirmState, text func(key, lang string) string) AdminConfirm {
+func confirmOf(c core.ConfirmState, text func(key, lang string, vars map[string]string) string) AdminConfirm {
 	out := AdminConfirm{ID: c.ID, Kind: c.Kind, Status: c.Status, CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt,
 		AnsweredAt: optTime(c.AnsweredAt)}
 	if c.Err != nil {
 		ce, _ := classify(c.Err)
-		out.Error = &ErrorBody{Code: ce.Code, Text: text(ce.Key, "ru")}
+		out.Error = &ErrorBody{Code: ce.Code, Text: text(ce.Key, "ru", nil)}
 	}
 	return out
 }

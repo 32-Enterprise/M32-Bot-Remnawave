@@ -1016,6 +1016,7 @@ export interface LoginStartResponse {
   code: string;
   link: string;
   expires_at: string;
+  expires_in: number;
 }
 
 export interface MeResponse {
@@ -1188,6 +1189,9 @@ export interface SubView {
   extra_traffic_bytes: number;
   extra_devices: number;
   next: NextPlanView | null;
+  renew_amount: number;
+  renew_at: string | null;
+  renew_autopay: boolean;
 }
 
 export interface TariffView {

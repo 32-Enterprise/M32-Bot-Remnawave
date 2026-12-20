@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 	"unicode"
@@ -29,11 +30,14 @@ func (c *Core) RenameDevice(ctx context.Context, userID int64, hwid, name string
 	case len([]rune(name)) > maxDeviceName, strings.IndexFunc(name, unicode.IsControl) >= 0:
 		return ErrDeviceName
 	}
-	s, err := c.panelSub(ctx, userID)
+	who, err := c.panelOwner(ctx, userID)
 	if err != nil {
 		return err
 	}
-	list, err := c.panel.Devices(ctx, s.PanelUUID)
+	list, err := c.panel.Devices(ctx, who)
+	if errors.Is(err, ErrNotFound) {
+		list, err = nil, nil // абонента в панели нет: устройств у него нет
+	}
 	if err := c.panelErr("devices", err); err != nil {
 		return err
 	}

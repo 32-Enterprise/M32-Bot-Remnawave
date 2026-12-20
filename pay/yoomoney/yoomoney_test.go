@@ -167,7 +167,7 @@ func TestStatus(t *testing.T) {
 		amount int64
 		err    bool
 	}{
-		{name: "оплачен, amount после комиссии", cfg: full, id: 1, status: core.PayPaid, amount: 29850},
+		{name: "оплачен, amount после комиссии", cfg: full, id: 1, status: core.PayPaid, amount: 30000},
 		{name: "оплачен целой суммой", cfg: full, id: 4, status: core.PayPaid, amount: 30000},
 		{name: "отказ", cfg: full, id: 2, status: core.PayPending},
 		{name: "исходящая операция", cfg: full, id: 3, status: core.PayPending},
@@ -177,7 +177,7 @@ func TestStatus(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			ev, err := New(c.cfg, srv.URL, srv.Client()).Status(t.Context(), core.Payment{ID: c.id})
+			ev, err := New(c.cfg, srv.URL, srv.Client()).Status(t.Context(), core.Payment{ID: c.id, ExtAmount: 30000})
 			if (err != nil) != c.err {
 				t.Fatalf("ошибка: %v", err)
 			}

@@ -77,7 +77,7 @@ func (g *Gateway) sessionEvent(ev event) (core.GatewayEvent, error) {
 	default:
 		out.Status = core.PayFailed
 	}
-	return g.withAmount(out, s)
+	return withAmount(out, s)
 }
 
 // refundEvent разбирает возврат. Полный (refunded) отменяет зачисление. Частичный (refunded=false, amount_refunded

@@ -21,6 +21,8 @@
   type Phase = 'starting' | 'waiting' | 'rejected' | 'expired' | 'failed'
   let phase = $state<Phase>('starting')
   let login = $state<LoginStartResponse | null>(null)
+  /** Конец срока по часам страницы: сервер говорит, сколько секунд осталось, а часы устройства могут спешить. */
+  let deadline = 0
   let failure = $state('')
   let timer: ReturnType<typeof setTimeout> | undefined
   let alive = true
@@ -40,13 +42,16 @@
   async function start() {
     clearTimeout(timer)
     phase = 'starting'
+    let started: LoginStartResponse
     try {
-      login = await ep.loginStart()
+      started = await ep.loginStart()
     } catch (e) {
       failure = e instanceof ApiError ? e.message : ''
       phase = 'failed'
       return
     }
+    deadline = Date.now() + started.expires_in * 1000
+    login = started
     phase = 'waiting'
     schedule()
   }
@@ -57,7 +62,7 @@
 
   async function poll() {
     if (!alive || !login || phase !== 'waiting') return
-    if (Date.now() > new Date(login.expires_at).getTime()) {
+    if (Date.now() > deadline) {
       phase = 'expired'
       return
     }

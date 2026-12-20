@@ -149,6 +149,14 @@ type SubView struct {
 	ExtraTrafficBytes int64         `json:"extra_traffic_bytes"`
 	ExtraDevices      int           `json:"extra_devices"`
 	Next              *NextPlanView `json:"next"`
+	// RenewAmount это цена следующего продления тем же сроком, копейки: купленный срок своего тарифа и докупленные
+	// устройства. 0: тем же сроком не продлить (пробная, перенесённая, срока у тарифа нет).
+	RenewAmount int64 `json:"renew_amount"`
+	// RenewAt это когда спишут за следующее продление: начало окна автоплатежа или конец срока при автопродлении
+	// с баланса. null: продление не запланировано, в том числе в мягком доступе, когда с баланса уже не продлить.
+	RenewAt *time.Time `json:"renew_at"`
+	// RenewAutopay: следующее продление спишет автоплатёж, иначе баланс.
+	RenewAutopay bool `json:"renew_autopay"`
 }
 
 // NextPlanView это оплаченная смена тарифа, которая включится, когда кончится текущий период.
@@ -195,7 +203,8 @@ type DeviceRequest struct {
 	Key   string `json:"key"`
 }
 
-// TariffsResponse это тарифы, которые продаются.
+// TariffsResponse это тарифы: для покупки себе (продаваемые и тариф своей подписки, даже скрытый) или для подарка
+// (только продаваемые).
 type TariffsResponse struct {
 	Tariffs []TariffView `json:"tariffs"`
 }
