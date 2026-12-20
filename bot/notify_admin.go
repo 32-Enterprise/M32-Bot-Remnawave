@@ -34,7 +34,11 @@ func (b *Bot) Admin(ctx context.Context, n core.AdminTask) error {
 	if strings.HasPrefix(n.Key, "admin.withdraw_") {
 		rows = b.withdrawRows(r, n.Vars["id"])
 	}
-	return b.toTopic(ctx, ch, n.Topic, Screen{Text: text, Rows: rows})
+	err = b.toTopic(ctx, ch, n.Topic, Screen{Text: text, Rows: rows})
+	if errors.Is(err, errChatGone) {
+		return nil // группу отвязали: событие слать некуда, как без группы
+	}
+	return err
 }
 
 // withdrawRows это кнопка под событием о заявке на вывод: открыть заявку в админке, там реквизиты и решение.
@@ -75,8 +79,25 @@ func (b *Bot) toTopic(ctx context.Context, ch core.AdminChat, topic string, s Sc
 	})
 }
 
-// inTopic выполняет send в теме. Тему удалили в группе: создаёт её заново и повторяет один раз.
+// errChatGone значит, что бота нет в группе уведомлений и ядро её отвязало: слать туда больше нечего.
+var errChatGone = errors.New("бота нет в группе уведомлений")
+
+// inTopic выполняет send в теме. Бота убрали из группы или группы нет: ядро отвязывает её (ChatLost), ответ
+// errChatGone.
 func (b *Bot) inTopic(ctx context.Context, ch core.AdminChat, topic string, send func(thread int) error) error {
+	err := b.sendTopic(ctx, ch, topic, send)
+	var te *tg.Error
+	if !errors.As(err, &te) || !te.IsChatGone() {
+		return err
+	}
+	if err := b.core.ChatLost(ctx, ch.ChatID); err != nil {
+		return err
+	}
+	return errChatGone
+}
+
+// sendTopic выполняет send в теме. Тему удалили в группе: создаёт её заново и повторяет один раз.
+func (b *Bot) sendTopic(ctx context.Context, ch core.AdminChat, topic string, send func(thread int) error) error {
 	thread, err := b.topic(ctx, ch, topic, false)
 	if err != nil {
 		return err

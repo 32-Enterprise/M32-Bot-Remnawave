@@ -83,6 +83,17 @@ func (e *Error) IsNotFound() bool {
 	return false
 }
 
+// IsChatGone: бота нет в группе, писать туда нельзя. Его убрали из группы, или группы больше нет.
+func (e *Error) IsChatGone() bool {
+	d := strings.ToLower(e.Description)
+	for _, s := range []string{"bot was kicked", "bot is not a member", "chat not found", "chat was deleted", "chat was deactivated"} {
+		if strings.Contains(d, s) {
+			return true
+		}
+	}
+	return false
+}
+
 // IsBadFile: Telegram не знает file_id, например после смены токена бота.
 func (e *Error) IsBadFile() bool {
 	d := strings.ToLower(e.Description)
