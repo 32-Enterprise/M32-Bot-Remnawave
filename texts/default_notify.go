@@ -93,6 +93,8 @@ var notifyDefs = []Def{
 		En: "⚠️ {user}: a payment of {amount} ({gateway}) matched no invoice and was not credited. Check it in the gateway and credit it manually in the admin panel."},
 	{Key: "admin.amount_mismatch", Params: []string{"user", "gateway", "payment", "want", "got", "user_id"}, Default: "⚠️ {user}: платёж {payment} в {gateway} пришёл на {got} вместо {want}. Проверьте в админке.",
 		En: "⚠️ {user}: payment {payment} in {gateway} came in at {got} instead of {want}. Check the admin panel."},
+	{Key: "admin.amount_unconfirmed", Params: []string{"user", "gateway", "payment", "want", "user_id"}, Default: "⚠️ {user}: касса {gateway} не подтвердила сумму платежа {payment}, ждали {want}. Платёж не зачислен, проверьте его в кассе.",
+		En: "⚠️ {user}: {gateway} did not confirm the amount of payment {payment}, expected {want}. The payment was not credited, check it in the gateway."},
 	{Key: "admin.recurring_failed", Params: []string{"user", "tariff", "user_id"}, Default: "⚠️ {user}: автоплатёж звёздами списался, но тариф {tariff} не продлён",
 		En: "⚠️ {user}: Stars autopay was charged, but plan {tariff} wasn't renewed"},
 	{Key: "admin.trial", Params: []string{"user", "days", "user_id", "tg_id", "username"}, Default: "🎁 {user} взял пробный период на {days|день|дня|дней}",

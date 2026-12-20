@@ -324,7 +324,8 @@ func sameExt(p Payment, ev GatewayEvent) error {
 }
 
 // amountAlert сообщает админам, что пришла оплата не на ту сумму. Касса будет повторять уведомление,
-// поэтому тревога уходит один раз на платёж.
+// поэтому тревога уходит один раз на платёж. Сумма меньше нуля значит, что касса сумму не подтвердила: тревога
+// говорит об этом и называет только ожидаемую сумму.
 func (c *Core) amountAlert(ctx context.Context, p Payment, got int64) {
 	now := c.clock.Now()
 	_ = c.tx(ctx, func(tx Tx) error {
@@ -332,9 +333,14 @@ func (c *Core) amountAlert(ctx context.Context, p Payment, got int64) {
 		if err != nil || !first {
 			return err
 		}
-		err = enqueueAdmin(tx, AdminTask{Topic: TopicPayments, Key: "admin.amount_mismatch", Vars: map[string]string{
-			"payment": itoa(p.ID), "user_id": itoa(p.UserID), "gateway": p.Gateway,
-			"want": extMoney(p.ExtAmount, p.ExtCurrency), "got": extMoney(got, p.ExtCurrency)}}, now)
+		key, vars := "admin.amount_mismatch", map[string]string{"payment": itoa(p.ID), "user_id": itoa(p.UserID),
+			"gateway": p.Gateway, "want": extMoney(p.ExtAmount, p.ExtCurrency)}
+		if got < 0 {
+			key = "admin.amount_unconfirmed"
+		} else {
+			vars["got"] = extMoney(got, p.ExtCurrency)
+		}
+		err = enqueueAdmin(tx, AdminTask{Topic: TopicPayments, Key: key, Vars: vars}, now)
 		if err != nil {
 			return err
 		}
