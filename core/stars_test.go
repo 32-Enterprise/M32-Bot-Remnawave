@@ -143,6 +143,45 @@ func TestRefundCutsDaysWhenMoneySpent(t *testing.T) {
 	}
 }
 
+// Срок, купленный с докупленным устройством, срезается при возврате по цене этой покупки: снимаются ровно её дни,
+// дни прежнего платежа и устройство остаются.
+func TestRefundCutCountsExtraDevices(t *testing.T) {
+	e := newStarsEnv(t)
+	ctx := context.Background()
+	if err := e.cfg.Set("addons.device_month", "3000"); err != nil {
+		t.Fatal(err)
+	}
+	e.tariff.Devices = 2
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), e.tariff); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-1", 100, false); err != nil {
+		t.Fatal(err)
+	}
+	e.topup(t, 3000)
+	if _, err := e.c.BuyDevice(ctx, e.user.ID); err != nil {
+		t.Fatal(err)
+	}
+	p, inv, err := e.c.CreatePayment(ctx, e.user.ID, "stars", 18000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.c.Credit(ctx, "stars", core.GatewayEvent{PaymentID: p.ID, ExternalID: "charge-d", ExtAmount: inv.ExtAmount, Status: core.PayPaid}); err != nil {
+		t.Fatal(err)
+	}
+	sub, err := e.c.Buy(ctx, e.user.ID, e.tariff.ID, 30)
+	if err != nil || balance(t, e.st, e.user.ID) != 0 || !sub.ExpiresAt.Equal(t0.Add(60*24*time.Hour)) {
+		t.Fatalf("продление с устройством: %+v, баланс %d, %v", sub, balance(t, e.st, e.user.ID), err)
+	}
+	if err := e.c.RefundStars(ctx, core.AsActor(owner), p.ID); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := e.c.Sub(ctx, e.user.ID)
+	if !after.ExpiresAt.Equal(t0.Add(30*24*time.Hour)) || after.ExtraDevices != 1 {
+		t.Fatalf("после возврата срок %v и устройств %d, ждали %v и 1", after.ExpiresAt, after.ExtraDevices, t0.Add(30*24*time.Hour))
+	}
+}
+
 func TestRefundRejectedByTelegram(t *testing.T) {
 	e := newStarsEnv(t)
 	ctx := context.Background()
