@@ -26,7 +26,7 @@ func (b *Bot) onPreCheckout(ctx context.Context, q *tg.PreCheckoutQuery) error {
 	case "p":
 		err = b.core.CheckPayment(ctx, u.ID, "stars", id, q.TotalAmount)
 	case "s":
-		_, err = b.core.Tariff(ctx, id)
+		err = b.core.CheckStarsSub(ctx, u.ID, id)
 	}
 	if err != nil || !u.BannedAt.IsZero() {
 		return b.api.AnswerPreCheckoutQuery(ctx, q.ID, false, b.t(r, "stars.refused", nil))
@@ -85,6 +85,9 @@ func (b *Bot) onStarsSub(ctx context.Context, r *req, d Data) error {
 	stars := b.core.StarsFor30(t)
 	if stars <= 0 {
 		return core.ErrInvalid
+	}
+	if err := b.core.CheckStarsSub(ctx, r.user.ID, t.ID); err != nil {
+		return err
 	}
 	vars := map[string]string{"tariff": t.Name}
 	link, err := b.api.CreateInvoiceLink(ctx, tg.InvoiceParams{Title: b.t(r, "stars.sub_title", vars),

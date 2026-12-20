@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"time"
 )
 
 // Recurrer это касса, которая умеет автоплатёж: сохранить способ оплаты, списать по нему и отозвать его.
@@ -32,9 +33,32 @@ type Recurrer interface {
 type Subscriber interface {
 	// CreateSubscription оформляет подписку: ссылка, по которой абонент подтверждает её и платит первый период.
 	// p.Amount это сумма каждого списания, days период. Номер подписки касса вернёт в уведомлении (GatewayEvent.Method).
+	// Касса, которая выдаёт номер подписки сразу, отдаёт его в Invoice.ExternalID: первое списание придёт с ним
+	// в GatewayEvent.Subscription и своим номером в ExternalID, без нашего номера платежа, и ядро зачтёт его этому платежу.
 	CreateSubscription(ctx context.Context, p Payment, days int) (Invoice, error)
 	// Revoke отменяет подписку у кассы по её номеру. Если её уже нет, это не ошибка.
 	Revoke(ctx context.Context, ref string) error
+}
+
+// SubscriptionLimits это касса-подписка, которая оформляет не любой срок и не любую сумму (Platega: интервал «день»
+// до 31, сумма целыми рублями). Интерфейс необязательный: касса без него оформляет любые.
+type SubscriptionLimits interface {
+	// Subscribes говорит, оформит ли касса подписку на days дней с суммой amount копеек за период.
+	Subscribes(days int, amount int64) bool
+}
+
+// SubscriptionChecker это касса-подписка, которая по запросу говорит, списывала ли она по подписке. Сверка
+// спрашивает её, когда срок абонента прошёл, а уведомления о продлении не было. Интерфейс необязательный: кассу
+// без него сверка не спрашивает.
+type SubscriptionChecker interface {
+	// ChargedSince говорит, было ли успешное списание по подписке ref позже since.
+	ChargedSince(ctx context.Context, ref string, since time.Time) (bool, error)
+}
+
+// subscribes говорит, оформит ли касса g подписку на срок и сумму. Касса без пределов оформит любые.
+func subscribes(g Gateway, days int, amount int64) bool {
+	l, ok := g.(SubscriptionLimits)
+	return !ok || l.Subscribes(days, amount)
 }
 
 // ChargeHooks это проверки ядра на один вызов Charge. Нулевое значение списание запрещает: касса, которую позвали
@@ -128,18 +152,96 @@ func (c *Core) subscriber(name string) (Subscriber, bool) {
 // RecurringOn говорит, включён ли автоплатёж: настройка и ключ шифрования способов оплаты.
 func (c *Core) RecurringOn() bool { return c.cfg.Bool("recurring.enabled") && c.methods != nil }
 
-// RecurringGateways отдаёт кассы, которыми можно оплатить с автоплатежом: видимые и умеющие сохранять способ.
-func (c *Core) RecurringGateways() []GatewayInfo {
+// RecurringGateways отдаёт кассы, которыми можно оплатить с автоплатежом срок days с суммой продления amount:
+// видимые, умеющие сохранять способ или вести подписку. Касса-подписка с пределами видна, только если оформит
+// такой срок и сумму.
+func (c *Core) RecurringGateways(days int, amount int64) []GatewayInfo {
+	return c.recurringGateways(func(g Gateway) bool { return subscribes(g, days, amount) })
+}
+
+// AutopayGateways отдаёт кассы с автоплатежом для запомненного выбора абонента: срок выбора и сумма продления
+// из условий согласия. Выбора нет или условий нет (срок слишком короткий, тарифа нет): кассы с автоплатежом без
+// проверки срока и суммы, отказ абонент увидит в условиях. Выбор это платный пробный (он дешевле продления,
+// одной суммой подписку на него не оформить, planPayment) или другой тариф, пока идёт текущий (switchQueued):
+// кассы-подписки не видны.
+func (c *Core) AutopayGateways(ctx context.Context, userID int64) []GatewayInfo {
+	all := func(Gateway) bool { return true }
+	pb, ok := c.PendingChoice(ctx, userID)
+	if !ok {
+		return c.recurringGateways(all)
+	}
+	if queued, err := c.switchQueued(ctx, userID, pb.TariffID); pb.Trial || queued || err != nil {
+		return c.recurringGateways(func(Gateway) bool { return false })
+	}
+	_, amount, err := c.consentTerms(ctx, userID, pb.TariffID, pb.Days)
+	if err != nil {
+		return c.recurringGateways(all)
+	}
+	return c.RecurringGateways(pb.Days, amount)
+}
+
+// switchQueued говорит, что тариф tariffID абонент сейчас купит ждущей сменой: идёт другой тариф, не пробный.
+// Подписку кассы на такой тариф не оформить: касса списывает раз в срок от первого списания, а тариф включится
+// только после текущего.
+func (c *Core) switchQueued(ctx context.Context, userID, tariffID int64) (bool, error) {
+	var sub Subscription
+	err := c.store.Tx(ctx, func(tx Tx) error {
+		var err error
+		sub, err = tx.SubByUser(userID)
+		return err
+	})
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return err == nil && sub.switchWaits(tariffID, c.clock.Now()), err
+}
+
+// recurringGateways отдаёт видимые кассы с автоплатежом: умеющие сохранять способ и кассы-подписки, которые
+// пропускает fits.
+func (c *Core) recurringGateways(fits func(Gateway) bool) []GatewayInfo {
 	if !c.RecurringOn() {
 		return nil
 	}
 	var out []GatewayInfo
-	for _, g := range c.Gateways() {
-		_, rec := c.recurrer(g.Name)
-		_, sub := c.subscriber(g.Name)
-		if rec || sub {
-			out = append(out, g)
+	for _, info := range c.Gateways() {
+		g, _ := c.gateway(info.Name)
+		_, rec := g.(Recurrer)
+		_, sub := g.(Subscriber)
+		if rec || (sub && fits(g)) {
+			out = append(out, info)
 		}
 	}
 	return out
+}
+
+// payPlan это путь счёта в кассе: чем касса его создаёт, сумма платежа и признак платежа подписки.
+type payPlan struct {
+	create    func(context.Context, Payment) (Invoice, error)
+	amount    int64
+	recurring bool
+}
+
+// planPayment выбирает путь счёта: обычный, с сохранением способа (Recurrer) или подписка кассы (Subscriber).
+// Подписка списывает сумму за каждый период, первый тоже: это цена продления из согласия, а не сумма пополнения.
+// Платёж подписки помечается Recurring: пока он ждёт, номер кассы у него это номер подписки.
+func planPayment(g Gateway, offer *ConsentOffer, amount int64) (payPlan, error) {
+	plan := payPlan{create: g.Create, amount: amount}
+	if offer == nil {
+		return plan, nil
+	}
+	switch r := g.(type) {
+	case Recurrer:
+		plan.create = r.CreateSaving
+	case Subscriber:
+		// Платный пробный дешевле продления, одной суммой его не оформить. Касса с пределами не оформит любой срок.
+		if offer.Trial || !subscribes(g, offer.Days, offer.Amount) {
+			return payPlan{}, ErrNotRecurring
+		}
+		days := offer.Days
+		plan = payPlan{amount: offer.Amount, recurring: true,
+			create: func(ctx context.Context, p Payment) (Invoice, error) { return r.CreateSubscription(ctx, p, days) }}
+	default:
+		return payPlan{}, ErrNotRecurring
+	}
+	return plan, nil
 }

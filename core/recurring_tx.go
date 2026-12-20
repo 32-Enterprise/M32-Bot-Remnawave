@@ -34,7 +34,9 @@ type Consent struct {
 	Status    ConsentStatus
 	Why       string // причина приостановки, пусто у живого согласия
 	Fails     int
-	NextAt    time.Time // раньше этого момента повторно не списываем
+	// NextAt: раньше этого момента повторно не списываем. У подписки кассы (Scheduled) это когда пришло последнее
+	// списание, а при просрочке (Fails > 0) конец срока, который просроченное списание продлевало.
+	NextAt    time.Time
 	CreatedAt time.Time
 	PausedAt  time.Time
 	RevokedAt time.Time

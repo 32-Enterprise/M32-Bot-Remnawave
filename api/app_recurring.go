@@ -17,7 +17,7 @@ func (a *App) recurringRoutes() {
 // recurringView собирает автоплатёж для главной.
 func (a *App) recurringView(r *http.Request, userID int64) (RecurringView, error) {
 	out := RecurringView{Enabled: a.Core.RecurringOn(), Gateways: []string{}}
-	for _, g := range a.Core.RecurringGateways() {
+	for _, g := range a.Core.AutopayGateways(r.Context(), userID) {
 		out.Gateways = append(out.Gateways, g.Name)
 	}
 	if pb, ok := a.Core.PendingChoice(r.Context(), userID); ok {

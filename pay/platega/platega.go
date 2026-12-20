@@ -1,4 +1,4 @@
-// Package platega это касса Platega: оплата СБП и картами по ссылке.
+// Package platega это касса Platega: оплата СБП и картами по ссылке, автоплатёж СБП-подпиской (subscription.go).
 package platega
 
 import (
@@ -39,6 +39,10 @@ func init() {
 			Desc: "Код способа оплаты в Platega (2 это СБП)"},
 		settings.Def{Key: "platega.return_url", Kind: settings.KindString, Group: "pay.platega",
 			Desc: "Куда вернуть абонента после оплаты, {payment} заменится номером платежа. Пусто: обратно в бота"},
+		settings.Def{Key: keySubscriptions, Kind: settings.KindBool, Default: "false", Group: "pay.platega",
+			Desc: "Автоплатёж подпиской Platega: касса сама списывает цену тарифа раз в его срок. Включайте после того, " +
+				"как менеджер Platega включит магазину подписки. Действует при включённом recurring.enabled, для тарифов " +
+				"сроком до 31 дня с ценой целыми рублями"},
 	)
 }
 
@@ -47,6 +51,7 @@ type Config interface {
 	String(key string) string
 	Int(key string) int64
 	Secret(key string) string
+	Bool(key string) bool
 }
 
 // Gateway это касса Platega.
@@ -78,17 +83,40 @@ func (g *Gateway) Configured() bool {
 }
 
 type createReq struct {
-	PaymentMethod  int64   `json:"paymentMethod"`
-	PaymentDetails details `json:"paymentDetails"`
-	Description    string  `json:"description"`
-	Return         string  `json:"return,omitempty"`
-	FailedURL      string  `json:"failedUrl,omitempty"`
-	Payload        string  `json:"payload"`
+	PaymentMethod  int64    `json:"paymentMethod"`
+	PaymentDetails details  `json:"paymentDetails"`
+	Description    string   `json:"description"`
+	Return         string   `json:"return,omitempty"`
+	FailedURL      string   `json:"failedUrl,omitempty"`
+	Payload        string   `json:"payload"`
+	Metadata       metadata `json:"metadata"`
 }
 
 type details struct {
 	Amount   json.Number `json:"amount"`
 	Currency string      `json:"currency"`
+}
+
+// UnmarshalJSON читает paymentDetails объектом. В ответе на создание платежа Platega отдаёт его строкой вида
+// «100 RUB»: такую строку не разбираем, сумму счёта касса берёт свою.
+func (d *details) UnmarshalJSON(b []byte) error {
+	if len(b) > 0 && b[0] == '"' {
+		*d = details{}
+		return nil
+	}
+	type plain details
+	return json.Unmarshal(b, (*plain)(d))
+}
+
+// metadata это покупатель для Platega: адрес (Telegram ID на telegram.org или подтверждённая почта) и номер у нас.
+// Пустой адрес не передаётся: форма спросит почту сама.
+type metadata struct {
+	Email  string `json:"user_email,omitempty"`
+	UserID string `json:"userId,omitempty"`
+}
+
+func buyer(p core.Payment) metadata {
+	return metadata{Email: p.Buyer.Email, UserID: p.Buyer.UserRef}
 }
 
 // apiTx это общие поля ответа и вебхука Platega.
@@ -102,6 +130,8 @@ type apiTx struct {
 	Currency      string      `json:"currency"`
 	Payload       string      `json:"payload"`
 	Details       *details    `json:"paymentDetails"`
+	// SubscriptionID есть в уведомлении о списании по подписке и о статусе подписки.
+	SubscriptionID string `json:"subscriptionId"`
 }
 
 func (t apiTx) id() string {
@@ -151,6 +181,7 @@ func (g *Gateway) Create(ctx context.Context, p core.Payment) (core.Invoice, err
 		Description:    fmt.Sprintf("Пополнение %d", p.ID),
 		Return:         pay.ReturnURL(g.cfg.String("platega.return_url"), g.Return, p.ID),
 		Payload:        payloadPrefix + strconv.FormatInt(p.ID, 10),
+		Metadata:       buyer(p),
 	}
 	if req.PaymentMethod == 0 {
 		req.PaymentMethod = methodSBP
@@ -171,6 +202,9 @@ func (g *Gateway) Create(ctx context.Context, p core.Payment) (core.Invoice, err
 }
 
 func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent, error) {
+	if p.Recurring { // платёж подписки: номер у кассы это номер подписки
+		return g.checkSub(ctx, p)
+	}
 	tx, err := g.fetch(ctx, p.ExternalID)
 	if err != nil {
 		return core.GatewayEvent{}, err
@@ -202,8 +236,12 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&hook); err != nil {
 		return core.GatewayEvent{}, errors.New("вебхук кассы Platega не разобран")
 	}
-	ev := core.GatewayEvent{ExternalID: hook.id(), Status: mapStatus(hook.Status)}
-	if n, ok := strings.CutPrefix(hook.Payload, payloadPrefix); ok {
+	if state, ok := strings.CutPrefix(strings.ToUpper(hook.Status), "SUBSCRIPTION_"); ok {
+		return stateEvent(hook, state)
+	}
+	ev := core.GatewayEvent{ExternalID: hook.id(), Status: mapStatus(hook.Status), Subscription: hook.SubscriptionID}
+	// Списание по подписке ядро узнаёт по номеру подписки: нашего номера платежа в нём нет, payload не читается.
+	if n, ok := strings.CutPrefix(hook.Payload, payloadPrefix); ok && ev.Subscription == "" {
 		ev.PaymentID, _ = strconv.ParseInt(n, 10, 64)
 	}
 	if ev.ExternalID == "" {
@@ -231,8 +269,10 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	if ev.ExtAmount, err = remote.rubAmount(); err != nil {
 		return ev, err
 	}
+	// Сумма вебхука не сошлась с API: -1 ядро отклонит, какую бы сумму ни ждало. Сумму вебхука ядру не отдаём:
+	// у списания по подписке нет нашего ждущего платежа, сверить её не с чем.
 	if hasHook && hookAmount != ev.ExtAmount {
-		ev.ExtAmount = hookAmount // сумма вебхука не сошлась с API: ядро отклонит зачисление
+		ev.ExtAmount = -1
 	}
 	return ev, nil
 }

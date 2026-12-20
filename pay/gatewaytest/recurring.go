@@ -49,8 +49,13 @@ type recEnv struct {
 
 func newRecEnv(t *testing.T, tc RecurCase) *recEnv {
 	t.Helper()
+	return newAutopayEnv(t, tc.Gateway, tc.Amount)
+}
+
+// newAutopayEnv собирает стенд с автоплатежом: касса g включена, тариф «Месяц» на 30 дней стоит amount.
+func newAutopayEnv(t *testing.T, g pay.Gateway, amount int64) *recEnv {
+	t.Helper()
 	cfg := coretest.NewConfig(t)
-	g := tc.Gateway
 	for k, v := range map[string]string{g.Name() + ".enabled": "true", "recurring.enabled": "true"} {
 		if err := cfg.Set(k, v); err != nil {
 			t.Fatal(err)
@@ -67,7 +72,7 @@ func newRecEnv(t *testing.T, tc RecurCase) *recEnv {
 		t.Fatal(err)
 	}
 	tr, err := c.SaveTariff(context.Background(), c.ConsoleActor(), core.Tariff{Name: "Месяц", Active: true,
-		Periods: []core.Period{{Days: 30, Price: tc.Amount}}, Squads: []string{"a"}})
+		Periods: []core.Period{{Days: 30, Price: amount}}, Squads: []string{"a"}})
 	if err != nil {
 		t.Fatal(err)
 	}

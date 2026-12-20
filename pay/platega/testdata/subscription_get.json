@@ -1,0 +1,25 @@
+{
+  "id": "11111111-1111-1111-1111-111111111111",
+  "status": "Active",
+  "cancelUrl": "https://pay.example/subscription/11111111-1111-1111-1111-111111111111/cancel/abc123",
+  "amount": 100,
+  "currencyCode": "RUB",
+  "intervalUnit": "Month",
+  "intervalCount": 1,
+  "trialPeriodDays": 7,
+  "trialAmount": 1,
+  "startAt": "2026-07-08T09:00:00Z",
+  "nextChargeAt": "2026-08-09T09:10:00Z",
+  "lastChargeAt": "2026-07-09T09:10:00Z",
+  "description": "Premium подписка",
+  "createdAt": "2026-07-08T09:00:00Z",
+  "customerEmail": "payer@example.com",
+  "chargeMetrics": {
+    "chargesTotal": 1,
+    "chargesSuccess": 1,
+    "chargesFailed": 0,
+    "totalAmount": 100,
+    "lastChargeAt": "2026-07-09T09:10:00Z",
+    "nextChargeAt": "2026-08-09T09:10:00Z"
+  }
+}
