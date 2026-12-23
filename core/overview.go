@@ -1,7 +1,9 @@
 package core
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"time"
 )
 
@@ -57,11 +59,13 @@ type Overview struct {
 	// (час) From + i, PrevJoins[i] за день (час) PrevFrom + i.
 	Joins, PrevJoins []Join
 	Hourly           bool
-	Now, Prev        Figures
-	Revenue          Change
-	ActiveSubs       Change
-	NewUsers         Change
-	AvgCheck         Change
+	// Sources это откуда пришли новые за период: сначала больше пришедших, без метки последним.
+	Sources    []Source
+	Now, Prev  Figures
+	Revenue    Change
+	ActiveSubs Change
+	NewUsers   Change
+	AvgCheck   Change
 	// TrialDelta это разница доли пробных в оплату в процентных пунктах; HasTrialDelta ложно без доли в одном из периодов.
 	TrialDelta    int
 	HasTrialDelta bool
@@ -93,7 +97,7 @@ func (c *Core) Overview(ctx context.Context, actor Actor, period string) (Overvi
 		return o, err
 	}
 	o.Now, o.Prev, o.Days, o.PrevDays, o.Gateways = cur.f, prev.f, cur.days, prev.days, c.gatewayRevenue(cur.byGateway)
-	o.Joins, o.PrevJoins, o.Hourly = cur.joins, prev.joins, days == 1
+	o.Joins, o.PrevJoins, o.Hourly, o.Sources = cur.joins, prev.joins, days == 1, cur.sources
 	o.Revenue = change(cur.f.Revenue, prev.f.Revenue)
 	o.ActiveSubs = change(int64(cur.f.ActiveSubs), int64(prev.f.ActiveSubs))
 	o.NewUsers = change(int64(cur.f.NewUsers), int64(prev.f.NewUsers))
@@ -109,6 +113,7 @@ type periodFigures struct {
 	f         Figures
 	days      []int64
 	joins     []Join
+	sources   []Source
 	byGateway map[string]int64
 }
 
@@ -122,7 +127,7 @@ func (c *Core) figures(ctx context.Context, from, to, now time.Time) (periodFigu
 	out := periodFigures{byGateway: byGateway, days: make([]int64, 0, len(days))}
 	f := Figures{ActiveSubs: data.ActiveSubs, NewUsers: data.NewUsers, Trials: data.Trials, TrialsPaid: data.TrialsPaid, Payments: data.PaidCount,
 		UsersTotal: data.UsersTotal, Blocked: data.Blocked}
-	out.joins = foldJoins(data.Joins, from, to)
+	out.joins, out.sources = foldJoins(data.Joins, from, to), sortSources(data.Sources)
 	for _, j := range data.Joins {
 		f.Connected += j.Connected
 	}
@@ -177,5 +182,42 @@ func foldJoins(byHour map[int64]Join, from, to time.Time) []Join {
 		out[i].New += j.New
 		out[i].Connected += j.Connected
 	}
+	return out
+}
+
+// Source это новые за период из одного источника. Кампания с номером CampaignID, иначе по приглашению (Referral)
+// или без метки: пришли сами, по ссылке без кампании или из рекламы без своей ссылки.
+type Source struct {
+	CampaignID int64
+	Name       string // название кампании
+	Referral   bool
+	New        int
+	Connected  int // из них уже подключались к серверам
+	Paid       int // из них оплачивали до конца периода
+}
+
+// sortSources ставит источники по числу пришедших, при равенстве кампании по номеру, потом приглашения,
+// а «без метки» всегда последним: его смотрят как остаток.
+func sortSources(in []Source) []Source {
+	out := slices.Clone(in)
+	none := func(s Source) bool { return s.CampaignID == 0 && !s.Referral }
+	slices.SortFunc(out, func(a, b Source) int {
+		if none(a) != none(b) {
+			if none(a) {
+				return 1
+			}
+			return -1
+		}
+		if a.New != b.New {
+			return b.New - a.New
+		}
+		if a.Referral != b.Referral {
+			if a.Referral {
+				return 1
+			}
+			return -1
+		}
+		return cmp.Compare(a.CampaignID, b.CampaignID)
+	})
 	return out
 }

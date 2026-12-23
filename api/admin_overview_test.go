@@ -39,3 +39,30 @@ func TestAdminOverviewGolden(t *testing.T) {
 		}
 	}
 }
+
+// Откуда пришли: кампания с названием, приглашение и без метки, без метки последним.
+func TestAdminOverviewSources(t *testing.T) {
+	e := newAdminEnv(t)
+	if rec := e.post(e.owner, "/api/admin/campaigns", campaignBody); rec.Code != 200 {
+		t.Fatalf("кампания: %d %s", rec.Code, rec.Body)
+	}
+	ivan := e.subscriber(2001, "ivan")
+	if _, err := e.c.RegisterCampaign(contextBG, 2002, "petr", "ru", "blog1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.RegisterRef(contextBG, 2003, "olga", "ru", ivan.RefCode); err != nil {
+		t.Fatal(err)
+	}
+	rec := e.get(e.owner, "/api/admin/overview?period=today")
+	var o AdminOverview
+	if err := json.Unmarshal(rec.Body.Bytes(), &o); err != nil || rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	kinds := ""
+	for _, s := range o.Sources {
+		kinds += s.Kind + ":" + s.Name + " "
+	}
+	if kinds != "campaign:Блог про VPN referral: none: " || o.Sources[0].CampaignID == 0 || o.Sources[0].New != 1 {
+		t.Errorf("источники: %s", rec.Body)
+	}
+}

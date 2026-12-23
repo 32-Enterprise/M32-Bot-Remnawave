@@ -140,6 +140,24 @@ function share(part: number, whole: number): string {
 
 /** Пользователи бота: всего, новые за период по дням (у «сегодня» по часам) с подключившимися и нет,
  * заблокировавшие бота. Не подключились это пришли в бота и ни разу не подключились к серверам. */
+/** Откуда пришли новые за период: кампании по названию, приглашения, без метки последним (порядок от сервера).
+ * Полоска это доля источника среди новых, подключились и оплатили в процентах от пришедших из него. */
+function sourcesView(o: AdminOverview) {
+  const all = (o.sources ?? []).reduce((t, s) => t + s.new, 0)
+  return (o.sources ?? []).map((s) => ({
+    key: `${s.kind}:${s.campaign_id}`,
+    name: s.kind === 'campaign' ? s.name || `Кампания ${s.campaign_id}` : s.kind === 'referral' ? 'По приглашению' : 'Без метки',
+    none: s.kind === 'none',
+    new: num(s.new),
+    newShare: share(s.new, all),
+    width: all > 0 ? Math.round((s.new / all) * 100) : 0,
+    connected: num(s.connected),
+    connectedShare: share(s.connected, s.new),
+    paid: num(s.paid),
+    paidShare: share(s.paid, s.new),
+  }))
+}
+
 function joinsView(o: AdminOverview, label: string) {
   const { now } = o
   const idle = Math.max(0, now.new_users - now.connected)
@@ -157,6 +175,7 @@ function joinsView(o: AdminOverview, label: string) {
     blocked: num(now.blocked),
     blockedShare: share(now.blocked, now.users_total),
     hourly: o.hourly,
+    sources: sourcesView(o),
     chart: { cur, part, prev: was, x: o.hourly ? hourTicks() : xTicks(o.from, cur.length), quiet: Math.max(0, ...cur, ...was) === 0 },
     // Подсказка дня (часа) или недели [a, b]: суммы за все её дни.
     tip: (a: number, b = a) => {

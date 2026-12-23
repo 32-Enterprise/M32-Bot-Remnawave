@@ -212,7 +212,9 @@ type StatsData struct {
 	Blocked    int // из них заблокировали бота раньше To и не разблокировали
 	// Joins это новые за период по часам: ключ часа (unix + OffsetSec) / 3600, сколько пришли и сколько
 	// из них уже подключались к серверам.
-	Joins      map[int64]Join
+	Joins map[int64]Join
+	// Sources это новые за период по источнику: кампания, приглашение или без метки. Порядок любой.
+	Sources    []Source
 	StuckTasks int
 	StuckUsers []int64 // абоненты зависших задач, не больше 20
 }

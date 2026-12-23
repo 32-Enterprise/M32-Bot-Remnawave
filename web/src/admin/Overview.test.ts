@@ -133,6 +133,32 @@ describe('экран «Сводка»', () => {
     expect(root.querySelectorAll('.jchart path.bar')).toHaveLength(1)
   })
 
+  it('откуда пришли: кампании по названию, приглашения, без метки последним, доли от пришедших', async () => {
+    const sources = [
+      { kind: 'campaign', campaign_id: 2, name: 'TikTok', new: 6, connected: 2, paid: 1 },
+      { kind: 'referral', campaign_id: 0, name: '', new: 1, connected: 1, paid: 0 },
+      { kind: 'none', campaign_id: 0, name: '', new: 3, connected: 0, paid: 0 },
+    ]
+    server({ 'GET /overview': { ...overview, sources } })
+    const root = await showScreen(Overview)
+    const table = root.querySelector('.ucard .srcs table')!
+    expect(text(table.querySelector('caption'))).toBe('Откуда пришли без метки: не по ссылке кампании и не по приглашению')
+    expect([...table.querySelectorAll('thead th')].map(text)).toEqual(['Источник', 'Пришли', 'Подключились', 'Оплатили'])
+    expect([...table.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map(text).join(' '))).toEqual([
+      'TikTok 6 60% 2 33% 1 17%',
+      'По приглашению 1 10% 1 100% 0 0%',
+      'Без метки 3 30% 0 0% 0 0%',
+    ])
+    expect([...table.querySelectorAll<HTMLElement>('.meter i')].map((i) => i.style.width)).toEqual(['60%', '10%', '30%'])
+    expect(table.querySelector('tbody tr:last-child')?.classList.contains('none')).toBe(true)
+  })
+
+  it('без новых за период таблицы источников нет', async () => {
+    server({ 'GET /overview': { ...overview, sources: [] } })
+    const root = await showScreen(Overview)
+    expect(root.querySelector('.srcs')).toBeNull()
+  })
+
   it('без новых в обоих периодах вместо графика пользователей пояснение', async () => {
     const none = overview.joins.map(() => ({ new: 0, connected: 0 }))
     server({ 'GET /overview': { ...overview, joins: none, prev_joins: none } })

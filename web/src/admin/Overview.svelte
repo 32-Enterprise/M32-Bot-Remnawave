@@ -158,6 +158,24 @@
         {/if}
       </div>
     </div>
+    {#if view.joins.sources.length}
+      <div class="srcs">
+        <table class="tbl">
+          <caption>Откуда пришли <span>без метки: не по ссылке кампании и не по приглашению</span></caption>
+          <thead><tr><th scope="col">Источник</th><th scope="col" class="num">Пришли</th><th scope="col" class="num">Подключились</th><th scope="col" class="num">Оплатили</th></tr></thead>
+          <tbody>
+            {#each view.joins.sources as s (s.key)}
+              <tr class:none={s.none}>
+                <th scope="row"><span class="sname">{s.name}</span><span class="meter" aria-hidden="true"><i style:width="{s.width}%"></i></span></th>
+                <td class="num" data-label="Пришли"><span><b>{s.new}</b> <span class="sh">{s.newShare}</span></span></td>
+                <td class="num" data-label="Подключились"><span><b>{s.connected}</b> <span class="sh">{s.connectedShare}</span></span></td>
+                <td class="num" data-label="Оплатили"><span><b>{s.paid}</b> <span class="sh">{s.paidShare}</span></span></td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
   {/if}
 </Card>
 </div>
@@ -291,6 +309,78 @@
   .uchart {
     min-width: 0;
     padding-top: 4px;
+  }
+  .srcs {
+    margin-top: 24px;
+  }
+  .srcs caption {
+    padding: 18px 0 8px;
+    border-top: 1px solid var(--rule-2);
+    font-weight: 600;
+    text-align: left;
+  }
+  .srcs caption span {
+    margin-left: 8px;
+    color: var(--ink-3);
+    font-size: 12px;
+    font-weight: 400;
+  }
+  /* Название источника это заголовок строки: обычный текст таблицы, а не подпись колонки. */
+  .srcs tbody th {
+    width: 40%;
+    padding-right: 24px;
+    color: var(--ink);
+    font-size: 13px;
+  }
+  .srcs tr.none .sname {
+    color: var(--ink-2);
+  }
+  .srcs b {
+    font-weight: 600;
+  }
+  .srcs .sh {
+    display: inline-block;
+    min-width: 40px;
+  }
+  .sname {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .meter {
+    position: relative;
+    display: block;
+    height: 4px;
+    margin-top: 6px;
+    border-radius: 2px;
+    background: var(--n4);
+    overflow: hidden;
+  }
+  .meter i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: 2px;
+    background: var(--link);
+  }
+  /* В телефоне строки карточками делает общий стиль tbl (responsive.css), подписи из data-label, число с долей
+     одним блоком справа. Название с полоской остаётся столбиком, пояснение под заголовком во всю ширину. */
+  @media (max-width: 640px) {
+    .srcs caption {
+      display: block;
+    }
+    .srcs caption span {
+      display: block;
+      margin: 2px 0 0;
+    }
+    .srcs tbody th {
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 0;
+      width: 100%;
+      padding-right: 0;
+    }
   }
   .legend {
     display: flex;

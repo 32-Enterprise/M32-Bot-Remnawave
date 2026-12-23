@@ -108,7 +108,7 @@ func TestOverviewJoins(t *testing.T) {
 	e := newConsoleEnv(t)
 	// ivan пришёл в t0 (12:00). В 13:10 двое, один подключился; в 15:30 один, он заблокировал бота.
 	e.clock.Add(70 * time.Minute)
-	x, refX := e.panelSub(t, 3001, t0.AddDate(0, 1, 0))
+	_, refX := e.panelSub(t, 3001, t0.AddDate(0, 1, 0))
 	e.panelSub(t, 3002, t0.AddDate(0, 1, 0))
 	e.panel.Connect(refX, e.clock.Now())
 	e.clock.Add(140 * time.Minute)
@@ -119,7 +119,6 @@ func TestOverviewJoins(t *testing.T) {
 	if _, err := e.c.MarkConnected(ctx); err != nil {
 		t.Fatal(err)
 	}
-	_ = x
 
 	o, err := e.c.Overview(ctx, core.AsActor(owner), core.PeriodToday)
 	if err != nil {

@@ -398,6 +398,7 @@ export interface AdminOverview {
   joins: AdminJoin[];
   prev_joins: AdminJoin[];
   hourly: boolean;
+  sources: AdminSource[];
   now: AdminFigures;
   prev: AdminFigures;
   revenue_pct: number | null;
@@ -620,6 +621,15 @@ export interface AdminSignal {
   amount: number;
   since: string | null;
   users: number[];
+}
+
+export interface AdminSource {
+  kind: string;
+  campaign_id: number;
+  name: string;
+  new: number;
+  connected: number;
+  paid: number;
 }
 
 export interface AdminSquad {

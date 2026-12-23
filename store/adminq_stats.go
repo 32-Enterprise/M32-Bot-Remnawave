@@ -82,9 +82,35 @@ func (s *CoreStore) StatsData(ctx context.Context, q core.StatsQuery) (core.Stat
 	if err := rows.Err(); err != nil {
 		return d, err
 	}
+	if d.Sources, err = s.sources(ctx, from, to); err != nil {
+		return d, err
+	}
 	st, err := s.Stuck(ctx, q.StuckBefore)
 	d.StuckTasks, d.StuckUsers = st.Tasks, st.Users
 	return d, err
+}
+
+// sources считает новых за [from, to) по источнику: кампания, приглашение без кампании или без метки.
+func (s *CoreStore) sources(ctx context.Context, from, to int64) ([]core.Source, error) {
+	rows, err := s.db.R.QueryContext(ctx, `SELECT COALESCE(u.campaign_id, 0), COALESCE(c.name, ''),
+		u.campaign_id IS NULL AND COALESCE(u.referrer_id, 0) <> 0, COUNT(*), COUNT(u.connected_at),
+		COALESCE(SUM(EXISTS (SELECT 1 FROM payments p WHERE p.user_id = u.id AND p.status IN ('paid', 'refunded')
+			AND p.paid_at < ?2)), 0)
+		FROM users u LEFT JOIN campaigns c ON c.id = u.campaign_id
+		WHERE u.created_at >= ?1 AND u.created_at < ?2 GROUP BY 1, 2, 3`, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []core.Source
+	for rows.Next() {
+		var src core.Source
+		if err := rows.Scan(&src.CampaignID, &src.Name, &src.Referral, &src.New, &src.Connected, &src.Paid); err != nil {
+			return nil, err
+		}
+		out = append(out, src)
+	}
+	return out, rows.Err()
 }
 
 func (s *CoreStore) Stuck(ctx context.Context, before time.Time) (core.Stuck, error) {

@@ -169,6 +169,7 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 		m[day(t)][gw] += v
 	}
 	firstPaid := map[int64]time.Time{}
+	sources := map[core.Source]core.Source{} // ключ без счётчиков: кампания, название, приглашение
 	for _, p := range s.st.pays {
 		if p.Status != core.PayPaid && p.Status != core.PayRefunded {
 			continue
@@ -195,10 +196,22 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 			hour := (u.CreatedAt.Unix() + int64(q.OffsetSec)) / 3600
 			j := d.Joins[hour]
 			j.New++
-			if _, ok := s.st.connected[u.ID]; ok {
+			_, conn := s.st.connected[u.ID]
+			if conn {
 				j.Connected++
 			}
 			d.Joins[hour] = j
+			camp := s.st.grow.pins[u.ID]
+			key := core.Source{CampaignID: camp, Name: s.st.grow.campaigns[camp].Name, Referral: camp == 0 && u.ReferrerID != 0}
+			src := sources[key]
+			src.New++
+			if conn {
+				src.Connected++
+			}
+			if s.paidBetween(u.ID, time.Unix(0, 0), q.To) {
+				src.Paid++
+			}
+			sources[key] = src
 		}
 		if u.CreatedAt.Unix() < q.To.Unix() {
 			d.UsersTotal++
@@ -217,6 +230,10 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 		if sub.Status == core.SubActive && !sub.CreatedAt.After(q.At) && sub.ExpiresAt.After(q.At) {
 			d.ActiveSubs++
 		}
+	}
+	for key, src := range sources {
+		key.New, key.Connected, key.Paid = src.New, src.Connected, src.Paid
+		d.Sources = append(d.Sources, key)
 	}
 	st := s.stuck(q.StuckBefore)
 	d.StuckTasks, d.StuckUsers = st.Tasks, st.Users

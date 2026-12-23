@@ -27,11 +27,23 @@ type AdminJoin struct {
 	Connected int `json:"connected"`
 }
 
+// AdminSource это новые за период из одного источника: kind campaign (кампания campaign_id с названием name),
+// referral (по приглашению) или none (без метки). Paid: из пришедших оплачивали до конца периода.
+type AdminSource struct {
+	Kind       string `json:"kind"`
+	CampaignID int64  `json:"campaign_id"`
+	Name       string `json:"name"`
+	New        int    `json:"new"`
+	Connected  int    `json:"connected"`
+	Paid       int    `json:"paid"`
+}
+
 // AdminOverview это сводка за период (today, 7d, 30d, year) и прошлый период той же длины. Дни ГГГГ-ММ-ДД
 // по поясу сводки, to и prev_to включительно. Days[i] это выручка дня from + i, PrevDays[i] дня prev_from + i.
 // Изменения к прошлому периоду в целых процентах, null, если в прошлом периоде ноль; trial_delta в процентных
 // пунктах, null без доли пробных в одном из периодов. Joins[i] это новые абоненты дня from + i, у «сегодня»
-// (hourly) часа i от полуночи; PrevJoins так же от prev_from.
+// (hourly) часа i от полуночи; PrevJoins так же от prev_from. Sources: откуда пришли новые за период, больше
+// пришедших выше, без метки последним.
 type AdminOverview struct {
 	Period        string                `json:"period"`
 	From          string                `json:"from"`
@@ -44,6 +56,7 @@ type AdminOverview struct {
 	Joins         []AdminJoin           `json:"joins"`
 	PrevJoins     []AdminJoin           `json:"prev_joins"`
 	Hourly        bool                  `json:"hourly"`
+	Sources       []AdminSource         `json:"sources"`
 	Now           AdminFigures          `json:"now"`
 	Prev          AdminFigures          `json:"prev"`
 	RevenuePct    *int                  `json:"revenue_pct"`
@@ -82,7 +95,7 @@ func (a *adminAPI) overviewGet(_ http.ResponseWriter, r *http.Request, ad adminC
 	if o.HasTrialDelta {
 		out.TrialDelta = &o.TrialDelta
 	}
-	out.Joins, out.PrevJoins, out.Hourly = joinsDTO(o.Joins), joinsDTO(o.PrevJoins), o.Hourly
+	out.Joins, out.PrevJoins, out.Hourly, out.Sources = joinsDTO(o.Joins), joinsDTO(o.PrevJoins), o.Hourly, sourcesDTO(o.Sources)
 	for _, g := range o.Gateways {
 		out.Gateways = append(out.Gateways, AdminGatewayRevenue{Gateway: g.Gateway, Title: g.Title, Revenue: g.Revenue})
 	}
@@ -93,6 +106,22 @@ func joinsDTO(js []core.Join) []AdminJoin {
 	out := make([]AdminJoin, 0, len(js))
 	for _, j := range js {
 		out = append(out, AdminJoin{New: j.New, Connected: j.Connected})
+	}
+	return out
+}
+
+func sourcesDTO(in []core.Source) []AdminSource {
+	out := make([]AdminSource, 0, len(in))
+	for _, src := range in {
+		kind := "none"
+		switch {
+		case src.CampaignID != 0:
+			kind = "campaign"
+		case src.Referral:
+			kind = "referral"
+		}
+		out = append(out, AdminSource{Kind: kind, CampaignID: src.CampaignID, Name: src.Name, New: src.New,
+			Connected: src.Connected, Paid: src.Paid})
 	}
 	return out
 }
