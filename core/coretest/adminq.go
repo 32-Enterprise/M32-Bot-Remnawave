@@ -159,7 +159,7 @@ func (s *Store) GatewayStats(_ context.Context) (map[string]core.GatewayStat, er
 func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	d := core.StatsData{Paid: map[int64]map[string]int64{}, Refunded: map[int64]map[string]int64{}}
+	d := core.StatsData{Paid: map[int64]map[string]int64{}, Refunded: map[int64]map[string]int64{}, Joins: map[int64]core.Join{}}
 	in := func(t time.Time) bool { return !t.Before(q.From) && t.Before(q.To) }
 	day := func(t time.Time) int64 { return (t.Unix() + int64(q.OffsetSec)) / 86400 }
 	add := func(m map[int64]map[string]int64, t time.Time, gw string, v int64) {
@@ -192,6 +192,19 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 	for _, u := range s.st.users {
 		if in(u.CreatedAt) {
 			d.NewUsers++
+			hour := (u.CreatedAt.Unix() + int64(q.OffsetSec)) / 3600
+			j := d.Joins[hour]
+			j.New++
+			if _, ok := s.st.connected[u.ID]; ok {
+				j.Connected++
+			}
+			d.Joins[hour] = j
+		}
+		if u.CreatedAt.Unix() < q.To.Unix() {
+			d.UsersTotal++
+			if !u.UnreachableAt.IsZero() && u.UnreachableAt.Unix() < q.To.Unix() {
+				d.Blocked++
+			}
 		}
 	}
 	for _, sub := range s.st.subs {

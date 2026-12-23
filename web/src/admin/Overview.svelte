@@ -3,6 +3,7 @@
   import { api, errText, qs } from './api'
   import Attention from './Attention.svelte'
   import BarChart from './BarChart.svelte'
+  import JoinsChart from './JoinsChart.svelte'
   import { groups, sums } from './chart'
   import LastPayments from './LastPayments.svelte'
   import { can, place } from './menu'
@@ -15,7 +16,8 @@
   import Skeleton from './ui/Skeleton.svelte'
   import Stat from './ui/Stat.svelte'
 
-  // Сводка: четыре цифры за период с изменением к прошлому, выручка по дням столбиками с прошлым периодом серой ступенькой,
+  // Сводка: четыре цифры за период с изменением к прошлому, пользователи бота (всего, новые по дням с подключившимися
+  // и нет, заблокировавшие бота), выручка по дням столбиками с прошлым периодом серой ступенькой,
   // справа «Нужно внимание», ниже последние платежи. Каждая цифра в одном месте. Цифры и проценты считает ядро,
   // экран только выбирает период.
   let period = $state<Period>('30d')
@@ -64,6 +66,21 @@
       },
     }
   })
+  // Новые абоненты так же: за год неделями, иначе днями (у «сегодня» часами).
+  const joinBars = $derived.by(() => {
+    if (!view) return null
+    const j = view.joins
+    const n = j.chart.cur.length
+    const ranges = groups(n, n > 62 ? 7 : 1)
+    const slotOf = (i: number) => ranges.findIndex(([a, b]) => i >= a && i <= b)
+    return {
+      cur: sums(j.chart.cur, ranges),
+      part: sums(j.chart.part, ranges),
+      prev: sums(j.chart.prev, ranges),
+      x: j.chart.x.map((t) => ({ i: slotOf(t.i), text: t.text })),
+      tip: (k: number) => j.tip(...ranges[k]!),
+    }
+  })
   const me = $derived(session.me)
 
   // Выручка и три цифры из полосы ядра: активные подписки, новые абоненты, пробные в оплату.
@@ -109,6 +126,41 @@
     {#each { length: 4 }, i (i)}<div class="stat-skel"><Skeleton rows={2} height={14} /></div>{/each}
   {/if}
 </section>
+
+<div class="ucard">
+<Card title="Пользователи бота" description="Не подключились: зашли в бота, но ни разу не включили VPN">
+  {#snippet actions()}
+    {#if view && !view.joins.chart.quiet}
+      <div class="legend"><span><i class="p"></i>{view.period.prev}</span></div>
+    {/if}
+  {/snippet}
+  {#if !view}
+    <Skeleton rows={4} height={40} />
+  {:else}
+    <div class="users">
+      <div class="ufig">
+        <span class="lbl">Всего пользователей</span>
+        <span class="utotal">{view.joins.total}</span>
+        <span class="added">{view.joins.added}</span>
+        <div class="ubreak">
+          <span class="grp">Из новых</span>
+          <div class="uline conn"><i class="sw"></i> <span>Подключились</span> <b>{view.joins.connected}</b> <span class="sh">{view.joins.connectedShare}</span></div>
+          <div class="uline idle"><i class="sw"></i> <span>Не подключились</span> <b>{view.joins.idle}</b> <span class="sh">{view.joins.idleShare}</span></div>
+          <span class="grp">Из всех</span>
+          <div class="uline"><i class="sw none"></i> <span>Заблокировали бота</span> <b>{view.joins.blocked}</b> <span class="sh">{view.joins.blockedShare}</span></div>
+        </div>
+      </div>
+      <div class="uchart">
+        {#if view.joins.chart.quiet}
+          <p class="quiet">Новых за этот и прошлый период не было.</p>
+        {:else if joinBars}
+          <JoinsChart cur={joinBars.cur} part={joinBars.part} prev={joinBars.prev} x={joinBars.x} tip={joinBars.tip} label={`Новые пользователи ${view.period.label}`} />
+        {/if}
+      </div>
+    </div>
+  {/if}
+</Card>
+</div>
 
 <div class="mid">
   <Card title={bars?.week ? 'Выручка по неделям' : 'Выручка по дням'} description={view?.payments ?? ''}>
@@ -156,6 +208,90 @@
     gap: 16px;
     margin-bottom: 32px;
   }
+  .ucard {
+    margin-bottom: 16px;
+  }
+  .users {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+  }
+  .ufig {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .lbl {
+    color: var(--ink-3);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .utotal {
+    margin-top: 6px;
+    font-size: 40px;
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+  .added {
+    margin-top: 6px;
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+  .ubreak {
+    display: grid;
+    gap: 10px;
+    margin: 22px 0 0;
+    padding-top: 18px;
+    border-top: 1px solid var(--rule-2);
+  }
+  .ubreak .grp {
+    color: var(--ink-3);
+    font-size: 12px;
+  }
+  .ubreak .grp:not(:first-child) {
+    margin-top: 6px;
+  }
+  .ubreak .uline {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr) auto 40px;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 13px;
+  }
+  .ubreak b {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .sh {
+    color: var(--ink-3);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .sw {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1px var(--rule-2);
+  }
+  .sw.none {
+    visibility: hidden;
+  }
+  .ubreak .conn .sw {
+    background: var(--link);
+    box-shadow: none;
+  }
+  .ubreak .idle .sw {
+    background: var(--data-soft);
+    box-shadow: none;
+  }
+  .uchart {
+    min-width: 0;
+    padding-top: 4px;
+  }
   .legend {
     display: flex;
     flex-wrap: wrap;
@@ -187,6 +323,10 @@
   @media (max-width: 1200px) {
     .stat-row {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .users {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
     }
     .mid {
       grid-template-columns: minmax(0, 1fr);

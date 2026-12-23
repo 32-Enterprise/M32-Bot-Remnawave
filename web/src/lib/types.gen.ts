@@ -251,6 +251,9 @@ export interface AdminFigures {
   trial_pct: number | null;
   payments: number;
   avg_check: number;
+  users_total: number;
+  blocked: number;
+  connected: number;
 }
 
 export interface AdminGateLink {
@@ -322,6 +325,11 @@ export interface AdminImportSkip {
   reason: string;
 }
 
+export interface AdminJoin {
+  new: number;
+  connected: number;
+}
+
 export interface AdminLedger {
   amount: number;
   reason: string;
@@ -387,6 +395,9 @@ export interface AdminOverview {
   days: number[];
   prev_days: number[];
   gateways: AdminGatewayRevenue[];
+  joins: AdminJoin[];
+  prev_joins: AdminJoin[];
+  hourly: boolean;
   now: AdminFigures;
   prev: AdminFigures;
   revenue_pct: number | null;

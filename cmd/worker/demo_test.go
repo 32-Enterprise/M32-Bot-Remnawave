@@ -143,6 +143,7 @@ func demoPrepare(ctx context.Context, a *app, tgFake *demoTelegram, pn *paneltes
 		return demoState{}, fmt.Errorf("вход владельца: %w", err)
 	}
 	demoDevices(ctx, pn, sd)
+	demoConnected(ctx, pn, sd)
 	return demoState{Base: base, GateURL: link.URL, Cookies: cookies, InitData: demoInitData(sd),
 		CardUser: sd.user(sd.people[0].tg)}, nil
 }

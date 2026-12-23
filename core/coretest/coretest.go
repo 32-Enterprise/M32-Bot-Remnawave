@@ -90,6 +90,7 @@ type state struct {
 	rec       recState             // автоплатёж
 	refUsed   map[int64]int64      // настоящие деньги абонента, уже ушедшие в счёт процента рефералки
 	readKeys  map[int64]readKeyRow // ключи чтения своих сервисов владельца
+	connected map[int64]time.Time  // первое подключение абонента по данным панели
 }
 
 func (s *state) clone() *state {
@@ -126,6 +127,7 @@ func (s *state) clone() *state {
 		rec:       s.rec.clone(),
 		refUsed:   maps.Clone(s.refUsed),
 		readKeys:  maps.Clone(s.readKeys),
+		connected: maps.Clone(s.connected),
 		nextID:    s.nextID,
 	}
 }

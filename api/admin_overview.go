@@ -16,12 +16,22 @@ type AdminFigures struct {
 	TrialPct   *int  `json:"trial_pct"`   // доля пробных в оплату, null без пробных
 	Payments   int   `json:"payments"`    // оплаченных платежей
 	AvgCheck   int64 `json:"avg_check"`   // средний чек, 0 без оплат
+	UsersTotal int   `json:"users_total"` // всего абонентов на конец периода
+	Blocked    int   `json:"blocked"`     // из них заблокировали бота
+	Connected  int   `json:"connected"`   // из новых за период уже подключались к серверам
+}
+
+// AdminJoin это новые абоненты за день (у «сегодня» за час) и сколько из них уже подключались.
+type AdminJoin struct {
+	New       int `json:"new"`
+	Connected int `json:"connected"`
 }
 
 // AdminOverview это сводка за период (today, 7d, 30d, year) и прошлый период той же длины. Дни ГГГГ-ММ-ДД
 // по поясу сводки, to и prev_to включительно. Days[i] это выручка дня from + i, PrevDays[i] дня prev_from + i.
 // Изменения к прошлому периоду в целых процентах, null, если в прошлом периоде ноль; trial_delta в процентных
-// пунктах, null без доли пробных в одном из периодов.
+// пунктах, null без доли пробных в одном из периодов. Joins[i] это новые абоненты дня from + i, у «сегодня»
+// (hourly) часа i от полуночи; PrevJoins так же от prev_from.
 type AdminOverview struct {
 	Period        string                `json:"period"`
 	From          string                `json:"from"`
@@ -31,6 +41,9 @@ type AdminOverview struct {
 	Days          []int64               `json:"days"`
 	PrevDays      []int64               `json:"prev_days"`
 	Gateways      []AdminGatewayRevenue `json:"gateways"`
+	Joins         []AdminJoin           `json:"joins"`
+	PrevJoins     []AdminJoin           `json:"prev_joins"`
+	Hourly        bool                  `json:"hourly"`
 	Now           AdminFigures          `json:"now"`
 	Prev          AdminFigures          `json:"prev"`
 	RevenuePct    *int                  `json:"revenue_pct"`
@@ -42,7 +55,7 @@ type AdminOverview struct {
 
 func figuresDTO(f core.Figures) AdminFigures {
 	out := AdminFigures{Revenue: f.Revenue, ActiveSubs: f.ActiveSubs, NewUsers: f.NewUsers, Trials: f.Trials, TrialsPaid: f.TrialsPaid,
-		Payments: f.Payments, AvgCheck: f.AvgCheck}
+		Payments: f.Payments, AvgCheck: f.AvgCheck, UsersTotal: f.UsersTotal, Blocked: f.Blocked, Connected: f.Connected}
 	if f.HasTrialPct {
 		out.TrialPct = &f.TrialPct
 	}
@@ -69,8 +82,17 @@ func (a *adminAPI) overviewGet(_ http.ResponseWriter, r *http.Request, ad adminC
 	if o.HasTrialDelta {
 		out.TrialDelta = &o.TrialDelta
 	}
+	out.Joins, out.PrevJoins, out.Hourly = joinsDTO(o.Joins), joinsDTO(o.PrevJoins), o.Hourly
 	for _, g := range o.Gateways {
 		out.Gateways = append(out.Gateways, AdminGatewayRevenue{Gateway: g.Gateway, Title: g.Title, Revenue: g.Revenue})
 	}
 	return out, nil
+}
+
+func joinsDTO(js []core.Join) []AdminJoin {
+	out := make([]AdminJoin, 0, len(js))
+	for _, j := range js {
+		out = append(out, AdminJoin{New: j.New, Connected: j.Connected})
+	}
+	return out
 }

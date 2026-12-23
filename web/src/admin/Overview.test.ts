@@ -95,6 +95,52 @@ describe('экран «Сводка»', () => {
     expect(root.querySelector('.stat-row .stat-card')?.querySelector('.chg')).toBeNull()
   })
 
+  it('пользователи бота: всего, новые за период, подключились и нет из новых, заблокировали из всех', async () => {
+    const joins = overview.joins.map((j, i) => (i === 6 ? { new: 3, connected: 2 } : j))
+    server({ 'GET /overview': { ...overview, period: '7d', joins, now: { ...overview.now, connected: 2, blocked: 1 } } })
+    const root = await showScreen(Overview)
+    const card = root.querySelector('.ucard .card')!
+    expect(text(card.querySelector('h2'))).toBe('Пользователи бота')
+    expect(text(card.querySelector('.utotal'))).toBe('4')
+    expect(text(card.querySelector('.added'))).toBe('+3 за 7 дней')
+    expect([...card.querySelectorAll('.ubreak .grp')].map(text)).toEqual(['Из новых', 'Из всех'])
+    expect([...card.querySelectorAll('.ubreak .uline')].map(text)).toEqual(['Подключились 2 67%', 'Не подключились 1 33%', 'Заблокировали бота 1 25%'])
+    // Один день с новыми: снизу двое подключившихся, сверху один не подключившийся, прошлый период ступенькой.
+    expect(card.querySelectorAll('.jchart path.bar')).toHaveLength(1)
+    expect(card.querySelectorAll('.jchart path.idle')).toHaveLength(1)
+    expect(card.querySelector('.jchart path.prev')?.getAttribute('d')).toMatch(/^M0,[\d.]+H/)
+    expect([...card.querySelectorAll('.jchart .x span')].at(-1)?.textContent).toBe('сегодня')
+    expect(text(card.querySelector('.legend'))).toBe('прошлые 7 дней')
+  })
+
+  it('наведение на день новых: сколько пришли, подключились, не подключились и прошлый период', async () => {
+    const joins = overview.joins.map((j, i) => (i === 6 ? { new: 3, connected: 2 } : j))
+    server({ 'GET /overview': { ...overview, period: '7d', joins } })
+    const root = await showScreen(Overview)
+    const plot = root.querySelector('.jchart .plot') as HTMLElement
+    Object.defineProperty(plot, 'clientWidth', { value: 740, configurable: true })
+    plot.getBoundingClientRect = () => ({ left: 0 }) as DOMRect
+    plot.dispatchEvent(new PointerEvent('pointermove', { clientX: 1, bubbles: true }))
+    await settle()
+    expect(text(root.querySelector('.jchart .tip'))).toBe('Пт, 26 декабря Пришли 0 человек подключились 0 не подключились 0 в прошлом периоде 0 человек')
+  })
+
+  it('новые за сегодня по часам: подписи часов и подсказка часа', async () => {
+    const joins = Array.from({ length: 24 }, (_, i) => (i === 13 ? { new: 5, connected: 1 } : { new: 0, connected: 0 }))
+    server({ 'GET /overview': { ...overview, period: 'today', from: '2026-01-01', to: '2026-01-01', hourly: true, joins, prev_joins: joins } })
+    const root = await showScreen(Overview)
+    expect([...root.querySelectorAll('.jchart .x span')].map((x) => x.textContent)).toEqual(['0:00', '6:00', '12:00', '18:00', '23:00'])
+    expect(root.querySelectorAll('.jchart path.bar')).toHaveLength(1)
+  })
+
+  it('без новых в обоих периодах вместо графика пользователей пояснение', async () => {
+    const none = overview.joins.map(() => ({ new: 0, connected: 0 }))
+    server({ 'GET /overview': { ...overview, joins: none, prev_joins: none } })
+    const root = await showScreen(Overview)
+    expect(root.querySelector('.jchart')).toBeNull()
+    expect(text(root.querySelector('.ucard .quiet'))).toBe('Новых за этот и прошлый период не было.')
+  })
+
   it('«Нужно внимание»: у каждого пункта пояснение и кнопка экрана решения, первая главная', async () => {
     server()
     const root = await showScreen(Overview)

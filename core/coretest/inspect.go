@@ -1,6 +1,10 @@
 package coretest
 
-import "github.com/32-Enterprise/worker/core"
+import (
+	"time"
+
+	"github.com/32-Enterprise/worker/core"
+)
 
 // Inspect это хранилище ядра вместе с тем, что тесты ядра читают и правят мимо ядра. Его реализуют фейк Store
 // и обвязка над SQLite (core/env_test.go поверх store.Inspector): одни и те же тесты идут на обоих хранилищах.
@@ -26,6 +30,8 @@ type Inspect interface {
 	SetSub(sub core.Subscription)
 	// CampaignOf отдаёт кампанию, за которой закреплён абонент (0, если ни за какой).
 	CampaignOf(userID int64) int64
+	// Connected отдаёт запомненное первое подключение абонента: нулевое время, если его нет.
+	Connected(userID int64) time.Time
 	// StoredSetting и StoredText отдают строку настройки и правку текста, записанные транзакцией ядра.
 	StoredSetting(key string) (string, bool)
 	StoredText(key, lang string) (string, bool)

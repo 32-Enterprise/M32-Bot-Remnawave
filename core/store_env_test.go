@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/core/coretest"
@@ -96,6 +97,12 @@ func (s *sqliteStore) AllLedger() []core.LedgerEntry {
 
 func (s *sqliteStore) CampaignOf(userID int64) int64 {
 	v, err := s.in.CampaignOf(bg, userID)
+	s.check(err)
+	return v
+}
+
+func (s *sqliteStore) Connected(userID int64) time.Time {
+	v, err := s.in.Connected(bg, userID)
 	s.check(err)
 	return v
 }

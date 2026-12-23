@@ -211,6 +211,20 @@ func demoDevices(ctx context.Context, pn *paneltest.Panel, sd *seeder) {
 	sd.skip("устройства: подписка не дошла до фейковой панели")
 }
 
+// demoConnected отмечает в фейковой панели первое подключение у двух абонентов из трёх и даёт боту его запомнить:
+// в «Сводке» видно, сколько новых подключились, а сколько так и не включили VPN.
+func demoConnected(ctx context.Context, pn *paneltest.Panel, sd *seeder) {
+	for i, u := range pn.Users() {
+		if i%3 == 2 {
+			continue
+		}
+		pn.Edit(u.Username, func(x *paneltest.User) { x.FirstConnectedAt = time.Now().Add(-time.Duration(i) * time.Hour) })
+	}
+	if _, err := sd.c.MarkConnected(ctx); err != nil {
+		sd.skip("первые подключения: " + err.Error())
+	}
+}
+
 // demoPNG рисует картинку w×h: мягкий диагональный переход двух цветов, как фото экрана или иконка.
 func demoPNG(w, h int, from, to color.RGBA) []byte {
 	img := image.NewRGBA(image.Rect(0, 0, w, h))

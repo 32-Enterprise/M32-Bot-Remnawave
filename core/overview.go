@@ -28,6 +28,14 @@ type Figures struct {
 	HasTrialPct bool // ложно, если пробных не было и делить не на что
 	Payments    int  // оплаченных платежей, и позже возвращённых тоже
 	AvgCheck    int64
+	UsersTotal  int // всего абонентов на конец периода
+	Blocked     int // из них заблокировали бота
+	Connected   int // из новых за период уже подключались к серверам
+}
+
+// Join это новые абоненты за день (или час) и сколько из них уже подключались к серверам.
+type Join struct {
+	New, Connected int
 }
 
 // Change это изменение цифры к прошлому периоду в целых процентах. Has ложно, если в прошлом периоде был ноль
@@ -45,11 +53,15 @@ type Overview struct {
 	// Days и PrevDays это выручка по дням для графика: Days[i] за день From + i, PrevDays[i] за день PrevFrom + i.
 	Days, PrevDays []int64
 	Gateways       []GatewayRevenue // выручка касс за период
-	Now, Prev      Figures
-	Revenue        Change
-	ActiveSubs     Change
-	NewUsers       Change
-	AvgCheck       Change
+	// Joins и PrevJoins это новые абоненты по дням периода, у «сегодня» по часам (Hourly): Joins[i] за день
+	// (час) From + i, PrevJoins[i] за день (час) PrevFrom + i.
+	Joins, PrevJoins []Join
+	Hourly           bool
+	Now, Prev        Figures
+	Revenue          Change
+	ActiveSubs       Change
+	NewUsers         Change
+	AvgCheck         Change
 	// TrialDelta это разница доли пробных в оплату в процентных пунктах; HasTrialDelta ложно без доли в одном из периодов.
 	TrialDelta    int
 	HasTrialDelta bool
@@ -81,6 +93,7 @@ func (c *Core) Overview(ctx context.Context, actor Actor, period string) (Overvi
 		return o, err
 	}
 	o.Now, o.Prev, o.Days, o.PrevDays, o.Gateways = cur.f, prev.f, cur.days, prev.days, c.gatewayRevenue(cur.byGateway)
+	o.Joins, o.PrevJoins, o.Hourly = cur.joins, prev.joins, days == 1
 	o.Revenue = change(cur.f.Revenue, prev.f.Revenue)
 	o.ActiveSubs = change(int64(cur.f.ActiveSubs), int64(prev.f.ActiveSubs))
 	o.NewUsers = change(int64(cur.f.NewUsers), int64(prev.f.NewUsers))
@@ -95,6 +108,7 @@ func (c *Core) Overview(ctx context.Context, actor Actor, period string) (Overvi
 type periodFigures struct {
 	f         Figures
 	days      []int64
+	joins     []Join
 	byGateway map[string]int64
 }
 
@@ -106,7 +120,12 @@ func (c *Core) figures(ctx context.Context, from, to, now time.Time) (periodFigu
 	}
 	days, byGateway := foldDays(data, from, to)
 	out := periodFigures{byGateway: byGateway, days: make([]int64, 0, len(days))}
-	f := Figures{ActiveSubs: data.ActiveSubs, NewUsers: data.NewUsers, Trials: data.Trials, TrialsPaid: data.TrialsPaid, Payments: data.PaidCount}
+	f := Figures{ActiveSubs: data.ActiveSubs, NewUsers: data.NewUsers, Trials: data.Trials, TrialsPaid: data.TrialsPaid, Payments: data.PaidCount,
+		UsersTotal: data.UsersTotal, Blocked: data.Blocked}
+	out.joins = foldJoins(data.Joins, from, to)
+	for _, j := range data.Joins {
+		f.Connected += j.Connected
+	}
 	var gross int64
 	for _, d := range days {
 		out.days = append(out.days, d.Revenue)
@@ -137,4 +156,26 @@ func roundDiv(a, b int64) int64 {
 		return -((-a*2 + b) / (b * 2))
 	}
 	return (a*2 + b) / (b * 2)
+}
+
+// foldJoins раскладывает новых по часам хранилища на дни периода [from, to), а у периода в один день на 24 часа.
+// Дни и часы считаются в часовом поясе from.
+func foldJoins(byHour map[int64]Join, from, to time.Time) []Join {
+	_, offset := from.Zone()
+	first := (from.Unix() + int64(offset)) / 3600
+	hours := int((to.Unix() - from.Unix()) / 3600)
+	per := 24
+	if hours <= 24 {
+		per = 1
+	}
+	out := make([]Join, (hours+per-1)/per)
+	for hour, j := range byHour {
+		i := int(hour-first) / per
+		if hour < first || i >= len(out) {
+			continue
+		}
+		out[i].New += j.New
+		out[i].Connected += j.Connected
+	}
+	return out
 }

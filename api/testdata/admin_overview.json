@@ -29,6 +29,67 @@
       "revenue": 25050
     }
   ],
+  "joins": [
+    {
+      "new": 0,
+      "connected": 0
+    },
+    {
+      "new": 0,
+      "connected": 0
+    },
+    {
+      "new": 0,
+      "connected": 0
+    },
+    {
+      "new": 0,
+      "connected": 0
+    },
+    {
+      "new": 0,
+      "connected": 0
+    },
+    {
+      "new": 0,
+      "connected": 0
+    },
+    {
+      "new": 3,
+      "connected": 0
+    }
+  ],
+  "prev_joins": [
+    {
+      "new": 0,
+      "connected": 0
+    },
+    {
+      "new": 1,
+      "connected": 0
+    },
+    {
+      "new": 0,
+      "connected": 0
+    },
+    {
+      "new": 0,
+      "connected": 0
+    },
+    {
+      "new": 0,
+      "connected": 0
+    },
+    {
+      "new": 0,
+      "connected": 0
+    },
+    {
+      "new": 0,
+      "connected": 0
+    }
+  ],
+  "hourly": false,
   "now": {
     "revenue": 25050,
     "active_subs": 1,
@@ -37,7 +98,10 @@
     "trials_paid": 0,
     "trial_pct": null,
     "payments": 2,
-    "avg_check": 12525
+    "avg_check": 12525,
+    "users_total": 4,
+    "blocked": 0,
+    "connected": 0
   },
   "prev": {
     "revenue": 10000,
@@ -47,7 +111,10 @@
     "trials_paid": 0,
     "trial_pct": null,
     "payments": 1,
-    "avg_check": 10000
+    "avg_check": 10000,
+    "users_total": 1,
+    "blocked": 0,
+    "connected": 0
   },
   "revenue_pct": 151,
   "active_subs_pct": null,

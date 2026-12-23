@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barPath, bars, groups, scale, slotAt, steps, sums, tickLabel } from './chart'
+import { barPath, bars, countLabel, countScale, groups, scale, slotAt, stackPaths, steps, sums, tickLabel } from './chart'
 
 describe('геометрия графика выручки', () => {
   it('верх шкалы округлён вверх от пика до круглого деления, деления шагом 1, 2, 2,5, 5 × 10ⁿ, не больше трёх', () => {
@@ -68,5 +68,28 @@ describe('геометрия графика выручки', () => {
     expect(slotAt(-5, 300, 3)).toBe(0)
     expect(slotAt(999, 300, 3)).toBe(2)
     expect(slotAt(10, 0, 3)).toBe(0)
+  })
+})
+
+describe('геометрия графика новых', () => {
+  it('шкала счёта: шаг 1, 2, 5 × 10ⁿ, не меньше одного, не больше трёх делений', () => {
+    expect(countScale(0)).toEqual({ top: 1, ticks: [] })
+    expect(countScale(1)).toEqual({ top: 1, ticks: [1] })
+    expect(countScale(4)).toEqual({ top: 4, ticks: [2, 4] })
+    expect(countScale(23)).toEqual({ top: 30, ticks: [10, 20, 30] })
+    expect(countScale(100)).toEqual({ top: 100, ticks: [50, 100] })
+    expect(countLabel(20)).toBe('20')
+    expect(countLabel(1500)).toBe('1,5 тыс')
+  })
+
+  it('столбик из двух частей: снизу часть без скругления, сверху остаток со скруглённым верхом, между ними 2 точки', () => {
+    const b = { i: 0, x: 0, y: 40, w: 20, h: 60 }
+    const { low, high } = stackPaths(b, 3, 2)
+    expect(low).toBe('M0,60h20v40h-20Z')
+    expect(high).toBe(barPath({ ...b, h: 18 }))
+    // Все подключились: один столбик целиком, верхней части нет; никто: только верхняя.
+    expect(stackPaths(b, 3, 3)).toEqual({ low: barPath(b), high: '' })
+    expect(stackPaths(b, 3, 0)).toEqual({ low: '', high: barPath(b) })
+    expect(stackPaths({ ...b, h: 0 }, 0, 0)).toEqual({ low: '', high: '' })
   })
 })

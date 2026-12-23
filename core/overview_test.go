@@ -63,9 +63,9 @@ func TestOverviewGrowth(t *testing.T) {
 		t.Errorf("границы: %v %v %v", o.PrevFrom, o.From, o.To)
 	}
 	wantNow := core.Figures{Revenue: 18_430_000, ActiveSubs: 3, NewUsers: 4, Trials: 4, TrialsPaid: 2, TrialPct: 50, HasTrialPct: true,
-		Payments: 2, AvgCheck: 9_215_000}
+		Payments: 2, AvgCheck: 9_215_000, UsersTotal: 10}
 	wantPrev := core.Figures{Revenue: 16_456_000, ActiveSubs: 1, NewUsers: 4, Trials: 4, TrialsPaid: 1, TrialPct: 25, HasTrialPct: true,
-		Payments: 1, AvgCheck: 16_456_000}
+		Payments: 1, AvgCheck: 16_456_000, UsersTotal: 6}
 	if o.Now != wantNow || o.Prev != wantPrev {
 		t.Errorf("цифры:\n%+v\n%+v\nждали:\n%+v\n%+v", o.Now, o.Prev, wantNow, wantPrev)
 	}

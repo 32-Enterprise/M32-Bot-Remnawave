@@ -151,7 +151,7 @@ const ALLOW: { prop: RegExp; sel: RegExp }[] = [
   { prop: /^accent-color$/, sel: /checkbox|radio|progress/ },
 ]
 const PREVIEWS = ['./ChatMock.svelte', './PaletteSample.svelte', './RichPreview.svelte', './KabPhone.svelte']
-const CHARTS = ['./BarChart.svelte']
+const CHARTS = ['./BarChart.svelte', './JoinsChart.svelte']
 
 describe('цвет бренда только в разрешённых местах', () => {
   const sources = [

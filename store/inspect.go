@@ -147,6 +147,16 @@ func (in *Inspector) CampaignOf(ctx context.Context, userID int64) (int64, error
 	return id.Int64, err
 }
 
+// Connected отдаёт первое подключение абонента: нулевое время, если его нет.
+func (in *Inspector) Connected(ctx context.Context, userID int64) (time.Time, error) {
+	var at sql.NullInt64
+	err := in.s.db.R.QueryRowContext(ctx, "SELECT connected_at FROM users WHERE id = ?", userID).Scan(&at)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && !at.Valid {
+		return time.Time{}, nil
+	}
+	return time.Unix(at.Int64, 0).UTC(), err
+}
+
 // StoredSetting отдаёт строку настройки в базе.
 func (in *Inspector) StoredSetting(ctx context.Context, key string) (string, bool, error) {
 	return in.one(ctx, "SELECT value FROM settings WHERE key = ?", key)

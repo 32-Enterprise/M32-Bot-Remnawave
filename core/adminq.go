@@ -208,6 +208,11 @@ type StatsData struct {
 	FirstPaid  int // оплативших впервые
 	PaidCount  int // оплаченных платежей (и позже возвращённых) по времени оплаты
 	ActiveSubs int // подписок, живых на момент At
+	UsersTotal int // абонентов, пришедших раньше To
+	Blocked    int // из них заблокировали бота раньше To и не разблокировали
+	// Joins это новые за период по часам: ключ часа (unix + OffsetSec) / 3600, сколько пришли и сколько
+	// из них уже подключались к серверам.
+	Joins      map[int64]Join
 	StuckTasks int
 	StuckUsers []int64 // абоненты зависших задач, не больше 20
 }

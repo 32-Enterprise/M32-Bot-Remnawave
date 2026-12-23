@@ -29,6 +29,7 @@ type Store interface {
 	RetentionStore
 	ScreenPhotoStore
 	ReadKeyStore
+	ConnectedStore
 	// EmailCode читает код из письма с читающего соединения: письмо собирается вне транзакции.
 	EmailCode(ctx context.Context, id int64) (EmailCode, error)
 	RecurringStore
@@ -74,6 +75,7 @@ type Tx interface {
 	RetentionTx
 	ScreenPhotoTx
 	ReadKeyTx
+	ConnectedTx
 	EmailTx
 	LinkTx
 	RecurringTx

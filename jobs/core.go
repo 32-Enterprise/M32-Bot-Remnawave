@@ -43,6 +43,8 @@ func CoreJobs(c *core.Core, cfg Config) []Job {
 		{Name: "summary", Every: fixed(time.Minute), Run: count(c.SendSummary)},
 		{Name: "payments", Every: fixed(time.Minute), Run: count(c.ReconcilePayments)},
 		{Name: "ext", Every: fixed(10 * time.Minute), Run: count(c.ExtPull)},
+		// Первое подключение новых для сводки: панель спрашивается только о тех, кто ещё не подключался.
+		{Name: "connected", Every: fixed(30 * time.Minute), Run: count(c.MarkConnected)},
 		{Name: "cabinet", Every: fixed(time.Hour), Run: count(c.CleanCabinet)},
 		{Name: "support", Every: fixed(24 * time.Hour), Run: count(c.CleanSupport)},
 		// Бэкапы переезда ждут «Да» владельца пару минут: уборка раз в минуту убирает истёкшие и брошенные.

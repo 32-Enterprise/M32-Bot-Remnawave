@@ -123,6 +123,52 @@ function shares(o: AdminOverview): GatewayShare[] {
     .map((g) => ({ name: g.gateway, title: g.title || g.gateway, amount: rubles(g.revenue), share: total > 0 ? Math.round((Math.max(0, g.revenue) / total) * 100) : 0 }))
 }
 
+/** Подписи оси часов «сегодня»: полночь, 6, 12, 18 и последний час. */
+export function hourTicks(): { i: number; text: string }[] {
+  return [0, 6, 12, 18, 23].map((i) => ({ i, text: `${i}:00` }))
+}
+
+/** «13:00 - 14:00» для подсказки часа. */
+export function hourSpan(i: number): string {
+  return `${i}:00 - ${i + 1}:00`
+}
+
+/** Доля в целых процентах, «-» без делителя. */
+function share(part: number, whole: number): string {
+  return whole > 0 ? `${Math.round((part / whole) * 100)}%` : '-'
+}
+
+/** Пользователи бота: всего, новые за период по дням (у «сегодня» по часам) с подключившимися и нет,
+ * заблокировавшие бота. Не подключились это пришли в бота и ни разу не подключились к серверам. */
+function joinsView(o: AdminOverview, label: string) {
+  const { now } = o
+  const idle = Math.max(0, now.new_users - now.connected)
+  const cur = o.joins.map((j) => j.new)
+  const part = o.joins.map((j) => j.connected)
+  const was = o.prev_joins.map((j) => j.new)
+  const people = (n: number) => `${num(n)} ${plural(n, ['человек', 'человека', 'человек'])}`
+  return {
+    total: num(now.users_total),
+    added: `+${num(now.new_users)} ${label}`,
+    connected: num(now.connected),
+    connectedShare: share(now.connected, now.new_users),
+    idle: num(idle),
+    idleShare: share(idle, now.new_users),
+    blocked: num(now.blocked),
+    blockedShare: share(now.blocked, now.users_total),
+    hourly: o.hourly,
+    chart: { cur, part, prev: was, x: o.hourly ? hourTicks() : xTicks(o.from, cur.length), quiet: Math.max(0, ...cur, ...was) === 0 },
+    // Подсказка дня (часа) или недели [a, b]: суммы за все её дни.
+    tip: (a: number, b = a) => {
+      const sum = (v: number[]) => v.slice(a, b + 1).reduce((t, x) => t + x, 0)
+      const n = sum(cur)
+      const c = sum(part)
+      const when = a !== b ? `${shortDay(shift(o.from, a))} - ${shortDay(shift(o.from, b))}` : o.hourly ? hourSpan(a) : weekDay(shift(o.from, a))
+      return { when, total: `Пришли ${people(n)}`, connected: `подключились ${num(c)}`, idle: `не подключились ${num(Math.max(0, n - c))}`, was: people(sum(was)) }
+    },
+  }
+}
+
 export function overviewView(o: AdminOverview) {
   const p = PERIODS.find((x) => x.id === o.period) ?? PERIODS[2]!
   // Период через Новый год подписан с годами, иначе «9 декабря» прошлого и этого года не различить.
@@ -140,5 +186,6 @@ export function overviewView(o: AdminOverview) {
     tip: (i: number) => ({ day: weekDay(shift(o.from, i)), value: rubles(o.days[i] ?? 0), was: rubles(o.prev_days[i] ?? 0) }),
     kpis: kpis(o),
     gateways: shares(o),
+    joins: joinsView(o, p.label),
   }
 }

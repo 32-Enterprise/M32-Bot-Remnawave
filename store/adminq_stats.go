@@ -11,7 +11,7 @@ import (
 const maxStuckUsers = 20
 
 func (s *CoreStore) StatsData(ctx context.Context, q core.StatsQuery) (core.StatsData, error) {
-	d := core.StatsData{Paid: map[int64]map[string]int64{}, Refunded: map[int64]map[string]int64{}}
+	d := core.StatsData{Paid: map[int64]map[string]int64{}, Refunded: map[int64]map[string]int64{}, Joins: map[int64]core.Join{}}
 	from, to, off := q.From.Unix(), q.To.Unix(), q.OffsetSec
 	sums := func(into map[int64]map[string]int64, query string, args ...any) error {
 		rows, err := s.db.R.QueryContext(ctx, query, args...)
@@ -58,10 +58,29 @@ func (s *CoreStore) StatsData(ctx context.Context, q core.StatsQuery) (core.Stat
 			WHERE m >= ? AND m < ?`, []any{from, to}},
 		{&d.PaidCount, "SELECT COUNT(*) FROM payments WHERE status IN ('paid', 'refunded') AND paid_at >= ? AND paid_at < ?", []any{from, to}},
 		{&d.ActiveSubs, "SELECT COUNT(*) FROM subscriptions WHERE status = 'active' AND created_at <= ? AND expires_at > ?", []any{q.At.Unix(), q.At.Unix()}},
+		{&d.UsersTotal, "SELECT COUNT(*) FROM users WHERE created_at < ?", []any{to}},
+		{&d.Blocked, "SELECT COUNT(*) FROM users WHERE created_at < ? AND unreachable_at IS NOT NULL AND unreachable_at < ?", []any{to, to}},
 	} {
 		if err := one(c.dst, c.query, c.args...); err != nil {
 			return d, err
 		}
+	}
+	rows, err := s.db.R.QueryContext(ctx, `SELECT (created_at + ?) / 3600, COUNT(*), COUNT(connected_at) FROM users
+		WHERE created_at >= ? AND created_at < ? GROUP BY 1`, off, from, to)
+	if err != nil {
+		return d, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var hour int64
+		var j core.Join
+		if err := rows.Scan(&hour, &j.New, &j.Connected); err != nil {
+			return d, err
+		}
+		d.Joins[hour] = j
+	}
+	if err := rows.Err(); err != nil {
+		return d, err
 	}
 	st, err := s.Stuck(ctx, q.StuckBefore)
 	d.StuckTasks, d.StuckUsers = st.Tasks, st.Users

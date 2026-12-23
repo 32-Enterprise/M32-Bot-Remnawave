@@ -73,3 +73,31 @@ export function slotAt(x: number, w: number, n: number): number {
   if (n < 1 || w <= 0) return 0
   return Math.min(n - 1, Math.max(0, Math.floor((x / w) * n)))
 }
+
+/** Шкала счёта (абоненты) до пика: шаг 1, 2, 5 × 10ⁿ, не меньше одного, не больше трёх делений. */
+export function countScale(max: number): { top: number; ticks: number[] } {
+  if (max <= 0) return { top: 1, ticks: [] }
+  const raw = max / 3
+  const pow = 10 ** Math.floor(Math.log10(Math.max(raw, 1)))
+  const step = Math.max(1, [1, 2, 5, 10].map((f) => f * pow).find((s) => s >= raw) ?? 10 * pow)
+  const n = Math.ceil(max / step)
+  return { top: n * step, ticks: Array.from({ length: n }, (_, i) => (i + 1) * step) }
+}
+
+/** Подпись деления счёта: «20», «1,5 тыс». */
+export function countLabel(n: number): string {
+  return n >= 1000 ? `${(n / 1000).toLocaleString('ru-RU')} тыс` : n.toLocaleString('ru-RU')
+}
+
+/** Столбик из двух частей: нижняя part (подключились), верхняя остаток до total, между ними до 2 точек фона.
+ * Скруглён только верх всего столбика. Какие части есть, решают числа, а не высота: низкий столбик тоже из двух. */
+export function stackPaths(b: Bar, total: number, part: number): { low: string; high: string } {
+  if (total <= 0) return { low: '', high: '' }
+  const p = Math.min(Math.max(part, 0), total)
+  if (p === total) return { low: barPath(b), high: '' }
+  if (p === 0) return { low: '', high: barPath(b) }
+  const lowH = (p / total) * b.h
+  const restH = b.h - lowH
+  const high = { ...b, h: restH - Math.min(2, restH / 2) }
+  return { low: `M${b.x},${b.y + restH}h${b.w}v${lowH}h${-b.w}Z`, high: barPath(high) }
+}

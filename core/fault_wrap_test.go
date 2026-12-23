@@ -107,6 +107,13 @@ func (s faultStore) ConfirmsBy(a0 context.Context, a1 int64, a2 time.Time) (_ []
 	return
 }
 
+func (s faultStore) ConnectedCandidates(a0 context.Context, a1 time.Time, a2 time.Time, a3 int) (_ []core.ConnectedCandidate, err error) {
+	if err = s.f.hit("Store.ConnectedCandidates"); err == nil {
+		return s.Inspect.ConnectedCandidates(a0, a1, a2, a3)
+	}
+	return
+}
+
 func (s faultStore) DeleteSupportBefore(a0 context.Context, a1 time.Time) (_ int, err error) {
 	if err = s.f.hit("Store.DeleteSupportBefore"); err == nil {
 		return s.Inspect.DeleteSupportBefore(a0, a1)
@@ -1139,6 +1146,13 @@ func (s faultTx) Session(a0 []byte) (_ core.Session, err error) {
 func (s faultTx) SetBanned(a0 int64, a1 time.Time) (err error) {
 	if err = s.f.hit("Tx.SetBanned"); err == nil {
 		return s.Tx.SetBanned(a0, a1)
+	}
+	return
+}
+
+func (s faultTx) SetConnected(a0 int64, a1 time.Time) (err error) {
+	if err = s.f.hit("Tx.SetConnected"); err == nil {
+		return s.Tx.SetConnected(a0, a1)
 	}
 	return
 }
