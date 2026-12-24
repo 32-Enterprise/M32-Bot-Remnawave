@@ -210,6 +210,10 @@ func (s *Store) Campaigns(_ context.Context) ([]core.Campaign, error) {
 	return out, nil
 }
 
+func (s *Store) UserCampaign(ctx context.Context, userID int64) (core.Campaign, error) {
+	return s.CampaignByID(ctx, s.CampaignOf(userID))
+}
+
 func (s *Store) CampaignByID(_ context.Context, id int64) (core.Campaign, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

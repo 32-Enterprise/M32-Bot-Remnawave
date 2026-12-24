@@ -366,6 +366,13 @@ func (s faultStore) UserByTg(a0 context.Context, a1 int64) (_ core.User, err err
 	return
 }
 
+func (s faultStore) UserCampaign(a0 context.Context, a1 int64) (_ core.Campaign, err error) {
+	if err = s.f.hit("Store.UserCampaign"); err == nil {
+		return s.Inspect.UserCampaign(a0, a1)
+	}
+	return
+}
+
 func (s faultStore) UserConsents(a0 context.Context, a1 int64) (_ []core.Consent, err error) {
 	if err = s.f.hit("Store.UserConsents"); err == nil {
 		return s.Inspect.UserConsents(a0, a1)

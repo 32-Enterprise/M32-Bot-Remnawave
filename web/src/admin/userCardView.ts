@@ -46,6 +46,8 @@ export function cardView(c: AdminUserCard, now = new Date()) {
     plates,
     balance: rub(c.balance),
     lang: label(langTitle, c.lang),
+    // Откуда пришёл: кампания важнее приглашения, как в сводке.
+    came: c.campaign_id ? `по ссылке «${c.campaign || 'кампания ' + c.campaign_id}»` : c.referrer_tg ? 'по приглашению' : 'сам, без ссылки',
     sub: s
       ? {
           tariff: s.trial ? 'пробный период' : s.tariff || 'без тарифа',

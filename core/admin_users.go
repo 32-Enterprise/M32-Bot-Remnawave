@@ -63,6 +63,7 @@ const cardLimit = 50
 type UserCard struct {
 	User     User
 	Referrer *User         // кто пригласил, nil если пришёл сам
+	Campaign *Campaign     // по ссылке какой кампании пришёл, nil если не по ссылке
 	Sub      *Subscription // nil, если подписки нет
 	Tariff   string        // название тарифа, у пробного пусто
 	// NextTariff это название тарифа в ждущей смене, пусто если смены нет.
@@ -97,6 +98,11 @@ func (c *Core) UserCard(ctx context.Context, actor Actor, userID int64) (UserCar
 		if r, err := c.store.User(ctx, u.ReferrerID); err == nil {
 			card.Referrer = &r
 		}
+	}
+	if camp, err := c.store.UserCampaign(ctx, userID); err == nil {
+		card.Campaign = &camp
+	} else if !errors.Is(err, ErrNotFound) {
+		return card, err
 	}
 	if sub, err := c.store.SubByUser(ctx, userID); err == nil {
 		card.Sub = &sub

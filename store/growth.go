@@ -165,6 +165,11 @@ func (t *coreTx) AddCampaignHit(campaignID, day int64) error {
 	return mapErr(err)
 }
 
+func (s *CoreStore) UserCampaign(ctx context.Context, userID int64) (core.Campaign, error) {
+	return scanCampaign(s.db.R.QueryRowContext(ctx,
+		"SELECT "+campaignCols+" FROM campaigns WHERE id = (SELECT campaign_id FROM users WHERE id = ?)", userID))
+}
+
 func (s *CoreStore) Campaigns(ctx context.Context) ([]core.Campaign, error) {
 	rows, err := s.db.R.QueryContext(ctx, "SELECT "+campaignCols+" FROM campaigns ORDER BY id DESC")
 	if err != nil {

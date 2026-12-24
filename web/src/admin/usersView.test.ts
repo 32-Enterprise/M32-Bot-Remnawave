@@ -27,6 +27,14 @@ describe('абоненты на эталонах API', () => {
     expect(v.devicesNote).toBe('')
   })
 
+  it('откуда пришёл: кампания, приглашение или сам', () => {
+    const c = golden<AdminUserCard>('admin_user_card')
+    expect(cardView(c).came).toBe('сам, без ссылки')
+    expect(cardView({ ...c, referrer_tg: 5001 }).came).toBe('по приглашению')
+    expect(cardView({ ...c, referrer_tg: 5001, campaign_id: 2, campaign: 'TikTok' }).came).toBe('по ссылке «TikTok»')
+    expect(cardView({ ...c, campaign_id: 7, campaign: '' }).came).toBe('по ссылке «кампания 7»')
+  })
+
   it('панель не ответила', () => {
     const c = golden<AdminUserCard>('admin_user_card')
     const v = cardView({ ...c, devices_ok: false, devices: [] })

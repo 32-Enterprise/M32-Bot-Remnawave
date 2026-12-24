@@ -13,6 +13,8 @@ type GrowthStore interface {
 	Campaigns(ctx context.Context) ([]Campaign, error)
 	// CampaignByID отдаёт кампанию. Нет такой: ErrNotFound.
 	CampaignByID(ctx context.Context, id int64) (Campaign, error)
+	// UserCampaign отдаёт кампанию, по ссылке которой пришёл абонент. Пришёл не по ссылке: ErrNotFound.
+	UserCampaign(ctx context.Context, userID int64) (Campaign, error)
 	// CampaignCounts считает цифры кампании за период запросом по таблицам, отдельных счётчиков нет.
 	CampaignCounts(ctx context.Context, q CampaignQuery) (CampaignCounts, error)
 	// PayFunnel считает показатели оплат за период [from, to) на момент now: недостача моложе суток ещё не неудача.

@@ -39,6 +39,26 @@ func TestAdminUsersListGolden(t *testing.T) {
 	}
 }
 
+// Карточка пришедшего по ссылке кампании отдаёт её номер и название.
+func TestAdminUserCardCampaign(t *testing.T) {
+	e := newAdminEnv(t)
+	if rec := e.post(e.owner, "/api/admin/campaigns", campaignBody); rec.Code != 200 {
+		t.Fatalf("кампания: %d %s", rec.Code, rec.Body)
+	}
+	u, err := e.c.RegisterCampaign(contextBG, 2002, "petr", "ru", "blog1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := e.get(e.owner, fmt.Sprintf("/api/admin/users/%d", u.ID))
+	var card AdminUserCard
+	if err := json.Unmarshal(rec.Body.Bytes(), &card); err != nil || rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if card.CampaignID == 0 || card.Campaign != "Блог про VPN" {
+		t.Errorf("кампания в карточке: %s", rec.Body)
+	}
+}
+
 func TestAdminUserCardGolden(t *testing.T) {
 	e := newAdminEnv(t)
 	u := e.subscriber(2001, "ivan")

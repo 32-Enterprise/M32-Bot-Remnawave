@@ -46,6 +46,27 @@ func TestUserCard(t *testing.T) {
 	}
 }
 
+// Карточка показывает кампанию, по ссылке которой пришёл абонент; пришедший не по ссылке без кампании.
+func TestUserCardCampaign(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	camp, err := e.c.SaveCampaign(ctx, core.AsActor(owner), core.Campaign{Code: "tiktok", Name: "TikTok", Active: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := e.c.RegisterCampaign(ctx, 3001, "u", "ru", "tiktok")
+	if err != nil {
+		t.Fatal(err)
+	}
+	card, err := e.c.UserCard(ctx, core.AsActor(owner), u.ID)
+	if err != nil || card.Campaign == nil || card.Campaign.ID != camp.ID || card.Campaign.Name != "TikTok" {
+		t.Fatalf("пришёл по ссылке: %+v %v", card.Campaign, err)
+	}
+	if card, err = e.c.UserCard(ctx, core.AsActor(owner), e.user.ID); err != nil || card.Campaign != nil {
+		t.Errorf("пришёл сам: %+v %v", card.Campaign, err)
+	}
+}
+
 func TestUserCardPanelDown(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)

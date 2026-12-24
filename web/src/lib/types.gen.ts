@@ -744,6 +744,8 @@ export interface AdminUserCard {
   unreachable: boolean;
   created_at: string;
   referrer_tg: number;
+  campaign_id: number;
+  campaign: string;
   sub: AdminSub | null;
   ledger: AdminLedger[];
   payments: AdminPayment[];

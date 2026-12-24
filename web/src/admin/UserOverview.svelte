@@ -68,6 +68,8 @@
     <dd>{view.lang}</dd>
     <dt>Регистрация</dt>
     <dd>{dt(card.created_at)}</dd>
+    <dt>Пришёл</dt>
+    <dd>{view.came}</dd>
     <dt>Пригласил</dt>
     <dd class="mono">{card.referrer_tg || 'никто'}</dd>
   </dl>

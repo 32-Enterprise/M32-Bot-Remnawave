@@ -118,6 +118,8 @@ type AdminUserCard struct {
 	Unreachable bool           `json:"unreachable"`
 	CreatedAt   time.Time      `json:"created_at"`
 	ReferrerTg  int64          `json:"referrer_tg"` // 0, если пришёл сам
+	CampaignID  int64          `json:"campaign_id"` // кампания, по ссылке которой пришёл: 0, если не по ссылке
+	Campaign    string         `json:"campaign"`    // её название
 	Sub         *AdminSub      `json:"sub"`
 	Ledger      []AdminLedger  `json:"ledger"`
 	Payments    []AdminPayment `json:"payments"`
@@ -183,6 +185,9 @@ func (a *adminAPI) userCard(_ http.ResponseWriter, r *http.Request, ad adminCtx)
 		Consents: []AdminConsent{}}
 	if c.Referrer != nil {
 		out.ReferrerTg = c.Referrer.TgID
+	}
+	if c.Campaign != nil {
+		out.CampaignID, out.Campaign = c.Campaign.ID, c.Campaign.Name
 	}
 	if s := c.Sub; s != nil {
 		out.Sub = &AdminSub{Tariff: c.Tariff, Trial: s.Trial, Status: string(s.Status), PeriodDays: s.PeriodDays, Price: s.Price,

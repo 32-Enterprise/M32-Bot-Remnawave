@@ -11,6 +11,8 @@
   "unreachable": false,
   "created_at": "2026-01-01T12:00:00Z",
   "referrer_tg": 0,
+  "campaign_id": 0,
+  "campaign": "",
   "sub": {
     "tariff": "",
     "trial": false,
