@@ -53,6 +53,15 @@ describe('пополнение вида «Карта»', () => {
     expect(window.location.hash).toBe('#/pay/1')
   })
 
+  it('про оплату на сайте с этого же баланса говорит только при связи с сайтом', async () => {
+    const me = golden<MeResponse>('me_with_sub')
+    const on = await show(Topup, { params: {} }, {}, { ...me, ext_url: 'https://site.example' })
+    expect(on.root.querySelector('.shared')?.textContent).toBe('app.topup_shared')
+    stop?.()
+    const off = await show(Topup, { params: {} }, {}, { ...me, ext_url: undefined })
+    expect(off.root.querySelector('.shared')).toBeNull()
+  })
+
   it('готовая сумма и своя: неверная своя сумма закрывает кнопку', async () => {
     const { root } = await show(Topup, { params: {} })
     button(root, '500 ₽').click()

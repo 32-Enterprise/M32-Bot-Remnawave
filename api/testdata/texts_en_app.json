@@ -426,6 +426,7 @@
     "app.topup_limits": "Amount for this method: from {min} to {max}",
     "app.topup_no_gateways": "No payment methods yet. Please contact support.",
     "app.topup_own": "Your own amount in rubles",
+    "app.topup_shared": "You can also pay with this balance on the website once Telegram is linked there",
     "app.topup_title": "Top up",
     "app.trial_after": "After the trial “{tariff}” starts for {days|day|days}: by autopay if you turn it on when you top up, otherwise from your balance.",
     "app.trial_confirm": "Trial for {days|day|days}, then “{tariff}”",

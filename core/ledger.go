@@ -25,6 +25,8 @@ const (
 	RefPlanCancel RefType = "plan_cancel" // возврат за отменённую смену тарифа
 	RefAdmin      RefType = ""            // ручная правка админа: так она записана в истории с самого начала
 	RefImport     RefType = "import"      // баланс из чужого бота при переезде, ключ bot:<бот>:<исходный id>
+	RefSite       RefType = "site"        // покупка на своём сайте владельца с баланса бота, ключ это номер действия сайта
+	RefSiteVoid   RefType = "site_void"   // сайт отменил покупку: деньги обратно, ключ тот же
 )
 
 // repeatBy это чем у вида движения держится «ровно один раз».
@@ -62,6 +64,8 @@ var moneyRules = map[RefType]moneyRule{
 	RefPlanCancel: {reason: ReasonRefund, credit: true, repeat: byKey},
 	RefAdmin:      {reason: ReasonAdmin, credit: true, debit: true, repeat: byKey},
 	RefImport:     {reason: ReasonImport, credit: true, repeat: byKey},
+	RefSite:       {reason: ReasonBuy, debit: true, repeat: byKey},
+	RefSiteVoid:   {reason: ReasonRefund, credit: true, repeat: byKey},
 }
 
 // Ключи повтора видов без номера события. Ключ живёт у абонента: у разных абонентов он может совпадать.

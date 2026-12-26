@@ -44,6 +44,7 @@
 <Page title={$t('app.topup_title')} back flow>
   {#if m}
     <p class="lead rise d1">{$t('app.card_on_balance', { amount: money($t, m.balance, lang) })}</p>
+    {#if m.ext_url}<p class="lead shared rise d1">{$t('app.topup_shared')}</p>{/if}
     {#if flow.manual}
       <Block class="d2">
         <p class="details">{flow.manual.details}</p>
@@ -98,6 +99,9 @@
     margin-top: 8px;
     color: var(--hint);
     font: 400 15px/20px var(--font);
+  }
+  .shared {
+    margin-top: 4px;
   }
   .chips {
     display: flex;

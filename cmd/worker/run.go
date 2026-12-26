@@ -171,7 +171,11 @@ func build(env Env, base slog.Handler) (*app, error) {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.Handle("POST /tg/webhook", tg.NewWebhook(t.secret, t.updates, t.bot.Urgent))
 	mux.Handle("/api/app/", appAPI(c, cfg, tx, t, env, botToken, log))
-	mux.Handle("POST /api/ext/grant", hooks.Wrap(api.ExtGrant(api.ExtGrantDeps{Core: c, Log: log})))
+	extDeps := api.ExtGrantDeps{Core: c, Log: log}
+	mux.Handle("POST /api/ext/grant", hooks.Wrap(api.ExtGrant(extDeps)))
+	mux.Handle("POST /api/ext/balance", hooks.Wrap(api.ExtBalance(extDeps)))
+	mux.Handle("POST /api/ext/pay", hooks.Wrap(api.ExtPay(extDeps)))
+	mux.Handle("POST /api/ext/void", hooks.Wrap(api.ExtPayVoid(extDeps)))
 	static := web.Handler(func() web.Theme { return pageTheme(c.Palette(), cfg) })
 	unsub := api.Unsub(api.UnsubDeps{Core: c, Text: func(key, lang string) string { return tx.Render(key, lang, nil) }})
 	manifest := api.Manifest(api.ManifestDeps{Name: func() string { return cfg.String("app.name") }, Icon: c.AppIcon, Palette: c.Palette})

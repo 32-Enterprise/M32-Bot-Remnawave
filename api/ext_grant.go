@@ -43,23 +43,9 @@ func ExtGrant(d ExtGrantDeps) http.Handler {
 	if d.Now == nil {
 		d.Now = time.Now
 	}
-	fails := &guard.Limiter{Max: extFailLimit, Window: time.Minute, Now: d.Now}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ip := guard.Host(r.RemoteAddr)
-		key, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !d.Core.ExtAuth(key, ip) {
-			if !fails.Allow(ip) {
-				extReply(w, http.StatusTooManyRequests, map[string]string{"error": "too many tries"})
-				return
-			}
-			extReply(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
-			return
-		}
+	return extGuard(d, func(w http.ResponseWriter, r *http.Request) {
 		var in ExtGrantRequest
-		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
-		dec.DisallowUnknownFields()
-		if err := dec.Decode(&in); err != nil {
-			extReply(w, http.StatusBadRequest, map[string]string{"error": "bad request"})
+		if !extRead(w, r, &in) {
 			return
 		}
 		sub, err := d.Core.ExtGrant(r.Context(), in.TgID, in.Days, in.Ref)
@@ -79,6 +65,35 @@ func ExtGrant(d ExtGrantDeps) http.Handler {
 			extReply(w, http.StatusOK, ExtGrantResponse{EndsAt: sub.ExpiresAt.UTC()})
 		}
 	})
+}
+
+// extGuard пускает к ручке только сайт: ключ связи и адрес. Чужому 401, после extFailLimit попыток в минуту 429.
+func extGuard(d ExtGrantDeps, next http.HandlerFunc) http.Handler {
+	fails := &guard.Limiter{Max: extFailLimit, Window: time.Minute, Now: d.Now}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ip := guard.Host(r.RemoteAddr)
+		key, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if d.Core.ExtAuth(key, ip) {
+			next(w, r)
+			return
+		}
+		if !fails.Allow(ip) {
+			extReply(w, http.StatusTooManyRequests, map[string]string{"error": "too many tries"})
+			return
+		}
+		extReply(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+	})
+}
+
+// extRead разбирает тело запроса сайта. Не вышло: ответ 400 уже отправлен.
+func extRead(w http.ResponseWriter, r *http.Request, in any) bool {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(in); err != nil {
+		extReply(w, http.StatusBadRequest, map[string]string{"error": "bad request"})
+		return false
+	}
+	return true
 }
 
 func extReply(w http.ResponseWriter, status int, v any) {

@@ -179,6 +179,7 @@ var appDefs = []Def{
 	{Key: "app.topup_own", Default: "Своя сумма в рублях", En: "Your own amount in rubles"},
 	{Key: "app.topup_bad_amount", Params: []string{"max"}, Default: "Введите целое число рублей, не больше {max}", En: "Enter a whole number of rubles, up to {max}"},
 	{Key: "app.topup_gateways", Params: []string{"amount"}, Default: "Как оплатить {amount}", En: "How to pay {amount}"},
+	{Key: "app.topup_shared", Default: "Этим балансом можно платить и на сайте, если там привязан Telegram", En: "You can also pay with this balance on the website once Telegram is linked there"},
 	{Key: "app.topup_no_gateways", Default: "Способов оплаты пока нет. Напишите в поддержку.", En: "No payment methods yet. Please contact support."},
 	{Key: "app.topup_limits", Params: []string{"min", "max"}, Default: "Сумма для этого способа оплаты: от {min} до {max}", En: "Amount for this method: from {min} to {max}"},
 	{Key: "app.topup_check", Default: "Я оплатил, проверить", En: "I've paid, check"},

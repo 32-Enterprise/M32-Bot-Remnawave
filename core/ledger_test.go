@@ -28,6 +28,8 @@ var moneyWant = map[core.RefType]core.MoneyRule{
 	core.RefPlanCancel: {Reason: core.ReasonRefund, Credit: true, Repeat: core.RepeatKey},
 	core.RefAdmin:      {Reason: core.ReasonAdmin, Credit: true, Debit: true, Repeat: core.RepeatKey},
 	core.RefImport:     {Reason: core.ReasonImport, Credit: true, Repeat: core.RepeatKey},
+	core.RefSite:       {Reason: core.ReasonBuy, Debit: true, Repeat: core.RepeatKey},
+	core.RefSiteVoid:   {Reason: core.ReasonRefund, Credit: true, Repeat: core.RepeatKey},
 }
 
 var allReasons = []core.Reason{core.ReasonTopup, core.ReasonBuy, core.ReasonPromo, core.ReasonReferral,
