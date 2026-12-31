@@ -83,18 +83,14 @@ func (s *supportState) cardSent(id int64, now time.Time) {
 }
 
 // toSupport копирует сообщение абонента в тему «Поддержка» с карточкой раз в час.
-// Группы нет или тема выключена: абонент видит контакт поддержки из настроек, а без контакта, что сообщение не ушло.
+// Группы нет, тема выключена или бота убрали из группы: ответ без группы (noSupportChat).
 func (b *Bot) toSupport(ctx context.Context, r *req, m *tg.Message) error {
 	if err := b.core.Need(core.FeatureSupport); err != nil {
 		return err
 	}
 	ch, err := b.core.AdminChat(ctx)
 	if errors.Is(err, core.ErrNotFound) || (err == nil && !b.cfg.Bool("notify.support")) {
-		contact, _ := b.supportContact()
-		if contact == "" {
-			return b.say(ctx, r.chatID, b.t(r, "support.none", nil))
-		}
-		return b.say(ctx, r.chatID, b.t(r, "support.contact", map[string]string{"contact": contact}))
+		return b.noSupportChat(ctx, r)
 	}
 	if err != nil {
 		return err
@@ -121,10 +117,23 @@ func (b *Bot) toSupport(ctx context.Context, r *req, m *tg.Message) error {
 		}
 		return b.core.LinkSupport(ctx, ch.ChatID, int64(id), r.user.ID)
 	})
+	if errors.Is(err, errChatGone) {
+		return b.noSupportChat(ctx, r)
+	}
 	if err != nil {
 		return err
 	}
 	return b.say(ctx, r.chatID, b.t(r, "support.sent", nil))
+}
+
+// noSupportChat отвечает на вопрос, который в группу не уходит: контакт поддержки из настроек, а без контакта,
+// что сообщение не ушло.
+func (b *Bot) noSupportChat(ctx context.Context, r *req) error {
+	contact, _ := b.supportContact()
+	if contact == "" {
+		return b.say(ctx, r.chatID, b.t(r, "support.none", nil))
+	}
+	return b.say(ctx, r.chatID, b.t(r, "support.contact", map[string]string{"contact": contact}))
 }
 
 // supportChatOn говорит, что вопрос абонента уходит в тему поддержки: группа привязана и тема включена.

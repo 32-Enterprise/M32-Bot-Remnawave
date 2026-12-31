@@ -198,7 +198,8 @@ type Tx interface {
 	SetPaymentStatus(id int64, from, to PayStatus) (bool, error)
 }
 
-// Notifier отправляет уведомления. Реализует его бот, до бота задачи ждут в очереди.
+// Notifier отправляет уведомления. Реализует его бот, до бота задачи ждут в очереди. Telegram попросил подождать:
+// ошибка *RetryAfter сразу, без ожидания внутри вызова, очередь откладывает задачу на этот срок.
 type Notifier interface {
 	User(ctx context.Context, n NotifyTask) error
 	Admin(ctx context.Context, n AdminTask) error

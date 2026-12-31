@@ -111,7 +111,11 @@ func (t *telegram) startPoll() {
 	}
 	ctx, cancel := context.WithCancel(t.pollCtx)
 	t.pollCancel = cancel
-	t.pollRun(func() { _ = tg.Poll(ctx, t.client, t.updates) })
+	var urgent tg.Urgent
+	if t.bot != nil {
+		urgent = t.bot.Urgent // оплата Stars зачисляется до того, как следующий getUpdates подтвердит обновление
+	}
+	t.pollRun(func() { _ = tg.Poll(ctx, t.client, t.updates, urgent) })
 }
 
 // TokenChanged доводит смену токена: у старого бота снимается вебхук, опрос идёт на новом токене с нуля, имя

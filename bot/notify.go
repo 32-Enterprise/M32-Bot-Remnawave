@@ -84,6 +84,7 @@ var noticeHelp = map[string]bool{"notify.not_connected": true}
 // нажимал «Старт»): отметка «недоступен», задача считается выполненной, чтобы очередь не повторяла её впустую.
 // Отметку снимает его следующее сообщение боту. Недоступен прежний чат: задача выполнена без отметки.
 func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
+	ctx = tg.NoWait(ctx)
 	u, err := b.core.User(ctx, n.UserID)
 	if err != nil {
 		return err
@@ -120,6 +121,16 @@ func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 			return nil
 		}
 		return b.core.MarkUnreachable(ctx, u.ID)
+	}
+	return queueErr(err)
+}
+
+// queueErr отдаёт очереди ответ 429 как *core.RetryAfter: задача ждёт срок, который назвал Telegram. Методы
+// очереди (User, Admin, Owner, Confirm) шлют в контексте tg.NoWait, и проход не ждёт этот срок внутри запроса.
+func queueErr(err error) error {
+	var te *tg.Error
+	if errors.As(err, &te) && te.Code == 429 {
+		return &core.RetryAfter{Seconds: te.RetryAfter}
 	}
 	return err
 }
