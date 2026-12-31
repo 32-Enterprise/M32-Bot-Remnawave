@@ -108,6 +108,12 @@ type PaymentFilter struct {
 	After   int64     // курсор: только платежи с id меньше
 }
 
+// PayTotal это число платежей и их сумма.
+type PayTotal struct {
+	Count  int
+	Amount int64 // копейки
+}
+
 // PaymentRow это платёж с абонентом для списка.
 type PaymentRow struct {
 	Payment  Payment
@@ -140,6 +146,8 @@ type AdminStore interface {
 	PromoByID(ctx context.Context, id int64) (Promo, error)
 	// Payments отдаёт платежи всех касс с абонентами, новые первыми.
 	Payments(ctx context.Context, f PaymentFilter, limit int) ([]PaymentRow, error)
+	// PaymentTotal считает все платежи фильтра без курсора (f.After не смотрится): сколько и на какую сумму.
+	PaymentTotal(ctx context.Context, f PaymentFilter) (PayTotal, error)
 	// AdminByTg читает строку админа без транзакции записи. Нет такого: ErrNotFound.
 	AdminByTg(ctx context.Context, tgID int64) (Admin, error)
 	// AdminSession читает сессию админки по хэшу токена без транзакции записи. Нет такой: ErrNotFound.

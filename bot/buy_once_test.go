@@ -97,7 +97,7 @@ func TestBoughtScreenFailNoRetry(t *testing.T) {
 		{name: "тариф", want: "Подписка оплачена", left: 35000,
 			press: func(tr core.Tariff) string { return "bok:" + strconv.FormatInt(tr.ID, 10) + ":30:25000" }},
 		{name: "пакет трафика", want: "Моя подписка", left: 60000 - 25000 - 15000, addon: true,
-			press: func(core.Tariff) string { return "at:10" }},
+			press: func(core.Tariff) string { return "at:10:15000" }},
 		{name: "подарок", want: "Купить или продлить", left: 35000,
 			press: func(tr core.Tariff) string { return "gok:" + strconv.FormatInt(tr.ID, 10) + ":30:25000" }},
 	}

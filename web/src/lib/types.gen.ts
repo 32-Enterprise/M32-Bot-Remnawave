@@ -507,6 +507,11 @@ export interface AdminPayStats {
   rate_delta: number | null;
 }
 
+export interface AdminPayTotal {
+  count: number;
+  amount: number;
+}
+
 export interface AdminPayment {
   id: number;
   user_id: number;
@@ -527,6 +532,7 @@ export interface AdminPaymentList {
   items: AdminPayment[];
   next: number;
   gateways: AdminGatewayName[];
+  total: AdminPayTotal;
 }
 
 export interface AdminPeriod {
@@ -1228,6 +1234,7 @@ export interface TopupResponse {
 
 export interface TrafficRequest {
   gb: number;
+  price: number;
   key: string;
 }
 

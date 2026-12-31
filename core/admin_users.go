@@ -156,9 +156,10 @@ func (c *Core) cardTariffs(ctx context.Context, card *UserCard, sub Subscription
 	return nil
 }
 
-// cardDevices берёт устройства у панели. Нет подписки или её ещё нет в панели: пусто и без ошибки.
+// cardDevices берёт устройства у панели, и при выключенном разделе «Устройства»: выключатель касается экрана
+// абонента. Нет подписки или её ещё нет в панели: пусто и без ошибки.
 func (c *Core) cardDevices(ctx context.Context, userID int64) ([]PanelDevice, bool) {
-	list, err := c.Devices(ctx, userID)
+	list, err := c.devices(ctx, userID)
 	switch {
 	case err == nil:
 		return list, true

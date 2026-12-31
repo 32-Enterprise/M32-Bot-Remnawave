@@ -245,6 +245,11 @@ func TestStarsSubOtherTariffWhileRunning(t *testing.T) {
 	if got := e.precheckout(t, userTg, "XTR", "s:"+id, 300); !strings.HasPrefix(got, "ok=false") {
 		t.Fatalf("старый счёт: %s", got)
 	}
+	// Свой тариф без идущего автоплатежа звёздами оформляется.
+	u, _ := e.c.UserByTg(context.Background(), userTg)
+	if err := e.c.DisableRecurring(context.Background(), u.ID); err != nil {
+		t.Fatal(err)
+	}
 	if got := e.precheckout(t, userTg, "XTR", "s:"+strconv.FormatInt(month.ID, 10), 200); got != "ok=true " {
 		t.Fatalf("свой тариф: %s", got)
 	}

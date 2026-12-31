@@ -46,15 +46,20 @@ var errNoStarSubs = errors.New("отмена автоплатежа звёзда
 
 // noteStarSub запоминает автоплатёж звёздами по списанию. Первое списание новой подписки даёт её номер. Подписка уже
 // известна: очередное списание ничего не меняет, а отменённую не оживляет, пока абонент не оформит её заново.
-func noteStarSub(tx Tx, userID, tariffID int64, chargeID string, first bool, now time.Time) error {
-	_, err := tx.StarSub(userID, tariffID)
+// Первое списание второй подписки на тариф, пока идёт первая, номер первой не затирает (на абонента и тариф хранится
+// один номер): twice, вторую отменяет ChargeRecurring.
+func noteStarSub(tx Tx, userID, tariffID int64, chargeID string, first bool, now time.Time) (twice bool, err error) {
+	s, err := tx.StarSub(userID, tariffID)
 	if err != nil && !errors.Is(err, ErrNotFound) {
-		return err
+		return false, err
 	}
-	if err == nil && !first {
-		return nil
+	if err == nil && (!first || s.ChargeID == chargeID) {
+		return false, nil
 	}
-	return tx.SaveStarSub(StarSub{UserID: userID, TariffID: tariffID, ChargeID: chargeID, CreatedAt: now})
+	if err == nil && s.CanceledAt.IsZero() {
+		return true, nil
+	}
+	return false, tx.SaveStarSub(StarSub{UserID: userID, TariffID: tariffID, ChargeID: chargeID, CreatedAt: now})
 }
 
 // cancelStarSubsTx отмечает отменёнными автоплатежи звёздами абонента (tariffID 0: все) и ставит их отмену в Telegram
@@ -78,18 +83,39 @@ func cancelStarSubsTx(tx Tx, userID, tariffID int64, now time.Time) (int, error)
 			return n, err
 		}
 		n++
-		if u.TgID == 0 {
-			continue // звёзды платят из Telegram: без него отменять в Telegram нечего
-		}
-		body, err := json.Marshal(starCancelTask{UserID: userID, TgID: u.TgID, ChargeID: s.ChargeID})
-		if err != nil {
-			return n, err
-		}
-		if _, err := tx.Enqueue(KindStarsCancel, body, now); err != nil {
+		if err := enqueueStarCancel(tx, u, s.ChargeID, now); err != nil {
 			return n, err
 		}
 	}
 	return n, nil
+}
+
+// enqueueStarCancel ставит в очередь отмену в Telegram автоплатежа звёздами с первым списанием chargeID.
+func enqueueStarCancel(tx Tx, u User, chargeID string, now time.Time) error {
+	if u.TgID == 0 {
+		return nil // звёзды платят из Telegram: без него отменять в Telegram нечего
+	}
+	body, err := json.Marshal(starCancelTask{UserID: u.ID, TgID: u.TgID, ChargeID: chargeID})
+	if err != nil {
+		return err
+	}
+	_, err = tx.Enqueue(KindStarsCancel, body, now)
+	return err
+}
+
+// dropSecondStarSub отменяет в Telegram вторую подписку на тариф, оформленную, пока идёт первая: её первое списание
+// остаётся деньгами на балансе, абонент получает сообщение. Номер первой остаётся, её отменяют отключение, бан
+// и смена тарифа.
+func dropSecondStarSub(tx Tx, userID int64, chargeID string, amount int64, now time.Time) error {
+	u, err := tx.User(userID)
+	if err != nil {
+		return err
+	}
+	if err := enqueueStarCancel(tx, u, chargeID, now); err != nil {
+		return err
+	}
+	return enqueueNotify(tx, NotifyTask{UserID: userID, Key: "notify.stars_sub_twice",
+		Vars: map[string]string{"amount": itoa(amount)}}, now)
 }
 
 // runStarCancel отменяет автоплатёж звёздами в Telegram. Ошибка: задача повторится по расписанию очереди.

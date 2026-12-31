@@ -364,3 +364,42 @@ func TestStatsStuckUserKinds(t *testing.T) {
 		})
 	}
 }
+
+// Зависшие задачи по видам: у каждого вида число задач и до двадцати абонентов с меньшими номерами, виды по имени.
+func TestStuckByKind(t *testing.T) {
+	s, _ := newCoreStore(t)
+	tx(t, s, func(tx core.Tx) error {
+		for id := int64(21); id >= 1; id-- {
+			body, err := json.Marshal(core.NotifyTask{UserID: id, Key: "trial.done"})
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Enqueue(core.KindNotifyUser, body, tNow.Add(-2*time.Hour)); err != nil {
+				return err
+			}
+		}
+		body, err := json.Marshal(core.MailTask{UserID: 99, Key: "mail.test"})
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Enqueue(core.KindMail, body, tNow.Add(-2*time.Hour)); err != nil {
+			return err
+		}
+		_, err = tx.Enqueue(core.KindMail, body, tNow)
+		return err
+	})
+	st, err := s.Stuck(context.Background(), tNow.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Tasks != 22 || len(st.Users) != 20 || st.Users[0] != 1 || st.Users[19] != 20 || len(st.Kinds) != 2 {
+		t.Fatalf("всего: %+v", st)
+	}
+	mail, user := st.Kinds[0], st.Kinds[1]
+	if mail.Kind != core.KindMail || mail.Tasks != 1 || len(mail.Users) != 1 || mail.Users[0] != 99 {
+		t.Fatalf("письма: %+v", mail)
+	}
+	if user.Kind != core.KindNotifyUser || user.Tasks != 21 || len(user.Users) != 20 || user.Users[0] != 1 || user.Users[19] != 20 {
+		t.Fatalf("уведомления: %+v", user)
+	}
+}

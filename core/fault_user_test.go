@@ -172,7 +172,7 @@ func TestFaultAddons(t *testing.T) {
 		{name: "трафик", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e, _ := addonEnv(t)
 			return e.st, func() error {
-				_, _, err := e.c.BuyTrafficOnce(ctxBg, e.user.ID, 10, "trf-key-000000000001")
+				_, _, err := e.c.BuyTrafficOnce(ctxBg, e.user.ID, 10, 15000, "trf-key-000000000001")
 				return err
 			}
 		}},
