@@ -115,12 +115,19 @@ func (s *Subscription) addPaidDays(tariffID int64, days int, price int64, now ti
 
 // addGiftDays это подаренный срок тарифа: как покупка, но докупленные устройства подарком не продлеваются, а возврат
 // платежа срезает дни по цене своей покупки, не подарка. Свой срок уже кончился: своих оплаченных дней больше нет.
+// Срок и цена продления у оплаченной подписки этого тарифа остаются её: подарок другой длины не меняет сумму
+// автопродления и согласие на автоплатёж.
 func (s *Subscription) addGiftDays(tariffID int64, days int, price int64, now time.Time) bool {
 	s.endPaidDevices(now)
 	if !s.running(now) {
 		s.PaidDays, s.PaidPrice = 0, 0
 	}
-	return s.addTariffDays(tariffID, days, price, now)
+	own, period, ownPrice := s.ownTariff(tariffID) && s.Price > 0, s.PeriodDays, s.Price
+	fromGrace := s.addTariffDays(tariffID, days, price, now)
+	if own {
+		s.PeriodDays, s.Price = period, ownPrice
+	}
+	return fromGrace
 }
 
 // addTariffDays продлевает подписку сроком тарифа: тариф, срок и цена подписки становятся этим сроком, пробный
