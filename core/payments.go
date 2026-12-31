@@ -26,6 +26,9 @@ type GatewayEvent struct {
 	ExtAmount  int64  // сколько оплачено в валюте кассы
 	// ExtCurrency это валюта ExtAmount, если касса её сообщает. Пусто: валюта счёта.
 	ExtCurrency string
+	// FeeInferred: ExtAmount это сумма счёта, выведенная по комиссии из суммы, которая пришла за её вычетом, а не сумма
+	// от кассы. Если касса уже сообщала по платежу другую сумму, такая оплата не зачисляется.
+	FeeInferred bool
 	// ExtPaidAt это время оплаты у кассы, если касса сообщает его в уведомлении. Ноль: неизвестно.
 	ExtPaidAt time.Time
 	Status    PayStatus
@@ -288,6 +291,17 @@ func (c *Core) creditTx(tx Tx, gateway string, ev GatewayEvent, now time.Time) (
 		// или касса повторила старое уведомление). Не зачисляем, платёж ждёт.
 		return Payment{}, p, fmt.Errorf("оплата по платежу %d проведена у кассы до его создания: %w", p.ID, ErrInvalid)
 	}
+	if ev.FeeInferred {
+		// Касса уже сообщала по платежу другую сумму: сумме, выведенной по комиссии, не верим, платёж ждёт админа.
+		// Тревога о сумме по нему уже ушла, второй не будет.
+		reported, err := tx.HasNotice(p.UserID, noticeAmountMismatch, itoa(p.ID))
+		if err != nil {
+			return Payment{}, p, err
+		}
+		if reported {
+			return Payment{}, p, fmt.Errorf("касса уже сообщала по платежу другую сумму: %w", ErrAmountMismatch)
+		}
+	}
 	// Сумму без записи о том, сколько ждём, не зачисляем: сверять было бы не с чем. Сумму в другой валюте,
 	// чем выставлен счёт, тоже: её не сравнить с суммой счёта.
 	if p.ExtAmount <= 0 || ev.ExtAmount != p.ExtAmount || !sameCurrency(p, ev) {
@@ -340,6 +354,9 @@ func sameCurrency(p Payment, ev GatewayEvent) bool {
 	return ev.ExtCurrency == "" || p.ExtCurrency == "" || strings.EqualFold(ev.ExtCurrency, p.ExtCurrency)
 }
 
+// noticeAmountMismatch это отметка «по платежу пришла другая сумма»: ref это номер платежа.
+const noticeAmountMismatch = "amount_mismatch"
+
 // amountAlert сообщает админам, что пришла оплата не на ту сумму. Касса будет повторять уведомление,
 // поэтому тревога уходит один раз на платёж. Пришедшая сумма пишется в валюте оплаты, если касса её сообщила.
 func (c *Core) amountAlert(ctx context.Context, p Payment, ev GatewayEvent) {
@@ -349,7 +366,7 @@ func (c *Core) amountAlert(ctx context.Context, p Payment, ev GatewayEvent) {
 	}
 	now := c.clock.Now()
 	_ = c.tx(ctx, func(tx Tx) error {
-		first, err := tx.AddNotice(p.UserID, "amount_mismatch", itoa(p.ID), now)
+		first, err := tx.AddNotice(p.UserID, noticeAmountMismatch, itoa(p.ID), now)
 		if err != nil || !first {
 			return err
 		}
