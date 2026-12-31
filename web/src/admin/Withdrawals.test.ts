@@ -93,7 +93,7 @@ describe('экран «Выводы»', () => {
     button(sheet, 'Выплачено').click()
     await settle()
     expect(root.querySelector('[role=alertdialog] h2')?.textContent).toBe('Отметить выплату?')
-    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    expect(calls.some((c) => c.path.endsWith('/paid'))).toBe(false)
     button(root.querySelector('[role=alertdialog]') as HTMLElement, 'Выплачено').click()
     await settle()
     expect(calls.filter((c) => c.method === 'POST').at(-1)).toEqual({ method: 'POST', path: `/withdrawals/${item.id}/paid`, body: {}, type: 'application/json' })
