@@ -125,11 +125,14 @@ func (c *Core) changeSetting(ctx context.Context, actor Actor, p settingPayload)
 	return res, nil
 }
 
-// checkLinked проверяет настройку вместе с теми, от которых она зависит: касса без ключей, мягкий доступ без сквада,
-// режим Mini App без раздела, вид «Свой» без источника. Связанные настройки читаются из cfg: сохранённые или,
-// при правке нескольких сразу, какими они станут.
+// checkLinked проверяет настройку вместе с теми, от которых она зависит: касса без ключей, минимум кассы больше
+// максимума, мягкий доступ без сквада, режим Mini App без раздела, вид «Свой» без источника. Связанные настройки
+// читаются из cfg: сохранённые или, при правке нескольких сразу, какими они станут.
 func (c *Core) checkLinked(p settingPayload, cfg Config) error {
 	if err := c.checkGatewayKeys(p); err != nil {
+		return err
+	}
+	if err := checkGatewayLimits(p, cfg); err != nil {
 		return err
 	}
 	if err := c.checkGraceSquads(p, cfg); err != nil {
@@ -208,7 +211,8 @@ func (c *Core) applySetting(tx Tx, cfg ConfigAdmin, p settingPayload, now time.T
 	return nil
 }
 
-// onSettingApproved выполняет настройку, которую владелец подтвердил кнопкой «Да».
+// onSettingApproved выполняет настройку, которую владелец подтвердил кнопкой «Да». Пока заявка ждала, связанные
+// настройки могли поменяться: правка проверяется с ними заново.
 func (c *Core) onSettingApproved(ctx context.Context, payload []byte) error {
 	var p settingPayload
 	if err := json.Unmarshal(payload, &p); err != nil {
@@ -220,6 +224,9 @@ func (c *Core) onSettingApproved(ctx context.Context, payload []byte) error {
 	}
 	if len(p.Items) > 0 {
 		return c.onSettingsApproved(ctx, cfg, p.Items)
+	}
+	if err := c.checkLinked(p, c.cfg); err != nil {
+		return err
 	}
 	return c.applySettings(ctx, c.ownerActor(), cfg, []settingPayload{p})
 }
