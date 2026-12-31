@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Защита от перебора промокодов: не больше promoTries неверных кодов за promoWindow с одного абонента
+// Защита от перебора промокодов: не больше promoTries несуществующих кодов за promoWindow с одного абонента
 // и не больше promoAllTries со всех вместе, чтобы перебор с пачки аккаунтов тоже упёрся в предел.
 const (
 	promoTries    = 10
@@ -98,9 +98,10 @@ func (c *Core) savePromoTx(ctx context.Context, tx Tx, a Admin, p *Promo, now ti
 		"active": strconv.FormatBool(p.Active)}, nil
 }
 
-// ApplyPromo активирует промокод. Регистр и пробелы по краям не важны. Каждая попытка засчитывается заранее,
-// своей транзакцией, а удачная возвращает попытку назад. После 10 неудачных за 10 минут любые попытки
-// отклоняются до конца окна, даже верные. Так пачка параллельных запросов счётчик не обходит.
+// ApplyPromo активирует промокод. Регистр и пробелы по краям не важны. Попытку тратит только код, которого нет: она
+// считается той же транзакцией, что ищет код, поэтому пачка параллельных запросов счётчик не обходит. После
+// 10 таких за 10 минут любые попытки отклоняются до конца окна, даже верные. Код, который есть, но этому абоненту
+// не подошёл (выключен, истёк, закончился, уже использован), подбором не считается: отказ откатывает и счётчик.
 func (c *Core) ApplyPromo(ctx context.Context, userID int64, code string) (Promo, error) {
 	if err := c.Need(FeaturePromo); err != nil {
 		return Promo{}, err
@@ -113,28 +114,25 @@ func (c *Core) ApplyPromo(ctx context.Context, userID int64, code string) (Promo
 	}
 	key := "promo:" + itoa(userID)
 	now := c.clock.Now()
-	alarm := false
-	if err := c.tx(ctx, func(tx Tx) error {
-		if err := countTry(tx, key, promoTries, promoWindow, now); err != nil {
-			return err
-		}
-		err := countTry(tx, promoAllKey, promoAllTries, promoWindow, now)
-		alarm = errors.Is(err, ErrTooManyTries)
-		return err
-	}); err != nil {
-		if alarm {
-			c.promoAlarm(ctx, now)
-		}
-		return Promo{}, err
-	}
-
 	var out Promo
+	alarm, wrong := false, false
 	err := c.tx(ctx, func(tx Tx) error {
 		u, err := activeUser(tx, userID)
 		if err != nil {
 			return err
 		}
+		if err := countTry(tx, key, promoTries, promoWindow, now); err != nil {
+			return err
+		}
+		if err := countTry(tx, promoAllKey, promoAllTries, promoWindow, now); err != nil {
+			alarm = errors.Is(err, ErrTooManyTries)
+			return err
+		}
 		p, err := tx.Promo(normCode(code))
+		if errors.Is(err, ErrNotFound) {
+			wrong = true // транзакция проходит: засчитанная попытка остаётся
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -157,8 +155,11 @@ func (c *Core) ApplyPromo(ctx context.Context, userID int64, code string) (Promo
 		}
 		return untry(tx, promoAllKey)
 	})
-	if errors.Is(err, ErrNotFound) {
-		return out, ErrPromoNotFound
+	if alarm {
+		c.promoAlarm(ctx, now)
+	}
+	if wrong {
+		return Promo{}, ErrPromoNotFound
 	}
 	return out, err
 }

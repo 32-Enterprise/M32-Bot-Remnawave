@@ -213,3 +213,48 @@ func TestPromoBruteForceFromManyAccounts(t *testing.T) {
 		t.Fatalf("тревог о переборе %d, ждали 1", n)
 	}
 }
+
+// Закончившийся, истёкший, выключенный или уже использованный код не подбор: попытку он не тратит ни у абонента, ни у всех.
+func TestPromoSpentCodeNotCountedAsGuess(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	e.promo(t, core.Promo{Code: "HOT100", Kind: core.PromoMoney, Value: 100, MaxUses: 1})
+	e.promo(t, core.Promo{Code: "OLD001", Kind: core.PromoMoney, Value: 100, MaxUses: 1000, ExpiresAt: t0.Add(-time.Second)})
+	e.promo(t, core.Promo{Code: "NEEDSUB", Kind: core.PromoDays, Value: 7, MaxUses: 10})
+	off := e.promo(t, core.Promo{Code: "OFF001", Kind: core.PromoMoney, Value: 100, MaxUses: 1000})
+	if _, err := e.c.SetPromoActive(ctx, core.AsActor(owner), off.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	e.promo(t, core.Promo{Code: "GOOD01", Kind: core.PromoMoney, Value: 100, MaxUses: 1000})
+	e.promo(t, core.Promo{Code: "USED01", Kind: core.PromoMoney, Value: 100, MaxUses: 1000})
+	for _, code := range []string{"HOT100", "USED01"} {
+		if _, err := e.c.ApplyPromo(ctx, e.user.ID, code); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 11 {
+		for code, want := range map[string]error{"USED01": core.ErrPromoUsed, "HOT100": core.ErrPromoExhausted, "OLD001": core.ErrPromoExpired, "NEEDSUB": core.ErrPromoNeedSub, "OFF001": core.ErrPromoNotFound} {
+			if _, err := e.c.ApplyPromo(ctx, e.user.ID, code); !errors.Is(err, want) {
+				t.Fatalf("%s: ждали %v, получили %v", code, want, err)
+			}
+		}
+	}
+	for i := range 300 {
+		u, err := e.c.Register(ctx, int64(7000+i), "fan", "ru")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.c.ApplyPromo(ctx, u.ID, "HOT100"); !errors.Is(err, core.ErrPromoExhausted) {
+			t.Fatalf("абонент %d: ждали ErrPromoExhausted, получили %v", i, err)
+		}
+	}
+	if _, err := e.c.ApplyPromo(ctx, e.user.ID, "GOOD01"); err != nil {
+		t.Fatalf("действующий код после чужих закончившихся: %v", err)
+	}
+	e.process(t)
+	for _, a := range e.notes.ToAdmins {
+		if a.Key == "admin.promo_bruteforce" {
+			t.Fatal("закончившийся код поднял тревогу о подборе")
+		}
+	}
+}
