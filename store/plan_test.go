@@ -48,3 +48,12 @@ func TestRefStatsPlanUsesIndex(t *testing.T) {
 		t.Log(plan)
 	}
 }
+
+// Зависшие задачи ищутся на каждом проходе очереди, раз в секунду: запрос читает только невыполненные старше часа,
+// а не всю очередь с выполненными.
+func TestStuckTasksPlanUsesIndex(t *testing.T) {
+	plan := planOf(t, stuckTasksSQL, "a", "b", 1)
+	if !strings.Contains(plan, "SEARCH outbox USING INDEX outbox_open") || strings.Contains(plan, "SCAN") || strings.Contains(plan, "TEMP B-TREE") {
+		t.Fatalf("поиск зависших задач без индекса:\n%s", plan)
+	}
+}

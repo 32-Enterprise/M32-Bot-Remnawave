@@ -73,11 +73,13 @@ func (s *CoreStore) TaskFailed(ctx context.Context, id int64, attempts int, next
 	return err
 }
 
+// stuckTasksSQL ищет зависшие задачи по индексу outbox_open. Порядок по created_at, а не по id: с ним SQLite берёт
+// индекс, а не обходит всю таблицу.
+const stuckTasksSQL = "SELECT " + taskCols + ` FROM outbox
+	WHERE done_at IS NULL AND alerted = 0 AND kind NOT IN (?, ?) AND created_at < ? ORDER BY created_at, id`
+
 func (s *CoreStore) StuckTasks(ctx context.Context, before time.Time) ([]core.Task, error) {
-	rows, err := s.db.R.QueryContext(ctx,
-		"SELECT "+taskCols+` FROM outbox
-		 WHERE done_at IS NULL AND alerted = 0 AND kind NOT IN (?, ?) AND created_at < ? ORDER BY id`,
-		core.KindNotifyAdmin, core.KindNotifyOwner, before.Unix())
+	rows, err := s.db.R.QueryContext(ctx, stuckTasksSQL, core.KindNotifyAdmin, core.KindNotifyOwner, before.Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -108,4 +110,9 @@ func (t *coreTx) MarkAlerted(ids []int64) error {
 		}
 	}
 	return nil
+}
+
+func (t *coreTx) PruneTasks(before time.Time) error {
+	_, err := t.q.ExecContext(t.ctx, "DELETE FROM outbox WHERE done_at < ?", before.Unix())
+	return err
 }

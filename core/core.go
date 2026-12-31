@@ -139,6 +139,8 @@ type Tx interface {
 	AddNotice(userID int64, kind, ref string, at time.Time) (bool, error)
 	// MarkAlerted отмечает, что о задачах админу уже сообщили.
 	MarkAlerted(ids []int64) error
+	// PruneTasks стирает задачи, выполненные раньше before. Невыполненные остаются.
+	PruneTasks(before time.Time) error
 
 	CreatePayment(p Payment) (int64, error)
 	Payment(id int64) (Payment, error)

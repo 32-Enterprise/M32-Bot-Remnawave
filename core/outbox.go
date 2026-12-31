@@ -23,6 +23,9 @@ type Task struct {
 // stuckAfter это срок, после которого о зависшей задаче узнаёт админ.
 const stuckAfter = time.Hour
 
+// doneTasksKeep это сколько хранятся выполненные задачи: дальше они не нужны никому, а база и бэкапы росли бы с ними.
+const doneTasksKeep = 30 * 24 * time.Hour
+
 // backoff это пауза перед следующей попыткой: 5 с, 30 с, 2 мин, 10 мин, дальше каждые 30 мин.
 func backoff(attempts int) time.Duration {
 	steps := []time.Duration{5 * time.Second, 30 * time.Second, 2 * time.Minute, 10 * time.Minute}

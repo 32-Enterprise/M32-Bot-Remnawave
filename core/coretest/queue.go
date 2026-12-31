@@ -1,6 +1,7 @@
 package coretest
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"sort"
@@ -46,14 +47,14 @@ func (s *Store) row(id int64) *taskRow {
 }
 
 // TaskDone и TaskFailed, как запись в SQLite, отказывают с оборванным ctx.
-func (s *Store) TaskDone(ctx context.Context, id int64, _ time.Time) error {
+func (s *Store) TaskDone(ctx context.Context, id int64, at time.Time) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if r := s.row(id); r != nil {
-		r.done = true
+		r.done, r.doneAt = true, at
 		return nil
 	}
 	return core.ErrNotFound
@@ -82,6 +83,7 @@ func (s *Store) StuckTasks(_ context.Context, before time.Time) ([]core.Task, er
 			out = append(out, r.Task)
 		}
 	}
+	slices.SortStableFunc(out, func(a, b core.Task) int { return cmp.Compare(a.CreatedAt.Unix(), b.CreatedAt.Unix()) })
 	return out, nil
 }
 
@@ -91,5 +93,11 @@ func (t *tx) MarkAlerted(ids []int64) error {
 			t.st.tasks[i].alerted = true
 		}
 	}
+	return nil
+}
+
+// PruneTasks сравнивает по секундам, как SQLite.
+func (t *tx) PruneTasks(before time.Time) error {
+	t.st.tasks = slices.DeleteFunc(t.st.tasks, func(r taskRow) bool { return r.done && r.doneAt.Unix() < before.Unix() })
 	return nil
 }

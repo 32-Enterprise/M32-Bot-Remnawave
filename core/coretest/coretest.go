@@ -53,6 +53,7 @@ type taskRow struct {
 	nextAt  time.Time
 	lastErr string
 	done    bool
+	doneAt  time.Time
 	alerted bool
 }
 
