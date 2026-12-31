@@ -26,13 +26,27 @@ func (s *Store) SubsInPanel(_ context.Context) ([]core.Subscription, error) {
 func (s *Store) DueTasks(_ context.Context, now time.Time, limit int) ([]core.Task, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var out []core.Task
+	var due []taskRow
 	for _, r := range s.st.tasks {
-		if !r.done && !r.nextAt.After(now) && len(out) < limit {
-			t := r.Task
-			t.Payload = slices.Clone(t.Payload)
-			out = append(out, t)
+		if !r.done && !r.nextAt.After(now) {
+			due = append(due, r)
 		}
+	}
+	// Порядок как в SQLite: массовые после остальных, дальше по сроку в секундах и номеру.
+	slices.SortStableFunc(due, func(a, b taskRow) int {
+		if a.bulk != b.bulk {
+			if b.bulk {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Or(cmp.Compare(a.nextAt.Unix(), b.nextAt.Unix()), cmp.Compare(a.ID, b.ID))
+	})
+	var out []core.Task
+	for _, r := range due[:min(limit, len(due))] {
+		t := r.Task
+		t.Payload = slices.Clone(t.Payload)
+		out = append(out, t)
 	}
 	return out, nil
 }
@@ -79,7 +93,7 @@ func (s *Store) StuckTasks(_ context.Context, before time.Time) ([]core.Task, er
 	defer s.mu.Unlock()
 	var out []core.Task
 	for _, r := range s.st.tasks {
-		if !r.done && !r.alerted && r.Kind != core.KindNotifyAdmin && r.Kind != core.KindNotifyOwner && r.CreatedAt.Before(before) {
+		if !r.alerted && r.stuck(before) {
 			out = append(out, r.Task)
 		}
 	}

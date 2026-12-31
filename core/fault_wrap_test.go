@@ -842,6 +842,13 @@ func (s faultTx) Enqueue(a0 string, a1 []byte, a2 time.Time) (_ int64, err error
 	return
 }
 
+func (s faultTx) EnqueueBulk(a0 string, a1 []byte, a2 time.Time) (err error) {
+	if err = s.f.hit("Tx.EnqueueBulk"); err == nil {
+		return s.Tx.EnqueueBulk(a0, a1, a2)
+	}
+	return
+}
+
 func (s faultTx) ExtraDevicesEnded(a0 time.Time) (_ []core.Subscription, err error) {
 	if err = s.f.hit("Tx.ExtraDevicesEnded"); err == nil {
 		return s.Tx.ExtraDevicesEnded(a0)

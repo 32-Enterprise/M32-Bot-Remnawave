@@ -57,3 +57,11 @@ func TestStuckTasksPlanUsesIndex(t *testing.T) {
 		t.Fatalf("поиск зависших задач без индекса:\n%s", plan)
 	}
 }
+
+// Задачи берутся сразу в порядке очереди: срочные раньше массовых, без сортировки всего хвоста.
+func TestDueTasksPlanUsesIndex(t *testing.T) {
+	plan := planOf(t, dueTasksSQL, 1, 50)
+	if !strings.Contains(plan, "SEARCH outbox USING INDEX outbox_due (bulk=? AND next_at<?)") || strings.Contains(plan, "TEMP B-TREE") {
+		t.Fatalf("очередь без индекса:\n%s", plan)
+	}
+}

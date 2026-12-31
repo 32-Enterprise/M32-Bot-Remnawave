@@ -42,7 +42,7 @@ func syncSettingSubs(tx Tx, items []settingPayload, now time.Time) error {
 		if !s.Live(now) {
 			continue // срок пробного вышел, его закроет ExpireDue
 		}
-		if err := enqueueSync(tx, s.ID, now); err != nil {
+		if err := enqueueBulkSync(tx, s.ID, now); err != nil {
 			return err
 		}
 	}
