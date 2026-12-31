@@ -28,8 +28,21 @@ type TextEditor interface {
 // maxButton это предел подписи кнопки Telegram.
 const maxButton = 64
 
-// textLimit это предел длины текста по ключу: подписи кнопок (btn.*) до 64 знаков, остальное до 4096.
+// Пределы счёта звёздами: заголовок до 32 знаков, описание до 255.
+const (
+	maxInvoiceTitle = 32
+	maxInvoiceDesc  = 255
+)
+
+// textLimit это предел длины текста по ключу: подписи кнопок (btn.*) до 64 знаков, заголовок и описание счёта
+// звёздами по пределам Telegram, остальное до 4096.
 func textLimit(key string) int {
+	switch key {
+	case "stars.title", "stars.sub_title", "app.stars_title":
+		return maxInvoiceTitle
+	case "stars.desc", "stars.sub_desc", "app.stars_desc":
+		return maxInvoiceDesc
+	}
 	if strings.HasPrefix(key, "btn.") {
 		return maxButton
 	}
@@ -113,8 +126,8 @@ func (c *Core) SetText(ctx context.Context, actor Actor, key, lang, value string
 	return err
 }
 
-// ChangeText меняет текст бота для языка. Только владелец. Неизвестная подстановка, подпись кнопки длиннее 64 знаков
-// и сообщение длиннее 4096 не сохраняются. Любая правка применяется после «Да» владельца в Telegram.
+// ChangeText меняет текст бота для языка. Только владелец. Неизвестная подстановка и текст длиннее предела
+// (textLimit) не сохраняются. Любая правка применяется после «Да» владельца в Telegram.
 func (c *Core) ChangeText(ctx context.Context, actor Actor, key, lang, value string) (TextResult, error) {
 	if c.texts == nil {
 		return TextResult{}, ErrInternal
