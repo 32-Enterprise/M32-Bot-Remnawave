@@ -23,7 +23,8 @@ var ErrAlreadyRefunded = errors.New("оплата уже возвращена")
 // уплаченным звёздам и текущему курсу, отдельной транзакцией: Telegram звёзды уже списал, и деньги не должны
 // пропасть ни при какой ошибке продления. Потом продление на 30 дней с баланса. Если продлить нельзя
 // (тариф скрыт, абонент сменил тариф, денег по новой цене не хватает), деньги остаются на балансе,
-// абонент и админы получают уведомление. Номер списания от Telegram уникален, повтор ничего не делает.
+// абонент и админы получают уведомление. Не хватает только на докупленные устройства: срок продлевается без них
+// (starsNoDevices). Номер списания от Telegram уникален, повтор ничего не делает.
 // first: это первое списание новой подписки, его номер нужен, чтобы отменить подписку в Telegram. Абонент забанен
 // или перешёл на другой тариф: подписка отменяется в Telegram, следующих списаний без услуги не будет.
 // Первое списание второй подписки на тот же тариф, пока идёт первая (счёт выставлен до неё): вторая отменяется
@@ -90,7 +91,11 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 		} else if err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
-		sub, err = c.buyTx(tx, userID, tariffID, recurringDays, requestKey("recurring_renew", chargeID), now)
+		key := requestKey("recurring_renew", chargeID)
+		sub, err = c.buyTx(tx, userID, tariffID, recurringDays, key, now)
+		if errors.Is(err, ErrNotEnoughMoney) {
+			sub, err = c.starsNoDevices(tx, userID, tariffID, key, now, err)
+		}
 		return err
 	})
 	if done {
@@ -118,6 +123,29 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 		return Subscription{}, err
 	}
 	return sub, nil
+}
+
+// starsNoDevices продлевает подписку автоплатежом звёздами без докупленных устройств: сумма в Telegram постоянная,
+// и устройства, докупленные после оформления, в неё не входят. Они работают до конца оплаченного срока, как перед
+// подаренными днями, абонент об этом узнаёт. Устройств нет или денег не хватает и на сам срок: ошибка short.
+func (c *Core) starsNoDevices(tx Tx, userID, tariffID int64, key string, now time.Time, short error) (Subscription, error) {
+	s, err := tx.SubByUser(userID)
+	if errors.Is(err, ErrNotFound) || err == nil && s.renewDevices(tariffID, now) == 0 {
+		return Subscription{}, short
+	}
+	if err != nil {
+		return Subscription{}, err
+	}
+	s.endPaidDevices(now)
+	if _, err := tx.SaveSub(s); err != nil {
+		return Subscription{}, err
+	}
+	sub, err := c.buyTx(tx, userID, tariffID, recurringDays, key, now)
+	if err != nil {
+		return Subscription{}, err
+	}
+	return sub, enqueueNotify(tx, NotifyTask{UserID: userID, Key: "notify.stars_no_devices",
+		Vars: map[string]string{"devices": s.ExtraDevicesUntil.Format("02.01.2006"), "until": sub.ExpiresAt.Format("02.01.2006")}}, now)
 }
 
 // subAfterCharge отдаёт подписку абонента после списания, которое её сейчас не продлевало. Нет подписки: пустая.
@@ -236,13 +264,18 @@ func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 	return c.coverRest(tx, p.UserID, rest-take, now)
 }
 
-// StarsFor30 отдаёт цену автоплатежа звёздами на тариф: 30-дневный срок по текущему курсу, с округлением вверх.
-// 0 значит, что автоплатёж звёздами недоступен: выключен, нет 30-дневного срока или курс не задан.
-func (c *Core) StarsFor30(t Tariff) int64 {
+// StarsFor30 отдаёт цену автоплатежа звёздами на тариф для абонента: 30-дневный срок вместе с докупленными
+// устройствами, как у продления (renewPrice), по текущему курсу, с округлением вверх. 0 значит, что автоплатёж
+// звёздами недоступен: выключен, нет 30-дневного срока или курс не задан.
+func (c *Core) StarsFor30(ctx context.Context, userID int64, t Tariff) (int64, error) {
 	rate := c.cfg.Int("stars.rate")
-	p, ok := t.period(30)
+	p, ok := t.period(recurringDays)
 	if !c.cfg.Bool("stars.subscription") || !c.cfg.Bool("stars.enabled") || !ok || rate <= 0 || p.Price <= 0 {
-		return 0
+		return 0, nil
 	}
-	return (p.Price + rate - 1) / rate
+	sub, err := c.store.SubByUser(ctx, userID)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return 0, err
+	}
+	return (c.renewPrice(t, p, sub, err == nil, c.clock.Now()) + rate - 1) / rate, nil
 }
