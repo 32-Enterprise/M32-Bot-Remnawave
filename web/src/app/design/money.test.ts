@@ -21,7 +21,14 @@ const me: MeResponse = {
   ],
 }
 const tariffs = golden<TariffsResponse>('tariffs')
-const DICT = { 'app.money': '{amount} ₽', 'app.buy_pay': 'Оплатить с баланса', 'app.buy_topup_diff': 'Пополнить на {amount}', 'app.wd_cancel': 'Отмена', 'app.autopay_label': 'Списывать автоматически' }
+const DICT = {
+  'app.trial_confirm': 'Пробный на {days|день|дня|дней}, затем «{tariff}»',
+  'app.trial_after': 'После пробного включится «{tariff}» на {days|день|дня|дней}',
+  'app.trial_period_title': 'Срок после пробного',
+  'app.buy_period_title': 'Срок покупки',
+  'app.buy_days': '{days|день|дня|дней}',
+  'app.money': '{amount} ₽', 'app.buy_pay': 'Оплатить с баланса', 'app.buy_topup_diff': 'Пополнить на {amount}', 'app.wd_cancel': 'Отмена', 'app.autopay_label': 'Списывать автоматически',
+}
 
 let cleanup: (() => void) | undefined
 afterEach(() => {
@@ -154,6 +161,22 @@ describe('лист денег Worker', () => {
     s.button('Пополнить на 100 ₽').click()
     await settle()
     expect(topup).toHaveBeenCalledWith('yookassa', 10_000)
+  })
+
+  it('платный пробный: лист говорит, на сколько дней пробный и что включится после него', async () => {
+    const paidTrial = vi.fn(async () => ({}))
+    const s = setup({ paidTrial: paidTrial as never }, { paid_trial: { price: 1_000, days: 3, free_too: false } })
+    const done = s.sheet.open({ action: 'trialPaid', tariff_id: 1, days: 30 })
+    await settle()
+    const name = tariffs.tariffs.find((x) => x.id === 1)!.name
+    expect(s.root.textContent).toContain(`Пробный на 3 дня, затем «${name}»`)
+    expect(s.root.textContent).toContain(`После пробного включится «${name}» на 30 дней`)
+    const terms = [...s.root.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent])
+    expect(terms).toContainEqual(['Срок после пробного', '30 дней'])
+    expect(s.root.textContent).not.toContain('Срок покупки')
+    await s.sheet.pay()
+    expect(await done).toEqual({ action: 'trialPaid', status: 'paid' })
+    expect(paidTrial).toHaveBeenCalledWith(1, 30, 1_000, expect.any(String))
   })
 
   it('закрыл до оплаты: E7005, списаний нет', async () => {

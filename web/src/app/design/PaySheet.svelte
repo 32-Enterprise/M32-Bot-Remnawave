@@ -20,6 +20,7 @@
   const TITLES = { buy: 'app.buy_title', trialPaid: 'app.trial_title', giftBuy: 'app.gift_title', topup: 'app.topup_title' } as const
   const ask = $derived(sheet.ask)
   const step = $derived(sheet.step)
+  const trial = $derived(ask?.action === 'trialPaid' ? (m?.paid_trial ?? null) : null)
   const short = $derived(sheet.price === null ? 0 : missing(sheet.price, sheet.balance))
   const title = $derived(ask ? (ask.action === 'buy' && sheet.title) || $t(TITLES[ask.action]) : '')
   const watch = $derived(sheet.watch)
@@ -46,9 +47,10 @@
     <h2 class="wd-title">{title}</h2>
 
     {#if step.kind === 'confirm' && ask.action !== 'topup'}
+      {#if trial && sheet.title}<p class="wd-note">{$t('app.trial_confirm', { days: trial.days, tariff: sheet.title })}</p>{/if}
       <dl class="wd-sum">
-        {#if sheet.title && ask.action !== 'buy'}<dt>{$t('app.buy_title')}</dt><dd>{sheet.title}</dd>{/if}
-        <dt>{$t('app.buy_period_title')}</dt>
+        {#if sheet.title && ask.action === 'giftBuy'}<dt>{$t('app.buy_title')}</dt><dd>{sheet.title}</dd>{/if}
+        <dt>{$t(ask.action === 'trialPaid' ? 'app.trial_period_title' : 'app.buy_period_title')}</dt>
         <dd>{$t('app.buy_days', { days: ask.days })}</dd>
         <dt>{$t('app.buy_price')}</dt>
         <dd class="num price">{sheet.price === null ? '…' : sum(sheet.price)}</dd>
@@ -56,6 +58,7 @@
         <dd class="num">{sum(sheet.balance)}</dd>
         {#if short > 0}<dt>{$t('app.buy_missing')}</dt><dd class="num">{sum(short)}</dd>{/if}
       </dl>
+      {#if trial && sheet.title}<p class="wd-note">{$t('app.trial_after', { tariff: sheet.title, days: ask.days })}</p>{/if}
       {#if sheet.queuedAt}<p class="wd-note">{$t('app.buy_queued', { date: date(sheet.queuedAt, lang) })}</p>{/if}
     {:else if step.kind === 'topup'}
       <p class="wd-note">{$t('app.topup_amount')}: <b class="num">{sum(step.amount)}</b></p>
