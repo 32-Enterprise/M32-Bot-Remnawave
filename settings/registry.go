@@ -260,7 +260,7 @@ var base = []Def{
 	{Key: "legal.version", Kind: KindString, Default: "1", Group: "legal",
 		Desc: "Версия оферты и политики. Сменили документы: поменяйте версию, и абоненты согласятся снова"},
 	{Key: "promo.days_max_uses", Kind: KindInt, Default: "100", Group: "trial",
-		Desc: "Наибольшее число активаций промокода на дни. У такого промокода предел активаций обязателен, без него ставится 1"},
+		Desc: "Наибольшее число активаций промокода на дни: код с пределом больше не сохранится"},
 	{Key: "http.addr", Kind: KindString, Default: "127.0.0.1:8080", Group: "http", Restart: true,
 		Desc: "Адрес, на котором сервис принимает вебхуки (за обратным прокси с https). Применяется после перезапуска"},
 	{Key: "http.trusted_proxies", Kind: KindString, Default: "127.0.0.1,::1", Group: "http",

@@ -49,28 +49,24 @@ const maxPromoMoney = 1_000_000
 
 // savePromoTx сохраняет промокод внутри транзакции действия админа. Промокод на деньги и на дни это ценность
 // абонентам, поэтому его заводит и включает только админ с правом grant, а помощник так начисляющий шлёт владельцу тревогу.
-// У промокода на дни предел активаций обязателен: не задан, ставится 1, больше promo.days_max_uses нельзя.
-// У промокода на деньги предел активаций тоже обязателен: без него код не сохраняется и не включается
-// (новые аккаунты Telegram бесплатны, а деньги с баланса уходят на другой аккаунт подарком).
+// Предел активаций обязателен: без него код не сохраняется и не включается (новые аккаунты Telegram бесплатны,
+// а деньги с баланса уходят на другой аккаунт подарком). У промокода на дни он не больше promo.days_max_uses.
 func (c *Core) savePromoTx(ctx context.Context, tx Tx, a Admin, p *Promo, now time.Time) (string, map[string]string, error) {
 	if permits(a, PermGrant) != nil {
 		// Второе право решает вид промокода: отказ пишется в журнал с видом, транзакция откатывается.
 		return "", nil, refuse("promo.save."+string(p.Kind), ErrForbidden)
 	}
+	if p.MaxUses == 0 {
+		return "", nil, WithDetail(ErrInvalid, "промокоду нужен лимит активаций, от 1")
+	}
 	if p.Kind == PromoMoney {
-		if p.MaxUses == 0 {
-			return "", nil, WithDetail(ErrInvalid, "у промокода на деньги нужен лимит активаций")
-		}
 		if err := c.helperMoney(ctx, tx, a, "promo.save", 0, p.Value, now); err != nil {
 			return "", nil, err
 		}
 	}
 	if p.Kind == PromoDays {
-		if p.MaxUses == 0 {
-			p.MaxUses = 1
-		}
-		if int64(p.MaxUses) > c.cfg.Int("promo.days_max_uses") {
-			return "", nil, ErrInvalid
+		if limit := c.cfg.Int("promo.days_max_uses"); int64(p.MaxUses) > limit {
+			return "", nil, WithDetail(ErrInvalid, "активаций у промокода на дни не больше "+itoa(limit)+" (настройка promo.days_max_uses)")
 		}
 		if err := c.ownerWeb(ctx, tx, a, "promo.days", p.Code+", "+itoa(p.Value)+" дн., активаций "+itoa(int64(p.MaxUses)), now); err != nil {
 			return "", nil, err

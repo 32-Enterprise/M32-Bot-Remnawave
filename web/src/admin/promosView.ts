@@ -1,7 +1,7 @@
 import type { AdminPromo } from '../lib/types.gen'
 import { dt, rub } from './format'
 
-// Форма промокода со всеми полями ядра. Правила (код, пределы активаций, деньги только с лимитом, тариф только
+// Форма промокода со всеми полями ядра. Правила (код, пределы активаций, тариф только
 // у кода на дни) проверяет сервер, здесь только разбор полей ввода.
 export interface PromoForm {
   id: number // 0 у нового
@@ -10,7 +10,7 @@ export interface PromoForm {
   days: string
   kop: number | null // сумма денежного кода в копейках
   tariffId: number // тариф для кода на дни, если у абонента нет подписки; 0 без тарифа
-  maxUses: string // пусто или 0 значит без лимита
+  maxUses: string // сколько раз код сработает, от 1
   newOnly: boolean
   until: string // ГГГГ-ММ-ДД, пусто значит бессрочно
   active: boolean
@@ -55,8 +55,8 @@ const whole = (s: string) => (/^\d{1,9}$/.test(s.trim()) ? Number(s.trim()) : nu
 export function formToPromo(f: PromoForm): { body: PromoBody | null; error: string } {
   const value = f.kind === 'days' ? whole(f.days) : f.kop
   if (value === null) return { body: null, error: f.kind === 'days' ? 'Дни: целое число' : 'Сумма в рублях, например 100 или 50,5' }
-  const uses = f.maxUses.trim() === '' ? 0 : whole(f.maxUses)
-  if (uses === null) return { body: null, error: 'Активаций: целое число, 0 без лимита' }
+  const uses = whole(f.maxUses)
+  if (!uses) return { body: null, error: 'Активаций: целое число от 1' }
   if (f.until && !/^\d{4}-\d{2}-\d{2}$/.test(f.until)) return { body: null, error: 'Срок: дата' }
   return {
     body: {

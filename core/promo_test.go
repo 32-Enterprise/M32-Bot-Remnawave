@@ -46,7 +46,7 @@ func TestPromoDays(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	sub := e.bought(t)
-	e.promo(t, core.Promo{Code: "WEEK07", Kind: core.PromoDays, Value: 7})
+	e.promo(t, core.Promo{Code: "WEEK07", Kind: core.PromoDays, Value: 7, MaxUses: 10})
 	if _, err := e.c.ApplyPromo(ctx, e.user.ID, "week07"); err != nil {
 		t.Fatal(err)
 	}
@@ -60,11 +60,11 @@ func TestPromoDaysWithoutSub(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
-	e.promo(t, core.Promo{Code: "NOTARIFF", Kind: core.PromoDays, Value: 7})
+	e.promo(t, core.Promo{Code: "NOTARIFF", Kind: core.PromoDays, Value: 7, MaxUses: 10})
 	if _, err := e.c.ApplyPromo(ctx, e.user.ID, "NOTARIFF"); !errors.Is(err, core.ErrPromoNeedSub) {
 		t.Fatalf("код без тарифа и без подписки: ждали ErrPromoNeedSub, получили %v", err)
 	}
-	e.promo(t, core.Promo{Code: "FREE07", Kind: core.PromoDays, Value: 7, TariffID: tr.ID})
+	e.promo(t, core.Promo{Code: "FREE07", Kind: core.PromoDays, Value: 7, MaxUses: 10, TariffID: tr.ID})
 	if _, err := e.c.ApplyPromo(ctx, e.user.ID, "FREE07"); err != nil {
 		t.Fatal(err)
 	}
@@ -256,5 +256,33 @@ func TestPromoSpentCodeNotCountedAsGuess(t *testing.T) {
 		if a.Key == "admin.promo_bruteforce" {
 			t.Fatal("закончившийся код поднял тревогу о подборе")
 		}
+	}
+}
+
+// Код на дни без предела активаций не сохраняется и не включается молча с одной активацией: отказ говорит, чего не хватает.
+func TestDaysPromoZeroUsesNotSilentlyOne(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	for uses, text := range map[int]string{0: "нужен лимит активаций", 101: "не больше 100"} {
+		p, err := e.c.SavePromo(ctx, core.AsActor(owner), core.Promo{Code: "WEEK07", Kind: core.PromoDays, Value: 7, MaxUses: uses, Active: true})
+		if !errors.Is(err, core.ErrInvalid) || !strings.Contains(err.Error(), text) {
+			t.Errorf("лимит %d: ждали отказ с «%s», получили %+v, %v", uses, text, p, err)
+		}
+	}
+	// Так код на дни без предела приходит при переносе из другого бота: выключенным.
+	var id int64
+	if err := e.st.Tx(ctx, func(tx core.Tx) error {
+		var err error
+		id, err = tx.SavePromo(core.Promo{Code: "MOVED7", Kind: core.PromoDays, Value: 7, Uses: 3, CreatedAt: t0})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.SetPromoActive(ctx, core.AsActor(owner), id, true); !errors.Is(err, core.ErrInvalid) || !strings.Contains(err.Error(), "нужен лимит активаций") {
+		t.Fatalf("включение кода без предела: ждали отказ с пояснением, получили %v", err)
+	}
+	page, err := e.c.Promos(ctx, core.AsActor(owner), 0)
+	if err != nil || len(page.Items) != 1 || page.Items[0].Active || page.Items[0].MaxUses != 0 {
+		t.Fatalf("код без предела изменился: %+v, %v", page.Items, err)
 	}
 }
