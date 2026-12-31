@@ -215,6 +215,30 @@ describe('«Свой»: архив', () => {
 })
 
 describe('«Свой»: превью и журнал', () => {
+  it('«Сделать активным» у архива, который уже в превью: хост и журнал прежние, переключатели доходят до дизайна', async () => {
+    server({ 'POST /miniapp/designs/activate': { ...listed, items: [{ ...active, active: false }, { ...older, active: true }] } })
+    const root = await showScreen(Brand)
+    await pickCustom(root)
+    await previewReady()
+    const row = () => root.querySelector<HTMLElement>('.cd tbody tr:nth-child(2)')!
+    button(row(), 'Превью').click()
+    await settle()
+    const p = await previewReady(2)
+    p.o.onLog('hello', '1.0.0')
+    p.o.onLog('ready', '')
+    await settle()
+    button(row(), 'Сделать активным').click()
+    await settle()
+    await settle()
+    expect(rowsText(root)[1]).toContain('активный')
+    expect(previews).toHaveLength(2)
+    expect(p.stopped).toBe(false)
+    expect(journal(root)).toHaveLength(2)
+    button(root.querySelector<HTMLElement>('.tools')!, '430').click()
+    await settle()
+    expect(p.sets.at(-1)).toMatchObject({ viewport: { width: 430 } })
+  })
+
   it('состояние, тема и ширина уходят в превью, журнал показывает hello, ready, отказ и ошибку JS', async () => {
     server()
     document.documentElement.dataset.theme = 'light'
