@@ -18,8 +18,9 @@ export function createTexts() {
     /** Все тексты разом: их получает свой дизайн Mini App в init. */
     dict: { subscribe: dict.subscribe } as Readable<Record<string, string>>,
     set(r: TextsResponse) {
-      dict.set(r.texts)
+      // Язык раньше текстов: подписчик dict читает lang, и пара у него всегда от одного ответа.
       lang.set(r.lang)
+      dict.set(r.texts)
     },
   }
 }

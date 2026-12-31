@@ -55,6 +55,15 @@ describe('экран «Выводы»', () => {
     expect(calls.at(-1)?.path).toBe('/withdrawals?q=%40user3001')
   })
 
+  it('прокси ответил 502 без тела: список не загрузился, а не «заявок нет»', async () => {
+    session.me = golden<AdminMe>('admin_me_owner')
+    fakeServer({ 'GET /withdrawals': () => new Response('', { status: 502 }) })
+    const root = await showScreen(Withdrawals)
+    expect(root.querySelector('.note.danger')?.textContent).toContain('Сервер не ответил, код 502')
+    expect(root.textContent).toContain('Список не загрузился')
+    expect(root.textContent).not.toContain('Заявок, которые ждут решения, нет')
+  })
+
   it('карточка: реквизиты целиком, «Выплачено» через подтверждение', async () => {
     session.me = golden<AdminMe>('admin_me_owner')
     const calls = fakeServer({ 'GET /withdrawals': list, [`GET /withdrawals/${item.id}`]: card, [`POST /withdrawals/${item.id}/paid`]: {} })
