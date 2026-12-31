@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/pay"
@@ -46,7 +47,7 @@ func fakeAPI(ops []map[string]any) http.Handler {
 // hook собирает подписанное уведомление. extra перекрывает поля после подписи полей из документации.
 func hook(label string, withdraw int64, secret string, extra url.Values) *http.Request {
 	f := url.Values{"notification_type": {"card-incoming"}, "operation_id": {"777"}, "amount": {rubles(withdraw - withdraw/200)},
-		"currency": {rubleCode}, "datetime": {"2026-11-27T10:15:00Z"}, "sender": {""}, "codepro": {"false"},
+		"currency": {rubleCode}, "datetime": {time.Now().UTC().Format(time.RFC3339)}, "sender": {""}, "codepro": {"false"},
 		"label": {label}, "withdraw_amount": {rubles(withdraw)}}
 	for k, v := range extra {
 		f[k] = v

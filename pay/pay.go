@@ -35,14 +35,8 @@ var ErrBadSignature = errors.New("подпись вебхука не сходи�
 // (core.ErrOtherInvoice): ядро пишет в журнал, что оплата не совпала с платежом.
 var ErrOtherInvoice = core.ErrOtherInvoice
 
-// clockSlack это запас на расхождение часов кассы и сервера.
-const clockSlack = 5 * time.Minute
-
-// PaidBefore говорит, что касса приняла оплату до создания платежа (с запасом на расхождение часов):
-// это оплата другого счёта с тем же номером заказа. Неизвестное время (ноль) ничего не доказывает.
-func PaidBefore(at time.Time, p core.Payment) bool {
-	return !at.IsZero() && !p.CreatedAt.IsZero() && at.Before(p.CreatedAt.Add(-clockSlack))
-}
+// PaidBefore говорит, что касса приняла оплату до создания платежа, с запасом на расхождение часов (core.PaidBefore).
+func PaidBefore(at time.Time, p core.Payment) bool { return core.PaidBefore(at, p) }
 
 // CoreGateways переводит список касс в список для ядра.
 func CoreGateways(list []Gateway) []core.Gateway {

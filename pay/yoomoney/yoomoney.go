@@ -266,6 +266,10 @@ func parse(f url.Values) (core.GatewayEvent, error) {
 		k = w
 	}
 	ev.ExtAmount, ev.Status = k, core.PayPaid
+	// datetime входит в подпись: по времени перевода ядро отличает перевод по другому счёту с тем же label.
+	if at, err := time.Parse(time.RFC3339, f.Get("datetime")); err == nil {
+		ev.ExtPaidAt = at
+	}
 	return ev, nil
 }
 
