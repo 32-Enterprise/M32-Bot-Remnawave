@@ -57,7 +57,7 @@ func (a *App) me(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
 		return nil, err
 	}
 	out.TrialAvailable = a.Core.TrialOpen(au.User, hasSub)
-	out.PaidTrial = paidTrialView(a.Core)
+	out.PaidTrial = paidTrialView(a.Core, au.User)
 	if out.Recurring, err = a.recurringView(r, au.User.ID); err != nil {
 		return nil, err
 	}
@@ -153,6 +153,15 @@ func (a *App) texts(w http.ResponseWriter, r *http.Request) (any, error) {
 		lang = a.guessLang(r)
 	}
 	return TextsResponse{Lang: lang, Texts: a.Texts(lang, "app.", "err.")}, nil
+}
+
+// pageLang это язык ошибки, у которой абонент ещё не известен (вход, закрытая сессия, слишком частые запросы): как
+// у текстов страницы. Адресов админки не касается, она на языке по умолчанию.
+func (a *App) pageLang(r *http.Request) string {
+	if !strings.HasPrefix(r.URL.Path, "/api/app/") {
+		return ""
+	}
+	return a.guessLang(r)
 }
 
 // guessLang выбирает язык для страницы без сессии: параметр lang, если это ru или en, иначе по Accept-Language.

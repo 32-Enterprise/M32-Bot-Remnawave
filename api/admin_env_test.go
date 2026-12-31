@@ -103,7 +103,7 @@ func newAdminEnvWith(t *testing.T, design Designer, photos core.PhotoUploader) *
 		profile: newAdminProfile()}
 	// Сквады пробного выбраны, как у настроенного бота: без них пробный не выдаётся, а «Нужно внимание» об этом говорит.
 	for k, v := range map[string]string{"manual.enabled": "true", "manual.details": "Карта 0000", "stars.enabled": "true", "fake.enabled": "true",
-		"recurring.enabled": "true", "trial.squads": "sq-trial"} {
+		"recurring.enabled": "true", "trial.squads": "11111111-1111-4111-8111-111111111111"} {
 		if err := e.cfg.Set(k, v); err != nil {
 			t.Fatal(err)
 		}

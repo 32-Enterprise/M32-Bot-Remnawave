@@ -16,7 +16,7 @@ import (
 func (e *subEnv) firstSub(t *testing.T) (core.Payment, string) {
 	t.Helper()
 	ctx := context.Background()
-	if err := e.c.RememberBuy(ctx, e.user.ID, e.plan.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, e.plan.ID, 30, price); err != nil {
 		t.Fatal(err)
 	}
 	p, _, err := e.c.CreateSavingPayment(ctx, e.user.ID, "fake", price, "", e.req(true))
@@ -148,7 +148,7 @@ func TestSubscriptionFirstChargeEdges(t *testing.T) {
 		prep   func(t *testing.T, e *subEnv, sub string) string // отдаёт номер подписки в уведомлении
 		ev     func(sub string) core.GatewayEvent
 		err    error // nil: зачислено
-		alerts int   // тревог админам о сумме
+		alerts int   // тревог админам о сумме, с ней платёж уходит на проверку
 	}{
 		{name: "сумма не та", ev: func(sub string) core.GatewayEvent {
 			return core.GatewayEvent{ExternalID: "charge-1", ExtAmount: price - 100, Status: core.PayPaid, Subscription: sub}
@@ -209,6 +209,9 @@ func TestSubscriptionFirstChargeEdges(t *testing.T) {
 			}
 			got := e.st.Payment(p.ID)
 			if tc.err != nil {
+				if tc.alerts > 0 {
+					before.Status = core.PayReview
+				}
 				if got.Status != before.Status || got.ExternalID != before.ExternalID || paidCount(e.st) != 0 || e.balance(t) != 0 {
 					t.Fatalf("отказ изменил платёж: было %s %q, стало %s %q, баланс %d", before.Status, before.ExternalID,
 						got.Status, got.ExternalID, e.balance(t))
@@ -234,7 +237,7 @@ func TestSubscriptionFirstChargeEdges(t *testing.T) {
 
 // Первый платёж подписки абонент платит сам, как пополнение: «Баланс пополнен», «Автоплатёж подключён» и покупка
 // тарифа из выбора. Покупка не вышла (цена выросла, пока абонент подтверждал подписку в банке): деньги на балансе,
-// и абонент знает это из «Баланс пополнен».
+// и абонент видит новую цену.
 func TestSubscriptionFirstChargeMessages(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -243,7 +246,7 @@ func TestSubscriptionFirstChargeMessages(t *testing.T) {
 		balance int64
 	}{
 		{"тариф куплен из выбора", price, []string{"notify.topup", "notify.recurring_on", "notify.bought"}, 0},
-		{"покупка не вышла", 30000, []string{"notify.topup", "notify.recurring_on"}, price},
+		{"покупка не вышла", 30000, []string{"notify.topup", "notify.recurring_on", "notify.price_changed"}, price},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -251,7 +254,7 @@ func TestSubscriptionFirstChargeMessages(t *testing.T) {
 			_, sub := e.firstSub(t)
 			if tc.price != price {
 				if _, err := e.c.SaveTariff(context.Background(), core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц",
-					Active: true, Periods: []core.Period{{Days: 30, Price: tc.price}}, Squads: []string{"a", "b"}}); err != nil {
+					Active: true, Periods: []core.Period{{Days: 30, Price: tc.price}}, Squads: []string{"a", "b"}, Version: tariffVersion(t, e.c, e.plan.ID)}); err != nil {
 					t.Fatal(err)
 				}
 			}

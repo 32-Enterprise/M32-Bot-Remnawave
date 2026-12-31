@@ -43,6 +43,16 @@ describe('заявки на вывод', () => {
     expect(v.money.map((m) => plain(m.value))).toEqual(['3 000,00 ₽', '1 000,00 ₽', '2 000,00 ₽', '2 500,00 ₽'])
   })
 
+  it('взятая в выплату: «В выплате» в строке и в карточке, с датой взятия', () => {
+    const item = { ...list.items[1]!, taken_at: '2026-01-02T09:00:00Z' }
+    expect(`${stateOf('open', true).tone}:${stateOf('open', true).text}`).toBe('warn:В выплате')
+    expect(stateOf('paid', true).text).toBe('Выплачено')
+    expect(withdrawRow(item)).toMatchObject({ status: 'В выплате', open: true })
+    const c: AdminWithdrawalCard = { item, earned: 300000, paid: 0, pending: 150000, available: 0, balance: 150000, later: 0, later_at: null }
+    expect(withdrawCard(c)).toMatchObject({ status: 'В выплате', open: true, taken: true, takenAt: dt('2026-01-02T09:00:00Z') })
+    expect(withdrawCard({ ...c, item: list.items[1]! })).toMatchObject({ status: 'Ждёт решения', taken: false, takenAt: '' })
+  })
+
   it('карточка: бонусы на удержании отдельной строкой с датой', () => {
     const c: AdminWithdrawalCard = {
       item: list.items[1]!,

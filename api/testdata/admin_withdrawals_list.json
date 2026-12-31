@@ -12,6 +12,7 @@
       "reason": "",
       "admin_tg": 0,
       "created_at": "2026-01-01T12:00:00Z",
+      "taken_at": null,
       "decided_at": null
     },
     {
@@ -26,6 +27,7 @@
       "reason": "",
       "admin_tg": 0,
       "created_at": "2026-01-01T12:00:00Z",
+      "taken_at": null,
       "decided_at": null
     }
   ],

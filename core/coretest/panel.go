@@ -144,12 +144,17 @@ func (p *Panel) Sync(_ context.Context, u core.PanelUser) (core.PanelResult, err
 		p.next++
 		ref = fmt.Sprintf("ref-%d", p.next)
 	}
-	u.Ref, u.AltUsername = ref, ""
+	keep := u.KeepDevices
+	u.Ref, u.AltUsername, u.KeepDevices = ref, "", false
 	if old, ok := p.users[ref]; ok {
-		// Как настоящая панель: имя при обновлении не меняется, пустой список сквадов сквады не меняет.
+		// Как настоящая панель: имя при обновлении не меняется, пустой список сквадов сквады не меняет, лимит устройств,
+		// которого нет в запросе, тоже.
 		u.Username = old.Username
 		if len(u.Squads) == 0 {
 			u.Squads = old.Squads
+		}
+		if keep {
+			u.Devices = old.Devices
 		}
 	}
 	u.Squads = slices.Clone(u.Squads)

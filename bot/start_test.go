@@ -68,13 +68,13 @@ func TestStartOwnMenuText(t *testing.T) {
 }
 
 // Экран режима app: приветствие заголовком с названием, строка о подписке, абзац о приложении и поддержке,
-// кнопка «Открыть» и поддержка. Таблицы нет.
+// кнопка «Открыть», поддержка и язык. Таблицы нет.
 func TestAppScreenGreeting(t *testing.T) {
 	e := newEnv(t)
 	e.set(t, "bot.mode", "app", "app.name", "Север")
 	e.text(t, userTg, "/start")
 	got := render(e.api.take())
-	if strings.Contains(got, "| ") {
+	if strings.Contains(got, "\n| ") {
 		t.Errorf("на экране app таблица:\n%s", got)
 	}
 	want := "## Привет, это Север\n\nПодписки пока нет, 3 дня можно попробовать бесплатно\n\nПодключение, оплата и ваши устройства в приложении"

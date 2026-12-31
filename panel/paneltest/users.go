@@ -16,7 +16,7 @@ type userBody struct {
 	TelegramID  tgField  `json:"telegramId"`
 	TrafficMax  int64    `json:"trafficLimitBytes"`
 	Strategy    string   `json:"trafficLimitStrategy"`
-	DeviceLimit int64    `json:"hwidDeviceLimit"`
+	DeviceLimit *int64   `json:"hwidDeviceLimit"` // нет в запросе: панель оставляет прежний, при создании общий лимит (null)
 	Squads      []string `json:"activeInternalSquads"`
 	Description *string  `json:"description"` // нет в запросе: панель оставляет прежнее
 }
@@ -46,6 +46,10 @@ func (p *Panel) view(u *User) map[string]any {
 			squads = append(squads, s)
 		}
 	}
+	var devices any
+	if !u.DeviceShared {
+		devices = u.DeviceLimit
+	}
 	out := map[string]any{
 		"username":             u.Username,
 		"status":               u.Status,
@@ -55,7 +59,7 @@ func (p *Panel) view(u *User) map[string]any {
 		"telegramId":           u.TelegramID,
 		"trafficLimitBytes":    u.TrafficMax,
 		"trafficLimitStrategy": u.Strategy,
-		"hwidDeviceLimit":      u.DeviceLimit,
+		"hwidDeviceLimit":      devices,
 		"activeInternalSquads": squads,
 		"description":          u.Description,
 		"createdAt":            u.CreatedAt.UTC().Format("2006-01-02T15:04:05.000Z"),
@@ -112,10 +116,13 @@ func (p *Panel) apply(u *User, b userBody, update bool) string {
 		return "bad status"
 	}
 	if !update {
-		u.Username = b.Username
+		u.Username, u.DeviceShared = b.Username, true
 	}
 	u.Status, u.ExpireAt = b.Status, exp
-	u.TrafficMax, u.Strategy, u.DeviceLimit = b.TrafficMax, b.Strategy, b.DeviceLimit
+	u.TrafficMax, u.Strategy = b.TrafficMax, b.Strategy
+	if b.DeviceLimit != nil {
+		u.DeviceLimit, u.DeviceShared = *b.DeviceLimit, false
+	}
 	if b.TelegramID.set {
 		u.TelegramID = b.TelegramID.id
 	}

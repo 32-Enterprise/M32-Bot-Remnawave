@@ -1,6 +1,15 @@
 package tg
 
-import "context"
+import (
+	"context"
+	"unicode/utf8"
+)
+
+// Пределы счёта в Telegram: заголовок и описание длиннее он не принимает и отклоняет счёт целиком.
+const (
+	maxInvoiceTitle = 32
+	maxInvoiceDesc  = 255
+)
 
 // InvoiceParams это счёт. Для звёзд Currency "XTR", provider_token не передаётся.
 type InvoiceParams struct {
@@ -15,12 +24,22 @@ type InvoiceParams struct {
 	SubscriptionPeriod int                   // секунды, только для CreateInvoiceLink (поддерживается 2592000)
 }
 
+// body собирает запрос счёта. Название тарифа и сумма могут сделать текст длиннее предела: лишнее обрезается,
+// чтобы счёт всё равно ушёл.
 func (p InvoiceParams) body() map[string]any {
 	req := map[string]any{
-		"title": p.Title, "description": p.Description, "payload": p.Payload,
+		"title": cutText(p.Title, maxInvoiceTitle), "description": cutText(p.Description, maxInvoiceDesc), "payload": p.Payload,
 		"currency": p.Currency, "prices": p.Prices,
 	}
 	return req
+}
+
+// cutText обрезает текст до limit знаков, на месте обрезанного многоточие.
+func cutText(s string, limit int) string {
+	if utf8.RuneCountInString(s) <= limit {
+		return s
+	}
+	return string([]rune(s)[:limit-1]) + "…"
 }
 
 // SendInvoice отправляет счёт в чат.

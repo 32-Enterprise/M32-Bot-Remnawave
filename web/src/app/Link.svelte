@@ -85,7 +85,7 @@
       {#if m.email}
         <p>{step === 'done' ? $t('app.link_email_done') : $t('app.link_email_set', { email: m.email })}</p>
       {:else if !m.email_on}
-        <p class="hint">{$t('app.link_email_none')}</p>
+        <p class="hint">{$t('app.link_email_off')}</p>
       {:else if step === 'address'}
         <p class="hint">{$t('app.link_email_none')}</p>
         <form class="stack" onsubmit={sendCode}>

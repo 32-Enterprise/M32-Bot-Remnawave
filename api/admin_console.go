@@ -38,7 +38,7 @@ func (a *adminAPI) menuGet(_ http.ResponseWriter, r *http.Request, ad adminCtx) 
 }
 
 // AdminSignal это пункт «Нужно внимание». Kind: pending_payments, withdrawals, gateway_no_keys, requests, stuck_tasks,
-// no_chat, no_support, mail_no_smtp, trial_no_squads, maintenance, setup. Screen это раздел админки, где сигнал решается, Target что открыть
+// no_chat, no_support, mail_no_smtp, mail_failing, trial_no_squads, maintenance, setup. Screen это раздел админки, где сигнал решается, Target что открыть
 // на нём (касса, вид заявки или настройка), у зависших задач кто не отвечает: panel, mail, telegram, stars или other.
 type AdminSignal struct {
 	Kind   string     `json:"kind"`
@@ -47,7 +47,7 @@ type AdminSignal struct {
 	Title  string     `json:"title"` // название кассы
 	Count  int        `json:"count"`
 	Amount int64      `json:"amount"` // сумма ждущих платежей или заявок на вывод, копейки
-	Since  *time.Time `json:"since"`  // самый старый ждущий платёж или заявка
+	Since  *time.Time `json:"since"`  // самый старый ждущий платёж или заявка, первый отказ почты
 	Users  []int64    `json:"users"`  // абоненты зависших задач, не больше 20
 }
 

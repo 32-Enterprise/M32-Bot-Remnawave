@@ -336,7 +336,7 @@ func (c *Core) dropOffers(ctx context.Context) {
 				if err := enqueueNotify(tx, NotifyTask{UserID: o.UserID, Key: "notify.recurring_not_saved"}, now); err != nil {
 					return err
 				}
-			case c.subPayment(p) && p.ExternalID != "" && (p.Status == PayPending || p.Status == PayExpired):
+			case c.subPayment(p) && p.ExternalID != "" && (p.Status == PayPending || p.Status == PayExpired || p.Status == PayReview):
 				if err := c.keepSubTx(tx, o, p, true, now); err != nil {
 					return err
 				}

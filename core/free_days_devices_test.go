@@ -22,7 +22,7 @@ func TestFreeDaysEndExtraDevices(t *testing.T) {
 		}},
 		{"промокод на дни", func(t *testing.T, e *env, n int) {
 			code := []string{"WEEK0A", "WEEK0B"}[n]
-			e.promo(t, core.Promo{Code: code, Kind: core.PromoDays, Value: 7})
+			e.promo(t, core.Promo{Code: code, Kind: core.PromoDays, Value: 7, MaxUses: 10})
 			if _, err := e.c.ApplyPromo(context.Background(), e.user.ID, code); err != nil {
 				t.Fatal(err)
 			}

@@ -57,6 +57,7 @@ func RegisterApp(s *Server, d AppDeps) *App {
 		tgIP:      &guard.Limiter{Max: tgPerIP, Window: time.Minute, Now: s.deps.Now},
 		tgID:      &guard.Limiter{Max: tgPerID, Window: tgWindow, Now: s.deps.Now}}
 	s.deps.SessionID = a.sessionID
+	s.deps.Lang = a.pageLang
 	a.sessionRoutes()
 	a.loginRoutes()
 	a.emailRoutes()

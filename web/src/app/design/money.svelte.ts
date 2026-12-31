@@ -17,7 +17,7 @@ import type { MethodParams, PayResult } from './protocol'
 export type Action = PayResult['action']
 export type MoneyAsk = ({ action: 'topup' } & MethodParams['topup']) | ({ action: 'buy' | 'trialPaid' | 'giftBuy' } & MethodParams['buy'])
 
-/** Шаг листа: цена и списание с баланса, выбор кассы, реквизиты ручной кассы, ожидание платежа. */
+/** Шаг листа: цена и списание с баланса, выбор кассы (amount: сколько нужно), реквизиты ручной кассы, ожидание платежа. */
 export type Step = { kind: 'confirm' } | { kind: 'topup'; amount: number } | { kind: 'manual'; details: string; id: number } | { kind: 'wait'; id: number }
 
 /** Опрос платежа из листа: пауза и предел ожидания, как на экране оплаты встроенного вида. */
@@ -45,6 +45,8 @@ export class MoneySheet {
   result = $state<PayResult | null>(null)
   /** Поток пополнения, как на встроенном экране: галка автоплатежа, условия и счёт с согласием. */
   topupFlow = $state<TopupFlow | null>(null)
+  /** Наименьшие суммы касс из отказов сервера, копейки. */
+  #mins = $state<Record<string, number>>({})
   #d: ModelDeps
   #onPay: (r: PayResult) => void
   #w: Watched | null = null
@@ -72,6 +74,11 @@ export class MoneySheet {
     return on(this.gateway) ? this.gateway : (this.gateways.find((g) => on(g.name))?.name ?? '')
   }
 
+  /** Сумма счёта: сколько нужно, а если касса столько не берёт, её минимум. */
+  get amount(): number {
+    return this.step.kind === 'topup' ? Math.max(this.step.amount, this.#mins[this.gate] ?? 0) : 0
+  }
+
   #fail(code: string) {
     return bridgeFail(code, get(this.#d.t))
   }
@@ -89,6 +96,7 @@ export class MoneySheet {
     this.topupFlow = this.#flows.topup
     Object.assign(this, { ask, price: null, queuedAt: null, title: '', failure: '', busy: false, watch: null, result: null })
     this.#shown = null
+    this.#mins = {}
     this.gateways = gateways
     this.gateway = (ask.action === 'topup' && ask.gateway) || gateways[0]?.name || ''
     this.balance = me.data.balance
@@ -168,7 +176,8 @@ export class MoneySheet {
     else this.#final({ action: ask.action, status: 'paid', ...(f.gift.bought ? { gift: f.gift.bought } : {}) })
   }
 
-  /** Счёт в кассе на сумму шага. Зовётся прямо из нажатия: окно оплаты в браузере открывается до ответа сервера. */
+  /** Счёт в кассе. Зовётся прямо из нажатия: окно оплаты в браузере открывается до ответа сервера. Сумма меньше
+   * минимума кассы: лист остаётся на шаге, кнопка предлагает минимум. */
   async topup(): Promise<void> {
     const w = this.#w
     const f = this.#flows
@@ -178,13 +187,16 @@ export class MoneySheet {
     this.failure = ''
     w.d.router.replace('')
     const me = get(this.#d.me)
-    await f.topup.create(gate, this.step.amount, autopayChoice(me.status === 'ready' ? me.data : null))
+    await f.topup.create(gate, this.amount, autopayChoice(me.status === 'ready' ? me.data : null))
     if (this.#w !== w) return
     this.busy = false
     const paying = /^\/pay\/(\d+)$/.exec(w.d.router.last())
     if (paying) this.#wait(Number(paying[1]))
     else if (f.topup.manual) this.step = { kind: 'manual', details: f.topup.manual.details, id: f.topup.manual.payment_id }
-    else if (f.topup.failure) this.#show(w.failure(), f.topup.failure)
+    else if (f.topup.failure) {
+      if (f.topup.min > 0) this.#mins[gate] = f.topup.min
+      this.#show(w.failure(), f.topup.failure)
+    }
   }
 
   /** Ручная касса: абонент перевёл по реквизитам, дальше ожидание платежа. */

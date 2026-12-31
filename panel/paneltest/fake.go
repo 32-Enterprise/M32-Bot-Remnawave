@@ -38,9 +38,11 @@ type User struct {
 	TrafficMax  int64
 	Strategy    string
 	DeviceLimit int64
-	Squads      []string
-	Description string
-	Devices     []string
+	// DeviceShared: своего лимита устройств нет (в ответе null), панель берёт общий.
+	DeviceShared bool
+	Squads       []string
+	Description  string
+	Devices      []string
 	// DeviceDetails это подробности устройств по HWID. Нет записи: iOS, iPhone, без user agent.
 	DeviceDetails map[string]DeviceDetail
 	CreatedAt     time.Time

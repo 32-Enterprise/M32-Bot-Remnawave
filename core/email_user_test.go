@@ -161,17 +161,33 @@ func TestEmailUserTrialOffByDefault(t *testing.T) {
 	}
 }
 
-func TestEmailUserTrialNeedsNoChannel(t *testing.T) {
+// Подписку на канал проверяют по Telegram ID: абоненту без Telegram при заданном trial.channel пробный
+// не предлагается, а на запрос ядро отвечает «пробный недоступен».
+func TestEmailUserTrialClosedByChannel(t *testing.T) {
 	e := newEmailEnv(t)
-	if err := e.cfg.Set("trial.email", "true"); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.cfg.Set("trial.channel", "@chan"); err != nil {
-		t.Fatal(err)
+	for k, v := range map[string]string{"trial.email": "true", "trial.channel": "@chan"} {
+		if err := e.cfg.Set(k, v); err != nil {
+			t.Fatal(err)
+		}
 	}
 	c := core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, Channels: yesChannel{}, OwnerID: owner})
-	if _, err := c.Trial(context.Background(), e.u.ID); !errors.Is(err, core.ErrNotSubscribed) {
-		t.Fatalf("канал задан, а у абонента нет Telegram: ждали ErrNotSubscribed, получили %v", err)
+	if c.TrialOpen(e.u, false) {
+		t.Fatal("канал задан, а абоненту без Telegram пробный предложен")
+	}
+	if _, err := c.Trial(context.Background(), e.u.ID); !errors.Is(err, core.ErrTrialOff) {
+		t.Fatalf("канал задан, а у абонента нет Telegram: ждали ErrTrialOff, получили %v", err)
+	}
+	// Платный пробный канал не проверяет: в режиме both он остаётся.
+	for k, v := range map[string]string{"trial.mode": "both", "trial.price": "1000", "trial.paid_days": "3"} {
+		if err := e.cfg.Set(k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !c.TrialOpen(e.u, false) {
+		t.Fatal("режим both: платный пробный закрыт абоненту без Telegram")
+	}
+	if _, err := c.Trial(context.Background(), e.u.ID); !errors.Is(err, core.ErrTrialOff) {
+		t.Fatalf("режим both: пробный без оплаты абоненту без Telegram, ждали ErrTrialOff, получили %v", err)
 	}
 }
 

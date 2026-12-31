@@ -51,7 +51,7 @@
       <p class="title">{$t('app.pay_' + watch.payment.status)}</p>
       <button class="btn wide" type="button" onclick={() => router.go('/topup')}>{$t('app.pay_again')}</button>
     {:else if watch.gaveUp}
-      <p class="title">{$t('app.pay_gave_up')}</p>
+      <p class="title">{$t(watch.gaveUp)}</p>
       {#if help}<button class="btn wide soft" type="button" onclick={() => openChat(tg, win, help)}>{$t('app.tile_support')}</button>{/if}
     {:else}
       <p class="title">{$t('app.pay_waiting')}</p>

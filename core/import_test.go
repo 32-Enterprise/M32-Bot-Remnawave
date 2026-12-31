@@ -212,7 +212,7 @@ func TestStatsImportedSubsAreNotTrials(t *testing.T) {
 	e.listed("r1", "old_one", 2001, 0)
 	e.listed("r2", "old_two", 2002, 1)
 	e.panel.AddListed(core.PanelEntry{Ref: "r3", Username: "old_three", TgID: 2003, Status: "EXPIRED", ExpireAt: t0.AddDate(0, 0, -5),
-		CreatedAt: t0.AddDate(0, 0, -90), SubURL: "https://sub.example/r3"})
+		CreatedAt: t0.AddDate(0, 0, -90), SubURL: "https://sub.example/r3", Reset: "NO_RESET"})
 	if rep, err := e.c.ImportPanel(ctx, core.AsActor(owner), true); err != nil || rep.Subs != 3 {
 		t.Fatalf("перенос: %+v %v", rep, err)
 	}

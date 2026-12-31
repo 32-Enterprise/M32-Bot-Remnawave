@@ -246,6 +246,24 @@ func TestBuyOtherTariff(t *testing.T) {
 	}
 }
 
+// Денег на другой тариф не хватает: экран недостачи тоже говорит, когда этот тариф начнётся.
+func TestBuyOtherTariffNeedShowsStart(t *testing.T) {
+	e := newEnv(t)
+	u := e.start(t)
+	a := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	b := e.tariff(t, "Год", core.Period{Days: 365, Price: 100000})
+	e.topup(t, u.ID, 10000)
+	if _, err := coretest.Buy(context.Background(), e.c, u.ID, a.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	e.press(t, userTg, 5, data("bp", b.ID, 365))
+	calls := e.api.take()
+	if got := render(calls); !strings.Contains(got, "начнётся 31 января") || !strings.Contains(got, "Не хватает") {
+		t.Fatalf("недостача без даты начала:\n%s", got)
+	}
+	golden(t, "plan_queue_need", calls)
+}
+
 func TestDevices(t *testing.T) {
 	e := newEnv(t)
 	u := e.start(t)
@@ -408,7 +426,7 @@ func TestValuesEscaped(t *testing.T) {
 func TestGraceStatus(t *testing.T) {
 	e := newEnv(t)
 	u := e.start(t)
-	e.set(t, "grace.enabled", "true", "grace.squads", "sq-grace", "grace.days", "3")
+	e.set(t, "grace.enabled", "true", "grace.squads", "22222222-2222-4222-8222-222222222222", "grace.days", "3")
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
 	e.topup(t, u.ID, 30000)
 	if _, err := coretest.Buy(context.Background(), e.c, u.ID, tr.ID, 30); err != nil {

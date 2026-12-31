@@ -524,6 +524,8 @@ export interface AdminPayment {
   gateway_title: string;
   can_confirm: boolean;
   can_refund: boolean;
+  at: string;
+  day: string;
   part_refunded: number;
   part_refunded_at: string | null;
 }
@@ -531,8 +533,10 @@ export interface AdminPayment {
 export interface AdminPaymentList {
   items: AdminPayment[];
   next: number;
+  next_at: string;
   gateways: AdminGatewayName[];
   total: AdminPayTotal;
+  today: string;
 }
 
 export interface AdminPeriod {
@@ -550,6 +554,7 @@ export interface AdminPreviewButton {
 
 export interface AdminPromo {
   id: number;
+  version: string;
   code: string;
   kind: string;
   value: number;
@@ -633,6 +638,7 @@ export interface AdminSetting {
   screen: string;
   choices?: AdminChoice[];
   when?: string;
+  forced?: string;
 }
 
 export interface AdminSettingList {
@@ -734,6 +740,7 @@ export interface AdminSub {
 
 export interface AdminTariff {
   id: number;
+  version: string;
   name: string;
   traffic_bytes: number;
   devices: number;
@@ -844,6 +851,7 @@ export interface AdminWithdrawal {
   reason: string;
   admin_tg: number;
   created_at: string;
+  taken_at: string | null;
   decided_at: string | null;
 }
 
@@ -873,6 +881,10 @@ export interface AppView {
 export interface BuyResponse {
   sub: SubView;
   queued: boolean;
+}
+
+export interface ChannelDetails {
+  url: string;
 }
 
 export interface ConfirmRequest {
@@ -938,6 +950,7 @@ export interface ErrorBody {
   detail?: string;
   money?: MoneyDetails | null;
   limit?: LimitDetails | null;
+  channel?: ChannelDetails | null;
 }
 
 export interface GatewayView {

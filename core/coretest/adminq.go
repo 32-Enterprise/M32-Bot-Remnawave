@@ -95,12 +95,22 @@ func (s *Store) UserPayments(_ context.Context, userID int64, limit int) ([]core
 func (s *Store) Payments(_ context.Context, f core.PaymentFilter, limit int) ([]core.PaymentRow, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// Как в SQLite: строки после строки курсора по времени платежа в секундах и id, время курсора без AfterAt
+	// берётся у платежа After, а нет такого платежа: строк нет.
+	at := f.AfterAt.Unix()
+	if f.After > 0 && f.AfterAt.IsZero() {
+		p, ok := s.st.pays[f.After]
+		if !ok {
+			return nil, nil
+		}
+		at = p.PayTime().Unix()
+	}
 	var out []core.PaymentRow
 	for _, p := range s.payments(f) {
 		if len(out) >= limit {
 			break
 		}
-		if f.After > 0 && p.ID >= f.After {
+		if t := p.PayTime().Unix(); f.After > 0 && (t > at || t == at && p.ID >= f.After) {
 			continue
 		}
 		u := s.st.users[p.UserID]
@@ -120,18 +130,23 @@ func (s *Store) PaymentTotal(_ context.Context, f core.PaymentFilter) (core.PayT
 	return t, nil
 }
 
-// payments это платежи фильтра без курсора, новые первыми. Блокировку держит вызывающий.
+// payments это платежи фильтра без курсора, как в SQLite: даты и порядок по времени платежа в секундах, новые
+// первыми, при равном времени больший id первым. Блокировку держит вызывающий.
 func (s *Store) payments(f core.PaymentFilter) []core.Payment {
 	var out []core.Payment
 	for _, p := range s.st.pays {
+		at := p.PayTime().Unix()
 		switch {
 		case f.ID > 0 && p.ID != f.ID, f.Status != "" && p.Status != f.Status, f.Gateway != "" && p.Gateway != f.Gateway,
-			!f.From.IsZero() && p.CreatedAt.Before(f.From), !f.To.IsZero() && !p.CreatedAt.Before(f.To):
+			!f.From.IsZero() && at < f.From.Unix(), !f.To.IsZero() && at >= f.To.Unix():
 			continue
 		}
 		out = append(out, p)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID > out[j].ID })
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i].PayTime().Unix(), out[j].PayTime().Unix()
+		return a > b || a == b && out[i].ID > out[j].ID
+	})
 	return out
 }
 
@@ -244,7 +259,7 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 // migrated говорит, что подписка перенесена из панели или из другого бота, как migratedSub в SQLite: отметка переноса
 // или снимок лимитов панели, он остаётся и после покупки тарифа.
 func migrated(sub core.Subscription) bool {
-	return sub.Imported || sub.Own.Username != ""
+	return sub.Imported || sub.Own.Reset != ""
 }
 
 // tookTrial говорит, что в этой подписке абонент взял пробный, как trialSub в SQLite: пробный взят, а подписка

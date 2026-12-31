@@ -171,7 +171,7 @@ func TestFaultMoneyGrowth(t *testing.T) {
 		{name: "промокод на дни", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newEnv(t)
 			e.bought(t)
-			e.promo(t, core.Promo{Code: "DAYS07", Kind: core.PromoDays, Value: 7})
+			e.promo(t, core.Promo{Code: "DAYS07", Kind: core.PromoDays, Value: 7, MaxUses: 10})
 			return e.st, func() error { _, err := e.c.ApplyPromo(ctxBg, e.user.ID, "days07"); return err }
 		}},
 		{name: "приглашённый", build: func(t *testing.T) (coretest.Inspect, func() error) {

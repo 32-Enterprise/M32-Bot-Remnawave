@@ -98,14 +98,17 @@ type AuditFilter struct {
 	After   int64     // курсор: только записи с id меньше
 }
 
-// PaymentFilter это фильтр списка платежей. Нулевые поля не фильтруют.
+// PaymentFilter это фильтр списка платежей. Нулевые поля не фильтруют. Даты и порядок списка по времени платежа
+// (Payment.PayTime): оплаченный стоит в дне оплаты, как его считает сводка.
 type PaymentFilter struct {
 	ID      int64 // только платёж с этим номером
 	Status  PayStatus
 	Gateway string
-	From    time.Time // создан не раньше
-	To      time.Time // создан раньше
-	After   int64     // курсор: только платежи с id меньше
+	Period  string    // период сводки (Period*): From и To по его границам в поясе сводки, заданные From и To главнее
+	From    time.Time // время платежа не раньше
+	To      time.Time // время платежа раньше
+	After   int64     // курсор: платежи после строки с этим id в порядке списка
+	AfterAt time.Time // время платежа строки курсора; нулевое: берётся у платежа After
 }
 
 // PayTotal это число платежей и их сумма.
@@ -119,6 +122,9 @@ type PaymentRow struct {
 	Payment  Payment
 	Username string
 	TgID     int64
+	// At это время платежа (Payment.PayTime) в поясе сводки: по нему строка стоит в списке и попадает в день.
+	// Заполняет ядро.
+	At time.Time
 	// Заполняет ядро для смотрящего админа: название кассы и можно ли подтвердить или вернуть платёж.
 	GatewayTitle string
 	CanConfirm   bool
@@ -144,7 +150,8 @@ type AdminStore interface {
 	PromoList(ctx context.Context, after int64, limit int) ([]Promo, error)
 	// PromoByID отдаёт промокод. Нет такого: ErrNotFound.
 	PromoByID(ctx context.Context, id int64) (Promo, error)
-	// Payments отдаёт платежи всех касс с абонентами, новые первыми.
+	// Payments отдаёт платежи всех касс с абонентами по времени платежа (Payment.PayTime), новые первыми, при
+	// равном времени больший id первым.
 	Payments(ctx context.Context, f PaymentFilter, limit int) ([]PaymentRow, error)
 	// PaymentTotal считает все платежи фильтра без курсора (f.After не смотрится): сколько и на какую сумму.
 	PaymentTotal(ctx context.Context, f PaymentFilter) (PayTotal, error)

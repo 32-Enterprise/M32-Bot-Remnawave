@@ -201,8 +201,9 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	if confirmed.Status != core.PayPaid {
 		return core.GatewayEvent{}, errors.New("WATA не подтвердила оплату из вебхука")
 	}
+	// Сумма вебхука не сошлась с API: -1 ядро отклонит, какую бы сумму ни ждало.
 	if sum != confirmed.ExtAmount {
-		confirmed.ExtAmount = sum // сумма вебхука не сошлась с API: ядро отклонит зачисление
+		confirmed.ExtAmount = -1
 	}
 	return confirmed, nil
 }

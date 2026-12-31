@@ -67,6 +67,16 @@ func enqueueSync(tx Tx, subID int64, now time.Time) error {
 	return enqueueSyncTask(tx, PanelSyncTask{SubID: subID}, now)
 }
 
+// enqueueBulkSync ставит синхронизацию, которая идёт сразу многим подпискам (правка лимитов тарифа, пробного или
+// мягкого доступа, сверка): она ждёт, пока пройдут покупки, продления, коды и подтверждения входа.
+func enqueueBulkSync(tx Tx, subID int64, now time.Time) error {
+	body, err := json.Marshal(PanelSyncTask{SubID: subID})
+	if err != nil {
+		return err
+	}
+	return tx.EnqueueBulk(KindPanelSync, body, now)
+}
+
 // enqueueSyncReset ставит синхронизацию со сбросом счётчика трафика для мягкого доступа, который кончается в grace.
 func enqueueSyncReset(tx Tx, subID int64, grace time.Time, leave bool, now time.Time) error {
 	return enqueueSyncTask(tx, PanelSyncTask{SubID: subID, ResetTraffic: true, Grace: grace.Unix(), Leave: leave}, now)

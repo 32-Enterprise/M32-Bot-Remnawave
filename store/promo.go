@@ -102,26 +102,27 @@ func (t *coreTx) SetLimit(key string, count int, until time.Time) error {
 	return err
 }
 
-// RefStats считает приглашённых, купивших из них, заработанное на друзьях (refEarnedOf) и начисленные
+// refStatsSQL считает приглашённых абонентом ?1, купивших из них, заработанное на друзьях (refEarnedOf) и начисленные
 // дни (отметки ref_days «номер приглашённого:дни»).
+var refStatsSQL = `
+	SELECT
+		(SELECT COUNT(*) FROM users WHERE referrer_id = ?1),
+		(SELECT COUNT(DISTINCT l.user_id) FROM ledger l JOIN users u ON u.id = l.user_id
+		 WHERE u.referrer_id = ?1 AND l.reason = 'buy'),
+		` + refEarnedOf("?1") + `,
+		(SELECT COALESCE(SUM(CAST(substr(ref, instr(ref, ':') + 1) AS INTEGER)), 0) FROM notices
+		 WHERE user_id = ?1 AND kind = 'ref_days')`
+
 func (s *CoreStore) RefStats(ctx context.Context, userID int64) (core.RefStats, error) {
 	var st core.RefStats
-	err := s.db.R.QueryRowContext(ctx, `
-		SELECT
-			(SELECT COUNT(*) FROM users WHERE referrer_id = ?1),
-			(SELECT COUNT(DISTINCT l.user_id) FROM ledger l JOIN users u ON u.id = l.user_id
-			 WHERE u.referrer_id = ?1 AND l.reason = 'buy'),
-			`+refEarnedOf("?1")+`,
-			(SELECT COALESCE(SUM(CAST(substr(ref, instr(ref, ':') + 1) AS INTEGER)), 0) FROM notices
-			 WHERE user_id = ?1 AND kind = 'ref_days')`,
-		userID).Scan(&st.Invited, &st.Bought, &st.Earned, &st.Days)
+	err := s.db.R.QueryRowContext(ctx, refStatsSQL, userID).Scan(&st.Invited, &st.Bought, &st.Earned, &st.Days)
 	return st, err
 }
 
 // RefLeaders считает пригласивших с наибольшим числом пришедших по ссылке, до limit строк. Купившие это приглашённые
 // со строкой покупки, деньги это заработанное на друзьях по правилу refEarnedOf (без бонуса, который
-// пригласивший получил сам как приглашённый), дни это сумма отметок ref_days «номер приглашённого:дни». Покупки считаются одним проходом
-// по журналу денег, а не запросом на каждую строку: индекса по пригласившему нет.
+// пригласивший получил сам как приглашённый), дни это сумма отметок ref_days «номер приглашённого:дни». Покупки
+// считаются одним запросом на всех пригласивших списка, а не на каждую строку.
 func (s *CoreStore) RefLeaders(ctx context.Context, limit int) ([]core.RefLeader, error) {
 	rows, err := s.db.R.QueryContext(ctx, `
 		WITH top AS (

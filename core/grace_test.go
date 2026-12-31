@@ -15,7 +15,7 @@ const gDay = 24 * time.Hour
 func graceOn(t *testing.T, e *env) {
 	t.Helper()
 	for k, v := range map[string]string{"grace.enabled": "true", "grace.days": "3", "grace.traffic_gb": "1",
-		"grace.squads": "sq-grace", "grace.text": "Работают мессенджеры"} {
+		"grace.squads": graceSquad, "grace.text": "Работают мессенджеры"} {
 		if err := e.cfg.Set(k, v); err != nil {
 			t.Fatal(err)
 		}
@@ -78,7 +78,7 @@ func TestGraceEntry(t *testing.T) {
 	e.process(t)
 	pu, _ := e.panel.User("u1001")
 	if !pu.Enabled || !pu.ExpireAt.Equal(end.Add(3*gDay)) || pu.TrafficBytes != 1<<30 ||
-		!slices.Equal(pu.Squads, []string{"sq-grace"}) || pu.Devices != 3 || pu.Reset != "NO_RESET" {
+		!slices.Equal(pu.Squads, []string{graceSquad}) || pu.Devices != 3 || pu.Reset != "NO_RESET" {
 		t.Fatalf("абонент в панели: %+v", pu)
 	}
 	if n := e.panel.TrafficResets(got.PanelUUID); n != 1 {
@@ -198,7 +198,7 @@ func TestGraceImported(t *testing.T) {
 	}
 	e.process(t)
 	pu, ok := e.panel.User("old_name")
-	if !ok || !pu.Enabled || pu.Devices != 2 || pu.TrafficBytes != 1<<30 || !slices.Equal(pu.Squads, []string{"sq-grace"}) {
+	if !ok || !pu.Enabled || pu.Devices != 2 || pu.TrafficBytes != 1<<30 || !slices.Equal(pu.Squads, []string{graceSquad}) {
 		t.Fatalf("абонент в панели: %+v %v", pu, ok)
 	}
 }
@@ -554,7 +554,7 @@ func TestGraceRestoresSquadsWhenTariffHasNone(t *testing.T) {
 	e.clock.Add(31 * gDay)
 	e.c.ExpireDue(ctx)
 	e.process(t)
-	if pu, _ := e.panel.User("u1001"); !slices.Equal(pu.Squads, []string{"sq-grace"}) {
+	if pu, _ := e.panel.User("u1001"); !slices.Equal(pu.Squads, []string{graceSquad}) {
 		t.Fatalf("в мягком доступе: %v", pu.Squads)
 	}
 	if _, err := e.c.Buy(ctx, e.user.ID, tr.ID, 30); err != nil {
@@ -644,7 +644,7 @@ func TestGraceResetGivesUp(t *testing.T) {
 		e.clock.Add(31 * time.Minute)
 	}
 	e.process(t) // тревога ушла в очередь последним прогоном
-	if pu, _ := e.panel.User("u1001"); !slices.Equal(pu.Squads, []string{"sq-grace"}) {
+	if pu, _ := e.panel.User("u1001"); !slices.Equal(pu.Squads, []string{graceSquad}) {
 		t.Fatalf("подписка не синхронизирована: %v", pu.Squads)
 	}
 	alerts := 0

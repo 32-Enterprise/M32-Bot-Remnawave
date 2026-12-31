@@ -8,7 +8,7 @@ import (
 )
 
 // buyTraffic докупает пакет трафика из настройки addons.traffic к живой платной подписке.
-// Пакет добавляется к лимиту тарифа и живёт, пока идёт подписка: при смене тарифа и окончании он сгорает.
+// Пакет добавляется к лимиту тарифа и живёт до конца текущего периода: продление его не переносит, при смене тарифа он сгорает.
 // price это цена пакета, которую абонент видел: другая цена сейчас даёт ErrPriceChanged, ничего не списано.
 func (c *Core) buyTraffic(ctx context.Context, userID, gb, price int64, key string) (Subscription, bool, error) {
 	cost, ok := trafficPacks(c.cfg.String("addons.traffic"))[gb]

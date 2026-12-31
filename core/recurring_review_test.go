@@ -239,7 +239,7 @@ func TestShownAmountMustMatch(t *testing.T) {
 	}
 	e.subscribe(t, pmRef)
 	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: true,
-		Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}}); err != nil {
+		Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}, Version: tariffVersion(t, e.c, e.plan.ID)}); err != nil {
 		t.Fatal(err)
 	}
 	e.beforeEnd(t, 40)
@@ -317,7 +317,7 @@ func TestAfterTrialHiddenTariffNotCharged(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: false,
-		Periods: []core.Period{{Days: 30, Price: price}}, Squads: []string{"a", "b"}}); err != nil {
+		Periods: []core.Period{{Days: 30, Price: price}}, Squads: []string{"a", "b"}, Version: tariffVersion(t, e.c, e.plan.ID)}); err != nil {
 		t.Fatal(err)
 	}
 	e.clock.Add(3*24*time.Hour + time.Minute)
@@ -342,7 +342,7 @@ func TestConfirmForTrialSub(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: true,
-		Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}}); err != nil {
+		Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}, Version: tariffVersion(t, e.c, e.plan.ID)}); err != nil {
 		t.Fatal(err)
 	}
 	e.beforeEnd(t, 30)
@@ -366,7 +366,7 @@ func TestAutopayConsentForQueuedSwitch(t *testing.T) {
 	ctx := context.Background()
 	e.subscribe(t, pmRef)
 	pro := e.tariff(t, "Про", core.Period{Days: 30, Price: 40000})
-	if err := e.c.RememberBuy(ctx, e.user.ID, pro.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, pro.ID, 30, 40000); err != nil {
 		t.Fatal(err)
 	}
 	p, _, err := e.c.CreateSavingPayment(ctx, e.user.ID, "fake", 40000, "", core.ConsentRequest{TariffID: pro.ID, Days: 30, Agree: true, Amount: 40000})

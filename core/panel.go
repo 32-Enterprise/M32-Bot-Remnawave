@@ -20,9 +20,12 @@ type PanelUser struct {
 	TrafficBytes int64 // 0 значит без лимита
 	Reset        string
 	Devices      int // 0 значит без лимита
-	Squads       []string
-	Enabled      bool
-	Description  string
+	// KeepDevices не трогает лимит устройств в панели. Так у перенесённой подписки без своего лимита: в панели там
+	// бывает пусто, и панель берёт общий лимит, а записанный 0 его снял бы.
+	KeepDevices bool
+	Squads      []string
+	Enabled     bool
+	Description string
 	// StaleDescription это служебная подпись, которую писали прежние версии («worker user <id>»): найденную в панели
 	// ровно такой сверка стирает, чужое описание не трогает.
 	StaleDescription string
@@ -97,6 +100,7 @@ func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelU
 	p.ExpireAt = s.EndsAt()
 	p.Enabled = s.Live(now) && u.BannedAt.IsZero()
 	p.StaleDescription = fmt.Sprintf("worker user %d", u.ID)
+	p.KeepDevices = s.Imported && s.Own.Devices == 0
 	if s.InGrace(now) {
 		return c.graceUser(p, s, t)
 	}
@@ -123,12 +127,26 @@ func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelU
 // своего абонента под номером, а нет его там, находит по имени.
 func panelWho(s Subscription, u User) PanelUser {
 	p := PanelUser{Ref: s.PanelUUID, Username: panelName(u), TgID: u.TgID}
-	if s.Own.Username != "" { // перенесён из панели: имя там остаётся своё
+	if s.Own.Username != "" { // перенесён из панели или отвязал Telegram: имя там остаётся своё
 		p.Username = s.Own.Username
-	} else if u.TgID != 0 && u.Email != "" {
+	}
+	if u.Email != "" && p.Username != MailName(u.ID) {
 		p.AltUsername = MailName(u.ID)
 	}
 	return p
+}
+
+// freePanelName меняет имя абонента в панели на почтовое, если u<Telegram ID> осталось там за другой подпиской: её
+// абонент отвязал этот Telegram, а панель имён не меняет. Иначе синхронизация нашла бы по имени чужого пользователя.
+func freePanelName(tx Tx, p *PanelUser, s Subscription, u User) error {
+	if s.Own.Username != "" || u.TgID == 0 {
+		return nil
+	}
+	taken, err := tx.PanelNameTaken(p.Username, s.ID)
+	if taken {
+		p.Username = MailName(u.ID)
+	}
+	return err
 }
 
 // keptSquads отдаёт сквады, которые были у абонента в панели до мягкого доступа, если у тарифа своих нет:
@@ -177,7 +195,7 @@ func (c *Core) loadWant(ctx context.Context, subID int64) (PanelUser, Subscripti
 			}
 		}
 		want = c.panelUser(sub, u, t, c.clock.Now())
-		return nil
+		return freePanelName(tx, &want, sub, u)
 	})
 	return want, sub, err
 }
@@ -278,7 +296,7 @@ func splitList(raw string) []string {
 // panelName это имя абонента в панели: u<Telegram ID>, а у абонента без Telegram почтовое e<номер>.
 // Имя задаётся при создании, при обновлении панель его не меняет: привязавший Telegram остаётся под почтовым
 // именем. Подписку в панели находят по её идентификатору, а если он не годится, по имени и по AltUsername.
-// У перенесённой подписки имя своё и остаётся.
+// У перенесённой подписки имя своё и остаётся, у отвязавшего Telegram остаётся имя, под которым он в панели.
 func panelName(u User) string {
 	if u.TgID == 0 {
 		return MailName(u.ID)

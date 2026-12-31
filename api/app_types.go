@@ -261,7 +261,8 @@ type TopupResponse struct {
 	ExtCurrency string `json:"ext_currency"`
 }
 
-// PaymentResponse это платёж абонента. Status: pending, paid, expired, refunded или failed.
+// PaymentResponse это платёж абонента. Status: pending, paid, expired, refunded, failed или review
+// (касса подтвердила другую сумму, платёж ждёт админа).
 type PaymentResponse struct {
 	ID        int64      `json:"id"`
 	Gateway   string     `json:"gateway"`

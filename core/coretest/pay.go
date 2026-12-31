@@ -112,6 +112,16 @@ func (t *tx) SetPaymentExt(id int64, ext string, extAmount int64, extCurrency st
 	return nil
 }
 
+func (t *tx) MarkReview(id int64) (bool, error) {
+	p, ok := t.st.pays[id]
+	if !ok || (p.Status != core.PayPending && p.Status != core.PayExpired && p.Status != core.PayFailed) {
+		return false, nil
+	}
+	p.Status = core.PayReview
+	t.st.pays[id] = p
+	return true, nil
+}
+
 func (t *tx) MarkPaid(id int64, ext string, at time.Time) (bool, error) {
 	p, ok := t.st.pays[id]
 	if !ok || p.Status == core.PayPaid || p.Status == core.PayRefunded {

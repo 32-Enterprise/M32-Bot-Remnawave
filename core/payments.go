@@ -26,7 +26,12 @@ type GatewayEvent struct {
 	ExtAmount  int64  // сколько оплачено в валюте кассы
 	// ExtCurrency это валюта ExtAmount, если касса её сообщает. Пусто: валюта счёта.
 	ExtCurrency string
-	Status      PayStatus
+	// FeeInferred: ExtAmount это сумма счёта, выведенная по комиссии из суммы, которая пришла за её вычетом, а не сумма
+	// от кассы. Если касса уже сообщала по платежу другую сумму, такая оплата не зачисляется.
+	FeeInferred bool
+	// ExtPaidAt это время оплаты у кассы, если касса сообщает его в уведомлении. Ноль: неизвестно.
+	ExtPaidAt time.Time
+	Status    PayStatus
 	// Method это ссылка кассы на способ оплаты, который платёж сохранил для автоплатежа. Пусто, если не сохранён.
 	Method string
 	// Subscription это номер подписки в кассе, если уведомление о списании идёт от подписки, которую ведёт касса.
@@ -210,7 +215,10 @@ func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, 
 		if offer != nil {
 			o := *offer
 			o.PaymentID, o.UserID, o.CreatedAt = p.ID, userID, p.CreatedAt
-			return tx.SaveOffer(o)
+			if err := tx.SaveOffer(o); err != nil {
+				return err
+			}
+			return agreePrice(tx, o)
 		}
 		return nil
 	})
@@ -303,6 +311,15 @@ func (c *Core) creditTx(tx Tx, gateway string, ev GatewayEvent, now time.Time) (
 	if err := sameExt(p, ev); err != nil {
 		return Payment{}, p, err
 	}
+	if PaidBefore(ev.ExtPaidAt, p) {
+		// Касса провела оплату до создания платежа: это другой счёт с тем же номером (база восстановлена из бэкапа
+		// или касса повторила старое уведомление). Не зачисляем, платёж ждёт.
+		return Payment{}, p, fmt.Errorf("оплата по платежу %d проведена у кассы до его создания: %w", p.ID, ErrInvalid)
+	}
+	if ev.FeeInferred && p.Status == PayReview {
+		// Касса уже сообщала по платежу другую сумму: сумме, выведенной по комиссии, не верим, платёж ждёт админа.
+		return Payment{}, p, fmt.Errorf("касса уже сообщала по платежу другую сумму: %w", ErrAmountMismatch)
+	}
 	// Сумму без записи о том, сколько ждём, не зачисляем: сверять было бы не с чем. Сумму в другой валюте,
 	// чем выставлен счёт, тоже: её не сравнить с суммой счёта.
 	if p.ExtAmount <= 0 || ev.ExtAmount != p.ExtAmount || !sameCurrency(p, ev) {
@@ -355,9 +372,11 @@ func sameCurrency(p Payment, ev GatewayEvent) bool {
 	return ev.ExtCurrency == "" || p.ExtCurrency == "" || strings.EqualFold(ev.ExtCurrency, p.ExtCurrency)
 }
 
-// amountAlert сообщает админам, что пришла оплата не на ту сумму. Касса будет повторять уведомление,
-// поэтому тревога уходит один раз на платёж. Пришедшая сумма пишется в валюте оплаты, если касса её сообщила.
-// Сумма меньше нуля значит, что касса сумму не подтвердила: тревога говорит об этом и называет только ожидаемую сумму.
+// amountAlert ставит платёж, оплаченный не на ту сумму, на проверку (PayReview) и сообщает о нём админам. Касса будет
+// повторять уведомление, поэтому тревога уходит один раз на платёж. Пришедшая сумма пишется в валюте оплаты, если
+// касса её сообщила. Сумма меньше нуля значит, что касса сумму не подтвердила: тревога говорит об этом и называет
+// только ожидаемую сумму, а платёж ждёт дальше, сверка спросит о нём кассу. Ждёт и платёж, у которого ещё нет суммы
+// счёта: сравнивать было не с чем.
 func (c *Core) amountAlert(ctx context.Context, p Payment, ev GatewayEvent) {
 	cur := p.ExtCurrency
 	if ev.ExtCurrency != "" {
@@ -365,6 +384,11 @@ func (c *Core) amountAlert(ctx context.Context, p Payment, ev GatewayEvent) {
 	}
 	now := c.clock.Now()
 	_ = c.tx(ctx, func(tx Tx) error {
+		if ev.ExtAmount >= 0 && p.ExtAmount > 0 {
+			if _, err := tx.MarkReview(p.ID); err != nil {
+				return err
+			}
+		}
 		first, err := tx.AddNotice(p.UserID, "amount_mismatch", itoa(p.ID), now)
 		if err != nil || !first {
 			return err
@@ -426,10 +450,11 @@ func keptOnBalance(tx Tx, paymentID int64, now time.Time) error {
 }
 
 // ReconcilePayments сверяет зависшие платежи с кассами: оплаченный зачисляется, просроченный помечается «истёк».
-// Срок жизни платежа в часах берётся из настройки pay.pending_hours. Платёж подписки кассы, по которой касса уже
-// списала без уведомления, истекает без сообщения абоненту: деньги у него списаны, админы об этом знают
-// (subPaymentSeen), а позднее уведомление его зачислит. Потом ищет потерянные уведомления о продлении подписок,
-// которые ведёт касса (reconcileSubs).
+// Срок жизни платежа в часах берётся из настройки pay.pending_hours. Оплаченный не на ту сумму уходит на проверку
+// (amountAlert), и сверка его больше не видит. Платёж подписки кассы, по которой касса уже списала без уведомления,
+// истекает без сообщения абоненту: деньги у него списаны, админы об этом знают (subPaymentSeen), а позднее
+// уведомление его зачислит. Потом ищет потерянные уведомления о продлении подписок, которые ведёт касса
+// (reconcileSubs). Касса на вопрос о просроченном платеже не ответила: он ждёт её ещё lastAskWait, деньги важнее срока.
 func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 	now := c.clock.Now()
 	list, err := c.store.PendingPayments(ctx, now.Add(-time.Minute))
@@ -439,13 +464,14 @@ func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 	ttl := time.Duration(c.cfg.Int("pay.pending_hours")) * time.Hour
 	credited := 0
 	for _, p := range list {
-		charged := false
+		charged, silent := false, false
 		g, ok := c.gateway(p.Gateway)
 		if ok && p.ExternalID != "" {
 			ev, err := g.Status(ctx, p)
 			switch {
 			case err != nil:
-				c.log.Warn("касса не ответила на сверку", "gateway", p.Gateway, "payment", p.ID, "err", err)
+				c.statusFailed("касса не ответила на сверку", p, err)
+				silent = !errors.Is(err, ErrOtherInvoice)
 			case c.subPayment(p):
 				if c.subPaymentSeen(ctx, p, ev, true) {
 					continue
@@ -462,13 +488,37 @@ func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 			}
 		}
 		if ttl > 0 && now.Sub(p.CreatedAt) > ttl {
-			if err := c.tx(ctx, func(tx Tx) error { return c.expirePayment(tx, p, !charged, now) }); err != nil {
+			if err := c.tx(ctx, func(tx Tx) error {
+				if silent {
+					if wait, err := askAgain(tx, p.ID, now); err != nil || wait {
+						return err
+					}
+				}
+				return c.expirePayment(tx, p, !charged, now)
+			}); err != nil {
 				return credited, err
 			}
 		}
 	}
 	c.reconcileSubs(ctx)
 	return credited, nil
+}
+
+// lastAskWait это сколько платёж после своего срока ждёт кассу, которая не отвечает. Бот мог простоять дольше срока,
+// а абонент заплатить. Дольше не ждём: у кассы может вовсе не быть ключа для проверки.
+const lastAskWait = 24 * time.Hour
+
+// askAgain говорит, что просроченный платёж ещё ждёт ответа кассы. Отсчёт идёт с первого вопроса без ответа после срока.
+func askAgain(tx Tx, paymentID int64, now time.Time) (bool, error) {
+	key := "paylast:" + itoa(paymentID)
+	_, until, err := tx.Limit(key)
+	if err != nil {
+		return false, err
+	}
+	if until.IsZero() {
+		return true, tx.SetLimit(key, 1, now.Add(lastAskWait))
+	}
+	return now.Before(until), nil
 }
 
 // expirePayment помечает платёж «истёк», а с notify говорит об этом абоненту, чтобы он не ждал зачисления молча.

@@ -64,7 +64,7 @@ func (c *Core) reverse(ctx context.Context, gateway string, ev GatewayEvent) err
 				return err
 			}
 		}
-		if p.Status == PayPending || p.Status == PayExpired || p.Status == PayFailed {
+		if p.Status == PayPending || p.Status == PayExpired || p.Status == PayFailed || p.Status == PayReview {
 			if err := sameExt(p, ev); err != nil {
 				return err
 			}

@@ -37,9 +37,9 @@ var permExempt = map[string]string{
 	"RememberBuy": whyUser, "RenewOf": whyUser, "RenameDevice": whyUser, "ResetDevices": whyUser, "RevokeLink": whyUser,
 	"SetAutoRenew": whyUser, "SetLang": whyUser, "SetMailSubscription": whyUser, "SetNotifyMail": whyUser,
 	"SetScreen": whyUser, "Sub": whyUser, "TariffsFor": whyUser, "Trial": whyUser, "AutoTrial": whyUser, "UnlinkTelegram": whyUser, "Serving": whyUser,
-	"Feature": whyRead, "Features": whyRead, "Need": whyRead, "ScreenPhotoFor": whyRead, "AppMode": whyRead, "Palette": whyRead, "AppName": whyRead, "AppNameOf": whyRead, "EndingSoon": whyRead, "RefDays": whyRead, "RefReward": whyRead, "WithdrawOn": whyRead, "WithdrawMin": whyRead,
+	"Feature": whyRead, "Features": whyRead, "Need": whyRead, "ScreenPhotoFor": whyRead, "AppMode": whyRead, "MenuButtonApp": whyRead, "Palette": whyRead, "AppName": whyRead, "AppNameOf": whyRead, "EndingSoon": whyRead, "RefDays": whyRead, "RefReward": whyRead, "WithdrawOn": whyRead, "WithdrawMin": whyRead,
 	"RefreshScreenPhoto": whyJob,
-	"User":               whyUser, "UserByTg": whyUser, "TgUnlinkUntil": whyUser, "LegalNeeded": whyUser, "TrialOpen": whyUser,
+	"User":               whyUser, "UserByTg": whyUser, "TgUnlinkUntil": whyUser, "LegalNeeded": whyUser, "TrialOpen": whyUser, "FreeTrialFor": whyUser,
 	"GatewaysFor": whyUser, "Unsubscribe": whyUser, "UnsubscribeLang": whyUser, "ParseUnsubToken": whyUser,
 
 	"Register": whyLogin, "RegisterCampaign": whyLogin, "RegisterRef": whyLogin, "TgLogin": whyLogin,
@@ -60,6 +60,7 @@ var permExempt = map[string]string{
 	"FindPending": whyJob, "ReportError": whyJob, "Kick": whyJob, "PaymentExternalID": whyJob,
 	"PaymentSource": whyJob,
 	"SyncSub":       "только в тестах (export_test.go): повтор синхронизации",
+	"NotifyUser":    "только в тестах (export_test.go): уведомление абоненту по ключу, как его ставят сценарии ядра",
 
 	"Buy": whyTestOnly, "BuyDevice": whyTestOnly, "BuyTraffic": whyTestOnly, "CancelPlan": whyTestOnly,
 	"AdminAdjust": whyTestOnly, "GrantDays": whyTestOnly, "ConfirmManual": whyTestOnly,

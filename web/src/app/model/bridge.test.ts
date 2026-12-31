@@ -42,6 +42,11 @@ describe('модель моста своего дизайна', () => {
     expect(bridgeError(e, (k) => k)).toEqual({ code: 'E2001', text: 'Не хватает', money: { price: 34_900, balance: 100, missing: 34_800 } })
   })
 
+  it('отказ «подпишитесь на канал» идёт дизайну со ссылкой на канал', () => {
+    const e = new ApiError(409, { code: 'E3011', text: 'Подпишитесь', channel: { url: 'https://t.me/news' } })
+    expect(bridgeError(e, (k) => k)).toEqual({ code: 'E3011', text: 'Подпишитесь', channel: { url: 'https://t.me/news' } })
+  })
+
   it('сбой дизайна уходит на сервер, обрыв связи не ошибка', async () => {
     const designLog = vi.fn(async () => Promise.reject(new Error('offline')))
     designFailed({ ep: { designLog } as never }, 'load')

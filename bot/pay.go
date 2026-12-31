@@ -82,7 +82,10 @@ func (b *Bot) onStarsSub(ctx context.Context, r *req, d Data) error {
 	if err != nil {
 		return err
 	}
-	stars := b.core.StarsFor30(t)
+	stars, err := b.core.StarsFor30(ctx, r.user.ID, t)
+	if err != nil {
+		return err
+	}
 	if stars <= 0 {
 		return core.ErrInvalid
 	}

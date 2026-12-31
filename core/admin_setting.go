@@ -125,11 +125,15 @@ func (c *Core) changeSetting(ctx context.Context, actor Actor, p settingPayload)
 	return res, nil
 }
 
-// checkLinked проверяет настройку вместе с теми, от которых она зависит: касса без ключей, мягкий доступ без сквада,
-// режим Mini App без раздела, вид «Свой» без источника. Связанные настройки читаются из cfg: сохранённые или,
-// при правке нескольких сразу, какими они станут.
+// checkLinked проверяет настройку вместе с теми, от которых она зависит: касса без ключей, минимум кассы больше
+// максимума, мягкий доступ без сквада, режим Mini App без раздела, вид «Свой» без источника, почта без шифрования
+// с чужим сервером. Связанные настройки
+// читаются из cfg: сохранённые или, при правке нескольких сразу, какими они станут.
 func (c *Core) checkLinked(p settingPayload, cfg Config) error {
 	if err := c.checkGatewayKeys(p); err != nil {
+		return err
+	}
+	if err := checkGatewayLimits(p, cfg); err != nil {
 		return err
 	}
 	if err := c.checkGraceSquads(p, cfg); err != nil {
@@ -139,6 +143,9 @@ func (c *Core) checkLinked(p settingPayload, cfg Config) error {
 		return err
 	}
 	if err := c.checkDesign(p, cfg); err != nil {
+		return err
+	}
+	if err := c.checkMailSecurity(p, cfg); err != nil {
 		return err
 	}
 	// Тему «Безопасность» выключить нельзя ни здесь, ни в чужой проверке: о входах и смене ключей владелец знает всегда.
@@ -208,7 +215,8 @@ func (c *Core) applySetting(tx Tx, cfg ConfigAdmin, p settingPayload, now time.T
 	return nil
 }
 
-// onSettingApproved выполняет настройку, которую владелец подтвердил кнопкой «Да».
+// onSettingApproved выполняет настройку, которую владелец подтвердил кнопкой «Да». Пока заявка ждала, связанные
+// настройки могли поменяться: правка проверяется с ними заново.
 func (c *Core) onSettingApproved(ctx context.Context, payload []byte) error {
 	var p settingPayload
 	if err := json.Unmarshal(payload, &p); err != nil {
@@ -220,6 +228,11 @@ func (c *Core) onSettingApproved(ctx context.Context, payload []byte) error {
 	}
 	if len(p.Items) > 0 {
 		return c.onSettingsApproved(ctx, cfg, p.Items)
+	}
+	// Каждая настройка ждёт своего «Да», и за это время могли сохранить связанную: проверка повторяется по тому,
+	// что сохранено сейчас, как у правки нескольких сразу.
+	if err := c.checkLinked(p, c.cfg); err != nil {
+		return err
 	}
 	return c.applySettings(ctx, c.ownerActor(), cfg, []settingPayload{p})
 }
@@ -239,6 +252,7 @@ type SettingInfo struct {
 	Screen  string            // экран админки, где настройку правят; пусто: общие «Настройки»
 	Choices []settings.Choice // варианты настройки-выбора
 	When    string            // «ключ=значение»: настройка действует только при таком значении выбора
+	Forced  string            // значение, которое действует вместо Value (app.miniapp в режиме Mini App), пусто: Value
 }
 
 // maskText показывает секрет маской: четыре точки и последние 4 символа длинного секрета.
@@ -266,7 +280,7 @@ func (c *Core) SettingList(ctx context.Context, actor Actor) ([]SettingInfo, err
 		}
 		out = append(out, SettingInfo{Key: d.Key, Kind: d.Kind.String(), Group: d.Group, Desc: d.Desc, Default: d.Default,
 			Value: v, Changed: changed, Secret: d.Secret, Confirm: settings.NeedsConfirm(d.Key), Restart: d.Restart, Screen: d.Screen,
-			Choices: d.Choices, When: d.When})
+			Choices: d.Choices, When: d.When, Forced: c.forcedSetting(d.Key)})
 	}
 	return out, nil
 }
