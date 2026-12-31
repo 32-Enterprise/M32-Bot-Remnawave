@@ -131,26 +131,50 @@ func asciiLower(s string) string {
 	}, s)
 }
 
-// stuck считает зависшие задачи и их абонентов. Блокировку держит вызывающий.
+// stuck считает зависшие задачи и их абонентов, всего и по видам. Блокировку держит вызывающий.
 func (s *Store) stuck(before time.Time) core.Stuck {
 	var st core.Stuck
 	users := map[int64]bool{}
+	kinds := map[string]*core.StuckKind{}
+	kindUsers := map[string]map[int64]bool{}
 	for _, r := range s.st.tasks {
 		if r.done || r.Kind == core.KindNotifyAdmin || r.Kind == core.KindNotifyOwner || !r.CreatedAt.Before(before) {
 			continue
 		}
 		st.Tasks++
-		if uid := s.taskUser(r.Task); uid != 0 && !users[uid] {
+		k := kinds[r.Kind]
+		if k == nil {
+			k = &core.StuckKind{Kind: r.Kind}
+			kinds[r.Kind], kindUsers[r.Kind] = k, map[int64]bool{}
+		}
+		k.Tasks++
+		uid := s.taskUser(r.Task)
+		if uid == 0 {
+			continue
+		}
+		if !users[uid] {
 			users[uid] = true
 			st.Users = append(st.Users, uid)
 		}
+		if !kindUsers[r.Kind][uid] {
+			kindUsers[r.Kind][uid] = true
+			k.Users = append(k.Users, uid)
+		}
 	}
-	// Как в SQLite: двадцать абонентов с меньшими номерами.
-	sort.Slice(st.Users, func(i, j int) bool { return st.Users[i] < st.Users[j] })
-	if len(st.Users) > 20 {
-		st.Users = st.Users[:20]
+	// Как в SQLite: виды по имени, у каждого и у всех вместе двадцать абонентов с меньшими номерами.
+	st.Users = firstUsers(st.Users)
+	for _, k := range kinds {
+		k.Users = firstUsers(k.Users)
+		st.Kinds = append(st.Kinds, *k)
 	}
+	sort.Slice(st.Kinds, func(i, j int) bool { return st.Kinds[i].Kind < st.Kinds[j].Kind })
 	return st
+}
+
+// firstUsers это двадцать абонентов с меньшими номерами по возрастанию.
+func firstUsers(ids []int64) []int64 {
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	return ids[:min(len(ids), 20)]
 }
 
 // taskUser находит абонента задачи очереди, как SQLite: у синхронизации и действия с панелью по подписке,

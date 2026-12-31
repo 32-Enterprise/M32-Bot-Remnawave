@@ -8,11 +8,13 @@
   import { screens } from './screens'
   import Search from './Search.svelte'
   import AppShell from './ui/AppShell.svelte'
+  import Note from './ui/Note.svelte'
   import { openSearch } from './ui/shell.svelte'
   import { confirms, RELOAD } from './ui/confirms.svelte'
 
   let hash = $state(location.hash)
   let fail = $state('')
+  let outFail = $state('') // выход не прошёл: сообщение над экраном, админка остаётся
   let reload = $state(0) // после «Да» экран монтируется заново и перечитывает данные
 
   onMount(() => {
@@ -34,15 +36,18 @@
     return () => confirms.stop()
   })
 
-  // Выход не дошёл до сервера: сообщение вместо админки, после перезагрузки страница спросит сервер заново.
+  // Выход не дошёл до сервера: сессия там может быть ещё открыта, поэтому админка остаётся на месте с сообщением
+  // над экраном, и «Выйти» можно нажать снова.
   async function out() {
-    confirms.stop()
-    resetMenu()
+    outFail = ''
     try {
       await logout()
     } catch (e) {
-      fail = errText(e)
+      outFail = `Не получилось выйти: ${errText(e)}. Нажмите «Выйти» ещё раз`
+      return
     }
+    confirms.stop()
+    resetMenu()
   }
 
   const me = $derived(session.me)
@@ -96,6 +101,7 @@
   <div class="login-page"><Login /></div>
 {:else}
   <AppShell {me} {sections} {current} {section} live={menuLive.data} onlogout={out}>
+    {#if outFail}<Note tone="danger">{outFail}</Note>{/if}
     {#key reload}
       {#if Screen && current}
         <Screen {arg} />

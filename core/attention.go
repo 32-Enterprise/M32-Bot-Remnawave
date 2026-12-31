@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"slices"
 	"time"
 )
 
@@ -33,6 +34,32 @@ type Signal struct {
 	Amount int64     // сумма ждущих платежей или заявок на вывод, копейки
 	Since  time.Time // самый старый ждущий платёж или заявка; нулевое время у остальных сигналов
 	Users  []int64   // абоненты зависших задач, не больше 20
+}
+
+// stuckSignals это зависшие задачи пунктами «Нужно внимание» по тому, кто не отвечает (stuckGroup): у пункта вид
+// в Target, число задач и до 20 абонентов с меньшими номерами.
+func stuckSignals(st Stuck) []Signal {
+	by := map[string]*Signal{}
+	for _, k := range st.Kinds {
+		g := stuckGroup(k.Kind)
+		s := by[g]
+		if s == nil {
+			s = &Signal{Kind: SignalStuck, Screen: "users", Target: g}
+			by[g] = s
+		}
+		s.Count += k.Tasks
+		s.Users = append(s.Users, k.Users...)
+	}
+	var out []Signal
+	for _, g := range stuckGroups {
+		if s := by[g]; s != nil {
+			slices.Sort(s.Users)
+			s.Users = slices.Compact(s.Users)
+			s.Users = s.Users[:min(len(s.Users), 20)]
+			out = append(out, *s)
+		}
+	}
+	return out
 }
 
 // requestScreens это экран, где делается действие заявки «Да». Вид заявки без экрана ведёт в журнал.
@@ -89,9 +116,7 @@ func (c *Core) Attention(ctx context.Context, actor Actor) ([]Signal, error) {
 		if err != nil {
 			return nil, err
 		}
-		if st.Tasks > 0 {
-			out = append(out, Signal{Kind: SignalStuck, Screen: "users", Count: st.Tasks, Users: st.Users})
-		}
+		out = append(out, stuckSignals(st)...)
 	}
 	if !a.Owner {
 		return out, nil
