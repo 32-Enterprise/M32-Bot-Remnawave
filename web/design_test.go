@@ -22,6 +22,8 @@ func testSite(sdk fstest.MapFS) http.Handler {
 		"fonts/a.woff2":    {Data: []byte("wOF2"), Type: "font/woff2"},
 		"img/logo.svg":     {Data: []byte("<svg/>"), Type: "image/svg+xml"},
 		"pages/index.html": {Data: []byte("<p>вложенная</p>"), Type: "text/html; charset=utf-8"},
+		"pages/About.HTML": {Data: []byte("<p>о нас</p>"), Type: "text/html; charset=utf-8"},
+		"img/Logo.SVG":     {Data: []byte("<svg/>"), Type: "image/svg+xml"},
 	}
 	design := func(_ context.Context, sha, name string) (DesignFile, bool) {
 		if sha != testSHA {
@@ -69,6 +71,10 @@ func TestDesignHeaders(t *testing.T) {
 		{"шрифт", "GET", dir + "fonts/a.woff2", "font", 200, "font/woff2", forever, true},
 		{"svg картинкой", "GET", dir + "img/logo.svg", "image", 200, "image/svg+xml", forever, true},
 		{"svg ссылкой", "GET", dir + "img/logo.svg", "document", 404, "", "no-store", true},
+		{"страница ссылкой, заглавное расширение", "GET", dir + "pages/About.HTML", "document", 404, "", "no-store", true},
+		{"страница во фрейме, заглавное расширение", "GET", dir + "pages/About.HTML", "iframe", 200, html, forever, true},
+		{"svg ссылкой, заглавное расширение", "GET", dir + "img/Logo.SVG", "document", 404, "", "no-store", true},
+		{"svg картинкой, заглавное расширение", "GET", dir + "img/Logo.SVG", "image", 200, "image/svg+xml", forever, true},
 		{"HEAD", "HEAD", dir + "assets/app.js", "", 200, js, forever, true},
 		{"нет файла", "GET", dir + "nope.js", "script", 404, "", "no-store", true},
 		{"регистр пути", "GET", dir + "ASSETS/app.js", "", 404, "", "no-store", true},
