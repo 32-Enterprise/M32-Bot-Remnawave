@@ -123,6 +123,8 @@ type Tx interface {
 	SubByUser(userID int64) (Subscription, error)
 	// SubByPanel находит подписку по идентификатору в панели. Пустой ref ничего не находит.
 	SubByPanel(ref string) (Subscription, error)
+	// PanelNameTaken говорит, что имя name в панели осталось за другой подпиской, не subID (Own.Username).
+	PanelNameTaken(name string, subID int64) (bool, error)
 	// SaveSub создаёт подписку (ID == 0) или обновляет её.
 	SaveSub(s Subscription) (int64, error)
 	// ActiveSubsUntil отдаёт активные подписки, которые кончаются не позже t.

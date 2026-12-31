@@ -1031,6 +1031,13 @@ func (s faultTx) PaidSum(a0 int64) (_ int64, err error) {
 	return
 }
 
+func (s faultTx) PanelNameTaken(a0 string, a1 int64) (_ bool, err error) {
+	if err = s.f.hit("Tx.PanelNameTaken"); err == nil {
+		return s.Tx.PanelNameTaken(a0, a1)
+	}
+	return
+}
+
 func (s faultTx) Payment(a0 int64) (_ core.Payment, err error) {
 	if err = s.f.hit("Tx.Payment"); err == nil {
 		return s.Tx.Payment(a0)
@@ -1097,6 +1104,13 @@ func (s faultTx) PruneLimits(a0 string, a1 time.Time) (err error) {
 func (s faultTx) PruneTasks(a0 time.Time) (err error) {
 	if err = s.f.hit("Tx.PruneTasks"); err == nil {
 		return s.Tx.PruneTasks(a0)
+	}
+	return
+}
+
+func (s faultTx) RefBonusUnsplit(a0 int64) (_ bool, err error) {
+	if err = s.f.hit("Tx.RefBonusUnsplit"); err == nil {
+		return s.Tx.RefBonusUnsplit(a0)
 	}
 	return
 }

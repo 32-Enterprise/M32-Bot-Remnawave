@@ -156,7 +156,7 @@ func RunSubscriber(t *testing.T, tc SubCase) {
 func (e *recEnv) startSub(t *testing.T, tc SubCase) (core.Payment, core.Invoice) {
 	t.Helper()
 	ctx := context.Background()
-	if err := e.c.RememberBuy(ctx, e.user.ID, e.tariff.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, e.tariff.ID, 30, tc.Amount); err != nil {
 		t.Fatal(err)
 	}
 	p, inv, err := e.c.CreateSavingPayment(ctx, e.user.ID, tc.Gateway.Name(), tc.Amount, "",

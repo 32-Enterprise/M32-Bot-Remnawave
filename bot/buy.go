@@ -107,7 +107,11 @@ func (b *Bot) onTariff(ctx context.Context, r *req, d Data) error {
 		s.Rows = append(s.Rows, []Button{{Key: "btn.period", Text: b.t(r, "btn.period", map[string]string{"days": strconv.Itoa(p.Days), "price": money(p.Price)}),
 			Data: data("bp", t.ID, p.Days)}})
 	}
-	if b.core.StarsFor30(t) > 0 && b.core.CheckStarsSub(ctx, r.user.ID, t.ID) == nil {
+	stars, err := b.core.StarsFor30(ctx, r.user.ID, t)
+	if err != nil {
+		return err
+	}
+	if stars > 0 && b.core.CheckStarsSub(ctx, r.user.ID, t.ID) == nil {
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.stars_sub", data("ss", t.ID))})
 	}
 	s.Rows = append(s.Rows, b.up(r, "periods"))
@@ -139,7 +143,7 @@ func (b *Bot) onPeriod(ctx context.Context, r *req, d Data) error {
 		return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, confirm, vars, false), Rows: [][]Button{
 			{b.btn(r, "btn.pay_balance", data("bok", id, days, q.Price)).as(stylePay)}, b.up(r, "confirm", id)}})
 	}
-	if err := b.core.RememberBuy(ctx, r.user.ID, id, int(days)); err != nil {
+	if err := b.core.RememberBuy(ctx, r.user.ID, id, int(days), q.Price); err != nil {
 		return err
 	}
 	return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, need, vars, true), Rows: [][]Button{

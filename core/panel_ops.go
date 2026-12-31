@@ -92,8 +92,11 @@ func (c *Core) runPanelOp(ctx context.Context, t PanelOpTask) error {
 			return err
 		}
 		u, err := tx.User(sub.UserID)
+		if err != nil {
+			return err
+		}
 		who = panelWho(sub, u)
-		return err
+		return freePanelName(tx, &who, sub, u)
 	})
 	if errors.Is(err, ErrNotFound) || (err == nil && sub.PanelUUID == "") {
 		return nil

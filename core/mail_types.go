@@ -63,6 +63,7 @@ func (noMailer) Send(context.Context, MailMessage) error { return ErrMailOff }
 var serviceMail = map[string]bool{
 	"notify.bought":                  true,
 	"notify.bought_queued":           true,
+	"notify.price_changed":           true,
 	"notify.topup":                   true,
 	"notify.refunded":                true,
 	"notify.pay_review":              true,

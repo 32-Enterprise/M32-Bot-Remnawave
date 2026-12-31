@@ -53,6 +53,24 @@ func (t *tx) RefShares(paymentID int64) ([]core.RefShareOf, error) {
 	return out, nil
 }
 
+func (t *tx) RefBonusUnsplit(buyerID int64) (bool, error) {
+	for _, e := range t.st.ledger {
+		mine := e.RefType == core.RefRefBuy && t.st.ledgerRow(e.RefID).UserID == buyerID ||
+			e.RefType == core.RefRefGift && t.st.grow.gifts[e.RefID].BuyerID == buyerID
+		if mine && !slices.ContainsFunc(t.st.shares, func(s core.RefShare) bool { return s.LedgerID == e.ID }) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// ForgetRefShares стирает доли бонусов за друзей по платежам: база как после обновления с версии без них.
+func (s *Store) ForgetRefShares() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.st.shares = nil
+}
+
 func (st *state) ledgerRow(id int64) core.LedgerEntry {
 	for _, e := range st.ledger {
 		if e.ID == id {

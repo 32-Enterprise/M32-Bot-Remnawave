@@ -11,8 +11,9 @@ import (
 const maxStuckUsers = 20
 
 // migratedSub это условие «подписка s перенесена из панели или из другого бота»: отметка переноса, а после покупки
-// тарифа снимок лимитов панели (own_username), он остаётся.
-const migratedSub = `(s.imported = 1 OR s.own_username <> '')`
+// тарифа снимок лимитов панели, он остаётся. Смотрим сброс трафика (own_reset), он в снимке есть всегда: своё имя
+// в панели (own_username) бывает и без переноса, у отвязавшего Telegram.
+const migratedSub = `(s.imported = 1 OR s.own_reset <> '')`
 
 // trialSub это условие «в этой подписке абонент взял пробный»: пробный взят, а подписка не перенесена.
 const trialSub = `u.trial_used = 1 AND NOT ` + migratedSub

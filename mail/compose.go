@@ -25,7 +25,7 @@ var (
 )
 
 // moneyKeys это подстановки, которые ядро передаёт копейками.
-var moneyKeys = map[string]bool{"amount": true, "missing": true, "revenue": true}
+var moneyKeys = map[string]bool{"amount": true, "missing": true, "revenue": true, "was": true}
 
 // content это текст письма в двух видах.
 type content struct {

@@ -173,7 +173,7 @@ func TestPayStatsFromBotCart(t *testing.T) {
 	ctx := context.Background()
 	e, c, _ := statsEnv(t)
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
-	if err := c.RememberBuy(ctx, e.user.ID, tr.ID, 30); err != nil {
+	if err := c.RememberBuy(ctx, e.user.ID, tr.ID, 30, 25000); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.GiftQuote(ctx, e.user.ID, tr.ID, 30); err != nil {

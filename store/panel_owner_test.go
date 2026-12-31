@@ -161,3 +161,73 @@ func TestNewPanelExpiredSubDropsStaleRef(t *testing.T) {
 		t.Fatalf("другой пользователь изменён: %+v", o)
 	}
 }
+
+// У перенесённых из панели нет своего лимита устройств (null, панель берёт общий) или там стоит «без лимита» (0).
+// Выдача дней и мягкий доступ доходят до панели, а лимит устройств остаётся каким был. Купленный тариф ставит свой.
+func TestImportedKeepsPanelDeviceLimit(t *testing.T) {
+	ctx := context.Background()
+	for _, gen := range []paneltest.Generation{paneltest.V2, paneltest.V3} {
+		s, _ := newCoreStore(t)
+		clock := coretest.NewClock(time.Now().UTC().Truncate(time.Second))
+		cfg := coretest.NewConfig(t)
+		for k, v := range map[string]string{"grace.enabled": "true", "grace.days": "3", "grace.squads": "22222222-2222-2222-2222-222222222222"} {
+			if err := cfg.Set(k, v); err != nil {
+				t.Fatal(err)
+			}
+		}
+		fake := paneltest.New(t, gen)
+		c := core.New(core.Deps{Store: s, Clock: clock, Config: cfg,
+			Panel: panel.CoreAdapter{Client: panel.New(fake.URL(), paneltest.Token, nil)}, OwnerID: 1})
+		end := clock.Now().Add(10 * 24 * time.Hour)
+		fake.Add(paneltest.User{Username: "shared", TelegramID: 5001, Status: "ACTIVE", ExpireAt: end, Strategy: "NO_RESET", DeviceShared: true})
+		fake.Add(paneltest.User{Username: "free", TelegramID: 5002, Status: "ACTIVE", ExpireAt: end, Strategy: "NO_RESET"})
+		fake.Add(paneltest.User{Username: "own", TelegramID: 5003, Status: "ACTIVE", ExpireAt: end, Strategy: "NO_RESET", DeviceLimit: 4})
+		if rep, err := c.ImportPanel(ctx, c.ConsoleActor(), true); err != nil || rep.Subs != 3 {
+			t.Fatalf("перенос: %+v %v", rep, err)
+		}
+		process := func(when string, end time.Time) {
+			t.Helper()
+			if _, err := c.ProcessDue(ctx); err != nil {
+				t.Fatal(err)
+			}
+			users := fake.Users()
+			if a, b, o := users[0], users[1], users[2]; !a.DeviceShared || b.DeviceShared || b.DeviceLimit != 0 || o.DeviceLimit != 4 || !a.ExpireAt.Equal(end) {
+				t.Fatalf("%s: в панели %+v", when, users)
+			}
+		}
+		for _, tg := range []int64{5001, 5002, 5003} {
+			u, err := s.UserByTg(ctx, tg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err := c.GrantDaysOnce(ctx, c.ConsoleActor(), u.ID, 3, coretest.Key()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		process("выдача дней", end.Add(3*24*time.Hour))
+		clock.Add(13*24*time.Hour + time.Minute)
+		if _, err := c.ExpireDue(ctx); err != nil {
+			t.Fatal(err)
+		}
+		process("мягкий доступ", end.Add(6*24*time.Hour))
+
+		tr, err := c.SaveTariff(ctx, c.ConsoleActor(), core.Tariff{Name: "Месяц", Active: true, Devices: 2, Reset: "MONTH",
+			Squads: []string{"11111111-1111-1111-1111-111111111111"}, Periods: []core.Period{{Days: 30, Price: 100}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		u, _ := s.UserByTg(ctx, 5001)
+		if _, err := coretest.Adjust(ctx, c, u.ID, 100, "тест"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := coretest.Buy(ctx, c, u.ID, tr.ID, 30); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.ProcessDue(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := fake.Users()[0]; got.DeviceShared || got.DeviceLimit != 2 {
+			t.Fatalf("купленный тариф: %+v", got)
+		}
+	}
+}

@@ -70,7 +70,7 @@ func TestSmartCartNoSecondCharge(t *testing.T) {
 			e.c = core.New(core.Deps{Store: gs, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes,
 				OwnerID: owner, Gateways: []core.Gateway{e.fake, manual.New(e.cfg)}})
 			tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 30000})
-			if err := e.c.RememberBuy(context.Background(), e.user.ID, tr.ID, 30); err != nil {
+			if err := e.c.RememberBuy(context.Background(), e.user.ID, tr.ID, 30, 30000); err != nil {
 				t.Fatal(err)
 			}
 			amount := int64(60000)

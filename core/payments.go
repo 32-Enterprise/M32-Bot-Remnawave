@@ -215,7 +215,10 @@ func (c *Core) createPayment(ctx context.Context, userID int64, gateway string, 
 		if offer != nil {
 			o := *offer
 			o.PaymentID, o.UserID, o.CreatedAt = p.ID, userID, p.CreatedAt
-			return tx.SaveOffer(o)
+			if err := tx.SaveOffer(o); err != nil {
+				return err
+			}
+			return agreePrice(tx, o)
 		}
 		return nil
 	})
