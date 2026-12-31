@@ -72,7 +72,7 @@ func TestGiftKeepsOwnRenewal(t *testing.T) {
 	})
 	t.Run("своей покупки не было", func(t *testing.T) {
 		e, tr := setup(t)
-		e.promo(t, core.Promo{Code: "FREE07", Kind: core.PromoDays, Value: 7, TariffID: tr.ID})
+		e.promo(t, core.Promo{Code: "FREE07", Kind: core.PromoDays, Value: 7, MaxUses: 1, TariffID: tr.ID})
 		if _, err := e.c.ApplyPromo(context.Background(), e.user.ID, "FREE07"); err != nil {
 			t.Fatal(err)
 		}
