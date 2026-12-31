@@ -21,7 +21,8 @@ export type HapticKind = 'light' | 'success' | 'error' | 'warning'
 /** Параметры методов. Метод без параметров: p нет или пустой объект. */
 export interface MethodParams {
   me: void
-  tariffs: void
+  /** Тарифы себе: продаваемые и тариф своей подписки, даже скрытый. gift: только продаваемые, из них выбирают подарок. */
+  tariffs: { gift?: boolean }
   quote: { tariff_id: number; days: number }
   devices: void
   connect: void

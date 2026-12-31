@@ -140,7 +140,7 @@ type Subscription struct {
 	UserID     int64
 	TariffID   int64
 	PeriodDays int
-	Price      int64
+	Price      int64 // копейки: цена купленного срока вместе с продлёнными докупленными устройствами
 	Trial      bool
 	PanelUUID  string
 	SubURL     string
@@ -161,6 +161,10 @@ type Subscription struct {
 	// AfterTariffID и AfterDays это тариф, который включится после платного пробного периода. 0 у обычной подписки.
 	AfterTariffID int64
 	AfterDays     int
+	// PaidDays и PaidPrice это срок и цена своей покупки, которой оплачен идущий срок: по ним возврат платежа переводит
+	// в дни то, что не покрыл баланс. Подарок их не меняет. 0: своих оплаченных дней в идущем сроке нет.
+	PaidDays  int
+	PaidPrice int64
 	// ExtraDevicesUntil это когда докупленные устройства заканчиваются раньше конца подписки: дальше идут подаренные дни,
 	// за которые они не оплачены. Нулевое время: устройства живут весь оплаченный период.
 	ExtraDevicesUntil time.Time
@@ -240,12 +244,14 @@ type Payment struct {
 	Amount      int64 // копейки
 	ExtAmount   int64 // сумма в валюте кассы, например в звёздах
 	ExtCurrency string
-	Recurring   bool // списание автоплатежа (звёзды, карта по согласию, подписка кассы): деньги сразу идут на продление
-	Status      PayStatus
-	ExternalID  string
-	CreatedAt   time.Time
-	PaidAt      time.Time
-	RefundedAt  time.Time // когда возвращён; нулевое время, если не возвращён
+	// Recurring: списание автоплатежа (звёзды, карта по согласию, подписка кассы), деньги сразу идут на продление.
+	// Так же помечен первый платёж подписки кассы: пока он ждёт, номер кассы у него это номер подписки.
+	Recurring  bool
+	Status     PayStatus
+	ExternalID string
+	CreatedAt  time.Time
+	PaidAt     time.Time
+	RefundedAt time.Time // когда возвращён; нулевое время, если не возвращён
 	// PartRefunded это сколько из Amount касса вернула частичными возвратами, копейки, PartRefundedExt то же в валюте
 	// кассы, как ExtAmount. Возврат остатка снимает с абонента только Amount - PartRefunded. PartRefundedAt это когда
 	// записан последний частичный возврат; нулевое время, если их не было.
@@ -254,6 +260,12 @@ type Payment struct {
 	PartRefundedAt  time.Time
 	// Source это откуда создан платёж: пусто бот и Mini App, PaySourceWeb кабинет в браузере. От этого зависит адрес возврата из кассы.
 	Source string
+	// Buyer это покупатель для запроса к кассе. Ядро заполняет его перед Create, CreateSaving и CreateSubscription,
+	// в базе его нет: у прочитанного платежа он пустой.
+	Buyer PayBuyer
+	// Description это описание подписки для формы оплаты кассы: текст recurring.sub_description с названием тарифа
+	// на языке абонента. Ядро заполняет его перед CreateSubscription, в базе его нет.
+	Description string
 }
 
 // PaySourceWeb помечает платёж, созданный в кабинете в браузере.

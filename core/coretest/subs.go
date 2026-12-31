@@ -142,13 +142,16 @@ func (t *tx) SubByPanel(ref string) (core.Subscription, error) {
 	return core.Subscription{}, core.ErrNotFound
 }
 
+// SaveSub создаёт подписку или обновляет её. Обновление, как UPDATE в SQLite, дату создания не меняет.
 func (t *tx) SaveSub(s core.Subscription) (int64, error) {
 	if s.ID == 0 {
 		if _, err := t.SubByUser(s.UserID); err == nil {
 			return 0, core.ErrDuplicate
 		}
 		s.ID = t.st.id()
-	} else if _, ok := t.st.subs[s.ID]; !ok {
+	} else if old, ok := t.st.subs[s.ID]; ok {
+		s.CreatedAt = old.CreatedAt
+	} else {
 		return 0, core.ErrNotFound
 	}
 	t.st.subs[s.ID] = s
@@ -170,6 +173,17 @@ func (t *tx) ActiveSubsOfTariff(tariffID int64) ([]core.Subscription, error) {
 	var out []core.Subscription
 	for _, s := range t.st.subs {
 		if s.Status == core.SubActive && s.TariffID == tariffID {
+			out = append(out, s)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+func (t *tx) ActiveTrialSubs() ([]core.Subscription, error) {
+	var out []core.Subscription
+	for _, s := range t.st.subs {
+		if s.Status == core.SubActive && s.Trial {
 			out = append(out, s)
 		}
 	}

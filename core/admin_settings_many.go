@@ -131,7 +131,8 @@ func (c *Core) settingsProblems(cfg ConfigAdmin, values map[string]string) (map[
 	return errs, norm
 }
 
-// applySettings пишет проверенную правку одной транзакцией: журнал по записи setting.set на настройку.
+// applySettings пишет проверенную правку одной транзакцией: журнал по записи setting.set на настройку
+// и синхронизация панели тем, чьи лимиты правка меняет (syncSettingSubs). Правку одной настройки пишет тоже она.
 func (c *Core) applySettings(ctx context.Context, actor Actor, cfg ConfigAdmin, items []settingPayload) error {
 	return c.ownerAction(ctx, actor, "setting.set", func(tx Tx, now time.Time, res *ownerResult) error {
 		for i, p := range items {
@@ -145,7 +146,7 @@ func (c *Core) applySettings(ctx context.Context, actor Actor, cfg ConfigAdmin, 
 				return err
 			}
 		}
-		return nil
+		return syncSettingSubs(tx, items, now)
 	})
 }
 

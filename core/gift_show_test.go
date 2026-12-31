@@ -112,7 +112,7 @@ func TestCancelGift(t *testing.T) {
 		t.Fatalf("возврат: %v, баланс %d", err, e.balance(t))
 	}
 	// Повтор денег не двигает, ссылка мертва.
-	if _, err := e.c.CancelGift(ctx, e.user.ID, out.Gift.ID); !errors.Is(err, core.ErrGiftGone) || e.balance(t) != 30000 {
+	if _, err := e.c.CancelGift(ctx, e.user.ID, out.Gift.ID); !errors.Is(err, core.ErrGiftBack) || e.balance(t) != 30000 {
 		t.Fatalf("повторный возврат: %v, баланс %d", err, e.balance(t))
 	}
 	if _, err := e.c.ClaimGift(ctx, stranger, out.Code); !errors.Is(err, core.ErrGiftGone) {

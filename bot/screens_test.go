@@ -462,7 +462,7 @@ func TestDeviceRename(t *testing.T) {
 	e.text(t, userTg, strings.Repeat("я", 40))
 	long := e.api.take()
 	golden(t, "devices_name_long", long)
-	e.text(t, userTg, "")
+	e.raw(t, stickerMsg)
 	if got := render(e.api.take()); !strings.Contains(got, "текстом") {
 		t.Fatalf("стикер вместо имени: %s", got)
 	}

@@ -117,9 +117,7 @@ func (c *Core) changeSetting(ctx context.Context, actor Actor, p settingPayload)
 		wait, err = c.requestAction(ctx, actor, "setting", p)
 		res = settingWaits(wait)
 	default:
-		err = c.ownerAction(ctx, actor, "setting.set", func(tx Tx, now time.Time, res *ownerResult) error {
-			return c.applySetting(tx, cfg, p, now, res)
-		})
+		err = c.applySettings(ctx, actor, cfg, []settingPayload{p})
 	}
 	if err != nil {
 		return SettingResult{}, err
@@ -223,9 +221,7 @@ func (c *Core) onSettingApproved(ctx context.Context, payload []byte) error {
 	if len(p.Items) > 0 {
 		return c.onSettingsApproved(ctx, cfg, p.Items)
 	}
-	return c.ownerAction(ctx, c.ownerActor(), "setting.set", func(tx Tx, now time.Time, res *ownerResult) error {
-		return c.applySetting(tx, cfg, p, now, res)
-	})
+	return c.applySettings(ctx, c.ownerActor(), cfg, []settingPayload{p})
 }
 
 // SettingInfo это настройка для экрана: описание, умолчание, текущее значение (у секрета маска).

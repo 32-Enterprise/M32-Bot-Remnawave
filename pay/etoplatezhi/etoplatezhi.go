@@ -146,36 +146,14 @@ func (g *Gateway) Create(_ context.Context, p core.Payment) (core.Invoice, error
 	return core.Invoice{ExternalID: id, URL: pageURL + "?" + q.Encode(), ExtAmount: p.Amount, ExtCurrency: "RUB"}, nil
 }
 
-// payload это платёж в ответе API и в вебхуке.
-type payload struct {
-	Payment struct {
-		ID     string `json:"id"`
-		Status string `json:"status"`
-		Sum    struct {
-			Amount   json.Number `json:"amount"`
-			Currency string      `json:"currency"`
-		} `json:"sum"`
-	} `json:"payment"`
-}
-
-// kopecks отдаёт сумму: целое число копеек в рублях, дробь, пустое значение и чужая валюта это ошибка.
-func (p payload) kopecks() (int64, error) {
-	n, err := strconv.ParseInt(string(p.Payment.Sum.Amount), 10, 64)
-	if err != nil || n <= 0 {
-		return 0, errors.New("в ответе Это платежи нет суммы в копейках")
-	}
-	if c := p.Payment.Sum.Currency; c != "" && !strings.EqualFold(c, "RUB") {
-		return 0, errors.New("платёж Это платежи не в рублях")
-	}
-	return n, nil
-}
-
 func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent, error) {
-	return g.confirm(ctx, p.ExternalID)
+	return g.confirm(ctx, p)
 }
 
-// confirm спрашивает у API статус платежа и сумму, если он оплачен.
-func (g *Gateway) confirm(ctx context.Context, id string) (core.GatewayEvent, error) {
+// confirm спрашивает у API статус платежа и сумму, если он оплачен. payment_id это наш номер платежа,
+// поэтому оплата другого абонента или проведённая до создания платежа не засчитывается.
+func (g *Gateway) confirm(ctx context.Context, p core.Payment) (core.GatewayEvent, error) {
+	id := p.ExternalID
 	project, err := g.project()
 	if err != nil {
 		return core.GatewayEvent{}, err
@@ -190,6 +168,10 @@ func (g *Gateway) confirm(ctx context.Context, id string) (core.GatewayEvent, er
 		return core.GatewayEvent{}, errors.New("касса Это платежи не вернула статус платежа")
 	}
 	ev := core.GatewayEvent{ExternalID: id, Status: mapStatus(out.Payment.Status)}
+	if ev.Status == core.PayPaid && out.otherInvoice(p) {
+		ev.Status = core.PayPending
+		return ev, pay.ErrOtherInvoice
+	}
 	if ev.Status == core.PayPaid {
 		ev.ExtAmount, err = out.kopecks()
 	}

@@ -71,7 +71,8 @@ func stuckGroup(kind string) string {
 // отказ панели по тайм-ауту длится секунды, и пауза от начала прохода к его концу уже прошла бы.
 // Адресат отказал после slowFail: остальные его задачи в этом проходе не зовутся, а откладываются как упавшие
 // с той же ошибкой. Так проход держит не дольше одного тайм-аута на адресата, а задачи других адресатов идут.
-// Зовёт его один воркер: сразу после изменений (сигнал Kick) и раз в секунду.
+// Telegram попросил подождать (*RetryAfter): задача откладывается на названный им срок вместо backoff, ждёт
+// только она. Зовёт его один воркер: сразу после изменений (сигнал Kick) и раз в секунду.
 // Возвращает, сколько задач выполнено.
 func (c *Core) ProcessDue(ctx context.Context) (int, error) {
 	now := c.clock.Now()
@@ -99,6 +100,10 @@ func (c *Core) ProcessDue(ctx context.Context) (int, error) {
 		}
 		attempts := t.Attempts + 1
 		next := c.clock.Now().Add(backoff(attempts))
+		var wait *RetryAfter
+		if errors.As(terr, &wait) {
+			next = c.clock.Now().Add(time.Duration(max(wait.Seconds, 1)) * time.Second)
+		}
 		if ferr := c.store.TaskFailed(ctx, t.ID, attempts, next, c.shortErr(terr)); ferr != nil {
 			return done, ferr
 		}

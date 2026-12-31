@@ -526,6 +526,8 @@ export interface AdminPayment {
   can_refund: boolean;
   at: string;
   day: string;
+  part_refunded: number;
+  part_refunded_at: string | null;
 }
 
 export interface AdminPaymentList {
@@ -1239,6 +1241,7 @@ export interface TopupResponse {
 
 export interface TrafficRequest {
   gb: number;
+  price: number;
   key: string;
 }
 

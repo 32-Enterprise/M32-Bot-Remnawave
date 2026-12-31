@@ -80,6 +80,8 @@ type fakeAPI struct {
 	keyCalls atomic.Int32
 	paid     atomic.Int64 // номер платежа, который WATA считает оплаченным
 	amount   atomic.Int64
+	link     atomic.Pointer[string] // ссылка оплаченной транзакции; nil: link-<номер>, как у созданной ссылки
+	txFile   atomic.Pointer[string] // образец ответа /transactions; nil: transactions_paid.json
 }
 
 func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -103,7 +105,14 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/transactions":
 		n, _ := strconv.ParseInt(r.URL.Query().Get("orderId"), 10, 64)
 		if n == f.paid.Load() {
-			_, _ = io.WriteString(w, sample(f.t, "transactions_paid.json", n, f.amount.Load()))
+			file, link := "transactions_paid.json", "link-"+strconv.FormatInt(n, 10)
+			if p := f.txFile.Load(); p != nil {
+				file = *p
+			}
+			if p := f.link.Load(); p != nil {
+				link = *p
+			}
+			_, _ = io.WriteString(w, strings.ReplaceAll(sample(f.t, file, n, f.amount.Load()), "{{LINK}}", link))
 			return
 		}
 		_, _ = io.WriteString(w, `{"items":[],"totalCount":0}`)

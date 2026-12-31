@@ -82,16 +82,22 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	if err != nil {
 		return c.netError(method, path, err)
 	}
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		return c.redirectError(method, path, resp.StatusCode, resp.Header.Get("Location"))
+	}
 	if resp.StatusCode >= 400 {
 		return c.statusError(method, path, resp.StatusCode, data)
+	}
+	if out == nil {
+		return nil
+	}
+	if len(bytes.TrimSpace(data)) == 0 {
+		return emptyError(method, path, resp.StatusCode)
 	}
 	return decodeResponse(method, path, data, out)
 }
 
 func decodeResponse(method, path string, data []byte, out any) error {
-	if out == nil || len(bytes.TrimSpace(data)) == 0 {
-		return nil
-	}
 	var env struct {
 		Response json.RawMessage `json:"response"`
 	}

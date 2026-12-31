@@ -26,7 +26,7 @@ func realTextsServer(t *testing.T, e *appEnv) *Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := New(Deps{Text: func(key, lang string) string { return tx.Render(key, lang, nil) },
+	s := New(Deps{Text: tx.Render,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: e.clock.Now})
 	RegisterApp(s, AppDeps{Core: e.c, Config: e.cfg, BotToken: func() string { return testBotToken },
 		BotName: func() string { return "worker_bot" }, PublicURL: "https://w.test", DLKey: []byte(strings.Repeat("k", 32)),

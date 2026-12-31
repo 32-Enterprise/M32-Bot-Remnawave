@@ -27,8 +27,8 @@ var permExempt = map[string]string{
 	"AcceptLegal": whyUser, "Addons": whyUser, "ApplyPromo": whyUser, "DesignError": whyUser, "DesignFailed": whyUser,
 	"BuyDeviceOnce": whyUser, "BuyGift": whyUser, "BuyOrRemember": whyUser,
 	"BuyTrafficOnce": whyUser, "BuyTrial": whyUser, "CancelGift": whyUser,
-	"CancelPlanOnce": whyUser, "CheckPayment": whyUser, "ClaimGift": whyUser, "ConfirmConsent": whyUser,
-	"ConsentProposal": whyUser, "ConsentTerms": whyUser, "Consents": whyUser, "CreatePayment": whyUser,
+	"CancelPlanOnce": whyUser, "CheckPayment": whyUser, "CheckStarsSub": whyUser, "ClaimGift": whyUser, "ConfirmConsent": whyUser,
+	"AutopayGateways": whyUser, "ConsentProposal": whyUser, "ConsentTerms": whyUser, "Consents": whyUser, "CreatePayment": whyUser,
 	"CreatePaymentFrom": whyUser, "CreateSavingPayment": whyUser, "DeleteDevice": whyUser, "Devices": whyUser,
 	"DisableRecurring": whyUser, "GiftCode": whyUser, "GiftQuote": whyUser, "History": whyUser,
 	"LinkEmailConfirm": whyUser, "LinkEmailStart": whyUser, "LinkTgStart": whyUser, "LiveConsent": whyUser,
@@ -68,6 +68,7 @@ var permExempt = map[string]string{
 	"Settle":          "служебная: служба ждёт работу после «Да», которая идёт в фоне, перед закрытием базы",
 	"EnsureAdminGate": whyStart, "AdminGateOff": whyStart, "SetBotTitle": whyStart,
 	"SetChatTopics": "служебная: бот записывает темы, которые сам создал в уже привязанной группе",
+	"ChatLost":      "служебная: бот передаёт, что Telegram убрал его из группы; отвязывается, только если привязана именно она",
 
 	"AdminChat": whyRead, "AppIcon": whyRead, "AppIconURL": whyRead, "EmailOn": whyRead, "FreeTrialOn": whyRead, "Gateways": whyRead,
 	"GiftTTLDays": whyRead, "Lang": whyRead, "LegalTerms": whyRead, "Location": whyRead, "DayEnd": whyRead, "DayOf": whyRead, "Maintenance": whyRead,

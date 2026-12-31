@@ -121,6 +121,18 @@ describe('экран «Платежи»', () => {
     expect(root.querySelector('tr.sel')).not.toBeNull()
   })
 
+  it('частичные возвраты видны в строке платежа: сколько вернули и когда', async () => {
+    const part = { ...paid, part_refunded: 5000, part_refunded_at: '2026-01-02T10:00:00Z' }
+    fakeServer({
+      'GET /payments': (_: unknown, path: string) => (path.includes('status=pending') ? { ...list, items: [] } : { ...list, items: [part, { ...paid, id: 69 }] }),
+      'GET /overview': overview,
+    })
+    const root = await showScreen(Payments)
+    const notes = [...root.querySelectorAll('tr.pr .part')].map((n) => n.textContent)
+    expect(notes).toHaveLength(1)
+    expect(notes[0]).toMatch(/^Частично возвращено 50,00 ₽ \(.+\)$/)
+  })
+
   it('ждущий платёж по ссылке из поиска виден, с «Подтвердить»', async () => {
     const wait = { ...list.items[0]!, id: 70 } // ручной перевод ждёт подтверждения
     fakeServer({ 'GET /payments': { ...list, items: [wait] } })

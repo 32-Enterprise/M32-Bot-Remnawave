@@ -10,9 +10,16 @@ import (
 // maxStuckUsers это сколько абонентов зависших задач сводка показывает ссылками.
 const maxStuckUsers = 20
 
-// trialSub это условие «в этой подписке абонент взял пробный»: пробный взят, а подписка не перенесена из панели
-// или из другого бота. У перенесённой остаётся снимок лимитов панели (own_username), и после покупки тарифа тоже.
-const trialSub = `u.trial_used = 1 AND s.imported = 0 AND s.own_username = ''`
+// migratedSub это условие «подписка s перенесена из панели или из другого бота»: отметка переноса, а после покупки
+// тарифа снимок лимитов панели (own_username), он остаётся.
+const migratedSub = `(s.imported = 1 OR s.own_username <> '')`
+
+// trialSub это условие «в этой подписке абонент взял пробный»: пробный взят, а подписка не перенесена.
+const trialSub = `u.trial_used = 1 AND NOT ` + migratedSub
+
+// newUser это условие «абонент u пришёл сам»: перенесённого без даты регистрации в источнике перенос заводит тем же
+// моментом, что и его перенесённую подписку, такой в новые не входит.
+const newUser = `NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = u.id AND ` + migratedSub + ` AND s.created_at <= u.created_at)`
 
 // refundRows это возвраты зачисленных платежей за [?1, ?2), секунды. Возврат остатка (сумма платежа без частичных
 // возвратов) идёт в день возврата, у старой записи без refunded_at в день оплаты. Частичные возвраты (их сумма) идут
@@ -71,7 +78,7 @@ func (s *CoreStore) StatsData(ctx context.Context, q core.StatsQuery) (core.Stat
 		query string
 		args  []any
 	}{
-		{&d.NewUsers, "SELECT COUNT(*) FROM users WHERE created_at >= ? AND created_at < ?", []any{from, to}},
+		{&d.NewUsers, "SELECT COUNT(*) FROM users u WHERE u.created_at >= ? AND u.created_at < ? AND " + newUser, []any{from, to}},
 		{&d.Trials, `SELECT COUNT(*) FROM subscriptions s JOIN users u ON u.id = s.user_id
 			WHERE ` + trialSub + ` AND s.created_at >= ? AND s.created_at < ?`, []any{from, to}},
 		{&d.TrialsPaid, `SELECT COUNT(*) FROM subscriptions s JOIN users u ON u.id = s.user_id

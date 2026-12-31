@@ -1,11 +1,11 @@
 // Подарок: оплата с баланса по цене с экрана, одноразовая ссылка, показ ссылки незабранного подарка заново и возврат
-// денег за него.
+// денег за него. Ключ повтора оплаты по тарифу, сроку и цене, как у покупки себе.
 import { get } from 'svelte/store'
 import { actionKey, withKey } from '../../lib/actionKey'
 import { ApiError } from '../../lib/api'
 import { money } from '../../lib/texts'
 import type { GiftBuyResponse, GiftsResponse, TariffsResponse } from '../../lib/types.gen'
-import type { Loader } from '../../lib/view'
+import type { DataLoader, Loader } from '../../lib/view'
 import type { ModelDeps } from './deps'
 import { failText, langOf } from './fail'
 
@@ -23,12 +23,14 @@ export class GiftFlow {
   returned = $state('')
   refunded = $state(0)
   #d: ModelDeps
-  #gifts: Loader<GiftsResponse>
+  #gifts: DataLoader<GiftsResponse>
   #tariffs: Loader<TariffsResponse> | null
   #key = actionKey()
+  // Тариф, срок и цена, с которыми ушёл текущий ключ: повтор после обрыва идёт с ним, другой выбор с новым.
+  #keyFor = ''
 
   /** tariffs это список, из которого экран берёт цену: после E3016 он перечитывается. */
-  constructor(d: ModelDeps, gifts: Loader<GiftsResponse>, tariffs: Loader<TariffsResponse> | null = null) {
+  constructor(d: ModelDeps, gifts: DataLoader<GiftsResponse>, tariffs: Loader<TariffsResponse> | null = null) {
     this.#d = d
     this.#gifts = gifts
     this.#tariffs = tariffs
@@ -38,6 +40,9 @@ export class GiftFlow {
    * сервер ничего не списал, список тарифов перечитывается, и экран показывает новую цену. */
   async pay(tariffId: number, days: number, price: number): Promise<void> {
     const { ep, me, router } = this.#d
+    const what = `${tariffId}:${days}:${price}`
+    if (what !== this.#keyFor) this.#key.reset()
+    this.#keyFor = what
     this.busy = true
     this.failure = ''
     try {
@@ -66,19 +71,33 @@ export class GiftFlow {
     }
   }
 
-  /** Возврат незабранного подарка: деньги на баланс, ссылка перестаёт работать. */
+  /** Возврат незабранного подарка: деньги на баланс, ссылка перестаёт работать. Пока идёт возврат, второе нажатие
+   * запроса не шлёт. После возврата подарок в списке сразу «вернулся на баланс» и без кнопок, а сам список
+   * перечитывается тихо. */
   async giveBack(id: number): Promise<void> {
+    if (this.busy) return
     const t = get(this.#d.t)
+    this.busy = true
     this.failure = ''
     this.returned = ''
     try {
       const r = await this.#d.ep.giftCancel(id)
       this.refunded = r.refunded
       this.returned = money(t, r.refunded, langOf(get(this.#d.me)))
+      this.#markReturned(id)
       await this.#d.me.refresh()
-      void this.#gifts.reload()
+      void this.#gifts.refresh()
     } catch (e) {
       this.failure = failText(e, t)
+    } finally {
+      this.busy = false
     }
+  }
+
+  /** Подарок id в показанном списке становится возвращённым, не дожидаясь, пока список перечитается. */
+  #markReturned(id: number): void {
+    const v = get(this.#gifts)
+    if (v.status !== 'ready') return
+    this.#gifts.set({ gifts: v.data.gifts.map((g) => (g.id === id ? { ...g, status: 'refunded' } : g)) })
   }
 }

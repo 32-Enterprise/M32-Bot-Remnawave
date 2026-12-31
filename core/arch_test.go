@@ -47,7 +47,7 @@ var panelWriterCallers = map[string][]string{
 // panelReads это чтения панели вне очереди: функция, метод и почему так можно.
 var panelReads = map[string]struct{ method, why string }{
 	"Core.keepSquads":      {"Get", "перед синхронизацией читает сквады, чтобы не стереть чужие"},
-	"Core.Devices":         {"Devices", "список устройств абонента показывается как есть"},
+	"Core.devices":         {"Devices", "список устройств абонента показывается как есть, у него и в карточке админки"},
 	"Core.RenameDevice":    {"Devices", "имя даётся только устройству, которое есть в панели"},
 	"Core.importPanel":     {"EachUser", "импорт читает панель, а пишет только в базу"},
 	"Core.botPanel":        {"EachUser", "переезд из бота читает пользователей панели, на которых ссылаются подписки, а пишет только в базу"},

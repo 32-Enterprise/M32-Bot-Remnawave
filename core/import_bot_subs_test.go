@@ -58,6 +58,24 @@ func TestImportBotSubs(t *testing.T) {
 			e.inPanel(1, 60, "ACTIVE")
 		},
 			subs: []core.MigSub{sub(1, botUUID(1), 100, "active")}, uuid: botUUID(1)},
+		{name: "у нас кончился платный пробный", setup: func(t *testing.T, e *env) {
+			for k, v := range map[string]string{"trial.enabled": "true", "trial.mode": "paid", "trial.price": "1000", "trial.paid_days": "3"} {
+				if err := e.cfg.Set(k, v); err != nil {
+					t.Fatal(err)
+				}
+			}
+			tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
+			e.topup(t, 1000)
+			if _, err := e.c.BuyTrial(context.Background(), e.user.ID, tr.ID, 30, 1000, "trial-import-0001"); err != nil {
+				t.Fatal(err)
+			}
+			e.clock.Add(4 * day)
+			if n, err := e.c.ExpireDue(context.Background()); err != nil || n != 1 {
+				t.Fatalf("пробный не закончился: %d %v", n, err)
+			}
+			e.inPanel(1, 60, "ACTIVE")
+		},
+			subs: []core.MigSub{sub(1, botUUID(1), 60, "active")}, uuid: botUUID(1)},
 		{name: "UUID уже у другого абонента", setup: func(t *testing.T, e *env) {
 			e.inPanel(1, 40, "ACTIVE")
 			e.importBot(t, core.MigBundle{Users: []core.MigUser{{Ref: 9, TgID: 5009}}, Subs: []core.MigSub{
@@ -95,6 +113,9 @@ func TestImportBotSubs(t *testing.T) {
 			}
 			if before.ID != 0 && got.ID != before.ID {
 				t.Fatalf("кончившаяся подписка не заменена, а заведена новая: %d, была %d", got.ID, before.ID)
+			}
+			if before.ID != 0 && !got.CreatedAt.Equal(before.CreatedAt) {
+				t.Fatalf("у заменённой подписки сменилась дата создания: %v, была %v", got.CreatedAt, before.CreatedAt)
 			}
 			if !e.tgUser(t, 1001).TrialUsed {
 				t.Fatal("пробный не отмечен взятым")

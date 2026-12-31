@@ -47,7 +47,7 @@ const KEY = str(1, 64, false, /^[A-Za-z0-9._-]+$/)
 /** Схема каждого метода. Сервер всё равно проверяет заново: схема отсекает мусор до модели. */
 export const METHODS = {
   me: {},
-  tariffs: {},
+  tariffs: { gift: bool },
   quote: TARIFF,
   devices: {},
   connect: {},

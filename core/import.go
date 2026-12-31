@@ -127,6 +127,7 @@ func (c *Core) importPanel(ctx context.Context, actor Actor, apply bool) (Import
 
 // importOne заводит одного пользователя панели или записывает причину пропуска. seen помнит Telegram ID,
 // уже взятые в этом импорте: записи отсортированы по дате создания, поэтому выигрывает самая ранняя.
+// Новый абонент заводится с датой создания пользователя панели (signupAt).
 func (c *Core) importOne(tx Tx, e PanelEntry, seen map[int64]bool, rep *ImportReport, now time.Time) error {
 	switch {
 	case e.TgID <= 0:
@@ -149,7 +150,8 @@ func (c *Core) importOne(tx Tx, e PanelEntry, seen map[int64]bool, rep *ImportRe
 	u, err := tx.UserByTg(e.TgID)
 	switch {
 	case errors.Is(err, ErrNotFound):
-		if u, err = createUserTx(tx, e.TgID, "", cmp.Or(c.cfg.String("lang.default"), "ru"), "", now); err != nil {
+		lang := cmp.Or(c.cfg.String("lang.default"), "ru")
+		if u, err = newUserTx(tx, User{TgID: e.TgID, Lang: lang, CreatedAt: signupAt(e.CreatedAt, now)}, ""); err != nil {
 			return err
 		}
 		rep.NewUsers++
@@ -175,6 +177,15 @@ func (c *Core) importOne(tx Tx, e PanelEntry, seen map[int64]bool, rep *ImportRe
 	}
 	rep.Subs++
 	return nil
+}
+
+// signupAt это дата регистрации перенесённого абонента: дата из панели или бэкапа, если она там есть и уже прошла,
+// иначе сейчас.
+func signupAt(src, now time.Time) time.Time {
+	if src.IsZero() || src.After(now) {
+		return now
+	}
+	return src
 }
 
 func (r *ImportReport) skip(username, reason string) {

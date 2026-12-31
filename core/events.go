@@ -15,6 +15,8 @@ type PanelEvent struct {
 	Username string
 	// PanelUUID это идентификатор пользователя в панели: по имени e<номер> абонента без Telegram находят только с ним.
 	PanelUUID string
+	// SubURL это ссылка подписки из события, пусто: панель её не прислала.
+	SubURL string
 }
 
 // Имена событий панели, на которые ядро отвечает.
@@ -24,8 +26,8 @@ const (
 )
 
 // HandlePanelEvent отвечает на событие панели. Абонент, у которого кончился трафик, получает предложение
-// продлить (не чаще раза в день). События нод уходят админам. Остальное ядро не трогает:
-// сроки и включение абонента ведёт база.
+// продлить (не чаще раза в день). События нод уходят админам. Перевыпуск ссылки в панели ставит синхронизацию
+// подписки, и база узнаёт новую ссылку. Остальное ядро не трогает: сроки и включение абонента ведёт база.
 func (c *Core) HandlePanelEvent(ctx context.Context, ev PanelEvent) error {
 	now := c.clock.Now()
 	switch {
@@ -53,6 +55,8 @@ func (c *Core) HandlePanelEvent(ctx context.Context, ev PanelEvent) error {
 			}
 			return enqueueNotify(tx, NotifyTask{UserID: u.ID, Key: key}, now)
 		})
+	case ev.Name == EventLinkRevoked:
+		return c.tx(ctx, func(tx Tx) error { return linkRevoked(tx, ev, now) })
 	}
 	return nil
 }

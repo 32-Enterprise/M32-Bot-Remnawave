@@ -46,11 +46,39 @@ type Message struct {
 	Document          json.RawMessage    `json:"document,omitempty"`
 	SuccessfulPayment *SuccessfulPayment `json:"successful_payment,omitempty"`
 	RefundedPayment   *RefundedPayment   `json:"refunded_payment,omitempty"`
+	// Остальные вложения бот не разбирает: ему важно только, есть ли они (HasContent).
+	Animation json.RawMessage `json:"animation,omitempty"`
+	Audio     json.RawMessage `json:"audio,omitempty"`
+	Video     json.RawMessage `json:"video,omitempty"`
+	VideoNote json.RawMessage `json:"video_note,omitempty"`
+	Voice     json.RawMessage `json:"voice,omitempty"`
+	Sticker   json.RawMessage `json:"sticker,omitempty"`
+	Contact   json.RawMessage `json:"contact,omitempty"`
+	Location  json.RawMessage `json:"location,omitempty"`
+	Venue     json.RawMessage `json:"venue,omitempty"`
+	Poll      json.RawMessage `json:"poll,omitempty"`
+	Dice      json.RawMessage `json:"dice,omitempty"`
+	Story     json.RawMessage `json:"story,omitempty"`
 }
 
 // HasMedia говорит, что в сообщении есть фото или документ.
 func (m *Message) HasMedia() bool {
 	return len(m.Photo) > 0 || len(m.Document) > 0
+}
+
+// HasContent говорит, что в сообщении есть то, что пишет человек: текст, подпись или вложение. У служебных
+// сообщений (закрепление, таймер автоудаления, обои чата) их нет.
+func (m *Message) HasContent() bool {
+	if m.Text != "" || m.Caption != "" || m.HasMedia() {
+		return true
+	}
+	for _, v := range []json.RawMessage{m.Animation, m.Audio, m.Video, m.VideoNote, m.Voice, m.Sticker, m.Contact,
+		m.Location, m.Venue, m.Poll, m.Dice, m.Story} {
+		if len(v) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // CallbackQuery это нажатие инлайн-кнопки.

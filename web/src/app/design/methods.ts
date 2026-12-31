@@ -7,7 +7,7 @@ import type { MeResponse, RefResponse } from '../../lib/types.gen'
 import { bridgeFail, freshRead, watched } from '../model/bridge'
 import { ClaimFlow } from '../model/claim.svelte'
 import { Copier } from '../model/copy.svelte'
-import { connectLoader, devicesLoader, giftsLoader, historyLoader, refLoader, tariffsLoader } from '../model/data'
+import { connectLoader, devicesLoader, giftTariffsLoader, giftsLoader, historyLoader, refLoader, tariffsLoader } from '../model/data'
 import type { ModelDeps } from '../model/deps'
 import { DevicesFlow } from '../model/devices.svelte'
 import { GiftFlow, shareLink } from '../model/gift.svelte'
@@ -78,6 +78,7 @@ export function bridgeMethods(b: BridgeDeps): Methods {
   const read = {
     me: fresh(d.me),
     tariffs: fresh(tariffsLoader(d, off)),
+    giftTariffs: fresh(giftTariffsLoader(d, off)),
     devices: fresh(lists.devices),
     connect: fresh(lists.connect),
     history: fresh(historyLoader(d, true, off)),
@@ -111,7 +112,7 @@ export function bridgeMethods(b: BridgeDeps): Methods {
 
   const m: Methods = {
     me: () => read.me(),
-    tariffs: () => read.tariffs(),
+    tariffs: (p: MethodParams['tariffs']) => (p.gift ? read.giftTariffs() : read.tariffs()),
     quote: async (p: MethodParams['quote']) => {
       const w = watched(d)
       const f = new BuyFlow(w.d)
