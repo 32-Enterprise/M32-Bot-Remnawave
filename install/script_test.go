@@ -57,7 +57,7 @@ func TestScriptShellcheck(t *testing.T) {
 	if err != nil {
 		t.Skip("shellcheck не установлен (в CI он есть)")
 	}
-	if out, err := exec.Command(sc, "install.sh").CombinedOutput(); err != nil {
+	if out, err := exec.Command(sc, "install.sh", "ci.sh").CombinedOutput(); err != nil {
 		t.Fatalf("shellcheck:\n%s", out)
 	}
 }

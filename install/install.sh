@@ -31,7 +31,8 @@ UNIT_FILE=/etc/systemd/system/worker.service
 # Адрес службы для новой установки (занят: pick_port берёт следующий). Настройки уже есть: адрес даёт service_addr.
 HTTP_ADDR=127.0.0.1:8080
 CADDYFILE=/etc/caddy/Caddyfile
-TG_API="${WORKER_TG_API:-https://api.telegram.org}"
+TG_API_MAIN=https://api.telegram.org
+TG_API="${WORKER_TG_API:-$TG_API_MAIN}"
 # Вопросы читаются из терминала, а не из stdin: при curl | bash stdin занят самим скриптом.
 TTY_IN="${WORKER_INSTALL_TTY:-/dev/tty}"
 
@@ -351,7 +352,7 @@ stage_note() {
   case "$STAGE:$FIX" in
     install:*) printf 'Исправьте причину и запустите ту же команду снова: установщик продолжит с этого места, вопросы не повторятся.' ;;
     update:*) printf 'Исправьте причину и запустите ту же команду снова.' ;;
-    back:*) printf 'Бот работает на прежней версии, делать ничего не нужно.' ;;
+    back:*) printf 'Бот работает на прежней версии.' ;;
     *:) printf 'На сервере ничего не изменено. Исправьте причину и запустите ту же команду снова.' ;;
     *) printf 'На сервере ничего не изменено.' ;;
   esac
@@ -1268,6 +1269,8 @@ write_env() {
       printf 'SECRET_KEY=%s\n' "$SECRET_KEY"
       printf 'DB_PATH=%s/worker.db\n' "$DATA_DIR"
       printf 'HTTP_ADDR=%s\n' "$HTTP_ADDR"
+      # Токен проверен у своего сервера Bot API (WORKER_TG_API): служба ходит туда же.
+      if [ "$TG_API" != "$TG_API_MAIN" ]; then printf 'TELEGRAM_API_URL=%s\n' "$TG_API"; fi
     } >"$tmp"
     # Владелец root, группа worker читает: службе записывать в свои настройки нечего.
     chown root:worker "$tmp"
@@ -1293,9 +1296,10 @@ readable_lines() {
   done
 }
 
-# service_tail: последние строки журнала службы для карточки остановки.
+# service_tail: последние строки журнала службы для карточки остановки. Служба падает по кругу с одной ошибкой: строка
+# печатается один раз.
 service_tail() {
-  journalctl -u worker -n 6 --no-pager -o cat 2>/dev/null | readable_lines || true
+  journalctl -u worker -n 6 --no-pager -o cat 2>/dev/null | readable_lines | uniq || true
 }
 
 # env_value КЛЮЧ: значение из /etc/worker/env (файл не подключается как скрипт). Файла или ключа нет: пусто.

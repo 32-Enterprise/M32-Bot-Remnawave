@@ -160,6 +160,10 @@ service_tail`)
 	if strings.Contains(out, `"time"`) {
 		t.Errorf("в хвосте сырой JSON:\n%s", out)
 	}
+	out, _ = bash(t, nil, `journalctl() { for i in 1 2 3; do echo "{\"time\":\"$i\",\"msg\":\"worker упал\",\"err\":\"порт занят\"}"; done; }; service_tail`)
+	if strings.Count(out, "worker упал: порт занят") != 1 {
+		t.Errorf("одна и та же ошибка напечатана несколько раз:\n%s", out)
+	}
 }
 
 // --update-binary перед заменой делает бэкап базы так же, как worker update: установленный бинарник командой
