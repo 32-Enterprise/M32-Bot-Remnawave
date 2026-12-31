@@ -113,10 +113,12 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	if ce == core.ErrInternal {
 		s.deps.Log.Error("внутренняя ошибка API", "method", r.Method, "route", r.Pattern, "err", err)
 	}
-	lang := langOf(r.Context())
+	lang := ""
 	var lerr *langError
 	if errors.As(err, &lerr) {
 		lang = lerr.lang
+	} else if s.deps.Lang != nil {
+		lang = s.deps.Lang(r)
 	}
 	// Подстановки текста ошибки (тариф, дата) несёт сама ошибка ядра.
 	var vars map[string]string

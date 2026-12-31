@@ -1,7 +1,9 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -186,4 +188,31 @@ func TestBadKeys(t *testing.T) {
 			t.Errorf("%s: %v, ждали %v", body, got, want)
 		}
 	}
+}
+
+// Ошибки входа без сессии приходят на языке страницы: у почты он в запросе, у входа через бота в Accept-Language.
+func TestLoginErrorsInPageLanguage(t *testing.T) {
+	e := newAppEnv(t)
+	emailOn(t, e)
+	check := func(name string, rec *httptest.ResponseRecorder, want string) {
+		t.Helper()
+		var body ErrorBody
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Text != want {
+			t.Errorf("%s: %q (%v), ждали %q", name, body.Text, err, want)
+		}
+	}
+	check("неверный код", e.req("POST", "/api/app/email/verify", `{"email":"a@example.com","code":"000000","lang":"en"}`), "en:err.email_code")
+	check("неверный адрес", e.req("POST", "/api/app/email/start", `{"email":"not an email","lang":"en"}`), "en:err.bad_email")
+	check("язык не в запросе", e.req("POST", "/api/app/email/start", `{"email":"not an email"}`, "Accept-Language", "en-US,en;q=0.9"), "en:err.bad_email")
+	check("без сессии", e.req("GET", "/api/app/me", "", "Accept-Language", "en-US"), "en:err.session_gone")
+	check("вход Mini App", e.req("POST", "/api/app/session/tg", `{"init_data":"x"}`, "Accept-Language", "en-US"), "en:err.bad_init_data")
+	check("адрес не кабинета", e.req("GET", "/api/admin/me", "", "Accept-Language", "en-US"), "ru:err.not_found")
+	for range loginStarts {
+		e.req("POST", "/api/app/login", "{}")
+	}
+	check("11-й запуск входа", e.req("POST", "/api/app/login", "{}", "Accept-Language", "en-US"), "en:err.too_many_tries")
+	if err := e.cfg.Set("lang.default", "en"); err != nil {
+		t.Fatal(err)
+	}
+	check("русская страница", e.req("POST", "/api/app/login", "{}", "Accept-Language", "ru-RU"), "ru:err.too_many_tries")
 }

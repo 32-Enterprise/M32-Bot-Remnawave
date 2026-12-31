@@ -155,6 +155,15 @@ func (a *App) texts(w http.ResponseWriter, r *http.Request) (any, error) {
 	return TextsResponse{Lang: lang, Texts: a.Texts(lang, "app.", "err.")}, nil
 }
 
+// pageLang это язык ошибки, у которой абонент ещё не известен (вход, закрытая сессия, слишком частые запросы): как
+// у текстов страницы. Адресов админки не касается, она на языке по умолчанию.
+func (a *App) pageLang(r *http.Request) string {
+	if !strings.HasPrefix(r.URL.Path, "/api/app/") {
+		return ""
+	}
+	return a.guessLang(r)
+}
+
 // guessLang выбирает язык для страницы без сессии: параметр lang, если это ru или en, иначе по Accept-Language.
 func (a *App) guessLang(r *http.Request) string {
 	if q := r.URL.Query().Get("lang"); q == "ru" || q == "en" {
