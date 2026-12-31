@@ -43,7 +43,7 @@ func TestSubscriptionLimits(t *testing.T) {
 			if got := names(e.c.RecurringGateways(tc.days, tc.price)); (len(got) == 1) != tc.listed {
 				t.Fatalf("список касс с автоплатежом %v, ждали касса видна: %v", got, tc.listed)
 			}
-			if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, tc.days); err != nil {
+			if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, tc.days, tc.price); err != nil {
 				t.Fatal(err)
 			}
 			if got := names(e.c.AutopayGateways(ctx, e.user.ID)); (len(got) == 1) != tc.listed {
@@ -102,7 +102,7 @@ func TestAutopayGatewaysWithoutChoice(t *testing.T) {
 		t.Fatalf("без выбора: %v", got)
 	}
 	short := e.tariff(t, "День", core.Period{Days: 1, Price: 5000})
-	if err := e.c.RememberBuy(ctx, e.user.ID, short.ID, 1); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, short.ID, 1, 5000); err != nil {
 		t.Fatal(err)
 	}
 	if got := names(e.c.AutopayGateways(ctx, e.user.ID)); len(got) != 1 {
@@ -154,7 +154,7 @@ func TestSubscriptionOtherTariffWhileRunning(t *testing.T) {
 		t.Fatal(err)
 	}
 	other := e.tariff(t, "Другой", core.Period{Days: 30, Price: 30000})
-	if err := e.c.RememberBuy(ctx, e.user.ID, other.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, other.ID, 30, 30000); err != nil {
 		t.Fatal(err)
 	}
 	if got := names(e.c.AutopayGateways(ctx, e.user.ID)); len(got) != 0 {
@@ -170,7 +170,7 @@ func TestSubscriptionOtherTariffWhileRunning(t *testing.T) {
 		len(e.st.AllPayments()) != before || len(e.sg.Created()) != 0 {
 		t.Fatalf("подписка на другой тариф: %v, платежей %d", err, len(e.st.AllPayments())-before)
 	}
-	if err := e.c.RememberBuy(ctx, e.user.ID, e.plan.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, e.plan.ID, 30, price); err != nil {
 		t.Fatal(err)
 	}
 	if got := names(e.c.AutopayGateways(ctx, e.user.ID)); len(got) != 1 {

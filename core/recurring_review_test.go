@@ -366,7 +366,7 @@ func TestAutopayConsentForQueuedSwitch(t *testing.T) {
 	ctx := context.Background()
 	e.subscribe(t, pmRef)
 	pro := e.tariff(t, "Про", core.Period{Days: 30, Price: 40000})
-	if err := e.c.RememberBuy(ctx, e.user.ID, pro.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, pro.ID, 30, 40000); err != nil {
 		t.Fatal(err)
 	}
 	p, _, err := e.c.CreateSavingPayment(ctx, e.user.ID, "fake", 40000, "", core.ConsentRequest{TariffID: pro.ID, Days: 30, Agree: true, Amount: 40000})

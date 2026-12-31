@@ -101,7 +101,7 @@ func (c *Core) BuyOrRemember(ctx context.Context, userID, tariffID int64, days i
 			if err := noteShort(tx, userID, itoa(tariffID), days, now); err != nil {
 				return false, err
 			}
-			return false, tx.SetPendingBuy(PendingBuy{UserID: userID, TariffID: tariffID, Days: days, CreatedAt: now})
+			return false, tx.SetPendingBuy(PendingBuy{UserID: userID, TariffID: tariffID, Days: days, Price: price, CreatedAt: now})
 		}
 		if err != nil {
 			return false, err

@@ -57,11 +57,13 @@ type noMailer struct{}
 
 func (noMailer) Send(context.Context, MailMessage) error { return ErrMailOff }
 
-// serviceMail это письма, которые идут и после отписки: чек, итог автопродления с баланса и автоплатежа (деньги
-// списаны, не списаны или автопродление выключилось) и сообщения о безопасности аккаунта.
+// serviceMail это письма, которые идут и после отписки: чек, корзина не купила из-за новой цены, итог автопродления
+// с баланса и автоплатежа (деньги списаны, не списаны или автопродление выключилось) и сообщения о безопасности
+// аккаунта.
 var serviceMail = map[string]bool{
 	"notify.bought":           true,
 	"notify.bought_queued":    true,
+	"notify.price_changed":    true,
 	"notify.topup":            true,
 	"notify.refunded":         true,
 	"notify.pay_review":       true,

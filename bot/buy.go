@@ -143,7 +143,7 @@ func (b *Bot) onPeriod(ctx context.Context, r *req, d Data) error {
 		return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, confirm, vars, false), Rows: [][]Button{
 			{b.btn(r, "btn.pay_balance", data("bok", id, days, q.Price)).as(stylePay)}, b.up(r, "confirm", id)}})
 	}
-	if err := b.core.RememberBuy(ctx, r.user.ID, id, int(days)); err != nil {
+	if err := b.core.RememberBuy(ctx, r.user.ID, id, int(days), q.Price); err != nil {
 		return err
 	}
 	return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, "buy.need", vars, true), Rows: [][]Button{

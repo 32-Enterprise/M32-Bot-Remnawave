@@ -167,7 +167,7 @@ func TestConfirmPaymentAuditAndCart(t *testing.T) {
 	ctx := context.Background()
 	e, c := manualEnv(t)
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
-	if err := c.RememberBuy(ctx, e.user.ID, tr.ID, 30); err != nil {
+	if err := c.RememberBuy(ctx, e.user.ID, tr.ID, 30, 15000); err != nil {
 		t.Fatal(err)
 	}
 	p, _, err := c.CreatePayment(ctx, e.user.ID, "manual", 15000)

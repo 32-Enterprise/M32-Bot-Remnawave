@@ -16,7 +16,7 @@ import (
 func (e *subEnv) firstSub(t *testing.T) (core.Payment, string) {
 	t.Helper()
 	ctx := context.Background()
-	if err := e.c.RememberBuy(ctx, e.user.ID, e.plan.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, e.plan.ID, 30, price); err != nil {
 		t.Fatal(err)
 	}
 	p, _, err := e.c.CreateSavingPayment(ctx, e.user.ID, "fake", price, "", e.req(true))
@@ -234,7 +234,7 @@ func TestSubscriptionFirstChargeEdges(t *testing.T) {
 
 // Первый платёж подписки абонент платит сам, как пополнение: «Баланс пополнен», «Автоплатёж подключён» и покупка
 // тарифа из выбора. Покупка не вышла (цена выросла, пока абонент подтверждал подписку в банке): деньги на балансе,
-// и абонент знает это из «Баланс пополнен».
+// и абонент видит новую цену.
 func TestSubscriptionFirstChargeMessages(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -243,7 +243,7 @@ func TestSubscriptionFirstChargeMessages(t *testing.T) {
 		balance int64
 	}{
 		{"тариф куплен из выбора", price, []string{"notify.topup", "notify.recurring_on", "notify.bought"}, 0},
-		{"покупка не вышла", 30000, []string{"notify.topup", "notify.recurring_on"}, price},
+		{"покупка не вышла", 30000, []string{"notify.topup", "notify.recurring_on", "notify.price_changed"}, price},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

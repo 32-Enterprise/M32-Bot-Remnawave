@@ -120,7 +120,7 @@ func TestBalanceOffStillSpends(t *testing.T) {
 	if e.balance(t) != 2100 {
 		t.Fatalf("списано не 279 ₽: остаток %d", e.balance(t))
 	}
-	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30, 27900); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := e.c.CreatePayment(ctx, e.user.ID, "fake", 25800); err != nil {

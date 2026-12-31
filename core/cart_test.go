@@ -37,7 +37,7 @@ func TestSmartCart(t *testing.T) {
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
 	e.pay(t, 5000)
-	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30, 15000); err != nil {
 		t.Fatal(err)
 	}
 	e.pay(t, 10000)
@@ -62,7 +62,7 @@ func TestSmartCartWaitsForEnoughMoney(t *testing.T) {
 	e := newPayEnv(t)
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
-	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30, 15000); err != nil {
 		t.Fatal(err)
 	}
 	e.pay(t, 10000)
@@ -79,7 +79,7 @@ func TestSmartCartExpires(t *testing.T) {
 	e := newPayEnv(t)
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
-	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30, 15000); err != nil {
 		t.Fatal(err)
 	}
 	e.clock.Add(25 * time.Hour)
@@ -289,7 +289,7 @@ func TestBuyClearsCart(t *testing.T) {
 	ctx := context.Background()
 	e := newPayEnv(t)
 	tr := e.tariff(t, "Месяц", core.Period{Days: 7, Price: 100}, core.Period{Days: 30, Price: 30000})
-	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30, 30000); err != nil {
 		t.Fatal(err)
 	}
 	e.topup(t, 100)
@@ -315,7 +315,7 @@ func TestSmartCartQueuedPlanNotice(t *testing.T) {
 	if _, err := e.c.Buy(ctx, e.user.ID, month.ID, 30); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.RememberBuy(ctx, e.user.ID, year.ID, 365); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, year.ID, 365, 1000); err != nil {
 		t.Fatal(err)
 	}
 	e.pay(t, 1000)

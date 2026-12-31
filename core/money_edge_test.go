@@ -112,7 +112,7 @@ func TestSmartCartKeepsOrDrops(t *testing.T) {
 			e := newPayEnv(t)
 			ctx := context.Background()
 			tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: tc.price})
-			if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30); err != nil {
+			if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30, tc.price); err != nil {
 				t.Fatal(err)
 			}
 			p, _, err := e.c.CreatePayment(ctx, e.user.ID, "fake", 15000)

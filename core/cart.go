@@ -14,15 +14,22 @@ type PendingBuy struct {
 	TariffID int64
 	Days     int
 	// Trial значит, что выбор это платный пробный период: TariffID и Days тогда тариф, который включится после него.
-	Trial     bool
+	Trial bool
+	// Price это цена, которую абонент видел, когда выбирал, копейки: дороже корзина сама не купит (priceRaised).
+	// 0 только у выбора, сделанного до обновления.
+	Price     int64
 	CreatedAt time.Time
 }
 
 // cartTTL это срок, после которого запомненный выбор устаревает.
 const cartTTL = 24 * time.Hour
 
-// RememberBuy запоминает выбор абонента, которому не хватило денег. Новый выбор заменяет старый.
-func (c *Core) RememberBuy(ctx context.Context, userID, tariffID int64, days int) error {
+// RememberBuy запоминает выбор абонента, которому не хватило денег. Новый выбор заменяет старый. price это цена,
+// которую абонент видел на экране (Quote).
+func (c *Core) RememberBuy(ctx context.Context, userID, tariffID int64, days int, price int64) error {
+	if price <= 0 {
+		return ErrInvalid
+	}
 	if err := c.asUser(ctx, userID, userAct{}, "", nil); err != nil {
 		return err
 	}
@@ -38,14 +45,14 @@ func (c *Core) RememberBuy(ctx context.Context, userID, tariffID int64, days int
 		if err := noteShort(tx, userID, itoa(tariffID), days, now); err != nil {
 			return err
 		}
-		return tx.SetPendingBuy(PendingBuy{UserID: userID, TariffID: tariffID, Days: days, CreatedAt: now})
+		return tx.SetPendingBuy(PendingBuy{UserID: userID, TariffID: tariffID, Days: days, Price: price, CreatedAt: now})
 	})
 }
 
 // buyFromCart покупает запомненный выбор после пополнения. Идёт отдельной транзакцией после зачисления,
 // поэтому ошибка покупки никогда не отменяет само зачисление. Не хватает денег: выбор ждёт следующего пополнения.
 // Выбор читается, покупается и стирается в одной транзакции: если его уже купили или стёрли другим запросом,
-// второго списания нет.
+// второго списания нет. Подорожавший выбор не покупается (priceRaised).
 func (c *Core) buyFromCart(ctx context.Context, userID int64) {
 	var pb PendingBuy
 	err := c.tx(ctx, func(tx Tx) error {
@@ -57,6 +64,9 @@ func (c *Core) buyFromCart(ctx context.Context, userID int64) {
 		now := c.clock.Now()
 		if now.Sub(pb.CreatedAt) > cartTTL {
 			return tx.DeletePendingBuy(userID)
+		}
+		if raised, err := c.priceRaised(tx, pb, now); err != nil || raised {
+			return err
 		}
 		var sub Subscription
 		if pb.Trial {
