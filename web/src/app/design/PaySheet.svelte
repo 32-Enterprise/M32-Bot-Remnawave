@@ -61,11 +61,11 @@
       {#if trial && sheet.title}<p class="wd-note">{$t('app.trial_after', { tariff: sheet.title, days: ask.days })}</p>{/if}
       {#if sheet.queuedAt}<p class="wd-note">{$t('app.buy_queued', { date: date(sheet.queuedAt, lang) })}</p>{/if}
     {:else if step.kind === 'topup'}
-      <p class="wd-note">{$t('app.topup_amount')}: <b class="num">{sum(step.amount)}</b></p>
+      <p class="wd-note">{$t('app.topup_amount')}: <b class="num">{sum(sheet.amount)}</b></p>
       {#if sheet.gateways.length > 0}
         <div class="wd-gates" role="radiogroup" aria-label={$t('app.card_pay_method')}>
           {#each sheet.gateways as g (g.name)}
-            <button class="wd-gate" class:on={gate === g.name} type="button" role="radio" aria-checked={gate === g.name} disabled={!!m && !!flow?.gatewayOff(m, g.name)} onclick={() => (sheet.gateway = g.name)}>{g.title}</button>
+            <button class="wd-gate" class:on={gate === g.name} type="button" role="radio" aria-checked={gate === g.name} disabled={!!m && !!flow?.gatewayOff(m, g.name)} onclick={() => ((sheet.gateway = g.name), (sheet.failure = ''))}>{g.title}</button>
           {/each}
         </div>
       {:else}
@@ -102,7 +102,7 @@
       {#if step.kind === 'confirm'}
         <button class="btn" type="button" disabled={sheet.price === null || sheet.busy} onclick={() => sheet.pay()}>{payText()}</button>
       {:else if step.kind === 'topup'}
-        <button class="btn" type="button" disabled={!gate || sheet.busy} onclick={() => sheet.topup()}>{$t('app.buy_topup_diff', { amount: sum(step.amount) })}</button>
+        <button class="btn" type="button" disabled={!gate || sheet.busy} onclick={() => sheet.topup()}>{$t('app.buy_topup_diff', { amount: sum(sheet.amount) })}</button>
       {:else if step.kind === 'manual'}
         <button class="btn" type="button" onclick={() => sheet.check()}>{$t('app.topup_check')}</button>
       {:else if lost}
