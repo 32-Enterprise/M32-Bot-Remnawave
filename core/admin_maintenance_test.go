@@ -90,3 +90,22 @@ func TestSetMaintenanceRefusals(t *testing.T) {
 		t.Errorf("без текста: %v", err)
 	}
 }
+
+// Длинный текст о работах: либо техработы включены и правка ждёт «Да», либо отказ и ничего не включено.
+func TestSetMaintenanceLongTextAllOrNothing(t *testing.T) {
+	ctx := context.Background()
+	for _, n := range []int{2989, 3500, 4096} {
+		e := newCfgEnv(t)
+		text := strings.Repeat("я", n)
+		res, err := e.c.SetMaintenance(ctx, core.AsActor(owner), true, text)
+		if err != nil || !res.Pending || !e.c.Maintenance() {
+			t.Fatalf("%d знаков: %+v %v, техработы %v", n, res, err, e.c.Maintenance())
+		}
+		if err := e.c.AnswerConfirm(ctx, res.ConfirmID, owner, true); err != nil {
+			t.Fatal(err)
+		}
+		if got := e.tx.Raw("bot.maintenance", "ru"); got != text {
+			t.Fatalf("%d знаков: после «Да» текст в %d знаков", n, len([]rune(got)))
+		}
+	}
+}
