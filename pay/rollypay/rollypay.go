@@ -178,7 +178,7 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	if ev.ExternalID == "" {
 		return ev, errors.New("в вебхуке кассы RollyPay нет номера платежа")
 	}
-	hookAmount, _ := pay.Kopecks(string(hook.Amount))
+	hookAmount, hookErr := pay.Kopecks(string(hook.Amount))
 	if ev.Status != core.PayPaid && ev.Status != core.PayRefunded {
 		return ev, nil
 	}
@@ -195,8 +195,9 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	if ev.ExtAmount, err = remote.rubAmount(); err != nil {
 		return ev, err
 	}
-	if hookAmount != ev.ExtAmount {
-		ev.ExtAmount = hookAmount // сумма вебхука не сошлась с API: ядро отклонит зачисление
+	// Сумма вебхука не сошлась с API или не разобрана: -1 ядро отклонит, какую бы сумму ни ждало.
+	if hookErr != nil || hookAmount != ev.ExtAmount {
+		ev.ExtAmount = -1
 	}
 	return ev, nil
 }
