@@ -14,7 +14,12 @@ import { button, fakeServer, settle, showScreen, unmountScreen } from './testSer
 const overview = golden<AdminOverview>('admin_overview')
 const attention = golden<AdminAttention>('admin_attention')
 const paid = (id: number, amount: number): AdminPayment => ({ ...golden<AdminPaymentList>('admin_payments_list').items[0]!, id, amount, status: 'paid' })
-const payments: AdminPaymentList = { items: Array.from({ length: 8 }, (_, i) => paid(20 - i, 24900)), next: 0, gateways: [] }
+const payments: AdminPaymentList = {
+  items: Array.from({ length: 8 }, (_, i) => paid(20 - i, 24900)),
+  next: 0,
+  gateways: [],
+  total: { count: 8, amount: 8 * 24900 },
+}
 
 const ofPeriod = (_: unknown, path: string) => ({ ...overview, period: new URLSearchParams(path.split('?')[1]).get('period') })
 

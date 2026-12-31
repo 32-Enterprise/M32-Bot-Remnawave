@@ -61,6 +61,10 @@ type PanelDevice struct {
 // «не найдено»: errors.Is(err, ErrNotFound) для неё истинно.
 var ErrPanelOther = fmt.Errorf("под номером абонента в панели другой пользователь: %w", ErrNotFound)
 
+// errPanelEmpty это ответ панели без номера абонента: так выглядит пустой ответ не той страницы. Номер и ссылка
+// подписки по нему не меняются, синхронизация повторится, а сверка считает, что панель не ответила.
+var errPanelEmpty = errors.New("панель ответила без номера абонента")
+
 // Panel это панель Remnawave глазами ядра. Реализует её пакет panel, в тестах стоит фейк.
 // Пользователь под сохранённым идентификатором u.Ref это абонент u, только если совпадает имя, второе имя или
 // Telegram ID: панель могли восстановить из копии или сменить на новую, и номер в 3.x мог достаться другому.
@@ -183,6 +187,9 @@ func (c *Core) keepSquads(ctx context.Context, want PanelUser, sub Subscription)
 	var squads []string
 	if sub.PanelUUID != "" {
 		got, err := c.panel.Get(ctx, want)
+		if err == nil && got.Ref == "" {
+			err = errPanelEmpty
+		}
 		if err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
@@ -229,6 +236,9 @@ func (c *Core) syncSub(ctx context.Context, subID int64) error {
 	}
 
 	res, err := c.panel.Sync(ctx, want)
+	if err == nil && res.Ref == "" {
+		err = errPanelEmpty
+	}
 	if err != nil {
 		return err
 	}

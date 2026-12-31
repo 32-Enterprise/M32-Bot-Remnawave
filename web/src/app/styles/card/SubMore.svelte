@@ -46,7 +46,7 @@
   <Block title={$t('app.sub_addons')} class="d4">
     <List>
       {#each m.addons.traffic as p (p.gb)}
-        <Row title={$t('app.sub_add_traffic', { gb: p.gb })} value={money($t, p.price, m.lang)} disabled={act.busy} onclick={() => act.buyTraffic(p.gb)} />
+        <Row title={$t('app.sub_add_traffic', { gb: p.gb })} value={money($t, p.price, m.lang)} disabled={act.busy} onclick={() => act.buyTraffic(p.gb, p.price)} />
       {/each}
       {#if m.addons.device_price > 0}
         <Row title={$t('app.sub_add_device')} value={money($t, m.addons.device_price, m.lang)} disabled={act.busy} onclick={() => act.buyDevice(m.addons.device_price)} />

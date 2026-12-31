@@ -44,11 +44,11 @@ func (t *tx) RefMoney(userID int64, heldAfter time.Time) (core.RefMoney, error) 
 		}
 		if net := e.Amount - t.st.refBackOfRow(e.ID); net > 0 {
 			m.Held += net
-			if m.HeldFrom.IsZero() || e.CreatedAt.Before(m.HeldFrom) {
-				m.HeldFrom = e.CreatedAt
-			}
+			m.Holds = append(m.Holds, core.RefHold{Amount: net, At: time.Unix(e.CreatedAt.Unix(), 0).UTC()})
 		}
 	}
+	// Ранние первыми, как ORDER BY at, id в базе: история и так идёт по номерам строк.
+	slices.SortStableFunc(m.Holds, func(a, b core.RefHold) int { return a.At.Compare(b.At) })
 	for _, w := range t.st.wd {
 		switch {
 		case w.UserID != userID:

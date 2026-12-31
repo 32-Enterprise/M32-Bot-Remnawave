@@ -27,7 +27,7 @@
   const cash = (kop: number) => money($t, kop, me.lang)
   const device = (price: number): Addon => ({ what: $t('app.sub_add_device'), price, buy: () => act.buyDevice(price) })
   const list = $derived<Addon[]>([
-    ...me.addons.traffic.map((p) => ({ what: $t('app.sub_add_traffic', { gb: p.gb }), price: p.price, buy: () => act.buyTraffic(p.gb) })),
+    ...me.addons.traffic.map((p) => ({ what: $t('app.sub_add_traffic', { gb: p.gb }), price: p.price, buy: () => act.buyTraffic(p.gb, p.price) })),
     ...(me.addons.device_price > 0 ? [device(me.addons.device_price)] : []),
   ])
   const shown = $derived(list.find((a) => a.what === asked))

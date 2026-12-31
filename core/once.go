@@ -136,9 +136,13 @@ func (c *Core) replayed(ctx context.Context, userID int64, out BuyOutcome, err e
 	return BuyOutcome{Sub: sub, Queued: sub.NextTariffID != 0, Replayed: true}, serr
 }
 
-// BuyTrafficOnce докупает пакет трафика по ключу повтора. replayed: ключ уже покупал, списания нет.
-func (c *Core) BuyTrafficOnce(ctx context.Context, userID, gb int64, key string) (Subscription, bool, error) {
-	return c.buyTraffic(ctx, userID, gb, key)
+// BuyTrafficOnce докупает пакет трафика по ключу повтора. replayed: ключ уже покупал, списания нет. price это цена
+// пакета, которую абонент видел на экране (Addons): другая цена в транзакции даёт ErrPriceChanged, ничего не списано.
+func (c *Core) BuyTrafficOnce(ctx context.Context, userID, gb, price int64, key string) (Subscription, bool, error) {
+	if price <= 0 {
+		return Subscription{}, false, ErrInvalid
+	}
+	return c.buyTraffic(ctx, userID, gb, price, key)
 }
 
 // BuyDeviceOnce докупает устройство по ключу повтора. price это цена устройства, которую абонент видел на экране

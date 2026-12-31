@@ -68,6 +68,7 @@ var permExempt = map[string]string{
 	"Settle":          "служебная: служба ждёт работу после «Да», которая идёт в фоне, перед закрытием базы",
 	"EnsureAdminGate": whyStart, "AdminGateOff": whyStart, "SetBotTitle": whyStart,
 	"SetChatTopics": "служебная: бот записывает темы, которые сам создал в уже привязанной группе",
+	"ChatLost":      "служебная: бот передаёт, что Telegram убрал его из группы; отвязывается, только если привязана именно она",
 
 	"AdminChat": whyRead, "AppIcon": whyRead, "AppIconURL": whyRead, "EmailOn": whyRead, "FreeTrialOn": whyRead, "Gateways": whyRead,
 	"GiftTTLDays": whyRead, "Lang": whyRead, "LegalTerms": whyRead, "Location": whyRead, "DayEnd": whyRead, "DayOf": whyRead, "Maintenance": whyRead,

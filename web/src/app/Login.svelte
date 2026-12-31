@@ -2,8 +2,8 @@
   // Вход в браузере: сайт показывает код, абонент открывает бота и нажимает такой же код среди трёх.
   import { onDestroy, onMount } from 'svelte'
   import { useT } from '../lib/context'
-  import { ApiError } from '../lib/api'
   import type { LoginStartResponse } from '../lib/types.gen'
+  import { failView } from '../lib/view'
   import type { Endpoints } from './endpoints'
   import LoginEmail from './LoginEmail.svelte'
   import Logo from './ui/Logo.svelte'
@@ -24,6 +24,8 @@
   /** Конец срока по часам страницы: сервер говорит, сколько секунд осталось, а часы устройства могут спешить. */
   let deadline = 0
   let failure = $state('')
+  /** Поможет ли «Повторить»: отказ сервера 4xx (раздел выключен владельцем) повтором не исправить (view.retry). */
+  let retry = $state(true)
   let timer: ReturnType<typeof setTimeout> | undefined
   let alive = true
   /** Способ входа: через бота или по почте. Вход по почте есть, только если сервер его включил. */
@@ -46,7 +48,9 @@
     try {
       started = await ep.loginStart()
     } catch (e) {
-      failure = e instanceof ApiError ? e.message : ''
+      const v = failView(e)
+      failure = v.status === 'error' ? v.text : ''
+      retry = v.status !== 'error' || v.retry !== false
       phase = 'failed'
       return
     }
@@ -104,7 +108,7 @@
     <p class="hint" role="status">{$t('app.loading')}</p>
   {:else if phase === 'failed'}
     <p class="error" role="alert">{failure || $t('app.offline')}</p>
-    <button class="btn wide" type="button" onclick={start}>{$t('app.retry')}</button>
+    {#if retry}<button class="btn wide" type="button" onclick={start}>{$t('app.retry')}</button>{/if}
   {:else if phase === 'rejected' || phase === 'expired'}
     <p class="error" role="alert">{$t(phase === 'rejected' ? 'app.login_rejected' : 'app.login_expired')}</p>
     <button class="btn wide" type="button" onclick={start}>{$t('app.login_restart')}</button>

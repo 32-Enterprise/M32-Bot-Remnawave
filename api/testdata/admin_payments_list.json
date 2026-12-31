@@ -11,7 +11,9 @@
       "paid_at": null,
       "gateway_title": "Перевод по реквизитам",
       "can_confirm": true,
-      "can_refund": false
+      "can_refund": false,
+      "part_refunded": 0,
+      "part_refunded_at": null
     }
   ],
   "next": 0,
@@ -28,5 +30,9 @@
       "name": "fake",
       "title": "Тестовая касса"
     }
-  ]
+  ],
+  "total": {
+    "count": 1,
+    "amount": 20000
+  }
 }

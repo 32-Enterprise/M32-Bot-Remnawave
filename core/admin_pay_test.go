@@ -114,3 +114,28 @@ func TestConfirmPaymentTwice(t *testing.T) {
 		t.Errorf("баланс %d: деньги зачислены не один раз", e.balance(t))
 	}
 }
+
+// Итог платежей считает все платежи фильтра, а не страницу: 51 ждущий при странице в 50, и курсор итог не меняет.
+func TestPaymentsTotalAllPages(t *testing.T) {
+	ctx := context.Background()
+	e, c := manualEnv(t)
+	for range core.PageSize + 1 {
+		if _, _, err := c.CreatePayment(ctx, e.user.ID, "manual", 10000); err != nil {
+			t.Fatal(err)
+		}
+		e.clock.Add(time.Hour)
+	}
+	want := core.PayTotal{Count: core.PageSize + 1, Amount: 10000 * (core.PageSize + 1)}
+	p, err := c.Payments(ctx, core.AsActor(owner), core.PaymentFilter{Status: core.PayPending}, 0)
+	if err != nil || len(p.Items) != core.PageSize || p.Next == 0 || p.Total != want {
+		t.Fatalf("страница %d, дальше %d, итог %+v, %v", len(p.Items), p.Next, p.Total, err)
+	}
+	next, err := c.Payments(ctx, core.AsActor(owner), core.PaymentFilter{Status: core.PayPending}, p.Next)
+	if err != nil || len(next.Items) != 1 || next.Next != 0 || next.Total != want {
+		t.Fatalf("вторая страница %d, итог %+v, %v", len(next.Items), next.Total, err)
+	}
+	paid, err := c.Payments(ctx, core.AsActor(owner), core.PaymentFilter{Status: core.PayPaid}, 0)
+	if err != nil || paid.Total != (core.PayTotal{}) {
+		t.Fatalf("оплаченных нет: итог %+v, %v", paid.Total, err)
+	}
+}

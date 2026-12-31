@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"unicode"
@@ -101,7 +102,7 @@ func TestWithdrawFreezes(t *testing.T) {
 		t.Fatalf("строка истории %+v", last)
 	}
 	m, err := e.c.RefMoney(ctx, e.user.ID)
-	if err != nil || m != (core.RefMoney{Earned: 1500, Pending: 1500}) {
+	if err != nil || !reflect.DeepEqual(m, core.RefMoney{Earned: 1500, Pending: 1500}) {
 		t.Fatalf("деньги за друзей %+v %v", m, err)
 	}
 	ev := adminTasks(t, e)

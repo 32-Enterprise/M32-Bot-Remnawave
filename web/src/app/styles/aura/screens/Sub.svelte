@@ -56,7 +56,7 @@
           <ul class="au-group compact">
             {#each m.addons.traffic as p (p.gb)}
               <li>
-                <button class="au-row" type="button" disabled={act.busy} onclick={() => act.buyTraffic(p.gb)}>
+                <button class="au-row" type="button" disabled={act.busy} onclick={() => act.buyTraffic(p.gb, p.price)}>
                   <span class="txt"><span class="t">{$t('app.sub_add_traffic', { gb: p.gb })}</span></span>
                   <span class="val link num">{money($t, p.price, m.lang)}</span>
                 </button>

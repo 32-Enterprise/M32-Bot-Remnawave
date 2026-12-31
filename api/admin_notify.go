@@ -98,7 +98,7 @@ func (a *adminAPI) notifyState(r *http.Request, ad adminCtx) (AdminNotify, error
 	}
 	for _, id := range core.Topics {
 		locked := id == core.TopicSecurity
-		out.Topics = append(out.Topics, AdminTopic{ID: id, Title: a.s.deps.Text("topic."+id, ""), Enabled: locked || on[id], Locked: locked,
+		out.Topics = append(out.Topics, AdminTopic{ID: id, Title: a.s.deps.Text("topic."+id, "", nil), Enabled: locked || on[id], Locked: locked,
 			Thread: threads[id]})
 	}
 	return out, nil

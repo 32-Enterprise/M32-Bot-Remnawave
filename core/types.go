@@ -134,7 +134,7 @@ type Subscription struct {
 	UserID     int64
 	TariffID   int64
 	PeriodDays int
-	Price      int64
+	Price      int64 // копейки: цена купленного срока вместе с продлёнными докупленными устройствами
 	Trial      bool
 	PanelUUID  string
 	SubURL     string
@@ -155,6 +155,10 @@ type Subscription struct {
 	// AfterTariffID и AfterDays это тариф, который включится после платного пробного периода. 0 у обычной подписки.
 	AfterTariffID int64
 	AfterDays     int
+	// PaidDays и PaidPrice это срок и цена своей покупки, которой оплачен идущий срок: по ним возврат платежа переводит
+	// в дни то, что не покрыл баланс. Подарок их не меняет. 0: своих оплаченных дней в идущем сроке нет.
+	PaidDays  int
+	PaidPrice int64
 	// ExtraDevicesUntil это когда докупленные устройства заканчиваются раньше конца подписки: дальше идут подаренные дни,
 	// за которые они не оплачены. Нулевое время: устройства живут весь оплаченный период.
 	ExtraDevicesUntil time.Time
