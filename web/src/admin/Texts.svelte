@@ -1,3 +1,9 @@
+<script lang="ts" module>
+  // Несохранённые правки: ключ и язык, что набрано. Живут вне экрана: после «Да» каркас монтирует его заново,
+  // а правка другого языка должна остаться.
+  const edits = $state<Record<string, string>>({})
+</script>
+
 <script lang="ts">
   import type { AdminSettingResult, AdminTextList } from '../lib/types.gen'
   import { api, errText, qs } from './api'
@@ -18,7 +24,7 @@
   // Тексты списком: текст по-русски, раздел, ключ и метка «изменён». Поиск идёт на сервере, раздел и «Только
   // изменённые» отбирают строки здесь, страницы по 50 строк. Текст открывает правку панелью справа без
   // затемнения: оба языка, что по умолчанию, сохранить и вернуть каждый язык отдельно. Сохранение перечитывает
-  // список, но фильтры и страница остаются.
+  // список, но фильтры, страница и несохранённые правки остаются.
   type Row = ReturnType<typeof textView>
 
   const langs = [
@@ -34,7 +40,6 @@
   let section = $state('')
   let onlyChanged = $state(false)
   let page = $state(0)
-  let draft = $state<Record<string, string>>({})
   let error = $state('')
   let note = $state('')
   let loaded = $state(false)
@@ -46,21 +51,19 @@
     try {
       const res = await api<AdminTextList>('GET', '/texts' + qs({ q }))
       rows = res.items.map(textView)
-      for (const r of rows) {
-        draft[id(r.key, 'ru')] = r.ru
-        draft[id(r.key, 'en')] = r.en
-      }
+      // Правка уже на сервере: дальше поле показывает его текст.
+      for (const r of rows) for (const l of langs) if (edits[id(r.key, l.id)] === r[l.id]) delete edits[id(r.key, l.id)]
       loaded = true
     } catch (e) {
       error = errText(e)
     }
   }
 
-  async function save(key: string, lang: string) {
+  async function save(key: string, lang: string, value: string) {
     error = ''
     note = ''
     try {
-      const res = await api<AdminSettingResult>('POST', '/texts/set', { key, lang, value: draft[id(key, lang)] ?? '' })
+      const res = await api<AdminSettingResult>('POST', '/texts/set', { key, lang, value })
       // Ждёт «Да»: срок на плашке в шапке, после «Да» экран перечитается сам.
       note = trackPending(res) ? 'До «Да» в боте действует прежний текст' : 'Сохранено'
       await load()
@@ -73,6 +76,7 @@
     error = ''
     try {
       await api('POST', '/texts/reset', { key, lang })
+      delete edits[id(key, lang)]
       note = 'Вернули текст по умолчанию'
       await load()
     } catch (e) {
@@ -164,10 +168,10 @@
       {#each langs as l (l.id)}
         <div class="field">
           <label for={id(cur.key, l.id)}>{l.title}{#if changed(cur, l.id)}<Badge tone="info">изменён</Badge>{/if}</label>
-          <textarea id={id(cur.key, l.id)} rows="5" maxlength={cur.limit} bind:value={draft[id(cur.key, l.id)]}></textarea>
+          <textarea id={id(cur.key, l.id)} rows="5" maxlength={cur.limit} bind:value={() => edits[id(cur.key, l.id)] ?? cur[l.id], (v) => (edits[id(cur.key, l.id)] = v)}></textarea>
           <small>По умолчанию: {def(cur, l.id)}</small>
           <div class="row">
-            <button class="primary" onclick={() => save(cur.key, l.id)}>Сохранить</button>
+            <button class="primary" onclick={() => save(cur.key, l.id, edits[id(cur.key, l.id)] ?? cur[l.id])}>Сохранить</button>
             {#if changed(cur, l.id)}<button class="quiet" onclick={() => reset(cur.key, l.id)}>Вернуть по умолчанию</button>{/if}
           </div>
         </div>
