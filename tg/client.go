@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strings"
 	"sync"
@@ -62,6 +63,11 @@ func (e *Error) IsBlocked() bool {
 	}
 	d := strings.ToLower(e.Description)
 	return strings.Contains(d, "bot was blocked by the user") || strings.Contains(d, "user is deactivated")
+}
+
+// IsBadToken: Telegram не знает токен бота (отозван, неверный). Ни одно сообщение не уйдёт, пока токен не сменят.
+func (e *Error) IsBadToken() bool {
+	return e.Code == http.StatusUnauthorized || (e.Code == http.StatusNotFound && e.Description == "Not Found")
 }
 
 // IsNoChat: у человека нет чата с ботом, писать ему первым бот не может. Он не нажимал «Старт» (вошёл в Mini App
@@ -196,6 +202,10 @@ func (c *Client) callNoRetry(ctx context.Context, method string, params, out any
 	return c.once(ctx, method, params, out)
 }
 
+// ErrNoConn: соединения с Telegram не было (отказ, обрыв до запроса, прокси не отвечает), запрос точно не ушёл,
+// и повтор ничего не отправит дважды.
+var ErrNoConn = errors.New("нет соединения")
+
 func (c *Client) once(ctx context.Context, method string, params, out any) error {
 	var body io.Reader = http.NoBody
 	ctype := "application/json"
@@ -213,7 +223,12 @@ func (c *Client) once(ctx context.Context, method string, params, out any) error
 	if base == "" {
 		base = defaultBaseURL
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/bot"+c.token()+"/"+method, body)
+	connected := false
+	trace := &httptrace.ClientTrace{
+		GetConn: func(string) { connected = false }, // повтор внутри net/http берёт соединение заново
+		GotConn: func(httptrace.GotConnInfo) { connected = true },
+	}
+	req, err := http.NewRequestWithContext(httptrace.WithClientTrace(ctx, trace), http.MethodPost, base+"/bot"+c.token()+"/"+method, body)
 	if err != nil {
 		return c.cleanErr(method, err)
 	}
@@ -226,6 +241,9 @@ func (c *Client) once(ctx context.Context, method string, params, out any) error
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if !connected {
+			return fmt.Errorf("%w: %w", ErrNoConn, c.cleanErr(method, err))
 		}
 		return c.cleanErr(method, err)
 	}

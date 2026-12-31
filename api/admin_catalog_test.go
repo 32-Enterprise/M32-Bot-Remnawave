@@ -134,7 +134,7 @@ func TestAdminPromoUntil(t *testing.T) {
 	if err := e.cfg.Set("summary.tz", "Europe/Moscow"); err != nil {
 		t.Fatal(err)
 	}
-	rec := e.post(e.owner, "/api/admin/promos", `{"code":"WINTER","kind":"days","value":7,"until":"2026-12-10"}`)
+	rec := e.post(e.owner, "/api/admin/promos", `{"code":"WINTER","kind":"days","value":7,"max_uses":5,"until":"2026-12-10"}`)
 	var p AdminPromo
 	if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil || rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)

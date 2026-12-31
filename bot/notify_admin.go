@@ -178,8 +178,8 @@ func (b *Bot) Confirm(ctx context.Context, n core.ConfirmTask) error {
 	} else {
 		// Сообщение абонентам владелец видит таким, каким его получат они: подтверждает то, что видел.
 		if p := n.Preview; p != nil {
-			if err := b.Send(ctx, n.AdminTgID, p.Text, p.ButtonText, p.ButtonURL); err != nil {
-				return err // Send сам отдаёт 429 как *core.RetryAfter
+			if err := b.sendText(ctx, n.AdminTgID, p.Text, p.ButtonText, p.ButtonURL); err != nil {
+				return err // 429 уже отдан как *core.RetryAfter
 			}
 		}
 		vars := map[string]string{"kind": n.Kind, "by": n.Vars["by"], "ip": n.Vars["ip"], "details": confirmDetails(n.Vars)}

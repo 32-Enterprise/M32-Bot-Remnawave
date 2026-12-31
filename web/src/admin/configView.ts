@@ -70,9 +70,16 @@ export function textView(t: AdminText) {
     changedEn: t.changed_en,
     defaultRu: t.default_ru,
     defaultEn: t.default_en,
-    // Подпись кнопки до 64 знаков, сообщение до 4096.
-    limit: t.key.startsWith('btn.') ? 64 : 4096,
+    limit: textLimit(t.key),
   }
+}
+
+// textLimit это предел длины текста, как в ядре: подпись кнопки до 64 знаков, заголовок и описание счёта звёздами
+// по пределам Telegram, сообщение до 4096.
+function textLimit(key: string): number {
+  if (['stars.title', 'stars.sub_title', 'app.stars_title'].includes(key)) return 32
+  if (['stars.desc', 'stars.sub_desc', 'app.stars_desc'].includes(key)) return 255
+  return key.startsWith('btn.') ? 64 : 4096
 }
 
 export function gatewayView(g: AdminGateway) {

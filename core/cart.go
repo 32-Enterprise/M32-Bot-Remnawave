@@ -143,10 +143,10 @@ func permanent(err error) bool {
 // не продлится дважды подряд. Не хватает денег: абонент один раз получает сумму, которой не хватает,
 // а попытки идут дальше, и после пополнения продление пройдёт. Подписку, срок которой кончился без продления
 // кассой-подпиской (просрочка в согласии), продлевает и после конца срока, в таком же окне: до конца срока
-// продление ждало кассу.
+// продление ждало кассу. Окно не меньше дня: 0 в базе от прежних версий не выключает продление у всех.
 func (c *Core) AutoRenewDue(ctx context.Context) (int, error) {
 	now := c.clock.Now()
-	before := time.Duration(c.cfg.Int("autorenew.days_before")) * day
+	before := time.Duration(max(c.cfg.Int("autorenew.days_before"), 1)) * day
 	var subs, overdue []Subscription
 	if err := c.store.Tx(ctx, func(tx Tx) error {
 		var err error

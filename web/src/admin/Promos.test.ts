@@ -49,4 +49,15 @@ describe('экран «Промокоды»', () => {
     const sent = calls.filter((c) => c.method === 'POST').map((c) => (c.body as { version: string }).version)
     expect(sent).toEqual([p.version, 'v2'])
   })
+
+  it('форма не обещает код без лимита активаций: сервер такой не сохранит', async () => {
+    session.me = golden<AdminMe>('admin_me_owner')
+    fakeServer({ 'GET /promos': golden<AdminPromoList>('admin_promos'), 'GET /tariffs': golden<AdminTariffList>('admin_tariffs') })
+    const root = await showScreen(Promos)
+    root.querySelector<HTMLButtonElement>('button.primary')!.click()
+    await settle()
+    const field = root.querySelector('#pc-uses')!.closest('.field')!
+    expect(field.textContent).toContain('Активаций')
+    expect(field.textContent).not.toContain('без лимита')
+  })
 })

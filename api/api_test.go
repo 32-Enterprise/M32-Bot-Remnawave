@@ -102,11 +102,10 @@ func TestErrors(t *testing.T) {
 
 func TestErrorLang(t *testing.T) {
 	s := newTestServer(t)
-	s.Handle("GET /api/x", func(w http.ResponseWriter, r *http.Request) (any, error) { return nil, core.ErrNotFound })
-	req := httptest.NewRequest("GET", "/api/x", nil)
-	req = req.WithContext(WithLang(req.Context(), "en"))
-	rec := httptest.NewRecorder()
-	s.ServeHTTP(rec, req)
+	s.Handle("GET /api/x", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		return nil, &langError{err: core.ErrNotFound, lang: "en"}
+	})
+	rec := do(s, "GET", "/api/x", "")
 	if !strings.Contains(rec.Body.String(), "en:err.not_found") {
 		t.Errorf("текст не на языке абонента: %s", rec.Body)
 	}

@@ -131,9 +131,9 @@ func (b *Bot) onPeriod(ctx context.Context, r *req, d Data) error {
 	}
 	vars := map[string]string{"tariff": t.Name, "days": strconv.FormatInt(days, 10), "price": money(q.Price),
 		"balance": money(q.Balance), "missing": money(q.Missing), "starts": b.day(r, q.StartsAt)}
-	confirm := "buy.confirm"
-	if q.Queued {
-		confirm = "buy.queue_confirm" // другой тариф при живой подписке: начнётся, когда закончится текущий
+	confirm, need := "buy.confirm", "buy.need"
+	if q.Queued { // другой тариф при живой подписке: начнётся, когда закончится текущий
+		confirm, need = "buy.queue_confirm", "buy.queue_need"
 	}
 	if q.Missing == 0 {
 		return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, confirm, vars, false), Rows: [][]Button{
@@ -142,7 +142,7 @@ func (b *Bot) onPeriod(ctx context.Context, r *req, d Data) error {
 	if err := b.core.RememberBuy(ctx, r.user.ID, id, int(days)); err != nil {
 		return err
 	}
-	return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, "buy.need", vars, true), Rows: [][]Button{
+	return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, need, vars, true), Rows: [][]Button{
 		{Button{Key: "btn.topup_missing", Text: b.t(r, "btn.topup_missing", vars), Data: data("tp", q.Missing)}.as(stylePay)}, b.up(r, "confirm", id)}})
 }
 

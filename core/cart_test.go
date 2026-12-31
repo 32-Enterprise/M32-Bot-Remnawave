@@ -234,7 +234,7 @@ func TestPromoSubCannotAutoRenewWithoutPeriod(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
-	e.promo(t, core.Promo{Code: "FREE07", Kind: core.PromoDays, Value: 7, TariffID: tr.ID})
+	e.promo(t, core.Promo{Code: "FREE07", Kind: core.PromoDays, Value: 7, MaxUses: 10, TariffID: tr.ID})
 	if _, err := e.c.ApplyPromo(ctx, e.user.ID, "FREE07"); err != nil {
 		t.Fatal(err)
 	}
@@ -326,4 +326,39 @@ func TestSmartCartQueuedPlanNotice(t *testing.T) {
 	if notified(e.env, "notify.bought_queued") != 1 || notified(e.env, "notify.bought") != 0 {
 		t.Fatalf("уведомления: %+v", e.notes.ToUsers)
 	}
+}
+
+// 0 дней, записанный в базу до проверки настройки, не выключает продление с баланса: окно не меньше дня.
+func TestAutoRenewDaysBeforeZero(t *testing.T) {
+	ctx := context.Background()
+	for _, v := range []int64{0, -1} {
+		e := newEnv(t)
+		e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: oldDays{e.cfg, v}, Panel: e.panel, Notifier: e.notes, OwnerID: owner})
+		tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+		e.topup(t, 1000)
+		sub, err := e.c.Buy(ctx, e.user.ID, tr.ID, 30)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := e.c.SetAutoRenew(ctx, e.user.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		e.clock.Add(sub.ExpiresAt.Sub(t0) - time.Hour)
+		if n, err := e.c.AutoRenewDue(ctx); err != nil || n != 1 {
+			t.Fatalf("days_before %d: продлено %d, %v", v, n, err)
+		}
+	}
+}
+
+// oldDays это настройки с autorenew.days_before, который сегодня уже не сохранить.
+type oldDays struct {
+	core.Config
+	days int64
+}
+
+func (o oldDays) Int(key string) int64 {
+	if key == "autorenew.days_before" {
+		return o.days
+	}
+	return o.Config.Int(key)
 }

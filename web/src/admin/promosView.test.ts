@@ -30,7 +30,7 @@ describe('форма промокода', () => {
     expect(formToPromo({ ...emptyPromo(), days: '1.5' }).error).toContain('Дни')
     expect(formToPromo({ ...emptyPromo(), kind: 'money', kop: null }).error).toContain('рублях')
     expect(formToPromo({ ...emptyPromo(), maxUses: 'много' }).error).toContain('Активаций')
-    expect(formToPromo({ ...emptyPromo(), maxUses: '' }).body?.max_uses).toBe(0)
+    for (const maxUses of ['', '0']) expect(formToPromo({ ...emptyPromo(), maxUses })).toMatchObject({ body: null, error: 'Активаций: целое число от 1' })
   })
 
   it('правка: форма из промокода и обратно без потерь', () => {
