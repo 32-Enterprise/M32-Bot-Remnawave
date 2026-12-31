@@ -6,6 +6,7 @@ import (
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,8 +14,10 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/pay"
 	"github.com/32-Enterprise/worker/pay/gatewaytest"
 )
 
@@ -186,4 +189,38 @@ func FuzzVerify(f *testing.F) {
 	gatewaytest.FuzzVerify(f, func(*testing.T) gatewaytest.Verifier {
 		return New(full, srv.URL, srv.Client())
 	})
+}
+
+// payment_id это наш номер платежа с приставкой, поэтому под ним бывает оплата другого счёта с тем же номером.
+// Оплата другого абонента (customer_id уходит в кассу при создании счёта) или до создания платежа к нему
+// не относится: сверка её не засчитывает.
+func TestStatusOtherInvoice(t *testing.T) {
+	old := strings.ReplaceAll(read(t, "status_paid_old.json"), "{{AMOUNT}}", "30000")
+	p := core.Payment{ID: 1, UserID: 1, ExternalID: "worker_1", ExtAmount: 30000,
+		CreatedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
+	for _, tc := range []struct {
+		name, customer, date string
+		paid                 bool
+	}{
+		{"другой абонент до платежа", "99", "2026-11-19T08:02:30+0000", false},
+		{"другой абонент", "99", "2026-11-20T10:01:00+0000", false},
+		{"тот же абонент до платежа", "1", "2026-11-19T08:02:30+0000", false},
+		{"тот же абонент после платежа", "1", "2026-11-20T10:01:00+0000", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := strings.NewReplacer(`"customer":{"id":"99"}`, `"customer":{"id":"`+tc.customer+`"}`,
+				`"date":"2026-11-19T08:02:30+0000","method"`, `"date":"`+tc.date+`","method"`).Replace(old)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(body))
+			}))
+			defer srv.Close()
+			ev, err := New(full, srv.URL, srv.Client()).Status(t.Context(), p)
+			if paid := ev.Status == core.PayPaid; paid != tc.paid {
+				t.Fatalf("оплачен %v, ждали %v: %+v %v", paid, tc.paid, ev, err)
+			}
+			if !tc.paid && !errors.Is(err, pay.ErrOtherInvoice) {
+				t.Fatalf("ошибка %v, ждали ErrOtherInvoice", err)
+			}
+		})
+	}
 }

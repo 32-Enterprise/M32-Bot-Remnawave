@@ -182,6 +182,42 @@ describe('каркас', () => {
     expect(icons()).toEqual(['/app/icon.png?v=default-2', '/app/icon.png?v=default-2'])
   })
 
+  it('«Выйти», когда сессия уже закрыта (401): сразу форма входа, без перезагрузки', async () => {
+    location.hash = '#/users'
+    fakeServer({
+      'GET /me': owner,
+      'GET /menu': golden<AdminMenu>('admin_menu'),
+      'GET /confirms': { items: [] },
+      'POST /logout': [401, { code: 'E6008', text: 'Вы вышли из кабинета. Войдите снова' }],
+    })
+    const root = await showScreen(App)
+    await settle()
+    ;(root.querySelector('.side .me .more') as HTMLButtonElement).click()
+    await settle()
+    ;(root.querySelector('.me-pop .out') as HTMLButtonElement).click()
+    await settle()
+    expect(session.me).toBeNull()
+    expect(root.querySelector('.login-page')).not.toBeNull()
+    expect(root.querySelector('.side')).toBeNull()
+  })
+
+  it('«Выйти» без связи с сервером: сообщение об ошибке, отказ не теряется', async () => {
+    location.hash = '#/users'
+    fakeServer({
+      'GET /me': owner,
+      'GET /menu': golden<AdminMenu>('admin_menu'),
+      'GET /confirms': { items: [] },
+      'POST /logout': () => new Response('<html>502</html>', { status: 502 }),
+    })
+    const root = await showScreen(App)
+    await settle()
+    ;(root.querySelector('.side .me .more') as HTMLButtonElement).click()
+    await settle()
+    ;(root.querySelector('.me-pop .out') as HTMLButtonElement).click()
+    await settle()
+    expect(root.querySelector('.err')?.textContent).toBe('Ответ сервера не разобран')
+  })
+
   it('тема меняется в меню владельца и запоминается', async () => {
     const { root } = await open('#/users')
     ;(root.querySelector('.side .me .more') as HTMLButtonElement).click()

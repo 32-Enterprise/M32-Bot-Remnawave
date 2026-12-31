@@ -2,6 +2,7 @@ package panel
 
 import (
 	"context"
+	"errors"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -18,30 +19,39 @@ func toCore(r Result) core.PanelResult {
 		FirstConnectedAt: r.FirstConnectedAt, ConnectKnown: r.ConnectKnown}
 }
 
-// coreErr переводит «не найдено» панели в ошибку ядра, остальное отдаёт как есть.
+// coreErr переводит «не найдено» панели в ошибку ядра, остальное отдаёт как есть. Другой пользователь под номером
+// абонента для ядра ErrPanelOther.
 func coreErr(err error) error {
+	if errors.Is(err, ErrOtherUser) {
+		return core.ErrPanelOther
+	}
 	if IsNotFound(err) {
 		return core.ErrNotFound
 	}
 	return err
 }
 
-func (a CoreAdapter) Sync(ctx context.Context, u core.PanelUser) (core.PanelResult, error) {
-	res, err := a.Client.Sync(ctx, State{
+// toState переводит абонента ядра в состояние абонента панели.
+func toState(u core.PanelUser) State {
+	return State{
 		PanelID: u.Ref, Username: u.Username, AltUsername: u.AltUsername, TelegramID: u.TgID, ExpireAt: u.ExpireAt,
 		TrafficLimitBytes: u.TrafficBytes, Strategy: Strategy(u.Reset), DeviceLimit: u.Devices,
 		Squads: u.Squads, Enabled: u.Enabled, Description: u.Description, StaleDescription: u.StaleDescription,
-	})
+	}
+}
+
+func (a CoreAdapter) Sync(ctx context.Context, u core.PanelUser) (core.PanelResult, error) {
+	res, err := a.Client.Sync(ctx, toState(u))
 	return toCore(res), coreErr(err)
 }
 
-func (a CoreAdapter) Get(ctx context.Context, ref string) (core.PanelResult, error) {
-	res, err := a.Client.Get(ctx, ref)
+func (a CoreAdapter) Get(ctx context.Context, u core.PanelUser) (core.PanelResult, error) {
+	res, err := a.Client.Get(ctx, toState(u))
 	return toCore(res), coreErr(err)
 }
 
-func (a CoreAdapter) Devices(ctx context.Context, ref string) ([]core.PanelDevice, error) {
-	list, err := a.Client.Devices(ctx, ref)
+func (a CoreAdapter) Devices(ctx context.Context, u core.PanelUser) ([]core.PanelDevice, error) {
+	list, err := a.Client.Devices(ctx, toState(u))
 	out := make([]core.PanelDevice, 0, len(list))
 	for _, d := range list {
 		out = append(out, core.PanelDevice{HWID: d.HWID, Platform: d.Platform, Model: d.Model, UserAgent: d.UserAgent,
@@ -50,21 +60,21 @@ func (a CoreAdapter) Devices(ctx context.Context, ref string) ([]core.PanelDevic
 	return out, coreErr(err)
 }
 
-func (a CoreAdapter) DeleteDevice(ctx context.Context, ref, hwid string) error {
-	return coreErr(a.Client.DeleteDevice(ctx, ref, hwid))
+func (a CoreAdapter) DeleteDevice(ctx context.Context, u core.PanelUser, hwid string) error {
+	return coreErr(a.Client.DeleteDevice(ctx, toState(u), hwid))
 }
 
-func (a CoreAdapter) ResetDevices(ctx context.Context, ref string) error {
-	return coreErr(a.Client.ResetDevices(ctx, ref))
+func (a CoreAdapter) ResetDevices(ctx context.Context, u core.PanelUser) error {
+	return coreErr(a.Client.ResetDevices(ctx, toState(u)))
 }
 
-func (a CoreAdapter) RevokeLink(ctx context.Context, ref string) (core.PanelResult, error) {
-	res, err := a.Client.RevokeLink(ctx, ref)
+func (a CoreAdapter) RevokeLink(ctx context.Context, u core.PanelUser) (core.PanelResult, error) {
+	res, err := a.Client.RevokeLink(ctx, toState(u))
 	return toCore(res), coreErr(err)
 }
 
-func (a CoreAdapter) ResetTraffic(ctx context.Context, ref string) error {
-	return coreErr(a.Client.ResetTraffic(ctx, ref))
+func (a CoreAdapter) ResetTraffic(ctx context.Context, u core.PanelUser) error {
+	return coreErr(a.Client.ResetTraffic(ctx, toState(u)))
 }
 
 // EachUser читает пользователей панели наибольшими страницами и отдаёт их ядру для импорта.

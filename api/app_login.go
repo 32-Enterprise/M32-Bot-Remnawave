@@ -34,7 +34,8 @@ func (a *App) loginStart(w http.ResponseWriter, r *http.Request) (any, error) {
 		a.srv.deps.Log.Error("вход в браузере: имя бота ещё не известно")
 		return nil, core.ErrInternal
 	}
-	return LoginStartResponse{ID: st.ID, Code: st.Code, Link: "https://t.me/" + name + "?start=web_" + st.Nonce, ExpiresAt: st.ExpiresAt}, nil
+	return LoginStartResponse{ID: st.ID, Code: st.Code, Link: "https://t.me/" + name + "?start=web_" + st.Nonce, ExpiresAt: st.ExpiresAt,
+		ExpiresIn: int(st.TTL / time.Second)}, nil
 }
 
 // loginPoll это опрос браузера. Подтверждённый вход ставит cookie сессии, токен в тело не попадает.

@@ -142,13 +142,16 @@ func (t *tx) SubByPanel(ref string) (core.Subscription, error) {
 	return core.Subscription{}, core.ErrNotFound
 }
 
+// SaveSub создаёт подписку или обновляет её. Обновление, как UPDATE в SQLite, дату создания не меняет.
 func (t *tx) SaveSub(s core.Subscription) (int64, error) {
 	if s.ID == 0 {
 		if _, err := t.SubByUser(s.UserID); err == nil {
 			return 0, core.ErrDuplicate
 		}
 		s.ID = t.st.id()
-	} else if _, ok := t.st.subs[s.ID]; !ok {
+	} else if old, ok := t.st.subs[s.ID]; ok {
+		s.CreatedAt = old.CreatedAt
+	} else {
 		return 0, core.ErrNotFound
 	}
 	t.st.subs[s.ID] = s

@@ -208,16 +208,18 @@ func TestResetDevicesAndRevokeLink(t *testing.T) {
 			p := paneltest.New(t, g.gen)
 			c := newClient(p)
 			ctx := context.Background()
-			res, err := c.Sync(ctx, sampleState())
+			st := sampleState()
+			res, err := c.Sync(ctx, st)
 			if err != nil {
 				t.Fatal(err)
 			}
+			st.PanelID = res.PanelID
 			p.AddDevice("user_1", "hwid-a")
 			p.AddDevice("user_1", "hwid-b")
-			if list, err := c.Devices(ctx, res.PanelID); err != nil || len(list) != 2 {
+			if list, err := c.Devices(ctx, st); err != nil || len(list) != 2 {
 				t.Fatalf("devices %v %v", list, err)
 			}
-			if err := c.ResetDevices(ctx, res.PanelID); err != nil {
+			if err := c.ResetDevices(ctx, st); err != nil {
 				t.Fatal(err)
 			}
 			if left := p.Users()[0].Devices; len(left) != 0 {
@@ -226,7 +228,7 @@ func TestResetDevicesAndRevokeLink(t *testing.T) {
 			if n := p.Calls("POST /api/hwid/devices/delete-all"); n != 1 {
 				t.Fatalf("сброс устройств должен идти одним запросом delete-all, было %d", n)
 			}
-			fresh, err := c.RevokeLink(ctx, res.PanelID)
+			fresh, err := c.RevokeLink(ctx, st)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -307,13 +309,15 @@ func TestResetTraffic(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := c.ResetTraffic(ctx, res.PanelID); err != nil {
+			st := sampleState()
+			st.PanelID = res.PanelID
+			if err := c.ResetTraffic(ctx, st); err != nil {
 				t.Fatal(err)
 			}
 			if got := p.Users()[0].TrafficResets; got != 1 {
 				t.Fatalf("счётчик сброшен %d раз", got)
 			}
-			if err := c.ResetTraffic(ctx, ""); err == nil {
+			if err := c.ResetTraffic(ctx, panel.State{}); err == nil {
 				t.Fatal("пустой абонент принят")
 			}
 		})
@@ -328,13 +332,15 @@ func TestDevicesDetails(t *testing.T) {
 			p := paneltest.New(t, g.gen)
 			c := newClient(p)
 			ctx := context.Background()
-			res, err := c.Sync(ctx, sampleState())
+			st := sampleState()
+			res, err := c.Sync(ctx, st)
 			if err != nil {
 				t.Fatal(err)
 			}
+			st.PanelID = res.PanelID
 			p.SetDevice("user_1", "full", paneltest.DeviceDetail{Platform: "Android", Model: "Pixel 8", UserAgent: "Happ/2.5.0 (Android)", UpdatedAt: seen})
 			p.AddDevice("user_1", "bare")
-			list, err := c.Devices(ctx, res.PanelID)
+			list, err := c.Devices(ctx, st)
 			if err != nil || len(list) != 2 {
 				t.Fatalf("%v %v", list, err)
 			}
@@ -368,7 +374,7 @@ func TestDeviceLimitSentOnCreateAndUpdate(t *testing.T) {
 					t.Fatalf("обновление до %d: %+v %v, в панели %d", want, res, err, p.Users()[0].DeviceLimit)
 				}
 			}
-			got, err := c.Get(ctx, res.PanelID)
+			got, err := c.Get(ctx, st)
 			if err != nil || got.DeviceLimit != 2 {
 				t.Fatalf("чтение: %+v %v", got, err)
 			}
@@ -392,7 +398,7 @@ func TestSquadsInResultAndKeptOnEmptyUpdate(t *testing.T) {
 			if _, err := c.Sync(ctx, st); err != nil {
 				t.Fatal(err)
 			}
-			got, err := c.Get(ctx, res.PanelID)
+			got, err := c.Get(ctx, st)
 			if err != nil || len(got.Squads) != 1 {
 				t.Fatalf("после обновления без сквадов: %+v %v", got, err)
 			}

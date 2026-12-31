@@ -157,10 +157,13 @@ func TestStatus(t *testing.T) {
 	if _, err := g.Status(t.Context(), core.Payment{ExternalID: "cs_test_другая"}); err == nil {
 		t.Error("ждали ошибку на чужую сессию")
 	}
+	// Валюту сессии событие несёт как есть, с валютой счёта её сверяет ядро. Настройка тут ни при чём: счёт
+	// мог быть выставлен до её смены.
 	eur := good()
 	eur[keyCurrency] = "eur"
-	if _, err := newGateway(eur, srv.URL).Status(t.Context(), core.Payment{ExternalID: testSession}); err == nil {
-		t.Error("оплата в другой валюте принята")
+	ev, err = newGateway(eur, srv.URL).Status(t.Context(), core.Payment{ID: 7, ExternalID: testSession, ExtCurrency: "EUR"})
+	if err != nil || ev.Status != core.PayPaid || ev.ExtAmount != 316 || ev.ExtCurrency != "USD" {
+		t.Errorf("сессия в долларах: %+v %v", ev, err)
 	}
 }
 

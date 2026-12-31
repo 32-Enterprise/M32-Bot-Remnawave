@@ -128,10 +128,24 @@ type tx struct {
 	Currency  string      `json:"Currency"`
 	Status    string      `json:"Status"`
 	InvoiceID string      `json:"InvoiceId"`
+	AccountID string      `json:"AccountId"`
+	Created   string      `json:"CreatedDateIso"` // UTC без пояса: 2026-11-20T10:15:30
 	TestMode  bool        `json:"TestMode"`
 }
 
+// otherInvoice говорит, что платёж кассы относится к другому счёту с тем же номером: у счёта другой абонент
+// (AccountId уходит в кассу при создании счёта) или платёж создан до нашего.
+func (t tx) otherInvoice(p core.Payment) bool {
+	if t.AccountID != "" && t.AccountID != strconv.FormatInt(p.UserID, 10) {
+		return true
+	}
+	at, err := time.Parse("2006-01-02T15:04:05", t.Created)
+	return err == nil && pay.PaidBefore(at, p)
+}
+
 // Status ищет платёж по InvoiceId. Платежа ещё нет: ждём дальше. Тестовая оплата остаётся «ожидает», как в Verify.
+// InvoiceId это наш номер платежа, а payments/find отдаёт последнюю операцию с ним, поэтому оплата другого абонента
+// или созданная до платежа не засчитывается.
 func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent, error) {
 	id := strconv.FormatInt(p.ID, 10)
 	var t tx
@@ -149,6 +163,10 @@ func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent
 	ev.Status = mapStatus(t.Status)
 	if ev.Status != core.PayPaid {
 		return ev, nil
+	}
+	if t.otherInvoice(p) {
+		ev.Status = core.PayPending
+		return ev, pay.ErrOtherInvoice
 	}
 	ev.ExtAmount, err = rubAmount(t.Amount, t.Currency)
 	return ev, err

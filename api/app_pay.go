@@ -44,8 +44,8 @@ func (a *App) topup(w http.ResponseWriter, r *http.Request, au Auth) (any, error
 	out := TopupResponse{PaymentID: p.ID, Gateway: p.Gateway, URL: inv.URL, Details: inv.Text,
 		ExtAmount: inv.ExtAmount, ExtCurrency: inv.ExtCurrency}
 	if inv.ExtCurrency == "XTR" {
-		title := a.srv.deps.Text("app.stars_title", au.User.Lang)
-		desc := a.srv.deps.Text("app.stars_desc", au.User.Lang)
+		title := a.srv.deps.Text("app.stars_title", au.User.Lang, nil)
+		desc := a.srv.deps.Text("app.stars_desc", au.User.Lang, nil)
 		out.InvoiceLink, err = a.StarsInvoice(r.Context(), title, desc, "p:"+strconv.FormatInt(p.ID, 10), inv.ExtAmount)
 		if err != nil {
 			a.srv.deps.Log.Warn("счёт Stars не создан", "payment", p.ID, "err", err)

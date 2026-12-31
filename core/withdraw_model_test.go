@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
@@ -122,7 +123,7 @@ func TestRefMoneyAvailable(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := core.RefMoney{Balance: c.balance, Earned: 1500, Paid: c.paid, Pending: c.open, Available: c.wantAvailable}
-			if m != want {
+			if !reflect.DeepEqual(m, want) {
 				t.Fatalf("деньги за друзей %+v, ждали %+v", m, want)
 			}
 		})

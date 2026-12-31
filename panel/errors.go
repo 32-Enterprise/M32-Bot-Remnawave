@@ -26,6 +26,10 @@ func IsRetryable(err error) bool {
 	return pe.Status == 0 || pe.Status >= 500 || pe.Status == http.StatusTooManyRequests
 }
 
+// ErrOtherUser это ответ на чтение абонента, когда под его сохранённым идентификатором в панели другой
+// пользователь. IsNotFound для неё истинно.
+var ErrOtherUser = &Error{Status: http.StatusNotFound, Msg: "под этим идентификатором другой пользователь"}
+
 // IsNotFound говорит, что панель не нашла то, о чём спросили.
 func IsNotFound(err error) bool {
 	var pe *Error

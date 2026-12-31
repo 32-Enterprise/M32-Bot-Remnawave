@@ -19,11 +19,11 @@ func startLogin(t *testing.T, e *appEnv) (LoginStartResponse, string) {
 	var st LoginStartResponse
 	decode(t, rec, &st)
 	nonce, ok := strings.CutPrefix(st.Link, "https://t.me/worker_bot?start=web_")
-	if !ok || st.ID == "" || len(st.Code) != 2 {
+	if !ok || st.ID == "" || len(st.Code) != 2 || st.ExpiresIn != 300 || !st.ExpiresAt.Equal(e.clock.Now().Add(5*time.Minute)) {
 		t.Fatalf("ответ входа: %+v", st)
 	}
 	// Id, код и ссылка случайные: в эталоне они заменены, форма ответа остаётся.
-	fixed := LoginStartResponse{ID: "LOGIN-ID", Code: "42", Link: "https://t.me/worker_bot?start=web_NONCE", ExpiresAt: st.ExpiresAt}
+	fixed := LoginStartResponse{ID: "LOGIN-ID", Code: "42", Link: "https://t.me/worker_bot?start=web_NONCE", ExpiresAt: st.ExpiresAt, ExpiresIn: st.ExpiresIn}
 	raw, _ := json.Marshal(fixed)
 	golden(t, "login_start", raw)
 	return st, nonce

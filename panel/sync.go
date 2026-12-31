@@ -43,22 +43,27 @@ func (c *Client) Sync(ctx context.Context, s State) (Result, error) {
 	return ct.result(u, false), nil
 }
 
-// find ищет абонента: сначала по сохранённому идентификатору, потом по имени, потом по второму имени.
+// find ищет абонента: сначала по сохранённому идентификатору, потом по имени, потом по второму имени. Под сохранённым
+// идентификатором может оказаться другой пользователь: панель восстановили из копии или переехали на новую, а номера
+// в 3.x идут заново. Такой идентификатор устарел, и абонента ищут по имени, как будто под ним никого нет.
 func (c *Client) find(ctx context.Context, ct contract, s State) (wireUser, bool, error) {
 	if ct.validRef(s.PanelID) {
 		u, err := c.byRef(ctx, s.PanelID)
-		if err == nil {
+		if err == nil && s.owns(u) {
 			return u, true, nil
 		}
-		if !IsNotFound(err) {
+		if err != nil && !IsNotFound(err) {
 			return wireUser{}, false, err
 		}
 	}
 	names := []string{s.Username}
-	if s.AltUsername != "" && s.AltUsername != s.Username {
+	if s.AltUsername != s.Username {
 		names = append(names, s.AltUsername)
 	}
 	for _, name := range names {
+		if name == "" {
+			continue // без имени искать нечего
+		}
 		u, err := c.byUsername(ctx, name)
 		if err == nil {
 			return u, true, nil
@@ -70,21 +75,33 @@ func (c *Client) find(ctx context.Context, ct contract, s State) (wireUser, bool
 	return wireUser{}, false, nil
 }
 
-// userPath это путь абонента для действий над ним.
-// Get читает абонента из панели по сохранённому идентификатору. Нужен для сверки с базой.
-func (c *Client) Get(ctx context.Context, ref string) (Result, error) {
+// owns говорит, что пользователь панели u это абонент s: совпадает имя, второе имя или Telegram ID.
+func (s State) owns(u wireUser) bool {
+	if u.Username != "" && (u.Username == s.Username || u.Username == s.AltUsername) {
+		return true
+	}
+	return s.TelegramID != 0 && int64(u.TelegramID) == s.TelegramID
+}
+
+// Get читает абонента s из панели по сохранённому идентификатору. Под ним другой пользователь (не совпали ни имя,
+// ни второе имя, ни Telegram ID): ErrOtherUser, это тоже ответ «не найден». Нужен для сверки с базой.
+func (c *Client) Get(ctx context.Context, s State) (Result, error) {
 	ct, err := c.current(ctx)
 	if err != nil {
 		return Result{}, err
 	}
-	if !ct.validRef(ref) {
-		return Result{}, &Error{Status: 404, Msg: "абонент не найден"}
+	if !ct.validRef(s.PanelID) {
+		return Result{}, &Error{Status: http.StatusNotFound, Msg: "абонент не найден"}
 	}
-	u, err := c.byRef(ctx, ref)
+	u, err := c.byRef(ctx, s.PanelID)
 	if err != nil {
 		return Result{}, err
+	}
+	if !s.owns(u) {
+		return Result{}, ErrOtherUser
 	}
 	return ct.result(u, false), nil
 }
 
+// userPath это путь абонента для действий над ним.
 func userPath(ref string) string { return "/api/users/" + url.PathEscape(ref) }

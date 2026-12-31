@@ -200,7 +200,7 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 		}
 	}
 	for _, u := range s.st.users {
-		if in(u.CreatedAt) {
+		if in(u.CreatedAt) && !s.broughtWithSub(u) {
 			d.NewUsers++
 		}
 	}
@@ -220,10 +220,27 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 	return d, nil
 }
 
+// migrated говорит, что подписка перенесена из панели или из другого бота, как migratedSub в SQLite: отметка переноса
+// или снимок лимитов панели, он остаётся и после покупки тарифа.
+func migrated(sub core.Subscription) bool {
+	return sub.Imported || sub.Own.Username != ""
+}
+
 // tookTrial говорит, что в этой подписке абонент взял пробный, как trialSub в SQLite: пробный взят, а подписка
-// не перенесена из панели или из другого бота (у перенесённой остаётся снимок лимитов панели).
+// не перенесена.
 func tookTrial(u core.User, sub core.Subscription) bool {
-	return u.TrialUsed && !sub.Imported && sub.Own.Username == ""
+	return u.TrialUsed && !migrated(sub)
+}
+
+// broughtWithSub говорит, что абонента завёл перенос без даты регистрации в источнике, как newUser в SQLite: его
+// перенесённая подписка заведена не позже него. Время секундами, как в SQLite.
+func (s *Store) broughtWithSub(u core.User) bool {
+	for _, sub := range s.st.subs {
+		if sub.UserID == u.ID && migrated(sub) && sub.CreatedAt.Unix() <= u.CreatedAt.Unix() {
+			return true
+		}
+	}
+	return false
 }
 
 // paidAfter говорит, есть ли у абонента оплата (и позже возвращённая) позже after и до to. Время секундами,

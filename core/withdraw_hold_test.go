@@ -135,3 +135,35 @@ func TestRefBackRaceWithdraw(t *testing.T) {
 		t.Fatalf("строки снятия %+v при заявках %d", rows, opened)
 	}
 }
+
+// Удержанные бонусы освобождаются каждый в свой день, а вывести можно не больше баланса. Баланс меньше удержанного:
+// освобождение раннего бонуса ничего не открывает, и «станет доступно позже» называет день, когда вывести
+// действительно станет можно.
+func TestWithdrawLaterAtWhenBalanceBelowHeld(t *testing.T) {
+	e := newRefBackEnv(t)
+	setCfg(t, e.env, "ref.withdraw_hold_days", "14")
+	e.friendBuysVia(t, "fake")
+	e.clock.Add(5 * day)
+	e.friendBuysVia(t, "fake")
+	cheap := e.tariff(t, "Неделя", core.Period{Days: 7, Price: 2000})
+	if _, err := e.c.Buy(context.Background(), e.user.ID, cheap.ID, 7); err != nil {
+		t.Fatal(err)
+	}
+	steps := []struct {
+		name    string
+		at      time.Duration
+		avail   int64
+		later   int64
+		laterAt time.Time
+	}{
+		{"на шестой день", 6 * day, 0, 1000, t0.Add(19 * day)},
+		{"ранний бонус освободился", 14*day + time.Minute, 0, 1000, t0.Add(19 * day)},
+		{"оба освободились", 19*day + time.Minute, 1000, 0, time.Time{}},
+	}
+	for _, s := range steps {
+		e.clock.Add(t0.Add(s.at).Sub(e.clock.Now()))
+		if m := e.money(t); m.Balance != 1000 || m.Available != s.avail || m.Later != s.later || !m.LaterAt.Equal(s.laterAt) {
+			t.Fatalf("%s: %+v", s.name, m)
+		}
+	}
+}

@@ -113,6 +113,23 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 	return sub, nil
 }
 
+// CheckStarsSub проверяет, можно ли оформить автоплатёж звёздами на тариф tariffID: тариф есть и не встанет ждущей
+// сменой. Telegram списывает раз в 30 дней от первой оплаты, а ждущая смена начнётся только после текущего тарифа:
+// такой автоплатёж абонент подключит, когда текущий закончится (ErrSubscribeLater), как и подписку кассы.
+func (c *Core) CheckStarsSub(ctx context.Context, userID, tariffID int64) error {
+	if _, err := c.Tariff(ctx, tariffID); err != nil {
+		return err
+	}
+	queued, err := c.switchQueued(ctx, userID, tariffID)
+	if err != nil {
+		return err
+	}
+	if queued {
+		return ErrSubscribeLater
+	}
+	return nil
+}
+
 // RefundStars возвращает оплату Stars. Сначала возврат в Telegram, и только после его подтверждения
 // отменяется зачисление: со счёта абонента списываются деньги, а если их не хватает, срок подписки.
 // Если Telegram отказал, ничего не меняется, а ошибка несёт причину.
@@ -150,7 +167,9 @@ func (c *Core) RefundStars(ctx context.Context, actor Actor, paymentID int64) er
 		if err := c.undoPayment(tx, p, now); err != nil {
 			return "", nil, err
 		}
-		if err := c.ownerWeb(ctx, tx, a, "payment.refund", "платёж "+itoa(p.ID)+", "+itoa(p.Amount), now); err != nil {
+		// Сумма звёздами и рублями, как в других тревогах о звёздах: копейки бот пишет рублями.
+		vars := map[string]string{"payment": itoa(p.ID), "stars": itoa(p.ExtAmount), "amount": itoa(p.Amount)}
+		if err := c.ownerWebAlert(ctx, tx, a, "admin.owner_stars_refund", vars, now); err != nil {
 			return "", nil, err
 		}
 		return itoa(p.ID), map[string]string{"amount": itoa(p.Amount)}, nil
@@ -164,8 +183,8 @@ func (c *Core) RefundStars(ctx context.Context, actor Actor, paymentID int64) er
 // undoPayment отменяет зачисление платежа после возврата: сначала бонусы за него (unwindRef), потом деньги самого
 // платежа с баланса вместе с замороженными в открытой заявке на вывод (takeBack), чего не хватило, покрывает coverRest:
 // ждущая смена тарифа, незабранные подарки, дни подписки. Снимается только остаток Amount - PartRefunded: записанные
-// частичные возвраты админ правит по тревоге. Абонент получает сообщение «платёж возвращён» один раз: статус
-// меняется из «оплачен» только однажды.
+// частичные возвраты админ правит по тревоге. Абонент получает сообщение «платёж возвращён» с этим остатком один раз:
+// статус меняется из «оплачен» только однажды.
 func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 	spent, err := refSpent(tx, p)
 	if err != nil {
@@ -178,11 +197,11 @@ func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 	if err := c.unwindRef(tx, p, spent, now); err != nil {
 		return err
 	}
-	vars := map[string]string{"amount": itoa(p.Amount), "gateway": p.Gateway, "payment_id": itoa(p.ID)}
+	rest := p.Amount - p.PartRefunded
+	vars := map[string]string{"amount": itoa(rest), "gateway": p.Gateway, "payment_id": itoa(p.ID)}
 	if err := enqueueNotify(tx, NotifyTask{UserID: p.UserID, Key: "notify.refunded", Vars: vars}, now); err != nil {
 		return err
 	}
-	rest := p.Amount - p.PartRefunded
 	take, err := c.takeBack(tx, entry{UserID: p.UserID, Reason: ReasonRefund, Ref: RefRefund, RefID: p.ID}, rest, reasonOwnRefund, now)
 	if err != nil {
 		return err

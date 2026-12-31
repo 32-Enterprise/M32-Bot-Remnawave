@@ -9,3 +9,10 @@ type Recurrer interface {
 	Gateway
 	core.Recurrer
 }
+
+// Subscriber это касса, которая сама ведёт подписку и списывает раз в период (Platega). Ядро оформляет подписку
+// и отменяет её, а о каждом списании узнаёт из вебхука. Общий набор тестов лежит в gatewaytest.RunSubscriber.
+type Subscriber interface {
+	Gateway
+	core.Subscriber
+}

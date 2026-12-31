@@ -8,4 +8,5 @@ var (
 	ErrNotRecurring    = newErr("E3073", "err.not_recurring", "эта касса не поддерживает автоплатёж")
 	ErrConsentChanged  = newErr("E3074", "err.consent_changed", "условия автоплатежа изменились")
 	ErrRecurringShort  = newErr("E3075", "err.recurring_short", "для такого срока автоплатёж не предлагается")
+	ErrSubscribeLater  = newErr("E3076", "err.subscribe_later", "подписку на тариф ждущей смены оформляют после текущего")
 )

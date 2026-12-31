@@ -168,16 +168,18 @@ func TestGiftMineShowAndBack(t *testing.T) {
 	if got := render(e.api.take()); !strings.Contains(got, "E5072") {
 		t.Fatalf("получение возвращённого: %s", got)
 	}
-	// Повторное нажатие «Вернуть» по старой кнопке денег не двигает.
+	// Повторное нажатие «Вернуть» по старой кнопке денег не двигает и говорит покупателю, что деньги уже на балансе.
 	e.press(t, userTg, 5, "gr:1")
-	if got := render(e.api.take()); !strings.Contains(got, "E5072") || e.balance(t) != 30000 {
+	if got := render(e.api.take()); !strings.Contains(got, "Подарок уже вернулся, его цена на балансе") ||
+		!strings.Contains(got, "E5077") || e.balance(t) != 30000 {
 		t.Fatalf("повторный возврат: %s, баланс %d", got, e.balance(t))
 	}
 }
 
-// У подарочной смены тарифа в подписке свой текст и нет кнопки отмены.
-func TestSubGiftPlanHasNoCancel(t *testing.T) {
-	e := newEnv(t)
+// giftPlanQueued это друг с подпиской на «Месяц», у которого подарок «Год» встал ждущей сменой. Отдаёт дарившего
+// и тариф «Месяц».
+func giftPlanQueued(t *testing.T, e *env) (core.User, core.Tariff) {
+	t.Helper()
 	u := e.start(t)
 	a := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
 	b := e.tariff(t, "Год", core.Period{Days: 365, Price: 1000})
@@ -186,7 +188,6 @@ func TestSubGiftPlanHasNoCancel(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.sync(t)
-	// Друг с подпиской на Месяц получает подарок Год.
 	friend, _ := e.c.Register(context.Background(), friendTg, "friend", "ru")
 	if _, err := coretest.Adjust(context.Background(), e.c, friend.ID, 10000, "тест"); err != nil {
 		t.Fatal(err)
@@ -203,10 +204,38 @@ func TestSubGiftPlanHasNoCancel(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.api.take()
+	return u, a
+}
+
+// У подарочной смены тарифа в подписке свой текст и нет кнопки отмены.
+func TestSubGiftPlanHasNoCancel(t *testing.T) {
+	e := newEnv(t)
+	giftPlanQueued(t, e)
 	e.press(t, friendTg, 7, "sub")
 	got := render(e.api.take())
 	if !strings.Contains(got, "Тариф Год включится") || !strings.Contains(got, "это подарок") || strings.Contains(got, "→ pcan") {
 		t.Fatalf("экран подписки: %s", got)
+	}
+}
+
+// Пока ждёт подарочная смена, второй подарок другого тарифа и покупка получают текст, когда подарок включится,
+// без совета отменить смену: отменить её нельзя. Нажатие кнопки получает тот же текст окном.
+func TestGiftPlanWaitText(t *testing.T) {
+	e := newEnv(t)
+	u, month := giftPlanQueued(t, e)
+	other := e.tariff(t, "Макс", core.Period{Days: 30, Price: 500})
+	gift, err := e.c.BuyGift(context.Background(), u.ID, other.ID, 30, 500, "gift-key-0000000003")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.api.take()
+	e.text(t, friendTg, "/start g_"+gift.Code)
+	golden(t, "gift_plan_wait", e.api.take())
+	e.press(t, friendTg, 7, "bp:"+strconv.FormatInt(month.ID, 10)+":30")
+	calls := e.api.take()
+	if len(calls) != 1 || calls[0].method != "answer" || !calls[0].alert ||
+		!strings.Contains(calls[0].text, "Подарок «Год» включится") || strings.Contains(calls[0].text, "Отменить") {
+		t.Fatalf("покупка при подарочной смене: %s", render(calls))
 	}
 }
 

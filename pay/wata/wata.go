@@ -127,7 +127,8 @@ func (g *Gateway) Create(ctx context.Context, p core.Payment) (core.Invoice, err
 	return core.Invoice{ExternalID: l.ID, URL: l.URL, ExtAmount: p.Amount, ExtCurrency: "RUB"}, nil
 }
 
-// Status ищет у WATA транзакции по нашему номеру платежа. Оплаченная есть: платёж оплачен.
+// Status ищет у WATA транзакции по нашему номеру платежа. Оплаченная по ссылке платежа есть: платёж оплачен.
+// Оплата с тем же номером заказа по другой ссылке относится к другому счёту и не засчитывается.
 // Неудачная попытка ссылку не закрывает, абонент может повторить, поэтому без оплаты это ожидание.
 func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent, error) {
 	order := strconv.FormatInt(p.ID, 10)
@@ -139,14 +140,25 @@ func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent
 		return core.GatewayEvent{}, err
 	}
 	ev := core.GatewayEvent{ExternalID: p.ExternalID, PaymentID: p.ID, Status: core.PayPending}
+	other := false
 	for _, t := range res.Items {
 		if t.OrderID != order || t.status() != core.PayPaid {
 			continue
+		}
+		if t.LinkID != "" && p.ExternalID != "" && t.LinkID != p.ExternalID {
+			other = true
+			continue
+		}
+		if t.LinkID != "" {
+			ev.ExternalID = t.LinkID // вебхук без ссылки: ядро сверит ссылку из API со ссылкой платежа
 		}
 		var err error
 		ev.Status = core.PayPaid
 		ev.ExtAmount, err = t.rub()
 		return ev, err
+	}
+	if other {
+		return ev, pay.ErrOtherInvoice
 	}
 	return ev, nil
 }
@@ -180,7 +192,8 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	}
 	// Ключ подписи у WATA один на всех магазинов: подпись доказывает «это WATA», но не «это наш магазин».
 	// Владелец другого магазина мог бы оплатить у себя счёт с нашим номером и переслать вебхук нам.
-	// Поэтому оплату подтверждает только запрос транзакций нашим токеном.
+	// Поэтому оплату подтверждает только запрос транзакций нашим токеном. Ссылку оплаты событие берёт из ответа API,
+	// и ядро сверяет её со ссылкой платежа.
 	confirmed, err := g.Status(r.Context(), core.Payment{ID: id, ExternalID: hook.LinkID})
 	if err != nil {
 		return core.GatewayEvent{}, err

@@ -88,6 +88,27 @@ describe('подарок «Кошелька»', () => {
     expect(text(root)).toContain('app.gift_returned')
   })
 
+  it('возврат: пока он идёт, «Вернуть деньги» выключена и второго запроса нет; после него подарок вернулся', async () => {
+    let done: (r: { refunded: number }) => void = () => {}
+    const giftCancel = vi.fn(() => new Promise<{ refunded: number }>((r) => (done = r)))
+    // Список отвечает один раз: тихое перечитывание после возврата не кончается, на экране то, что положил поток.
+    const gifts = vi.fn().mockResolvedValueOnce(golden<GiftsResponse>('gifts')).mockReturnValue(new Promise(() => {}))
+    const { root } = await show(me(), { giftCancel, gifts })
+    button(root, 'Месяц, 30')?.click()
+    flushSync()
+    const back = button(dialog(), 'app.gift_return') as HTMLButtonElement
+    back.click()
+    flushSync()
+    expect(back.disabled).toBe(true)
+    back.click()
+    expect(giftCancel).toHaveBeenCalledOnce()
+    done({ refunded: 25_000 })
+    await tick()
+    expect(text(root)).toContain('app.gift_returned')
+    expect(text(root)).toContain('app.gift_status_refunded')
+    expect((button(root, 'Месяц, 30') as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('«Себе» возвращает к тарифам, «У меня есть подарок» к получению', async () => {
     const { root } = await show(me())
     button(root, 'app.gift_claim_open')?.click()
