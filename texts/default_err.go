@@ -98,6 +98,8 @@ var errDefs = []Def{
 		En: "This request has already been decided. Open Friends to see its status"},
 	{Key: "err.withdraw_details", Default: "Напишите, куда перевести деньги, до 200 знаков",
 		En: "Send where to transfer the money, up to 200 characters"},
+	{Key: "err.withdraw_taken", Default: "Заявку уже выплачивают, отменить её нельзя. Подождите, деньги придут на указанные реквизиты",
+		En: "This request is already being paid out and can't be canceled. Wait, the money will arrive at the details you gave"},
 	{Key: "err.withdraw_no_reason", Default: "Напишите причину отказа, до 500 знаков",
 		En: "Write the reason for the refusal, up to 500 characters"},
 	{Key: "err.bad_login", Default: "Неверный логин или пароль",

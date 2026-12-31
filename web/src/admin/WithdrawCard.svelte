@@ -10,9 +10,10 @@
   import { MAX_REASON, reasonError, withdrawCard } from './withdrawalsView'
 
   // Карточка заявки на вывод в панели справа: кто и сколько просит, реквизиты целиком, деньги абонента за друзей
-  // и решение. «Выплачено» ставят после перевода вне бота, «Отказать» с причиной возвращает сумму на баланс.
-  // Решение не отменить, поэтому оба через окно подтверждения. ondone: решение принято, список перечитывается.
-  // Решение не прошло: карточка перечитывается, чтобы не предлагать кнопки по уже закрытой заявке.
+  // и решение. Перед переводом заявку берут в выплату: после этого абонент её не отменит. «Выплачено» ставят
+  // после перевода вне бота, «Отказать» с причиной возвращает сумму на баланс. Решение не отменить, поэтому оба
+  // через окно подтверждения. ondone: заявку взяли или решили, список перечитывается.
+  // Действие не прошло: карточка перечитывается, чтобы не предлагать кнопки по уже закрытой заявке.
   let { id, ondone }: { id: number; ondone: () => void } = $props()
 
   let card = $state<AdminWithdrawalCard | null>(null)
@@ -31,6 +32,21 @@
     } catch (e) {
       error = errText(e)
     }
+  }
+
+  async function take() {
+    busy = true
+    error = ''
+    note = ''
+    try {
+      await api('POST', `/withdrawals/${id}/take`, {})
+      note = 'Заявка в выплате. Переведите деньги и отметьте «Выплачено»'
+      ondone()
+    } catch (e) {
+      error = errText(e)
+    }
+    await load() // взятую карточка показывает с «Выплачено», закрытую без кнопок
+    busy = false
   }
 
   async function decide() {
@@ -108,10 +124,18 @@
       </section>
     {:else}
       <div class="acts">
-        <button type="button" class="primary" disabled={busy} onclick={() => (ask = 'paid')}>Выплачено</button>
+        {#if view.taken}
+          <button type="button" class="primary" disabled={busy} onclick={() => (ask = 'paid')}>Выплачено</button>
+        {:else}
+          <button type="button" class="primary" disabled={busy} onclick={take}>Взять в выплату</button>
+        {/if}
         <button type="button" disabled={busy} onclick={() => (ask = 'reject')}>Отказать</button>
       </div>
-      <p class="muted small">Сначала переведите деньги сами, потом отметьте «Выплачено». При отказе сумма вернётся абоненту на баланс.</p>
+      {#if view.taken}
+        <p class="muted small">В выплате с {view.takenAt}, абонент её не отменит. Переведите деньги сами, потом отметьте «Выплачено». При отказе сумма вернётся абоненту на баланс.</p>
+      {:else}
+        <p class="muted small">Перед переводом возьмите заявку в выплату: после этого абонент её не отменит. При отказе сумма вернётся абоненту на баланс.</p>
+      {/if}
     {/if}
   </div>
 {/if}

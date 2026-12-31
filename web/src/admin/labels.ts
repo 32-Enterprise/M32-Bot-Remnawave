@@ -97,6 +97,7 @@ export const actionTitles: Record<string, string> = {
   'user.unban': 'разбан',
   'withdraw.paid': 'выплата за друзей',
   'withdraw.reject': 'отказ в выводе',
+  'withdraw.take': 'вывод взят в выплату',
 }
 
 const prefixes: [string, string][] = [

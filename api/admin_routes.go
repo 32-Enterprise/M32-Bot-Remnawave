@@ -123,6 +123,7 @@ func (a *adminAPI) routes() []adminRoute {
 		{"POST /api/admin/payments/{id}/refund", core.PermOwner, a.paymentRefund},
 		{"GET /api/admin/withdrawals", core.PermGrant, a.withdrawalsList},
 		{"GET /api/admin/withdrawals/{id}", core.PermGrant, a.withdrawalCard},
+		{"POST /api/admin/withdrawals/{id}/take", core.PermGrant, a.withdrawalTake},
 		{"POST /api/admin/withdrawals/{id}/paid", core.PermGrant, a.withdrawalPaid},
 		{"POST /api/admin/withdrawals/{id}/reject", core.PermGrant, a.withdrawalReject},
 	}

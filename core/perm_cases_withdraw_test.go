@@ -21,6 +21,9 @@ func init() {
 		"RejectWithdraw": {need(core.PermGrant), "", func(ctx context.Context, f *permFix, a core.Actor) error {
 			return errOf(f.c.RejectWithdraw(ctx, a, f.withdraw, "нет реквизитов"))
 		}},
+		"TakeWithdraw": {need(core.PermGrant), "", func(ctx context.Context, f *permFix, a core.Actor) error {
+			return errOf(f.c.TakeWithdraw(ctx, a, f.withdraw))
+		}},
 	} {
 		permTable[name] = pc
 	}

@@ -55,20 +55,39 @@ describe('экран «Выводы»', () => {
     expect(calls.at(-1)?.path).toBe('/withdrawals?q=%40user3001')
   })
 
-  it('карточка: реквизиты целиком, «Выплачено» через подтверждение', async () => {
+  it('карточка: реквизиты целиком, сначала «Взять в выплату», потом «Выплачено» через подтверждение', async () => {
     session.me = golden<AdminMe>('admin_me_owner')
-    const calls = fakeServer({ 'GET /withdrawals': list, [`GET /withdrawals/${item.id}`]: card, [`POST /withdrawals/${item.id}/paid`]: {} })
+    const taken = { ...card, item: { ...card.item, taken_at: '2026-01-02T09:00:00Z' } }
+    let took = false
+    const calls = fakeServer({
+      'GET /withdrawals': list,
+      [`GET /withdrawals/${item.id}`]: () => (took ? taken : card),
+      [`POST /withdrawals/${item.id}/take`]: () => {
+        took = true
+        return {}
+      },
+      [`POST /withdrawals/${item.id}/paid`]: {},
+    })
     const root = await showScreen(Withdrawals, { arg: String(item.id) })
     const sheet = root.querySelector('[role=dialog][aria-label="Заявка на вывод"]') as HTMLElement
     expect(sheet.textContent).toContain('Карта 0000 0000 0000 1234')
     expect(sheet.querySelector('a[href="#/users/7"]')?.textContent).toBe('@user3001')
+    const names = () => [...sheet.querySelectorAll('button')].map((b) => b.textContent?.trim())
+    expect(names()).toContain('Отказать')
+    expect(names()).not.toContain('Выплачено')
+    button(sheet, 'Взять в выплату').click()
+    await settle()
+    expect(calls.find((c) => c.method === 'POST')).toEqual({ method: 'POST', path: `/withdrawals/${item.id}/take`, body: {}, type: 'application/json' })
+    expect(sheet.querySelector('.plates')?.textContent?.trim()).toBe('В выплате')
+    expect(sheet.textContent).toContain('Заявка в выплате. Переведите деньги')
+    expect(names()).not.toContain('Взять в выплату')
     button(sheet, 'Выплачено').click()
     await settle()
     expect(root.querySelector('[role=alertdialog] h2')?.textContent).toBe('Отметить выплату?')
     expect(calls.some((c) => c.method === 'POST')).toBe(false)
     button(root.querySelector('[role=alertdialog]') as HTMLElement, 'Выплачено').click()
     await settle()
-    expect(calls.find((c) => c.method === 'POST')).toEqual({ method: 'POST', path: `/withdrawals/${item.id}/paid`, body: {}, type: 'application/json' })
+    expect(calls.filter((c) => c.method === 'POST').at(-1)).toEqual({ method: 'POST', path: `/withdrawals/${item.id}/paid`, body: {}, type: 'application/json' })
     expect(root.textContent).toContain('Отмечено: выплачено')
   })
 
@@ -106,18 +125,16 @@ describe('экран «Выводы»', () => {
     fakeServer({
       'GET /withdrawals': list,
       [`GET /withdrawals/${item.id}`]: () => (reads++ ? canceled : card),
-      [`POST /withdrawals/${item.id}/paid`]: [409, { code: 'E5094', text: 'По заявке уже есть решение' }],
+      [`POST /withdrawals/${item.id}/take`]: [409, { code: 'E5094', text: 'По заявке уже есть решение' }],
     })
     const root = await showScreen(Withdrawals, { arg: String(item.id) })
     const sheet = root.querySelector('[role=dialog][aria-label="Заявка на вывод"]') as HTMLElement
-    button(sheet, 'Выплачено').click()
-    await settle()
-    button(root.querySelector('[role=alertdialog]') as HTMLElement, 'Выплачено').click()
+    button(sheet, 'Взять в выплату').click()
     await settle()
     expect(reads).toBe(2)
     expect(sheet.textContent).toContain('По заявке уже есть решение')
-    expect([...sheet.querySelectorAll('button')].map((b) => b.textContent?.trim())).not.toContain('Выплачено')
-    expect([...sheet.querySelectorAll('button')].map((b) => b.textContent?.trim())).not.toContain('Отказать')
+    const names = [...sheet.querySelectorAll('button')].map((b) => b.textContent?.trim())
+    for (const name of ['Взять в выплату', 'Выплачено', 'Отказать']) expect(names).not.toContain(name)
   })
 
   it('решённая заявка без кнопок решения, с причиной отказа', async () => {

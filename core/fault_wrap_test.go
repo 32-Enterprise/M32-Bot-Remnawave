@@ -1409,6 +1409,13 @@ func (s faultTx) SupportMsg(a0 int64, a1 int64) (_ int64, _ time.Time, err error
 	return
 }
 
+func (s faultTx) TakeWithdrawal(a0 int64, a1 time.Time) (_ bool, err error) {
+	if err = s.f.hit("Tx.TakeWithdrawal"); err == nil {
+		return s.Tx.TakeWithdrawal(a0, a1)
+	}
+	return
+}
+
 func (s faultTx) Tariff(a0 int64) (_ core.Tariff, err error) {
 	if err = s.f.hit("Tx.Tariff"); err == nil {
 		return s.Tx.Tariff(a0)
