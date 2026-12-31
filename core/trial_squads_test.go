@@ -42,7 +42,7 @@ func TestTrialNeedsSquads(t *testing.T) {
 		t.Fatalf("абонент в панели %v, баланс %d", ok, e.balance(t))
 	}
 
-	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "trial.squads", "sq-a, sq-b"); err != nil {
+	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "trial.squads", trialSquad+", "+otherSquad); err != nil {
 		t.Fatal(err)
 	}
 	if !e.c.TrialOpen(u, false) {
@@ -52,7 +52,32 @@ func TestTrialNeedsSquads(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.process(t)
-	if pu, ok := e.panel.User("u1001"); !ok || len(pu.Squads) != 2 || pu.Squads[0] != "sq-a" {
+	if pu, ok := e.panel.User("u1001"); !ok || len(pu.Squads) != 2 || pu.Squads[0] != trialSquad || pu.Squads[1] != otherSquad {
 		t.Fatalf("в панели: %+v", pu)
+	}
+}
+
+// Сквады пробного и мягкого доступа сохраняются только списком UUID: с именем сквада панель не заводит абонента,
+// и пробный остался бы без ссылки. Отказ не меняет прежнее значение.
+func TestSquadSettingsMustBeUUID(t *testing.T) {
+	ctx := context.Background()
+	for _, key := range []string{"trial.squads", "grace.squads"} {
+		t.Run(key, func(t *testing.T) {
+			e := newEnv(t)
+			if _, err := e.c.SetSetting(ctx, core.AsActor(owner), key, trialSquad+", "+otherSquad); err != nil {
+				t.Fatalf("два UUID через запятую: %v", err)
+			}
+			for _, bad := range []string{"Germany", trialSquad + ";" + otherSquad, trialSquad + " " + otherSquad} {
+				if _, err := e.c.SetSetting(ctx, core.AsActor(owner), key, bad); !errors.Is(err, core.ErrBadSetting) {
+					t.Errorf("%q: %v, ждали ErrBadSetting", bad, err)
+				}
+				if _, err := e.c.SetSettings(ctx, core.AsActor(owner), map[string]string{key: bad}); err == nil {
+					t.Errorf("%q сохранилось вместе с другими", bad)
+				}
+			}
+			if got := e.cfg.String(key); got != trialSquad+", "+otherSquad {
+				t.Errorf("значение изменилось: %q", got)
+			}
+		})
 	}
 }

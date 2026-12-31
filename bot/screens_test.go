@@ -408,7 +408,7 @@ func TestValuesEscaped(t *testing.T) {
 func TestGraceStatus(t *testing.T) {
 	e := newEnv(t)
 	u := e.start(t)
-	e.set(t, "grace.enabled", "true", "grace.squads", "sq-grace", "grace.days", "3")
+	e.set(t, "grace.enabled", "true", "grace.squads", "22222222-2222-4222-8222-222222222222", "grace.days", "3")
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
 	e.topup(t, u.ID, 30000)
 	if _, err := coretest.Buy(context.Background(), e.c, u.ID, tr.ID, 30); err != nil {

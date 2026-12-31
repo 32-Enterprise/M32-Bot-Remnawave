@@ -126,7 +126,7 @@ func TestAdminEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Сквады пробного выбраны, как у настроенного бота: без них пробный не выдаётся.
-	if err := a.cfg.Set("trial.squads", "sq-trial"); err != nil {
+	if err := a.cfg.Set("trial.squads", "11111111-1111-4111-8111-111111111111"); err != nil {
 		t.Fatal(err)
 	}
 	u, err := a.core.Register(ctx, 2001, "ivan", "ru")
