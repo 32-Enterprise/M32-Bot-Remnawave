@@ -211,6 +211,14 @@ func (t *tx) Enqueue(kind string, payload []byte, at time.Time) (int64, error) {
 	return id, nil
 }
 
+func (t *tx) EnqueueBulk(kind string, payload []byte, at time.Time) error {
+	if _, err := t.Enqueue(kind, payload, at); err != nil {
+		return err
+	}
+	t.st.tasks[len(t.st.tasks)-1].bulk = true
+	return nil
+}
+
 func (t *tx) AddNotice(userID int64, kind, ref string, at time.Time) (bool, error) {
 	key := fmt.Sprintf("%d|%s|%s", userID, kind, ref)
 	if t.st.notices[key] {

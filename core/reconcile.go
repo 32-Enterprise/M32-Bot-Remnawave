@@ -74,7 +74,7 @@ func (c *Core) Reconcile(ctx context.Context) (int, error) {
 	now = c.clock.Now()
 	err = c.tx(ctx, func(tx Tx) error {
 		for _, id := range diff {
-			if err := enqueueSync(tx, id, now); err != nil {
+			if err := enqueueBulkSync(tx, id, now); err != nil {
 				return err
 			}
 		}

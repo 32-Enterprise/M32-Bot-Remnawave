@@ -219,7 +219,7 @@ func syncTariffSubs(tx Tx, tariffID int64, now time.Time) error {
 		if s.Trial || s.Imported {
 			continue
 		}
-		if err := enqueueSync(tx, s.ID, now); err != nil {
+		if err := enqueueBulkSync(tx, s.ID, now); err != nil {
 			return err
 		}
 	}

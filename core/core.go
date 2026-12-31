@@ -52,11 +52,12 @@ type Store interface {
 	// SubsInPanel отдаёт подписки, у которых уже есть абонент в панели. Нужно для сверки.
 	SubsInPanel(ctx context.Context) ([]Subscription, error)
 
-	// DueTasks отдаёт невыполненные задачи очереди, время которых пришло.
+	// DueTasks отдаёт невыполненные задачи очереди, время которых пришло: массовые (EnqueueBulk) после всех остальных.
 	DueTasks(ctx context.Context, now time.Time, limit int) ([]Task, error)
 	TaskDone(ctx context.Context, id int64, at time.Time) error
 	TaskFailed(ctx context.Context, id int64, attempts int, next time.Time, lastErr string) error
-	// StuckTasks отдаёт невыполненные задачи старше before, о которых админу ещё не сообщали.
+	// StuckTasks отдаёт невыполненные задачи старше before, о которых админу ещё не сообщали. Массовая задача без
+	// попыток не зависла: до неё ещё не дошла очередь.
 	// Уведомления админу сюда не попадают, иначе тревога о тревоге шла бы по кругу.
 	StuckTasks(ctx context.Context, before time.Time) ([]Task, error)
 
@@ -135,10 +136,14 @@ type Tx interface {
 
 	// Enqueue кладёт задачу в очередь (outbox). Она выполнится после коммита и будет повторяться до успеха.
 	Enqueue(kind string, payload []byte, at time.Time) (int64, error)
+	// EnqueueBulk кладёт массовую задачу: она выполнится, когда в очереди не останется других задач, время которых пришло.
+	EnqueueBulk(kind string, payload []byte, at time.Time) error
 	// AddNotice отмечает отправленное уведомление. false значит, что такое уже было.
 	AddNotice(userID int64, kind, ref string, at time.Time) (bool, error)
 	// MarkAlerted отмечает, что о задачах админу уже сообщили.
 	MarkAlerted(ids []int64) error
+	// PruneTasks стирает задачи, выполненные раньше before. Невыполненные остаются.
+	PruneTasks(before time.Time) error
 
 	CreatePayment(p Payment) (int64, error)
 	Payment(id int64) (Payment, error)
@@ -317,6 +322,8 @@ type Core struct {
 	botFiles pendingFiles
 	// designFiles это распакованные архивы своего дизайна для раздачи с /design/.
 	designFiles designCache
+	// mailHealth это серия отказов почты подряд: тревога владельцу и пункт «Нужно внимание».
+	mailHealth mailHealth
 }
 
 // New собирает ядро. Часы, уведомления и журнал можно не задавать: будут настоящие часы,

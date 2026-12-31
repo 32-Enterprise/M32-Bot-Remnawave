@@ -273,6 +273,7 @@
     "app.link_email_confirm": "Link email",
     "app.link_email_done": "Email linked",
     "app.link_email_none": "No email linked. Link one to sign in without Telegram and get emails.",
+    "app.link_email_off": "Email sign-in isn't available right now.",
     "app.link_email_set": "Linked: {email}",
     "app.link_email_title": "Email",
     "app.link_mail_copy": "Also send notifications to my email",
@@ -669,6 +670,7 @@
     "err.withdraw_no_reason": "Write the reason for the refusal, up to 500 characters",
     "err.withdraw_off": "Withdrawals aren't available right now",
     "err.withdraw_open": "You already have a withdrawal request. Wait for a decision or cancel it",
+    "err.withdraw_taken": "This request is already being paid out and can't be canceled. Wait, the money will arrive at the details you gave",
     "err.withdraw_too_much": "You can't withdraw that much: only money earned from friends, and no more than your balance. Send a smaller amount",
     "err.zero_amount": "Amount can't be zero"
   }

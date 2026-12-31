@@ -86,6 +86,7 @@ var appDefs = []Def{
 	{Key: "app.link_title", Default: "Вход и аккаунт", En: "Sign-in and account"},
 	{Key: "app.link_email_title", Default: "Почта", En: "Email"},
 	{Key: "app.link_email_none", Default: "Почта не привязана. Привяжите её, чтобы входить без Telegram и получать письма.", En: "No email linked. Link one to sign in without Telegram and get emails."},
+	{Key: "app.link_email_off", Default: "Вход по почте сейчас недоступен.", En: "Email sign-in isn't available right now."},
 	{Key: "app.link_email_set", Params: []string{"email"}, Default: "Привязана: {email}", En: "Linked: {email}"},
 	{Key: "app.link_email_confirm", Default: "Привязать почту", En: "Link email"},
 	{Key: "app.link_email_done", Default: "Почта привязана", En: "Email linked"},

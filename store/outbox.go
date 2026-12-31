@@ -20,6 +20,13 @@ func (t *coreTx) Enqueue(kind string, payload []byte, at time.Time) (int64, erro
 	return res.LastInsertId()
 }
 
+func (t *coreTx) EnqueueBulk(kind string, payload []byte, at time.Time) error {
+	_, err := t.q.ExecContext(t.ctx,
+		"INSERT INTO outbox (kind, payload, next_at, created_at, bulk) VALUES (?, ?, ?, ?, 1)",
+		kind, string(payload), at.Unix(), at.Unix())
+	return err
+}
+
 // AddNotice отмечает уведомление. Если такое уже было, возвращает false и ничего не меняет.
 func (t *coreTx) AddNotice(userID int64, kind, ref string, at time.Time) (bool, error) {
 	_, err := t.q.ExecContext(t.ctx,
@@ -52,10 +59,13 @@ func scanTasks(rows *sql.Rows) ([]core.Task, error) {
 	return out, rows.Err()
 }
 
+// dueTasksSQL берёт массовые задачи (bulk) после всех остальных. Условие bulk IN (0, 1) верно всегда: с ним SQLite
+// ищет срок в индексе outbox_due по каждому из двух значений и отдаёт строки уже по порядку, без сортировки хвоста.
+const dueTasksSQL = "SELECT " + taskCols + ` FROM outbox
+	WHERE done_at IS NULL AND bulk IN (0, 1) AND next_at <= ? ORDER BY bulk, next_at, id LIMIT ?`
+
 func (s *CoreStore) DueTasks(ctx context.Context, now time.Time, limit int) ([]core.Task, error) {
-	rows, err := s.db.R.QueryContext(ctx,
-		"SELECT "+taskCols+" FROM outbox WHERE done_at IS NULL AND next_at <= ? ORDER BY next_at, id LIMIT ?",
-		now.Unix(), limit)
+	rows, err := s.db.R.QueryContext(ctx, dueTasksSQL, now.Unix(), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -73,11 +83,14 @@ func (s *CoreStore) TaskFailed(ctx context.Context, id int64, attempts int, next
 	return err
 }
 
+// stuckTasksSQL ищет зависшие задачи по индексу outbox_open. Порядок по created_at, а не по id: с ним SQLite берёт
+// индекс, а не обходит всю таблицу. Массовая задача без попыток не зависла: до неё ещё не дошла очередь.
+const stuckTasksSQL = "SELECT " + taskCols + ` FROM outbox
+	WHERE done_at IS NULL AND alerted = 0 AND kind NOT IN (?, ?) AND created_at < ?
+	  AND (bulk = 0 OR attempts > 0) ORDER BY created_at, id`
+
 func (s *CoreStore) StuckTasks(ctx context.Context, before time.Time) ([]core.Task, error) {
-	rows, err := s.db.R.QueryContext(ctx,
-		"SELECT "+taskCols+` FROM outbox
-		 WHERE done_at IS NULL AND alerted = 0 AND kind NOT IN (?, ?) AND created_at < ? ORDER BY id`,
-		core.KindNotifyAdmin, core.KindNotifyOwner, before.Unix())
+	rows, err := s.db.R.QueryContext(ctx, stuckTasksSQL, core.KindNotifyAdmin, core.KindNotifyOwner, before.Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -108,4 +121,9 @@ func (t *coreTx) MarkAlerted(ids []int64) error {
 		}
 	}
 	return nil
+}
+
+func (t *coreTx) PruneTasks(before time.Time) error {
+	_, err := t.q.ExecContext(t.ctx, "DELETE FROM outbox WHERE done_at < ?", before.Unix())
+	return err
 }

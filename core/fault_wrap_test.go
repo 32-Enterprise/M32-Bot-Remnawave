@@ -842,6 +842,13 @@ func (s faultTx) Enqueue(a0 string, a1 []byte, a2 time.Time) (_ int64, err error
 	return
 }
 
+func (s faultTx) EnqueueBulk(a0 string, a1 []byte, a2 time.Time) (err error) {
+	if err = s.f.hit("Tx.EnqueueBulk"); err == nil {
+		return s.Tx.EnqueueBulk(a0, a1, a2)
+	}
+	return
+}
+
 func (s faultTx) ExtraDevicesEnded(a0 time.Time) (_ []core.Subscription, err error) {
 	if err = s.f.hit("Tx.ExtraDevicesEnded"); err == nil {
 		return s.Tx.ExtraDevicesEnded(a0)
@@ -1076,6 +1083,13 @@ func (s faultTx) PruneCabinet(a0 time.Time) (err error) {
 func (s faultTx) PruneLimits(a0 string, a1 time.Time) (err error) {
 	if err = s.f.hit("Tx.PruneLimits"); err == nil {
 		return s.Tx.PruneLimits(a0, a1)
+	}
+	return
+}
+
+func (s faultTx) PruneTasks(a0 time.Time) (err error) {
+	if err = s.f.hit("Tx.PruneTasks"); err == nil {
+		return s.Tx.PruneTasks(a0)
 	}
 	return
 }
@@ -1419,6 +1433,13 @@ func (s faultTx) SubByUser(a0 int64) (_ core.Subscription, err error) {
 func (s faultTx) SupportMsg(a0 int64, a1 int64) (_ int64, _ time.Time, err error) {
 	if err = s.f.hit("Tx.SupportMsg"); err == nil {
 		return s.Tx.SupportMsg(a0, a1)
+	}
+	return
+}
+
+func (s faultTx) TakeWithdrawal(a0 int64, a1 time.Time) (_ bool, err error) {
+	if err = s.f.hit("Tx.TakeWithdrawal"); err == nil {
+		return s.Tx.TakeWithdrawal(a0, a1)
 	}
 	return
 }

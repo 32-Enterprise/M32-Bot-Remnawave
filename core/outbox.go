@@ -23,6 +23,9 @@ type Task struct {
 // stuckAfter это срок, после которого о зависшей задаче узнаёт админ.
 const stuckAfter = time.Hour
 
+// doneTasksKeep это сколько хранятся выполненные задачи: дальше они не нужны никому, а база и бэкапы росли бы с ними.
+const doneTasksKeep = 30 * 24 * time.Hour
+
 // backoff это пауза перед следующей попыткой: 5 с, 30 с, 2 мин, 10 мин, дальше каждые 30 мин.
 func backoff(attempts int) time.Duration {
 	steps := []time.Duration{5 * time.Second, 30 * time.Second, 2 * time.Minute, 10 * time.Minute}
@@ -67,8 +70,9 @@ func stuckGroup(kind string) string {
 	return "other"
 }
 
-// ProcessDue выполняет задачи, время которых пришло. Упавшая задача откладывается по backoff от момента отказа:
-// отказ панели по тайм-ауту длится секунды, и пауза от начала прохода к его концу уже прошла бы.
+// ProcessDue выполняет задачи, время которых пришло: массовую синхронизацию (enqueueBulkSync) после всех остальных.
+// Упавшая задача откладывается по backoff от момента отказа: отказ панели по тайм-ауту длится секунды, и пауза
+// от начала прохода к его концу уже прошла бы.
 // Адресат отказал после slowFail: остальные его задачи в этом проходе не зовутся, а откладываются как упавшие
 // с той же ошибкой. Так проход держит не дольше одного тайм-аута на адресата, а задачи других адресатов идут.
 // Telegram попросил подождать (*RetryAfter): задача откладывается на названный им срок вместо backoff, ждёт
@@ -129,7 +133,7 @@ func (c *Core) runTask(ctx context.Context, t Task) error {
 	case KindPanelOp:
 		return runPanelOpTask(ctx, c, t.Payload)
 	case KindMail:
-		return c.runMail(ctx, t.Payload)
+		return c.runMail(ctx, t)
 	case KindStarsCancel:
 		return c.runStarCancel(ctx, t.Payload)
 	case KindConnectCheck:

@@ -150,7 +150,8 @@ func withdrawVars(u User, w Withdrawal) map[string]string {
 
 // CancelWithdraw отменяет открытую заявку абонента: сумма возвращается на баланс строкой истории, владелец узнаёт
 // об отмене в теме платежей. Отменить можно и при выключенном выводе, чтобы деньги не застряли. Чужая заявка
-// выглядит несуществующей, решённая даёт ErrWithdrawDecided.
+// выглядит несуществующей, решённая даёт ErrWithdrawDecided. Заявку, которую владелец взял в выплату (TakeWithdraw),
+// абонент не отменяет: ErrWithdrawTaken. Взятие и отмена проверяют заявку в своей транзакции, проходит одно из них.
 func (c *Core) CancelWithdraw(ctx context.Context, userID, id int64) (Withdrawal, error) {
 	var out Withdrawal
 	err := c.asUser(ctx, userID, userAct{}, "", func(tx Tx, u User, now time.Time) (bool, error) {
@@ -160,6 +161,9 @@ func (c *Core) CancelWithdraw(ctx context.Context, userID, id int64) (Withdrawal
 		}
 		if w.UserID != userID {
 			return false, ErrNotFound
+		}
+		if w.Status == WithdrawOpen && !w.TakenAt.IsZero() {
+			return false, ErrWithdrawTaken
 		}
 		w.Status, w.DecidedAt = WithdrawCanceled, now
 		if err := closeWithdrawal(tx, w, now); err != nil {

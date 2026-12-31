@@ -14,7 +14,7 @@ var RefEarnTypes = []RefType{RefRefBuy, RefRefGift}
 type WithdrawStatus string
 
 const (
-	WithdrawOpen     WithdrawStatus = "open"     // ждёт решения, сумма заморожена
+	WithdrawOpen     WithdrawStatus = "open"     // ждёт решения, сумма заморожена; взятую в выплату абонент не отменяет
 	WithdrawPaid     WithdrawStatus = "paid"     // владелец выплатил вне бота, деньги ушли навсегда
 	WithdrawRejected WithdrawStatus = "rejected" // отказано с причиной, деньги вернулись на баланс
 	WithdrawCanceled WithdrawStatus = "canceled" // абонент отменил сам, деньги вернулись на баланс
@@ -31,6 +31,7 @@ type Withdrawal struct {
 	Reason    string // причина отказа
 	AdminTg   int64  // кто решил; 0 у открытой и отменённой абонентом
 	CreatedAt time.Time
+	TakenAt   time.Time // когда владелец взял открытую заявку в выплату; нулевое время, если не брал
 	DecidedAt time.Time // нулевое время у открытой
 }
 
@@ -108,6 +109,9 @@ type WithdrawTx interface {
 	Withdrawal(id int64) (Withdrawal, error)
 	// OpenWithdrawal отдаёт открытую заявку абонента. Нет открытой: ErrNotFound.
 	OpenWithdrawal(userID int64) (Withdrawal, error)
+	// TakeWithdrawal отмечает открытую заявку id взятой в выплату в момент at. false значит, что заявка уже
+	// не открыта или уже взята.
+	TakeWithdrawal(id int64, at time.Time) (bool, error)
 	// CloseWithdrawal закрывает открытую заявку w.ID: ставит Status, Reason, AdminTg и DecidedAt из w.
 	// false значит, что заявка уже не открыта.
 	CloseWithdrawal(w Withdrawal) (bool, error)

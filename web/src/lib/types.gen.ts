@@ -851,6 +851,7 @@ export interface AdminWithdrawal {
   reason: string;
   admin_tg: number;
   created_at: string;
+  taken_at: string | null;
   decided_at: string | null;
 }
 

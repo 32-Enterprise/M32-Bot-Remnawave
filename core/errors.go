@@ -103,6 +103,7 @@ var (
 	ErrWithdrawOpen    = newErr("E5093", "err.withdraw_open", "заявка на вывод уже есть")
 	ErrWithdrawDecided = newErr("E5094", "err.withdraw_decided", "по заявке уже есть решение")
 	ErrWithdrawDetails = newErr("E5095", "err.withdraw_details", "реквизиты пустые, длиннее 200 знаков или с управляющими знаками")
+	ErrWithdrawTaken   = newErr("E5096", "err.withdraw_taken", "заявку взяли в выплату, абонент её не отменяет")
 )
 
 // Безопасность

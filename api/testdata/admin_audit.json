@@ -100,6 +100,7 @@
     "user.message",
     "user.unban",
     "withdraw.paid",
-    "withdraw.reject"
+    "withdraw.reject",
+    "withdraw.take"
   ]
 }

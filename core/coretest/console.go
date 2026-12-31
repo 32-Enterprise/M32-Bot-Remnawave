@@ -138,7 +138,7 @@ func (s *Store) stuck(before time.Time) core.Stuck {
 	kinds := map[string]*core.StuckKind{}
 	kindUsers := map[string]map[int64]bool{}
 	for _, r := range s.st.tasks {
-		if r.done || r.Kind == core.KindNotifyAdmin || r.Kind == core.KindNotifyOwner || !r.CreatedAt.Before(before) {
+		if !r.stuck(before) {
 			continue
 		}
 		st.Tasks++

@@ -118,10 +118,10 @@ func (s *CoreStore) Stuck(ctx context.Context, before time.Time) (core.Stuck, er
 	return st, err
 }
 
-// stuckKinds считает зависшие задачи по видам, виды по имени.
+// stuckKinds считает зависшие задачи по видам, виды по имени. Массовая задача без попыток не зависла, как в stuckTasksSQL.
 func (s *CoreStore) stuckKinds(ctx context.Context, before time.Time) ([]core.StuckKind, error) {
 	rows, err := s.db.R.QueryContext(ctx, `SELECT kind, COUNT(*) FROM outbox WHERE done_at IS NULL AND created_at < ?
-		AND kind NOT IN ('notify.admin', 'notify.owner') GROUP BY kind ORDER BY kind`, before.Unix())
+		AND (bulk = 0 OR attempts > 0) AND kind NOT IN ('notify.admin', 'notify.owner') GROUP BY kind ORDER BY kind`, before.Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +142,7 @@ func (s *CoreStore) stuckKinds(ctx context.Context, before time.Time) ([]core.St
 // подписки абонент берётся из поля user_id; у подтверждения админу его нет. Параметр: граница created_at, секунды.
 const stuckUserRows = `SELECT DISTINCT o.kind, COALESCE(sub.user_id, json_extract(o.payload, '$.user_id')) AS uid
 	FROM outbox o LEFT JOIN subscriptions sub ON o.kind IN ('panel.sync_user', 'panel.op') AND sub.id = json_extract(o.payload, '$.sub_id')
-	WHERE o.done_at IS NULL AND o.created_at < ? AND o.kind IN ('panel.sync_user', 'panel.op', 'notify.user', 'notify.confirm', 'notify.mail', 'stars.cancel')
+	WHERE o.done_at IS NULL AND o.created_at < ? AND (o.bulk = 0 OR o.attempts > 0) AND o.kind IN ('panel.sync_user', 'panel.op', 'notify.user', 'notify.confirm', 'notify.mail', 'stars.cancel')
 	  AND COALESCE(sub.user_id, json_extract(o.payload, '$.user_id')) IS NOT NULL`
 
 // stuckUsers находит абонентов зависших задач всех видов: не больше maxStuckUsers с меньшими номерами.
