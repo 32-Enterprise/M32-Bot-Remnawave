@@ -451,7 +451,7 @@ func keptOnBalance(tx Tx, paymentID int64, now time.Time) error {
 // (amountAlert), и сверка его больше не видит. Платёж подписки кассы, по которой касса уже списала без уведомления,
 // истекает без сообщения абоненту: деньги у него списаны, админы об этом знают (subPaymentSeen), а позднее
 // уведомление его зачислит. Потом ищет потерянные уведомления о продлении подписок, которые ведёт касса
-// (reconcileSubs).
+// (reconcileSubs). Касса на вопрос о просроченном платеже не ответила: он ждёт её ещё lastAskWait, деньги важнее срока.
 func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 	now := c.clock.Now()
 	list, err := c.store.PendingPayments(ctx, now.Add(-time.Minute))
@@ -461,13 +461,14 @@ func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 	ttl := time.Duration(c.cfg.Int("pay.pending_hours")) * time.Hour
 	credited := 0
 	for _, p := range list {
-		charged := false
+		charged, silent := false, false
 		g, ok := c.gateway(p.Gateway)
 		if ok && p.ExternalID != "" {
 			ev, err := g.Status(ctx, p)
 			switch {
 			case err != nil:
 				c.statusFailed("касса не ответила на сверку", p, err)
+				silent = !errors.Is(err, ErrOtherInvoice)
 			case c.subPayment(p):
 				if c.subPaymentSeen(ctx, p, ev, true) {
 					continue
@@ -484,13 +485,37 @@ func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 			}
 		}
 		if ttl > 0 && now.Sub(p.CreatedAt) > ttl {
-			if err := c.tx(ctx, func(tx Tx) error { return c.expirePayment(tx, p, !charged, now) }); err != nil {
+			if err := c.tx(ctx, func(tx Tx) error {
+				if silent {
+					if wait, err := askAgain(tx, p.ID, now); err != nil || wait {
+						return err
+					}
+				}
+				return c.expirePayment(tx, p, !charged, now)
+			}); err != nil {
 				return credited, err
 			}
 		}
 	}
 	c.reconcileSubs(ctx)
 	return credited, nil
+}
+
+// lastAskWait это сколько платёж после своего срока ждёт кассу, которая не отвечает. Бот мог простоять дольше срока,
+// а абонент заплатить. Дольше не ждём: у кассы может вовсе не быть ключа для проверки.
+const lastAskWait = 24 * time.Hour
+
+// askAgain говорит, что просроченный платёж ещё ждёт ответа кассы. Отсчёт идёт с первого вопроса без ответа после срока.
+func askAgain(tx Tx, paymentID int64, now time.Time) (bool, error) {
+	key := "paylast:" + itoa(paymentID)
+	_, until, err := tx.Limit(key)
+	if err != nil {
+		return false, err
+	}
+	if until.IsZero() {
+		return true, tx.SetLimit(key, 1, now.Add(lastAskWait))
+	}
+	return now.Before(until), nil
 }
 
 // expirePayment помечает платёж «истёк», а с notify говорит об этом абоненту, чтобы он не ждал зачисления молча.
