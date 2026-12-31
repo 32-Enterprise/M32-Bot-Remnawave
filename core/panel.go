@@ -20,9 +20,12 @@ type PanelUser struct {
 	TrafficBytes int64 // 0 значит без лимита
 	Reset        string
 	Devices      int // 0 значит без лимита
-	Squads       []string
-	Enabled      bool
-	Description  string
+	// KeepDevices не трогает лимит устройств в панели. Так у перенесённой подписки без своего лимита: в панели там
+	// бывает пусто, и панель берёт общий лимит, а записанный 0 его снял бы.
+	KeepDevices bool
+	Squads      []string
+	Enabled     bool
+	Description string
 	// StaleDescription это служебная подпись, которую писали прежние версии («worker user <id>»): найденную в панели
 	// ровно такой сверка стирает, чужое описание не трогает.
 	StaleDescription string
@@ -97,6 +100,7 @@ func (c *Core) panelUser(s Subscription, u User, t Tariff, now time.Time) PanelU
 	p.ExpireAt = s.EndsAt()
 	p.Enabled = s.Live(now) && u.BannedAt.IsZero()
 	p.StaleDescription = fmt.Sprintf("worker user %d", u.ID)
+	p.KeepDevices = s.Imported && s.Own.Devices == 0
 	if s.InGrace(now) {
 		return c.graceUser(p, s, t)
 	}

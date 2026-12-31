@@ -36,7 +36,7 @@ func toState(u core.PanelUser) State {
 	return State{
 		PanelID: u.Ref, Username: u.Username, AltUsername: u.AltUsername, TelegramID: u.TgID, ExpireAt: u.ExpireAt,
 		TrafficLimitBytes: u.TrafficBytes, Strategy: Strategy(u.Reset), DeviceLimit: u.Devices,
-		Squads: u.Squads, Enabled: u.Enabled, Description: u.Description, StaleDescription: u.StaleDescription,
+		KeepDeviceLimit: u.KeepDevices, Squads: u.Squads, Enabled: u.Enabled, Description: u.Description, StaleDescription: u.StaleDescription,
 	}
 }
 
