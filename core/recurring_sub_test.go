@@ -198,7 +198,7 @@ func TestSubscriptionRenewalRefusedRevokes(t *testing.T) {
 	e := newSubEnv(t)
 	e.subscribe(t)
 	if _, err := e.c.SaveTariff(context.Background(), core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: true,
-		Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}}); err != nil {
+		Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}, Version: tariffVersion(t, e.c, e.plan.ID)}); err != nil {
 		t.Fatal(err)
 	}
 	end := e.sub(t).ExpiresAt
@@ -292,7 +292,7 @@ func TestSubscriptionChargeMessages(t *testing.T) {
 		}, want: "notify.recurring_sub_covered", balance: price},
 		{name: "продлить нельзя", prep: func(t *testing.T, e *subEnv) {
 			if _, err := e.c.SaveTariff(context.Background(), core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц",
-				Active: true, Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}}); err != nil {
+				Active: true, Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}, Version: tariffVersion(t, e.c, e.plan.ID)}); err != nil {
 				t.Fatal(err)
 			}
 		}, want: "notify.recurring_failed", balance: price},

@@ -251,7 +251,7 @@ func TestSubscriptionFirstChargeMessages(t *testing.T) {
 			_, sub := e.firstSub(t)
 			if tc.price != price {
 				if _, err := e.c.SaveTariff(context.Background(), core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц",
-					Active: true, Periods: []core.Period{{Days: 30, Price: tc.price}}, Squads: []string{"a", "b"}}); err != nil {
+					Active: true, Periods: []core.Period{{Days: 30, Price: tc.price}}, Squads: []string{"a", "b"}, Version: tariffVersion(t, e.c, e.plan.ID)}); err != nil {
 					t.Fatal(err)
 				}
 			}
