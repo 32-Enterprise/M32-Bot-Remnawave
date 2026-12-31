@@ -552,6 +552,7 @@ export interface AdminPreviewButton {
 
 export interface AdminPromo {
   id: number;
+  version: string;
   code: string;
   kind: string;
   value: number;

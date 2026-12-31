@@ -40,6 +40,10 @@ describe('форма промокода', () => {
     expect(f).toMatchObject({ id: 9, code: 'SPRING26', days: '7', tariffId: 2, maxUses: '100', newOnly: true, until: '2027-01-15', active: false })
     const { body } = formToPromo(f)
     expect(body).toMatchObject({ value: 7, tariff_id: 2, max_uses: 100, new_only: true, active: false, until: '2027-01-15' })
+    // Версия кода из списка уходит с правкой: сервер откажет, если код успели изменить.
+    expect(base.version).not.toBe('')
+    expect(body?.version).toBe(base.version)
+    expect(formToPromo(emptyPromo()).body?.version).toBe('')
   })
 
   it('строка таблицы: тариф по названию, кому, активации', () => {
@@ -91,7 +95,8 @@ describe('экран «Промокоды»', () => {
     btn('Сохранить').click()
     await tick()
     const saved = calls.find((c) => c.path === '/promos/9')
-    expect(saved?.body).toMatchObject({ code: 'SPRING26', kind: 'days', value: 7, tariff_id: 2, max_uses: 100, new_only: true, until: '', active: true })
+    expect(saved?.body).toMatchObject({ version: base.version, code: 'SPRING26', kind: 'days', value: 7, tariff_id: 2, max_uses: 100, new_only: true,
+      until: '', active: true })
     expect(r.root.textContent).toContain('Промокод сохранён')
   })
 })

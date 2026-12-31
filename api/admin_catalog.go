@@ -108,9 +108,11 @@ func (a *adminAPI) tariffSave(w http.ResponseWriter, r *http.Request, ad adminCt
 	return out, nil
 }
 
-// AdminPromo это промокод со ссылкой для бота.
+// AdminPromo это промокод со ссылкой для бота. Version это версия кода из списка: правка отправляет её обратно,
+// и если код успели изменить (выключить, поправить), сервер отвечает 409 (E5050), а форму открывают заново.
 type AdminPromo struct {
 	ID        int64      `json:"id"`
+	Version   string     `json:"version"`
 	Code      string     `json:"code"`
 	Kind      string     `json:"kind"` // money (Value в копейках) или days (Value в днях)
 	Value     int64      `json:"value"`
@@ -138,7 +140,7 @@ func (a *adminAPI) promoDTO(p core.Promo) AdminPromo {
 			link = "https://t.me/" + name + "?start=promo_" + url.QueryEscape(p.Code)
 		}
 	}
-	return AdminPromo{ID: p.ID, Code: p.Code, Kind: string(p.Kind), Value: p.Value, TariffID: p.TariffID, MaxUses: p.MaxUses,
+	return AdminPromo{ID: p.ID, Version: p.Version, Code: p.Code, Kind: string(p.Kind), Value: p.Value, TariffID: p.TariffID, MaxUses: p.MaxUses,
 		Uses: p.Uses, NewOnly: p.NewOnly, ExpiresAt: optTime(p.ExpiresAt), Until: a.d.Core.DayOf(p.ExpiresAt), Active: p.Active,
 		Link: link}
 }
@@ -159,10 +161,12 @@ func (a *adminAPI) promosList(_ http.ResponseWriter, r *http.Request, ad adminCt
 	return out, nil
 }
 
-// promoSave создаёт промокод (адрес без id) или меняет его. Число активаций правка не трогает.
+// promoSave создаёт промокод (адрес без id) или меняет его. Число активаций правка не трогает. Правка несёт версию
+// из списка: код успели изменить, и ответ 409 (E5050).
 // Срок until (ГГГГ-ММ-ДД) кончается в конце дня по поясу сервера; expires_at точным моментом тоже принимается.
 func (a *adminAPI) promoSave(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
 	var in struct {
+		Version   string     `json:"version"`
 		Code      string     `json:"code"`
 		Kind      string     `json:"kind"`
 		Value     int64      `json:"value"`
@@ -176,8 +180,8 @@ func (a *adminAPI) promoSave(w http.ResponseWriter, r *http.Request, ad adminCtx
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	p := core.Promo{Code: in.Code, Kind: core.PromoKind(in.Kind), Value: in.Value, TariffID: in.TariffID, MaxUses: in.MaxUses,
-		NewOnly: in.NewOnly, Active: in.Active == nil || *in.Active}
+	p := core.Promo{Version: in.Version, Code: in.Code, Kind: core.PromoKind(in.Kind), Value: in.Value, TariffID: in.TariffID,
+		MaxUses: in.MaxUses, NewOnly: in.NewOnly, Active: in.Active == nil || *in.Active}
 	switch {
 	case in.Until != "":
 		end, err := a.d.Core.DayEnd(in.Until)

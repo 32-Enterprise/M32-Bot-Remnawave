@@ -111,6 +111,21 @@ func TestAdminPromosGolden(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"active":false`) {
 		t.Errorf("выключение: %d %s", rec.Code, rec.Body)
 	}
+	var off AdminPromo
+	if err := json.Unmarshal(rec.Body.Bytes(), &off); err != nil || off.Version == "" || off.Version == list.Items[0].Version {
+		t.Fatalf("версия после выключения %q, была %q (%v)", off.Version, list.Items[0].Version, err)
+	}
+	// Форма, открытая до выключения, код снова не включает: 409. С версией после выключения правка проходит.
+	edit := func(version string, active bool) string {
+		return fmt.Sprintf(`{"version":%q,"code":"SPRING26","kind":"days","value":14,"max_uses":100,"active":%t}`, version, active)
+	}
+	path := fmt.Sprintf("/api/admin/promos/%d", id)
+	if rec = e.post(e.owner, path, edit(list.Items[0].Version, true)); rec.Code != 409 || errCode(t, rec) != core.ErrPromoChanged.Code {
+		t.Errorf("правка из устаревшей формы: %d %s", rec.Code, rec.Body)
+	}
+	if rec = e.post(e.owner, path, edit(off.Version, false)); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"value":14`) {
+		t.Errorf("правка с новой версией: %d %s", rec.Code, rec.Body)
+	}
 }
 
 // Срок «до даты включительно» считает сервер по своему поясу: конец 10.12 по Москве, а не по браузеру админа.

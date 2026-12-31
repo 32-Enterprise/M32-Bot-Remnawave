@@ -628,6 +628,7 @@
     "err.plan_gift": "This plan change came as a gift and can't be cancelled. It starts by itself",
     "err.plan_queued": "A plan change is already scheduled. You can cancel it in “My subscription”",
     "err.price_changed": "The price has changed. Check it and confirm the purchase again",
+    "err.promo_changed": "The promo code has already been changed: open it again and redo the edit",
     "err.promo_exhausted": "This promo code has run out of uses",
     "err.promo_expired": "This promo code has expired",
     "err.promo_need_sub": "This code extends a subscription. Get one first, then send the code",

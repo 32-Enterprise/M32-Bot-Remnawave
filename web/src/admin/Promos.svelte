@@ -2,6 +2,7 @@
   import Pill from './ui/Pill.svelte'
   import type { AdminPromo, AdminPromoList, AdminTariffList } from '../lib/types.gen'
   import { api, errText } from './api'
+  import { formStale } from './catalogView'
   import { can } from './menu'
   import { emptyPromo, formToPromo, promoRow, promoToForm, type PromoForm, type PromoRow } from './promosView'
   import { session } from './session.svelte'
@@ -69,6 +70,8 @@
       await load(0)
     } catch (err) {
       formError = errText(err)
+      // Код успели изменить: список перечитан, и «Править» откроет его новую версию.
+      if (formStale(err)) await load(0)
     } finally {
       busy = false
     }

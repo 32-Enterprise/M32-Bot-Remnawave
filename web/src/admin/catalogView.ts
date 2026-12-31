@@ -46,8 +46,9 @@ export function tariffToForm(t: AdminTariff): TariffForm {
   }
 }
 
-// formStale говорит, что форму открыли до чужой правки: сервер ответил «тариф уже изменили» (E3062).
-export const formStale = (e: unknown) => e instanceof ApiError && e.body.code === 'E3062'
+// formStale говорит, что форму открыли до чужой правки: сервер ответил «тариф уже изменили» (E3062)
+// или «промокод уже изменили» (E5050).
+export const formStale = (e: unknown) => e instanceof ApiError && (e.body.code === 'E3062' || e.body.code === 'E5050')
 
 const int = (s: string) => (/^\d{1,9}$/.test(s.trim()) ? Number(s) : null)
 
