@@ -15,9 +15,12 @@ type AdminPeriod struct {
 	Price int64 `json:"price"`
 }
 
-// AdminTariff это тариф для правки: все поля, которые меняет админ.
+// AdminTariff это тариф для правки: все поля, которые меняет админ. Version это версия тарифа из списка: правка
+// отправляет её обратно, и если тариф успели изменить, сервер отвечает 409 (E3062), а форму открывают заново.
+// У нового тарифа версия пустая.
 type AdminTariff struct {
 	ID           int64         `json:"id"`
+	Version      string        `json:"version"`
 	Name         string        `json:"name"`
 	TrafficBytes int64         `json:"traffic_bytes"` // 0 без лимита
 	Devices      int           `json:"devices"`       // 0 без лимита
@@ -47,7 +50,7 @@ type AdminTariffList struct {
 }
 
 func tariffDTO(t core.Tariff) AdminTariff {
-	out := AdminTariff{ID: t.ID, Name: t.Name, TrafficBytes: t.TrafficBytes, Devices: t.Devices, Reset: t.Reset,
+	out := AdminTariff{ID: t.ID, Version: t.Version, Name: t.Name, TrafficBytes: t.TrafficBytes, Devices: t.Devices, Reset: t.Reset,
 		Squads: append([]string{}, t.Squads...), Active: t.Active, Sort: t.Sort, Periods: make([]AdminPeriod, 0, len(t.Periods))}
 	for _, p := range t.Periods {
 		out.Periods = append(out.Periods, AdminPeriod{Days: p.Days, Price: p.Price})
@@ -76,7 +79,8 @@ func (a *adminAPI) tariffsList(_ http.ResponseWriter, r *http.Request, ad adminC
 	return out, nil
 }
 
-// tariffSave создаёт тариф (адрес без id) или меняет его. Уже проданные подписки не меняются.
+// tariffSave создаёт тариф (адрес без id) или меняет его. Уже проданные подписки не меняются. Правка несёт версию
+// из списка: тариф успели изменить, и ответ 409 (E3062).
 func (a *adminAPI) tariffSave(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
 	var in AdminTariff
 	if err := Decode(w, r, &in); err != nil {
@@ -90,8 +94,8 @@ func (a *adminAPI) tariffSave(w http.ResponseWriter, r *http.Request, ad adminCt
 		}
 		in.ID = id
 	}
-	t := core.Tariff{ID: in.ID, Name: in.Name, TrafficBytes: in.TrafficBytes, Devices: in.Devices, Reset: in.Reset,
-		Squads: in.Squads, Active: in.Active, Sort: in.Sort}
+	t := core.Tariff{ID: in.ID, Version: in.Version, Name: in.Name, TrafficBytes: in.TrafficBytes, Devices: in.Devices,
+		Reset: in.Reset, Squads: in.Squads, Active: in.Active, Sort: in.Sort}
 	for _, p := range in.Periods {
 		t.Periods = append(t.Periods, core.Period{Days: p.Days, Price: p.Price})
 	}

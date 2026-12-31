@@ -40,6 +40,8 @@ var admDefs = []Def{
 		En: "Set the grace access squads first"},
 	{Key: "err.tariff_days", Default: "Срок тарифа от 1 до 3650 дней",
 		En: "A plan term is from 1 to 3650 days"},
+	{Key: "err.tariff_changed", Default: "Тариф уже изменили: откройте его заново и повторите правку",
+		En: "The plan has already been changed: open it again and redo the edit"},
 	{Key: "err.design_no_source", Default: "Для вида «Свой» нужен источник: загрузите архив и сделайте его активным или укажите адрес своего хостинга",
 		En: "The Custom look needs a source: upload an archive and make it active, or set your hosting address"},
 	{Key: "err.design_own_domain", Default: "Свой дизайн нельзя держать на домене бота или его поддомене: укажите другой домен",

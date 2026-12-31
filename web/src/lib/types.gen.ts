@@ -737,6 +737,7 @@ export interface AdminSub {
 
 export interface AdminTariff {
   id: number;
+  version: string;
   name: string;
   traffic_bytes: number;
   devices: number;

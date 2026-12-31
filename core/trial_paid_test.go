@@ -211,7 +211,7 @@ func TestAfterTrialHiddenTariffAutopayNotCharged(t *testing.T) {
 			show := func(active bool) {
 				t.Helper()
 				if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: active,
-					Periods: []core.Period{{Days: 30, Price: price}}, Squads: []string{"a", "b"}}); err != nil {
+					Periods: []core.Period{{Days: 30, Price: price}}, Squads: []string{"a", "b"}, Version: tariffVersion(t, e.c, e.plan.ID)}); err != nil {
 					t.Fatal(err)
 				}
 			}

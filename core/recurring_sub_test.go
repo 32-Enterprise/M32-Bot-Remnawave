@@ -107,7 +107,7 @@ func TestSubscriptionCancelledOnPriceChange(t *testing.T) {
 	e := newSubEnv(t)
 	e.subscribe(t)
 	if _, err := e.c.SaveTariff(context.Background(), core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: true,
-		Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}}); err != nil {
+		Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}, Version: tariffVersion(t, e.c, e.plan.ID)}); err != nil {
 		t.Fatal(err)
 	}
 	e.beforeEnd(t, 40)
@@ -135,7 +135,7 @@ func TestSubscriptionRenewalFailsKeepsMoney(t *testing.T) {
 	e := newSubEnv(t)
 	e.subscribe(t)
 	if _, err := e.c.SaveTariff(context.Background(), core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: false,
-		Periods: []core.Period{{Days: 30, Price: price}}, Squads: []string{"a", "b"}}); err != nil {
+		Periods: []core.Period{{Days: 30, Price: price}}, Squads: []string{"a", "b"}, Version: tariffVersion(t, e.c, e.plan.ID)}); err != nil {
 		t.Fatal(err)
 	}
 	// Тариф скрыт, но у абонента он уже есть: продление идёт. Отключаем тариф полностью другим способом: бан.

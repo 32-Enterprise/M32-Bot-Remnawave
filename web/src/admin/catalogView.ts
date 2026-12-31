@@ -1,4 +1,5 @@
 import type { AdminPromo, AdminTariff } from '../lib/types.gen'
+import { ApiError } from './api'
 import { dt, parseRub, rub } from './format'
 
 const GIB = 2 ** 30
@@ -10,9 +11,11 @@ export const resets = [
   { id: 'MONTH', title: 'раз в месяц' },
 ]
 
-// TariffForm это тариф в полях формы: трафик в гигабайтах, цены в рублях строкой.
+// TariffForm это тариф в полях формы: трафик в гигабайтах, цены в рублях строкой. version это версия тарифа
+// при открытии формы: сервер по ней отказывает, если тариф успели изменить.
 export interface TariffForm {
   id: number
+  version: string
   name: string
   trafficGb: string
   devices: string
@@ -24,13 +27,14 @@ export interface TariffForm {
 }
 
 export function emptyTariff(): TariffForm {
-  return { id: 0, name: '', trafficGb: '0', devices: '0', reset: 'NO_RESET', sort: '0', active: true, squads: [],
+  return { id: 0, version: '', name: '', trafficGb: '0', devices: '0', reset: 'NO_RESET', sort: '0', active: true, squads: [],
     periods: [{ days: '30', price: '' }] }
 }
 
 export function tariffToForm(t: AdminTariff): TariffForm {
   return {
     id: t.id,
+    version: t.version,
     name: t.name,
     trafficGb: String(Math.round((t.traffic_bytes / GIB) * 100) / 100),
     devices: String(t.devices),
@@ -41,6 +45,9 @@ export function tariffToForm(t: AdminTariff): TariffForm {
     periods: t.periods.map((p) => ({ days: String(p.days), price: rub(p.price).replace(/[^\d,−-]/g, '').replace('−', '-') })),
   }
 }
+
+// formStale говорит, что форму открыли до чужой правки: сервер ответил «тариф уже изменили» (E3062).
+export const formStale = (e: unknown) => e instanceof ApiError && e.body.code === 'E3062'
 
 const int = (s: string) => (/^\d{1,9}$/.test(s.trim()) ? Number(s) : null)
 
@@ -62,8 +69,8 @@ export function formToTariff(f: TariffForm): { ok: AdminTariff } | { error: stri
     periods.push({ days, price })
   }
   return {
-    ok: { id: f.id, name: f.name.trim(), traffic_bytes: Math.round((gb / 100) * GIB), devices, reset: f.reset, squads: f.squads,
-      active: f.active, sort, periods },
+    ok: { id: f.id, version: f.version, name: f.name.trim(), traffic_bytes: Math.round((gb / 100) * GIB), devices, reset: f.reset,
+      squads: f.squads, active: f.active, sort, periods },
   }
 }
 
