@@ -184,7 +184,7 @@ var base = []Def{
 	{Key: "grace.text", Kind: KindString, Default: "", Group: "grace",
 		Desc: "Что доступно в мягком доступе: добавляется к сообщению о его начале, до 500 знаков"},
 	{Key: "autorenew.days_before", Kind: KindInt, Default: "1", Group: "notify",
-		Desc: "За сколько дней до окончания продлевать подписку с баланса"},
+		Desc: "За сколько дней до окончания продлевать подписку с баланса (1-30)"},
 	{Key: "ref.reward", Kind: KindString, Default: refMoneyValue, Group: "referral", Money: true, Choices: refRewards,
 		Desc: "Чем награждать за друга. Деньги на баланс по настройкам ниже или дни подписки пригласившему, работает только выбранное"},
 	{Key: "ref.first_percent", Kind: KindInt, Default: "10", Group: "referral", Money: true, When: refMoney,

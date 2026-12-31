@@ -264,3 +264,13 @@ func TestChoicesAndWhenConsistent(t *testing.T) {
 		}
 	}
 }
+
+// Срок продления с баланса от 1 дня: 0 и минус выключали бы продление у всех молча.
+func TestAutoRenewDaysCheck(t *testing.T) {
+	s, _ := newSettings(t)
+	for v, ok := range map[string]bool{"1": true, "30": true, "0": false, "-1": false, "31": false} {
+		if err := s.Set("autorenew.days_before", v); ok != (err == nil) || (!ok && !errors.Is(err, ErrBadValue)) {
+			t.Errorf("%s: %v", v, err)
+		}
+	}
+}

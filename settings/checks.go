@@ -13,6 +13,7 @@ import (
 func init() {
 	SetCheck("addons.traffic", checkTrafficPacks)
 	SetCheck("admin.allow_ips", checkAllowIPs)
+	SetCheck("autorenew.days_before", intRange("в днях, от 1 до 30", 1, 30))
 	SetCheck("grace.days", intRange("в днях, от 1 до 30", 1, 30))
 	SetCheck("grace.traffic_gb", intRange("в гигабайтах, от 1 до 1000: 0 в панели значил бы «без лимита»", 1, 1000))
 	SetCheck("grace.text", maxRunes(500, "не длиннее 500 знаков"))
