@@ -60,6 +60,7 @@ var permExempt = map[string]string{
 	"FindPending": whyJob, "ReportError": whyJob, "Kick": whyJob, "PaymentExternalID": whyJob,
 	"PaymentSource": whyJob,
 	"SyncSub":       "только в тестах (export_test.go): повтор синхронизации",
+	"NotifyUser":    "только в тестах (export_test.go): уведомление абоненту по ключу, как его ставят сценарии ядра",
 
 	"Buy": whyTestOnly, "BuyDevice": whyTestOnly, "BuyTraffic": whyTestOnly, "CancelPlan": whyTestOnly,
 	"AdminAdjust": whyTestOnly, "GrantDays": whyTestOnly, "ConfirmManual": whyTestOnly,

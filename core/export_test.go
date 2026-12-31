@@ -117,6 +117,14 @@ func (c *Core) ConfirmManual(ctx context.Context, actor Actor, paymentID int64) 
 	return err
 }
 
+// NotifyUser ставит абоненту уведомление по ключу так же, как его ставят сценарии ядра: в Telegram и письмом
+// по выбору абонента.
+func (c *Core) NotifyUser(ctx context.Context, userID int64, key string) error {
+	return c.tx(ctx, func(tx Tx) error {
+		return enqueueNotify(tx, NotifyTask{UserID: userID, Key: key}, c.clock.Now())
+	})
+}
+
 // Seen и Claim открывают проверку и отметку ключа повтора.
 var (
 	Seen  = seen
