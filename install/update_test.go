@@ -10,7 +10,8 @@ import (
 )
 
 // swapServer готовит сервер с установленной «старой» версией и заглушками: install_binary копирует новый файл на
-// место старого, systemctl пишет вызовы в файл calls, а служба отвечает, только если на месте бинарник из alive.
+// место старого, systemctl пишет вызовы в файл calls, а служба отвечает, только если на месте бинарник из alive
+// (пусто: служба проверяется по-настоящему).
 // Команды worker от пользователя службы отвечают по телу runuser.
 func swapServer(t *testing.T, alive, runuser string) (script, dir string) {
 	t.Helper()
@@ -20,10 +21,14 @@ func swapServer(t *testing.T, alive, runuser string) (script, dir string) {
 			t.Fatal(err)
 		}
 	}
+	health := ""
+	if alive != "" {
+		health = `health_ok() { [ "$(cat "$BIN")" = "` + alive + `" ] && [ ! -e ` + dir + `/broken-db ]; }`
+	}
 	return `BIN=` + dir + `/worker; ENV_FILE=` + dir + `/env; steps 3
 install_binary() { cp "$1" "$BIN"; }
 systemctl() { echo "$1" >>` + dir + `/calls; }
-health_ok() { [ "$(cat "$BIN")" = "` + alive + `" ] && [ ! -e ` + dir + `/broken-db ]; }
+` + health + `
 sleep() { :; }
 service_tail() { echo "журнал: $(cat "$BIN")"; }
 installed_version() { echo v1.3.0; }

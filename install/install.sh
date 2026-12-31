@@ -26,6 +26,7 @@ ENV_FILE=/etc/worker/env
 DONE_FILE=/etc/worker/.install-done
 DATA_DIR=/var/lib/worker
 UNIT_FILE=/etc/systemd/system/worker.service
+# Адрес службы для новой установки (занят: pick_port берёт следующий). Настройки уже есть: адрес даёт service_addr.
 HTTP_ADDR=127.0.0.1:8080
 CADDYFILE=/etc/caddy/Caddyfile
 TG_API="${WORKER_TG_API:-https://api.telegram.org}"
@@ -1097,8 +1098,38 @@ service_tail() {
   journalctl -u worker -n 6 --no-pager -o cat 2>/dev/null | readable_lines || true
 }
 
+# env_value КЛЮЧ: значение из /etc/worker/env (файл не подключается как скрипт). Файла или ключа нет: пусто.
+# Повтор ключа и кавычки читаются как в самой службе: действует последний, кавычки вокруг значения снимаются.
+env_value() {
+  local v
+  [ -r "$ENV_FILE" ] || return 0
+  v=$(sed -n "s/^$1=//p" "$ENV_FILE" | tail -n1)
+  unquote "$v"
+}
+
+# unquote СТРОКА: без пробелов по краям и без пары кавычек вокруг.
+unquote() {
+  local v="${1//$'\r'/}"
+  v="${v#"${v%%[![:space:]]*}"}"
+  v="${v%"${v##*[![:space:]]}"}"
+  case "$v" in \"*\" | \'*\') [ "${#v}" -lt 2 ] || v="${v:1:${#v}-2}" ;; esac
+  printf '%s' "$v"
+}
+
+# service_addr: адрес, по которому служба отвечает на этом сервере. Главный HTTP_ADDR из настроек службы: владелец
+# мог его сменить. Служба слушает на всех адресах (пусто, 0.0.0.0, [::]): 127.0.0.1.
+service_addr() {
+  local a host
+  a=$(env_value HTTP_ADDR)
+  a="${a:-$HTTP_ADDR}"
+  host="${a%:*}"
+  case "$host" in '' | 0.0.0.0 | '[::]') host=127.0.0.1 ;; esac
+  printf '%s:%s' "$host" "${a##*:}"
+}
+
+# health_ok: служба ответила 200. Другой код (редирект на вход) это чужая программа на том же порту.
 health_ok() {
-  curl -fsS --max-time 2 -o /dev/null "http://$HTTP_ADDR/healthz" 2>/dev/null
+  [ "$(curl -s --max-time 2 -o /dev/null -w '%{http_code}' "http://$(service_addr)/healthz" 2>/dev/null)" = 200 ]
 }
 
 # wait_health ждёт до 60 секунд, пока служба ответит два раза подряд.
@@ -1130,6 +1161,33 @@ port_owner() {
   name=$(printf '%s' "$line" | sed -n 's/.*users:(("\([^"]*\)".*/\1/p')
   case "$name" in '' | *[!A-Za-z0-9._-]*) name=занят ;; esac
   printf '%s' "$name"
+}
+
+# pick_port: порт для новой службы, 8080 или первый свободный за ним. Кто занял 8080, решать не надо: снаружи бота
+# видно только через https.
+pick_port() {
+  local p who holder=""
+  for ((p = 8080; p < 8100; p++)); do
+    who=$(port_owner "$p")
+    if [ -z "$who" ]; then
+      HTTP_ADDR="127.0.0.1:$p"
+      [ "$p" -eq 8080 ] || ok "порт 8080 уже занят$holder, бот займёт $p"
+      return 0
+    fi
+    if [ "$p" -eq 8080 ] && [ "$who" != занят ]; then holder=" ($who)"; fi
+  done
+  die "порты с 8080 по 8099 заняты, боту негде работать" "Освободите любой из них. Кто их занял: ss -ltnp"
+}
+
+# check_port: адрес из настроек прошлой установки не занят чужой программой: иначе служба не запустится.
+check_port() {
+  local addr who
+  addr=$(service_addr)
+  who=$(port_owner "${addr##*:}")
+  case "$who" in '' | worker) return 0 ;; esac
+  [ "$who" != занят ] || who="другая программа"
+  die "порт ${addr##*:} для бота занят: $who" \
+    "Впишите в $ENV_FILE другой, например HTTP_ADDR=127.0.0.1:$((${addr##*:} + 1)), и запустите снова"
 }
 
 caddy_present() {
@@ -1179,9 +1237,10 @@ install_caddy() {
   apt_get install -y -qq caddy || die "apt не поставил Caddy" "Ошибка apt в журнале ниже: исправьте и запустите снова"
 }
 
-# caddy_config печатает Caddyfile для домена. Текст совпадает с install/Caddyfile.tmpl (это проверяет тест).
+# caddy_config печатает Caddyfile для домена и адреса службы. Текст совпадает с install/Caddyfile.tmpl (это
+# проверяет тест).
 caddy_config() {
-  sed "s/{{DOMAIN}}/$DOMAIN/g" <<'CADDY'
+  sed -e "s/{{DOMAIN}}/$DOMAIN/g" -e "s/127\.0\.0\.1:8080/$(service_addr)/" <<'CADDY'
 {{DOMAIN}} {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:8080 {
@@ -1201,7 +1260,7 @@ server {
     client_max_body_size 512m;
 
     location / {
-        proxy_pass http://$HTTP_ADDR;
+        proxy_pass http://$(service_addr);
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$remote_addr;
@@ -1219,7 +1278,7 @@ print_proxy_hint() {
   cwrap "Caddy не ставлю и ваш веб-сервер не трогаю. Конфиг nginx ниже: положите его в /etc/nginx/conf.d/worker.conf, проверьте nginx -t, перечитайте конфиг и выпустите сертификат:"
   card_wrap "$A2" "  certbot --nginx -d $DOMAIN"
   cgap
-  cnote "Другой прокси: направьте домен на http://$HTTP_ADDR с X-Real-IP."
+  cnote "Другой прокси: направьте домен на http://$(service_addr) с X-Real-IP."
   cnote "Пока https для домена нет, Telegram не сможет присылать боту сообщения."
   cend
   printf '\n%s' "$A2"
@@ -1232,7 +1291,7 @@ print_proxy_hint() {
 setup_https() {
   HTTPS_DONE=0
   # Прошлый запуск уже настроил Caddy для этого домена: не ставим второй раз и не печатаем подсказку про чужой Caddy.
-  if [ -r "$CADDYFILE" ] && grep -Fxq "$DOMAIN {" "$CADDYFILE" && grep -Fq "reverse_proxy $HTTP_ADDR" "$CADDYFILE"; then
+  if [ -r "$CADDYFILE" ] && grep -Fxq "$DOMAIN {" "$CADDYFILE" && own_caddy; then
     HTTPS_DONE=1
     ok "Caddy уже настроен для $DOMAIN"
     return 0
@@ -1385,7 +1444,7 @@ m32_state() {
 }
 
 # own_caddy: Caddy на этом сервере настроил прошлый запуск установщика, в Caddyfile прокси на службу.
-own_caddy() { [ -r "$CADDYFILE" ] && grep -Fq "reverse_proxy $HTTP_ADDR" "$CADDYFILE"; }
+own_caddy() { [ -r "$CADDYFILE" ] && grep -Fq "reverse_proxy $(service_addr) " "$CADDYFILE"; }
 
 # port_label ВЛАДЕЛЕЦ: кто слушает порт, с цветом. Свободный порт и свой Caddy спокойным цветом, чужое предупреждением.
 port_label() {
@@ -1677,11 +1736,6 @@ roll_back() {
   die "$1 не заработала, вернул прежнюю версию, но она тоже не отвечает" "Причина в journalctl -u worker -n 50" "$(service_tail)"
 }
 
-# env_value КЛЮЧ: значение из /etc/worker/env (файл не подключается как скрипт).
-env_value() {
-  sed -n "s/^$1=//p" "$ENV_FILE" | head -n1
-}
-
 # run_install RESUME БИНАРНИК: вопросы, установка, запуск, https. RESUME=1: настройки уже записаны прошлым запуском,
 # вопросы не задаются и SECRET_KEY не трогается, остальные шаги выполняются заново (все они повторяемы).
 run_install() {
@@ -1693,9 +1747,11 @@ run_install() {
     DOMAIN="${url#https://}"
     BOT_USERNAME=$(tg_get_me "$(env_value BOT_TOKEN)" 2>/dev/null || true)
     ok "настройки из прошлого запуска: $ENV_FILE, домен $DOMAIN"
+    check_port
   else
     # Вопросы идут до установки: оборвали на любом, на сервере ничего не изменено.
     ask_all
+    pick_port
     show_key
   fi
 
@@ -1709,7 +1765,8 @@ run_install() {
   install_unit
   [ "$resume" -eq 1 ] || write_env
   ok "бинарник, пользователь worker и служба в песочнице systemd"
-  systemctl enable --now worker >/dev/null 2>&1 ||
+  # restart, а не enable --now: служба могла остаться с прошлого запуска и работать на прежних настройках.
+  { systemctl enable worker && systemctl restart worker; } >/dev/null 2>&1 ||
     die "служба не запустилась" "Причина в journalctl -u worker -n 50" "$(service_tail)"
   task "жду ответа службы|служба отвечает" wait_health ||
     die "служба не ответила за 60 секунд" "Причина в journalctl -u worker -n 50" "$(service_tail)"
