@@ -46,7 +46,7 @@ var userActions = []struct {
 		return err
 	}},
 	{"трафик", func(ctx context.Context, e *recEnv) error {
-		_, _, err := e.c.BuyTrafficOnce(ctx, e.user.ID, 10, "trf-key-000000000001")
+		_, _, err := e.c.BuyTrafficOnce(ctx, e.user.ID, 10, 15000, "trf-key-000000000001")
 		return err
 	}},
 	{"подарок", func(ctx context.Context, e *recEnv) error {

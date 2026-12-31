@@ -94,6 +94,29 @@ func TestBuyDevicePriceChecked(t *testing.T) {
 	}
 }
 
+// Цена пакета трафика, которую видел абонент, сверяется в транзакции покупки: другая цена даёт ErrPriceChanged,
+// ничего не списано и не докуплено, цена ноль отказ ErrInvalid. С текущей ценой тот же ключ покупает.
+func TestBuyTrafficPriceChecked(t *testing.T) {
+	ctx := context.Background()
+	e, _ := addonEnv(t)
+	before := e.balance(t)
+	if err := e.cfg.Set("addons.traffic", "10:45000"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.c.BuyTrafficOnce(ctx, e.user.ID, 10, 15000, "trf-key-000000000001"); !errors.Is(err, core.ErrPriceChanged) {
+		t.Fatalf("старая цена: %v", err)
+	}
+	if _, _, err := e.c.BuyTrafficOnce(ctx, e.user.ID, 10, 0, "trf-key-000000000001"); !errors.Is(err, core.ErrInvalid) {
+		t.Fatalf("цена ноль: %v", err)
+	}
+	if sub, _ := e.c.Sub(ctx, e.user.ID); sub.ExtraTrafficBytes != 0 || e.balance(t) != before {
+		t.Fatalf("докуплено %d, списано %d", sub.ExtraTrafficBytes, before-e.balance(t))
+	}
+	if _, _, err := e.c.BuyTrafficOnce(ctx, e.user.ID, 10, 45000, "trf-key-000000000001"); err != nil || e.balance(t) != before-45000 {
+		t.Fatalf("новая цена: %v, списано %d", err, before-e.balance(t))
+	}
+}
+
 func TestRenewWithDevices(t *testing.T) {
 	ctx := context.Background()
 	e, tr := addonEnv(t)
