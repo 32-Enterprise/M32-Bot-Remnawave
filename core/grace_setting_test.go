@@ -18,7 +18,7 @@ func TestGraceNeedsSquad(t *testing.T) {
 	if e.cfg.Bool("grace.enabled") {
 		t.Fatal("настройка включилась")
 	}
-	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "grace.squads", "sq-grace"); err != nil {
+	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "grace.squads", graceSquad); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.SetSetting(ctx, core.AsActor(owner), "grace.enabled", "true"); err != nil {

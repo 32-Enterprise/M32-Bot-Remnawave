@@ -282,7 +282,7 @@ func TestRecurringRetryFinishesRenewal(t *testing.T) {
 	if _, err := e.c.ChargeRecurring(ctx, e.user.ID, e.tariff.ID, "charge-y", 100, false); err == nil {
 		t.Fatal("ждали сбой продления")
 	}
-	hidden.Active = true
+	hidden.Active, hidden.Version = true, tariffVersion(t, e.c, hidden.ID)
 	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), hidden); err != nil {
 		t.Fatal(err)
 	}

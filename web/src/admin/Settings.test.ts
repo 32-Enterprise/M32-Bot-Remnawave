@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import Settings from './Settings.svelte'
 import { golden } from '../lib/testing/golden'
-import type { AdminMenu, AdminSetting } from '../lib/types.gen'
+import type { AdminMenu, AdminSetting, AdminTariffList } from '../lib/types.gen'
 import { menuLive } from './menuState.svelte'
 import { botSettings, setting } from './screenTesting'
 import { button, fakeServer, settle, showScreen, type, unmountScreen } from './testServer'
@@ -72,6 +72,41 @@ describe('экран «Настройки»', () => {
     save(root).click()
     await settle()
     expect(calls.filter((c) => c.path === '/settings/set').map((c) => c.body)).toEqual([{ key: 'support.contact', value: '@vpn_help' }])
+  })
+
+  const squads = {
+    'GET /settings': { items: [setting('trial.squads', 'sq-1', { group: 'trial', screen: '', desc: 'Сквады пробного периода' })] },
+    'POST /settings/set': done,
+  }
+  const openSquads = async (root: HTMLElement) => {
+    ;(row(root, 'trial.squads').querySelector('button.main') as HTMLButtonElement).click()
+    await settle()
+  }
+
+  it('сквады пробного выбираются галочками из списка панели', async () => {
+    const calls = fakeServer({ ...squads, 'GET /tariffs': golden<AdminTariffList>('admin_tariffs') })
+    const root = await showScreen(Settings)
+    await openSquads(root)
+    const boxes = [...root.querySelectorAll<HTMLInputElement>('form.editor input[role="switch"]')]
+    expect(boxes.map((b) => b.checked)).toEqual([true, false])
+    expect(save(root).disabled).toBe(true)
+    boxes[1]!.click()
+    await settle()
+    save(root).click()
+    await settle()
+    expect(calls.find((c) => c.path === '/settings/set')?.body).toEqual({ key: 'trial.squads', value: 'sq-1,sq-2' })
+  })
+
+  it('панель не отдала сквады: UUID вписываются в поле', async () => {
+    const down = { ...golden<AdminTariffList>('admin_tariffs'), squads: [], squads_ok: false }
+    const calls = fakeServer({ ...squads, 'GET /tariffs': down })
+    const root = await showScreen(Settings)
+    await openSquads(root)
+    expect(root.querySelector('form.editor')?.textContent).toContain('Панель не отдала список сквадов')
+    type(field(root, 'trial.squads')!, 'sq-9')
+    save(root).click()
+    await settle()
+    expect(calls.find((c) => c.path === '/settings/set')?.body).toEqual({ key: 'trial.squads', value: 'sq-9' })
   })
 
   it('режим приглашений выбирается из списка, поля другого режима скрыты', async () => {

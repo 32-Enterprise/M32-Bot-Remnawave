@@ -5,6 +5,7 @@ import { dt, rub } from './format'
 // у кода на дни) проверяет сервер, здесь только разбор полей ввода.
 export interface PromoForm {
   id: number // 0 у нового
+  version: string // версия кода при открытии формы: сервер по ней отказывает, если код успели изменить
   code: string
   kind: 'days' | 'money'
   days: string
@@ -17,6 +18,7 @@ export interface PromoForm {
 }
 
 export interface PromoBody {
+  version: string
   code: string
   kind: string
   value: number
@@ -28,7 +30,7 @@ export interface PromoBody {
 }
 
 export function emptyPromo(): PromoForm {
-  return { id: 0, code: '', kind: 'days', days: '7', kop: null, tariffId: 0, maxUses: '1', newOnly: false, until: '', active: true }
+  return { id: 0, version: '', code: '', kind: 'days', days: '7', kop: null, tariffId: 0, maxUses: '1', newOnly: false, until: '', active: true }
 }
 
 
@@ -36,6 +38,7 @@ export function promoToForm(p: AdminPromo): PromoForm {
   const money = p.kind === 'money'
   return {
     id: p.id,
+    version: p.version,
     code: p.code,
     kind: money ? 'money' : 'days',
     days: money ? '' : String(p.value),
@@ -60,6 +63,7 @@ export function formToPromo(f: PromoForm): { body: PromoBody | null; error: stri
   if (f.until && !/^\d{4}-\d{2}-\d{2}$/.test(f.until)) return { body: null, error: 'Срок: дата' }
   return {
     body: {
+      version: f.version,
       code: f.code.trim(),
       kind: f.kind,
       value,

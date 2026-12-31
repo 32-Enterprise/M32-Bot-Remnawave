@@ -239,6 +239,7 @@ type SettingInfo struct {
 	Screen  string            // экран админки, где настройку правят; пусто: общие «Настройки»
 	Choices []settings.Choice // варианты настройки-выбора
 	When    string            // «ключ=значение»: настройка действует только при таком значении выбора
+	Forced  string            // значение, которое действует вместо Value (app.miniapp в режиме Mini App), пусто: Value
 }
 
 // maskText показывает секрет маской: четыре точки и последние 4 символа длинного секрета.
@@ -266,7 +267,7 @@ func (c *Core) SettingList(ctx context.Context, actor Actor) ([]SettingInfo, err
 		}
 		out = append(out, SettingInfo{Key: d.Key, Kind: d.Kind.String(), Group: d.Group, Desc: d.Desc, Default: d.Default,
 			Value: v, Changed: changed, Secret: d.Secret, Confirm: settings.NeedsConfirm(d.Key), Restart: d.Restart, Screen: d.Screen,
-			Choices: d.Choices, When: d.When})
+			Choices: d.Choices, When: d.When, Forced: c.forcedSetting(d.Key)})
 	}
 	return out, nil
 }

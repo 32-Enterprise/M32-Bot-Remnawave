@@ -39,6 +39,11 @@ func TestAdminTariffsGolden(t *testing.T) {
 	}
 }
 
+// tariffEdit это тело правки тарифа с версией из списка, как его шлёт форма админки.
+func tariffEdit(body, version string) string {
+	return strings.Replace(body, "{", `{"version":"`+version+`",`, 1)
+}
+
 func TestAdminTariffNewPriceAndHide(t *testing.T) {
 	ctx := contextBG
 	e := newAdminEnv(t)
@@ -46,9 +51,13 @@ func TestAdminTariffNewPriceAndHide(t *testing.T) {
 	tr, _ := e.c.AllTariffs(ctx, e.c.ConsoleActor())
 	id := tr[0].ID
 	path := fmt.Sprintf("/api/admin/tariffs/%d", id)
-	rec := e.post(e.owner, path, strings.Replace(tariffBody, `"price":20000`, `"price":25000`, 1))
+	rec := e.post(e.owner, path, tariffEdit(strings.Replace(tariffBody, `"price":20000`, `"price":25000`, 1), tr[0].Version))
 	if rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	var saved AdminTariff
+	if err := json.Unmarshal(rec.Body.Bytes(), &saved); err != nil || saved.Version == "" || saved.Version == tr[0].Version {
+		t.Fatalf("версия после правки %q, была %q (%v)", saved.Version, tr[0].Version, err)
 	}
 	sub, _ := e.c.Sub(ctx, u.ID)
 	if sub.Price != 20000 {
@@ -59,7 +68,7 @@ func TestAdminTariffNewPriceAndHide(t *testing.T) {
 		t.Errorf("новая цена: %+v %v", q, err)
 	}
 	// Скрытый тариф не виден новым абонентам, но в списке админа остаётся.
-	rec = e.post(e.owner, path, strings.Replace(tariffBody, `"active":true`, `"active":false`, 1))
+	rec = e.post(e.owner, path, tariffEdit(strings.Replace(tariffBody, `"active":true`, `"active":false`, 1), saved.Version))
 	if rec.Code != 200 {
 		t.Fatal(rec.Body)
 	}
@@ -69,6 +78,13 @@ func TestAdminTariffNewPriceAndHide(t *testing.T) {
 	var list AdminTariffList
 	if err := json.Unmarshal(e.get(e.owner, "/api/admin/tariffs").Body.Bytes(), &list); err != nil || len(list.Tariffs) != 1 || list.Tariffs[0].Active {
 		t.Errorf("список админа: %+v %v", list, err)
+	}
+	// Форма, открытая до этих правок, ничего не меняет: 409, тариф остаётся скрытым.
+	if rec = e.post(e.owner, path, tariffEdit(tariffBody, tr[0].Version)); rec.Code != 409 || errCode(t, rec) != core.ErrTariffChanged.Code {
+		t.Errorf("правка из устаревшей формы: %d %s", rec.Code, rec.Body)
+	}
+	if pub, _ := e.c.Tariffs(ctx); len(pub) != 0 {
+		t.Errorf("устаревшая форма показала тариф: %v", pub)
 	}
 	if rec = e.post(e.owner, path, `{"name":"","periods":[]}`); rec.Code != 400 {
 		t.Errorf("пустой тариф: %d", rec.Code)
@@ -94,6 +110,21 @@ func TestAdminPromosGolden(t *testing.T) {
 	rec = e.post(e.owner, fmt.Sprintf("/api/admin/promos/%d/active", id), `{"active":false}`)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"active":false`) {
 		t.Errorf("выключение: %d %s", rec.Code, rec.Body)
+	}
+	var off AdminPromo
+	if err := json.Unmarshal(rec.Body.Bytes(), &off); err != nil || off.Version == "" || off.Version == list.Items[0].Version {
+		t.Fatalf("версия после выключения %q, была %q (%v)", off.Version, list.Items[0].Version, err)
+	}
+	// Форма, открытая до выключения, код снова не включает: 409. С версией после выключения правка проходит.
+	edit := func(version string, active bool) string {
+		return fmt.Sprintf(`{"version":%q,"code":"SPRING26","kind":"days","value":14,"max_uses":100,"active":%t}`, version, active)
+	}
+	path := fmt.Sprintf("/api/admin/promos/%d", id)
+	if rec = e.post(e.owner, path, edit(list.Items[0].Version, true)); rec.Code != 409 || errCode(t, rec) != core.ErrPromoChanged.Code {
+		t.Errorf("правка из устаревшей формы: %d %s", rec.Code, rec.Body)
+	}
+	if rec = e.post(e.owner, path, edit(off.Version, false)); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"value":14`) {
+		t.Errorf("правка с новой версией: %d %s", rec.Code, rec.Body)
 	}
 }
 

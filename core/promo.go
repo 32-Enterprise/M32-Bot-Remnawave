@@ -28,7 +28,9 @@ var promoLookRe = regexp.MustCompile(`^[A-Z0-9_-]{3,32}$`)
 // normCode приводит код к виду из базы: без пробелов по краям, заглавными.
 func normCode(code string) string { return strings.ToUpper(strings.TrimSpace(code)) }
 
-// SavePromo создаёт или меняет промокод от имени админа с правом «промокоды».
+// SavePromo создаёт или меняет промокод от имени админа с правом «промокоды». Правка несёт версию формы
+// (Promo.Version, прочитанную вместе с кодом): код успели изменить после чтения, и правка отказывает ErrPromoChanged,
+// так что форма, открытая до чужого выключения, код снова не включает. Отдаёт код с новой версией.
 func (c *Core) SavePromo(ctx context.Context, actor Actor, p Promo) (Promo, error) {
 	p.Code = normCode(p.Code)
 	if !promoCodeRe.MatchString(p.Code) || p.Value <= 0 || p.MaxUses < 0 ||
@@ -39,9 +41,32 @@ func (c *Core) SavePromo(ctx context.Context, actor Actor, p Promo) (Promo, erro
 		p.CreatedAt = c.clock.Now()
 	}
 	err := c.asAdmin(ctx, actor, PermPromo, "promo.save", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
+		if p.ID != 0 {
+			old, err := tx.PromoByID(p.ID)
+			if err != nil {
+				return "", nil, err
+			}
+			if promoPrint(old) != p.Version {
+				return "", nil, ErrPromoChanged
+			}
+		}
 		return c.savePromoTx(ctx, tx, a, &p, now)
 	})
-	return p, err
+	if err != nil {
+		return p, err
+	}
+	p.Version = promoPrint(p)
+	return p, nil
+}
+
+// promoPrint это версия промокода для формы правки: отпечаток полей, которые меняет админ. Число активаций и время
+// создания в неё не входят: активации идут сами, и форма от них не устаревает.
+func promoPrint(p Promo) string {
+	var until int64
+	if !p.ExpiresAt.IsZero() {
+		until = p.ExpiresAt.Unix()
+	}
+	return fingerprint([]any{p.ID, p.Code, p.Kind, p.Value, p.TariffID, p.MaxUses, p.NewOnly, until, p.Active})
 }
 
 // maxPromoMoney это самая большая сумма денежного промокода: 10 000 ₽ в копейках.

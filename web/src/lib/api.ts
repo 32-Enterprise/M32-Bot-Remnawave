@@ -21,6 +21,10 @@ export class ApiError extends Error {
   get limit(): ErrorBody['limit'] {
     return this.body.limit
   }
+
+  get channel(): ErrorBody['channel'] {
+    return this.body.channel
+  }
 }
 
 /** Сервер не ответил или ответил не JSON: страница показывает «Нет связи». */

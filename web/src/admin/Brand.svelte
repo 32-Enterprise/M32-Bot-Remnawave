@@ -92,13 +92,23 @@
         return
       }
       st.on = on = next
-      if (next) st.menu = menu = true
       modeNote = next ? 'Готово: бот открывает Mini App, кнопка меню появится в течение 15 секунд' : 'Готово: бот снова отвечает кнопками'
+      await reloadMenu()
     } catch (e) {
       modeErr = modeProblem(e)
     } finally {
       busy = false
     }
+  }
+
+  // Кнопку меню выбирает ядро, и в режиме Mini App оно её держит: после смены режима её состояние перечитывается
+  // с сервера. Без ответа остаётся прежнее, его поправит перезагрузка экрана.
+  async function reloadMenu() {
+    const list = await api<AdminSettingList>('GET', '/settings').catch(() => null)
+    if (!list || !st) return
+    const s = appState(list.items)
+    st.menu = menu = s.menu
+    st.menuLocked = s.menuLocked
   }
 
   async function setFlag(key: 'app.miniapp' | 'app.fullscreen', value: boolean) {
@@ -148,8 +158,11 @@
           <div class="flag">
             <Toggle
               bind:checked={menu}
+              disabled={st.menuLocked}
               label="Кнопка меню бота открывает Mini App"
-              hint="Выключено: кнопка меню показывает список команд. Меняется в боте в течение 15 секунд"
+              hint={st.menuLocked
+                ? 'В режиме Mini App кнопка меню всегда открывает Mini App'
+                : 'Выключено: кнопка меню показывает список команд. Меняется в боте в течение 15 секунд'}
               onchange={(v) => setFlag('app.miniapp', v)}
             />
           </div>

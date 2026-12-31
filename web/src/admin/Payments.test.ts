@@ -52,7 +52,7 @@ describe('экран «Платежи»', () => {
     const tab = [...root.querySelectorAll<HTMLButtonElement>('[role=tab]')].find((t) => t.textContent === 'Ждут кассы')!
     tab.click()
     await settle()
-    expect(lists(calls.map((c) => c.path)).at(-1)).toMatch(/^\/payments\?status=pending&from=/)
+    expect(lists(calls.map((c) => c.path)).at(-1)).toMatch(/^\/payments\?status=pending&period=30d$/)
     expect(root.querySelector('tr.grp.wait')).toBeNull()
   })
 
@@ -165,7 +165,7 @@ describe('экран «Платежи»', () => {
     location.hash = '#/money/payments'
     await settle()
     const after = lists(calls.slice(before).map((c) => c.path))
-    expect(after.some((p) => /^\/payments\?from=/.test(p))).toBe(true)
+    expect(after.some((p) => /^\/payments\?period=/.test(p))).toBe(true)
     expect(after.some((p) => /^\/payments\?status=pending&/.test(p))).toBe(false)
     location.hash = ''
     session.me = null

@@ -26,6 +26,7 @@
   "promos": [
     {
       "id": 24,
+      "version": "75f885c777ca07e47d7a24ca30af1384d80d430200c61e9126aeff5bbd57a9f8",
       "code": "IVAN2026",
       "kind": "days",
       "value": 7,

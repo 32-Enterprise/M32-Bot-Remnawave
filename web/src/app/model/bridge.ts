@@ -28,6 +28,7 @@ export function bridgeError(err: unknown, t: Translate): BridgeError {
   if (err instanceof ApiError) {
     const out: BridgeError = { code: err.code, text: err.message }
     if (err.money) out.money = { price: err.money.price, balance: err.money.balance, missing: err.money.missing }
+    if (err.channel) out.channel = { url: err.channel.url }
     return out
   }
   return bridgeFail('E7009', t).e

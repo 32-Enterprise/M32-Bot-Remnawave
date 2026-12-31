@@ -51,12 +51,12 @@ func TestPaymentsFilters(t *testing.T) {
 		f    core.PaymentFilter
 		want []int64
 	}{
-		{"все, новые сверху", core.PaymentFilter{}, []int64{d.ID, b.ID, a.ID}},
+		{"все, новые по времени платежа сверху: оплаченный по времени оплаты", core.PaymentFilter{}, []int64{b.ID, d.ID, a.ID}},
 		{"ждущие", core.PaymentFilter{Status: core.PayPending}, []int64{d.ID, a.ID}},
 		{"оплаченные", core.PaymentFilter{Status: core.PayPaid}, []int64{b.ID}},
 		{"ждущие ручные", core.PaymentFilter{Status: core.PayPending, Gateway: "manual"}, []int64{d.ID, a.ID}},
 		{"чужая касса", core.PaymentFilter{Gateway: "stars"}, nil},
-		{"с даты", core.PaymentFilter{From: a.CreatedAt.Add(90 * time.Minute)}, []int64{d.ID}},
+		{"с даты", core.PaymentFilter{From: a.CreatedAt.Add(90 * time.Minute)}, []int64{b.ID, d.ID}},
 		{"до даты", core.PaymentFilter{To: b.CreatedAt}, []int64{a.ID}},
 	}
 	for _, cs := range cases {
@@ -77,7 +77,7 @@ func TestPaymentsFilters(t *testing.T) {
 		})
 	}
 	p, _ := c.Payments(ctx, core.AsActor(owner), core.PaymentFilter{}, d.ID)
-	if len(p.Items) != 2 || p.Items[0].Payment.ID != b.ID {
+	if len(p.Items) != 1 || p.Items[0].Payment.ID != a.ID {
 		t.Errorf("курсор: %v", ids(p))
 	}
 	if p.Items[0].Username != "ivan" {

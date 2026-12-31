@@ -42,7 +42,7 @@
       {#each g.rows as p (p.id)}
         {@const ini = initialOf(p.user, p.userId)}
         <tr class="pr" class:pend={p.pending} class:sel={p.id === mark}>
-          <td class="t" data-label="Время">{hhmm(p.createdAt)}<span class="no">{p.id}</span></td>
+          <td class="t" data-label="Время">{hhmm(p.at)}<span class="no">{p.id}</span></td>
           <td data-label="Абонент"
             ><a class="who" href={place('users', String(p.userId))}
               ><span class="av" aria-hidden="true">{ini.letter}</span><b>{p.user}</b></a

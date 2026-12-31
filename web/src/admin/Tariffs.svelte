@@ -2,7 +2,7 @@
   import type { AdminSquad, AdminTariff, AdminTariffList } from '../lib/types.gen'
   import { api, errText } from './api'
   import { gib, rub } from './format'
-  import { emptyTariff, formToTariff, resets, squadChoices, tariffToForm, type TariffForm } from './catalogView'
+  import { emptyTariff, formStale, formToTariff, resets, squadChoices, tariffToForm, type TariffForm } from './catalogView'
   import { trackPending } from './ui/confirms.svelte'
   import { parseRub } from './ui/money'
   import Badge from './ui/Badge.svelte'
@@ -50,6 +50,8 @@
       await load()
     } catch (err) {
       error = errText(err)
+      // Тариф успели изменить: список перечитан, и «Править» откроет его новую версию.
+      if (formStale(err)) await load()
     }
   }
 

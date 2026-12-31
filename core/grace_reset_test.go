@@ -43,7 +43,7 @@ func TestGraceResetAlertAfterSync(t *testing.T) {
 				e.process(t)
 				e.clock.Add(31 * time.Minute)
 			}
-			if pu, _ := e.panel.User("u1001"); !slices.Equal(pu.Squads, []string{"sq-grace"}) {
+			if pu, _ := e.panel.User("u1001"); !slices.Equal(pu.Squads, []string{graceSquad}) {
 				t.Fatalf("подписка не синхронизирована: %v", pu.Squads)
 			}
 			if n := resetAlerts(e); n != tc.alerts {

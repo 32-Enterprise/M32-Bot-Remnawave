@@ -6,7 +6,8 @@ import (
 	"time"
 )
 
-// Promos отдаёт промокоды с числом активаций страницами по PageSize, новые первыми. Нужно право promo.
+// Promos отдаёт промокоды с числом активаций страницами по PageSize, новые первыми, с версией для формы правки.
+// Нужно право promo.
 func (c *Core) Promos(ctx context.Context, actor Actor, cursor int64) (Page[Promo], error) {
 	var page Page[Promo]
 	if _, err := c.readAs(ctx, actor, PermPromo, "promo.list"); err != nil {
@@ -15,6 +16,9 @@ func (c *Core) Promos(ctx context.Context, actor Actor, cursor int64) (Page[Prom
 	list, err := c.store.PromoList(ctx, cursor, PageSize+1)
 	if err != nil {
 		return page, err
+	}
+	for i := range list {
+		list[i].Version = promoPrint(list[i])
 	}
 	page.Items = list
 	if len(list) > PageSize {
@@ -25,7 +29,7 @@ func (c *Core) Promos(ctx context.Context, actor Actor, cursor int64) (Page[Prom
 }
 
 // SetPromoActive включает или выключает промокод. Нужно право promo (для денежного ещё grant). Чтение и запись
-// идут одной транзакцией. Выключенный код не работает, число активаций остаётся.
+// идут одной транзакцией. Выключенный код не работает, число активаций остаётся. Отдаёт код с новой версией.
 func (c *Core) SetPromoActive(ctx context.Context, actor Actor, id int64, active bool) (Promo, error) {
 	var out Promo
 	err := c.asAdmin(ctx, actor, PermPromo, "promo.save", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
@@ -44,7 +48,11 @@ func (c *Core) SetPromoActive(ctx context.Context, actor Actor, id int64, active
 		}
 		return c.savePromoTx(ctx, tx, a, &out, now)
 	})
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	out.Version = promoPrint(out)
+	return out, nil
 }
 
 // PanelSquad это сквад панели: группа серверов, которую выдаёт тариф.

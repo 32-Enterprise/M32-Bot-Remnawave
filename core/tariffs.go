@@ -66,7 +66,9 @@ func (c *Core) SaveTariff(ctx context.Context, actor Actor, t Tariff) (Tariff, e
 // SaveTariffAs создаёт тариф (ID == 0) или меняет его от имени админа с правом «тарифы».
 // Уже проданные подписки не меняются: их цена заморожена. Владелец меняет сразу. Любая правка помощника
 // (цены, сквады, трафик, устройства, видимость, новый тариф) идёт через «Да» владельца: тариф определяет, что получает
-// абонент и сколько платит. Заявка помнит, каким тариф был при запросе, и после «Да» отказывает, если он успел измениться.
+// абонент и сколько платит. Правка тарифа несёт версию формы (Tariff.Version, прочитанную вместе с тарифом): тариф
+// успели изменить после чтения, и правка отказывает ErrTariffChanged. Заявка помощника несёт ту же версию, и «Да»
+// по ней тоже отказывает ErrTariffChanged, если тариф изменили до ответа владельца.
 func (c *Core) SaveTariffAs(ctx context.Context, actor Actor, t Tariff) (TariffSave, error) {
 	if err := validTariff(&t); err != nil {
 		return TariffSave{Tariff: t}, err
@@ -75,15 +77,17 @@ func (c *Core) SaveTariffAs(ctx context.Context, actor Actor, t Tariff) (TariffS
 	if err != nil {
 		return TariffSave{Tariff: t}, err
 	}
-	if !a.Owner {
-		req := tariffRequest{Tariff: t}
-		if t.ID != 0 {
-			old, err := c.Tariff(ctx, t.ID)
-			if err != nil {
-				return TariffSave{Tariff: t}, err
-			}
-			req.Base = tariffPrint(old)
+	if t.ID != 0 {
+		cur, err := c.Tariff(ctx, t.ID)
+		if err != nil {
+			return TariffSave{Tariff: t}, err
 		}
+		if t.Version != cur.Version {
+			return TariffSave{Tariff: t}, ErrTariffChanged
+		}
+	}
+	if !a.Owner {
+		req := tariffRequest{Tariff: t, Base: t.Version}
 		wait, err := c.requestAction(ctx, actor, "tariff_save", req)
 		if err != nil {
 			return TariffSave{Tariff: t}, err
@@ -94,7 +98,7 @@ func (c *Core) SaveTariffAs(ctx context.Context, actor Actor, t Tariff) (TariffS
 	if err != nil {
 		return TariffSave{Tariff: t}, err
 	}
-	saved, err := c.saveTariff(ctx, actor, t)
+	saved, err := c.saveTariff(ctx, actor, t, t.Version)
 	if err == nil && changed && ipOf(ctx) != "" {
 		err = c.tx(ctx, func(tx Tx) error {
 			return c.ownerWeb(ctx, tx, Admin{TgID: actor.tg, Owner: true}, "tariff.prices", saved.Name+" ("+itoa(saved.ID)+")", c.clock.Now())
@@ -121,22 +125,28 @@ func (c *Core) pricesChange(ctx context.Context, t Tariff) (bool, error) {
 	return false, nil
 }
 
-// tariffRequest это заявка на правку тарифа: что предложено и каким был тариф при запросе (отпечаток).
+// tariffRequest это заявка на правку тарифа: что предложено и версия тарифа в форме помощника (отпечаток).
 type tariffRequest struct {
 	Tariff Tariff `json:"tariff"`
 	Base   string `json:"base,omitempty"`
 }
 
-// tariffPrint это отпечаток состояния тарифа: любое изменение полей меняет его.
+// tariffPrint это отпечаток состояния тарифа, его версия: любое изменение полей меняет его.
 func tariffPrint(t Tariff) string {
 	t.CreatedAt = time.Time{}
-	raw, _ := json.Marshal(t)
+	return fingerprint(t)
+}
+
+// fingerprint это отпечаток значения: sha256 его JSON. Версии форм правки (тариф, промокод) считаются им.
+func fingerprint(v any) string {
+	raw, _ := json.Marshal(v)
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
 }
 
 // onTariffApproved сохраняет тариф после «Да» владельца. В журнале действие владельца: он его подтвердил.
-// Если тариф изменился после запроса, правка не применяется: владелец подтвердил её на другом состоянии.
+// Если тариф изменился после формы помощника, правка не применяется (ErrTariffChanged): владелец подтвердил её
+// на другом состоянии.
 func (c *Core) onTariffApproved(ctx context.Context, payload []byte) error {
 	var req tariffRequest
 	if err := json.Unmarshal(payload, &req); err != nil {
@@ -146,23 +156,15 @@ func (c *Core) onTariffApproved(ctx context.Context, payload []byte) error {
 	if err := validTariff(&t); err != nil {
 		return err
 	}
-	if t.ID != 0 {
-		cur, err := c.Tariff(ctx, t.ID)
-		if err != nil {
-			return err
-		}
-		if tariffPrint(cur) != req.Base {
-			return ErrConfirmGone
-		}
-	}
-	_, err := c.saveTariff(ctx, c.ownerActor(), t)
+	_, err := c.saveTariff(ctx, c.ownerActor(), t, req.Base)
 	return err
 }
 
-// saveTariff сохраняет тариф. Правка трафика, устройств или сквадов ставит синхронизацию панели живым подпискам
-// тарифа: их лимиты берутся из тарифа, бот и кабинет показывают новые сразу, и панель их догоняет. Срок и цена
-// проданных подписок остаются прежними.
-func (c *Core) saveTariff(ctx context.Context, actor Actor, t Tariff) (Tariff, error) {
+// saveTariff сохраняет тариф. Правка существующего тарифа идёт, только если его версия сейчас base, иначе
+// ErrTariffChanged. Правка трафика, устройств или сквадов ставит синхронизацию панели живым подпискам тарифа: их
+// лимиты берутся из тарифа, бот и кабинет показывают новые сразу, и панель их догоняет. Срок и цена проданных подписок
+// остаются прежними. Отдаёт тариф, как он записан, с новой версией.
+func (c *Core) saveTariff(ctx context.Context, actor Actor, t Tariff, base string) (Tariff, error) {
 	if t.ID == 0 {
 		t.CreatedAt = c.clock.Now()
 	}
@@ -173,12 +175,18 @@ func (c *Core) saveTariff(ctx context.Context, actor Actor, t Tariff) (Tariff, e
 			if old, err = tx.Tariff(t.ID); err != nil {
 				return "", nil, err
 			}
+			if tariffPrint(old) != base {
+				return "", nil, ErrTariffChanged
+			}
 		}
 		id, err := tx.SaveTariff(t)
-		t.ID = id
 		if err != nil {
 			return "", nil, err
 		}
+		if t, err = tx.Tariff(id); err != nil {
+			return "", nil, err
+		}
+		t.Version = tariffPrint(t)
 		if old.ID != 0 && panelLimitsChanged(old, t) {
 			if err := syncTariffSubs(tx, t.ID, now); err != nil {
 				return "", nil, err
@@ -245,12 +253,19 @@ func (c *Core) TariffsFor(ctx context.Context, userID int64) ([]Tariff, error) {
 	return out, nil
 }
 
-// AllTariffs отдаёт все тарифы, включая скрытые. Это для админки, нужно право «тарифы».
+// AllTariffs отдаёт все тарифы, включая скрытые, с версией для формы правки. Это для админки, нужно право «тарифы».
 func (c *Core) AllTariffs(ctx context.Context, actor Actor) ([]Tariff, error) {
 	if _, err := c.readAs(ctx, actor, PermTariffs, "tariff.list"); err != nil {
 		return nil, err
 	}
-	return c.store.Tariffs(ctx, false)
+	list, err := c.store.Tariffs(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	for i := range list {
+		list[i].Version = tariffPrint(list[i])
+	}
+	return list, nil
 }
 
 // period ищет срок тарифа.
