@@ -205,6 +205,13 @@ func (s faultStore) PayFunnel(a0 context.Context, a1 time.Time, a2 time.Time, a3
 	return
 }
 
+func (s faultStore) PaymentTotal(a0 context.Context, a1 core.PaymentFilter) (_ core.PayTotal, err error) {
+	if err = s.f.hit("Store.PaymentTotal"); err == nil {
+		return s.Inspect.PaymentTotal(a0, a1)
+	}
+	return
+}
+
 func (s faultStore) Payments(a0 context.Context, a1 core.PaymentFilter, a2 int) (_ []core.PaymentRow, err error) {
 	if err = s.f.hit("Store.Payments"); err == nil {
 		return s.Inspect.Payments(a0, a1, a2)
