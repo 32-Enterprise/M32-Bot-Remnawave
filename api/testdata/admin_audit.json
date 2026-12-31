@@ -93,6 +93,7 @@
     "setup.check",
     "setup.hide",
     "sub.grant_days",
+    "support.reply",
     "tariff.save",
     "text.reset",
     "text.set",

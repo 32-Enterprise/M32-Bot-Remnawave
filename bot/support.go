@@ -236,5 +236,8 @@ func (b *Bot) fromSupportChat(ctx context.Context, m *tg.Message) error {
 		}
 		return b.replyIn(ctx, m, "support.blocked")
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	return b.core.SupportReplied(ctx, actor, u.ID, m.Text+m.Caption)
 }

@@ -89,6 +89,7 @@ export const actionTitles: Record<string, string> = {
   'setup.check': 'проверка бота',
   'setup.hide': 'первая настройка скрыта',
   'sub.grant_days': 'выданы дни',
+  'support.reply': 'ответ поддержки абоненту',
   'tariff.save': 'тариф сохранён',
   'text.reset': 'текст сброшен',
   'text.set': 'текст изменён',
