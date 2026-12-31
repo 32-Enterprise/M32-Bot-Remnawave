@@ -26,19 +26,22 @@ var ErrAlreadyRefunded = errors.New("оплата уже возвращена")
 // абонент и админы получают уведомление. Номер списания от Telegram уникален, повтор ничего не делает.
 // first: это первое списание новой подписки, его номер нужен, чтобы отменить подписку в Telegram. Абонент забанен
 // или перешёл на другой тариф: подписка отменяется в Telegram, следующих списаний без услуги не будет.
+// Первое списание второй подписки на тот же тариф, пока идёт первая (счёт выставлен до неё): вторая отменяется
+// в Telegram сразу, её деньги остаются на балансе, продлевает первая.
 func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, chargeID string, stars int64, first bool) (Subscription, error) {
 	amount := stars * c.cfg.Int("stars.rate")
 	if chargeID == "" || stars <= 0 || amount <= 0 {
 		return Subscription{}, ErrInvalid
 	}
+	twice := false
 	err := c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
-		if err := noteStarSub(tx, userID, tariffID, chargeID, first, now); err != nil {
+		var err error
+		if twice, err = noteStarSub(tx, userID, tariffID, chargeID, first, now); err != nil {
 			return err
 		}
 		p := Payment{UserID: userID, Gateway: "stars", Amount: amount, ExtAmount: stars, ExtCurrency: "XTR",
 			Recurring: true, Status: PayPending, CreatedAt: now}
-		var err error
 		if p.ID, err = tx.CreatePayment(p); err != nil {
 			return err
 		}
@@ -52,6 +55,11 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 		if err := c.welcomeBonus(tx, userID, now); err != nil {
 			return err
 		}
+		if twice {
+			if err := dropSecondStarSub(tx, userID, chargeID, amount, now); err != nil {
+				return err
+			}
+		}
 		return enqueueAdmin(tx, AdminTask{Topic: TopicPayments, Key: "admin.payment_recurring",
 			Vars: map[string]string{"user_id": itoa(userID), "stars": itoa(stars), "amount": itoa(amount)}}, now)
 	})
@@ -59,6 +67,9 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 	// продления доводит его до конца, а отметка по номеру списания не даёт продлить дважды.
 	if err != nil && !errors.Is(err, ErrDuplicate) {
 		return Subscription{}, err
+	}
+	if twice {
+		return c.subAfterCharge(ctx, userID)
 	}
 
 	var sub Subscription
@@ -83,11 +94,7 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 		return err
 	})
 	if done {
-		cur, serr := c.store.SubByUser(ctx, userID)
-		if errors.Is(serr, ErrNotFound) {
-			return Subscription{}, nil
-		}
-		return cur, serr
+		return c.subAfterCharge(ctx, userID)
 	}
 	if err != nil {
 		c.log.Warn("автоплатёж звёздами: деньги зачислены, продлить не вышло", "user", userID, "tariff", tariffID, "err", err)
@@ -113,9 +120,20 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 	return sub, nil
 }
 
-// CheckStarsSub проверяет, можно ли оформить автоплатёж звёздами на тариф tariffID: тариф есть и не встанет ждущей
-// сменой. Telegram списывает раз в 30 дней от первой оплаты, а ждущая смена начнётся только после текущего тарифа:
-// такой автоплатёж абонент подключит, когда текущий закончится (ErrSubscribeLater), как и подписку кассы.
+// subAfterCharge отдаёт подписку абонента после списания, которое её сейчас не продлевало. Нет подписки: пустая.
+func (c *Core) subAfterCharge(ctx context.Context, userID int64) (Subscription, error) {
+	cur, err := c.store.SubByUser(ctx, userID)
+	if errors.Is(err, ErrNotFound) {
+		return Subscription{}, nil
+	}
+	return cur, err
+}
+
+// CheckStarsSub проверяет, можно ли оформить автоплатёж звёздами на тариф tariffID: тариф есть, не встанет ждущей
+// сменой и автоплатежа звёздами на него ещё нет. Telegram списывает раз в 30 дней от первой оплаты, а ждущая смена
+// начнётся только после текущего тарифа: такой автоплатёж абонент подключит, когда текущий закончится
+// (ErrSubscribeLater), как и подписку кассы. Второй автоплатёж на тот же тариф списывал бы второй раз за тот же срок
+// (ErrStarsSubOn): отключённый не мешает оформить заново.
 func (c *Core) CheckStarsSub(ctx context.Context, userID, tariffID int64) error {
 	if _, err := c.Tariff(ctx, tariffID); err != nil {
 		return err
@@ -127,7 +145,16 @@ func (c *Core) CheckStarsSub(ctx context.Context, userID, tariffID int64) error 
 	if queued {
 		return ErrSubscribeLater
 	}
-	return nil
+	return c.store.Tx(ctx, func(tx Tx) error {
+		s, err := tx.StarSub(userID, tariffID)
+		if err == nil && s.CanceledAt.IsZero() {
+			return ErrStarsSubOn
+		}
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		}
+		return err
+	})
 }
 
 // RefundStars возвращает оплату Stars. Сначала возврат в Telegram, и только после его подтверждения
@@ -167,7 +194,9 @@ func (c *Core) RefundStars(ctx context.Context, actor Actor, paymentID int64) er
 		if err := c.undoPayment(tx, p, now); err != nil {
 			return "", nil, err
 		}
-		if err := c.ownerWeb(ctx, tx, a, "payment.refund", "платёж "+itoa(p.ID)+", "+itoa(p.Amount), now); err != nil {
+		// Сумма звёздами и рублями, как в других тревогах о звёздах: копейки бот пишет рублями.
+		vars := map[string]string{"payment": itoa(p.ID), "stars": itoa(p.ExtAmount), "amount": itoa(p.Amount)}
+		if err := c.ownerWebAlert(ctx, tx, a, "admin.owner_stars_refund", vars, now); err != nil {
 			return "", nil, err
 		}
 		return itoa(p.ID), map[string]string{"amount": itoa(p.Amount)}, nil
@@ -181,8 +210,8 @@ func (c *Core) RefundStars(ctx context.Context, actor Actor, paymentID int64) er
 // undoPayment отменяет зачисление платежа после возврата: сначала бонусы за него (unwindRef), потом деньги самого
 // платежа с баланса вместе с замороженными в открытой заявке на вывод (takeBack), чего не хватило, покрывает coverRest:
 // ждущая смена тарифа, незабранные подарки, дни подписки. Снимается только остаток Amount - PartRefunded: записанные
-// частичные возвраты админ правит по тревоге. Абонент получает сообщение «платёж возвращён» один раз: статус
-// меняется из «оплачен» только однажды.
+// частичные возвраты админ правит по тревоге. Абонент получает сообщение «платёж возвращён» с этим остатком один раз:
+// статус меняется из «оплачен» только однажды.
 func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 	spent, err := refSpent(tx, p)
 	if err != nil {
@@ -195,11 +224,11 @@ func (c *Core) undoPayment(tx Tx, p Payment, now time.Time) error {
 	if err := c.unwindRef(tx, p, spent, now); err != nil {
 		return err
 	}
-	vars := map[string]string{"amount": itoa(p.Amount), "gateway": p.Gateway, "payment_id": itoa(p.ID)}
+	rest := p.Amount - p.PartRefunded
+	vars := map[string]string{"amount": itoa(rest), "gateway": p.Gateway, "payment_id": itoa(p.ID)}
 	if err := enqueueNotify(tx, NotifyTask{UserID: p.UserID, Key: "notify.refunded", Vars: vars}, now); err != nil {
 		return err
 	}
-	rest := p.Amount - p.PartRefunded
 	take, err := c.takeBack(tx, entry{UserID: p.UserID, Reason: ReasonRefund, Ref: RefRefund, RefID: p.ID}, rest, reasonOwnRefund, now)
 	if err != nil {
 		return err

@@ -201,21 +201,33 @@ describe('каркас', () => {
     expect(root.querySelector('.side')).toBeNull()
   })
 
-  it('«Выйти» без связи с сервером: сообщение об ошибке, отказ не теряется', async () => {
+  it('«Выйти» без ответа сервера: админка остаётся на месте с сообщением, повторный «Выйти» выходит', async () => {
     location.hash = '#/users'
+    let tries = 0
     fakeServer({
       'GET /me': owner,
       'GET /menu': golden<AdminMenu>('admin_menu'),
       'GET /confirms': { items: [] },
-      'POST /logout': () => new Response('<html>502</html>', { status: 502 }),
+      'POST /logout': () => (++tries === 1 ? new Response('<html>502</html>', { status: 502 }) : {}),
     })
     const root = await showScreen(App)
     await settle()
-    ;(root.querySelector('.side .me .more') as HTMLButtonElement).click()
-    await settle()
-    ;(root.querySelector('.me-pop .out') as HTMLButtonElement).click()
-    await settle()
-    expect(root.querySelector('.err')?.textContent).toBe('Ответ сервера не разобран')
+    const out = async () => {
+      if (!root.querySelector('.me-pop .out')) {
+        ;(root.querySelector('.side .me .more') as HTMLButtonElement).click()
+        await settle()
+      }
+      ;(root.querySelector('.me-pop .out') as HTMLButtonElement).click()
+      await settle()
+    }
+    await out()
+    expect(root.querySelector('.err')).toBeNull()
+    expect(root.querySelector('.side')).not.toBeNull()
+    expect(root.querySelector('.page .note.danger')?.textContent).toContain('Ответ сервера не разобран')
+    await out()
+    expect(tries).toBe(2)
+    expect(session.me).toBeNull()
+    expect(root.querySelector('.login-page')).not.toBeNull()
   })
 
   it('тема меняется в меню владельца и запоминается', async () => {

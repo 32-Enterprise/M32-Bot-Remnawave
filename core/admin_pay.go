@@ -11,15 +11,16 @@ type GatewayName struct {
 	Title string
 }
 
-// PaymentPage это страница платежей и все подключённые кассы для фильтра.
+// PaymentPage это страница платежей, все подключённые кассы для фильтра и итог всех платежей фильтра.
 type PaymentPage struct {
 	Page[PaymentRow]
 	Gateways []GatewayName
+	Total    PayTotal // все платежи фильтра, а не только этой страницы
 }
 
-// Payments отдаёт платежи всех касс страницами по PageSize с фильтром по статусу, кассе и датам.
-// Нужно право stats. Новые платежи сверху. У строки ядро считает, может ли смотрящий подтвердить или вернуть
-// платёж, и название кассы.
+// Payments отдаёт платежи всех касс страницами по PageSize с фильтром по статусу, кассе и датам и итог всех
+// платежей фильтра: сколько и на какую сумму. Нужно право stats. Новые платежи сверху. У строки ядро считает,
+// может ли смотрящий подтвердить или вернуть платёж, и название кассы.
 func (c *Core) Payments(ctx context.Context, actor Actor, f PaymentFilter, cursor int64) (PaymentPage, error) {
 	var page PaymentPage
 	a, err := c.readAs(ctx, actor, PermStats, "payment.list")
@@ -42,6 +43,9 @@ func (c *Core) Payments(ctx context.Context, actor Actor, f PaymentFilter, curso
 	}
 	for i := range rows {
 		c.fillPaymentRow(a, &rows[i])
+	}
+	if page.Total, err = c.store.PaymentTotal(ctx, f); err != nil {
+		return page, err
 	}
 	page.Items, page.Gateways = rows, c.gatewayNames()
 	return page, nil

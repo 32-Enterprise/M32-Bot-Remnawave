@@ -98,7 +98,7 @@ func (c *Core) buyTx(tx Tx, userID, tariffID int64, days int, key string, now ti
 
 // applyBuy включает купленный срок: ждущая смена при другом тарифе, иначе продление или новая подписка.
 // Её зовут покупка с баланса и получение подарка: деньги к этому моменту уже разобраны. buyID это списание
-// за ждущую смену, у подарка его нет.
+// за ждущую смену, у подарка его нет. Тариф на месте пробного начинается с чистого счётчика трафика в панели.
 func (c *Core) applyBuy(tx Tx, b buyPlan, days int, buyID int64, now time.Time) (Subscription, error) {
 	sub, exists, tariffID, userID := b.sub, b.exists, b.tariff.ID, b.buyer.ID
 	var err error
@@ -117,14 +117,20 @@ func (c *Core) applyBuy(tx Tx, b buyPlan, days int, buyID int64, now time.Time) 
 	if !exists {
 		sub = Subscription{UserID: userID, CreatedAt: now}
 	}
+	trial := sub.Trial
 	var fromGrace bool
 	if b.gift {
 		fromGrace = sub.addGiftDays(tariffID, days, b.period.Price, now)
 	} else {
-		fromGrace = sub.addPaidDays(tariffID, days, b.period.Price, now)
+		// Цена подписки это списанное за срок вместе с продлёнными устройствами: по ней возврат платежа срезает
+		// ровно купленные дни (cutForRefund).
+		fromGrace = sub.addPaidDays(tariffID, days, b.cost, now)
 	}
 	if sub.ID, err = tx.SaveSub(sub); err != nil {
 		return Subscription{}, err
+	}
+	if trial {
+		return sub, enqueueSyncAfterTrial(tx, sub.ID, now)
 	}
 	return sub, syncRenewed(tx, sub, fromGrace, now)
 }

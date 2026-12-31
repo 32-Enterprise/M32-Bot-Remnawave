@@ -40,12 +40,19 @@ func (c *Core) panelErr(op string, err error) error {
 	return ErrPanelDown
 }
 
-// Devices отдаёт устройства абонента из панели: к ним добавлены своё имя абонента и приложение из белого списка.
-// Абонента в панели нет ни под номером, ни под именем: устройств нет.
+// Devices отдаёт устройства абонента из панели для экрана абонента, пока раздел «Устройства» включён: к ним
+// добавлены своё имя абонента и приложение из белого списка. Абонента в панели нет ни под номером, ни под именем:
+// устройств нет.
 func (c *Core) Devices(ctx context.Context, userID int64) ([]PanelDevice, error) {
 	if err := c.Need(FeatureDevices); err != nil {
 		return nil, err
 	}
+	return c.devices(ctx, userID)
+}
+
+// devices отдаёт устройства абонента из панели, как Devices, без выключателя раздела: карточка абонента в админке
+// показывает их и при выключенном разделе.
+func (c *Core) devices(ctx context.Context, userID int64) ([]PanelDevice, error) {
 	who, err := c.panelOwner(ctx, userID)
 	if err != nil {
 		return nil, err

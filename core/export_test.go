@@ -77,9 +77,10 @@ func (c *Core) Buy(ctx context.Context, userID, tariffID int64, days int) (Subsc
 	return out, err
 }
 
-// BuyTraffic и BuyDevice это докупки с новым ключом повтора на каждый вызов.
+// BuyTraffic и BuyDevice это докупки с новым ключом повтора на каждый вызов. BuyTraffic платит цену пакета
+// из настройки, которую сейчас показал бы экран.
 func (c *Core) BuyTraffic(ctx context.Context, userID, gb int64) (Subscription, error) {
-	sub, _, err := c.buyTraffic(ctx, userID, gb, testKey())
+	sub, _, err := c.buyTraffic(ctx, userID, gb, trafficPacks(c.cfg.String("addons.traffic"))[gb], testKey())
 	return sub, err
 }
 

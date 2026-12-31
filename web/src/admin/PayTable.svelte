@@ -1,7 +1,8 @@
 <script lang="ts" module>
   import type { PayRow } from './paymentsView'
 
-  /** Группа строк: день или «ждут ответа кассы» (wait), справа итог оплаченных, если он известен. */
+  /** Группа строк: день или «ждут ответа кассы» (wait), справа итог оплаченных, если он известен. more: кнопка
+   * под строками группы, которая подгружает её следующие строки. */
   export interface Group {
     key: string
     title: string
@@ -9,6 +10,7 @@
     wait?: boolean
     total: string
     rows: PayRow[]
+    more?: { label: string; go: () => void }
   }
 </script>
 
@@ -48,12 +50,16 @@
           >
           <td class="ink2 gw" data-label="Касса">{p.gateway}</td>
           <td class="st" data-label="Статус"
-            >{#if p.pending}<Badge tone="warn">Ждёт {age(p.createdAt, now)}</Badge>{:else}<Badge tone={p.tone}>{p.status}</Badge>{/if}</td
+            >{#if p.pending}<Badge tone="warn">Ждёт {age(p.createdAt, now)}</Badge>{:else}<Badge tone={p.tone}>{p.status}</Badge>{/if}
+            {#if p.partRefund}<small class="part">{p.partRefund}</small>{/if}</td
           >
           <td class="amt" data-label="Сумма"><span class:muted={p.tone !== 'ok' && !p.pending}>{rubles(p.kop)}</span><span class="cur">₽</span></td>
           <td class="x">{#if p.canConfirm || p.canRefund}<PayActions {p} {ondone} />{/if}</td>
         </tr>
       {/each}
+      {#if g.more}
+        <tr class="more"><td colspan="6" data-label=""><button type="button" class="btn sm" onclick={g.more.go}>{g.more.label}</button></td></tr>
+      {/if}
     {/each}
   </tbody>
 </table>
@@ -117,9 +123,18 @@
   .t .no {
     margin-left: 12px;
   }
+  tr.more td {
+    text-align: center;
+  }
   td.x {
     width: 1%;
     white-space: nowrap;
+  }
+  .part {
+    display: block;
+    margin-top: 4px;
+    color: var(--ink-3);
+    font-size: 12px;
   }
   .who b {
     overflow: hidden;
