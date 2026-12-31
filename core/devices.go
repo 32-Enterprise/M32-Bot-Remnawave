@@ -28,7 +28,9 @@ func (c *Core) panelOwner(ctx context.Context, userID int64) (PanelUser, error) 
 	if err != nil {
 		return PanelUser{}, err
 	}
-	return panelWho(s, u), nil
+	who := panelWho(s, u)
+	err = c.store.Tx(ctx, func(tx Tx) error { return freePanelName(tx, &who, s, u) })
+	return who, err
 }
 
 // panelErr прячет ошибку панели от абонента за понятным кодом, а саму ошибку пишет в журнал.

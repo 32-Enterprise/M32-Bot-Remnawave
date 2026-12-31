@@ -244,7 +244,7 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 // migrated говорит, что подписка перенесена из панели или из другого бота, как migratedSub в SQLite: отметка переноса
 // или снимок лимитов панели, он остаётся и после покупки тарифа.
 func migrated(sub core.Subscription) bool {
-	return sub.Imported || sub.Own.Username != ""
+	return sub.Imported || sub.Own.Reset != ""
 }
 
 // tookTrial говорит, что в этой подписке абонент взял пробный, как trialSub в SQLite: пробный взят, а подписка

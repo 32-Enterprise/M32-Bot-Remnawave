@@ -133,6 +133,15 @@ func (t *tx) SubByUser(userID int64) (core.Subscription, error) {
 	return core.Subscription{}, core.ErrNotFound
 }
 
+func (t *tx) PanelNameTaken(name string, subID int64) (bool, error) {
+	for _, s := range t.st.subs {
+		if s.Own.Username == name && s.ID != subID {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (t *tx) SubByPanel(ref string) (core.Subscription, error) {
 	for _, s := range t.st.subs {
 		if ref != "" && s.PanelUUID == ref {

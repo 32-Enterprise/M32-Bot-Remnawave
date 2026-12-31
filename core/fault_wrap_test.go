@@ -1017,6 +1017,13 @@ func (s faultTx) PaidSum(a0 int64) (_ int64, err error) {
 	return
 }
 
+func (s faultTx) PanelNameTaken(a0 string, a1 int64) (_ bool, err error) {
+	if err = s.f.hit("Tx.PanelNameTaken"); err == nil {
+		return s.Tx.PanelNameTaken(a0, a1)
+	}
+	return
+}
+
 func (s faultTx) Payment(a0 int64) (_ core.Payment, err error) {
 	if err = s.f.hit("Tx.Payment"); err == nil {
 		return s.Tx.Payment(a0)
