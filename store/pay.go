@@ -60,9 +60,12 @@ func (s *CoreStore) PendingPayments(ctx context.Context, before time.Time) ([]co
 }
 
 func (t *coreTx) CreatePayment(p core.Payment) (int64, error) {
+	// Номер выше и наибольшего из платежей, и границы, которую поднимает восстановление из бэкапа: номера, которые
+	// уже знают кассы, новым платежам не выдаются.
 	res, err := t.q.ExecContext(t.ctx,
-		`INSERT INTO payments (user_id, gateway, amount, ext_amount, ext_currency, recurring, status, external_id, created_at, source)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO payments (id, user_id, gateway, amount, ext_amount, ext_currency, recurring, status, external_id, created_at, source)
+		 VALUES (MAX((SELECT COALESCE(MAX(id), 0) FROM payments), (SELECT COALESCE(MAX(floor), 0) FROM payment_id_floor)) + 1,
+		         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.UserID, p.Gateway, p.Amount, p.ExtAmount, p.ExtCurrency, p.Recurring, string(p.Status), nullText(p.ExternalID), p.CreatedAt.Unix(), p.Source)
 	if err != nil {
 		return 0, mapErr(err)

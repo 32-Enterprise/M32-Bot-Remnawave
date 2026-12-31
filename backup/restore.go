@@ -13,9 +13,15 @@ import (
 // suffixes это файлы, из которых состоит база SQLite в режиме WAL.
 var suffixes = []string{"", "-wal", "-shm"}
 
+// paymentIDGap это запас номеров платежей при восстановлении: на платежи после бэкапа, которых не видно ни в бэкапе,
+// ни в заменяемой базе (её нет, она не читается или была не последней).
+const paymentIDGap = 1000
+
 // Restore подменяет базу dbPath расшифрованным бэкапом. Вызывающий держит замок базы (служба остановлена).
-// Порядок: расшифровка рядом с базой, проверка целостности, текущая база откладывается в
+// Порядок: расшифровка рядом с базой, проверка целостности, сдвиг номеров платежей, текущая база откладывается в
 // <база>.before-restore-<время>, бэкап встаёт на её место, готовая база проверяется ещё раз.
+// Номера будущих платежей идут выше наибольшего номера и в заменяемой базе, и в бэкапе, с запасом paymentIDGap:
+// номера, выданные после бэкапа, уже знают кассы.
 // Любая неудача возвращает всё как было. Возвращает путь к отложенной копии ("", если базы не было).
 func Restore(dbPath, backupPath string, secret []byte, now time.Time) (string, error) {
 	tmp := dbPath + ".restore-tmp"
@@ -26,6 +32,9 @@ func Restore(dbPath, backupPath string, secret []byte, now time.Time) (string, e
 	defer os.Remove(tmp)
 	if err := store.CheckFile(tmp); err != nil {
 		return "", fmt.Errorf("бэкап расшифрован, но база в нём негодная: %w", err)
+	}
+	if err := raisePaymentIDs(dbPath, tmp); err != nil {
+		return "", fmt.Errorf("номера платежей в бэкапе не сдвинуты, ничего не изменено: %w", err)
 	}
 
 	saved := dbPath + ".before-restore-" + now.UTC().Format(nameLayout)
@@ -53,6 +62,20 @@ func Restore(dbPath, backupPath string, secret []byte, now time.Time) (string, e
 		return "", nil
 	}
 	return saved, nil
+}
+
+// raisePaymentIDs поднимает границу номеров платежей в расшифрованном бэкапе tmp. Заменяемую базу dbPath, которой
+// нет или которая не читается, пропускает: тогда запас идёт от номеров бэкапа.
+func raisePaymentIDs(dbPath, tmp string) error {
+	own, err := store.TopPaymentID(tmp)
+	if err != nil {
+		return err
+	}
+	top, err := store.TopPaymentID(dbPath)
+	if err != nil {
+		top = 0
+	}
+	return store.RaisePaymentIDs(tmp, max(own, top)+paymentIDGap)
 }
 
 // moveSet переименовывает файл базы вместе с -wal и -shm. Сообщает, был ли основной файл.
