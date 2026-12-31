@@ -280,6 +280,29 @@ func TestAnswersExample(t *testing.T) {
 	}
 }
 
+// docs/install.md называет все ключи установщика и файла ответов, а раздел «Откат», куда ведёт карточка отката, есть.
+func TestDocMatchesScript(t *testing.T) {
+	doc := read(t, "../docs/install.md")
+	out, err := bash(t, nil, `key_rows; printf '%s\n' "${ANSWERS_NEED[@]}" "${ANSWERS_MAY[@]}"`)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	keys := regexp.MustCompile(`--[a-z-]+|\b[A-Z]+(_[A-Z]+)+\b|\bDOMAIN\b`).FindAllString(out, -1)
+	if len(keys) < 14 {
+		t.Fatalf("ключи не разобраны: %v", keys)
+	}
+	for _, k := range keys {
+		if !strings.Contains(doc, "| `"+k) && !strings.Contains(doc, ", `"+k+"` |") {
+			t.Errorf("в docs/install.md нет ключа %s", k)
+		}
+	}
+	for _, title := range []string{"Обновление", "Откат", "Удаление", "Если не вышло"} {
+		if !strings.Contains(doc, "\n## "+title+"\n") {
+			t.Errorf("в docs/install.md нет раздела «%s»", title)
+		}
+	}
+}
+
 func TestAnswersArgs(t *testing.T) {
 	for args, want := range map[string]string{
 		"--answers":                          "после --answers нужен файл",
