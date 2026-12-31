@@ -294,6 +294,11 @@ type Core struct {
 	importMu sync.Mutex
 	importAt atomic.Value // time.Time: когда был последний пробный прогон импорта
 	bcNext   atomic.Value // time.Time: раньше этого момента пачка рассылки не уходит
+	// bcStuck это абонент, которого ждёт рассылка, и сколько раз подряд (bcWait).
+	bcStuck struct {
+		user int64
+		n    int
+	}
 	botTitle atomic.Value // string: имя бота (first_name из getMe), запасное название сервиса
 	channels Channels
 	group    GroupTelegram

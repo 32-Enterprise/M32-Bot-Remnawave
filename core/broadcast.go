@@ -54,7 +54,7 @@ type Broadcast struct {
 }
 
 // BroadcastSender отправляет одно сообщение рассылки в личку. Ошибки: ErrRecipientGone (человек заблокировал бота
-// или удалил аккаунт), *RetryAfter (Telegram просит подождать), прочее это сбой этого сообщения.
+// или удалил аккаунт), *RetryAfter (Telegram просит подождать или с ним нет связи), прочее это сбой этого сообщения.
 type BroadcastSender interface {
 	Send(ctx context.Context, tgID int64, text, buttonText, buttonURL string) error
 }
@@ -66,8 +66,13 @@ var ErrRecipientGone = errors.New("получатель недоступен")
 // поэтому рассылка останавливается после первого отказа.
 var ErrMarkupRejected = errors.New("разметка отвергнута Telegram")
 
-// RetryAfter это ответ 429 Telegram: подождать столько секунд.
-type RetryAfter struct{ Seconds int }
+// RetryAfter просит повторить то же сообщение через столько секунд: ответ 429 Telegram или сбой связи с ним.
+type RetryAfter struct {
+	Seconds int
+	// Tries это сколько раз подряд рассылка ждёт одного абонента: потом он в неудачах, и очередь идёт дальше.
+	// 0 без предела.
+	Tries int
+}
 
 func (e *RetryAfter) Error() string {
 	return "Telegram просит подождать, повтор через " + itoa(int64(e.Seconds)) + " с"
