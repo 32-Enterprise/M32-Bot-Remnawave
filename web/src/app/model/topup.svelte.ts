@@ -30,6 +30,8 @@ export function autopayChoice(me: MeResponse | null) {
 export class TopupFlow {
   busy = $state(false)
   failure = $state('')
+  /** Наименьшая сумма кассы из отказа сервера, копейки. 0: отказ был не о сумме. */
+  min = $state(0)
   /** Ручная касса: реквизиты на экране. */
   manual = $state<TopupResponse | null>(null)
   /** Согласие на автоплатёж и условия, которые абонент видит до оплаты. */
@@ -68,6 +70,7 @@ export class TopupFlow {
     const { ep, router, tg, win } = this.#d
     this.busy = true
     this.failure = ''
+    this.min = 0
     const popup = openPopup(tg, win)
     let used = false
     try {
@@ -88,6 +91,7 @@ export class TopupFlow {
       }
     } catch (e) {
       this.failure = this.#text(e)
+      if (e instanceof ApiError && e.limit) this.min = e.limit.min
     } finally {
       if (!used) closePopup(popup)
       this.busy = false

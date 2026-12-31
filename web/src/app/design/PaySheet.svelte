@@ -27,6 +27,7 @@
   const sum = (kop: number) => money($t, kop, lang)
   let m = $state<MeResponse | null>(null)
   $effect(() => sheet.me.subscribe((v) => (m = v.status === 'ready' ? v.data : null)))
+  const trial = $derived(ask?.action === 'trialPaid' ? (m?.paid_trial ?? null) : null)
   const flow = $derived(sheet.topupFlow)
   // Выбор тарифа для автоплатежа: галка предлагается на шаге кассы, условия грузятся заранее.
   const pending = $derived(step.kind === 'topup' ? autopayChoice(m) : null)
@@ -46,9 +47,10 @@
     <h2 class="wd-title">{title}</h2>
 
     {#if step.kind === 'confirm' && ask.action !== 'topup'}
+      {#if trial && sheet.title}<p class="wd-note">{$t('app.trial_confirm', { days: trial.days, tariff: sheet.title })}</p>{/if}
       <dl class="wd-sum">
-        {#if sheet.title && ask.action !== 'buy'}<dt>{$t('app.buy_title')}</dt><dd>{sheet.title}</dd>{/if}
-        <dt>{$t('app.buy_period_title')}</dt>
+        {#if sheet.title && ask.action === 'giftBuy'}<dt>{$t('app.buy_title')}</dt><dd>{sheet.title}</dd>{/if}
+        <dt>{$t(ask.action === 'trialPaid' ? 'app.trial_period_title' : 'app.buy_period_title')}</dt>
         <dd>{$t('app.buy_days', { days: ask.days })}</dd>
         <dt>{$t('app.buy_price')}</dt>
         <dd class="num price">{sheet.price === null ? '…' : sum(sheet.price)}</dd>
@@ -56,13 +58,14 @@
         <dd class="num">{sum(sheet.balance)}</dd>
         {#if short > 0}<dt>{$t('app.buy_missing')}</dt><dd class="num">{sum(short)}</dd>{/if}
       </dl>
+      {#if trial && sheet.title}<p class="wd-note">{$t('app.trial_after', { tariff: sheet.title, days: ask.days })}</p>{/if}
       {#if sheet.queuedAt}<p class="wd-note">{$t('app.buy_queued', { date: date(sheet.queuedAt, lang) })}</p>{/if}
     {:else if step.kind === 'topup'}
-      <p class="wd-note">{$t('app.topup_amount')}: <b class="num">{sum(step.amount)}</b></p>
+      <p class="wd-note">{$t('app.topup_amount')}: <b class="num">{sum(sheet.amount)}</b></p>
       {#if sheet.gateways.length > 0}
         <div class="wd-gates" role="radiogroup" aria-label={$t('app.card_pay_method')}>
           {#each sheet.gateways as g (g.name)}
-            <button class="wd-gate" class:on={gate === g.name} type="button" role="radio" aria-checked={gate === g.name} disabled={!!m && !!flow?.gatewayOff(m, g.name)} onclick={() => (sheet.gateway = g.name)}>{g.title}</button>
+            <button class="wd-gate" class:on={gate === g.name} type="button" role="radio" aria-checked={gate === g.name} disabled={!!m && !!flow?.gatewayOff(m, g.name)} onclick={() => ((sheet.gateway = g.name), (sheet.failure = ''))}>{g.title}</button>
           {/each}
         </div>
       {:else}
@@ -99,7 +102,7 @@
       {#if step.kind === 'confirm'}
         <button class="btn" type="button" disabled={sheet.price === null || sheet.busy} onclick={() => sheet.pay()}>{payText()}</button>
       {:else if step.kind === 'topup'}
-        <button class="btn" type="button" disabled={!gate || sheet.busy} onclick={() => sheet.topup()}>{$t('app.buy_topup_diff', { amount: sum(step.amount) })}</button>
+        <button class="btn" type="button" disabled={!gate || sheet.busy} onclick={() => sheet.topup()}>{$t('app.buy_topup_diff', { amount: sum(sheet.amount) })}</button>
       {:else if step.kind === 'manual'}
         <button class="btn" type="button" onclick={() => sheet.check()}>{$t('app.topup_check')}</button>
       {:else if lost}

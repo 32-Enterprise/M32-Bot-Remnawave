@@ -170,7 +170,7 @@ func designPath(urlPath string) (sha, name string, ok bool) {
 // тоже), svg не страницей в браузере: из картинки svg тоже можно собрать страницу под адресом бота.
 func shown(name string, r *http.Request) bool {
 	dest := r.Header.Get("Sec-Fetch-Dest")
-	switch path.Ext(name) {
+	switch strings.ToLower(path.Ext(name)) {
 	case ".html":
 		return dest == "" || dest == "iframe"
 	case ".svg":

@@ -223,7 +223,7 @@ describe('каркас', () => {
     await out()
     expect(root.querySelector('.err')).toBeNull()
     expect(root.querySelector('.side')).not.toBeNull()
-    expect(root.querySelector('.page .note.danger')?.textContent).toContain('Ответ сервера не разобран')
+    expect(root.querySelector('.page .note.danger')?.textContent).toContain('Сервер не ответил, код 502')
     await out()
     expect(tries).toBe(2)
     expect(session.me).toBeNull()

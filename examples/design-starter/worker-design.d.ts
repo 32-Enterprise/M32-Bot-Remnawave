@@ -574,7 +574,7 @@ export interface Design extends Helpers {
     };
 }
 export interface ConnectOptions {
-    /** Сколько ждать кабинет, мс. По умолчанию 10 000. */
+    /** Сколько ждать ответа кабинета на hello, мс. По умолчанию 10 000. Дальше connect ждёт входа абонента без предела. */
     timeoutMs?: number;
     /** Ставить ли тему на корень страницы: data-theme и переменные --wd-*. По умолчанию да. */
     theme?: boolean;

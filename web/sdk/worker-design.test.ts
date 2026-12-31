@@ -45,8 +45,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** Страница кабинета с хостом моста и фрейм дизайна, в котором работает SDK. */
-function framed(methods: HostOptions['methods'], caps: MethodName[]) {
+/** Страница кабинета с хостом моста и фрейм дизайна, в котором работает SDK. opened: когда абонент вошёл. */
+function framed(methods: HostOptions['methods'], caps: MethodName[], opened: Promise<void> = Promise.resolve()) {
   const page = fakeWindow('null') // сообщения странице приходят из песочницы
   const frame = fakeWindow('https://bot.example.org')
   frame.parent = page
@@ -58,7 +58,7 @@ function framed(methods: HostOptions['methods'], caps: MethodName[]) {
     win: page as unknown as HostOptions['win'],
     methods,
     caps: () => caps,
-    init: async () => ({ mode: 'live', platform: 'ios', tg: { in: true, version: '8.0' }, lang: 'en', scheme: 'light', palette: me.palette, texts: { 'app.days': '{n|day|days}' }, insets: { top: 10, right: 0, bottom: 20, left: 0 }, viewport: { width: 390, height: 844 }, me }),
+    init: () => opened.then(() => ({ mode: 'live', platform: 'ios', tg: { in: true, version: '8.0' }, lang: 'en', scheme: 'light', palette: me.palette, texts: { 'app.days': '{n|day|days}' }, insets: { top: 10, right: 0, bottom: 20, left: 0 }, viewport: { width: 390, height: 844 }, me })),
     fail: (code) => ({ code, text: 'мост ' + code }),
     error: (e) => (e as { e: BridgeError }).e,
     onFallback: () => {},
@@ -137,6 +137,20 @@ describe('SDK против хоста кабинета', () => {
       }
       await flush()
       expect(got).toHaveLength(20)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('вход дольше предела: кабинет ответил на hello, connect ждёт init до входа абонента', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      let enter = () => {}
+      const { win } = framed({}, [], new Promise((r) => (enter = r)))
+      const answer = connect({ window: win }).catch((e: unknown) => e)
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      enter()
+      expect(await answer).toMatchObject({ mode: 'live', state: { lang: 'en' } })
     } finally {
       vi.useRealTimers()
     }

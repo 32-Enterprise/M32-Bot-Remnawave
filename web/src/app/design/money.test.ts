@@ -21,7 +21,15 @@ const me: MeResponse = {
   ],
 }
 const tariffs = golden<TariffsResponse>('tariffs')
-const DICT = { 'app.money': '{amount} ₽', 'app.buy_pay': 'Оплатить с баланса', 'app.buy_topup_diff': 'Пополнить на {amount}', 'app.wd_cancel': 'Отмена', 'app.autopay_label': 'Списывать автоматически' }
+const DICT = {
+  'app.trial_confirm': 'Пробный на {days|день|дня|дней}, затем «{tariff}»',
+  'app.trial_after': 'После пробного включится «{tariff}» на {days|день|дня|дней}',
+  'app.trial_period_title': 'Срок после пробного',
+  'app.buy_period_title': 'Срок покупки',
+  'app.buy_days': '{days|день|дня|дней}',
+  'app.topup_limits': 'Сумма для этого способа оплаты: от {min}',
+  'app.money': '{amount} ₽', 'app.buy_pay': 'Оплатить с баланса', 'app.buy_topup_diff': 'Пополнить на {amount}', 'app.wd_cancel': 'Отмена', 'app.autopay_label': 'Списывать автоматически',
+}
 
 let cleanup: (() => void) | undefined
 afterEach(() => {
@@ -154,6 +162,50 @@ describe('лист денег Worker', () => {
     s.button('Пополнить на 100 ₽').click()
     await settle()
     expect(topup).toHaveBeenCalledWith('yookassa', 10_000)
+  })
+
+  it('платный пробный: лист говорит, на сколько дней пробный и что включится после него', async () => {
+    const paidTrial = vi.fn(async () => ({}))
+    const s = setup({ paidTrial: paidTrial as never }, { paid_trial: { price: 1_000, days: 3, free_too: false } })
+    const done = s.sheet.open({ action: 'trialPaid', tariff_id: 1, days: 30 })
+    await settle()
+    const name = tariffs.tariffs.find((x) => x.id === 1)!.name
+    expect(s.root.textContent).toContain(`Пробный на 3 дня, затем «${name}»`)
+    expect(s.root.textContent).toContain(`После пробного включится «${name}» на 30 дней`)
+    const terms = [...s.root.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent])
+    expect(terms).toContainEqual(['Срок после пробного', '30 дней'])
+    expect(s.root.textContent).not.toContain('Срок покупки')
+    await s.sheet.pay()
+    expect(await done).toEqual({ action: 'trialPaid', status: 'paid' })
+    expect(paidTrial).toHaveBeenCalledWith(1, 30, 1_000, expect.any(String))
+  })
+
+  it('минимум кассы больше недостачи: после отказа лист предлагает минимум, у другой кассы снова недостача', async () => {
+    const short = new ApiError(402, { code: 'E3001', text: 'Не хватает', money: { price: 1_000, balance: 0, missing: 1_000 } })
+    const topup = vi.fn(async (name: string, sum: number) => {
+      if (name === 'yookassa' && sum < 10_000) throw new ApiError(400, { code: 'E4001', text: 'Сумма не подходит', limit: { min: 10_000, max: 0 } })
+      return { payment_id: 7, url: 'https://pay.example.org/7', invoice_link: '', details: '' }
+    })
+    const payment = vi.fn(async () => ({ id: 7, status: 'paid', amount: 10_000 }))
+    const gateways = [{ name: 'yookassa', title: 'Карта' }, { name: 'tbank', title: 'Т-Банк' }]
+    const s = setup({ paidTrial: vi.fn(async () => Promise.reject(short)), topup: topup as never, payment: payment as never }, { balance: 0, gateways, paid_trial: { price: 1_000, days: 3, free_too: false } })
+    const done = s.sheet.open({ action: 'trialPaid', tariff_id: 1, days: 30 })
+    await settle()
+    s.button('Пополнить на 10 ₽').click()
+    await settle()
+    s.button('Пополнить на 10 ₽').click()
+    await settle()
+    expect(s.sheet.failure).toBe('Сумма для этого способа оплаты: от 100 ₽')
+    expect(s.button('Пополнить на 100 ₽')).toBeTruthy()
+    s.button('Т-Банк').click()
+    flushSync()
+    expect(s.button('Пополнить на 10 ₽')).toBeTruthy()
+    expect(s.sheet.failure).toBe('') // пределы были про другую кассу
+    s.button('Карта').click()
+    flushSync()
+    s.button('Пополнить на 100 ₽').click()
+    expect(await done).toEqual({ action: 'trialPaid', status: 'paid', payment_id: 7 })
+    expect(topup.mock.calls).toEqual([['yookassa', 1_000], ['yookassa', 10_000]])
   })
 
   it('закрыл до оплаты: E7005, списаний нет', async () => {
