@@ -234,6 +234,9 @@ const (
 	PayExpired  PayStatus = "expired"
 	PayRefunded PayStatus = "refunded"
 	PayFailed   PayStatus = "failed"
+	// PayReview: касса подтвердила оплату не на ту сумму, деньги не зачислены. Кассу о платеже больше не спрашивают,
+	// он не истекает и ждёт решения админа. Его ещё может зачислить уведомление кассы о верной сумме или закрыть возврат.
+	PayReview PayStatus = "review"
 )
 
 // Payment это платёж через кассу.

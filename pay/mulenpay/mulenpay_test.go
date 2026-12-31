@@ -34,6 +34,12 @@ func read(t testing.TB, name string) string {
 // fakeAPI отдаёт записанные ответы. Платёж 4821 помнит сумму и номер из счёта; статус берёт из файла.
 func fakeAPI(t *testing.T, statusFile string) *httptest.Server {
 	t.Helper()
+	return fakeAPIAmount(t, statusFile, "")
+}
+
+// fakeAPIAmount то же, но статус платежа приходит с суммой paid; пустая: сумма из счёта.
+func fakeAPIAmount(t *testing.T, statusFile, paid string) *httptest.Server {
+	t.Helper()
 	var uuid, amount string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer key-1" {
@@ -51,7 +57,11 @@ func fakeAPI(t *testing.T, statusFile string) *httptest.Server {
 			}
 			_, _ = w.Write([]byte(read(t, "create_ok.json")))
 		case r.Method == http.MethodGet && r.URL.Path == "/v2/payments/4821":
-			_, _ = w.Write([]byte(strings.NewReplacer("{{UUID}}", uuid, "{{AMOUNT}}", amount).Replace(read(t, statusFile))))
+			sum := amount
+			if paid != "" {
+				sum = paid
+			}
+			_, _ = w.Write([]byte(strings.NewReplacer("{{UUID}}", uuid, "{{AMOUNT}}", sum).Replace(read(t, statusFile))))
 		default:
 			http.NotFound(w, r)
 		}
@@ -116,9 +126,9 @@ func TestUnsignedHookAsksAPI(t *testing.T) {
 	if err != nil || ev.Status != core.PayPaid || ev.ExtAmount != 30050 {
 		t.Fatalf("без подписи при статусе API «оплачен»: %+v %v", ev, err)
 	}
-	// Сумма вебхука другая: наружу уходит она, ядро отклонит.
-	if ev, _ = g.Verify(hook(t, p, 100, "")); ev.ExtAmount != 100 {
-		t.Fatalf("сумма вебхука потеряна: %+v", ev)
+	// Сумма вебхука другая: ядру уходит -1, оно отклонит.
+	if ev, _ = g.Verify(hook(t, p, 100, "")); ev.ExtAmount != -1 {
+		t.Fatalf("сумма вебхука не сошлась с API: %+v", ev)
 	}
 }
 
@@ -184,4 +194,23 @@ func FuzzVerify(f *testing.F) {
 		srv := fakeAPI(t, "status_paid.json")
 		return New(full, srv.URL, srv.Client())
 	})
+}
+
+// Вебхук называет сумму счёта, а API кассы меньшую: ядру уходит сумма -1, и оплата не зачисляется.
+func TestHookAmountMismatchNotCredited(t *testing.T) {
+	srv := fakeAPIAmount(t, "status_paid.json", "100.00")
+	g := New(full, srv.URL, srv.Client())
+	p := create(t, g)
+	if ev, err := g.Verify(hook(t, p, 30050, "sk-test")); err != nil || ev.ExtAmount != -1 {
+		t.Errorf("вебхук на 300,50 ₽, в API 100 ₽: %+v (%v)", ev, err)
+	}
+	e := gatewaytest.NewEnv(t, g)
+	q, _, err := e.Core.CreatePayment(t.Context(), e.User.ID, "mulenpay", 30000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Post(hook(t, e.Store.Payment(q.ID), 30000, "sk-test"))
+	if b := e.Balance(t); b != 0 {
+		t.Fatalf("зачислено %d по сумме вебхука", b)
+	}
 }

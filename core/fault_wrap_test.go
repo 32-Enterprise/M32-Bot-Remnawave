@@ -982,6 +982,13 @@ func (s faultTx) MarkRefunded(a0 int64, a1 time.Time) (_ bool, err error) {
 	return
 }
 
+func (s faultTx) MarkReview(a0 int64) (_ bool, err error) {
+	if err = s.f.hit("Tx.MarkReview"); err == nil {
+		return s.Tx.MarkReview(a0)
+	}
+	return
+}
+
 func (s faultTx) OfferByPayment(a0 int64) (_ core.ConsentOffer, err error) {
 	if err = s.f.hit("Tx.OfferByPayment"); err == nil {
 		return s.Tx.OfferByPayment(a0)

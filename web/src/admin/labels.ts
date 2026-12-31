@@ -14,6 +14,7 @@ export const payStatus: Record<string, string> = {
   expired: 'истёк',
   refunded: 'возвращён',
   failed: 'ошибка',
+  review: 'на проверке',
 }
 
 export const ledgerReason: Record<string, string> = {

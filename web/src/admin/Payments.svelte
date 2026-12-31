@@ -24,6 +24,7 @@
   const STATUSES = [
     { id: '', title: 'Все' },
     { id: 'pending', title: 'Ждут кассы' },
+    { id: 'review', title: 'На проверке' },
     { id: 'paid', title: 'Оплачены' },
     { id: 'expired', title: 'Не оплачены' },
     { id: 'failed', title: 'Ошибка' },

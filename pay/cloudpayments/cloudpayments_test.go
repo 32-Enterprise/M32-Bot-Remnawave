@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -34,11 +35,18 @@ func good() cfg { return cfg{keyPublicID: testID, keySecret: testSecret} }
 // sample берёт записанный пример и подставляет номер платежа и сумму.
 func sample(t *testing.T, name string, id, amount int64) string {
 	t.Helper()
+	return sampleAt(t, name, id, amount, time.Now())
+}
+
+// sampleAt то же, что sample, а время уведомления (DateTime в UTC) это at.
+func sampleAt(t *testing.T, name string, id, amount int64, at time.Time) string {
+	t.Helper()
 	b, err := os.ReadFile("testdata/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.NewReplacer("{{ID}}", strconv.FormatInt(id, 10), "{{AMOUNT}}", pay.Rubles(amount)).Replace(string(b))
+	return strings.NewReplacer("{{ID}}", strconv.FormatInt(id, 10), "{{AMOUNT}}", pay.Rubles(amount),
+		"{{DATETIME}}", url.QueryEscape(at.UTC().Format(time.DateTime))).Replace(string(b))
 }
 
 // fakeAPI изображает API CloudPayments: проверяет Basic-вход и отдаёт записанные ответы.
@@ -83,7 +91,11 @@ func fakeAPIWith(t *testing.T, find func(id int64) (string, int64)) *httptest.Se
 
 func hook(t *testing.T, name, secret string, id, amount int64) *http.Request {
 	t.Helper()
-	body := sample(t, name, id, amount)
+	return signed(sample(t, name, id, amount), secret)
+}
+
+// signed это уведомление с телом body, подписанное секретом secret.
+func signed(body, secret string) *http.Request {
 	r := httptest.NewRequest(http.MethodPost, "/pay/cloudpayments", strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	r.Header.Set("Content-HMAC", sign([]byte(body), secret))
@@ -370,11 +382,13 @@ func newTokenAPI(t *testing.T) (*tokenAPI, *httptest.Server) {
 
 func payHook(t *testing.T, id, amount int64, token string) *http.Request {
 	t.Helper()
-	body := strings.ReplaceAll(sample(t, "notify_pay_token.form", id, amount), "{{TOKEN}}", token)
-	r := httptest.NewRequest(http.MethodPost, "/pay/cloudpayments", strings.NewReader(body))
-	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	r.Header.Set("Content-HMAC", sign([]byte(body), testSecret))
-	return r
+	return payHookAt(t, id, amount, token, time.Now())
+}
+
+// payHookAt то же, что payHook, а оплата проведена у кассы в at.
+func payHookAt(t *testing.T, id, amount int64, token string, at time.Time) *http.Request {
+	t.Helper()
+	return signed(strings.ReplaceAll(sampleAt(t, "notify_pay_token.form", id, amount, at), "{{TOKEN}}", token), testSecret)
 }
 
 func TestRecurringSuite(t *testing.T) {
@@ -382,10 +396,13 @@ func TestRecurringSuite(t *testing.T) {
 	g := New(good(), srv.URL, srv.Client())
 	gatewaytest.RunRecurring(t, gatewaytest.RecurCase{
 		Gateway: g, Amount: 25000, Method: "tok-ok-12345678", Declined: "tok-declined-9999",
+		// Часы ядра в наборе уходят вперёд, поэтому оплата у кассы в момент создания платежа, а не сейчас.
 		Saved: func(p core.Payment, ext int64, method string) *http.Request {
-			return payHook(t, p.ID, ext, method)
+			return payHookAt(t, p.ID, ext, method, p.CreatedAt)
 		},
-		Charged: func(p core.Payment, ext int64) *http.Request { return payHook(t, p.ID, ext, "tok-ok-12345678") },
+		Charged: func(p core.Payment, ext int64) *http.Request {
+			return payHookAt(t, p.ID, ext, "tok-ok-12345678", p.CreatedAt)
+		},
 		Charges: a.charges,
 	})
 }

@@ -87,7 +87,7 @@
         {:else if watch?.failure}
           <p>{watch.failure}</p>
         {:else if watch?.gaveUp}
-          <p>{$t('app.pay_gave_up')}</p>
+          <p>{$t(watch.gaveUp)}</p>
         {:else}
           <p>{$t('app.pay_waiting')}</p>
           <p class="wd-note">{$t(watch?.offline ? 'app.offline' : 'app.pay_waiting_hint')}</p>

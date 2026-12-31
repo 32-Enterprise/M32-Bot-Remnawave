@@ -27,6 +27,13 @@ describe('платежи на эталоне API', () => {
     expect(payView({ ...p, gateway: 'новая', can_refund: true }).canRefund).toBe(true)
   })
 
+  it('платёж на проверке: свой статус и почему он ждёт', () => {
+    const row = payView({ ...list.items[0]!, status: 'review' })
+    expect([row.status, row.tone, row.pending]).toEqual(['На проверке', 'warn', false])
+    expect(row.review).toBe('Пришла не та сумма, деньги не зачислены')
+    expect(payView({ ...list.items[0]!, status: 'failed' }).review).toBe('')
+  })
+
   it('фильтр касс из ответа сервера', () => {
     const opts = gatewayOptions(list.gateways)
     expect(opts[0]).toEqual({ id: '', title: 'Все кассы' })

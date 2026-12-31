@@ -14,7 +14,7 @@ export function payView(p: AdminPayment) {
     gateway: p.gateway_title || p.gateway,
     amount: rub(p.amount),
     status: cap(payStatus[p.status] ?? p.status),
-    tone: (p.status === 'paid' ? 'ok' : p.status === 'failed' ? 'danger' : p.status === 'pending' ? 'warn' : 'muted') as Tone,
+    tone: (p.status === 'paid' ? 'ok' : p.status === 'failed' ? 'danger' : p.status === 'pending' || p.status === 'review' ? 'warn' : 'muted') as Tone,
     created: dt(p.created_at),
     createdAt: p.created_at,
     at: p.at,
@@ -23,6 +23,8 @@ export function payView(p: AdminPayment) {
     paid: dt(p.paid_at),
     canConfirm: p.can_confirm,
     canRefund: p.can_refund,
+    // Касса подтвердила другую сумму: почему платёж ждёт админа.
+    review: p.status === 'review' ? 'Пришла не та сумма, деньги не зачислены' : '',
     // Частичные возвраты кассы: сколько вернули всего и когда последний. Зачисление они не отменяют.
     partRefund: p.part_refunded > 0 ? `Частично возвращено ${rub(p.part_refunded)} (${dt(p.part_refunded_at)})` : '',
   }

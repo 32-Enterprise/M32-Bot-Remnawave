@@ -54,8 +54,8 @@
     <h1>{$t('app.pay_' + watch.payment.status)}</h1>
     <button class="w-btn w-tap" type="button" onclick={() => router.go('/topup')}>{$t('app.pay_again')}</button>
   {:else if phase === 'late'}
-    <h1>{$t('app.wallet_pay_late')}</h1>
-    <p class="say">{$t('app.pay_gave_up')}</p>
+    <h1>{$t(watch.payment?.status === 'review' ? 'app.pay_title' : 'app.wallet_pay_late')}</h1>
+    {#if watch.gaveUp}<p class="say">{$t(watch.gaveUp)}</p>{/if}
     {#if m && supportOn(m)}
       {@const link = supportLink(m)}
       <button class="w-btn soft w-tap" type="button" onclick={() => openChat(tg, win, link)}>{$t('app.tile_support')}</button>

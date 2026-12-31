@@ -194,6 +194,8 @@ var appDefs = []Def{
 	{Key: "app.pay_refunded", Default: "Платёж возвращён", En: "The payment was refunded"},
 	{Key: "app.pay_again", Default: "Попробовать снова", En: "Try again"},
 	{Key: "app.pay_home", Default: "На главную", En: "Home"},
+	{Key: "app.pay_review", Default: "Платёж на проверке. Пришла не та сумма, что в счёте: поддержка всё проверит и напишет вам, деньги не потеряются.",
+		En: "Your payment is under review. The amount received doesn't match the invoice: support will check it and get back to you, the money won't be lost."},
 	{Key: "app.pay_gave_up", Default: "Оплата пока не найдена. Если вы уже заплатили, напишите в поддержку.", En: "No payment found yet. If you've already paid, please contact support."},
 
 	// Устройства, рефералка, промокод, история.

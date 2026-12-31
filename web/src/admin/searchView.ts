@@ -89,7 +89,7 @@ function paymentHits(r: AdminSearch): Hit[] {
       side: dt(p.created_at),
       href: place('payments', String(p.id)),
       icon: p.status === 'failed' ? 'alert' : 'rub',
-      tone: p.status === 'failed' ? 'danger' : p.status === 'pending' ? 'warn' : undefined,
+      tone: p.status === 'failed' ? 'danger' : p.status === 'pending' || p.status === 'review' ? 'warn' : undefined,
       details: [
         ['Статус', payStatus[p.status] ?? p.status],
         ['Касса', gw],

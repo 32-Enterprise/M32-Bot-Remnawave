@@ -255,6 +255,8 @@ var botDefs = []Def{
 		En: "The {amount} payment was refunded."},
 	{Key: "pay.status.failed", Params: []string{"amount"}, Default: "Платёж на {amount} не прошёл. Попробуйте ещё раз или выберите другой способ.",
 		En: "The {amount} payment didn't go through. Try again or choose another method."},
+	{Key: "pay.status.review", Params: []string{"amount"}, Default: "Платёж на {amount} на проверке. Пришла не та сумма, что в счёте: поддержка всё проверит и напишет вам, деньги не потеряются.",
+		En: "Your {amount} payment is under review. The amount received doesn't match the invoice: support will check it and get back to you, the money won't be lost."},
 	{Key: "btn.check_pay", Default: "Проверить оплату",
 		En: "Check payment"},
 	{Key: "connect.title", Default: "<b>Подключение</b>\n\n1. Скачайте приложение\n2. Нажмите «Добавить в …», приложение откроется само\n3. Включите VPN в приложении\n\nДля другого устройства скопируйте ссылку и добавьте её в приложение вручную.",
