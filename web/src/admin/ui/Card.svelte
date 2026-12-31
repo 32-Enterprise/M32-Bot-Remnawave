@@ -32,7 +32,6 @@
     border: 1px solid var(--rule-2);
     border-radius: var(--r-m);
     background: var(--surface);
-    box-shadow: var(--card-shadow);
   }
   .card-h {
     display: flex;

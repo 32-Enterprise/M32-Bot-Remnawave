@@ -23,7 +23,7 @@ describe('устройства: подписи', () => {
     expect(deviceSeen(dev({ seen_days: 0 }), t)).toBe('app.devices_seen_today')
     expect(deviceSeen(dev({ seen_days: 1 }), t)).toBe('app.devices_seen_yesterday')
     expect(deviceSeen(dev({ seen_days: 5 }), t)).toBe('app.devices_seen_days 5')
-    expect(deviceDetails(dev({ name: 'Мой', platform: 'iOS', app: 'Happ', seen_days: 0 }), t)).toBe('iOS · Happ · app.devices_seen_today')
+    expect(deviceDetails(dev({ name: 'Мой', platform: 'iOS', app: 'Happ', seen_days: 0 }), t)).toBe('iOS, Happ, app.devices_seen_today')
     expect(deviceDetails(dev({ name: '', model: '', platform: 'iOS', app: '', seen_days: null }), t)).toBe('')
   })
 

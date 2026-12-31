@@ -84,7 +84,7 @@
   .editor {
     display: grid;
     gap: 8px;
-    padding: 0 16px;
+    padding: 0 8px;
   }
   .input {
     position: relative;
@@ -114,7 +114,7 @@
     align-items: center;
     gap: 8px;
     margin: 6px -16px 0;
-    padding: 10px 16px;
+    padding: 10px 8px;
     border-top: 1px solid var(--rule-2);
     background: var(--fill-1);
     color: var(--ink-3-fill);
@@ -140,11 +140,11 @@
   }
   @media (max-width: 640px) {
     .editor {
-      padding-inline: 14px;
+      padding-inline: 8px;
     }
     .savebar {
       margin-inline: -14px;
-      padding-inline: 14px;
+      padding-inline: 8px;
     }
   }
 </style>

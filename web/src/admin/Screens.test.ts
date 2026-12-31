@@ -204,14 +204,20 @@ describe('Тексты: фильтры и страницы', () => {
 })
 
 describe('Кассы', () => {
-  it('касса строкой с метками и выключателем, срок применения по признаку restart', async () => {
+  // Вторая касса эталона без ключей: на экране обе группы.
+  const twoGroups = () => {
     const list = golden<AdminGatewayList>('admin_gateways')
+    return { ...list, items: list.items.map((g, i) => (i === 1 ? { ...g, enabled: false, configured: false } : g)) }
+  }
+
+  it('включённая касса первой группой с выключателем, срок применения по признаку restart', async () => {
+    const list = twoGroups()
     const calls = fakeServer({ 'GET /gateways': list, 'POST /settings/set': { pending: false, confirm_id: 0, expires_at: null } })
     const root = await showScreen(Gateways)
     expect(root.querySelector('.gw b')?.textContent).toBe('Перевод по реквизитам')
-    // Состояние и ключи метками: включённая касса с ключами зелёная
-    const first = root.querySelectorAll('.gw')[0]!.querySelectorAll('.pill')
-    expect([...first].map((p) => p.className.replace(/\s*svelte-\S+/g, ''))).toEqual(['pill ok'])
+    // Состояние говорит группа, метки у исправной кассы нет.
+    expect([...root.querySelectorAll('.group h2')].map((h) => h.textContent)).toEqual(['Включены2', 'Ключи не заполнены1'])
+    expect(root.querySelector('.gw .pill')).toBeNull()
     // Настройки кассы закрыты, пока их не раскрыли.
     expect(root.querySelector('#set-manual\\.max')).toBeNull()
     const sw = root.querySelector<HTMLInputElement>('.gw input[role=switch]')!
@@ -238,16 +244,15 @@ describe('Кассы', () => {
     expect([...root.querySelectorAll('.gw select')]).toHaveLength(0)
   })
 
-  it('у кассы одна метка, без повторов подписи у выключателя и без «ждут ответа»', async () => {
-    fakeServer({ 'GET /gateways': golden<AdminGatewayList>('admin_gateways') })
+  it('метка только у включённой кассы без ключей, последняя оплата только у включённых и плативших', async () => {
+    const list = twoGroups()
+    const items = list.items.map((g, i) => (i === 0 ? { ...g, enabled: true, configured: false } : g))
+    fakeServer({ 'GET /gateways': { ...list, items } })
     const root = await showScreen(Gateways)
-    for (const gw of root.querySelectorAll('.gw')) {
-      expect(gw.querySelectorAll('.pill').length).toBeLessThanOrEqual(1)
-      // «Включена» только на метке: у выключателя подписи нет.
-      expect(gw.textContent?.match(/Включена/g)?.length ?? 0).toBeLessThanOrEqual(1)
-    }
+    expect([...root.querySelectorAll('.gw .pill')].map((p) => p.textContent)).toEqual(['Включена, но ключей нет'])
+    const off = [...root.querySelectorAll('.group')].at(-1)!
+    expect(off.querySelector('small')).toBeNull()
     expect(root.textContent).not.toMatch(/Сначала заполните ключи|ждут ответа/)
-    expect(root.querySelector('.lead')).toBeNull()
   })
 
   it('«Настроить» раскрывает и сворачивает настройки кассы', async () => {

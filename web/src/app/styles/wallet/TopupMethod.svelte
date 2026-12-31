@@ -7,7 +7,7 @@
   import { useApp } from '../../context'
   import { autopayChoice, type TopupFlow, visibleGateways } from '../../model/topup.svelte'
   import { featureOn } from '../../model/sections'
-  import { gatewayMark } from './gateway'
+  import { gatewayIcon } from './gateway'
   import I from './I.svelte'
 
   interface Props {
@@ -28,7 +28,6 @@
 
 <section class="w-group w-rise d1">
   <button class="w-row big w-tap" type="button" onclick={() => router.go('/topup')}>
-    <span class="w-sq lg" style:--c="var(--w-sq-green)"><I name="plus" /></span>
     <span class="w-t">
       <b>{$t('app.topup_amount')}</b>
       {#if featureOn(me.features, 'balance')}<small class="w-num">{$t('app.wallet_on_balance', { amount: cash(me.balance) })}</small>{/if}
@@ -44,10 +43,9 @@
   <h2 class="w-q">{$t('app.wallet_q_method')}</h2>
   <div class="w-group w-rise d2" role="radiogroup" aria-label={$t('app.wallet_q_method')}>
     {#each list as g (g.name)}
-      {@const mark = gatewayMark(g.name)}
       {@const on = g.name === gw}
       <button class="w-row w-tap" class:sel={on} class:off={flow.agree && flow.gatewayOff(me, g.name)} type="button" role="radio" aria-checked={on} disabled={flow.gatewayOff(me, g.name)} onclick={() => (chosen = g.name)}>
-        <span class="w-sq" style:--c={mark.color}><I name={mark.icon} /></span>
+        <span class="w-sq"><I name={gatewayIcon(g.name)} /></span>
         <span class="w-t"><b>{g.title}</b></span>
         <span class="w-radio">{#if on}<I name="check" />{/if}</span>
       </button>
@@ -56,7 +54,6 @@
   {#if pending}
     <section class="w-group w-gap">
       <button class="w-row w-tap" type="button" role="switch" aria-checked={flow.agree} disabled={flow.termsAmount === 0} onclick={() => (flow.agree = !flow.agree)}>
-        <span class="w-sq"><I name="renew" /></span>
         <span class="w-t"><b>{$t('app.autopay_label')}</b></span>
         <span class="w-switch" class:on={flow.agree} aria-hidden="true"></span>
       </button>

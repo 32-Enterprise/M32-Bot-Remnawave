@@ -6,7 +6,6 @@
   import type { MeResponse } from '../../../lib/types.gen'
   import type { SubActions } from '../../model/sub.svelte'
   import Ask from './Ask.svelte'
-  import I from './I.svelte'
 
   interface Props {
     act: SubActions
@@ -20,7 +19,6 @@
 {#if s && !s.trial && !s.imported}
   <section class="w-group w-gap">
     <button class="w-row big w-tap" type="button" role="switch" aria-checked={s.auto_renew} disabled={act.busy} onclick={() => act.autorenew(!s.auto_renew)}>
-      <span class="w-sq" style:--c="var(--w-sq-green)"><I name="renew" /></span>
       <span class="w-t"><b>{$t('app.wallet_autorenew')}</b><small class="wrap">{$t('app.wallet_autorenew_hint')}</small></span>
       <span class="w-switch" class:on={s.auto_renew} aria-hidden="true"></span>
     </button>
@@ -32,7 +30,6 @@
   {@const pr = c.can_confirm ? c.proposal : null}
   <section class="w-group w-gap">
     <div class="w-row big">
-      <span class="w-sq" style:--c="var(--w-sq-brand)"><I name="card" /></span>
       <span class="w-t">
         <b>{$t('app.autopay_title')}</b>
         <small class="wrap">
@@ -51,7 +48,6 @@
   {@const n = s.next}
   <section class="w-group w-gap">
     <div class="w-row big">
-      <span class="w-sq" style:--c={n.gift ? 'var(--w-sq-pink)' : 'var(--w-sq-orange)'}><I name={n.gift ? 'gift' : 'clock'} /></span>
       <span class="w-t"><small class="wrap text">{$t(n.gift ? 'app.sub_next_gift' : 'app.sub_next', { date: date(n.starts_at, me.lang), tariff: n.tariff })}</small></span>
     </div>
     {#if !n.gift}

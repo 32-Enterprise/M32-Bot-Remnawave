@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Плашка предупреждения «Кошелька» первой в листе: квадрат цвета повода, как у строк вида, суть, пояснение
+  // Плашка предупреждения «Кошелька» первой в листе: знак цвета повода, суть, пояснение
   // и своя кнопка. Что предупреждать, решает модель (homeNotice); повода нет, плашки нет. На телефоне кнопка
   // уходит под текст, к его левому краю.
   import { useT } from '../../../lib/context'
@@ -22,7 +22,7 @@
 {#if n}
   <div class="wrap">
     <div class="w-group notice {n.tone}" role="status">
-      <span class="w-sq lg"><I name={n.kind === 'no_devices' ? 'plug' : 'alert'} /></span>
+      <span class="w-sq"><I name={n.kind === 'no_devices' ? 'plug' : 'alert'} /></span>
       <p><b>{$t(n.title.key, n.title.vars)}</b>{$t(n.text.key, n.text.vars)}</p>
       <button class="go w-tap" type="button" onclick={() => router.go(n.action.to)}>{$t(n.action.key)}</button>
     </div>

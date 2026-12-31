@@ -92,7 +92,6 @@ describe('главная «Кошелька»', () => {
     expect(root.textContent).toContain('250 ₽')
     expect(root.textContent).toContain('за 30 дней')
     expect(root.querySelector('[aria-label="app.home_copy"]')).not.toBeNull()
-    expect(root.querySelectorAll('.w-op')).toHaveLength(3)
     expect(root.textContent).toContain('app.reason_topup')
   })
 

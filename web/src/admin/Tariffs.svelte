@@ -153,12 +153,9 @@
   .pers {
     display: inline-flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 4px 20px;
   }
   .per {
-    padding: 2px 8px;
-    border: 1px solid var(--rule-2);
-    border-radius: var(--r-xs);
     color: var(--ink-3);
     white-space: nowrap;
   }

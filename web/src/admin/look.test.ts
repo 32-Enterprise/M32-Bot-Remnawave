@@ -116,24 +116,6 @@ describe('контраст', () => {
     }
   })
 
-  // Плашки «Нужно внимание»: суть цветом повода (у обычного дела цветом текста), пояснение вторым текстом, номера
-  // абонентов цветом текста с подчёркиванием.
-  it('плашки «Нужно внимание» держат 4.5 на всех палитрах в обеих темах', () => {
-    const plates: [string, string][] = [
-      ['danger-bg', 'danger-fg'],
-      ['warn-bg', 'warn-fg'],
-      ['accent-bg', 'text'],
-    ]
-    for (const { name, env } of cases) {
-      for (const [bg, title] of plates) {
-        for (const ink of [title, 'ink-2', 'text']) {
-          const c = contrast(color(`var(--${ink})`, env), color(`var(--${bg})`, env))
-          expect(c, `${name} ${ink} на ${bg}`).toBeGreaterThanOrEqual(4.5)
-        }
-      }
-    }
-  })
-
   it('фон метки: 12% цвета статуса поверх поверхности', () => {
     for (const st of ['ok', 'warn', 'danger']) expect(light[`${st}-bg`]).toBe(`color-mix(in srgb, var(--${st}) 12%, var(--surface))`)
   })
@@ -171,7 +153,7 @@ const ALLOW: { prop: RegExp; sel: RegExp }[] = [
   { prop: /^accent-color$/, sel: /checkbox|radio|progress/ },
 ]
 const PREVIEWS = ['./ChatMock.svelte', './RichPreview.svelte', './KabPhone.svelte']
-const CHARTS = ['./BarChart.svelte']
+const CHARTS = ['./SalesChart.svelte']
 
 describe('цвет бренда только в разрешённых местах', () => {
   const sources = [
@@ -202,31 +184,30 @@ describe('цвет бренда только в разрешённых мест�
     }
   })
 
-  it('графики берут цвет бренда только знаками данных: столбик заливкой, линия обводкой', () => {
+  it('графики берут цвет бренда только знаками данных: столбик, линия, просвет, точка и подпись конца', () => {
     for (const name of CHARTS) {
-      for (const r of rules(styleOf(files[name] ?? ''))) {
-        if (/var\(--(accent|link)\)/.test(r.body)) expect(r.body, `${name} ${r.sel}`).toMatch(/^\s*(fill|stroke): var\(--link\);\s*$/)
-        if (/var\(--(accent|link)\)/.test(r.body)) expect(r.sel, name).toMatch(/^\.(bar|cur)$/)
+      const src = files[name]
+      expect(src, name).toBeDefined()
+      for (const r of rules(styleOf(src ?? ''))) {
+        if (/var\(--(accent|link)\)/.test(r.body)) expect(r.sel, name).toMatch(/^(\.bar|\.bar\.off|path\.cur|\.ahead|\.dot|\.end b)$/)
       }
     }
   })
 
-  it('тон бренда только у подложки меню (5% к фону в светлой, 7% в тёмной) и плашки обычного дела', () => {
+  it('подложка меню это фон палитры, тона бренда в токенах нет', () => {
     const darkOwn = block(tokens, "html:root[data-theme='dark']")
-    expect(tokens).not.toMatch(/--(tint|nav-on):/)
-    expect(light.side).toBe('color-mix(in srgb, var(--accent) 5%, var(--bg))')
-    expect(darkOwn.side).toBe('color-mix(in srgb, var(--accent) 7%, var(--bg))')
-    for (const [k, v] of [...Object.entries(light), ...Object.entries(darkOwn)]) if (/var\(--accent\)/.test(v)) expect(['side', 'accent-bg'], k).toContain(k)
-    expect(light['accent-bg']).toBe('color-mix(in srgb, var(--accent) 7%, var(--surface))')
+    expect(light.side).toBe('var(--bg)')
+    expect(darkOwn.side).toBeUndefined()
+    for (const [k, v] of [...Object.entries(light), ...Object.entries(darkOwn)]) expect(v, k).not.toMatch(/var\(--accent\)/)
     const users = sources.filter((x) => /var\(--side\)/.test(x.src)).map((x) => x.name)
     expect(users).toEqual(['./ui/Sidebar.svelte'])
   })
 
-  it('выбранный пункт меню залит брендом, подписи групп заглавными', () => {
+  it('выбранный пункт меню залит брендом, подписи групп обычными буквами', () => {
     const at = (sel: string) => rules(base).find((r) => r.sel === sel)?.body ?? ''
     expect(at('.nav a.on')).toMatch(/background:\s*var\(--accent\);\s*color:\s*var\(--accent-text\)/)
     expect(at('.nav a.on svg.i')).toMatch(/color:\s*currentColor/)
-    expect(at('.nav .grp-t')).toMatch(/text-transform:\s*uppercase/)
+    expect(at('.nav .grp-t')).not.toMatch(/text-transform|letter-spacing/)
     expect(rules(styleOf(files['./ui/Sidebar.svelte'] ?? '')).find((r) => r.sel === '.side')?.body).toMatch(/background:\s*var\(--side\)/)
   })
 })

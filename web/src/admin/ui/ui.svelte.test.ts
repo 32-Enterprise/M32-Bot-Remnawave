@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushSync, render } from '../../lib/testing/mountTexts'
 import ConfirmBar from './ConfirmBar.svelte'
 import DangerZone from './DangerZone.svelte'
+import Figures from './Figures.svelte'
 import Money from './Money.svelte'
 import ScreenHead from './ScreenHead.svelte'
-import Stats from './Stats.svelte'
 import Table from './Table.svelte'
 import Toggle from './Toggle.svelte'
 import Toolbar from './Toolbar.svelte'
@@ -118,20 +118,23 @@ describe('таблица', () => {
   })
 })
 
-describe('полоса цифр со стрелкой к прошлому периоду', () => {
-  it('стрелка и подпись цветом по смыслу', () => {
-    const root = show(Stats, {
+describe('полоса цифр', () => {
+  it('изменение словами и цветом по направлению, без изменения только «было», единица мельче', () => {
+    const root = show(Figures, {
       items: [
-        { label: 'Выручка', value: '100 ₽', delta: { dir: 'up', tone: 'ok', text: '20 %, было 80 ₽' } },
-        { label: 'Пробные', value: '3', delta: { dir: 'down', tone: 'danger', text: 'было 5' } },
-        { label: 'Активные', value: '9' },
+        { label: 'Выручка', value: '100', unit: '₽', delta: { dir: 'up', text: '+25%' }, was: 'было 80 ₽' },
+        { label: 'Пробные', value: '3', delta: { dir: 'down', text: '−40%' } },
+        { label: 'Активные', value: '9', delta: { dir: 'flat', text: '0%' }, was: 'было 9' },
+        { label: 'Запуски', value: '7' },
       ],
     })
-    const d = [...root.querySelectorAll('.stat-delta')]
-    expect(d.map((x) => x.textContent)).toEqual(['20 %, было 80 ₽', 'было 5'])
-    expect(d[0]?.classList.contains('ok')).toBe(true)
-    expect(d[1]?.classList.contains('danger')).toBe(true)
-    expect(d[0]?.querySelector('svg.arrow path')).not.toBeNull()
+    expect([...root.querySelectorAll('.figures > div')].map((d) => d.textContent?.trim())).toEqual([
+      'Выручка 100₽ +25%, было 80 ₽',
+      'Пробные 3 −40%',
+      'Активные 9 было 9',
+      'Запуски 7',
+    ])
+    expect([...root.querySelectorAll('.chg')].map((c) => c.className.replace(/svelte-\S+/g, '').trim())).toEqual(['chg up', 'chg down'])
   })
 })
 
@@ -201,13 +204,7 @@ describe('деньги в рублях', () => {
   })
 })
 
-describe('полоса цифр и опасная зона', () => {
-  it('цифры с подписями и тоном', () => {
-    const root = show(Stats, { items: [{ label: 'Выручка', value: '12 000 ₽', note: 'за 7 дней' }, { label: 'Возвраты', value: '1', tone: 'danger' }] })
-    expect([...root.querySelectorAll('.stat dt')].map((d) => d.textContent)).toEqual(['Выручка', 'Возвраты'])
-    expect(root.querySelector('.stat:last-child dd')?.classList.contains('danger')).toBe(true)
-  })
-
+describe('опасная зона', () => {
   it('опасная зона отдельным блоком', () => {
     const root = show(DangerZone, { title: 'Отвязать группу', note: 'Уведомления перестанут приходить', children: html('<button class="danger">Отвязать</button>') })
     expect(root.querySelector('.danger-zone h2')?.textContent).toBe('Отвязать группу')

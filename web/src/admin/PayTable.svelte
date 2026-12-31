@@ -68,28 +68,18 @@
 
 <style>
   .box {
-    border: 1px solid var(--rule-2);
-    border-radius: var(--r-m);
-    background: var(--surface);
-    box-shadow: var(--card-shadow);
-    overflow: hidden;
+    margin: 0 -8px;
   }
   .box table {
     font-size: 13px;
   }
-  .box th {
-    background: var(--n2);
-  }
   .box th:first-child,
   .box td:first-child {
-    padding-left: 16px;
+    padding-left: 8px;
   }
   .box th:last-child,
   .box td:last-child {
-    padding-right: 16px;
-  }
-  tbody tr:last-child td {
-    border-bottom: 0;
+    padding-right: 8px;
   }
   .sr {
     position: absolute;

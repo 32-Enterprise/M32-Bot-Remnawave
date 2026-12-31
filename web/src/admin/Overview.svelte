@@ -2,25 +2,24 @@
   import type { AdminOverview } from '../lib/types.gen'
   import { api, errText, qs } from './api'
   import Attention from './Attention.svelte'
-  import BarChart from './BarChart.svelte'
-  import { groups, sums } from './chart'
+  import { groups, running, sums } from './chart'
   import LastPayments from './LastPayments.svelte'
   import { can, place } from './menu'
   import { menuLive } from './menuState.svelte'
   import { overviewView, PERIODS, rubles, shift, shortDay, type Period } from './overviewView'
+  import SalesChart from './SalesChart.svelte'
   import { session } from './session.svelte'
   import { overviewStatus } from './statusView'
   import BarActions from './ui/BarActions.svelte'
-  import Card from './ui/Card.svelte'
+  import Figures from './ui/Figures.svelte'
   import MoreMenu, { type MoreItem } from './ui/MoreMenu.svelte'
   import Note from './ui/Note.svelte'
   import ScreenHead from './ui/ScreenHead.svelte'
   import Skeleton from './ui/Skeleton.svelte'
-  import Stat from './ui/Stat.svelte'
 
-  // Сводка: четыре цифры за период с изменением к прошлому, выручка по дням столбиками с прошлым периодом серой ступенькой,
-  // справа «Нужно внимание», ниже последние платежи. Каждая цифра в одном месте. Цифры и проценты считает ядро,
-  // экран только выбирает период.
+  // Сводка одним листом: выручка крупно со сравнением словами, рядом остальные цифры, под ними график продаж
+  // и из каких касс пришли деньги. Ниже последние платежи и дела, которые ждут. Цифры и проценты считает ядро, экран только
+  // выбирает период.
   let period = $state<Period>('30d')
   let data = $state<AdminOverview | null>(null)
   let error = $state('')
@@ -45,40 +44,32 @@
 
   const view = $derived(data && overviewView(data))
 
-  // За год столбик на неделю (365 столбиков в карточку не помещаются), иначе на день. Подсказка недели: даты
-  // с первого по последний день, суммы за неделю.
-  const bars = $derived.by(() => {
+  // За год точка на неделю (365 столбиков на экран не помещаются), иначе на день, за сегодня на час.
+  const sales = $derived.by(() => {
     if (!data || !view) return null
-    const n = view.chart.cur.length
+    const n = Math.max(view.chart.cur.length, view.chart.prev.length)
     const week = n > 62
     const ranges = groups(n, week ? 7 : 1)
-    const cur = sums(view.chart.cur, ranges)
-    const prev = sums(view.chart.prev, ranges)
+    const cur = week ? sums(view.chart.cur, ranges) : view.chart.cur
+    const prev = week ? sums(view.chart.prev, ranges) : view.chart.prev
+    const total = running(cur)
+    const past = running(prev)
     const from = data.from
     const slotOf = (i: number) => ranges.findIndex(([a, b]) => i >= a && i <= b)
+    const name = (k: number, long: boolean) => {
+      const [a, b] = ranges[k]!
+      if (a === b) return long ? view.slot(a) : view.slotShort(a)
+      return `${shortDay(shift(from, a))} - ${shortDay(shift(from, b))}`
+    }
     return {
-      week,
       cur,
       prev,
       x: view.chart.x.map((t) => ({ i: slotOf(t.i), text: t.text })),
-      tip: (k: number) => {
-        const [a, b] = ranges[k]!
-        if (a === b) return view.tip(a)
-        return { day: `${shortDay(shift(from, a))} - ${shortDay(shift(from, b))}`, value: rubles(cur[k]!), was: rubles(prev[k]!) }
-      },
+      tip: (k: number) => ({ day: name(k, true), value: rubles(cur[k] ?? 0), total: rubles(total[k] ?? 0), was: rubles(past[k] ?? 0) }),
+      top: (k: number) => `${week ? 'лучшая неделя' : view.hours ? 'лучший час' : 'лучший день'} ${name(k, false)}, ${rubles(cur[k] ?? 0)} ₽`,
     }
   })
   const me = $derived(session.me)
-
-  // Выручка и три цифры из полосы ядра: активные подписки, новые абоненты, пробные в оплату.
-  const stats = $derived(
-    view
-      ? [
-          { label: 'Выручка', value: view.revenue, unit: '₽', delta: view.delta, note: `было ${view.was} ₽` },
-          ...view.kpis.slice(0, 3).map((k) => ({ label: k.label, value: k.value, unit: k.unit, delta: k.delta, note: k.was })),
-        ]
-      : [],
-  )
 
   // Быстрые действия по правам: дни и баланс выдаются в карточке абонента, поэтому ведут к абонентам.
   const quick = $derived<MoreItem[]>(
@@ -108,37 +99,39 @@
 
 {#if error}<Note tone="danger">{error}</Note>{/if}
 
-<section class="stat-row" aria-label="Цифры {view?.period.label ?? ''}">
+<section class="sales" aria-label="Продажи {view?.period.label ?? ''}">
   {#if view}
-    {#each stats as s (s.label)}<Stat {...s} />{/each}
+    <div class="figs">
+      <div class="main">
+        <h2>Выручка {view.period.label}</h2>
+        <span class="sum">{view.revenue}<span class="unit">₽</span></span>
+        <p>{view.lead}</p>
+      </div>
+      <Figures items={view.kpis} />
+    </div>
+    {#if view.chart.quiet || !sales}
+      <p class="quiet">За этот и прошлый период оплат не было. График появится с первой оплатой.</p>
+    {:else}
+      <SalesChart cur={sales.cur} prev={sales.prev} x={sales.x} tip={sales.tip} top={sales.top} now={view.period.now} was={view.period.prev} label={`Выручка ${view.period.label}: ${view.revenue} ₽. ${view.lead}`} />
+    {/if}
+    {#if view.gateways.length}
+      <div class="gws">
+        <span class="gw-t">Откуда деньги</span>
+        <ul>
+          {#each view.gateways as g (g.name)}
+            <li><span>{g.title}</span> <b>{g.amount} ₽</b> <small>{g.share}%</small></li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
   {:else}
-    {#each { length: 4 }, i (i)}<div class="stat-skel"><Skeleton rows={2} height={14} /></div>{/each}
+    <Skeleton rows={8} height={36} />
   {/if}
 </section>
 
-<!-- Слева график и последние платежи, справа «Нужно внимание» на всю высоту: под графиком нет пустого места,
-     когда дел много. На узком экране всё в столбик: график, дела, платежи. -->
-<div class="mid">
-  <div class="revenue">
-    <Card title={bars?.week ? 'Выручка по неделям' : 'Выручка по дням'} description={view?.payments ?? ''}>
-      {#snippet actions()}
-        {#if view && !view.chart.quiet && view.chart.cur.length > 1}
-          <div class="legend"><span><i class="sw"></i>{view.legend}</span><span><i class="p"></i>{view.period.prev}</span></div>
-        {/if}
-      {/snippet}
-      {#if !view}
-        <Skeleton rows={4} height={40} />
-      {:else if view.chart.quiet}
-        <p class="quiet">Оплат за этот и прошлый период не было. Линия появится с первой оплатой.</p>
-      {:else if bars && view.chart.cur.length > 1}
-        <BarChart cur={bars.cur} prev={bars.prev} x={bars.x} tip={bars.tip} label={`${bars.week ? 'Выручка по неделям' : 'Выручка по дням'} ${view.period.label}`} />
-      {:else}
-        <p class="quiet">За сегодня график по дням не строится: выручка дня в цифре выше.</p>
-      {/if}
-    </Card>
-  </div>
-  <div class="side"><Attention bind:count={signals} /></div>
+<div class="under">
   <div class="pays"><LastPayments /></div>
+  <div class="side"><Attention bind:count={signals} /></div>
 </div>
 
 <style>
@@ -147,81 +140,100 @@
     align-items: center;
     gap: 8px;
   }
-  .stat-row {
+  .sales {
+    margin-bottom: 40px;
+  }
+  .figs {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 16px;
-    margin-bottom: 16px;
+    grid-template-columns: minmax(240px, auto) minmax(0, 1fr);
+    gap: 24px 56px;
+    align-items: end;
+    margin-bottom: 28px;
   }
-  .stat-skel {
-    padding: 20px;
-    border: 1px solid var(--rule-2);
-    border-radius: var(--r-m);
+  .main h2 {
+    margin: 0 0 4px;
+    color: var(--ink-2);
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: 0;
   }
-  .mid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 360px;
-    grid-template-rows: auto 1fr;
-    grid-template-areas:
-      'chart side'
-      'pays side';
-    align-items: start;
-    gap: 16px;
+  .sum {
+    display: block;
+    font-size: 44px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
   }
-  .revenue {
-    grid-area: chart;
-    min-width: 0;
-  }
-  .side {
-    grid-area: side;
-  }
-  .pays {
-    grid-area: pays;
-    min-width: 0;
-    padding-top: 16px;
-  }
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 16px;
+  .unit {
+    margin-left: 0.15em;
     color: var(--ink-3);
-    font-size: 12px;
+    font-size: 0.6em;
+    font-weight: 500;
+    letter-spacing: 0;
   }
-  .legend i {
-    display: inline-block;
-    margin-right: 6px;
-    vertical-align: middle;
-  }
-  .legend i.sw {
-    width: 8px;
-    height: 8px;
-    border-radius: 2px;
-    background: var(--link);
-  }
-  .legend i.p {
-    width: 14px;
-    border-top: 2px solid var(--ink-3);
+  .main p {
+    margin: 6px 0 0;
+    color: var(--ink-2);
   }
   .quiet {
     margin: 0;
-    padding: 48px 0;
+    padding: 56px 0;
+    border-top: 1px solid var(--rule-2);
+    border-bottom: 1px solid var(--rule-2);
     color: var(--ink-3);
-    text-align: center;
+  }
+  .gws {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 20px;
+    margin-top: 18px;
+    font-size: 13px;
+  }
+  .gw-t {
+    color: var(--ink-3);
+  }
+  .gws ul {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 6px 24px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .gws b {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .gws small {
+    color: var(--ink-3);
+    font-size: 12px;
+  }
+  .under {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 48px;
+    align-items: start;
+  }
+  .pays,
+  .side {
+    min-width: 0;
   }
   @media (max-width: 1200px) {
-    .stat-row {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .mid {
+    .figs {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: none;
-      grid-template-areas:
-        'chart'
-        'side'
-        'pays';
+    }
+    .under {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 32px;
+    }
+    .side {
+      order: -1;
     }
   }
-  /* Телефон: период растянут на строку, «Действия» значком рядом. */
+  /* Телефон: период растянут на строку, «Действия» значком рядом, цифры парами. */
   @media (max-width: 640px) {
     .acts {
       flex: 1 1 100%;
@@ -232,8 +244,20 @@
     .period button {
       flex: 1;
     }
-    .stat-row {
-      gap: 12px;
+    .sum {
+      font-size: 36px;
+    }
+    .gws ul {
+      display: grid;
+      flex-basis: 100%;
+    }
+    .gws li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto 36px;
+      gap: 8px;
+    }
+    .gws small {
+      text-align: right;
     }
   }
 </style>

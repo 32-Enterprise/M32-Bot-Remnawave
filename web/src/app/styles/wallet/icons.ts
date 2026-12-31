@@ -1,5 +1,4 @@
 // Значки вида «Кошелёк»: рисунки общего набора (app/ui/glyphs.ts) под именами вида, цвет из currentColor.
-// Тарифы рисуются стопкой устройств, которая растёт с числом мест.
 import { G } from '../../ui/glyphs'
 
 export const W_ICONS = {
@@ -41,14 +40,6 @@ export const W_ICONS = {
   coin: G.coin,
   x: G.x,
   logout: G.out,
-  stack1: G.stack1,
-  stack2: G.stack2,
-  stack3: G.stack3,
 } as const
 
 export type WIcon = keyof typeof W_ICONS
-
-/** Значок тарифа по его месту в списке: стопка растёт от первого тарифа к третьему и дальше. */
-export function stackIcon(index: number): WIcon {
-  return index <= 0 ? 'stack1' : index === 1 ? 'stack2' : 'stack3'
-}
