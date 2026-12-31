@@ -67,6 +67,15 @@ func (t *coreTx) RefShares(paymentID int64) ([]core.RefShareOf, error) {
 	return out, rows.Err()
 }
 
+func (t *coreTx) RefBonusUnsplit(buyerID int64) (bool, error) {
+	var yes bool
+	err := t.q.QueryRowContext(t.ctx, `SELECT EXISTS (SELECT 1 FROM ledger l
+		WHERE (l.ref_type = 'ref_buy' AND l.ref_id IN (SELECT id FROM ledger WHERE user_id = ?1)
+			OR l.ref_type = 'ref_gift' AND l.ref_id IN (SELECT id FROM gifts WHERE buyer_id = ?1))
+		AND NOT EXISTS (SELECT 1 FROM ref_bonus_pays b WHERE b.ledger_id = l.id))`, buyerID).Scan(&yes)
+	return yes, err
+}
+
 func (t *coreTx) AmountByRef(kind core.RefType, refID int64) (int64, error) {
 	var sum int64
 	err := t.q.QueryRowContext(t.ctx, "SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE ref_type = ? AND ref_id = ?",

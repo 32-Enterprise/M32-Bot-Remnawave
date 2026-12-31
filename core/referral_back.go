@@ -18,6 +18,9 @@ type RefShareTx interface {
 	AddRefShare(s RefShare) error
 	// RefShares отдаёт доли бонусов за платёж с пригласившим (UserID строки бонуса).
 	RefShares(paymentID int64) ([]RefShareOf, error)
+	// RefBonusUnsplit говорит, что пригласившему уже начислен бонус за покупку или подарок абонента buyerID без долей
+	// по платежам: его начислила версия, которая долей ещё не писала.
+	RefBonusUnsplit(buyerID int64) (bool, error)
 	// AmountByRef отдаёт сумму строки истории вида t с номером события refID. Нет такой строки: 0.
 	AmountByRef(t RefType, refID int64) (int64, error)
 	// DropNotice стирает отметку. false: её не было.

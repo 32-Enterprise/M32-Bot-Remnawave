@@ -26,10 +26,15 @@ func (c *Core) takeWelcome(tx Tx, userID int64, now time.Time) error {
 
 // resetFirstBuy снова делает следующую покупку приглашённого первой, когда после возврата платежа в его покупках
 // не осталось настоящих денег: покупки за деньги как будто не было. Бонус за первую покупку тогда придёт и при
-// ref.each_percent = 0, а дни за друга снимаются с пригласившего (takeRefDays).
+// ref.each_percent = 0, а дни за друга снимаются с пригласившего (takeRefDays). Бонус, начисленный до появления долей
+// по платежам, с платежом не связан и при возврате не снимается: он остаётся у пригласившего, и второго бонуса
+// за первую покупку этого друга нет.
 func (c *Core) resetFirstBuy(tx Tx, buyerID int64, now time.Time) error {
 	used, err := tx.RefRealUsed(buyerID)
 	if err != nil || used > 0 {
+		return err
+	}
+	if kept, err := tx.RefBonusUnsplit(buyerID); err != nil || kept {
 		return err
 	}
 	dropped, err := tx.DropNotice(buyerID, "ref_first_buy", "1")

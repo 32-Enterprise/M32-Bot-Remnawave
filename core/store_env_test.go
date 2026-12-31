@@ -128,3 +128,4 @@ func (s *sqliteStore) DropTasks()                   { s.check(s.in.DropTasks(bg)
 func (s *sqliteStore) SetUser(u core.User)          { s.check(s.in.SetUser(bg, u)) }
 func (s *sqliteStore) SetSub(sub core.Subscription) { s.check(s.in.SetSub(bg, sub)) }
 func (s *sqliteStore) DeleteTariff(id int64)        { s.check(s.in.DeleteTariff(bg, id)) }
+func (s *sqliteStore) ForgetRefShares()             { s.check(s.in.ForgetRefShares(bg)) }
