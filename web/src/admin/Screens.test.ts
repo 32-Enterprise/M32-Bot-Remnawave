@@ -104,6 +104,69 @@ describe('ожидание «Да» общей плашкой, без своих
   })
 })
 
+describe('Тексты: несохранённые правки', () => {
+  const area = (root: HTMLElement, n: number) => root.querySelectorAll<HTMLTextAreaElement>('[role=dialog] textarea')[n]!
+  const openFirst = async (root: HTMLElement) => {
+    ;(root.querySelector('.texts tbody button.nm') as HTMLButtonElement).click()
+    await settle()
+  }
+
+  it('сохранение русского, поиск и «Да» не стирают английский; сохранённый текст правкой больше не считается', async () => {
+    const list = golden<AdminTextList>('admin_texts')
+    let now = list
+    const calls = fakeServer({ 'GET /texts': () => now, 'POST /texts/set': pending })
+    let root = await showScreen(Texts)
+    await openFirst(root)
+    type(area(root, 0), 'новый русский')
+    type(area(root, 1), 'new english')
+    button(root, 'Сохранить').click()
+    await settle()
+    expect(area(root, 1).value).toBe('new english')
+    // Правка ждёт «Да»: в поле остаётся она, а не прежний текст, и повторное нажатие шлёт её же.
+    expect(area(root, 0).value).toBe('новый русский')
+    root.querySelector('form[role=search]')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await settle()
+    expect(area(root, 1).value).toBe('new english')
+
+    // «Да»: каркас монтирует экран заново, сервер отдаёт уже новый русский.
+    now = { items: list.items.map((x, i) => (i ? x : { ...x, ru: 'новый русский', changed_ru: true })) }
+    root = await showScreen(Texts)
+    await openFirst(root)
+    expect(area(root, 1).value).toBe('new english')
+    ;[...root.querySelectorAll<HTMLButtonElement>('[role=dialog] button')].filter((b) => b.textContent === 'Сохранить')[1]!.click()
+    await settle()
+    expect(calls.filter((c) => c.path === '/texts/set').map((c) => c.body)).toEqual([
+      { key: 'trial.done', lang: 'ru', value: 'новый русский' },
+      { key: 'trial.done', lang: 'en', value: 'new english' },
+    ])
+
+    // Тексты на сервере сменились снова: поле без своей правки показывает их.
+    now = { items: list.items.map((x, i) => (i ? x : { ...x, ru: 'третий', en: 'new english' })) }
+    root = await showScreen(Texts)
+    await openFirst(root)
+    expect(area(root, 0).value).toBe('третий')
+    now = list
+    root = await showScreen(Texts)
+    await openFirst(root)
+    expect([area(root, 0).value, area(root, 1).value]).toEqual([list.items[0]!.ru, list.items[0]!.en])
+  })
+
+  it('«Вернуть по умолчанию» убирает правку этого языка, другой не трогает', async () => {
+    const base = golden<AdminTextList>('admin_texts').items[0]!
+    let ru = 'старая правка'
+    fakeServer({ 'GET /texts': () => ({ items: [{ ...base, ru, changed_ru: ru !== base.default_ru }] }), 'POST /texts/reset': () => ((ru = base.default_ru), {}) })
+    const root = await showScreen(Texts)
+    await openFirst(root)
+    type(area(root, 0), 'черновик')
+    type(area(root, 1), 'draft')
+    button(root, 'Вернуть по умолчанию').click()
+    await settle()
+    expect(area(root, 0).value).toBe(base.default_ru)
+    expect(area(root, 1).value).toBe('draft')
+    type(area(root, 1), base.en) // правка снята, следующий тест начинает с чистого
+  })
+})
+
 describe('Тексты: фильтры и страницы', () => {
   it('раздел, только изменённые и страницы по 50; после сохранения в панели фильтр тот же', async () => {
     const base = golden<AdminTextList>('admin_texts').items[0]!

@@ -39,12 +39,18 @@ export function uploader(f: Fetch = (...a) => fetch(...a)) {
 async function parse<T>(res: Response): Promise<T> {
   const text = await res.text()
   let data: unknown = {}
+  let broken = false
   try {
-    data = text ? JSON.parse(text) : {}
+    if (text) data = JSON.parse(text)
   } catch {
-    throw new ApiError(res.status, { code: '', text: 'Ответ сервера не разобран' })
+    broken = true
   }
-  if (!res.ok) throw new ApiError(res.status, data as ErrorBody)
+  if (!res.ok) {
+    // Worker отказывает всегда с кодом. Без кода ответил прокси перед ним: Worker перезапускается или не успел.
+    const body = data as ErrorBody | null
+    throw new ApiError(res.status, body?.code ? body : { code: '', text: `Сервер не ответил, код ${res.status}` })
+  }
+  if (broken) throw new ApiError(res.status, { code: '', text: 'Ответ сервера не разобран' })
   return data as T
 }
 
