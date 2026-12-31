@@ -16,6 +16,8 @@ func init() {
 	SetCheck("grace.days", intRange("в днях, от 1 до 30", 1, 30))
 	SetCheck("grace.traffic_gb", intRange("в гигабайтах, от 1 до 1000: 0 в панели значил бы «без лимита»", 1, 1000))
 	SetCheck("grace.text", maxRunes(500, "не длиннее 500 знаков"))
+	SetCheck("trial.traffic_gb", intRange("в гигабайтах, от 0 до 10000: 0 без лимита", 0, maxPackGB))
+	SetCheck("trial.devices", intRange("от 0 до 1000: 0 без лимита", 0, maxTrialDevices))
 	SetCheck("notify.connect_minutes", intRange("в минутах, от 0 до 1440: 0 выключает напоминание", 0, 1440))
 	SetCheck("remind.trial_hours", intRange("в часах, от 0 до 72: 0 выключает напоминание", 0, 72))
 	SetCheck("ref.days", intRange("в днях, от 0 до 90: 0 выключает дни за приглашённого", 0, 90))
@@ -29,9 +31,10 @@ func init() {
 }
 
 const (
-	maxPacks    = 10
-	maxPackGB   = 10000
-	maxAllowIPs = 50
+	maxPacks        = 10
+	maxPackGB       = 10000
+	maxAllowIPs     = 50
+	maxTrialDevices = 1000 // больше устройств на одного абонента не бывает
 )
 
 // checkTrafficPacks проверяет пакеты докупки трафика: «гигабайты:цена в копейках» через запятую. Пусто это «докупки нет».

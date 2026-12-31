@@ -73,6 +73,7 @@ func TestGraceChecks(t *testing.T) {
 		{"grace.days", "31", false},
 		{"grace.traffic_gb", "1", true},
 		{"grace.traffic_gb", "0", false}, // 0 в панели значит «без лимита»
+		{"grace.traffic_gb", "-1", false},
 		{"grace.traffic_gb", "1001", false},
 		{"grace.text", "Доступны основные сайты", true},
 		{"grace.text", strings.Repeat("я", 501), false},
@@ -84,6 +85,33 @@ func TestGraceChecks(t *testing.T) {
 	}
 	if s.Bool("grace.enabled") || s.Int("grace.days") != 3 || s.Int("grace.traffic_gb") != 1 {
 		t.Error("умолчания мягкого доступа: выключен, 3 дня, 1 ГБ")
+	}
+}
+
+// Лимиты пробного уходят в панель: отрицательное число панель не примет, 0 значит «без лимита».
+func TestTrialLimitChecks(t *testing.T) {
+	s, _ := newSettings(t)
+	cases := []struct {
+		key, value string
+		ok         bool
+	}{
+		{"trial.devices", "1", true},
+		{"trial.devices", "0", true},
+		{"trial.devices", "-1", false},
+		{"trial.devices", "1001", false},
+		{"trial.traffic_gb", "5", true},
+		{"trial.traffic_gb", "0", true},
+		{"trial.traffic_gb", "-1", false},
+		{"trial.traffic_gb", "10001", false},
+	}
+	for _, c := range cases {
+		err := s.Validate(c.key, c.value)
+		if c.ok != (err == nil) {
+			t.Errorf("%s=%q: %v", c.key, c.value, err)
+		}
+		if !c.ok && err != nil && !strings.Contains(err.Error(), "0 без лимита") {
+			t.Errorf("%s=%q: в ошибке нет пояснения: %v", c.key, c.value, err)
+		}
 	}
 }
 
