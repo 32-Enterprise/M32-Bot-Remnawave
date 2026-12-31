@@ -329,7 +329,7 @@ func TestAnswersResume(t *testing.T) {
 	if err != nil || !strings.Contains(read(t, dir+"/etc/env"), "SECRET_KEY=старый") || !strings.Contains(read(t, dir+"/password"), "длинный") {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	out, dir, err = answersRun(t, "", nil, prep+`rm $D/worker.conf; main --answers $D/worker.conf`)
+	out, _, err = answersRun(t, "", nil, prep+`rm $D/worker.conf; main --answers $D/worker.conf`)
 	if err != nil || !strings.Contains(out, "M32 РАБОТАЕТ") || strings.Contains(out, "Удалите файл") {
 		t.Fatalf("файл удалён: %v\n%s", err, out)
 	}
