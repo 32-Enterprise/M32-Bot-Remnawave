@@ -32,14 +32,14 @@ func TestTrialSettingsReachLiveTrials(t *testing.T) {
 	e.process(t)
 	e.st.DropTasks()
 
-	if _, err := e.c.SetSettings(ctx, core.AsActor(owner), map[string]string{"trial.squads": "sq-new", "trial.traffic_gb": "10"}); err != nil {
+	if _, err := e.c.SetSettings(ctx, core.AsActor(owner), map[string]string{"trial.squads": otherSquad, "trial.traffic_gb": "10"}); err != nil {
 		t.Fatal(err)
 	}
 	if n := e.syncTasks(); n != 1 {
 		t.Fatalf("задач панели %d, ждали 1", n)
 	}
 	e.process(t)
-	if pu, ok := e.panel.User("u1001"); !ok || !slices.Equal(pu.Squads, []string{"sq-new"}) || pu.TrafficBytes != 10<<30 {
+	if pu, ok := e.panel.User("u1001"); !ok || !slices.Equal(pu.Squads, []string{otherSquad}) || pu.TrafficBytes != 10<<30 {
 		t.Fatalf("пробный в панели: %+v", pu)
 	}
 	if pu, _ := e.panel.User("u2002"); !slices.Equal(pu.Squads, tr.Squads) {
@@ -72,14 +72,14 @@ func TestGraceSettingsReachGraceSubs(t *testing.T) {
 	e.process(t)
 	e.st.DropTasks()
 
-	if _, err := e.c.SetSettings(ctx, core.AsActor(owner), map[string]string{"grace.squads": "sq-grace2", "grace.traffic_gb": "2"}); err != nil {
+	if _, err := e.c.SetSettings(ctx, core.AsActor(owner), map[string]string{"grace.squads": otherSquad, "grace.traffic_gb": "2"}); err != nil {
 		t.Fatal(err)
 	}
 	if n := e.syncTasks(); n != 1 {
 		t.Fatalf("задач панели %d, ждали 1", n)
 	}
 	e.process(t)
-	if pu, _ := e.panel.User("u1001"); !pu.Enabled || !slices.Equal(pu.Squads, []string{"sq-grace2"}) || pu.TrafficBytes != 2<<30 {
+	if pu, _ := e.panel.User("u1001"); !pu.Enabled || !slices.Equal(pu.Squads, []string{otherSquad}) || pu.TrafficBytes != 2<<30 {
 		t.Fatalf("мягкий доступ в панели: %+v", pu)
 	}
 }

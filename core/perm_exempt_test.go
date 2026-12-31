@@ -39,7 +39,7 @@ var permExempt = map[string]string{
 	"SetScreen": whyUser, "Sub": whyUser, "TariffsFor": whyUser, "Trial": whyUser, "AutoTrial": whyUser, "UnlinkTelegram": whyUser, "Serving": whyUser,
 	"Feature": whyRead, "Features": whyRead, "Need": whyRead, "ScreenPhotoFor": whyRead, "AppMode": whyRead, "Palette": whyRead, "AppName": whyRead, "AppNameOf": whyRead, "EndingSoon": whyRead, "RefDays": whyRead, "RefReward": whyRead, "WithdrawOn": whyRead, "WithdrawMin": whyRead,
 	"RefreshScreenPhoto": whyJob,
-	"User":               whyUser, "UserByTg": whyUser, "TgUnlinkUntil": whyUser, "LegalNeeded": whyUser, "TrialOpen": whyUser,
+	"User":               whyUser, "UserByTg": whyUser, "TgUnlinkUntil": whyUser, "LegalNeeded": whyUser, "TrialOpen": whyUser, "FreeTrialFor": whyUser,
 	"GatewaysFor": whyUser, "Unsubscribe": whyUser, "UnsubscribeLang": whyUser, "ParseUnsubToken": whyUser,
 
 	"Register": whyLogin, "RegisterCampaign": whyLogin, "RegisterRef": whyLogin, "TgLogin": whyLogin,

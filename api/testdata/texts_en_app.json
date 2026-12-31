@@ -404,6 +404,7 @@
     "app.topup_own": "Your own amount in rubles",
     "app.topup_title": "Top up",
     "app.trial_after": "After the trial “{tariff}” starts for {days|day|days}: by autopay if you turn it on when you top up, otherwise from your balance.",
+    "app.trial_channel": "Open channel",
     "app.trial_confirm": "Trial for {days|day|days}, then “{tariff}”",
     "app.trial_intro": "A trial for {days|day|days} at {price}. Choose the plan that starts after it.",
     "app.trial_pay": "Pay {price}",

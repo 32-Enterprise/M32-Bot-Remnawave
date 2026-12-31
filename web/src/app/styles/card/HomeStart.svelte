@@ -68,6 +68,9 @@
     </button>
   {/each}
   {#if trial.failure}<p class="error" role="alert">{trial.failure}</p>{/if}
+  {#if trial.channel}
+    <button class="btn wide ghost" type="button" onclick={() => openChat(app.tg, app.win, trial.channel)}>{$t('app.trial_channel')}</button>
+  {/if}
   {#if acts.every((a) => a.kind !== 'buy')}
     <button class="btn wide ghost" type="button" onclick={() => router.go('/buy')}>{$t('app.card_pick_plan')}</button>
   {/if}

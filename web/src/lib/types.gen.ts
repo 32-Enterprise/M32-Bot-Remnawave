@@ -882,6 +882,10 @@ export interface BuyResponse {
   queued: boolean;
 }
 
+export interface ChannelDetails {
+  url: string;
+}
+
 export interface ConfirmRequest {
   tariff_id: number;
   amount: number;
@@ -945,6 +949,7 @@ export interface ErrorBody {
   detail?: string;
   money?: MoneyDetails | null;
   limit?: LimitDetails | null;
+  channel?: ChannelDetails | null;
 }
 
 export interface GatewayView {

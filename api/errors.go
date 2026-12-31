@@ -17,6 +17,8 @@ type ErrorBody struct {
 	Money *MoneyDetails `json:"money,omitempty"`
 	// Limit есть у ошибки «сумма вне пределов кассы».
 	Limit *LimitDetails `json:"limit,omitempty"`
+	// Channel есть у отказа «сначала подпишитесь на канал»: ссылка на канал для кнопки рядом с отказом.
+	Channel *ChannelDetails `json:"channel,omitempty"`
 }
 
 // MoneyDetails это цифры покупки, на которую не хватило денег. Копейки.
@@ -30,6 +32,11 @@ type MoneyDetails struct {
 type LimitDetails struct {
 	Min int64 `json:"min"`
 	Max int64 `json:"max"`
+}
+
+// ChannelDetails это канал, на который надо подписаться перед пробным периодом.
+type ChannelDetails struct {
+	URL string `json:"url"`
 }
 
 // statuses это HTTP-статусы ошибок ядра. Ошибка ядра без записи здесь отвечает 409: запрос верный,
@@ -132,6 +139,10 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	var lim *core.LimitError
 	if errors.As(err, &lim) {
 		body.Limit = &LimitDetails{Min: lim.Min, Max: lim.Max}
+	}
+	var ch *core.ChannelNeeded
+	if errors.As(err, &ch) {
+		body.Channel = &ChannelDetails{URL: ch.URL}
 	}
 	var d interface{ Detail() string }
 	if errors.As(err, &d) {

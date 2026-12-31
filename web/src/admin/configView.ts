@@ -2,6 +2,9 @@ import type { AdminGateway, AdminSetting, AdminSettingResult, AdminText } from '
 import { dt, parseRub } from './format'
 import { appliesNote } from './ui/saved'
 
+// Настройки, где значение это сквады панели: их выбирают галочками (SquadPick).
+const SQUAD_KEYS = ['trial.squads', 'grace.squads']
+
 // settingView это настройка для экрана. У секрета поле ввода пустое, а маска идёт подсказкой.
 export function settingView(s: AdminSetting) {
   return {
@@ -22,6 +25,7 @@ export function settingView(s: AdminSetting) {
     restart: s.restart,
     screen: s.screen,
     choices: s.choices ?? [],
+    isSquads: SQUAD_KEYS.includes(s.key),
   }
 }
 

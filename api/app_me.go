@@ -57,7 +57,7 @@ func (a *App) me(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
 		return nil, err
 	}
 	out.TrialAvailable = a.Core.TrialOpen(au.User, hasSub)
-	out.PaidTrial = paidTrialView(a.Core)
+	out.PaidTrial = paidTrialView(a.Core, au.User)
 	if out.Recurring, err = a.recurringView(r, au.User.ID); err != nil {
 		return nil, err
 	}
