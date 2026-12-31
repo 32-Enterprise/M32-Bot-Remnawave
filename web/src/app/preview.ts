@@ -84,6 +84,7 @@ export function previewApp(o: PreviewOptions): {
     sampleApi({
       '/me': data.me,
       '/tariffs': data.tariffs,
+      '/gift/tariffs': data.tariffs,
       '/devices': data.devices,
       '/connect': data.connect,
       '/history': data.history,

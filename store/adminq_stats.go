@@ -10,9 +10,16 @@ import (
 // maxStuckUsers это сколько абонентов зависших задач сводка показывает ссылками.
 const maxStuckUsers = 20
 
-// trialSub это условие «в этой подписке абонент взял пробный»: пробный взят, а подписка не перенесена из панели
-// или из другого бота. У перенесённой остаётся снимок лимитов панели (own_username), и после покупки тарифа тоже.
-const trialSub = `u.trial_used = 1 AND s.imported = 0 AND s.own_username = ''`
+// migratedSub это условие «подписка s перенесена из панели или из другого бота»: отметка переноса, а после покупки
+// тарифа снимок лимитов панели (own_username), он остаётся.
+const migratedSub = `(s.imported = 1 OR s.own_username <> '')`
+
+// trialSub это условие «в этой подписке абонент взял пробный»: пробный взят, а подписка не перенесена.
+const trialSub = `u.trial_used = 1 AND NOT ` + migratedSub
+
+// newUser это условие «абонент u пришёл сам»: перенесённого без даты регистрации в источнике перенос заводит тем же
+// моментом, что и его перенесённую подписку, такой в новые не входит.
+const newUser = `NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = u.id AND ` + migratedSub + ` AND s.created_at <= u.created_at)`
 
 // refundRows это возвраты зачисленных платежей за [?1, ?2), секунды. Возврат остатка (сумма платежа без частичных
 // возвратов) идёт в день возврата, у старой записи без refunded_at в день оплаты. Частичные возвраты (их сумма) идут
@@ -71,7 +78,7 @@ func (s *CoreStore) StatsData(ctx context.Context, q core.StatsQuery) (core.Stat
 		query string
 		args  []any
 	}{
-		{&d.NewUsers, "SELECT COUNT(*) FROM users WHERE created_at >= ? AND created_at < ?", []any{from, to}},
+		{&d.NewUsers, "SELECT COUNT(*) FROM users u WHERE u.created_at >= ? AND u.created_at < ? AND " + newUser, []any{from, to}},
 		{&d.Trials, `SELECT COUNT(*) FROM subscriptions s JOIN users u ON u.id = s.user_id
 			WHERE ` + trialSub + ` AND s.created_at >= ? AND s.created_at < ?`, []any{from, to}},
 		{&d.TrialsPaid, `SELECT COUNT(*) FROM subscriptions s JOIN users u ON u.id = s.user_id
@@ -94,25 +101,53 @@ func (s *CoreStore) StatsData(ctx context.Context, q core.StatsQuery) (core.Stat
 
 func (s *CoreStore) Stuck(ctx context.Context, before time.Time) (core.Stuck, error) {
 	var st core.Stuck
-	err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM outbox WHERE done_at IS NULL AND created_at < ? AND kind NOT IN ('notify.admin', 'notify.owner')`,
-		before.Unix()).Scan(&st.Tasks)
+	kinds, err := s.stuckKinds(ctx, before)
 	if err != nil {
 		return st, err
+	}
+	users, err := s.stuckKindUsers(ctx, before)
+	if err != nil {
+		return st, err
+	}
+	for _, k := range kinds {
+		k.Users = users[k.Kind]
+		st.Tasks += k.Tasks
+		st.Kinds = append(st.Kinds, k)
 	}
 	st.Users, err = s.stuckUsers(ctx, before)
 	return st, err
 }
 
-// stuckUsers находит абонентов, у которых зависла задача: синхронизация или действие с панелью по подписке
-// (отвязка, сброс устройств, перевыпуск ссылки), уведомление, письмо или отмена автоплатежа звёздами.
-// У задач без подписки абонент берётся из поля user_id; у подтверждения админу его нет.
+// stuckKinds считает зависшие задачи по видам, виды по имени.
+func (s *CoreStore) stuckKinds(ctx context.Context, before time.Time) ([]core.StuckKind, error) {
+	rows, err := s.db.R.QueryContext(ctx, `SELECT kind, COUNT(*) FROM outbox WHERE done_at IS NULL AND created_at < ?
+		AND kind NOT IN ('notify.admin', 'notify.owner') GROUP BY kind ORDER BY kind`, before.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []core.StuckKind
+	for rows.Next() {
+		var k core.StuckKind
+		if err := rows.Scan(&k.Kind, &k.Tasks); err != nil {
+			return nil, err
+		}
+		out = append(out, k)
+	}
+	return out, rows.Err()
+}
+
+// stuckUserRows это абоненты зависших задач (столбцы kind и uid): синхронизация или действие с панелью по подписке
+// (отвязка, сброс устройств, перевыпуск ссылки), уведомление, письмо или отмена автоплатежа звёздами. У задач без
+// подписки абонент берётся из поля user_id; у подтверждения админу его нет. Параметр: граница created_at, секунды.
+const stuckUserRows = `SELECT DISTINCT o.kind, COALESCE(sub.user_id, json_extract(o.payload, '$.user_id')) AS uid
+	FROM outbox o LEFT JOIN subscriptions sub ON o.kind IN ('panel.sync_user', 'panel.op') AND sub.id = json_extract(o.payload, '$.sub_id')
+	WHERE o.done_at IS NULL AND o.created_at < ? AND o.kind IN ('panel.sync_user', 'panel.op', 'notify.user', 'notify.confirm', 'notify.mail', 'stars.cancel')
+	  AND COALESCE(sub.user_id, json_extract(o.payload, '$.user_id')) IS NOT NULL`
+
+// stuckUsers находит абонентов зависших задач всех видов: не больше maxStuckUsers с меньшими номерами.
 func (s *CoreStore) stuckUsers(ctx context.Context, before time.Time) ([]int64, error) {
-	rows, err := s.db.R.QueryContext(ctx,
-		`SELECT DISTINCT COALESCE(sub.user_id, json_extract(o.payload, '$.user_id'))
-		 FROM outbox o LEFT JOIN subscriptions sub ON o.kind IN ('panel.sync_user', 'panel.op') AND sub.id = json_extract(o.payload, '$.sub_id')
-		 WHERE o.done_at IS NULL AND o.created_at < ? AND o.kind IN ('panel.sync_user', 'panel.op', 'notify.user', 'notify.confirm', 'notify.mail', 'stars.cancel')
-		   AND COALESCE(sub.user_id, json_extract(o.payload, '$.user_id')) IS NOT NULL
-		 ORDER BY 1 LIMIT ?`, before.Unix(), maxStuckUsers)
+	rows, err := s.db.R.QueryContext(ctx, `SELECT DISTINCT uid FROM (`+stuckUserRows+`) ORDER BY 1 LIMIT ?`, before.Unix(), maxStuckUsers)
 	if err != nil {
 		return nil, err
 	}
@@ -124,6 +159,27 @@ func (s *CoreStore) stuckUsers(ctx context.Context, before time.Time) ([]int64, 
 			return nil, err
 		}
 		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
+// stuckKindUsers находит абонентов зависших задач по видам: у вида не больше maxStuckUsers с меньшими номерами.
+func (s *CoreStore) stuckKindUsers(ctx context.Context, before time.Time) (map[string][]int64, error) {
+	rows, err := s.db.R.QueryContext(ctx, `SELECT kind, uid FROM (
+		SELECT kind, uid, ROW_NUMBER() OVER (PARTITION BY kind ORDER BY uid) AS n FROM (`+stuckUserRows+`))
+		WHERE n <= ? ORDER BY kind, uid`, before.Unix(), maxStuckUsers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]int64{}
+	for rows.Next() {
+		var kind string
+		var id int64
+		if err := rows.Scan(&kind, &id); err != nil {
+			return nil, err
+		}
+		out[kind] = append(out[kind], id)
 	}
 	return out, rows.Err()
 }

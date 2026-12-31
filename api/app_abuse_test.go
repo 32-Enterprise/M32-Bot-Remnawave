@@ -218,7 +218,7 @@ func TestKeyRequiredAndChecked(t *testing.T) {
 	for name, c := range map[string][2]string{
 		"покупка без ключа":   {"/api/app/buy", `{"tariff_id":1,"days":30,"key":""}`},
 		"покупка с коротким":  {"/api/app/buy", `{"tariff_id":1,"days":30,"key":"abc"}`},
-		"трафик с пробелом":   {"/api/app/addons/traffic", `{"gb":10,"key":"has space 0123456789"}`},
+		"трафик с пробелом":   {"/api/app/addons/traffic", `{"gb":10,"price":15000,"key":"has space 0123456789"}`},
 		"устройство длинный":  {"/api/app/addons/device", `{"price":10000,"key":"` + strings.Repeat("a", 65) + `"}`},
 		"отмена с кириллицей": {"/api/app/plan/cancel", `{"key":"ключключключключключключ"}`},
 	} {

@@ -128,6 +128,8 @@ type Tx interface {
 	ActiveSubsUntil(t time.Time) ([]Subscription, error)
 	// ActiveSubsOfTariff отдаёт активные подписки тарифа по возрастанию номера.
 	ActiveSubsOfTariff(tariffID int64) ([]Subscription, error)
+	// ActiveTrialSubs отдаёт активные пробные подписки по возрастанию номера.
+	ActiveTrialSubs() ([]Subscription, error)
 	// ExtraTrafficEnded отдаёт активные подписки, у которых докупленный трафик кончился не позже t.
 	ExtraTrafficEnded(t time.Time) ([]Subscription, error)
 
@@ -198,7 +200,8 @@ type Tx interface {
 	SetPaymentStatus(id int64, from, to PayStatus) (bool, error)
 }
 
-// Notifier отправляет уведомления. Реализует его бот, до бота задачи ждут в очереди.
+// Notifier отправляет уведомления. Реализует его бот, до бота задачи ждут в очереди. Telegram попросил подождать:
+// ошибка *RetryAfter сразу, без ожидания внутри вызова, очередь откладывает задачу на этот срок.
 type Notifier interface {
 	User(ctx context.Context, n NotifyTask) error
 	Admin(ctx context.Context, n AdminTask) error

@@ -26,7 +26,10 @@ func (c *Core) MyPayment(ctx context.Context, userID, paymentID int64) (Payment,
 		c.statusFailed("касса не ответила на проверку", p, err)
 		return p, nil
 	}
-	if ev.Status == PayPaid {
+	switch {
+	case c.subPayment(p):
+		c.subPaymentSeen(ctx, p, ev, false) // платёж подписки зачисляет только уведомление о списании, тревогу зовёт сверка
+	case ev.Status == PayPaid:
 		ev.PaymentID = p.ID
 		if err := c.Credit(ctx, p.Gateway, ev); err != nil {
 			return p, err

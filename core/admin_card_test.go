@@ -46,6 +46,25 @@ func TestUserCard(t *testing.T) {
 	}
 }
 
+// Выключатель раздела «Устройства» касается абонента: в карточке админки устройства из панели видны.
+func TestUserCardDevicesWhenFeatureOff(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	sub := e.bought(t)
+	e.panel.AddDevice(sub.PanelUUID, "hw1")
+	e.panel.AddDevice(sub.PanelUUID, "hw2")
+	if err := e.cfg.Set("feature.devices", "false"); err != nil {
+		t.Fatal(err)
+	}
+	card, err := e.c.UserCard(ctx, core.AsActor(owner), e.user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !card.DevicesOK || len(card.Devices) != 2 {
+		t.Fatalf("устройства при выключенном разделе: %+v ok=%v", card.Devices, card.DevicesOK)
+	}
+}
+
 func TestUserCardPanelDown(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)

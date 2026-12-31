@@ -9,8 +9,9 @@ import (
 
 // buyTraffic докупает пакет трафика из настройки addons.traffic к живой платной подписке.
 // Пакет добавляется к лимиту тарифа и живёт, пока идёт подписка: при смене тарифа и окончании он сгорает.
-func (c *Core) buyTraffic(ctx context.Context, userID, gb int64, key string) (Subscription, bool, error) {
-	price, ok := trafficPacks(c.cfg.String("addons.traffic"))[gb]
+// price это цена пакета, которую абонент видел: другая цена сейчас даёт ErrPriceChanged, ничего не списано.
+func (c *Core) buyTraffic(ctx context.Context, userID, gb, price int64, key string) (Subscription, bool, error) {
+	cost, ok := trafficPacks(c.cfg.String("addons.traffic"))[gb]
 	var off error
 	if !ok {
 		off = ErrAddonOff
@@ -19,8 +20,11 @@ func (c *Core) buyTraffic(ctx context.Context, userID, gb int64, key string) (Su
 		if t.TrafficBytes <= 0 {
 			return 0, ErrUnlimited
 		}
+		if cost != price {
+			return 0, ErrPriceChanged
+		}
 		sub.addTraffic(gb*gib, now)
-		return price, nil
+		return cost, nil
 	})
 }
 

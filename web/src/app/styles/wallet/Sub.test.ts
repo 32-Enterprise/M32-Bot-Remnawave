@@ -99,7 +99,7 @@ describe('подписка «Кошелька»', () => {
     button(dialog(), 'Оплатить 150 ₽')?.click()
     await tick()
     flushSync()
-    expect(ep.buyTraffic).toHaveBeenCalledWith(10, expect.any(String))
+    expect(ep.buyTraffic).toHaveBeenCalledWith(10, 15000, expect.any(String))
     button(dialog(), 'Пополнить на 100 ₽')?.click()
     expect(window.location.hash).toBe('#/topup/10000')
   })

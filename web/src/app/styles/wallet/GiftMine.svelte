@@ -50,7 +50,7 @@
     {#if flow.failure}<p class="w-error" role="alert">{flow.failure}</p>{/if}
     <div class="two">
       <button class="w-btn w-tap" type="button" onclick={() => act(() => flow.again(g.id))}><I name="link" />{$t('app.gift_show')}</button>
-      <button class="w-btn danger tint w-tap" type="button" onclick={() => act(() => flow.giveBack(g.id))}>{$t('app.gift_return')}</button>
+      <button class="w-btn danger tint w-tap" type="button" disabled={flow.busy} onclick={() => act(() => flow.giveBack(g.id))}>{$t('app.gift_return')}</button>
     </div>
   </Drawer>
 {/if}

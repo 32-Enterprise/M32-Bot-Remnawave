@@ -77,10 +77,14 @@ func (b *Bot) bindChat(ctx context.Context, m *tg.Message, code string) error {
 	return reply("chat.bound")
 }
 
-// onMember запоминает группу, куда добавили бота. Не привязали за 10 минут: бот выходит.
+// onMember запоминает группу, куда добавили бота. Не привязали за 10 минут: бот выходит. Бота убрали из группы:
+// если она привязана, ядро её отвязывает (ChatLost).
 func (b *Bot) onMember(ctx context.Context, u *tg.ChatMemberUpdated) error {
 	if u.Chat.Type != "group" && u.Chat.Type != "supergroup" {
 		return nil
+	}
+	if s := u.NewChatMember.Status; s == "left" || s == "kicked" {
+		return b.core.ChatLost(ctx, u.Chat.ID)
 	}
 	added := (u.NewChatMember.Status == "member" || u.NewChatMember.Status == "administrator") &&
 		(u.OldChatMember.Status == "left" || u.OldChatMember.Status == "kicked" || u.OldChatMember.Status == "")

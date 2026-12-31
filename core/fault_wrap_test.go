@@ -450,6 +450,13 @@ func (s faultTx) ActiveSubsUntil(a0 time.Time) (_ []core.Subscription, err error
 	return
 }
 
+func (s faultTx) ActiveTrialSubs() (_ []core.Subscription, err error) {
+	if err = s.f.hit("Tx.ActiveTrialSubs"); err == nil {
+		return s.Tx.ActiveTrialSubs()
+	}
+	return
+}
+
 func (s faultTx) AddAccountLink(a0 core.AccountLink) (err error) {
 	if err = s.f.hit("Tx.AddAccountLink"); err == nil {
 		return s.Tx.AddAccountLink(a0)

@@ -1,6 +1,7 @@
 /* Шаблон своего дизайна. Цвета берутся из палитры бренда: SDK ставит их на корень переменными --wd-bg,
    --wd-surface, --wd-text, --wd-hint, --wd-line, --wd-accent и другими, тёмная тема приходит сама.
-   Отступы Telegram сверху и снизу: --wd-inset-top и --wd-inset-bottom. */
+   Отступы сверху и снизу: --wd-inset-top и --wd-inset-bottom. В Telegram это отступы Telegram, в браузере сверху
+   место под кнопку «Выйти» Worker. */
 
 * {
   box-sizing: border-box;
