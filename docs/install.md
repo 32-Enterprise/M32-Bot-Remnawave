@@ -107,7 +107,7 @@ curl -fsSL https://raw.githubusercontent.com/32-Enterprise/M32-Bot-Remnawave/mai
 | Настройка | Что значит |
 |---|---|
 | `mail.host`, `mail.port` | адрес и порт SMTP-сервера: 587 для STARTTLS, 465 для TLS |
-| `mail.security` | `starttls`, `tls` или `none`. `none` (без шифрования) принимается только для сервера на этой же машине: `localhost` или `127.0.0.1`, на любой другой M32 не отправит письмо |
+| `mail.security` | `starttls`, `tls` или `none`. `none` (без шифрования) только для сервера на этой же машине: `localhost` или `127.0.0.1`. С другим адресом сервера админка не сохранит `none` и объяснит почему; если он сохранён раньше, письма не уйдут |
 | `mail.user`, `mail.password` | логин и пароль на SMTP-сервере |
 | `mail.from`, `mail.from_name` | адрес и имя отправителя |
 | `mail.enabled` | включить вход по почте и письма |
