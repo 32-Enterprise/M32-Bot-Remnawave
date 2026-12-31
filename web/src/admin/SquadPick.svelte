@@ -42,3 +42,10 @@
   <Note tone="warn">Панель не отдала список сквадов: впишите их UUID через запятую.</Note>
   <input {id} type="text" autocomplete="off" aria-label={label} bind:value={text} {onkeydown} />
 {/if}
+
+<style>
+  input {
+    width: 100%;
+    max-width: 520px;
+  }
+</style>
