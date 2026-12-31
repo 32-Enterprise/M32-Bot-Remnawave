@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
 	"github.com/32-Enterprise/worker/store"
 )
 
@@ -121,7 +122,7 @@ func TestWithdrawFlow(t *testing.T) {
 func TestWithdrawCancelTaken(t *testing.T) {
 	e, u := withdrawBotEnv(t)
 	ctx := context.Background()
-	w, err := e.c.RequestWithdraw(ctx, u.ID, 100000, "Карта 0000 0000 0000 1234", "wd-1")
+	w, err := e.c.RequestWithdraw(ctx, u.ID, 100000, "Карта 0000 0000 0000 1234", coretest.Key())
 	if err != nil {
 		t.Fatal(err)
 	}

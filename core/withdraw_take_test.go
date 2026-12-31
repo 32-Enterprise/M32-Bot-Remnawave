@@ -49,6 +49,7 @@ func TestWithdrawCancelWhilePaying(t *testing.T) {
 		t.Fatalf("нет такой заявки: %v", err)
 	}
 	// Отказать по взятой заявке владелец может: сумма вернётся на баланс.
+	setCfg(t, e, "ref.withdraw_min", "100")
 	w, err = e.withdraw(300, details)
 	if err != nil {
 		t.Fatal(err)
