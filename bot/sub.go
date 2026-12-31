@@ -141,14 +141,15 @@ func (b *Bot) onRevoke(ctx context.Context, r *req, _ Data) error {
 	return b.showSub(ctx, r)
 }
 
-// onTrial выдаёт пробный период без оплаты. Не подписан на канал: кнопка канала и «Проверить».
+// onTrial выдаёт пробный период без оплаты. Не подписан на канал: кнопка канала и «Проверить», которая снова
+// ведёт сюда, а не к выбору пробного: выбор абонент уже сделал.
 func (b *Bot) onTrial(ctx context.Context, r *req, _ Data) error {
 	sub, err := b.core.Trial(ctx, r.user.ID)
 	var ch *core.ChannelNeeded
 	if errors.As(err, &ch) {
 		return b.show(ctx, r, Screen{Text: b.t(r, "trial.channel", nil), Rows: [][]Button{
 			{{Key: "btn.channel", Text: b.t(r, "btn.channel", nil), URL: ch.URL}},
-			{b.btn(r, "btn.check", "trial")},
+			{b.btn(r, "btn.check", "trialf")},
 			b.up(r, "trial_channel"),
 		}})
 	}
