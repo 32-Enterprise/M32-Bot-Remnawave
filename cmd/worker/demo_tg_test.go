@@ -15,6 +15,7 @@ import (
 	"image/color"
 	"image/png"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -264,13 +265,28 @@ func demoDevices(ctx context.Context, pn *paneltest.Panel, sd *seeder) {
 	sd.skip("устройства: подписка не дошла до фейковой панели")
 }
 
-// demoPNG рисует картинку w×h: мягкий диагональный переход двух цветов, как фото экрана или иконка.
-func demoPNG(w, h int, from, to color.RGBA) []byte {
+// demoBanner рисует баннер бота w×h: глубокий тон from с переходом в to и тонкая розетка линий справа, как гильош
+// на карте подписки.
+func demoBanner(w, h int, from, to color.RGBA) []byte {
+	const rings, petals = 26, 9
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	cx, cy, unit := 0.74*float64(w), 0.5*float64(h), 0.92*float64(h)
 	for y := range h {
 		for x := range w {
-			k := float64(x+y) / float64(w+h)
-			mix := func(a, b uint8) uint8 { return uint8(float64(a)*(1-k) + float64(b)*k) }
+			dx, dy := float64(x)-cx, float64(y)-cy
+			r, a := math.Hypot(dx, dy), math.Atan2(dy, dx)
+			line := 0.0
+			for i := range rings {
+				k := float64(i+3) / rings
+				wave := 1 + 0.16*k*math.Sin(petals*a+7*k)
+				line = max(line, 1-math.Abs(r-unit*k*wave)/1.3)
+			}
+			line *= 0.34 * max(0, 1-r/(1.15*unit))
+			t := float64(x+y) / float64(w+h)
+			mix := func(a, b uint8) uint8 {
+				c := float64(a)*(1-t) + float64(b)*t
+				return uint8(c + (255-c)*line)
+			}
 			img.Set(x, y, color.RGBA{mix(from.R, to.R), mix(from.G, to.G), mix(from.B, to.B), 255})
 		}
 	}
