@@ -115,8 +115,8 @@ func TestMainDecidesResume(t *testing.T) {
 // Ссылка на админку не напечаталась: установка не падает, установщик подсказывает, как получить ссылку позже.
 func TestRunInstallAdminLinkFails(t *testing.T) {
 	stubs, etc := resumeStubs(t)
-	out, err := bash(t, nil, stubs+`runuser() { return 1; }; run_install 0 /бинарник`)
-	if err != nil || !strings.Contains(out, "admin link или /admin в боте") {
+	out, err := bash(t, nil, stubs+`have_sudo() { return 0; }; runuser() { return 1; }; run_install 0 /бинарник`)
+	if err != nil || !strings.Contains(out, "покажет команда или /admin в боте") || !strings.Contains(out, "   sudo -u worker worker admin link\n") {
 		t.Fatalf("без подсказки про ссылку: %v\n%s", err, out)
 	}
 	if _, err := os.Stat(filepath.Join(etc, ".install-done")); err != nil {
