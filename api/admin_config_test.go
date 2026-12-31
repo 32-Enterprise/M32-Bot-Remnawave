@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"image/png"
 	"strings"
 	"testing"
@@ -40,6 +41,29 @@ func TestAdminTextsGolden(t *testing.T) {
 	rec = e.post(e.owner, "/api/admin/texts/reset", `{"key":"trial.done","lang":"ru"}`)
 	if rec.Code != 200 || !strings.Contains(e.get(e.owner, "/api/admin/texts?q=trial.done").Body.String(), `"changed_ru":false`) {
 		t.Errorf("сброс: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// В режиме Mini App кнопка меню всегда Mini App: app.miniapp приходит с forced "true", и админка не даёт её выключить.
+// В режиме text forced нет, действует записанное значение.
+func TestAdminSettingForcedInAppMode(t *testing.T) {
+	e := newAdminEnv(t)
+	get := func() AdminSetting {
+		t.Helper()
+		var list AdminSettingList
+		if err := json.Unmarshal(e.get(e.owner, "/api/admin/settings?q=app.miniapp").Body.Bytes(), &list); err != nil || len(list.Items) != 1 {
+			t.Fatalf("%+v %v", list, err)
+		}
+		return list.Items[0]
+	}
+	if s := get(); s.Forced != "" {
+		t.Fatalf("режим text: forced %q", s.Forced)
+	}
+	if err := e.cfg.Set("bot.mode", "app"); err != nil {
+		t.Fatal(err)
+	}
+	if s := get(); s.Forced != "true" || s.Value != "false" {
+		t.Fatalf("режим app: %+v", s)
 	}
 }
 

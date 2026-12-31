@@ -42,6 +42,9 @@ type AdminSetting struct {
 	Choices []AdminChoice `json:"choices,omitempty"`
 	// When это условие «ключ=значение»: настройка действует только при таком значении выбора, иначе не показывается.
 	When string `json:"when,omitempty"`
+	// Forced это значение, которое действует вместо value, пока его держит другая настройка: app.miniapp в режиме
+	// Mini App всегда "true". Админка показывает его и не даёт менять настройку. Пусто: действует value.
+	Forced string `json:"forced,omitempty"`
 }
 
 // AdminChoice это вариант настройки-выбора: значение и подпись.
@@ -131,7 +134,7 @@ func (a *adminAPI) textReset(w http.ResponseWriter, r *http.Request, ad adminCtx
 
 func settingDTO(s core.SettingInfo) AdminSetting {
 	out := AdminSetting{Key: s.Key, Kind: s.Kind, Group: s.Group, Desc: s.Desc, Default: s.Default, Value: s.Value,
-		Changed: s.Changed, Secret: s.Secret, Confirm: s.Confirm, Restart: s.Restart, Screen: s.Screen, When: s.When}
+		Changed: s.Changed, Secret: s.Secret, Confirm: s.Confirm, Restart: s.Restart, Screen: s.Screen, When: s.When, Forced: s.Forced}
 	for _, c := range s.Choices {
 		out.Choices = append(out.Choices, AdminChoice{Value: c.Value, Label: c.Label})
 	}

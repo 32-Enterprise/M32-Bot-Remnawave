@@ -635,6 +635,7 @@ export interface AdminSetting {
   screen: string;
   choices?: AdminChoice[];
   when?: string;
+  forced?: string;
 }
 
 export interface AdminSettingList {

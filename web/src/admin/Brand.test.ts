@@ -21,6 +21,8 @@ const items = (mode: string, menu = 'false', style = 'card') => [
   setting('feature.promo', 'false', { kind: 'bool', group: 'features', screen: 'design' }),
   setting('support.contact', '@help'),
 ]
+// В режиме Mini App ядро держит кнопку меню: app.miniapp приходит с forced, как у сервера.
+const forcedMenu = (list: ReturnType<typeof items>) => list.map((s) => (s.key === 'app.miniapp' ? { ...s, forced: 'true' } : s))
 
 // Холст в happy-dom не рисует: картинки экранов отдаёт подменённый makeShots, сам холст проверяет brandShots.test.ts.
 vi.mock('./brandShots', async (orig) => {
@@ -95,6 +97,8 @@ async function phoneShows(root: HTMLElement, style: string) {
 describe('«Бренд»: помощники Mini App', () => {
   it('состояние из настроек и слова режима', () => {
     expect(appState(items('app', 'true', 'wallet'))).toMatchObject({ on: true, menu: true, name: 'Север VPN', style: 'wallet', fullscreen: true })
+    expect(appState(forcedMenu(items('app', 'false')))).toMatchObject({ menu: true, menuLocked: true }) // кнопку держит ядро
+    expect(appState(items('text', 'false'))).toMatchObject({ menu: false, menuLocked: false })
     expect(appState(items('text')).features).toEqual({ on: 1, all: 2 })
     expect(appState(items('text', 'false', 'чужой')).style).toBe('card') // неизвестный вид: по умолчанию
     expect(appState([]).fullscreen).toBe(true) // по умолчанию полный экран
@@ -127,7 +131,14 @@ describe('«Бренд»: помощники Mini App', () => {
 
 describe('«Бренд»: режим', () => {
   it('включение одной правкой ядра: состояние словами, в чате кнопка «Открыть»', async () => {
-    const calls = server('text', { 'POST /miniapp/mode': {} })
+    let mode = 'text'
+    const calls = server('text', {
+      'POST /miniapp/mode': () => {
+        mode = 'app'
+        return {}
+      },
+      'GET /settings': () => ({ items: mode === 'app' ? forcedMenu(items('app', 'true')) : items('text') }),
+    })
     const root = await showScreen(Brand)
     expect(root.querySelector('.state')?.textContent).toBe('Сейчас выключен')
     expect(root.querySelector('.title')?.textContent).toBe('Бот отвечает кнопками в чате')
@@ -142,8 +153,9 @@ describe('«Бренд»: режим', () => {
     expect(root.querySelector('.title')?.textContent).toBe('Бот открывает Mini App')
     expect(modeButton(root).textContent).toBe('Выключить Mini App')
     expect(chat(root)).toContain('Открыть Север VPN')
-    // Вместе с режимом ядро включило кнопку меню: переключатель это показывает.
+    // Вместе с режимом ядро включило кнопку меню и держит её: переключатель это показывает и недоступен.
     expect(toggle(root, 'Кнопка меню бота открывает Mini App').checked).toBe(true)
+    expect(toggle(root, 'Кнопка меню бота открывает Mini App').disabled).toBe(true)
   })
 
   it('нет https: отказ E1061 с подсказкой, режим прежний', async () => {
@@ -219,6 +231,21 @@ describe('«Бренд»: название и флаги', () => {
     ])
     await showChat(root)
     expect(chat(root)).not.toContain('Меню')
+  })
+
+  it('в режиме Mini App кнопка меню всегда Mini App: выключатель недоступен с пояснением, телефон с кнопкой Mini App', async () => {
+    const calls = server('app', { 'GET /settings': { items: forcedMenu(items('app', 'false')) } })
+    const root = await showScreen(Brand)
+    const input = toggle(root, 'Кнопка меню бота открывает Mini App')
+    expect(input.disabled).toBe(true)
+    expect(input.checked).toBe(true)
+    const row = input.closest('.toggle')!.textContent ?? ''
+    expect(row).toContain('В режиме Mini App кнопка меню всегда открывает Mini App')
+    expect(row).not.toContain('список команд')
+    await showChat(root)
+    expect(root.querySelector('[data-mock="chat"] .menu-btn.app')).not.toBeNull()
+    expect(chat(root)).not.toContain('Меню')
+    expect(posts(calls, '/settings/set')).toHaveLength(0)
   })
 })
 
