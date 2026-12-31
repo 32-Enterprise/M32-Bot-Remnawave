@@ -137,7 +137,9 @@ func (r *botRun) balance(tx Tx, userID int64, m MigUser, rep *BotImportReport, n
 
 // sub переносит выбранную подписку абонента. Пользователь панели берётся из панели (botLinks.find): срок, лимиты,
 // имя и ссылка как там, подписка помечена перенесённой (Imported, Own), как при импорте из панели. Наша подписка,
-// которая кончается не раньше, остаётся; идущая или с ждущей сменой тарифа тоже. Кончившаяся заменяется.
+// которая кончается не раньше, остаётся; идущая или с ждущей сменой тарифа тоже. Идущая значит активная: срок
+// или мягкий доступ ещё идут либо окончание ещё решается (платный пробный ждёт ответа автоплатежа). Кончившаяся
+// заменяется, и платный пробный тоже.
 func (r *botRun) sub(tx Tx, userID, ref int64, rep *BotImportReport, now time.Time) error {
 	ms, ok := r.plan.subs[ref]
 	if !ok {
@@ -170,7 +172,7 @@ func (r *botRun) sub(tx Tx, userID, ref int64, rep *BotImportReport, now time.Ti
 	case !ours.EndsAt().Before(e.ExpireAt):
 		rep.skip(ref, false, subOursLonger)
 		return nil
-	case ours.Live(now) || ours.NextTariffID != 0 || ours.AfterTariffID != 0:
+	case ours.Status == SubActive || ours.NextTariffID != 0:
 		rep.skip(ref, false, subOursLive)
 		return nil
 	default:

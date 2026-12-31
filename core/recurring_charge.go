@@ -63,10 +63,8 @@ func consentFits(cs Consent, s Subscription) bool {
 	if s.Status != SubActive || s.NextTariffID != 0 {
 		return false
 	}
-	if s.Trial { // платный пробный: согласие на тариф, который включится после него
-		return s.AfterTariffID == cs.TariffID && s.AfterDays == cs.Days
-	}
-	return s.TariffID == cs.TariffID && s.PeriodDays == cs.Days
+	tariffID, days := s.consentPlan()
+	return tariffID == cs.TariffID && days == cs.Days
 }
 
 // review сверяет согласие с подпиской и ценой. Условия изменились: согласие приостанавливается
@@ -94,8 +92,9 @@ func (c *Core) review(tx Tx, cs Consent, now time.Time) (Subscription, bool, err
 	case has && consentQueued(cs, sub):
 		return sub, false, nil // до смены списывать нечего, условия те
 	case !has || !consentFits(cs, sub):
-		if has && sub.Status != SubActive && sub.TariffID == cs.TariffID {
-			return sub, false, nil // подписка кончилась: списывать нечего, согласие ждёт новой покупки
+		if tariffID, _ := sub.consentPlan(); has && sub.Status != SubActive && tariffID == cs.TariffID {
+			// Подписка или платный пробный кончились: списывать нечего, согласие ждёт новой покупки.
+			return sub, false, nil
 		}
 		if now.Sub(cs.CreatedAt) < consentYoung {
 			return sub, false, nil // покупка сразу после оплаты ещё не прошла

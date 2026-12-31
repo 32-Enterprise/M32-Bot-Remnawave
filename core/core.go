@@ -128,6 +128,8 @@ type Tx interface {
 	ActiveSubsUntil(t time.Time) ([]Subscription, error)
 	// ActiveSubsOfTariff отдаёт активные подписки тарифа по возрастанию номера.
 	ActiveSubsOfTariff(tariffID int64) ([]Subscription, error)
+	// ActiveTrialSubs отдаёт активные пробные подписки по возрастанию номера.
+	ActiveTrialSubs() ([]Subscription, error)
 	// ExtraTrafficEnded отдаёт активные подписки, у которых докупленный трафик кончился не позже t.
 	ExtraTrafficEnded(t time.Time) ([]Subscription, error)
 
