@@ -94,7 +94,12 @@ func (s *Sender) compose(m core.MailMessage) content {
 		u, uSafe := fill(s.Texts.Raw("mail.unsub", m.Lang), v)
 		parts, safe = append(parts, u), append(safe, uSafe)
 	}
-	f, fSafe := fill(s.Texts.Raw("mail.footer", m.Lang), vars)
+	// Свой подвал у письма с кодом (mail.<имя>.footer): код уходит и на почту, где аккаунта ещё нет.
+	footTpl := s.Texts.Raw("mail."+name+".footer", m.Lang)
+	if footTpl == "mail."+name+".footer" {
+		footTpl = s.Texts.Raw("mail.footer", m.Lang)
+	}
+	f, fSafe := fill(footTpl, vars)
 	parts, safe = append(parts, f), append(safe, fSafe)
 	return content{subject: subject, text: strings.Join(parts, "\n\n") + "\n", html: htmlBody(safe)}
 }
