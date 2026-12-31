@@ -84,6 +84,10 @@ type AdminPayment struct {
 	GatewayTitle string `json:"gateway_title"`
 	CanConfirm   bool   `json:"can_confirm"`
 	CanRefund    bool   `json:"can_refund"`
+	// At это время платежа в поясе сводки (summary.tz) со сдвигом пояса: время оплаты, у неоплаченного время
+	// создания. Day это его день, 2026-01-31: в этом дне платёж стоит в списке «Платежей», как его считает сводка.
+	At  time.Time `json:"at"`
+	Day string    `json:"day"`
 }
 
 // AdminAudit это строка журнала действий.
@@ -231,7 +235,7 @@ func paymentDTO(r core.PaymentRow) AdminPayment {
 	p := r.Payment
 	return AdminPayment{ID: p.ID, UserID: p.UserID, Username: r.Username, Gateway: p.Gateway, Amount: p.Amount,
 		Status: string(p.Status), CreatedAt: p.CreatedAt, PaidAt: optTime(p.PaidAt), GatewayTitle: r.GatewayTitle,
-		CanConfirm: r.CanConfirm, CanRefund: r.CanRefund}
+		CanConfirm: r.CanConfirm, CanRefund: r.CanRefund, At: r.At, Day: r.At.Format(dayLayout)}
 }
 
 func auditDTO(e core.AuditRow) AdminAudit {

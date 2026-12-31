@@ -17,8 +17,10 @@ const paid = (id: number, amount: number): AdminPayment => ({ ...golden<AdminPay
 const payments: AdminPaymentList = {
   items: Array.from({ length: 8 }, (_, i) => paid(20 - i, 24900)),
   next: 0,
+  next_at: '',
   gateways: [],
   total: { count: 8, amount: 8 * 24900 },
+  today: '2026-01-01',
 }
 
 const ofPeriod = (_: unknown, path: string) => ({ ...overview, period: new URLSearchParams(path.split('?')[1]).get('period') })

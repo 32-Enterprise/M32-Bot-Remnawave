@@ -17,6 +17,18 @@ const (
 // periodDays это длина периода сводки в днях.
 var periodDays = map[string]int{PeriodToday: 1, PeriodWeek: 7, PeriodMonth: 30, PeriodYear: 365}
 
+// periodSpan это границы периода сводки [from, to) на момент now в поясе сводки: сегодняшний день и дни перед ним.
+// Неизвестный период: ok false.
+func (c *Core) periodSpan(period string, now time.Time) (from, to time.Time, ok bool) {
+	days, ok := periodDays[period]
+	if !ok {
+		return from, to, false
+	}
+	today := now.In(c.Location())
+	to = time.Date(today.Year(), today.Month(), today.Day()+1, 0, 0, 0, 0, today.Location())
+	return to.AddDate(0, 0, -days), to, true
+}
+
 // Figures это цифры сводки за один период. Деньги в копейках, доли в целых процентах.
 type Figures struct {
 	Revenue     int64 // оплачено за вычетом возвратов
@@ -63,15 +75,13 @@ func (c *Core) Overview(ctx context.Context, actor Actor, period string) (Overvi
 	if _, err := c.readAs(ctx, actor, PermStats, "stats.overview"); err != nil {
 		return o, err
 	}
-	days, ok := periodDays[period]
+	now := c.clock.Now()
+	from, to, ok := c.periodSpan(period, now)
 	if !ok {
 		return o, ErrInvalid
 	}
-	now := c.clock.Now()
-	today := now.In(c.Location())
-	o.To = time.Date(today.Year(), today.Month(), today.Day()+1, 0, 0, 0, 0, today.Location())
-	o.From = o.To.AddDate(0, 0, -days)
-	o.PrevFrom = o.From.AddDate(0, 0, -days)
+	o.From, o.To = from, to
+	o.PrevFrom = o.From.AddDate(0, 0, -periodDays[period])
 	cur, err := c.figures(ctx, o.From, o.To, now)
 	if err != nil {
 		return o, err

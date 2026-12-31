@@ -28,12 +28,20 @@ func (s *CoreStore) UserPayments(ctx context.Context, userID int64, limit int) (
 	return out, rows.Err()
 }
 
-// payWhere это условие фильтра платежей (таблица payments под именем p) и его аргументы. after: учитывать курсор.
+// payAt это время платежа в списке (core.Payment.PayTime): оплаты, у неоплаченного создания. Таблица под именем p.
+const payAt = "COALESCE(p.paid_at, p.created_at)"
+
+// payWhere это условие фильтра платежей (таблица payments под именем p) и его аргументы. after: учитывать курсор,
+// строки после строки курсора в порядке списка (payAt и id по убыванию).
 func payWhere(f core.PaymentFilter, after bool) (string, []any) {
 	where, args := []string{"1 = 1"}, []any{}
-	add := func(cond string, v any) { where, args = append(where, cond), append(args, v) }
-	if after && f.After > 0 {
-		add("p.id < ?", f.After)
+	add := func(cond string, v ...any) { where, args = append(where, cond), append(args, v...) }
+	switch {
+	case !after || f.After <= 0:
+	case f.AfterAt.IsZero():
+		add("("+payAt+", p.id) < ((SELECT COALESCE(paid_at, created_at) FROM payments WHERE id = ?), ?)", f.After, f.After)
+	default:
+		add("("+payAt+", p.id) < (?, ?)", f.AfterAt.Unix(), f.After)
 	}
 	if f.ID > 0 {
 		add("p.id = ?", f.ID)
@@ -45,10 +53,10 @@ func payWhere(f core.PaymentFilter, after bool) (string, []any) {
 		add("p.gateway = ?", f.Gateway)
 	}
 	if !f.From.IsZero() {
-		add("p.created_at >= ?", f.From.Unix())
+		add(payAt+" >= ?", f.From.Unix())
 	}
 	if !f.To.IsZero() {
-		add("p.created_at < ?", f.To.Unix())
+		add(payAt+" < ?", f.To.Unix())
 	}
 	return strings.Join(where, " AND "), args
 }
@@ -65,7 +73,7 @@ func (s *CoreStore) Payments(ctx context.Context, f core.PaymentFilter, limit in
 	where, args := payWhere(f, true)
 	rows, err := s.db.R.QueryContext(ctx,
 		"SELECT p.id, p.user_id, p.gateway, p.amount, p.ext_amount, p.ext_currency, p.recurring, p.status, p.external_id, p.created_at, p.paid_at, p.refunded_at, u.username, COALESCE(u.tg_id, 0) "+
-			"FROM payments p JOIN users u ON u.id = p.user_id WHERE "+where+" ORDER BY p.id DESC LIMIT ?",
+			"FROM payments p JOIN users u ON u.id = p.user_id WHERE "+where+" ORDER BY "+payAt+" DESC, p.id DESC LIMIT ?",
 		append(args, limit)...)
 	if err != nil {
 		return nil, err

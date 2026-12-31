@@ -6,7 +6,7 @@
   import { menuLive } from './menuState.svelte'
   import { num, PERIODS, rubles } from './overviewView'
   import PayCounts from './PayCounts.svelte'
-  import { byDay, gatewayOptions, payView, periodFrom, type PayPeriod } from './paymentsView'
+  import { byDay, gatewayOptions, payView, type PayPeriod } from './paymentsView'
   import PayTable, { type Group } from './PayTable.svelte'
   import { paymentsStatus } from './statusView'
   import BarActions from './ui/BarActions.svelte'
@@ -40,14 +40,16 @@
   let waiting = $state<AdminPayment[]>([])
   let waitTotal = $state<AdminPayTotal | null>(null) // все ждущие кассы (с учётом кассы в фильтре) по ответу сервера
   let waitNext = $state(0)
+  let waitNextAt = $state('')
   let kassas = $state<AdminGatewayName[]>([])
   let overview = $state<AdminOverview | null>(null)
   let next = $state(0)
+  let nextAt = $state('') // время платежа последней строки: курсор следующей страницы вместе с next
+  let today = $state('') // сегодня по серверу в поясе сводки: от него «Сегодня» и «Вчера» у дней
   let error = $state('')
   let note = $state('')
   let loaded = $state(false)
   let now = $state(new Date()) // для «ждёт N мин», обновляется с каждым ответом
-  const today = new Date() // от него считаются периоды: обновление now не перезапрашивает список
   // Номера последних запросов списка, группы ждущих и сводки: в экран попадает ответ последнего.
   let asked = 0
   let askedWait = 0
@@ -65,19 +67,21 @@
     }
   })
 
-  // Свой период дат главнее кнопок периода. Один платёж ищется только по номеру.
-  const since = $derived(from || periodFrom(period, today))
-  const query = $derived(one ? { id: one } : { status, gateway, from: since, to })
+  // Свой период дат главнее кнопок периода. Кнопка периода уходит серверу словом: границы он считает в поясе
+  // сводки, как цифры над таблицей. Один платёж ищется только по номеру.
+  const query = $derived(one ? { id: one } : { status, gateway, from, to, period: from ? '' : period })
 
   async function load(cursor: number) {
     const n = ++asked
     error = ''
     try {
-      const res = await api<AdminPaymentList>('GET', '/payments' + qs({ ...query, cursor }))
+      const res = await api<AdminPaymentList>('GET', '/payments' + qs({ ...query, cursor, cursor_at: cursor ? nextAt : '' }))
       if (n !== asked) return
       items = cursor ? [...items, ...res.items] : res.items
       kassas = res.gateways
       next = res.next
+      nextAt = res.next_at
+      today = res.today
       now = new Date()
       loaded = true
     } catch (e) {
@@ -94,15 +98,17 @@
       waiting = []
       waitTotal = null
       waitNext = 0
+      waitNextAt = ''
       return
     }
     try {
-      const res = await api<AdminPaymentList>('GET', '/payments' + qs({ status: 'pending', gateway, cursor }))
+      const res = await api<AdminPaymentList>('GET', '/payments' + qs({ status: 'pending', gateway, cursor, cursor_at: cursor ? waitNextAt : '' }))
       if (n !== askedWait) return
       // Двойное нажатие «Ещё» отдаёт ту же страницу дважды: строка платежа на экране одна.
       waiting = cursor ? [...waiting, ...res.items.filter((p) => !waiting.some((w) => w.id === p.id))] : res.items
       waitTotal = res.total
       waitNext = res.next
+      waitNextAt = res.next_at
     } catch (e) {
       if (n === askedWait) error = errText(e)
     }
@@ -150,7 +156,7 @@
   }
 
   const groups = $derived.by<Group[]>(() => {
-    const days = byDay(status || one ? items : items.filter((p) => p.status !== 'pending'), now, next > 0).map((g) => ({
+    const days = byDay(status || one ? items : items.filter((p) => p.status !== 'pending'), today, next > 0).map((g) => ({
       ...g,
       total: g.total && g.total.count ? `${g.total.count} ${plural(g.total.count, ['оплата', 'оплаты', 'оплат'])} на ${rubles(g.total.sum)} ₽` : '',
     }))

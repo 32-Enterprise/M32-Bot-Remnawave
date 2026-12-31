@@ -524,13 +524,17 @@ export interface AdminPayment {
   gateway_title: string;
   can_confirm: boolean;
   can_refund: boolean;
+  at: string;
+  day: string;
 }
 
 export interface AdminPaymentList {
   items: AdminPayment[];
   next: number;
+  next_at: string;
   gateways: AdminGatewayName[];
   total: AdminPayTotal;
+  today: string;
 }
 
 export interface AdminPeriod {
