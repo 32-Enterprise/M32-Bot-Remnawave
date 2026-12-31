@@ -16,6 +16,7 @@ set -euo pipefail
 
 REPO_URL=https://github.com/32-Enterprise/M32-Bot-Remnawave
 SCRIPT_URL=https://raw.githubusercontent.com/32-Enterprise/M32-Bot-Remnawave/main/install/install.sh
+DOCS_URL=$REPO_URL/blob/main/docs/install.md
 RELEASES_URL="${WORKER_RELEASES_URL:-$REPO_URL/releases}"
 OS_RELEASE="${WORKER_OS_RELEASE:-/etc/os-release}"
 BIN=/usr/local/bin/worker
@@ -322,7 +323,8 @@ task() {
 }
 
 # ── остановка ─────────────────────────────────────────────────────────────────────────────────────────────────
-# STAGE: check, на сервере ещё ничего не изменено; install, изменено и повторный запуск продолжит; update, замена.
+# STAGE: check, на сервере ещё ничего не изменено; install, изменено и повторный запуск продолжит; update, замена;
+# back, замена не удалась и прежняя версия снова работает.
 # FIX: как исправить остановку. Пусто: исправить причину и повторить ту же команду; cmd: подсказка сама называет
 # другую команду; args: ошибка в ключах, карточка показывает ключи.
 STAGE=check
@@ -343,6 +345,7 @@ stage_note() {
   case "$STAGE:$FIX" in
     install:*) printf 'Исправьте причину и запустите ту же команду снова: установщик продолжит с этого места, вопросы не повторятся.' ;;
     update:*) printf 'Исправьте причину и запустите ту же команду снова.' ;;
+    back:*) printf 'Бот работает на прежней версии, делать ничего не нужно.' ;;
     *:) printf 'На сервере ничего не изменено. Исправьте причину и запустите ту же команду снова.' ;;
     *) printf 'На сервере ничего не изменено.' ;;
   esac
@@ -603,8 +606,7 @@ check_not_downgrade() {
 
 # install_binary кладёт бинарник атомарным переименованием.
 install_binary() {
-  install -m 0755 -o root -g root "$1" "$BIN.new"
-  mv -f "$BIN.new" "$BIN"
+  install -m 0755 -o root -g root "$1" "$BIN.new" && mv -f "$BIN.new" "$BIN"
 }
 
 # setup_user_dirs создаёт пользователя worker без оболочки и папки службы.
@@ -1576,14 +1578,20 @@ main() {
   run_install "$resume" "$tmp/worker-linux-$arch"
 }
 
+# worker_cmd КОМАНДА...: команда установленного бинарника от пользователя службы и с её настройками.
+worker_cmd() { runuser -u worker -- env WORKER_ENV_FILE="$ENV_FILE" "$BIN" "$@"; }
+
+# SCHEMA_NEWER: так бинарник говорит, что база новее его и он её не откроет (store.ErrSchemaNewer, сверяет тест).
+SCHEMA_NEWER="база создана более новой версией worker"
+
 # backup_db: бэкап базы перед заменой бинарника, так же как перед worker update: установленный бинарник командой
-# backup от пользователя worker. Путь к бэкапу в BACKUP_PATH. В бинарнике нет такой команды: замена без бэкапа
-# с предупреждением. Бэкап не удался: остановка, бинарник не тронут.
+# backup от пользователя worker. Путь к бэкапу в BACKUP_PATH. В бинарнике нет такой команды или база новее его:
+# замена без бэкапа с предупреждением. Бэкап не удался по другой причине: остановка, бинарник не тронут.
 BACKUP_PATH=""
 backup_db() {
   local out
   spin_start "делаю бэкап базы"
-  if out=$(runuser -u worker -- env WORKER_ENV_FILE="$ENV_FILE" "$BIN" backup 2>&1); then
+  if out=$(worker_cmd backup 2>&1); then
     spin_stop
     case "$out" in *"Бэкап готов: "*) BACKUP_PATH="${out##*Бэкап готов: }" ;; esac
     ok "бэкап базы готов${BACKUP_PATH:+: $BACKUP_PATH}"
@@ -1595,23 +1603,32 @@ backup_db() {
       warn "в установленной версии нет команды backup: заменяю без бэкапа"
       return 0
       ;;
+    *"$SCHEMA_NEWER"*)
+      warn "установленная версия старше базы, не открывает её и бэкап сделать не может: заменяю без бэкапа"
+      return 0
+      ;;
   esac
   die "бэкап базы не сделан, бинарник не заменён" "Причина ниже. Бэкап вручную: $(run_as worker)worker backup" \
     "$(printf '%s\n' "$out" | tail -n 6 | readable_lines)"
 }
 
 # replace_binary ВЕРСИЯ БИНАРНИК РАЗРЕШЁН_ОТКАТ: --update-binary. Сначала бэкап базы, как перед worker update.
-# Итог только после ответа службы: при Restart=on-failure systemctl restart успешен, даже если новый бинарник сразу падает.
+# Итог только после ответа службы: при Restart=on-failure systemctl restart успешен, даже если новый бинарник сразу
+# падает. Служба не ответила: возвращается прежний бинарник.
 replace_binary() {
   step "Замена бинарника"
   [ -x "$BIN" ] || die_fix "M32 не установлен: $BIN не найден" "Для новой установки запустите установщик без --update-binary"
   check_not_downgrade "$1" "$3"
   backup_db
+  cp -p "$BIN" "$BIN.old" || die "копия прежней версии не сделана, ничего не заменено" "Проверьте, есть ли место на диске: df -h"
   STAGE=update
-  install_binary "$2"
-  systemctl restart worker || die "служба не перезапустилась" "Причина в journalctl -u worker -n 50" "$(service_tail)"
-  task "жду ответа службы|бинарник $1 на месте, служба отвечает" wait_health ||
-    die "служба не ответила за 60 секунд после замены бинарника" "Причина в journalctl -u worker -n 50" "$(service_tail)"
+  # Дальше Ctrl-C и обрыв ssh не останавливают: иначе на сервере осталась бы непроверенная версия без отката.
+  trap '' INT TERM HUP PIPE
+  if install_binary "$2" && systemctl restart worker; then
+    task "жду ответа службы|служба отвечает" wait_up || true
+  fi
+  [ "$SERVICE_UP" = 1 ] || roll_back "$1" "$(service_tail)" || true
+  rm -f "$BIN.old"
   banner "✓  БИНАРНИК ЗАМЕНЁН   ·   $1"
   card "Дальше"
   if [ -n "$BACKUP_PATH" ]; then crow "бэкап базы" "$BACKUP_PATH" 15; fi
@@ -1619,6 +1636,45 @@ replace_binary() {
   crow "журнал" "journalctl -u worker -f" 15
   cend
   printf '\n'
+}
+
+# wait_up: wait_health с итогом в SERVICE_UP. Код возврата task не годится: оборвался терминал, строка итога не
+# напечаталась, и живая версия сошла бы за упавшую.
+SERVICE_UP=0
+wait_up() {
+  SERVICE_UP=0
+  wait_health || return 1
+  SERVICE_UP=1
+}
+
+# roll_back ВЕРСИЯ ЖУРНАЛ: новая версия не поднялась, на место встаёт прежняя, установка останавливается. Новая могла
+# успеть поменять схему базы, и прежняя такую не откроет: тогда база возвращается из бэкапа, сделанного перед заменой.
+roll_back() {
+  local out why="Почему не заработала, видно из её журнала ниже"
+  case "$2" in *"$SCHEMA_NEWER"*) why="База уже новее этой версии. Как вернуться вместе с базой: $DOCS_URL, раздел «Откат»" ;; esac
+  warn "$1 не отвечает, возвращаю прежнюю версию"
+  systemctl stop worker || true
+  mv -f "$BIN.old" "$BIN" || die "$1 не заработала, а прежняя версия не вернулась на место" "Верните её сами: mv $BIN.old $BIN && systemctl restart worker" "$2"
+  if [ -n "$BACKUP_PATH" ]; then
+    out=$(worker_cmd backup 2>&1) || true
+    case "$out" in
+      *"$SCHEMA_NEWER"*)
+        out=$(worker_cmd restore "$BACKUP_PATH" 2>&1) ||
+          die "$1 не заработала и успела поменять базу, а вернуть базу из бэкапа не вышло" \
+            "Верните её сами: $(run_as worker)worker restore $BACKUP_PATH, потом $(run_as root)systemctl start worker" \
+            "$(printf '%s\n' "$out" | tail -n 6 | readable_lines)"
+        warn "новая версия успела поменять базу. $out"
+        warn "оплаты и покупки за время замены остались в отложенной базе: сверьте оплаты в кассах"
+        ;;
+    esac
+  fi
+  systemctl start worker || true
+  task "жду ответа прежней версии|прежняя версия отвечает" wait_up || true
+  if [ "$SERVICE_UP" = 1 ]; then
+    STAGE=back
+    die "$1 не заработала, вернул прежнюю версию" "$why" "$2"
+  fi
+  die "$1 не заработала, вернул прежнюю версию, но она тоже не отвечает" "Причина в journalctl -u worker -n 50" "$(service_tail)"
 }
 
 # env_value КЛЮЧ: значение из /etc/worker/env (файл не подключается как скрипт).

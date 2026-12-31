@@ -129,9 +129,9 @@ func TestRunInstallAdminLinkFails(t *testing.T) {
 func TestUpdateBinaryWaitsForService(t *testing.T) {
 	stubs := `install_binary() { :; }; systemctl() { echo "systemctl $*"; }; service_tail() { echo "OWNER_TG_ID: нужен числовой"; }
 runuser() { echo "Бэкап готов: /var/lib/worker/backups/worker.enc"; }
-check_not_downgrade() { :; }; BIN=$(type -P true); steps 3; `
+check_not_downgrade() { :; }; BIN=` + t.TempDir() + `/worker; cp "$(type -P true)" "$BIN"; steps 3; `
 	out, err := bash(t, nil, stubs+`wait_health() { return 1; }; replace_binary v1.2.3 /новый 0`)
-	if err == nil || strings.Contains(out, "БИНАРНИК ЗАМЕНЁН") || !strings.Contains(out, "служба не ответила") ||
+	if err == nil || strings.Contains(out, "БИНАРНИК ЗАМЕНЁН") || !strings.Contains(out, "v1.2.3 не заработала") ||
 		!strings.Contains(out, "OWNER_TG_ID: нужен числовой") {
 		t.Fatalf("служба не поднялась, а установщик не остановился: %v\n%s", err, out)
 	}
@@ -167,7 +167,7 @@ service_tail`)
 // с предупреждением.
 func TestUpdateBinaryBacksUpFirst(t *testing.T) {
 	stubs := `install_binary() { echo "STEP install_binary"; }; systemctl() { echo "STEP systemctl $*"; }; wait_health() { :; }
-check_not_downgrade() { :; }; BIN=$(type -P true); ENV_FILE=/etc/worker/env; steps 3; exec 9>&1
+check_not_downgrade() { :; }; BIN=` + t.TempDir() + `/worker; cp "$(type -P true)" "$BIN"; ENV_FILE=/etc/worker/env; steps 3; exec 9>&1
 `
 	out, err := bash(t, nil, stubs+`runuser() { echo "STEP runuser $*" >&9; echo "Бэкап готов: /var/lib/worker/backups/worker-2026-12-08.enc"; }
 replace_binary v1.2.3 /новый 0`)
