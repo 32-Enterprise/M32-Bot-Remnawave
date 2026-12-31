@@ -411,7 +411,7 @@ func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 		if ok && p.ExternalID != "" {
 			ev, err := g.Status(ctx, p)
 			if err != nil {
-				c.log.Warn("касса не ответила на сверку", "gateway", p.Gateway, "payment", p.ID, "err", err)
+				c.statusFailed("касса не ответила на сверку", p, err)
 			} else if ev.Status == PayPaid {
 				ev.PaymentID = p.ID
 				if err := c.Credit(ctx, p.Gateway, ev); err != nil {

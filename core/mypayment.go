@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -22,7 +23,7 @@ func (c *Core) MyPayment(ctx context.Context, userID, paymentID int64) (Payment,
 	}
 	ev, err := g.Status(ctx, p)
 	if err != nil {
-		c.log.Warn("касса не ответила на проверку", "gateway", p.Gateway, "payment", p.ID, "err", err)
+		c.statusFailed("касса не ответила на проверку", p, err)
 		return p, nil
 	}
 	if ev.Status == PayPaid {
@@ -32,6 +33,16 @@ func (c *Core) MyPayment(ctx context.Context, userID, paymentID int64) (Payment,
 		}
 	}
 	return c.readPayment(ctx, userID, paymentID)
+}
+
+// statusFailed пишет в журнал, почему касса не дала статус платежа: оплата у неё не совпала с платежом
+// или она не ответила (msg).
+func (c *Core) statusFailed(msg string, p Payment, err error) {
+	if errors.Is(err, ErrOtherInvoice) {
+		c.log.Warn("оплата у кассы не совпала с платежом", "gateway", p.Gateway, "payment", p.ID)
+		return
+	}
+	c.log.Warn(msg, "gateway", p.Gateway, "payment", p.ID, "err", err)
 }
 
 func (c *Core) readPayment(ctx context.Context, userID, paymentID int64) (Payment, error) {
