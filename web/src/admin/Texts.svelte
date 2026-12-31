@@ -1,4 +1,8 @@
 <script lang="ts" module>
+  import { textView } from './configView'
+
+  type Row = ReturnType<typeof textView>
+
   // Несохранённые правки: ключ и язык, что набрано. Живут вне экрана: после «Да» каркас монтирует его заново,
   // а правка другого языка должна остаться.
   const edits = $state<Record<string, string>>({})
@@ -7,7 +11,6 @@
 <script lang="ts">
   import type { AdminSettingResult, AdminTextList } from '../lib/types.gen'
   import { api, errText, qs } from './api'
-  import { textView } from './configView'
   import { textSection } from './labels'
   import { trackPending } from './ui/confirms.svelte'
   import Badge from './ui/Badge.svelte'
@@ -25,8 +28,6 @@
   // изменённые» отбирают строки здесь, страницы по 50 строк. Текст открывает правку панелью справа без
   // затемнения: оба языка, что по умолчанию, сохранить и вернуть каждый язык отдельно. Сохранение перечитывает
   // список, но фильтры, страница и несохранённые правки остаются.
-  type Row = ReturnType<typeof textView>
-
   const langs = [
     { id: 'ru', title: 'По-русски' },
     { id: 'en', title: 'По-английски' },

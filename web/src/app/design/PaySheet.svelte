@@ -20,7 +20,6 @@
   const TITLES = { buy: 'app.buy_title', trialPaid: 'app.trial_title', giftBuy: 'app.gift_title', topup: 'app.topup_title' } as const
   const ask = $derived(sheet.ask)
   const step = $derived(sheet.step)
-  const trial = $derived(ask?.action === 'trialPaid' ? (m?.paid_trial ?? null) : null)
   const short = $derived(sheet.price === null ? 0 : missing(sheet.price, sheet.balance))
   const title = $derived(ask ? (ask.action === 'buy' && sheet.title) || $t(TITLES[ask.action]) : '')
   const watch = $derived(sheet.watch)
@@ -28,6 +27,7 @@
   const sum = (kop: number) => money($t, kop, lang)
   let m = $state<MeResponse | null>(null)
   $effect(() => sheet.me.subscribe((v) => (m = v.status === 'ready' ? v.data : null)))
+  const trial = $derived(ask?.action === 'trialPaid' ? (m?.paid_trial ?? null) : null)
   const flow = $derived(sheet.topupFlow)
   // Выбор тарифа для автоплатежа: галка предлагается на шаге кассы, условия грузятся заранее.
   const pending = $derived(step.kind === 'topup' ? autopayChoice(m) : null)
