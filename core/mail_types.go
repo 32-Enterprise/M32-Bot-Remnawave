@@ -57,26 +57,47 @@ type noMailer struct{}
 
 func (noMailer) Send(context.Context, MailMessage) error { return ErrMailOff }
 
-// serviceMail это письма, которые идут и после отписки: чек, итог автопродления с баланса и автоплатежа (деньги
-// списаны, не списаны или автопродление выключилось) и сообщения о безопасности аккаунта.
+// serviceMail это письма, которые идут и после отписки: чек и всё о деньгах абонента (списание с баланса и возврат
+// на него, начисление, выплата, счёт, итог автопродления с баланса и автоплатежа) и сообщения о безопасности
+// аккаунта.
 var serviceMail = map[string]bool{
-	"notify.bought":           true,
-	"notify.bought_queued":    true,
-	"notify.topup":            true,
-	"notify.refunded":         true,
-	"notify.pay_review":       true,
-	"notify.autorenew_ok":     true,
-	"notify.autorenew_fail":   true,
-	"notify.autorenew_off":    true,
-	"notify.recurring_ok":     true,
-	"notify.recurring_failed": true,
-	"notify.support_reply":    true,
-	"notify.link_email":       true,
-	"notify.link_tg":          true,
-	"notify.unlink_tg":        true,
-	"mail.code":               true,
-	"mail.link_code":          true,
-	"mail.attempts":           true,
+	"notify.bought":                  true,
+	"notify.bought_queued":           true,
+	"notify.topup":                   true,
+	"notify.refunded":                true,
+	"notify.pay_review":              true,
+	"notify.pay_expired":             true,
+	"notify.autorenew_ok":            true,
+	"notify.autorenew_fail":          true,
+	"notify.autorenew_off":           true,
+	"notify.after_trial":             true,
+	"notify.after_trial_unavailable": true,
+	"notify.plan_dropped":            true,
+	"notify.plan_closed":             true,
+	"notify.plan_closed_rest":        true,
+	"notify.gift_closed":             true,
+	"notify.gift_closed_rest":        true,
+	"notify.gift_refunded":           true,
+	"notify.ref_bonus":               true,
+	"notify.withdraw_paid":           true,
+	"notify.withdraw_rejected":       true,
+	"notify.recurring_ok":            true,
+	"notify.recurring_failed":        true,
+	"notify.recurring_on":            true,
+	"notify.recurring_not_saved":     true,
+	"notify.recurring_retry":         true,
+	"notify.recurring_paused_fails":  true,
+	"notify.recurring_paused_price":  true,
+	"notify.recurring_paused_tariff": true,
+	"notify.recurring_off_admin":     true,
+	"notify.recurring_resubscribe":   true,
+	"notify.support_reply":           true,
+	"notify.link_email":              true,
+	"notify.link_tg":                 true,
+	"notify.unlink_tg":               true,
+	"mail.code":                      true,
+	"mail.link_code":                 true,
+	"mail.attempts":                  true,
 }
 
 // IsServiceMail говорит, что письмо с этим ключом служебное: без отписки и после неё.

@@ -317,6 +317,8 @@ type Core struct {
 	botFiles pendingFiles
 	// designFiles это распакованные архивы своего дизайна для раздачи с /design/.
 	designFiles designCache
+	// mailHealth это серия отказов почты подряд: тревога владельцу и пункт «Нужно внимание».
+	mailHealth mailHealth
 }
 
 // New собирает ядро. Часы, уведомления и журнал можно не задавать: будут настоящие часы,

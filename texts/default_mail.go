@@ -1,8 +1,9 @@
 package texts
 
-// mailDefs это тексты писем. Тема письма: mail.subject.<имя>, тело: mail.<имя>.body. Нет своего тела у
-// уведомления: письмо несёт текст уведомления бота с тем же ключом. Подстановка {app} это название сервиса,
-// {url} адрес кабинета. Подстановки в HTML экранируются, теги в текстах отбрасываются.
+// mailDefs это тексты писем. Тема письма: mail.subject.<имя>, тело: mail.<имя>.body, подвал: mail.<имя>.footer
+// или общий mail.footer. Нет своего тела у уведомления: письмо несёт текст уведомления бота с тем же ключом.
+// Подстановка {app} это название сервиса, {url} адрес кабинета. Подстановки в HTML экранируются, теги в текстах
+// отбрасываются.
 var mailDefs = []Def{
 	{Key: "mail.subject.default", Params: []string{"app"}, Default: "Сообщение от {app}",
 		En: "A message from {app}"},
@@ -69,4 +70,9 @@ var mailDefs = []Def{
 		En: "Don't want reminders? Unsubscribe: {url}"},
 	{Key: "mail.footer", Params: []string{"app"}, Default: "Это письмо отправлено сервисом {app}, потому что на эту почту заведён аккаунт.",
 		En: "This email was sent by {app} because an account is registered for this address."},
+	// Код уходит и на почту, где аккаунта ещё нет: у писем с кодом свой подвал.
+	{Key: "mail.code.footer", Params: []string{"app"}, Default: "Это письмо отправлено сервисом {app}, потому что для этой почты запросили код входа.",
+		En: "This email was sent by {app} because a sign-in code was requested for this address."},
+	{Key: "mail.link_code.footer", Params: []string{"app"}, Default: "Это письмо отправлено сервисом {app}, потому что эту почту указали, чтобы привязать к аккаунту.",
+		En: "This email was sent by {app} because this address was entered to link it to an account."},
 }

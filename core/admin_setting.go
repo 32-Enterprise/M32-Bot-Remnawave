@@ -126,8 +126,8 @@ func (c *Core) changeSetting(ctx context.Context, actor Actor, p settingPayload)
 }
 
 // checkLinked проверяет настройку вместе с теми, от которых она зависит: касса без ключей, мягкий доступ без сквада,
-// режим Mini App без раздела, вид «Свой» без источника. Связанные настройки читаются из cfg: сохранённые или,
-// при правке нескольких сразу, какими они станут.
+// режим Mini App без раздела, вид «Свой» без источника, почта без шифрования с чужим сервером. Связанные настройки
+// читаются из cfg: сохранённые или, при правке нескольких сразу, какими они станут.
 func (c *Core) checkLinked(p settingPayload, cfg Config) error {
 	if err := c.checkGatewayKeys(p); err != nil {
 		return err
@@ -139,6 +139,9 @@ func (c *Core) checkLinked(p settingPayload, cfg Config) error {
 		return err
 	}
 	if err := c.checkDesign(p, cfg); err != nil {
+		return err
+	}
+	if err := c.checkMailSecurity(p, cfg); err != nil {
 		return err
 	}
 	// Тему «Безопасность» выключить нельзя ни здесь, ни в чужой проверке: о входах и смене ключей владелец знает всегда.
@@ -220,6 +223,11 @@ func (c *Core) onSettingApproved(ctx context.Context, payload []byte) error {
 	}
 	if len(p.Items) > 0 {
 		return c.onSettingsApproved(ctx, cfg, p.Items)
+	}
+	// Каждая настройка ждёт своего «Да», и за это время могли сохранить связанную: проверка повторяется по тому,
+	// что сохранено сейчас, как у правки нескольких сразу.
+	if err := c.checkLinked(p, c.cfg); err != nil {
+		return err
 	}
 	return c.applySettings(ctx, c.ownerActor(), cfg, []settingPayload{p})
 }

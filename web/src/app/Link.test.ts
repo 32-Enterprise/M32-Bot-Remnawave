@@ -9,7 +9,8 @@ import Link from './Link.svelte'
 const dict = {
   'app.link_title': 'Вход и аккаунт',
   'app.link_email_title': 'Почта',
-  'app.link_email_none': 'Почта не привязана.',
+  'app.link_email_none': 'Почта не привязана. Привяжите её, чтобы входить без Telegram и получать письма.',
+  'app.link_email_off': 'Вход по почте сейчас недоступен.',
   'app.link_email_set': 'Привязана: {email}',
   'app.link_email_confirm': 'Привязать почту',
   'app.link_email_done': 'Почта привязана',
@@ -83,10 +84,11 @@ describe('Link: вход и аккаунт', () => {
     expect(reload).toHaveBeenCalled()
   })
 
-  it('почта выключена: формы нет, только пояснение', async () => {
+  it('почта выключена: формы нет, экран говорит, что вход по почте недоступен, и не зовёт привязать', async () => {
     const { root } = await show({ ...tgUser(), email_on: false }, {})
     expect(root.querySelector('input[type=email]')).toBeNull()
-    expect(root.textContent).toContain('Почта не привязана.')
+    expect(root.textContent).toContain('Вход по почте сейчас недоступен.')
+    expect(root.textContent).not.toContain('Привяжите')
   })
 
   it('ошибка сервера показывается текстом, переход к коду не происходит', async () => {

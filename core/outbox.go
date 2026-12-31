@@ -129,7 +129,7 @@ func (c *Core) runTask(ctx context.Context, t Task) error {
 	case KindPanelOp:
 		return runPanelOpTask(ctx, c, t.Payload)
 	case KindMail:
-		return c.runMail(ctx, t.Payload)
+		return c.runMail(ctx, t)
 	case KindStarsCancel:
 		return c.runStarCancel(ctx, t.Payload)
 	case KindConnectCheck:

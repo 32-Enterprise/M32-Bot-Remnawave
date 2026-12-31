@@ -273,6 +273,7 @@
     "app.link_email_confirm": "Привязать почту",
     "app.link_email_done": "Почта привязана",
     "app.link_email_none": "Почта не привязана. Привяжите её, чтобы входить без Telegram и получать письма.",
+    "app.link_email_off": "Вход по почте сейчас недоступен.",
     "app.link_email_set": "Привязана: {email}",
     "app.link_email_title": "Почта",
     "app.link_mail_copy": "Дублировать уведомления на почту",

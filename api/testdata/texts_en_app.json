@@ -273,6 +273,7 @@
     "app.link_email_confirm": "Link email",
     "app.link_email_done": "Email linked",
     "app.link_email_none": "No email linked. Link one to sign in without Telegram and get emails.",
+    "app.link_email_off": "Email sign-in isn't available right now.",
     "app.link_email_set": "Linked: {email}",
     "app.link_email_title": "Email",
     "app.link_mail_copy": "Also send notifications to my email",
