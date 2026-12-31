@@ -76,7 +76,7 @@ export interface Design extends Helpers {
 }
 
 export interface ConnectOptions {
-  /** Сколько ждать кабинет, мс. По умолчанию 10 000. */
+  /** Сколько ждать ответа кабинета на hello, мс. По умолчанию 10 000. Дальше connect ждёт входа абонента без предела. */
   timeoutMs?: number
   /** Ставить ли тему на корень страницы: data-theme и переменные --wd-*. По умолчанию да. */
   theme?: boolean
@@ -121,14 +121,13 @@ function watchErrors(wd: Design, win: Window) {
   win.addEventListener('unhandledrejection', (e) => send((e as PromiseRejectionEvent).reason, ''))
 }
 
-/** hello кабинету, welcome с портом от него же и первое событие init по порту. Кабинет не знает версию: отказ
- * E7006 приходит сразу сообщением refuse. */
+/** hello кабинету, welcome с портом от него же и первое событие init по порту. Срок только у welcome: init кабинет
+ * шлёт после входа абонента, а вход бывает долгим. Кабинет не знает версию: отказ E7006 приходит сразу сообщением
+ * refuse. */
 function handshake(win: Window, timeoutMs: number): Promise<{ port: MessagePort; init: Init }> {
   return new Promise((resolve, reject) => {
-    let port: MessagePort | null = null
     const timer = setTimeout(() => {
       win.removeEventListener('message', onWelcome)
-      port?.close()
       reject(new DesignError({ code: 'E7010', text: SDK_TEXTS[browserLang(win)]['err.bridge_no_host']! }))
     }, timeoutMs)
     function onWelcome(e: MessageEvent) {
@@ -141,12 +140,12 @@ function handshake(win: Window, timeoutMs: number): Promise<{ port: MessagePort;
         return
       }
       if (d.wd !== 'welcome' || d.v !== PROTOCOL || !e.ports[0]) return
+      clearTimeout(timer)
       win.removeEventListener('message', onWelcome)
-      const p = (port = e.ports[0])
+      const p = e.ports[0]
       p.onmessage = (m: MessageEvent) => {
         const ev = m.data as { ev?: unknown; d?: Init } | null
         if (ev?.ev !== 'init' || !ev.d) return
-        clearTimeout(timer)
         p.onmessage = null
         resolve({ port: p, init: ev.d })
       }
