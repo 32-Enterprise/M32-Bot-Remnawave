@@ -327,3 +327,63 @@ func TestSmartCartQueuedPlanNotice(t *testing.T) {
 		t.Fatalf("уведомления: %+v", e.notes.ToUsers)
 	}
 }
+
+// Бот лежал всё окно автопродления, и срок подписки вышел: после запуска она продлевается с баланса от этого момента,
+// в каком бы порядке ни прошли истечение и автопродление, а «Подписка закончилась» абоненту не приходит. Денег не
+// хватает: подписка заканчивается, как обычно.
+func TestAutoRenewAfterDowntimePastWindow(t *testing.T) {
+	expire := func(e *env) error { _, err := e.c.ExpireDue(context.Background()); return err }
+	renew := func(e *env) error { _, err := e.c.AutoRenewDue(context.Background()); return err }
+	cases := []struct {
+		name  string
+		money int64 // на балансе после первой покупки
+		grace bool
+		jobs  []func(*env) error
+		renew bool
+	}{
+		{"сначала истечение", 15000, false, []func(*env) error{expire, renew, expire}, true},
+		{"сначала автопродление", 15000, false, []func(*env) error{renew, expire, renew}, true},
+		{"с мягким доступом", 15000, true, []func(*env) error{expire, renew}, true},
+		{"не хватает денег", 14999, false, []func(*env) error{expire, renew}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv(t)
+			if tc.grace {
+				graceOn(t, e)
+			}
+			ctx := context.Background()
+			tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
+			e.topup(t, 15000+tc.money)
+			if _, err := e.c.Buy(ctx, e.user.ID, tr.ID, 30); err != nil {
+				t.Fatal(err)
+			}
+			if err := e.c.SetAutoRenew(ctx, e.user.ID, true); err != nil {
+				t.Fatal(err)
+			}
+			e.clock.Add(30*24*time.Hour + time.Hour)
+			for _, job := range tc.jobs {
+				if err := job(e); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e.process(t)
+			sub, _ := e.c.Sub(ctx, e.user.ID)
+			if !tc.renew {
+				if sub.Status != core.SubExpired || balance(t, e.st, e.user.ID) != tc.money || notified(e, "notify.expired") != 1 {
+					t.Fatalf("без денег подписка должна закончиться: %+v, баланс %d", sub, balance(t, e.st, e.user.ID))
+				}
+				return
+			}
+			if want := e.clock.Now().Add(30 * 24 * time.Hour); sub.Status != core.SubActive || !sub.ExpiresAt.Equal(want) || !sub.GraceUntil.IsZero() {
+				t.Fatalf("подписка %+v, ждали активную до %v", sub, want)
+			}
+			if b := balance(t, e.st, e.user.ID); b != 0 {
+				t.Fatalf("баланс %d, ждали одно списание", b)
+			}
+			if notified(e, "notify.autorenew_ok") != 1 || notified(e, "notify.expired") != 0 || notified(e, "notify.grace_started") != 0 {
+				t.Fatalf("уведомления: %+v", e.notes.ToUsers)
+			}
+		})
+	}
+}
