@@ -36,3 +36,27 @@ func TestStarsSubTwiceSameTariff(t *testing.T) {
 		t.Fatalf("автоплатёж звёздами: %+v %v", subs, err)
 	}
 }
+
+// Скрытый тариф не продаётся и автоплатежом звёздами: в старом сообщении кнопки нет, старая кнопка отвечает E3002 без
+// ссылки на оплату, старый счёт Telegram не оплатит.
+func TestStarsSubHiddenTariff(t *testing.T) {
+	e := payEnv(t)
+	e.set(t, "stars.subscription", "true")
+	month := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 30000})
+	month.Active = false
+	if _, err := e.c.SaveTariff(context.Background(), e.c.ConsoleActor(), month); err != nil {
+		t.Fatal(err)
+	}
+	id := strconv.FormatInt(month.ID, 10)
+	e.press(t, userTg, 5, "bt:"+id)
+	if strings.Contains(render(e.api.take()), "ss:"+id) {
+		t.Fatal("кнопка автоплатежа звёздами на скрытый тариф")
+	}
+	e.press(t, userTg, 5, "ss:"+id)
+	if got := render(e.api.take()); strings.Contains(got, "XTR s:"+id) || !strings.Contains(got, "E3002") {
+		t.Fatalf("старая кнопка: %s", got)
+	}
+	if got := e.precheckout(t, userTg, "XTR", "s:"+id, 200); !strings.HasPrefix(got, "ok=false") {
+		t.Fatalf("старый счёт: %s", got)
+	}
+}
