@@ -15,6 +15,7 @@ const (
 	SignalNoChat      = "no_chat"          // группа уведомлений не привязана
 	SignalNoSupport   = "no_support"       // поддержка включена, вопросы не уходят в группу, а контакта нет: абонент в тупике
 	SignalNoMail      = "mail_no_smtp"     // почта включена, а адрес SMTP-сервера или отправителя пуст: вход по почте скрыт
+	SignalMailFail    = "mail_failing"     // почта отказывает подряд: письма и коды входа не уходят
 	SignalTrialSquads = "trial_no_squads"  // пробный включён, а сквады пробного не выбраны: пробный не выдаётся
 	SignalMaintenance = "maintenance"      // включены техработы
 	SignalSetup       = "setup"            // первая настройка не пройдена: сколько шагов осталось
@@ -31,7 +32,7 @@ type Signal struct {
 	Title  string // название кассы, как его видят абоненты
 	Count  int
 	Amount int64     // сумма ждущих платежей или заявок на вывод, копейки
-	Since  time.Time // самый старый ждущий платёж или заявка; нулевое время у остальных сигналов
+	Since  time.Time // самый старый ждущий платёж или заявка, первый отказ почты; нулевое время у остальных сигналов
 	Users  []int64   // абоненты зависших задач, не больше 20
 }
 
@@ -113,6 +114,8 @@ func (c *Core) Attention(ctx context.Context, actor Actor) ([]Signal, error) {
 	}
 	if key := c.mailMissing(); key != "" {
 		out = append(out, Signal{Kind: SignalNoMail, Screen: "settings", Target: key, Count: 1})
+	} else if n, since, failing := c.mailFailing(); failing && c.emailEnabled() {
+		out = append(out, Signal{Kind: SignalMailFail, Screen: "settings", Target: "mail.host", Count: n, Since: since})
 	}
 	if _, paid := c.PaidTrial(); (c.FreeTrialOn() || paid) && !c.trialReady() {
 		out = append(out, Signal{Kind: SignalTrialSquads, Screen: "settings", Target: "trial.squads", Count: 1})

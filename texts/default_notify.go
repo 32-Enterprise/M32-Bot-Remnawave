@@ -111,6 +111,8 @@ var notifyDefs = []Def{
 		En: "⚠️ Tasks failing for over an hour: {count} ({kinds}). Check the panel."},
 	{Key: "admin.channel_check", Params: []string{"channel", "error"}, Default: "⚠️ Не проверить подписку на канал {channel}: {error}. Бот должен быть админом канала.",
 		En: "⚠️ Can't check membership of channel {channel}: {error}. The bot must be a channel admin."},
+	{Key: "admin.mail_failed", Params: []string{"count", "error"}, Default: "⚠️ Письма не уходят: {count|отказ|отказа|отказов} почты подряд, последний: {error}. Коды входа по почте не приходят, проверьте настройки почты.",
+		En: "⚠️ Emails are not going out: {count|failure|failures} in a row, the last one: {error}. Email sign-in codes don't arrive, check the mail settings."},
 	{Key: "admin.payment_failed", Params: []string{"tg_id", "code"}, Default: "⚠️ Оплата Stars от {tg_id} не зачислена: ошибка {code}. Проверьте в админке.",
 		En: "⚠️ Stars payment from {tg_id} wasn't credited: error {code}. Check the admin panel."},
 	{Key: "admin.wrong_currency", Params: []string{"tg_id", "currency"}, Default: "⚠️ Оплата не в звёздах ({currency}) от {tg_id}, не зачислена",

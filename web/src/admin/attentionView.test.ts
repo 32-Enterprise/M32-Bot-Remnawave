@@ -78,6 +78,17 @@ describe('пункты «Нужно внимание»', () => {
     expect(from.href).toBe('#/settings/mail.from')
   })
 
+  it('письма не уходят: сколько отказов подряд и с каких пор, кнопка к настройкам почты', () => {
+    const v = signalView(signal({ kind: 'mail_failing', screen: 'settings', target: 'mail.host', count: 3, since: '2026-01-01T14:02:00Z' }), now)
+    expect(v.title).toBe('Письма не уходят')
+    expect(v.text).toBe(
+      'Почта отказала 3 раза подряд, первый отказ 12 мин назад: коды входа по почте не доходят. Текст ошибки в теме «Ошибки» и в журнале, пункт пропадёт, когда уйдёт первое письмо.',
+    )
+    expect(v.action).toBe('Проверить почту')
+    expect(v.href).toBe('#/settings/mail.host')
+    expect(v.tone).toBe('danger')
+  })
+
   it('пробный без сквадов ведёт к сквадам пробного в «Настройках»', () => {
     const v = signalView(signal({ kind: 'trial_no_squads', screen: 'settings', target: 'trial.squads' }), now)
     expect(v.title).toBe('Пробный не выдаётся')
@@ -115,6 +126,7 @@ describe('пункты «Нужно внимание»', () => {
       ['stuck_tasks', 'danger'],
       ['no_support', 'danger'],
       ['mail_no_smtp', 'danger'],
+      ['mail_failing', 'danger'],
       ['pending_payments', 'warn'],
       ['no_chat', 'warn'],
       ['maintenance', 'warn'],
