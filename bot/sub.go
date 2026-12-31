@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"strconv"
-	"strings"
 
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/tg"
@@ -142,12 +141,13 @@ func (b *Bot) onRevoke(ctx context.Context, r *req, _ Data) error {
 	return b.showSub(ctx, r)
 }
 
-// onTrial выдаёт пробный период. Не подписан на канал: кнопка канала и «Проверить».
+// onTrial выдаёт пробный период без оплаты. Не подписан на канал: кнопка канала и «Проверить».
 func (b *Bot) onTrial(ctx context.Context, r *req, _ Data) error {
 	sub, err := b.core.Trial(ctx, r.user.ID)
-	if errors.Is(err, core.ErrNotSubscribed) {
+	var ch *core.ChannelNeeded
+	if errors.As(err, &ch) {
 		return b.show(ctx, r, Screen{Text: b.t(r, "trial.channel", nil), Rows: [][]Button{
-			{{Key: "btn.channel", Text: b.t(r, "btn.channel", nil), URL: channelURL(b.cfg.String("trial.channel_url"), b.cfg.String("trial.channel"))}},
+			{{Key: "btn.channel", Text: b.t(r, "btn.channel", nil), URL: ch.URL}},
 			{b.btn(r, "btn.check", "trial")},
 			b.up(r, "trial_channel"),
 		}})
@@ -157,15 +157,6 @@ func (b *Bot) onTrial(ctx context.Context, r *req, _ Data) error {
 	}
 	r.user.TrialUsed = true
 	return b.showConnectAfter(ctx, r, b.t(r, "trial.done", map[string]string{"days": strconv.Itoa(sub.PeriodDays)}))
-}
-
-// channelURL делает ссылку на канал: ссылка из настройки, если она есть (нужна для закрытого канала
-// с числовым id), иначе из @имени.
-func channelURL(link, ch string) string {
-	if strings.HasPrefix(link, "https://") {
-		return link
-	}
-	return "https://t.me/" + strings.TrimPrefix(ch, "@")
 }
 
 // hasAutopay говорит, что экран автоплатежа нужен: автоплатёж включён в настройках, есть согласие или автоплатёж звёздами.

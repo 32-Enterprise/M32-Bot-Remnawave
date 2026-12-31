@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../../lib/api'
 import { golden } from '../../../lib/testing/golden'
 import { fakeApp, flushSync, render } from '../../../lib/testing/mountTexts'
-import type { DevicesResponse, HistoryResponse, MeResponse, RefResponse, SubView, TariffsResponse } from '../../../lib/types.gen'
+import type { DevicesResponse, ErrorBody, HistoryResponse, MeResponse, RefResponse, SubView, TariffsResponse } from '../../../lib/types.gen'
 import { createLoader } from '../../../lib/view'
 import Home from './Home.svelte'
 
@@ -189,6 +190,17 @@ describe('главная «Свет»', () => {
     expect(root.textContent).toContain('от 250 ₽')
     press(root, 'Попробовать бесплатно')
     expect(ep.trial).toHaveBeenCalledOnce()
+  })
+
+  it('пробный ждёт подписки на канал: под отказом кнопка канала', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const refuse = vi.fn(async () => Promise.reject(new ApiError(409, golden<ErrorBody>('trial_channel'))))
+    const { root } = await show(golden<MeResponse>('me_no_sub'), eps({ trial: refuse }))
+    press(root, 'Попробовать бесплатно')
+    await vi.waitFor(() => expect(text(root, '.error')).toContain('E3011'))
+    press(root, 'app.trial_channel')
+    expect(open).toHaveBeenCalledWith('https://t.me/news', '_blank', 'noopener,noreferrer')
+    open.mockRestore()
   })
 
   it('нет подписки, пробный платный: дни и цена на циферблате, кнопка ведёт к оплате', async () => {

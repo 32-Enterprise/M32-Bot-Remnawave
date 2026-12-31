@@ -36,11 +36,20 @@ func TestTrialNeedsChannel(t *testing.T) {
 	ctx := context.Background()
 	ch := &fakeChannels{}
 	e := channelEnv(t, ch)
-	if _, err := e.c.Trial(ctx, e.user.ID); !errors.Is(err, core.ErrNotSubscribed) {
-		t.Fatalf("не подписан: ждали ErrNotSubscribed, получили %v", err)
+	_, err := e.c.Trial(ctx, e.user.ID)
+	var need *core.ChannelNeeded
+	if !errors.Is(err, core.ErrNotSubscribed) || !errors.As(err, &need) || need.URL != "https://t.me/news" {
+		t.Fatalf("не подписан: ждали ErrNotSubscribed со ссылкой на канал, получили %v", err)
 	}
 	if len(ch.asked) != 1 || ch.asked[0] != "@news" {
 		t.Fatalf("спросили не тот канал: %v", ch.asked)
+	}
+	// Закрытый канал: ссылка из trial.channel_url.
+	if err := e.cfg.Set("trial.channel_url", "https://t.me/+invite"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.Trial(ctx, e.user.ID); !errors.As(err, &need) || need.URL != "https://t.me/+invite" {
+		t.Fatalf("ссылка из trial.channel_url: %v", err)
 	}
 
 	ch.member = true

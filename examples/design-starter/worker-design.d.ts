@@ -478,6 +478,10 @@ export interface BridgeError {
         balance: number;
         missing: number;
     };
+    /** Пробному нужна подписка на канал: ссылка на канал, её можно открыть через openLink. */
+    channel?: {
+        url: string;
+    };
 }
 export interface Hello {
     wd: 'hello';
@@ -521,11 +525,13 @@ export declare const SDK_VERSION = "1.0.0";
 /** Версия протокола моста. */
 export declare const PROTOCOL = 1;
 /** Ошибка метода: код ядра Worker (E....) или моста (E7xxx) и текст на языке абонента, его можно показать как есть.
- * Не хватает денег: money с ценой, балансом и недостачей в копейках. E7010: кабинет не ответил на connect. */
+ * Не хватает денег: money с ценой, балансом и недостачей в копейках. Пробному нужна подписка на канал (E3011):
+ * channel со ссылкой на канал. E7010: кабинет не ответил на connect. */
 export declare class DesignError extends Error {
     readonly code: string;
     readonly text: string;
     readonly money?: BridgeError['money'];
+    readonly channel?: BridgeError['channel'];
     constructor(e: BridgeError);
 }
 /** Аргументы метода: без параметров пусто, с необязательными можно не передавать. */

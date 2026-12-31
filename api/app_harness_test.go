@@ -48,6 +48,8 @@ type appEnv struct {
 	fake  *gatewaytest.Fake
 	mail  *coretest.Mailer
 	rec   *gatewaytest.FakeRecurrer
+	// channels отвечает на проверку подписки на канал trial.channel: по умолчанию абонент подписан.
+	channels *appChannels
 	// invoices это счета Stars, которые API выставил через Telegram.
 	invoices []starsInvoice
 }
@@ -74,14 +76,21 @@ func newAppEnv(t *testing.T) *appEnv {
 	e.mail = &coretest.Mailer{}
 	e.rec = gatewaytest.NewFakeRecurrer("s")
 	e.fake = e.rec.Fake
+	e.channels = &appChannels{member: true}
 	e.c = core.New(core.Deps{Store: store.NewCoreStore(db), Clock: e.clock, Config: e.cfg, Panel: e.panel,
-		Gateways: []core.Gateway{manual.New(e.cfg), e.rec, stars.New(e.cfg)}, OwnerID: testOwner, Methods: e.cfg, Mailer: e.mail, PublicURL: "https://w.test"})
+		Gateways: []core.Gateway{manual.New(e.cfg), e.rec, stars.New(e.cfg)}, OwnerID: testOwner, Methods: e.cfg, Mailer: e.mail, PublicURL: "https://w.test",
+		Channels: e.channels})
 	e.c.SetBotTitle("Sever") // имя бота из getMe: им кабинет называется, пока app.name пусто
 	e.s = New(Deps{Text: fakeTexts, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: e.clock.Now})
 	RegisterApp(e.s, AppDeps{Core: e.c, Config: e.cfg, BotToken: func() string { return testBotToken },
 		BotName: func() string { return "worker_bot" }, Texts: fakeTextMap, PublicURL: "https://w.test", StarsInvoice: e.starsInvoice, DLKey: []byte(strings.Repeat("k", 32))})
 	return e
 }
+
+// appChannels это ответ Telegram о подписке на канал.
+type appChannels struct{ member bool }
+
+func (c *appChannels) IsMember(context.Context, string, int64) (bool, error) { return c.member, nil }
 
 // initData подписывает данные Mini App токеном бота, как это делает Telegram.
 func initData(tgID int64, lang string, authAt time.Time) string {

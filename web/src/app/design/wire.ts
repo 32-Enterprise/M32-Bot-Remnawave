@@ -173,6 +173,8 @@ export interface BridgeError {
   text: string
   /** Не хватает денег: цена, баланс и недостача в копейках. */
   money?: { price: number; balance: number; missing: number }
+  /** Пробному нужна подписка на канал: ссылка на канал, её можно открыть через openLink. */
+  channel?: { url: string }
 }
 
 export interface Hello {

@@ -50,6 +50,7 @@ var appDefs = []Def{
 	{Key: "app.autopay_off", Default: "Отключить автоплатёж", En: "Turn off autopay"},
 	{Key: "app.trial_title", Default: "Пробный период", En: "Trial"},
 	{Key: "app.trial_unavailable", Default: "Платный пробный период сейчас недоступен", En: "The paid trial isn't available right now"},
+	{Key: "app.trial_channel", Default: "Открыть канал", En: "Open channel"},
 	{Key: "app.trial_intro", Params: []string{"price", "days"},
 		Default: "Пробный период на {days|день|дня|дней} за {price}. Выберите тариф, который включится после него.",
 		En:      "A trial for {days|day|days} at {price}. Choose the plan that starts after it."},
