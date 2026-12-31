@@ -65,7 +65,7 @@ func TestCoreCardFeeNoMismatch(t *testing.T) {
 }
 
 // Уведомление кассы уже сообщило другую сумму (абонент заплатил 290 ₽ по счёту на 300 ₽): сверка не засчитывает
-// сумму счёта по комиссии и второй тревоги не шлёт, платёж ждёт админа.
+// сумму счёта по комиссии и второй тревоги не шлёт, платёж на проверке.
 func TestCoreFeeAfterMismatchNotice(t *testing.T) {
 	ctx := t.Context()
 	srv, set := historyAPI(t)
@@ -83,7 +83,7 @@ func TestCoreFeeAfterMismatchNotice(t *testing.T) {
 	if _, err := e.Core.ReconcilePayments(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if b, st := e.Balance(t), e.Store.Payment(p.ID).Status; b != 0 || st != core.PayPending {
+	if b, st := e.Balance(t), e.Store.Payment(p.ID).Status; b != 0 || st != core.PayReview {
 		t.Fatalf("сверка после уведомления о другой сумме: баланс %d, платёж %s", b, st)
 	}
 	alerts := 0

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/url"
 )
 
@@ -54,8 +53,12 @@ func CheckFile(path string) error {
 	return nil
 }
 
-// paymentFloorMigration создаёт таблицу границы номеров платежей. Запрос с IF NOT EXISTS, его же зовёт RaisePaymentIDs.
-const paymentFloorMigration = "migrations/023_payment_id_floor.sql"
+// paymentFloorTable создаёт таблицу границы номеров платежей, как миграция 023: её зовёт RaisePaymentIDs для базы,
+// в которой этой миграции ещё не было. Совпадение запросов проверяет тест.
+const paymentFloorTable = `CREATE TABLE IF NOT EXISTS payment_id_floor (
+    id    INTEGER PRIMARY KEY CHECK (id = 1),
+    floor INTEGER NOT NULL
+) STRICT;`
 
 // TopPaymentID отдаёт наибольший номер платежа, который выдала база в файле path: наибольший из платежей или граница
 // номеров, если она выше. Файл открывается только на чтение и не меняется.
@@ -86,13 +89,9 @@ func TopPaymentID(path string) (int64, error) {
 }
 
 // RaisePaymentIDs поднимает границу номеров платежей в базе path до floor: следующий платёж получит номер выше неё.
-// Граница не опускается. Миграции не запускаются: в базе до миграции с границей таблица создаётся запросом этой миграции.
+// Граница не опускается. Миграции не запускаются: в базе до миграции с границей создаётся только её таблица.
 // Журнал в режиме DELETE, чтобы после закрытия всё было в самом файле: его потом переносят одного, без -wal.
 func RaisePaymentIDs(path string, floor int64) error {
-	ddl, err := fs.ReadFile(migrationsFS, paymentFloorMigration)
-	if err != nil {
-		return err
-	}
 	q := url.Values{}
 	q.Add("_pragma", "journal_mode(DELETE)")
 	q.Add("_pragma", "busy_timeout(5000)")
@@ -102,7 +101,7 @@ func RaisePaymentIDs(path string, floor int64) error {
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(string(ddl)); err != nil {
+	if _, err := db.Exec(paymentFloorTable); err != nil {
 		return err
 	}
 	if _, err := db.Exec("INSERT INTO payment_id_floor (id, floor) VALUES (1, ?1) ON CONFLICT (id) DO UPDATE SET floor = MAX(floor, ?1)", floor); err != nil {

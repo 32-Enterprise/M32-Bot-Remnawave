@@ -185,8 +185,10 @@ func (c *Core) chargeOne(ctx context.Context, id int64) (bool, error) {
 			if err != nil {
 				return err
 			}
-			if prev.Status == PayRefunded {
-				return nil // списание этого срока вернули: в этом сроке не повторяем, и в мягком доступе тоже (dropRefunded)
+			if prev.Status == PayRefunded || prev.Status == PayReview {
+				// Списание этого срока вернули или оно на проверке: в этом сроке не повторяем, и в мягком доступе
+				// тоже (dropAttempt).
+				return nil
 			}
 			n = last.N + 1
 		}
@@ -319,7 +321,8 @@ func (c *Core) failAttempt(ctx context.Context, attemptID int64, reason string) 
 }
 
 // failTx закрывает попытку отказом, если платёж ещё не оплачен: по свежему состоянию в той же транзакции.
-// Оплаченный платёж отказом не закрывается, его продлевает renewAttempt. Возвращённый закрывает dropRefunded.
+// Оплаченный платёж отказом не закрывается, его продлевает renewAttempt. Возвращённый и платёж на проверке
+// закрывает dropAttempt.
 func (c *Core) failTx(tx Tx, a ChargeAttempt, reason string, now time.Time) error {
 	p, err := tx.Payment(a.PaymentID)
 	if err != nil {
@@ -329,7 +332,9 @@ func (c *Core) failTx(tx Tx, a ChargeAttempt, reason string, now time.Time) erro
 	case PayPaid:
 		return nil
 	case PayRefunded:
-		return c.dropRefunded(tx, a)
+		return c.dropAttempt(tx, a, "списание вернули до продления")
+	case PayReview:
+		return c.dropAttempt(tx, a, "списание пришло не на ту сумму")
 	}
 	a.Status = AttemptFailed
 	if err := tx.SaveAttempt(a); err != nil {
@@ -362,15 +367,16 @@ func (c *Core) failTx(tx Tx, a ChargeAttempt, reason string, now time.Time) erro
 	return enqueueNotify(tx, NotifyTask{UserID: cs.UserID, Key: "notify.recurring_retry", Vars: amount}, now)
 }
 
-// dropRefunded закрывает попытку, платёж которой вернули до продления: продлевать не на что. Это не отказ кассы,
-// и повтора в этом периоде нет, иначе возвращённое спишется снова. Дальше подписку ведёт баланс, как после отказа,
-// повтор которого не успевает до окончания (autopayCovers), а платный пробный кончается через startAfterTrial.
-func (c *Core) dropRefunded(tx Tx, a ChargeAttempt) error {
+// dropAttempt закрывает попытку, деньги которой касса взяла, а продлевать не на что: платёж вернули до продления или
+// он на проверке из-за суммы. Это не отказ кассы, и повтора в этом периоде нет, иначе касса списала бы второй раз.
+// Дальше подписку ведёт баланс, как после отказа, повтор которого не успевает до окончания (autopayCovers), а платный
+// пробный кончается через startAfterTrial.
+func (c *Core) dropAttempt(tx Tx, a ChargeAttempt, why string) error {
 	a.Status = AttemptFailed
 	if err := tx.SaveAttempt(a); err != nil {
 		return err
 	}
-	c.log.Warn("автоплатёж: списание вернули до продления, в этом периоде не повторяем", "consent", a.ConsentID, "attempt", a.N)
+	c.log.Warn("автоплатёж: "+why+", в этом периоде не повторяем", "consent", a.ConsentID, "attempt", a.N)
 	cs, err := tx.Consent(a.ConsentID)
 	if err != nil || !cs.NextAt.Before(a.Period) {
 		return err

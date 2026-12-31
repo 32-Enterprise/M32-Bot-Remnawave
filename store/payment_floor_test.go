@@ -2,9 +2,8 @@ package store
 
 import (
 	"context"
-	"path"
 	"path/filepath"
-	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
@@ -75,9 +74,10 @@ func TestPaymentIDFloor(t *testing.T) {
 // База до миграции границы (бэкап прежней версии): наибольший номер читается без таблицы границы, граница создаётся,
 // миграции потом проходят поверх неё.
 func TestPaymentIDFloorBeforeMigration(t *testing.T) {
-	num, err := strconv.Atoi(path.Base(paymentFloorMigration)[:3])
-	if err != nil {
-		t.Fatal(err)
+	const num = 23
+	body, err := migrationsFS.ReadFile("migrations/023_payment_id_floor.sql")
+	if err != nil || !strings.Contains(string(body), paymentFloorTable) {
+		t.Fatalf("таблица границы в миграции и в коде разная (%v)", err)
 	}
 	file := filepath.Join(t.TempDir(), "w.db")
 	raw := rawDBAt(t, file)
@@ -105,4 +105,32 @@ func TestPaymentIDFloorBeforeMigration(t *testing.T) {
 	if v, err := UserVersion(file); err != nil || v < num {
 		t.Fatalf("версия схемы %d (%v), ждали не ниже %d", v, err, num)
 	}
+}
+
+// Миграция 023 ставит на проверку ждущий платёж, о сумме которого админам уже писали. Остальные платежи не меняются.
+func TestPaymentReviewMigration(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "w.db")
+	raw := rawDBAt(t, file)
+	if err := migrate(raw, subsetFS(t, 22)); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO users (id, tg_id, username, ref_code, created_at) VALUES (1, 111, 'ivan', 'r1', 10)`,
+		`INSERT INTO payments (id, user_id, gateway, amount, status, created_at) VALUES
+			(40, 1, 'fake', 30000, 'pending', 10), (41, 1, 'fake', 30000, 'pending', 10), (42, 1, 'fake', 30000, 'paid', 10)`,
+		`INSERT INTO notices (user_id, kind, ref, sent_at) VALUES (1, 'amount_mismatch', '40', 11), (1, 'amount_mismatch', '42', 11)`,
+	} {
+		if _, err := raw.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	raw.Close()
+	txAt(t, file, func(tx core.Tx) error {
+		for id, want := range map[int64]core.PayStatus{40: core.PayReview, 41: core.PayPending, 42: core.PayPaid} {
+			if p, err := tx.Payment(id); err != nil || p.Status != want {
+				t.Errorf("платёж %d: %s (%v), ждали %s", id, p.Status, err, want)
+			}
+		}
+		return nil
+	})
 }

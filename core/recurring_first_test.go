@@ -148,7 +148,7 @@ func TestSubscriptionFirstChargeEdges(t *testing.T) {
 		prep   func(t *testing.T, e *subEnv, sub string) string // отдаёт номер подписки в уведомлении
 		ev     func(sub string) core.GatewayEvent
 		err    error // nil: зачислено
-		alerts int   // тревог админам о сумме
+		alerts int   // тревог админам о сумме, с ней платёж уходит на проверку
 	}{
 		{name: "сумма не та", ev: func(sub string) core.GatewayEvent {
 			return core.GatewayEvent{ExternalID: "charge-1", ExtAmount: price - 100, Status: core.PayPaid, Subscription: sub}
@@ -209,6 +209,9 @@ func TestSubscriptionFirstChargeEdges(t *testing.T) {
 			}
 			got := e.st.Payment(p.ID)
 			if tc.err != nil {
+				if tc.alerts > 0 {
+					before.Status = core.PayReview
+				}
 				if got.Status != before.Status || got.ExternalID != before.ExternalID || paidCount(e.st) != 0 || e.balance(t) != 0 {
 					t.Fatalf("отказ изменил платёж: было %s %q, стало %s %q, баланс %d", before.Status, before.ExternalID,
 						got.Status, got.ExternalID, e.balance(t))

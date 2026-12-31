@@ -151,7 +151,11 @@ type Tx interface {
 	AddRefRealUsed(userID, amount int64) error
 	// SetPaymentExt запоминает номер и сумму платежа в кассе.
 	SetPaymentExt(id int64, externalID string, extAmount int64, extCurrency string) error
-	// MarkPaid переводит платёж в «оплачен» из «ожидает», «истёк» или «ошибка»: деньги могли прийти позже срока.
+	// MarkReview переводит неоплаченный платёж («ожидает», «истёк» или «ошибка») в «на проверке» (PayReview).
+	// false значит, что он уже на проверке, оплачен или возвращён.
+	MarkReview(id int64) (bool, error)
+	// MarkPaid переводит платёж в «оплачен» из «ожидает», «истёк», «ошибка» или «на проверке»: деньги могли прийти
+	// позже срока.
 	// false значит, что платёж уже оплачен или возвращён.
 	// Пустой externalID оставляет прежний номер.
 	MarkPaid(id int64, externalID string, at time.Time) (bool, error)

@@ -39,7 +39,9 @@ func payWhere(f core.PaymentFilter, after bool) (string, []any) {
 		add("p.id = ?", f.ID)
 	}
 	if f.Status != "" {
-		add("p.status = ?", string(f.Status))
+		status, review := payStatusRow(f.Status)
+		add("p.status = ?", status)
+		add("p.review = ?", review)
 	}
 	if f.Gateway != "" {
 		add("p.gateway = ?", f.Gateway)
@@ -64,7 +66,7 @@ func (s *CoreStore) PaymentTotal(ctx context.Context, f core.PaymentFilter) (cor
 func (s *CoreStore) Payments(ctx context.Context, f core.PaymentFilter, limit int) ([]core.PaymentRow, error) {
 	where, args := payWhere(f, true)
 	rows, err := s.db.R.QueryContext(ctx,
-		"SELECT p.id, p.user_id, p.gateway, p.amount, p.ext_amount, p.ext_currency, p.recurring, p.status, p.external_id, p.created_at, p.paid_at, p.refunded_at, "+
+		"SELECT p.id, p.user_id, p.gateway, p.amount, p.ext_amount, p.ext_currency, p.recurring, "+payStatus+", p.external_id, p.created_at, p.paid_at, p.refunded_at, "+
 			"p.part_refunded, p.part_refunded_at, u.username, COALESCE(u.tg_id, 0) "+
 			"FROM payments p JOIN users u ON u.id = p.user_id WHERE "+where+" ORDER BY p.id DESC LIMIT ?",
 		append(args, limit)...)

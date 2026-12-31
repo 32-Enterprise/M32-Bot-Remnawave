@@ -10,7 +10,7 @@ import (
 )
 
 // Сумма счёта, выведенная кассой по комиссии (FeeInferred), зачисляется, только если касса не сообщала по платежу
-// другую сумму. Сообщала: оплата не зачисляется, вторая тревога о сумме не уходит, платёж ждёт админа.
+// другую сумму. Сообщала: оплата не зачисляется, вторая тревога о сумме не уходит, платёж на проверке.
 func TestFeeInferredAfterMismatch(t *testing.T) {
 	e := newEnv(t)
 	if err := e.cfg.Set("fake.enabled", "true"); err != nil {
@@ -37,7 +37,7 @@ func TestFeeInferredAfterMismatch(t *testing.T) {
 			alerts++
 		}
 	}
-	if alerts != 1 || e.st.Payment(reported.ID).Status != core.PayPending {
+	if alerts != 1 || e.st.Payment(reported.ID).Status != core.PayReview {
 		t.Fatalf("тревог о сумме %d, платёж %s", alerts, e.st.Payment(reported.ID).Status)
 	}
 

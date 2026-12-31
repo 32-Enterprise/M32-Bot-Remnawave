@@ -28,7 +28,7 @@ func (c *Core) Payments(ctx context.Context, actor Actor, f PaymentFilter, curso
 		return page, err
 	}
 	switch f.Status {
-	case "", PayPending, PayPaid, PayExpired, PayRefunded, PayFailed:
+	case "", PayPending, PayPaid, PayExpired, PayRefunded, PayFailed, PayReview:
 	default:
 		return page, ErrInvalid
 	}

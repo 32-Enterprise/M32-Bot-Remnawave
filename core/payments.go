@@ -313,16 +313,9 @@ func (c *Core) creditTx(tx Tx, gateway string, ev GatewayEvent, now time.Time) (
 		// или касса повторила старое уведомление). Не зачисляем, платёж ждёт.
 		return Payment{}, p, fmt.Errorf("оплата по платежу %d проведена у кассы до его создания: %w", p.ID, ErrInvalid)
 	}
-	if ev.FeeInferred {
+	if ev.FeeInferred && p.Status == PayReview {
 		// Касса уже сообщала по платежу другую сумму: сумме, выведенной по комиссии, не верим, платёж ждёт админа.
-		// Тревога о сумме по нему уже ушла, второй не будет.
-		reported, err := tx.HasNotice(p.UserID, noticeAmountMismatch, itoa(p.ID))
-		if err != nil {
-			return Payment{}, p, err
-		}
-		if reported {
-			return Payment{}, p, fmt.Errorf("касса уже сообщала по платежу другую сумму: %w", ErrAmountMismatch)
-		}
+		return Payment{}, p, fmt.Errorf("касса уже сообщала по платежу другую сумму: %w", ErrAmountMismatch)
 	}
 	// Сумму без записи о том, сколько ждём, не зачисляем: сверять было бы не с чем. Сумму в другой валюте,
 	// чем выставлен счёт, тоже: её не сравнить с суммой счёта.
@@ -376,12 +369,11 @@ func sameCurrency(p Payment, ev GatewayEvent) bool {
 	return ev.ExtCurrency == "" || p.ExtCurrency == "" || strings.EqualFold(ev.ExtCurrency, p.ExtCurrency)
 }
 
-// noticeAmountMismatch это отметка «по платежу пришла другая сумма»: ref это номер платежа.
-const noticeAmountMismatch = "amount_mismatch"
-
-// amountAlert сообщает админам, что пришла оплата не на ту сумму. Касса будет повторять уведомление,
-// поэтому тревога уходит один раз на платёж. Пришедшая сумма пишется в валюте оплаты, если касса её сообщила.
-// Сумма меньше нуля значит, что касса сумму не подтвердила: тревога говорит об этом и называет только ожидаемую сумму.
+// amountAlert ставит платёж, оплаченный не на ту сумму, на проверку (PayReview) и сообщает о нём админам. Касса будет
+// повторять уведомление, поэтому тревога уходит один раз на платёж. Пришедшая сумма пишется в валюте оплаты, если
+// касса её сообщила. Сумма меньше нуля значит, что касса сумму не подтвердила: тревога говорит об этом и называет
+// только ожидаемую сумму, а платёж ждёт дальше, сверка спросит о нём кассу. Ждёт и платёж, у которого ещё нет суммы
+// счёта: сравнивать было не с чем.
 func (c *Core) amountAlert(ctx context.Context, p Payment, ev GatewayEvent) {
 	cur := p.ExtCurrency
 	if ev.ExtCurrency != "" {
@@ -389,7 +381,12 @@ func (c *Core) amountAlert(ctx context.Context, p Payment, ev GatewayEvent) {
 	}
 	now := c.clock.Now()
 	_ = c.tx(ctx, func(tx Tx) error {
-		first, err := tx.AddNotice(p.UserID, noticeAmountMismatch, itoa(p.ID), now)
+		if ev.ExtAmount >= 0 && p.ExtAmount > 0 {
+			if _, err := tx.MarkReview(p.ID); err != nil {
+				return err
+			}
+		}
+		first, err := tx.AddNotice(p.UserID, "amount_mismatch", itoa(p.ID), now)
 		if err != nil || !first {
 			return err
 		}
@@ -450,10 +447,11 @@ func keptOnBalance(tx Tx, paymentID int64, now time.Time) error {
 }
 
 // ReconcilePayments сверяет зависшие платежи с кассами: оплаченный зачисляется, просроченный помечается «истёк».
-// Срок жизни платежа в часах берётся из настройки pay.pending_hours. Платёж подписки кассы, по которой касса уже
-// списала без уведомления, истекает без сообщения абоненту: деньги у него списаны, админы об этом знают
-// (subPaymentSeen), а позднее уведомление его зачислит. Потом ищет потерянные уведомления о продлении подписок,
-// которые ведёт касса (reconcileSubs).
+// Срок жизни платежа в часах берётся из настройки pay.pending_hours. Оплаченный не на ту сумму уходит на проверку
+// (amountAlert), и сверка его больше не видит. Платёж подписки кассы, по которой касса уже списала без уведомления,
+// истекает без сообщения абоненту: деньги у него списаны, админы об этом знают (subPaymentSeen), а позднее
+// уведомление его зачислит. Потом ищет потерянные уведомления о продлении подписок, которые ведёт касса
+// (reconcileSubs).
 func (c *Core) ReconcilePayments(ctx context.Context) (int, error) {
 	now := c.clock.Now()
 	list, err := c.store.PendingPayments(ctx, now.Add(-time.Minute))

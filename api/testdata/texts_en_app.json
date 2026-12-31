@@ -329,6 +329,7 @@
     "app.pay_home": "Home",
     "app.pay_paid": "Paid, balance topped up",
     "app.pay_refunded": "The payment was refunded",
+    "app.pay_review": "Your payment is under review. The amount received doesn't match the invoice: support will check it and get back to you, the money won't be lost.",
     "app.pay_title": "Payment",
     "app.pay_waiting": "Waiting for payment",
     "app.pay_waiting_hint": "This page updates by itself when the payment arrives",

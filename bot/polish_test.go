@@ -25,8 +25,9 @@ func TestPaidScreens(t *testing.T) {
 		{"failed", []string{"Попробуйте ещё раз", "[Пополнить → tp]", "[В меню → m]"}},
 		{"expired", []string{"[Пополнить → tp]", "[Поддержка → help]"}},
 		{"paid", []string{"[(primary) Моя подписка → sub]", "[В меню → m]"}},
+		{"review", []string{"на проверке", "[Поддержка → help]", "[В меню → m]"}},
 	} {
-		if _, err := e.db.W.Exec(`UPDATE payments SET status = ? WHERE id = 1`, c.status); err != nil {
+		if _, err := e.db.W.Exec(`UPDATE payments SET status = CASE ?1 WHEN 'review' THEN 'failed' ELSE ?1 END, review = (?1 = 'review') WHERE id = 1`, c.status); err != nil {
 			t.Fatal(err)
 		}
 		e.text(t, userTg, "/start paid_1")
