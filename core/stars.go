@@ -25,8 +25,9 @@ var ErrAlreadyRefunded = errors.New("оплата уже возвращена")
 // (тариф скрыт, абонент сменил тариф, денег по новой цене не хватает), деньги остаются на балансе,
 // абонент и админы получают уведомление. Не хватает только на докупленные устройства: срок продлевается без них
 // (starsNoDevices). Номер списания от Telegram уникален, повтор ничего не делает.
-// first: это первое списание новой подписки, его номер нужен, чтобы отменить подписку в Telegram. Абонент забанен
-// или перешёл на другой тариф: подписка отменяется в Telegram, следующих списаний без услуги не будет.
+// first: это первое списание новой подписки, его номер нужен, чтобы отменить подписку в Telegram. Абонент забанен,
+// перешёл на другой тариф или тариф ему больше не продаётся (скрыт, удалён, без нужного срока): подписка отменяется
+// в Telegram, следующих списаний без услуги не будет.
 // Первое списание второй подписки на тот же тариф, пока идёт первая (счёт выставлен до неё): вторая отменяется
 // в Telegram сразу, её деньги остаются на балансе, продлевает первая.
 func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, chargeID string, stars int64, first bool) (Subscription, error) {
@@ -103,7 +104,7 @@ func (c *Core) ChargeRecurring(ctx context.Context, userID, tariffID int64, char
 	}
 	if err != nil {
 		c.log.Warn("автоплатёж звёздами: деньги зачислены, продлить не вышло", "user", userID, "tariff", tariffID, "err", err)
-		stop := errors.Is(err, ErrOtherTariff) || errors.Is(err, ErrBanned)
+		stop := errors.Is(err, ErrOtherTariff) || errors.Is(err, ErrBanned) || permanent(err)
 		if nerr := c.tx(ctx, func(tx Tx) error {
 			now := c.clock.Now()
 			if stop { // продлевать этой подпиской больше нечего: следующие списания ушли бы без услуги
@@ -157,14 +158,25 @@ func (c *Core) subAfterCharge(ctx context.Context, userID int64) (Subscription, 
 	return cur, err
 }
 
-// CheckStarsSub проверяет, можно ли оформить автоплатёж звёздами на тариф tariffID: тариф есть, не встанет ждущей
-// сменой и автоплатежа звёздами на него ещё нет. Telegram списывает раз в 30 дней от первой оплаты, а ждущая смена
+// CheckStarsSub проверяет, можно ли оформить автоплатёж звёздами на тариф tariffID: тариф есть и продаётся этому
+// абоненту (скрытый только тому, у кого он уже есть, ErrTariffHidden), не встанет ждущей сменой и автоплатежа
+// звёздами на него ещё нет. Telegram списывает раз в 30 дней от первой оплаты, а ждущая смена
 // начнётся только после текущего тарифа: такой автоплатёж абонент подключит, когда текущий закончится
 // (ErrSubscribeLater), как и подписку кассы. Второй автоплатёж на тот же тариф списывал бы второй раз за тот же срок
 // (ErrStarsSubOn): отключённый не мешает оформить заново.
 func (c *Core) CheckStarsSub(ctx context.Context, userID, tariffID int64) error {
-	if _, err := c.Tariff(ctx, tariffID); err != nil {
+	t, err := c.Tariff(ctx, tariffID)
+	if err != nil {
 		return err
+	}
+	if !t.Active {
+		sub, err := c.store.SubByUser(ctx, userID)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		if err != nil || !sub.ownTariff(tariffID) {
+			return ErrTariffHidden
+		}
 	}
 	queued, err := c.switchQueued(ctx, userID, tariffID)
 	if err != nil {
