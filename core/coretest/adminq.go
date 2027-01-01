@@ -95,23 +95,59 @@ func (s *Store) UserPayments(_ context.Context, userID int64, limit int) ([]core
 func (s *Store) Payments(_ context.Context, f core.PaymentFilter, limit int) ([]core.PaymentRow, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var all []core.Payment
-	for _, p := range s.st.pays {
-		all = append(all, p)
+	// Как в SQLite: строки после строки курсора по времени платежа в секундах и id, время курсора без AfterAt
+	// берётся у платежа After, а нет такого платежа: строк нет.
+	at := f.AfterAt.Unix()
+	if f.After > 0 && f.AfterAt.IsZero() {
+		p, ok := s.st.pays[f.After]
+		if !ok {
+			return nil, nil
+		}
+		at = p.PayTime().Unix()
 	}
-	sort.Slice(all, func(i, j int) bool { return all[i].ID > all[j].ID })
 	var out []core.PaymentRow
-	for _, p := range all {
-		switch {
-		case len(out) >= limit, f.After > 0 && p.ID >= f.After, f.ID > 0 && p.ID != f.ID, f.Status != "" && p.Status != f.Status,
-			f.Gateway != "" && p.Gateway != f.Gateway, !f.From.IsZero() && p.CreatedAt.Before(f.From),
-			!f.To.IsZero() && !p.CreatedAt.Before(f.To):
+	for _, p := range s.payments(f) {
+		if len(out) >= limit {
+			break
+		}
+		if t := p.PayTime().Unix(); f.After > 0 && (t > at || t == at && p.ID >= f.After) {
 			continue
 		}
 		u := s.st.users[p.UserID]
 		out = append(out, core.PaymentRow{Payment: p, Username: u.Username, TgID: u.TgID})
 	}
 	return out, nil
+}
+
+func (s *Store) PaymentTotal(_ context.Context, f core.PaymentFilter) (core.PayTotal, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var t core.PayTotal
+	for _, p := range s.payments(f) {
+		t.Count++
+		t.Amount += p.Amount
+	}
+	return t, nil
+}
+
+// payments это платежи фильтра без курсора, как в SQLite: даты и порядок по времени платежа в секундах, новые
+// первыми, при равном времени больший id первым. Блокировку держит вызывающий.
+func (s *Store) payments(f core.PaymentFilter) []core.Payment {
+	var out []core.Payment
+	for _, p := range s.st.pays {
+		at := p.PayTime().Unix()
+		switch {
+		case f.ID > 0 && p.ID != f.ID, f.Status != "" && p.Status != f.Status, f.Gateway != "" && p.Gateway != f.Gateway,
+			!f.From.IsZero() && at < f.From.Unix(), !f.To.IsZero() && at >= f.To.Unix():
+			continue
+		}
+		out = append(out, p)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i].PayTime().Unix(), out[j].PayTime().Unix()
+		return a > b || a == b && out[i].ID > out[j].ID
+	})
+	return out
 }
 
 func (s *Store) PromoList(_ context.Context, after int64, limit int) ([]core.Promo, error) {
@@ -161,20 +197,20 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 	defer s.mu.Unlock()
 	d := core.StatsData{Paid: map[int64]map[string]int64{}, Refunded: map[int64]map[string]int64{}}
 	in := func(t time.Time) bool { return !t.Before(q.From) && t.Before(q.To) }
-	day := func(t time.Time) int64 { // смещение части периода, в которую попал момент, как в SQLite
+	slot := func(t time.Time) int64 { // смещение части периода, в которую попал момент, как в SQLite
 		off := 0
 		for _, z := range q.Zones {
 			if !t.Before(z.From) {
 				off = z.OffsetSec
 			}
 		}
-		return (t.Unix() + int64(off)) / 86400
+		return (t.Unix() + int64(off)) / q.SlotSec()
 	}
 	add := func(m map[int64]map[string]int64, t time.Time, gw string, v int64) {
-		if m[day(t)] == nil {
-			m[day(t)] = map[string]int64{}
+		if m[slot(t)] == nil {
+			m[slot(t)] = map[string]int64{}
 		}
-		m[day(t)][gw] += v
+		m[slot(t)][gw] += v
 	}
 	firstPaid := map[int64]time.Time{}
 	for _, p := range s.st.pays {
@@ -223,7 +259,7 @@ func (s *Store) StatsData(_ context.Context, q core.StatsQuery) (core.StatsData,
 // migrated говорит, что подписка перенесена из панели или из другого бота, как migratedSub в SQLite: отметка переноса
 // или снимок лимитов панели, он остаётся и после покупки тарифа.
 func migrated(sub core.Subscription) bool {
-	return sub.Imported || sub.Own.Username != ""
+	return sub.Imported || sub.Own.Reset != ""
 }
 
 // tookTrial говорит, что в этой подписке абонент взял пробный, как trialSub в SQLite: пробный взят, а подписка

@@ -13,7 +13,8 @@ import (
 // это расхождение, и синхронизация создаёт его заново. Другой пользователь под номером абонента для сверки то же,
 // что пустое место: его она не трогает, а у подписки без доступа сбрасывает такой номер (dropStaleRefs). Проход
 // идёт долго, и найденная разница перепроверяется по свежей подписке, её тарифу и текущему времени (stillDiffers):
-// что поменялось за проход, то не расхождение. Возвращает число расхождений.
+// что поменялось за проход, то не расхождение. Ссылку подписки выдаёт панель: сменённую там (перевыпуск в панели,
+// новый домен подписок) сверка записывает в базу, и это не расхождение. Возвращает число расхождений.
 func (c *Core) Reconcile(ctx context.Context) (int, error) {
 	subs, err := c.store.SubsInPanel(ctx)
 	if err != nil {
@@ -33,6 +34,9 @@ func (c *Core) Reconcile(ctx context.Context) (int, error) {
 		}
 		t := tariffIn(tariffs, s.TariffID)
 		got, err := c.panel.Get(ctx, c.panelUser(s, u, t, now))
+		if err == nil && got.Ref == "" {
+			err = errPanelEmpty
+		}
 		if errors.Is(err, ErrPanelOther) && !s.Live(now) {
 			stale = append(stale, s)
 			continue
@@ -42,6 +46,11 @@ func (c *Core) Reconcile(ctx context.Context) (int, error) {
 		} else if err != nil {
 			c.log.Warn("сверка: панель не ответила", "sub", s.ID, "err", err)
 			continue
+		}
+		if got.SubURL != "" && got.SubURL != s.SubURL {
+			if err := c.takeLink(ctx, s, got.SubURL); err != nil {
+				return 0, err
+			}
 		}
 		if !differs(s, got, !u.BannedAt.IsZero(), c.deviceLimitToCheck(s, t, u, now), now) {
 			continue
@@ -65,7 +74,7 @@ func (c *Core) Reconcile(ctx context.Context) (int, error) {
 	now = c.clock.Now()
 	err = c.tx(ctx, func(tx Tx) error {
 		for _, id := range diff {
-			if err := enqueueSync(tx, id, now); err != nil {
+			if err := enqueueBulkSync(tx, id, now); err != nil {
 				return err
 			}
 		}
@@ -173,12 +182,13 @@ func differs(s Subscription, got PanelResult, banned bool, wantDevices int, now 
 }
 
 // deviceLimitToCheck это лимит устройств, который сверка ждёт в панели. Минус один: не сверять. Безлимитные тарифы
-// (0) и перенесённые из панели подписки сверка не трогает: у них лимит в панели может быть своим.
+// (0) и перенесённые из панели подписки сверка не трогает: у них лимит в панели может быть своим. У пробного лимит
+// из trial.devices сверяется и при 0: экраны тогда пишут «без лимита», и в панели лимита быть не должно.
 func (c *Core) deviceLimitToCheck(s Subscription, t Tariff, u User, now time.Time) int {
 	if s.Imported {
 		return -1
 	}
-	if want := c.panelUser(s, u, t, now).Devices; want > 0 {
+	if want := c.panelUser(s, u, t, now).Devices; want > 0 || (s.Trial && want == 0) {
 		return want
 	}
 	return -1

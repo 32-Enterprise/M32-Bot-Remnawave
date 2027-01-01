@@ -1,7 +1,8 @@
 <script lang="ts" module>
   import type { PayRow } from './paymentsView'
 
-  /** Группа строк: день или «ждут ответа кассы» (wait), справа итог оплаченных, если он известен. */
+  /** Группа строк: день или «ждут ответа кассы» (wait), справа итог оплаченных, если он известен. more: кнопка
+   * под строками группы, которая подгружает её следующие строки. */
   export interface Group {
     key: string
     title: string
@@ -9,6 +10,7 @@
     wait?: boolean
     total: string
     rows: PayRow[]
+    more?: { label: string; go: () => void }
   }
 </script>
 
@@ -40,7 +42,7 @@
       {#each g.rows as p (p.id)}
         {@const ini = initialOf(p.user, p.userId)}
         <tr class="pr" class:pend={p.pending} class:sel={p.id === mark}>
-          <td class="t" data-label="Время">{hhmm(p.createdAt)}<span class="no">{p.id}</span></td>
+          <td class="t" data-label="Время">{hhmm(p.at)}<span class="no">{p.id}</span></td>
           <td data-label="Абонент"
             ><a class="who" href={place('users', String(p.userId))}
               ><span class="av" aria-hidden="true">{ini.letter}</span><b>{p.user}</b></a
@@ -49,12 +51,16 @@
           <td class="ink2 gw" data-label="Касса">{p.gateway}</td>
           <td class="st" data-label="Статус"
             >{#if p.pending}<Badge tone="warn">Ждёт {age(p.createdAt, now)}</Badge>{:else}<Badge tone={p.tone}>{p.status}</Badge>{/if}
+            {#if p.review}<small class="part">{p.review}</small>{/if}
             {#if p.partRefund}<small class="part">{p.partRefund}</small>{/if}</td
           >
           <td class="amt" data-label="Сумма"><span class:muted={p.tone !== 'ok' && !p.pending}>{rubles(p.kop)}</span><span class="cur">₽</span></td>
           <td class="x">{#if p.canConfirm || p.canRefund}<PayActions {p} {ondone} />{/if}</td>
         </tr>
       {/each}
+      {#if g.more}
+        <tr class="more"><td colspan="6" data-label=""><button type="button" class="btn sm" onclick={g.more.go}>{g.more.label}</button></td></tr>
+      {/if}
     {/each}
   </tbody>
 </table>
@@ -62,28 +68,18 @@
 
 <style>
   .box {
-    border: 1px solid var(--rule-2);
-    border-radius: var(--r-m);
-    background: var(--surface);
-    box-shadow: var(--card-shadow);
-    overflow: hidden;
+    margin: 0 -8px;
   }
   .box table {
     font-size: 13px;
   }
-  .box th {
-    background: var(--n2);
-  }
   .box th:first-child,
   .box td:first-child {
-    padding-left: 16px;
+    padding-left: 8px;
   }
   .box th:last-child,
   .box td:last-child {
-    padding-right: 16px;
-  }
-  tbody tr:last-child td {
-    border-bottom: 0;
+    padding-right: 8px;
   }
   .sr {
     position: absolute;
@@ -117,6 +113,9 @@
   }
   .t .no {
     margin-left: 12px;
+  }
+  tr.more td {
+    text-align: center;
   }
   td.x {
     width: 1%;

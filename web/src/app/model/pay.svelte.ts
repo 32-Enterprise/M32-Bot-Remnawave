@@ -13,8 +13,8 @@ export class PaymentWatch {
   payment = $state<PaymentResponse | null>(null)
   /** Отказ сервера текстом с кодом. */
   failure = $state('')
-  /** Ждали до предела, платёж всё ещё в ожидании. */
-  gaveUp = $state(false)
+  /** Ждать больше нечего, а итога нет: ключ текста почему. Предел ожидания вышел или платёж ушёл на проверку. */
+  gaveUp = $state<'' | 'app.pay_gave_up' | 'app.pay_review'>('')
   /** Последний опрос не дошёл до сервера. */
   offline = $state(false)
   #d: Pick<ModelDeps, 'ep' | 'me'>
@@ -54,6 +54,7 @@ export class PaymentWatch {
         void this.#d.me.refresh()
         return
       }
+      if (p.status === 'review') this.gaveUp = 'app.pay_review'
       if (p.status !== 'pending') return
     } catch (e) {
       if (e instanceof ApiError) {
@@ -63,7 +64,7 @@ export class PaymentWatch {
       this.offline = true
     }
     if (Date.now() - this.#startedAt >= this.#limit) {
-      this.gaveUp = true
+      this.gaveUp = 'app.pay_gave_up'
       return
     }
     this.#timer = setTimeout(() => void this.#poll(), this.#every)

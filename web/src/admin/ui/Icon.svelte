@@ -28,6 +28,6 @@
     opacity: 0.4;
   }
   :global([aria-current='page']) > .i :global(.b) {
-    opacity: 1;
+    opacity: 0.55;
   }
 </style>

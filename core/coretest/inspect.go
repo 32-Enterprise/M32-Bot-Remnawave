@@ -33,6 +33,8 @@ type Inspect interface {
 	AccountLinks() []core.AccountLink
 	// DeleteTariff удаляет тариф, как админ руками в базе.
 	DeleteTariff(id int64)
+	// ForgetRefShares стирает доли бонусов за друзей по платежам: база как после обновления с версии без них.
+	ForgetRefShares()
 	// Fingerprint это состояние строкой без журнала действий, отметок уведомлений и тревог админам.
 	Fingerprint() string
 }

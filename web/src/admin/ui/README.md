@@ -23,8 +23,8 @@
 | `Switch.svelte` | переключатель без подписи на экране | `bind:checked`, `label` (для чтения с экрана), `disabled?`, `onchange?(on)` |
 | `Checkbox.svelte` | флажок с подписью | `bind:checked`, `label`, `disabled?`, `onchange?(on)` |
 | `Badge.svelte` | метка статуса: точка и слово | `tone?: 'ok'\|'warn'\|'danger'\|'info'\|'muted'`, слово детьми; `Pill.svelte` прежнее имя, держит тип `Tone` для моделей |
-| `Card.svelte` | карточка | `title?`, `description?`, `id?`, `flush?` (тело без отступов), сниппеты `actions`, тело детьми |
-| `Stat.svelte` | цифра на карточке | `label`, `value`, `unit?`, `delta?: {dir, text}` (изменение словами), `note?` |
+| `Card.svelte` | блок в тонкой рамке | `title?`, `description?`, `id?`, `flush?` (тело без отступов), сниппеты `actions`, тело детьми |
+| `Figures.svelte` | полоса цифр в строку через тонкие линии | `items: {label, value, unit?, delta?: {dir, text} \| null, was?}[]` (изменение словами, без изменения только `was`), `label?` |
 | `Tabs.svelte` | вкладки, выбранная линией бренда | `items: {id, title, count?}[]`, `bind:value`, `label`, `panel?`, `onchange?(id)`; стрелки влево и вправо |
 | `Sheet.svelte` | панель справа поверх экрана | `label`, `wide?`, `modal?` (`false`: без затемнения, страница под панелью живая), `onclose`, содержимое детьми; Esc и затемнение закрывают, на телефоне во весь экран |
 | `Dialog.svelte` | окно подтверждения | `title`, `description?`, `onclose`, тело детьми, сниппет `actions` |
@@ -48,8 +48,6 @@
 | `money.ts` | деньги на экране | `rub(kop)` «1 990,00 ₽», `parseRub(s)`, `rubField(kop)` для поля |
 | `Line.svelte` | строка настройки на листе: слева название и пояснение, справа поле, значение или кнопки | `label`, `hint?`, `id?` (название подписывает поле), `href?` (строка целиком ссылка со стрелкой), правая часть детьми |
 | `Field.svelte` | поле формы с подписью | `label`, `id`, `hint?`, `wide?` (на обе колонки `.form2`), поле детьми |
-| `Stats.svelte` | полоса ключевых цифр | `items: {label, value, note?, tone?: 'ok'\|'warn'\|'danger', delta?: {text, dir: 'up'\|'down'\|'flat', tone: 'ok'\|'danger'\|'muted'}}[]`; `delta` рисует стрелку к прошлому периоду |
-| `Arrow.svelte` | стрелка к прошлому периоду | `dir: 'up'\|'down'\|'flat'`, цвет от текста рядом |
 | `Note.svelte` | тонкая заметка | `tone?: 'info'\|'warn'\|'danger'`, текст детьми |
 | `DangerZone.svelte` | опасная зона внизу экрана | `title`, `note?`, кнопки `class="danger"` детьми |
 | `AppShell.svelte`, `Sidebar.svelte` | каркас: меню слева (знак, название и бот, поиск ⌘K, разделы, внизу «Настройки» и кто вошёл), заголовок страницы с ожиданием «Да» и действиями экрана; до 900 точек шапка с кнопкой меню, меню выезжает слева | ставит `App.svelte` |

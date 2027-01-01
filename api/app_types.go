@@ -261,7 +261,8 @@ type TopupResponse struct {
 	ExtCurrency string `json:"ext_currency"`
 }
 
-// PaymentResponse это платёж абонента. Status: pending, paid, expired, refunded или failed.
+// PaymentResponse это платёж абонента. Status: pending, paid, expired, refunded, failed или review
+// (касса подтвердила другую сумму, платёж ждёт админа).
 type PaymentResponse struct {
 	ID        int64      `json:"id"`
 	Gateway   string     `json:"gateway"`
@@ -369,8 +370,10 @@ type PackView struct {
 	Price int64 `json:"price"`
 }
 
-// TrafficRequest это выбранный пакет трафика.
+// TrafficRequest это выбранный пакет трафика. Price это цена пакета с главной (addons.traffic[].price), которую
+// человек видел: другая цена сейчас даёт E3016 без списания. Key это ключ повтора, как у BuyRequest.
 type TrafficRequest struct {
-	GB  int64  `json:"gb"`
-	Key string `json:"key"`
+	GB    int64  `json:"gb"`
+	Price int64  `json:"price"`
+	Key   string `json:"key"`
 }

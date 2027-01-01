@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { golden } from '../../../lib/testing/golden'
 import { fakeApp, flushSync, render } from '../../../lib/testing/mountTexts'
 import type { MeResponse, RecurringView, TopupResponse } from '../../../lib/types.gen'
-import { gatewayMark } from './gateway'
+import { gatewayIcon } from './gateway'
 import Topup from './Topup.svelte'
 
 const dict = {
@@ -138,9 +138,9 @@ describe('пополнение «Кошелька»: способ оплаты',
 
 describe('знак способа оплаты', () => {
   it('Stars звездой, криптовалюта монетой, ручная листом, остальное картой', () => {
-    expect(gatewayMark('stars').icon).toBe('star')
-    expect(gatewayMark('cryptobot').icon).toBe('coin')
-    expect(gatewayMark('manual').icon).toBe('doc')
-    expect(gatewayMark('yookassa').icon).toBe('card')
+    expect(gatewayIcon('stars')).toBe('star')
+    expect(gatewayIcon('cryptobot')).toBe('coin')
+    expect(gatewayIcon('manual')).toBe('doc')
+    expect(gatewayIcon('yookassa')).toBe('card')
   })
 })

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../../lib/api'
 import { flushSync, fakeApp, render } from '../../../lib/testing/mountTexts'
 import { golden } from '../../../lib/testing/golden'
-import type { DevicesResponse, HistoryResponse, MeResponse, SubView, TariffsResponse } from '../../../lib/types.gen'
+import type { DevicesResponse, ErrorBody, HistoryResponse, MeResponse, SubView, TariffsResponse } from '../../../lib/types.gen'
 import Home from './Home.svelte'
 
 const dict = {
@@ -195,6 +196,17 @@ describe('главная вида «Карта»', () => {
     await vi.waitFor(() => expect(ep.trial).toHaveBeenCalled())
     press(root, 'Выбрать тариф')
     expect(window.location.hash).toBe('#/buy')
+  })
+
+  it('пробный ждёт подписки на канал: под отказом кнопка канала', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const refuse = vi.fn(async () => Promise.reject(new ApiError(409, golden<ErrorBody>('trial_channel'))))
+    const { root } = await show({ ...golden<MeResponse>('me_no_sub'), app_name: 'Север VPN' }, endpoints({ trial: refuse }))
+    press(root, 'Попробовать бесплатно')
+    await vi.waitFor(() => expect(root.querySelector('.error')?.textContent).toContain('E3011'))
+    press(root, 'app.trial_channel')
+    expect(open).toHaveBeenCalledWith('https://t.me/news', '_blank', 'noopener,noreferrer')
+    open.mockRestore()
   })
 
   it('нет подписки и пробного: главная кнопка «Купить», заготовка карты', async () => {

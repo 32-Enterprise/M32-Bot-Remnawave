@@ -141,11 +141,15 @@ func (c *Core) SessionUser(ctx context.Context, token string) (User, UserSession
 	return u, s, nil
 }
 
-// CleanCabinet стирает закрытые и истёкшие больше суток назад сессии и старые запросы входа. Зовёт фоновая задача.
+// CleanCabinet стирает закрытые и истёкшие больше суток назад сессии, старые запросы входа и давно выполненные задачи
+// очереди. Зовёт фоновая задача.
 func (c *Core) CleanCabinet(ctx context.Context) (int, error) {
 	return 0, c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
 		if err := tx.PruneCabinet(now.Add(-24 * time.Hour)); err != nil {
+			return err
+		}
+		if err := tx.PruneTasks(now.Add(-doneTasksKeep)); err != nil {
 			return err
 		}
 		// Счётчики попыток получения подарков живут окно и больше не нужны.

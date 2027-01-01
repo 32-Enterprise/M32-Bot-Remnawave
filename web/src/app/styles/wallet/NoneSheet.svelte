@@ -22,18 +22,15 @@
 
 <section class="w-group">
   <div class="w-row big">
-    <span class="w-sq lg" style:--c="var(--w-sq-brand)"><I name="devices" /></span>
     <span class="w-t"><b>{$t('app.wallet_none_apps')}</b><small class="wrap">{$t('app.wallet_none_apps_hint')}</small></span>
   </div>
   {#if me.trial_available}
     <div class="w-row big">
-      <span class="w-sq lg" style:--c="var(--w-sq-green)"><I name="shield" /></span>
       <span class="w-t"><b>{$t('app.wallet_none_free')}</b><small class="wrap">{$t('app.wallet_none_free_hint')}</small></span>
     </div>
   {/if}
   {#if ways}
     <div class="w-row big">
-      <span class="w-sq lg" style:--c="var(--w-sq-orange)"><I name="card" /></span>
       <span class="w-t"><b>{$t('app.wallet_none_pay')}</b><small class="wrap">{ways}</small></span>
     </div>
   {/if}
@@ -48,14 +45,12 @@
   <section class="w-group w-gap">
     {#if featureOn(me.features, 'promo')}
       <button class="w-row w-tap" type="button" onclick={() => router.go('/promo')}>
-        <span class="w-sq" style:--c="var(--w-sq-red)"><I name="ticket" /></span>
         <span class="w-t"><b>{$t('app.tile_promo')}</b></span>
         <I name="chev" chev />
       </button>
     {/if}
     {#if supportOn(me)}
       <button class="w-row w-tap" type="button" onclick={() => openChat(app.tg, app.win, supportLink(me))}>
-        <span class="w-sq" style:--c="var(--w-sq-cyan)"><I name="chat" /></span>
         <span class="w-t"><b>{$t('app.tile_support')}</b></span>
         {#if supportPlace(me)}<span class="w-v quiet"><b>{$t('app.wallet_in_tg')}</b></span>{/if}
         <I name="ext" chev />

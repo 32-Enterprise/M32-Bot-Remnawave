@@ -65,6 +65,35 @@ func TestSupportReply(t *testing.T) {
 	}
 }
 
+// Ответ из группы дошёл до абонента: в журнале кто ответил, кому и что. Не дошёл: записи об ответе нет.
+func TestSupportReplyJournaled(t *testing.T) {
+	e, thread := supportEnv(t)
+	ctx := context.Background()
+	u, _ := e.c.UserByTg(ctx, userTg)
+	e.text(t, userTg, "не подключается")
+	link := e.lastSupportLink(t)
+	replies := func() []core.AuditRow {
+		t.Helper()
+		page, err := e.c.Audit(ctx, e.c.ConsoleActor(), core.AuditFilter{Action: "support.reply"}, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return page.Items
+	}
+	was := e.b.api
+	e.b.api = blockedCopyAPI{e.api}
+	e.groupIn(t, chat, owner, thread, link, "первый ответ")
+	if got := replies(); len(got) != 0 {
+		t.Fatalf("недоставленный ответ в журнале: %+v", got)
+	}
+	e.b.api = was
+	e.groupIn(t, chat, owner, thread, link, "Перезапустите приложение")
+	got := replies()
+	if len(got) != 1 || got[0].AdminTg != owner || got[0].Target != "user:"+itoa(u.ID) || got[0].Details["text"] != "Перезапустите приложение" {
+		t.Fatalf("ответ в журнале: %+v", got)
+	}
+}
+
 // lastSupportLink ищет номер последнего сообщения в группе, связанного с абонентом.
 func (e *env) lastSupportLink(t *testing.T) int {
 	t.Helper()

@@ -37,6 +37,12 @@ func (t *coreTx) SubByUser(userID int64) (core.Subscription, error) {
 	return sub, err
 }
 
+func (t *coreTx) PanelNameTaken(name string, subID int64) (bool, error) {
+	var yes bool
+	err := t.q.QueryRowContext(t.ctx, "SELECT EXISTS (SELECT 1 FROM subscriptions WHERE own_username = ? AND id <> ?)", name, subID).Scan(&yes)
+	return yes, err
+}
+
 func (t *coreTx) SubByPanel(ref string) (core.Subscription, error) {
 	if ref == "" {
 		return core.Subscription{}, core.ErrNotFound
@@ -113,6 +119,24 @@ func (t *coreTx) ActiveSubsUntil(until time.Time) ([]core.Subscription, error) {
 func (t *coreTx) ActiveSubsOfTariff(tariffID int64) ([]core.Subscription, error) {
 	rows, err := t.q.QueryContext(t.ctx,
 		"SELECT "+subCols+" FROM subscriptions WHERE status = 'active' AND tariff_id = ? ORDER BY id", tariffID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []core.Subscription
+	for rows.Next() {
+		s, err := scanSub(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+func (t *coreTx) ActiveTrialSubs() ([]core.Subscription, error) {
+	rows, err := t.q.QueryContext(t.ctx,
+		"SELECT "+subCols+" FROM subscriptions WHERE status = 'active' AND trial = 1 ORDER BY id")
 	if err != nil {
 		return nil, err
 	}

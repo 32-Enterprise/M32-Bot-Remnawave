@@ -90,3 +90,49 @@ func TestAppMode(t *testing.T) {
 		t.Fatal("режим app не виден")
 	}
 }
+
+// Кнопку меню выбирает ядро: в режиме Mini App она всегда Mini App, что бы ни стояло в app.miniapp, и список настроек
+// говорит об этом админке значением Forced. Без раздела Mini App кнопка меню показывает список команд.
+func TestMenuButtonApp(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	forced := func() string {
+		t.Helper()
+		list, err := e.c.SettingList(ctx, core.AsActor(owner))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range list {
+			if s.Key == "app.miniapp" {
+				return s.Forced
+			}
+		}
+		t.Fatal("в списке нет app.miniapp")
+		return ""
+	}
+	steps := []struct {
+		name   string
+		set    []string // ключ, значение, ...
+		app    bool
+		forced string
+	}{
+		{"по умолчанию", nil, false, ""},
+		{"включили кнопку", []string{"app.miniapp", "true"}, true, ""},
+		{"выключили раздел", []string{"feature.app", "false"}, false, ""},
+		{"режим Mini App, кнопка выключена", []string{"feature.app", "true", "app.miniapp", "false", "bot.mode", "app"}, true, "true"},
+		{"снова режим text", []string{"bot.mode", "text"}, false, ""},
+	}
+	for _, s := range steps {
+		for i := 0; i+1 < len(s.set); i += 2 {
+			if err := e.cfg.Set(s.set[i], s.set[i+1]); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := e.c.MenuButtonApp(); got != s.app {
+			t.Errorf("%s: кнопка Mini App %v, ждали %v", s.name, got, s.app)
+		}
+		if got := forced(); got != s.forced {
+			t.Errorf("%s: forced %q, ждали %q", s.name, got, s.forced)
+		}
+	}
+}

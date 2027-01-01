@@ -20,9 +20,17 @@ func (a *App) emailStart(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	if err := a.Core.EmailStart(r.Context(), in.Email, in.Lang, info(r)); err != nil {
-		return nil, err
+		return nil, a.inLang(err, in.Lang)
 	}
 	return struct{}{}, nil
+}
+
+// inLang пишет ошибку на языке страницы из тела запроса: на нём же уходит письмо. Языка в запросе нет: решает pageLang.
+func (a *App) inLang(err error, lang string) error {
+	if lang == "" {
+		return err
+	}
+	return &langError{err: err, lang: a.Core.Lang(lang)}
 }
 
 // emailVerify проверяет код и ставит cookie сессии браузера, токен в тело не попадает.
@@ -33,7 +41,7 @@ func (a *App) emailVerify(w http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	token, _, err := a.Core.EmailVerify(r.Context(), in.Email, in.Code, in.Lang, info(r))
 	if err != nil {
-		return nil, err
+		return nil, a.inLang(err, in.Lang)
 	}
 	http.SetCookie(w, sessionCookie(token, webSessionLife))
 	return struct{}{}, nil

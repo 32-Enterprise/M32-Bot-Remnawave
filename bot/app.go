@@ -29,10 +29,11 @@ func (b *Bot) webAppOK() bool { return strings.HasPrefix(b.url, "https://") }
 // miniAppURL это адрес Mini App: его открывают кнопка экрана app и кнопка меню бота.
 func (b *Bot) miniAppURL() string { return b.url + "/app/" }
 
-// menuAct говорит, раздел ли главного меню это действие. Поддержка не раздел: в режиме Mini App она остаётся в боте.
+// menuAct говорит, раздел ли главного меню это действие. Поддержка и язык не разделы: в режиме Mini App они
+// остаются в боте.
 func menuAct(act string) bool {
 	_, ok := menuItems[act]
-	return ok && act != "help"
+	return ok && act != "help" && act != "lang"
 }
 
 // wrapMenuActs оборачивает разделы меню и свои страницы menuScreen. Зовётся после регистрации всех действий.
@@ -92,7 +93,7 @@ func markAct(bt Button) Button {
 func (b *Bot) appName(r *req) string { return b.core.AppNameOf(b.setting(r, "app.name"), r.lang) }
 
 // appScreen это экран режима Mini App: фото экрана app или баннер, приветствие с названием сервиса и строкой
-// о подписке, кнопка Mini App с названием и поддержка, если раздел включён.
+// о подписке, кнопка Mini App с названием, под ней поддержка и язык, если их разделы включены.
 // Поддержка ведёт прямо на контакт из настроек, если вопросы не уходят в группу, иначе на экран поддержки бота.
 func (b *Bot) appScreen(ctx context.Context, r *req, sub core.Subscription, hasSub bool) (Screen, error) {
 	name := b.appName(r)
@@ -100,13 +101,19 @@ func (b *Bot) appScreen(ctx context.Context, r *req, sub core.Subscription, hasS
 	text := b.t(r, "btn.open_app", map[string]string{"app": name})
 	open := Button{Key: "btn.open_app", Text: text, WebApp: b.miniAppURL()}
 	s := Screen{Photo: "app", Text: b.appText(r, sub, hasSub), Rows: [][]Button{{open.as(styleMain)}}}
-	if !b.feature(r, core.FeatureSupport) {
-		return s, nil
+	var row []Button
+	if b.feature(r, core.FeatureSupport) {
+		help, err := b.helpButton(ctx, r)
+		if err != nil {
+			return Screen{}, err
+		}
+		row = append(row, help)
 	}
-	help, err := b.helpButton(ctx, r)
-	if err != nil {
-		return Screen{}, err
+	if lang, ok := b.menuItem(r, "lang", hasSub, nil); ok {
+		row = append(row, lang)
 	}
-	s.Rows = append(s.Rows, []Button{help})
+	if len(row) > 0 {
+		s.Rows = append(s.Rows, row)
+	}
 	return s, nil
 }

@@ -2,6 +2,7 @@
   import Pill from './ui/Pill.svelte'
   import type { AdminPromo, AdminPromoList, AdminTariffList } from '../lib/types.gen'
   import { api, errText } from './api'
+  import { formStale } from './catalogView'
   import { can } from './menu'
   import { emptyPromo, formToPromo, promoRow, promoToForm, type PromoForm, type PromoRow } from './promosView'
   import { session } from './session.svelte'
@@ -69,6 +70,8 @@
       await load(0)
     } catch (err) {
       formError = errText(err)
+      // Код успели изменить: список перечитан, и «Править» откроет его новую версию.
+      if (formStale(err)) await load(0)
     } finally {
       busy = false
     }
@@ -134,7 +137,7 @@
       {:else}
         <Money label="Сумма" id="pc-sum" bind:kop={form.kop} />
       {/if}
-      <Field label="Активаций" id="pc-uses" hint="0 без лимита; у кода на деньги лимит обязателен">
+      <Field label="Активаций" id="pc-uses" hint="Сколько абонентов смогут ввести код, каждый по одному разу">
         <input id="pc-uses" inputmode="numeric" bind:value={form.maxUses} />
       </Field>
       <Field label="Действует до" id="pc-until" hint="Пусто: без срока. Включая этот день">

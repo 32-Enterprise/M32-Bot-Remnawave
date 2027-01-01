@@ -79,7 +79,7 @@ var steps = []step{
 	}},
 	{"докупка трафика", 2, func(w *world) error {
 		uid, key := w.user(), w.key("traffic")
-		_, replayed, err := w.c.BuyTrafficOnce(w.ctx, uid, 10, key)
+		_, replayed, err := w.c.BuyTrafficOnce(w.ctx, uid, 10, 15000, key)
 		if err != nil {
 			return err
 		}

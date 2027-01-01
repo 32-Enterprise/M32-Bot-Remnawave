@@ -16,58 +16,11 @@ export const TIDY = `(() => {
   walk(document.body)
 })()`
 
-// Нижний край обрезки не ниже max, который не режет текст, картинку, поле или кнопку в полосе от left до right:
-// снизу вверх первая строка точек, у которой до ближайшего такого элемента не меньше 4 точек. Заголовок в нижних
-// 160 точках остался бы без своего содержимого: край тогда выше заголовка.
-export const cleanEdge = (max, left, right) => `(() => {
-  const inBand = (r) => r.height > 0 && r.right > ${left} && r.left < ${right}
-  const heads = [...document.querySelectorAll('h1, h2, h3, h4')].map((h) => h.getBoundingClientRect())
-    .filter((r) => inBand(r) && r.top > ${max - 160} && r.top < ${max})
-  const top = Math.floor(Math.min(${max}, ...heads.map((r) => r.top - 12)))
-  const boxes = []
-  const add = (r) => inBand(r) && r.bottom > top - 200 && r.top < top && boxes.push([r.top - 4, r.bottom + 4])
-  const walk = (root) => {
-    const it = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-    for (let n = it.nextNode(); n; n = it.nextNode()) {
-      if (!n.nodeValue.trim()) continue
-      const range = document.createRange()
-      range.selectNodeContents(n)
-      for (const r of range.getClientRects()) add(r)
-    }
-    root.querySelectorAll('img, svg, input, textarea, select, button').forEach((e) => add(e.getBoundingClientRect()))
-    root.querySelectorAll('*').forEach((e) => e.shadowRoot && walk(e.shadowRoot))
-  }
-  walk(document.body)
-  for (let y = top; y > top - 200; y--) if (!boxes.some(([a, b]) => a < y && y < b)) return y
-  return top
-})()`
-
-// Прокрутить страницу так, чтобы первый элемент selector стоял в 16 точках от верха окна.
-export const scrollTo = (selector) => `(async () => {
+// Убрать элемент со снимка.
+export const hide = (selector) => `(() => {
   const el = document.querySelector(${JSON.stringify(selector)})
   if (!el) return 'нет'
-  scrollBy(0, el.getBoundingClientRect().top - 16)
-  await new Promise((r) => setTimeout(r, 100))
-  return 'ok'
-})()`
-
-// Лист поверх страницы: прокрутить страницу под ним так, чтобы верхний край листа не резал строку текста.
-export const clearEdge = (selector) => `(async () => {
-  const sheet = document.querySelector(${JSON.stringify(selector)})
-  if (!sheet) return 'нет'
-  const top = sheet.getBoundingClientRect().top
-  let cut = 0
-  const it = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-  for (let n = it.nextNode(); n; n = it.nextNode()) {
-    if (!n.nodeValue.trim() || sheet.contains(n)) continue
-    const range = document.createRange()
-    range.selectNodeContents(n)
-    for (const r of range.getClientRects()) {
-      if (r.top < top && r.bottom > top - 8) cut = Math.max(cut, r.bottom - top + 8)
-    }
-  }
-  document.scrollingElement.scrollBy(0, cut)
-  await new Promise((r) => setTimeout(r, 100))
+  el.remove()
   return 'ok'
 })()`
 
@@ -77,34 +30,6 @@ export const click = (text) => `(() => {
   if (!b) return 'нет'
   b.click()
   return 'ok'
-})()`
-
-// Поле: дождаться и вписать значение, как с клавиатуры.
-export const fill = (selector, value) => `(async () => {
-  const find = () => document.querySelector(${JSON.stringify(selector)})
-  for (let i = 0; i < 30 && !find(); i++) await new Promise((r) => setTimeout(r, 100))
-  const el = find()
-  if (!el) return 'нет'
-  el.value = ${JSON.stringify(value)}
-  el.dispatchEvent(new Event('input', { bubbles: true }))
-  return 'ok'
-})()`
-
-// Файл в поле выбора файла, как будто его выбрали руками: PNG из base64. Ждёт текст done, им экран говорит, что
-// файл принят.
-export const upload = (selector, base64, done) => `(async () => {
-  const input = document.querySelector(${JSON.stringify(selector)})
-  if (!input) return 'нет'
-  const bytes = Uint8Array.from(atob(${JSON.stringify(base64)}), (c) => c.charCodeAt(0))
-  const files = new DataTransfer()
-  files.items.add(new File([bytes], 'avatar.png', { type: 'image/png' }))
-  input.files = files.files
-  input.dispatchEvent(new Event('change', { bubbles: true }))
-  for (let i = 0; i < 50; i++) {
-    if (document.body.textContent.includes(${JSON.stringify(done)})) return 'ok'
-    await new Promise((r) => setTimeout(r, 100))
-  }
-  return 'нет'
 })()`
 
 // Иконки брендов картинки brand: простые геометрические знаки белым на цвете бренда, PNG 512×512 в base64,

@@ -174,7 +174,7 @@ func TestAttention(t *testing.T) {
 	const (
 		wantPending = "pending_payments>payments n=2 sum=40050 since=0s"
 		wantNoKeys  = "gateway_no_keys>gateways paypalych «Pally» n=1"
-		wantStuck   = "stuck_tasks>users n=1 users=[1]"
+		wantStuck   = "stuck_tasks>users telegram «» n=1 users=[1]"
 		wantNoChat  = "no_chat>notifications n=1"
 		wantNoSup   = "no_support>settings support.contact «» n=1"
 		wantNoMail  = "mail_no_smtp>settings mail.host «» n=1"

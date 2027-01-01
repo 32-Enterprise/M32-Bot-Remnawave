@@ -50,6 +50,7 @@ var appDefs = []Def{
 	{Key: "app.autopay_off", Default: "Отключить автоплатёж", En: "Turn off autopay"},
 	{Key: "app.trial_title", Default: "Пробный период", En: "Trial"},
 	{Key: "app.trial_unavailable", Default: "Платный пробный период сейчас недоступен", En: "The paid trial isn't available right now"},
+	{Key: "app.trial_channel", Default: "Открыть канал", En: "Open channel"},
 	{Key: "app.trial_intro", Params: []string{"price", "days"},
 		Default: "Пробный период на {days|день|дня|дней} за {price}. Выберите тариф, который включится после него.",
 		En:      "A trial for {days|day|days} at {price}. Choose the plan that starts after it."},
@@ -85,6 +86,7 @@ var appDefs = []Def{
 	{Key: "app.link_title", Default: "Вход и аккаунт", En: "Sign-in and account"},
 	{Key: "app.link_email_title", Default: "Почта", En: "Email"},
 	{Key: "app.link_email_none", Default: "Почта не привязана. Привяжите её, чтобы входить без Telegram и получать письма.", En: "No email linked. Link one to sign in without Telegram and get emails."},
+	{Key: "app.link_email_off", Default: "Вход по почте сейчас недоступен.", En: "Email sign-in isn't available right now."},
 	{Key: "app.link_email_set", Params: []string{"email"}, Default: "Привязана: {email}", En: "Linked: {email}"},
 	{Key: "app.link_email_confirm", Default: "Привязать почту", En: "Link email"},
 	{Key: "app.link_email_done", Default: "Почта привязана", En: "Email linked"},
@@ -192,6 +194,8 @@ var appDefs = []Def{
 	{Key: "app.pay_refunded", Default: "Платёж возвращён", En: "The payment was refunded"},
 	{Key: "app.pay_again", Default: "Попробовать снова", En: "Try again"},
 	{Key: "app.pay_home", Default: "На главную", En: "Home"},
+	{Key: "app.pay_review", Default: "Платёж на проверке. Пришла не та сумма, что в счёте: поддержка всё проверит и напишет вам, деньги не потеряются.",
+		En: "Your payment is under review. The amount received doesn't match the invoice: support will check it and get back to you, the money won't be lost."},
 	{Key: "app.pay_gave_up", Default: "Оплата пока не найдена. Если вы уже заплатили, напишите в поддержку.", En: "No payment found yet. If you've already paid, please contact support."},
 
 	// Устройства, рефералка, промокод, история.

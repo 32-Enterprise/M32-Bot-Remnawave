@@ -24,7 +24,6 @@
 </script>
 
 <button class="w-group w-row big w-tap" type="button" onclick={() => router.go('/ref')}>
-  <span class="w-sq lg" style:--c="var(--w-sq-pink)"><I name="users" /></span>
   <span class="w-t">
     <b>{$t('app.tile_ref')}</b>
     <small>{line}</small>

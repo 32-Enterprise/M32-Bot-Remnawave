@@ -53,12 +53,15 @@
   let error = $state('')
   let preview: DesignPreview | null = null
   const box = $derived(frameBox(width))
+  // Значениями, а не объектом target: он новый после каждого чтения списка архивов, а страница во фрейме та же.
+  // Хост без новой загрузки страницы не дождался бы второго hello.
+  const { source, url, origin } = $derived(target)
 
   $effect(() => {
     let stopped = false
-    const t = target
+    const page = { source, url, origin }
     const blocked = (e: SecurityPolicyViolationEvent) => {
-      if (t.source === 'url' && e.violatedDirective.startsWith('frame-src') && e.blockedURI.startsWith(t.origin)) onfail('csp')
+      if (page.source === 'url' && e.violatedDirective.startsWith('frame-src') && e.blockedURI.startsWith(page.origin)) onfail('csp')
     }
     document.addEventListener('securitypolicyviolation', blocked)
     Promise.all([loadPreview(), cabinetTexts()]).then(
@@ -69,7 +72,7 @@
         const first = frameBox(width)
         preview = m.previewDesign({
           frame,
-          origin: t.origin,
+          origin: page.origin,
           win: window,
           palette: colors,
           t: texts.t,
@@ -84,7 +87,7 @@
           },
           onFallback: (reason) => onfail(reason),
         })
-        src = t.url
+        src = page.url
       },
       (e: unknown) => {
         if (!stopped) error = `Превью не загрузилось: ${errText(e)}. Обновите страницу`
@@ -111,7 +114,7 @@
     class:shown
     title="Свой дизайн на примере"
     src={src || undefined}
-    sandbox={target.source === 'url' ? 'allow-scripts allow-forms allow-same-origin' : 'allow-scripts allow-forms'}
+    sandbox={source === 'url' ? 'allow-scripts allow-forms allow-same-origin' : 'allow-scripts allow-forms'}
     referrerpolicy="no-referrer"
     style:width="{box.width}px"
     style:height="{box.height}px"

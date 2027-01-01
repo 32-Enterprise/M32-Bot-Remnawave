@@ -85,6 +85,19 @@ func (c *Core) SupportUser(ctx context.Context, actor Actor, chatID, chatMsgID i
 	return uid, nil
 }
 
+// SupportReplied пишет в журнал ответ поддержки, который реплай админа actor в группе доставил абоненту userID:
+// кто, кому и начало текста. Ответ это копия сообщения через Telegram, поэтому запись идёт после доставки.
+// Нужно право support. У ответа без слов (фото, голосовое) текста в записи нет.
+func (c *Core) SupportReplied(ctx context.Context, actor Actor, userID int64, text string) error {
+	return c.asAdmin(ctx, actor, PermSupport, "support.reply", func(Tx, Admin, time.Time) (string, map[string]string, error) {
+		var details map[string]string
+		if text != "" {
+			details = map[string]string{"text": auditText(text)}
+		}
+		return userTarget(userID), details, nil
+	})
+}
+
 // CleanSupport удаляет связи поддержки старше 30 дней. Фоновая задача раз в сутки.
 func (c *Core) CleanSupport(ctx context.Context) (int, error) {
 	return c.store.DeleteSupportBefore(ctx, c.clock.Now().Add(-supportKeep))

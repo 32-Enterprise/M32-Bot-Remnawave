@@ -24,7 +24,23 @@ describe('бесплатный пробный', () => {
     const f = new FreeTrial(d)
     await f.start()
     expect(f.failure).toBe('Уже брали (E3003)')
+    expect(f.channel).toBe('')
     expect(go).not.toHaveBeenCalled()
+  })
+
+  it('нужна подписка на канал: отказ и ссылка на канал', async () => {
+    const e = golden<ErrorBody>('trial_channel')
+    const trial = vi.fn(async (): Promise<SubView> => Promise.reject(new ApiError(409, e)))
+    const { d, go } = testDeps({ trial }, me)
+    const f = new FreeTrial(d)
+    await f.start()
+    expect(f.failure).toBe(`${e.text} (E3011)`)
+    expect(f.channel).toBe('https://t.me/news')
+    expect(go).not.toHaveBeenCalled()
+    trial.mockResolvedValueOnce({} as SubView)
+    await f.start()
+    expect(f.channel).toBe('')
+    expect(go).toHaveBeenCalledWith('/connect')
   })
 })
 

@@ -5,6 +5,8 @@ import (
 	"net"
 	"strconv"
 	"strings"
+
+	"github.com/32-Enterprise/worker/core"
 )
 
 // Режимы защиты соединения с SMTP-сервером.
@@ -61,7 +63,7 @@ func checkTransport(c Config) error {
 	if c.Security != SecurityNone {
 		return nil
 	}
-	if c.Host == "localhost" || c.Host == "127.0.0.1" || c.Host == "::1" || c.Host == "[::1]" {
+	if core.LocalMailHost(c.Host) {
 		return nil
 	}
 	return errors.New("mail.security=none разрешён только для сервера на этой машине (localhost или 127.0.0.1)")

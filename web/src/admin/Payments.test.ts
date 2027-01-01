@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { golden } from '../lib/testing/golden'
-import type { AdminMenu, AdminOverview, AdminPaymentList } from '../lib/types.gen'
-import { menuLive } from './menuState.svelte'
+import type { AdminMe, AdminMenu, AdminOverview, AdminPaymentList } from '../lib/types.gen'
+import App from './App.svelte'
+import { menuLive, resetMenu } from './menuState.svelte'
 import Payments from './Payments.svelte'
+import { session } from './session.svelte'
 import { shell } from './ui/shell.svelte'
 import { button, fakeServer, settle, showScreen, type, unmountScreen } from './testServer'
 
@@ -42,7 +44,7 @@ describe('экран «Платежи»', () => {
     expect(root.querySelector('tr.pend .pill.warn')?.textContent).toMatch(/^Ждёт /)
     // Цифры периода из сводки, по умолчанию 30 дней: выручка, оплаты, средний чек, без плитки ждущих.
     expect(calls.map((c) => c.path)).toContain('/overview?period=30d')
-    expect([...root.querySelectorAll('.stat-row .lbl')].map((l) => l.textContent)).toEqual(['Выручка', 'Оплаты', 'Средний чек'])
+    expect([...root.querySelectorAll('.counts dt')].map((l) => l.textContent)).toEqual(['Выручка', 'Оплаты', 'Средний чек'])
     // Ждущие только группой: ни числа на вкладке, ни кнопки в шапке, фраза одна.
     expect(root.querySelectorAll('[role=tab] .count')).toHaveLength(0)
     expect((root.textContent ?? '').split('Ждут ответа кассы').length - 1).toBe(1)
@@ -50,7 +52,7 @@ describe('экран «Платежи»', () => {
     const tab = [...root.querySelectorAll<HTMLButtonElement>('[role=tab]')].find((t) => t.textContent === 'Ждут кассы')!
     tab.click()
     await settle()
-    expect(lists(calls.map((c) => c.path)).at(-1)).toMatch(/^\/payments\?status=pending&from=/)
+    expect(lists(calls.map((c) => c.path)).at(-1)).toMatch(/^\/payments\?status=pending&period=30d$/)
     expect(root.querySelector('tr.grp.wait')).toBeNull()
   })
 
@@ -100,7 +102,7 @@ describe('экран «Платежи»', () => {
     for (const go of held) go()
     await settle()
     // Под нажатой «7 дней» цифры за 7 дней, во вкладке «Оплачены» нет группы ждущих.
-    const counts = root.querySelector('.stat-row')?.textContent ?? ''
+    const counts = root.querySelector('.counts')?.textContent ?? ''
     expect(counts).toContain('250,50')
     expect(counts).not.toContain('777')
     expect(root.textContent).not.toContain('Ждут ответа кассы')
@@ -129,5 +131,43 @@ describe('экран «Платежи»', () => {
     const notes = [...root.querySelectorAll('tr.pr .part')].map((n) => n.textContent)
     expect(notes).toHaveLength(1)
     expect(notes[0]).toMatch(/^Частично возвращено 50,00 ₽ \(.+\)$/)
+  })
+
+  it('ждущий платёж по ссылке из поиска виден, с «Подтвердить»', async () => {
+    const wait = { ...list.items[0]!, id: 70 } // ручной перевод ждёт подтверждения
+    fakeServer({ 'GET /payments': { ...list, items: [wait] } })
+    const root = await showScreen(Payments, { arg: '70' })
+    expect(root.textContent).toContain('Платёж №70')
+    expect(root.querySelector('tr.sel')).not.toBeNull()
+    expect(button(root, 'Подтвердить')).toBeTruthy()
+  })
+
+  it('ссылка на платёж не берёт фильтр, оставшийся на экране, «Все платежи» ведут ко всем', async () => {
+    session.me = null
+    session.loaded = false
+    resetMenu()
+    location.hash = '#/money/payments/pending'
+    const calls = fakeServer({
+      'GET /me': golden<AdminMe>('admin_me_owner'),
+      'GET /menu': golden<AdminMenu>('admin_menu'),
+      'GET /confirms': { items: [] },
+      'GET /payments': { ...list, items: [paid] },
+      'GET /overview': overview,
+    })
+    await showScreen(App)
+    await settle()
+    await settle()
+    expect(lists(calls.map((c) => c.path)).at(-1)).toMatch(/^\/payments\?status=pending&/)
+    location.hash = '#/money/payments/70'
+    await settle()
+    expect(lists(calls.map((c) => c.path)).at(-1)).toBe('/payments?id=70')
+    const before = calls.length
+    location.hash = '#/money/payments'
+    await settle()
+    const after = lists(calls.slice(before).map((c) => c.path))
+    expect(after.some((p) => /^\/payments\?period=/.test(p))).toBe(true)
+    expect(after.some((p) => /^\/payments\?status=pending&/.test(p))).toBe(false)
+    location.hash = ''
+    session.me = null
   })
 })

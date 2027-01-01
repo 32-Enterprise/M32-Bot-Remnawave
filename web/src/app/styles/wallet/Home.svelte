@@ -56,7 +56,7 @@
           {#if balance || showDevices}
             <Tiles me={m} devices={showDevices} {balance} list={devices} />
           {/if}
-          <PlanGroup sub={m.sub} {offer} tariffs={list} lang={m.lang} link={live} />
+          <PlanGroup sub={m.sub} {offer} lang={m.lang} link={live} />
         {:else}
           <NoneSheet me={m} tariffs={list} />
         {/if}

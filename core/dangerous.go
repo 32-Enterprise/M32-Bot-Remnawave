@@ -207,13 +207,17 @@ func (c *Core) requestAction(ctx context.Context, actor Actor, kind string, payl
 	details := string(data)
 	if len([]rune(details)) > maxDetails {
 		// Значение заявки хранится целиком, а в сообщении владельцу только начало и длина. Предел относится к сообщению.
-		tp, ok := payload.(textPayload)
-		if !ok {
+		var what, value string
+		switch p := payload.(type) {
+		case textPayload:
+			what, value = p.Key+" "+p.Lang, p.Value
+		case maintenancePayload: // целиком текст идёт владельцу следом, отдельным сообщением (preview)
+			what, value = "текст техработ", p.Text
+		default:
 			return Pending{}, ErrTooLong
 		}
-		r := []rune(tp.Value)
-		head := string(r[:min(len(r), maxTextPreview)])
-		details = fmt.Sprintf("%s %s: %s … (всего %d знаков)", tp.Key, tp.Lang, head, len(r))
+		r := []rune(value)
+		details = fmt.Sprintf("%s: %s … (всего %d знаков)", what, string(r[:min(len(r), maxTextPreview)]), len(r))
 	}
 	var preview *Preview
 	if p, ok := payload.(previewer); ok {

@@ -204,6 +204,13 @@ func (in *Inspector) DeleteTariff(ctx context.Context, id int64) error {
 	return err
 }
 
+// ForgetRefShares стирает доли бонусов за друзей по платежам: база как после обновления с версии без них
+// (миграция 019 заводит таблицу пустой).
+func (in *Inspector) ForgetRefShares(ctx context.Context) error {
+	_, err := in.s.db.W.ExecContext(ctx, "DELETE FROM ref_bonus_pays")
+	return err
+}
+
 // Fingerprint это вся база одной строкой, кроме журнала действий, отметок уведомлений и тревог админам:
 // отказ в праве пишет только их. Тест прав сверяет отпечатки до отказа и после.
 func (in *Inspector) Fingerprint(ctx context.Context) (string, error) {

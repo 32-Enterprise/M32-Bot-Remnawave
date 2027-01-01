@@ -91,6 +91,8 @@ describe('parseMessage: запрос дизайна по порту', () => {
   it('методы без параметров: p нет или пустой объект', () => {
     expect(ok({ id: 1, m: 'me' })).toEqual({ id: 1, m: 'me' })
     expect(ok({ id: 2, m: 'tariffs', p: {} })).toEqual({ id: 2, m: 'tariffs', p: {} })
+    expect(ok({ id: 2, m: 'tariffs', p: { gift: true } }).p).toEqual({ gift: true })
+    expect(code({ id: 2, m: 'tariffs', p: { gift: 1 } })).toBe('E7002')
     expect(code({ id: 3, m: 'me', p: { x: 1 } })).toBe('E7002')
   })
 

@@ -156,9 +156,10 @@ func (c *Core) cardTariffs(ctx context.Context, card *UserCard, sub Subscription
 	return nil
 }
 
-// cardDevices берёт устройства у панели. Нет подписки или её ещё нет в панели: пусто и без ошибки.
+// cardDevices берёт устройства у панели, и при выключенном разделе «Устройства»: выключатель касается экрана
+// абонента. Нет подписки или её ещё нет в панели: пусто и без ошибки.
 func (c *Core) cardDevices(ctx context.Context, userID int64) ([]PanelDevice, bool) {
-	list, err := c.Devices(ctx, userID)
+	list, err := c.devices(ctx, userID)
 	switch {
 	case err == nil:
 		return list, true
@@ -193,9 +194,14 @@ func (c *Core) SendToUser(ctx context.Context, actor Actor, userID int64, text s
 		if err := enqueueNotify(tx, task, now); err != nil {
 			return "", nil, err
 		}
-		short := []rune(text)
-		return userTarget(userID), map[string]string{"text": string(short[:min(len(short), 200)])}, nil
+		return userTarget(userID), map[string]string{"text": auditText(text)}, nil
 	})
+}
+
+// auditText это начало сообщения абоненту для журнала: первые 200 знаков.
+func auditText(text string) string {
+	r := []rune(text)
+	return string(r[:min(len(r), 200)])
 }
 
 // AdminResetDevices отвязывает все устройства абонента от имени админа. Нужно право grant.

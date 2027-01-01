@@ -57,7 +57,7 @@ func (c *Core) ExpireDue(ctx context.Context) (int, error) {
 }
 
 // expireOne доводит одну подписку с вышедшим сроком: включает оплаченную смену тарифа, тариф после платного
-// пробного, мягкий доступ или отключает её. true значит, что подписка отключена.
+// пробного, продлевает её с баланса (renewAtEnd), включает мягкий доступ или отключает её. true значит, что подписка отключена.
 func (c *Core) expireOne(tx Tx, s Subscription, now time.Time) (bool, error) {
 	afterGrace := false
 	if !s.GraceUntil.IsZero() {
@@ -77,6 +77,9 @@ func (c *Core) expireOne(tx Tx, s Subscription, now time.Time) (bool, error) {
 	}
 	// Платный пробный кончился: автоплатёж уже сработал бы раньше, дальше тариф после него с баланса.
 	if started, err := c.startAfterTrial(tx, s, now); err != nil || started {
+		return false, err
+	}
+	if renewed, err := c.renewAtEnd(tx, s, now); err != nil || renewed {
 		return false, err
 	}
 	if !afterGrace {

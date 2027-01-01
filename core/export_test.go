@@ -77,9 +77,10 @@ func (c *Core) Buy(ctx context.Context, userID, tariffID int64, days int) (Subsc
 	return out, err
 }
 
-// BuyTraffic и BuyDevice это докупки с новым ключом повтора на каждый вызов.
+// BuyTraffic и BuyDevice это докупки с новым ключом повтора на каждый вызов. BuyTraffic платит цену пакета
+// из настройки, которую сейчас показал бы экран.
 func (c *Core) BuyTraffic(ctx context.Context, userID, gb int64) (Subscription, error) {
-	sub, _, err := c.buyTraffic(ctx, userID, gb, testKey())
+	sub, _, err := c.buyTraffic(ctx, userID, gb, trafficPacks(c.cfg.String("addons.traffic"))[gb], testKey())
 	return sub, err
 }
 
@@ -115,6 +116,14 @@ func (c *Core) ConfirmManual(ctx context.Context, actor Actor, paymentID int64) 
 		return nil
 	}
 	return err
+}
+
+// NotifyUser ставит абоненту уведомление по ключу так же, как его ставят сценарии ядра: в Telegram и письмом
+// по выбору абонента.
+func (c *Core) NotifyUser(ctx context.Context, userID int64, key string) error {
+	return c.tx(ctx, func(tx Tx) error {
+		return enqueueNotify(tx, NotifyTask{UserID: userID, Key: key}, c.clock.Now())
+	})
 }
 
 // Seen и Claim открывают проверку и отметку ключа повтора.

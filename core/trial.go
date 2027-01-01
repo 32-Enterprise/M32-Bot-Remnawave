@@ -85,7 +85,20 @@ func (c *Core) TrialOpen(u User, hasSub bool) bool {
 		return false
 	}
 	_, paid := c.PaidTrial()
-	return (c.FreeTrialOn() || paid) && c.trialReady() && !u.TrialUsed && !hasSub
+	return (c.FreeTrialFor(u) || paid) && c.trialReady() && !u.TrialUsed && !hasSub
+}
+
+// FreeTrialFor говорит, что пробный без оплаты предлагается этому абоненту: он включён (FreeTrialOn) и абоненту
+// не закрыт (mailTrialClosed).
+func (c *Core) FreeTrialFor(u User) bool {
+	return c.FreeTrialOn() && !c.mailTrialClosed(u)
+}
+
+// mailTrialClosed говорит, что абоненту без Telegram пробный без оплаты не выдаётся: он не включён настройкой
+// trial.email (завести почту проще, чем Telegram) или задан канал пробного (подписку на канал проверяют
+// по Telegram ID).
+func (c *Core) mailTrialClosed(u User) bool {
+	return u.TgID == 0 && (!c.cfg.Bool("trial.email") || c.trialChannel() != "")
 }
 
 // trialSquads это сквады пробного периода из настроек.
@@ -95,17 +108,14 @@ func (c *Core) trialSquads() []string { return splitList(c.cfg.String("trial.squ
 // сервера, поэтому пробный (обычный и платный) не выдаётся, а владелец видит это в «Нужно внимание».
 func (c *Core) trialReady() bool { return len(c.trialSquads()) > 0 }
 
-// trialForEmail не даёт пробный абоненту без Telegram, пока он не включён настройкой trial.email:
-// завести почту проще, чем Telegram, поэтому по умолчанию пробный им не выдаётся.
+// trialForEmail не даёт пробный абоненту без Telegram, которому он закрыт (mailTrialClosed): ответ «пробный
+// недоступен», а не просьба подписаться на канал, которую такой абонент выполнить не может.
 func (c *Core) trialForEmail(ctx context.Context, userID int64) error {
-	if c.cfg.Bool("trial.email") {
-		return nil
-	}
 	u, err := c.store.User(ctx, userID)
 	if err != nil {
 		return err
 	}
-	if u.TgID == 0 {
+	if c.mailTrialClosed(u) {
 		return ErrTrialOff
 	}
 	return nil

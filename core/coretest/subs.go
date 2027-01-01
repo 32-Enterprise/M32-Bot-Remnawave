@@ -133,6 +133,15 @@ func (t *tx) SubByUser(userID int64) (core.Subscription, error) {
 	return core.Subscription{}, core.ErrNotFound
 }
 
+func (t *tx) PanelNameTaken(name string, subID int64) (bool, error) {
+	for _, s := range t.st.subs {
+		if s.Own.Username == name && s.ID != subID {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (t *tx) SubByPanel(ref string) (core.Subscription, error) {
 	for _, s := range t.st.subs {
 		if ref != "" && s.PanelUUID == ref {
@@ -180,6 +189,17 @@ func (t *tx) ActiveSubsOfTariff(tariffID int64) ([]core.Subscription, error) {
 	return out, nil
 }
 
+func (t *tx) ActiveTrialSubs() ([]core.Subscription, error) {
+	var out []core.Subscription
+	for _, s := range t.st.subs {
+		if s.Status == core.SubActive && s.Trial {
+			out = append(out, s)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
 func (t *tx) ExtraTrafficEnded(until time.Time) ([]core.Subscription, error) {
 	var out []core.Subscription
 	for _, s := range t.st.subs {
@@ -198,6 +218,14 @@ func (t *tx) Enqueue(kind string, payload []byte, at time.Time) (int64, error) {
 		nextAt: at,
 	})
 	return id, nil
+}
+
+func (t *tx) EnqueueBulk(kind string, payload []byte, at time.Time) error {
+	if _, err := t.Enqueue(kind, payload, at); err != nil {
+		return err
+	}
+	t.st.tasks[len(t.st.tasks)-1].bulk = true
+	return nil
 }
 
 func (t *tx) AddNotice(userID int64, kind, ref string, at time.Time) (bool, error) {

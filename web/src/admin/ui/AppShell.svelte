@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import type { AdminMe, AdminMenu } from '../../lib/types.gen'
-  import { isSingle, type Item, type Section } from '../menu'
+  import type { Item, Section } from '../menu'
   import ConfirmBar from './ConfirmBar.svelte'
   import { confirmState } from './confirms.svelte'
   import Icon from './Icon.svelte'
@@ -9,14 +9,13 @@
   import { openSearch, shell } from './shell.svelte'
   import Sidebar from './Sidebar.svelte'
 
-  // Каркас админки: меню слева, справа лист со страницей. Сверху страницы заголовок: раздел крошкой, название
+  // Каркас админки: меню слева, справа лист со страницей. Сверху страницы заголовок: название
   // экрана (или своё из ScreenHead), пояснение, ожидание «Да» и действия экрана справа. До 900 точек меню прячется
   // за кнопкой в шапке и выезжает слева.
   let {
     me,
     sections,
     current,
-    section,
     live,
     onlogout,
     children,
@@ -24,14 +23,12 @@
     me: AdminMe
     sections: Section[]
     current: Item | null
-    section: Section | undefined
     live: AdminMenu | null
     onlogout: () => void
     children: Snippet
   } = $props()
 
   const title = $derived(shell.head?.title || current?.title || '')
-  const crumbs = $derived(section && !isSingle(section) ? [{ title: section.title }] : [])
   const close = () => (shell.menu = false)
 </script>
 
@@ -58,7 +55,7 @@
   <div class="sheet">
     <main class="page">
       {#if title}
-        <PageHeader {title} {crumbs} description={shell.head?.note ?? ''}>
+        <PageHeader {title} description={shell.head?.note ?? ''}>
           {#snippet actions()}
             <ConfirmBar state={confirmState} />
             {#if shell.actions}{@render shell.actions()}{/if}

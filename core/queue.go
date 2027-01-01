@@ -45,10 +45,13 @@ type PanelSyncTask struct {
 	// ResetTraffic просит до синхронизации обнулить счётчик трафика абонента в панели: мягкий доступ начинается
 	// и кончается с чистым счётчиком, иначе его малый лимит съели бы гигабайты платного периода. Grace это конец
 	// мягкого доступа (секунды), к которому относится сброс; Leave говорит, что сброс при выходе из него.
+	// Trial говорит, что сброс при переходе с пробного на тариф: лимит тарифа начинается с нуля, а не
+	// с израсходованного на пробном.
 	// Если к моменту выполнения подписка уже в другом положении, сброс не делается.
 	ResetTraffic bool  `json:"reset_traffic,omitempty"`
 	Grace        int64 `json:"grace,omitempty"`
 	Leave        bool  `json:"leave,omitempty"`
+	Trial        bool  `json:"trial,omitempty"`
 }
 
 // NotifyTask это уведомление абоненту: ключ текста и подстановки. TgID это чат Telegram, куда писать вместо
@@ -64,9 +67,24 @@ func enqueueSync(tx Tx, subID int64, now time.Time) error {
 	return enqueueSyncTask(tx, PanelSyncTask{SubID: subID}, now)
 }
 
+// enqueueBulkSync ставит синхронизацию, которая идёт сразу многим подпискам (правка лимитов тарифа, пробного или
+// мягкого доступа, сверка): она ждёт, пока пройдут покупки, продления, коды и подтверждения входа.
+func enqueueBulkSync(tx Tx, subID int64, now time.Time) error {
+	body, err := json.Marshal(PanelSyncTask{SubID: subID})
+	if err != nil {
+		return err
+	}
+	return tx.EnqueueBulk(KindPanelSync, body, now)
+}
+
 // enqueueSyncReset ставит синхронизацию со сбросом счётчика трафика для мягкого доступа, который кончается в grace.
 func enqueueSyncReset(tx Tx, subID int64, grace time.Time, leave bool, now time.Time) error {
 	return enqueueSyncTask(tx, PanelSyncTask{SubID: subID, ResetTraffic: true, Grace: grace.Unix(), Leave: leave}, now)
+}
+
+// enqueueSyncAfterTrial ставит синхронизацию со сбросом счётчика трафика после покупки тарифа на месте пробного.
+func enqueueSyncAfterTrial(tx Tx, subID int64, now time.Time) error {
+	return enqueueSyncTask(tx, PanelSyncTask{SubID: subID, ResetTraffic: true, Trial: true}, now)
 }
 
 func enqueueSyncTask(tx Tx, t PanelSyncTask, now time.Time) error {

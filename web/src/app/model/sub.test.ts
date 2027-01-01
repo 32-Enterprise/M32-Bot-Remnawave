@@ -19,9 +19,20 @@ describe('подписка: действия', () => {
     await s.buyDevice(10000)
     expect(buyDevice).toHaveBeenCalledWith(10000, key)
     expect([s.asking, s.failure, s.busy]).toEqual(['', '', false])
-    await s.buyTraffic(50)
-    expect(buyTraffic).toHaveBeenCalledWith(50, key)
+    await s.buyTraffic(50, 50000)
+    expect(buyTraffic).toHaveBeenCalledWith(50, 50000, key)
     expect(loader.refresh).toHaveBeenCalledTimes(2)
+  })
+
+  it('цена пакета трафика изменилась: отказ E3016 на экране, главная перечитана с новой ценой', async () => {
+    const changed = new ApiError(409, { ...golden<ErrorBody>('error_not_found'), code: 'E3016', text: 'Цена изменилась' })
+    const buyTraffic = vi.fn(async (..._a: unknown[]) => Promise.reject(changed))
+    const { d, loader } = testDeps({ buyTraffic }, me)
+    const s = new SubActions(d)
+    await s.buyTraffic(10, 15000)
+    expect(buyTraffic).toHaveBeenCalledWith(10, 15000, key)
+    expect(s.failure).toBe('Цена изменилась (E3016)')
+    expect(loader.refresh).toHaveBeenCalledOnce()
   })
 
   it('цена устройства изменилась: отказ E3016 на экране, главная перечитана с новой ценой', async () => {

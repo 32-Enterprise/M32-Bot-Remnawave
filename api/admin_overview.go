@@ -20,6 +20,7 @@ type AdminFigures struct {
 
 // AdminOverview это сводка за период (today, 7d, 30d, year) и прошлый период той же длины. Дни ГГГГ-ММ-ДД
 // по поясу сводки, to и prev_to включительно. Days[i] это выручка дня from + i, PrevDays[i] дня prev_from + i.
+// Hours и PrevHours это выручка по местным часам, только у today: сегодня по текущий час, вчера все 24, иначе пусто.
 // Изменения к прошлому периоду в целых процентах, null, если в прошлом периоде ноль; trial_delta в процентных
 // пунктах, null без доли пробных в одном из периодов.
 type AdminOverview struct {
@@ -30,6 +31,8 @@ type AdminOverview struct {
 	PrevTo        string                `json:"prev_to"`
 	Days          []int64               `json:"days"`
 	PrevDays      []int64               `json:"prev_days"`
+	Hours         []int64               `json:"hours"`
+	PrevHours     []int64               `json:"prev_hours"`
 	Gateways      []AdminGatewayRevenue `json:"gateways"`
 	Now           AdminFigures          `json:"now"`
 	Prev          AdminFigures          `json:"prev"`
@@ -63,7 +66,8 @@ func (a *adminAPI) overviewGet(_ http.ResponseWriter, r *http.Request, ad adminC
 	}
 	out := AdminOverview{Period: o.Period, From: o.From.Format(dayLayout), To: o.To.AddDate(0, 0, -1).Format(dayLayout),
 		PrevFrom: o.PrevFrom.Format(dayLayout), PrevTo: o.From.AddDate(0, 0, -1).Format(dayLayout),
-		Days: append([]int64{}, o.Days...), PrevDays: append([]int64{}, o.PrevDays...), Gateways: make([]AdminGatewayRevenue, 0, len(o.Gateways)),
+		Days: append([]int64{}, o.Days...), PrevDays: append([]int64{}, o.PrevDays...),
+		Hours: append([]int64{}, o.Hours...), PrevHours: append([]int64{}, o.PrevHours...), Gateways: make([]AdminGatewayRevenue, 0, len(o.Gateways)),
 		Now: figuresDTO(o.Now), Prev: figuresDTO(o.Prev), RevenuePct: changePct(o.Revenue), ActiveSubsPct: changePct(o.ActiveSubs),
 		NewUsersPct: changePct(o.NewUsers), AvgCheckPct: changePct(o.AvgCheck)}
 	if o.HasTrialDelta {

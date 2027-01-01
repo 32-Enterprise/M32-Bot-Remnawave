@@ -2,11 +2,13 @@ package bot
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode"
 
 	"github.com/32-Enterprise/worker/core"
+	"github.com/32-Enterprise/worker/core/coretest"
 	"github.com/32-Enterprise/worker/store"
 )
 
@@ -113,6 +115,27 @@ func TestWithdrawFlow(t *testing.T) {
 	e.press(t, userTg, 7, "ref")
 	if got := plain(e.api.take()); !strings.Contains(got, "Заявки на вывод") || !strings.Contains(got, "отменена") {
 		t.Fatalf("история: %s", got)
+	}
+}
+
+// Владелец взял заявку в выплату: «Отменить заявку» отвечает окном с отказом и кодом, сумма остаётся списанной.
+func TestWithdrawCancelTaken(t *testing.T) {
+	e, u := withdrawBotEnv(t)
+	ctx := context.Background()
+	w, err := e.c.RequestWithdraw(ctx, u.ID, 100000, "Карта 0000 0000 0000 1234", coretest.Key())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.TakeWithdraw(ctx, e.c.ConsoleActor(), w.ID); err != nil {
+		t.Fatal(err)
+	}
+	e.press(t, userTg, 7, "wdc:"+strconv.FormatInt(w.ID, 10))
+	got := plain(e.api.take())
+	if !strings.Contains(got, "alert") || !strings.Contains(got, "Заявку уже выплачивают, отменить её нельзя") || !strings.Contains(got, "E5096") {
+		t.Fatalf("отмена взятой заявки: %s", got)
+	}
+	if b := e.balance(t); b != 50000 {
+		t.Fatalf("после отказа в отмене баланс %d", b)
 	}
 }
 

@@ -37,7 +37,7 @@ func TestSmartCart(t *testing.T) {
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
 	e.pay(t, 5000)
-	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30, 15000); err != nil {
 		t.Fatal(err)
 	}
 	e.pay(t, 10000)
@@ -62,7 +62,7 @@ func TestSmartCartWaitsForEnoughMoney(t *testing.T) {
 	e := newPayEnv(t)
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
-	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30, 15000); err != nil {
 		t.Fatal(err)
 	}
 	e.pay(t, 10000)
@@ -79,7 +79,7 @@ func TestSmartCartExpires(t *testing.T) {
 	e := newPayEnv(t)
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
-	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30, 15000); err != nil {
 		t.Fatal(err)
 	}
 	e.clock.Add(25 * time.Hour)
@@ -234,7 +234,7 @@ func TestPromoSubCannotAutoRenewWithoutPeriod(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
-	e.promo(t, core.Promo{Code: "FREE07", Kind: core.PromoDays, Value: 7, TariffID: tr.ID})
+	e.promo(t, core.Promo{Code: "FREE07", Kind: core.PromoDays, Value: 7, MaxUses: 10, TariffID: tr.ID})
 	if _, err := e.c.ApplyPromo(ctx, e.user.ID, "FREE07"); err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +289,7 @@ func TestBuyClearsCart(t *testing.T) {
 	ctx := context.Background()
 	e := newPayEnv(t)
 	tr := e.tariff(t, "Месяц", core.Period{Days: 7, Price: 100}, core.Period{Days: 30, Price: 30000})
-	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30, 30000); err != nil {
 		t.Fatal(err)
 	}
 	e.topup(t, 100)
@@ -315,7 +315,7 @@ func TestSmartCartQueuedPlanNotice(t *testing.T) {
 	if _, err := e.c.Buy(ctx, e.user.ID, month.ID, 30); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.RememberBuy(ctx, e.user.ID, year.ID, 365); err != nil {
+	if err := e.c.RememberBuy(ctx, e.user.ID, year.ID, 365, 1000); err != nil {
 		t.Fatal(err)
 	}
 	e.pay(t, 1000)
@@ -325,5 +325,100 @@ func TestSmartCartQueuedPlanNotice(t *testing.T) {
 	}
 	if notified(e.env, "notify.bought_queued") != 1 || notified(e.env, "notify.bought") != 0 {
 		t.Fatalf("уведомления: %+v", e.notes.ToUsers)
+	}
+}
+
+// 0 дней, записанный в базу до проверки настройки, не выключает продление с баланса: окно не меньше дня.
+func TestAutoRenewDaysBeforeZero(t *testing.T) {
+	ctx := context.Background()
+	for _, v := range []int64{0, -1} {
+		e := newEnv(t)
+		e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: oldDays{e.cfg, v}, Panel: e.panel, Notifier: e.notes, OwnerID: owner})
+		tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+		e.topup(t, 1000)
+		sub, err := e.c.Buy(ctx, e.user.ID, tr.ID, 30)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := e.c.SetAutoRenew(ctx, e.user.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		e.clock.Add(sub.ExpiresAt.Sub(t0) - time.Hour)
+		if n, err := e.c.AutoRenewDue(ctx); err != nil || n != 1 {
+			t.Fatalf("days_before %d: продлено %d, %v", v, n, err)
+		}
+	}
+}
+
+// oldDays это настройки с autorenew.days_before, который сегодня уже не сохранить.
+type oldDays struct {
+	core.Config
+	days int64
+}
+
+func (o oldDays) Int(key string) int64 {
+	if key == "autorenew.days_before" {
+		return o.days
+	}
+	return o.Config.Int(key)
+}
+
+// Бот лежал всё окно автопродления, и срок подписки вышел: после запуска она продлевается с баланса от этого момента,
+// в каком бы порядке ни прошли истечение и автопродление, а «Подписка закончилась» абоненту не приходит. Денег не
+// хватает: подписка заканчивается, как обычно.
+func TestAutoRenewAfterDowntimePastWindow(t *testing.T) {
+	expire := func(e *env) error { _, err := e.c.ExpireDue(context.Background()); return err }
+	renew := func(e *env) error { _, err := e.c.AutoRenewDue(context.Background()); return err }
+	cases := []struct {
+		name  string
+		money int64 // на балансе после первой покупки
+		grace bool
+		jobs  []func(*env) error
+		renew bool
+	}{
+		{"сначала истечение", 15000, false, []func(*env) error{expire, renew, expire}, true},
+		{"сначала автопродление", 15000, false, []func(*env) error{renew, expire, renew}, true},
+		{"с мягким доступом", 15000, true, []func(*env) error{expire, renew}, true},
+		{"не хватает денег", 14999, false, []func(*env) error{expire, renew}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv(t)
+			if tc.grace {
+				graceOn(t, e)
+			}
+			ctx := context.Background()
+			tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
+			e.topup(t, 15000+tc.money)
+			if _, err := e.c.Buy(ctx, e.user.ID, tr.ID, 30); err != nil {
+				t.Fatal(err)
+			}
+			if err := e.c.SetAutoRenew(ctx, e.user.ID, true); err != nil {
+				t.Fatal(err)
+			}
+			e.clock.Add(30*24*time.Hour + time.Hour)
+			for _, job := range tc.jobs {
+				if err := job(e); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e.process(t)
+			sub, _ := e.c.Sub(ctx, e.user.ID)
+			if !tc.renew {
+				if sub.Status != core.SubExpired || balance(t, e.st, e.user.ID) != tc.money || notified(e, "notify.expired") != 1 {
+					t.Fatalf("без денег подписка должна закончиться: %+v, баланс %d", sub, balance(t, e.st, e.user.ID))
+				}
+				return
+			}
+			if want := e.clock.Now().Add(30 * 24 * time.Hour); sub.Status != core.SubActive || !sub.ExpiresAt.Equal(want) || !sub.GraceUntil.IsZero() {
+				t.Fatalf("подписка %+v, ждали активную до %v", sub, want)
+			}
+			if b := balance(t, e.st, e.user.ID); b != 0 {
+				t.Fatalf("баланс %d, ждали одно списание", b)
+			}
+			if notified(e, "notify.autorenew_ok") != 1 || notified(e, "notify.expired") != 0 || notified(e, "notify.grace_started") != 0 {
+				t.Fatalf("уведомления: %+v", e.notes.ToUsers)
+			}
+		})
 	}
 }

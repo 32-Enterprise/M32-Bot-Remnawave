@@ -126,7 +126,7 @@ func TestRecurringLifecycleAPI(t *testing.T) {
 func TestRecurringConfirmAfterPriceChange(t *testing.T) {
 	e := newAppEnv(t)
 	tok, tr := subscribeAutopay(t, e, 31)
-	if _, err := e.c.SaveTariff(t.Context(), e.c.ConsoleActor(), core.Tariff{ID: tr.ID, Name: "Месяц", Active: true, Devices: 1, TrafficBytes: 10 << 30,
+	if _, err := e.c.SaveTariff(t.Context(), e.c.ConsoleActor(), core.Tariff{ID: tr.ID, Version: tr.Version, Name: "Месяц", Active: true, Devices: 1, TrafficBytes: 10 << 30,
 		Reset: "MONTH", Squads: []string{"s1"}, Periods: []core.Period{{Days: 30, Price: 30000}}}); err != nil {
 		t.Fatal(err)
 	}

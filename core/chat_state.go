@@ -200,10 +200,7 @@ func (c *Core) RecreateChatTopics(ctx context.Context, actor Actor) error {
 // её мог и тот, кто украл сессию админки.
 func (c *Core) UnbindChat(ctx context.Context, actor Actor) error {
 	return c.asAdmin(ctx, actor, PermOwner, "chat.unbind", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
-		ch, err := tx.AdminChat()
-		if err == nil && ch.ChatID == 0 {
-			err = ErrNotFound
-		}
+		ch, err := boundChat(tx)
 		if err != nil {
 			return "", nil, err
 		}
@@ -213,6 +210,44 @@ func (c *Core) UnbindChat(ctx context.Context, actor Actor) error {
 		alert := AdminTask{Topic: TopicSecurity, Key: "admin.chat_unbound", Vars: map[string]string{"chat": itoa(ch.ChatID)}}
 		return itoa(ch.ChatID), nil, enqueueOwner(tx, alert, now)
 	})
+}
+
+// ChatLost отвязывает группу chatID, из которой убрали бота: Telegram прислал, что бот в ней больше не участник,
+// или отказал в отправке туда. Это та же отвязка, что UnbindChat: события в группу не идут, вопрос абонента идёт
+// путём без группы. В журнал она пишется без админа, владельцу в личку уходит сообщение, что группу надо привязать
+// снова. Код привязки, который владелец уже взял, остаётся рабочим. Привязана другая группа или никакой: ничего
+// не делает, поэтому повтор сигнала второго сообщения не даёт.
+func (c *Core) ChatLost(ctx context.Context, chatID int64) error {
+	err := c.tx(ctx, func(tx Tx) error {
+		ch, err := boundChat(tx)
+		if err == nil && ch.ChatID != chatID {
+			err = ErrNotFound // привязана другая группа
+		}
+		if err != nil {
+			return err
+		}
+		if err := tx.SaveAdminChat(AdminChat{CodeHash: ch.CodeHash}); err != nil {
+			return err
+		}
+		now, chat := c.clock.Now(), itoa(ch.ChatID)
+		if err := c.audit(ctx, tx, 0, "chat.unbind", chat, map[string]string{"reason": "bot_removed"}, now); err != nil {
+			return err
+		}
+		return enqueueOwner(tx, AdminTask{Topic: TopicSecurity, Key: "admin.chat_lost", Vars: map[string]string{"chat": chat}}, now)
+	})
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+// boundChat отдаёт привязанную группу. Не привязана: ErrNotFound.
+func boundChat(tx Tx) (AdminChat, error) {
+	ch, err := tx.AdminChat()
+	if err == nil && ch.ChatID == 0 {
+		err = ErrNotFound
+	}
+	return ch, err
 }
 
 // telegramErr заменяет сбой Telegram понятной ошибкой E1008 «Telegram не ответил»: админ видит код и текст,

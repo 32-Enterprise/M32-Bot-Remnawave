@@ -231,6 +231,10 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	switch amount := json.Number(f.Get("Amount")); ev.Status {
 	case core.PayPaid:
 		ev.ExtAmount, err = rubAmount(amount, f.Get("Currency"))
+		// DateTime это время платежа у кассы в UTC: по нему ядро отличает оплату другого счёта с тем же InvoiceId.
+		if at, perr := time.Parse(time.DateTime, f.Get("DateTime")); perr == nil {
+			ev.ExtPaidAt = at
+		}
 	case core.PayRefunded:
 		// Refund приходит на каждый возврат отдельно: сумма этого возврата и его номер TransactionId. Ядро складывает
 		// возвраты платежа и по номеру узнаёт повтор уведомления.

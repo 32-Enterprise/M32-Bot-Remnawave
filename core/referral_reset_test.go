@@ -109,6 +109,32 @@ func TestRefFirstBuyAgain(t *testing.T) {
 	}
 }
 
+// Бонус за первую покупку друга записан без долей по платежам, как в базе, обновлённой с версии без них. Возврат
+// платежа бонус не снимает и следующую покупку друга первой не делает: второго бонуса за первую покупку нет.
+func TestRefFirstBuyKeptForBonusWithoutShares(t *testing.T) {
+	for _, w := range refundWays {
+		t.Run(w.name, func(t *testing.T) {
+			e := newRefBackEnv(t)
+			f, p := e.friendBuysVia(t, w.gateway)
+			e.st.ForgetRefShares()
+			if err := w.refund(e, p); err != nil {
+				t.Fatal(err)
+			}
+			if m := e.money(t); m.Earned != 1500 || m.Balance != 1500 {
+				t.Fatalf("после возврата: %+v, бонус без долей остаётся", m)
+			}
+			e.payVia(t, f.ID, w.gateway, 15000)
+			e.clock.Add(31 * 24 * time.Hour)
+			if _, err := e.c.Buy(context.Background(), f.ID, e.tr.ID, 30); err != nil {
+				t.Fatal(err)
+			}
+			if m := e.money(t); m.Earned != 1500 || m.Balance != 1500 {
+				t.Fatalf("после новой покупки: %+v, ждали один бонус 1500", m)
+			}
+		})
+	}
+}
+
 // refDaysEnv это режим дней: пригласивший купил месяц, друг купил месяц, и пригласившему пришло 7 дней.
 func refDaysEnv(t *testing.T) (*refBackEnv, core.User, core.Payment) {
 	t.Helper()

@@ -48,7 +48,7 @@
     z-index: 2;
     margin-bottom: 8px;
     padding: 10px 0;
-    background: var(--bg);
+    background: var(--sheet);
   }
   .seg {
     max-width: 100%;

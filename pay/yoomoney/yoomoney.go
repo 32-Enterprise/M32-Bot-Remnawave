@@ -145,15 +145,16 @@ func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent
 		}
 		// В истории amount это сумма на кошельке получателя, то есть за вычетом комиссии, а суммы списания
 		// с плательщика API не отдаёт. Поэтому сверяется, как в уведомлении, сумма списания: это сумма счёта,
-		// если пришедшее с ней сходится по правилу feeFits. Не сходится: сверяется пришедшее как есть,
-		// ядро не зачислит, и админ получит тревогу.
+		// если пришедшее с ней сходится по правилу feeFits. Такую сумму событие помечает FeeInferred: если
+		// уведомление уже сообщило по платежу другую сумму, ядро её не зачислит. Не сходится: сверяется пришедшее
+		// как есть, ядро не зачислит, и админ получит тревогу.
 		got, err := pay.Kopecks(string(op.Amount))
 		if err != nil {
 			return ev, err
 		}
 		ev.ExtAmount = got
-		if feeFits(p.ExtAmount, got) {
-			ev.ExtAmount = p.ExtAmount
+		if got != p.ExtAmount && feeFits(p.ExtAmount, got) {
+			ev.ExtAmount, ev.FeeInferred = p.ExtAmount, true
 		}
 		ev.Status = core.PayPaid
 		return ev, nil
@@ -266,6 +267,10 @@ func parse(f url.Values) (core.GatewayEvent, error) {
 		k = w
 	}
 	ev.ExtAmount, ev.Status = k, core.PayPaid
+	// datetime входит в подпись: по времени перевода ядро отличает перевод по другому счёту с тем же label.
+	if at, err := time.Parse(time.RFC3339, f.Get("datetime")); err == nil {
+		ev.ExtPaidAt = at
+	}
 	return ev, nil
 }
 

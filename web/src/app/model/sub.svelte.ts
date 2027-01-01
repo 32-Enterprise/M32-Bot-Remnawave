@@ -38,8 +38,9 @@ export class SubActions {
     return this.#run(() => withKey(this.#key('cancel'), (k) => this.#d.ep.cancelPlan(k)))
   }
 
-  buyTraffic(gb: number): Promise<void> {
-    return this.#run(() => withKey(this.#key('traffic' + gb), (k) => this.#d.ep.buyTraffic(gb, k)))
+  /** Докупка пакета трафика по цене, которую человек видел на экране (addons.traffic). */
+  buyTraffic(gb: number, price: number): Promise<void> {
+    return this.#run(() => withKey(this.#key('traffic' + gb), (k) => this.#d.ep.buyTraffic(gb, price, k)))
   }
 
   /** Докупка устройства по цене, которую человек видел на экране (addons.device_price). */

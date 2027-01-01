@@ -112,6 +112,8 @@ type EventUser struct {
 	ExpireAt          time.Time
 	UsedTrafficBytes  int64
 	TrafficLimitBytes int64
+	// SubscriptionURL это ссылка подписки, пусто, если панель её не прислала или это не адрес http и https.
+	SubscriptionURL string
 }
 
 // Ref это идентификатор пользователя в панели, как его хранит подписка: uuid в 2.x, а в 3.x, где uuid в событии
@@ -174,6 +176,7 @@ func ParseEvent(body []byte) (Event, error) {
 		ExpireAt:          u.ExpireAt.UTC(),
 		UsedTrafficBytes:  int64(u.UserTraffic.Used),
 		TrafficLimitBytes: int64(u.TrafficLimit),
+		SubscriptionURL:   linkOf(u.SubscriptionURL),
 	}
 	return ev, nil
 }

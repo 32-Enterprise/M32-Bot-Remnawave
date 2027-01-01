@@ -38,6 +38,7 @@ func (a *App) cancelPlan(w http.ResponseWriter, r *http.Request, au Auth) (any, 
 	return a.currentSub(r, au)
 }
 
+// buyTraffic докупает пакет трафика по цене, которую человек видел: другая цена сейчас даёт E3016 без списания.
 func (a *App) buyTraffic(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
 	var in TrafficRequest
 	if err := Decode(w, r, &in); err != nil {
@@ -46,7 +47,7 @@ func (a *App) buyTraffic(w http.ResponseWriter, r *http.Request, au Auth) (any, 
 	if in.GB <= 0 || in.GB > 10000 {
 		return nil, core.ErrInvalid
 	}
-	sub, _, err := a.Core.BuyTrafficOnce(r.Context(), au.User.ID, in.GB, in.Key)
+	sub, _, err := a.Core.BuyTrafficOnce(r.Context(), au.User.ID, in.GB, in.Price, in.Key)
 	if err != nil {
 		return nil, err
 	}

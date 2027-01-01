@@ -47,12 +47,12 @@ func (a *App) recurringView(r *http.Request, userID int64) (RecurringView, error
 	return out, nil
 }
 
-func paidTrialView(c *core.Core) *PaidTrialView {
+func paidTrialView(c *core.Core, u core.User) *PaidTrialView {
 	o, on := c.PaidTrial()
 	if !on {
 		return nil
 	}
-	return &PaidTrialView{Price: o.Price, Days: o.Days, FreeToo: c.FreeTrialOn()}
+	return &PaidTrialView{Price: o.Price, Days: o.Days, FreeToo: c.FreeTrialFor(u)}
 }
 
 // recurringTerms отдаёт условия автоплатежа для тарифа и срока: их человек видит до оплаты.

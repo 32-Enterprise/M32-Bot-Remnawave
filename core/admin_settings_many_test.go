@@ -84,10 +84,10 @@ func TestSetSettingsCheckTogether(t *testing.T) {
 	if _, err := e.c.SetSettings(ctx, core.AsActor(owner), map[string]string{"grace.enabled": "true"}); !errors.Is(err, core.ErrGraceNoSquad) {
 		t.Fatalf("без сквада: %v", err)
 	}
-	if _, err := e.c.SetSettings(ctx, core.AsActor(owner), map[string]string{"grace.enabled": "1", "grace.squads": "sq-grace"}); err != nil {
+	if _, err := e.c.SetSettings(ctx, core.AsActor(owner), map[string]string{"grace.enabled": "1", "grace.squads": graceSquad}); err != nil {
 		t.Fatalf("вместе со сквадом: %v", err)
 	}
-	if !e.cfg.Bool("grace.enabled") || e.cfg.String("grace.squads") != "sq-grace" {
+	if !e.cfg.Bool("grace.enabled") || e.cfg.String("grace.squads") != graceSquad {
 		t.Fatal("не применилось")
 	}
 	if _, err := e.c.SetSettings(ctx, core.AsActor(owner), map[string]string{"grace.squads": "", "support.contact": "@help"}); !errors.Is(err, core.ErrGraceNoSquad) {

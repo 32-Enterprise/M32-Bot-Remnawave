@@ -25,14 +25,19 @@ const STATE: Record<string, { text: string; tone: Tone }> = {
   canceled: { text: 'Отменена абонентом', tone: 'muted' },
 }
 
-/** Состояние заявки словом и цветом. Незнакомое остаётся как пришло. */
-export function stateOf(status: string): { text: string; tone: Tone } {
+/** Открытая заявка, которую владелец взял в выплату: абонент её уже не отменяет. */
+const TAKEN: { text: string; tone: Tone } = { text: 'В выплате', tone: 'warn' }
+
+/** Состояние заявки словом и цветом; открытая и взятая в выплату (taken) это «В выплате». Незнакомое остаётся
+ *  как пришло. */
+export function stateOf(status: string, taken = false): { text: string; tone: Tone } {
+  if (status === 'open' && taken) return TAKEN
   return STATE[status] ?? { text: status, tone: 'muted' }
 }
 
 export function withdrawRow(w: AdminWithdrawal, now = new Date()) {
   const name = nameOf({ id: w.user_id, username: w.username, tg_id: w.tg_id, email: w.email })
-  const st = stateOf(w.status)
+  const st = stateOf(w.status, !!w.taken_at)
   return {
     id: w.id,
     userId: w.user_id,
@@ -50,10 +55,10 @@ export function withdrawRow(w: AdminWithdrawal, now = new Date()) {
 export type WithdrawRow = ReturnType<typeof withdrawRow>
 
 /** Карточка заявки: строки «что и сколько», деньги абонента за друзей (бонусы на удержании отдельной строкой
- *  с датой, когда их можно вывести), причина и кто решил. */
+ *  с датой, когда их можно вывести), причина и кто решил. taken: открытую заявку взяли в выплату, takenAt когда. */
 export function withdrawCard(c: AdminWithdrawalCard) {
   const w = c.item
-  const st = stateOf(w.status)
+  const st = stateOf(w.status, !!w.taken_at)
   return {
     id: w.id,
     userId: w.user_id,
@@ -63,6 +68,8 @@ export function withdrawCard(c: AdminWithdrawalCard) {
     status: st.text,
     tone: st.tone,
     open: w.status === 'open',
+    taken: w.status === 'open' && !!w.taken_at,
+    takenAt: w.taken_at ? dt(w.taken_at) : '',
     created: dt(w.created_at),
     decided: w.decided_at ? dt(w.decided_at) : '',
     reason: w.reason,
