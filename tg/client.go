@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strings"
 	"sync"
@@ -64,6 +65,11 @@ func (e *Error) IsBlocked() bool {
 	return strings.Contains(d, "bot was blocked by the user") || strings.Contains(d, "user is deactivated")
 }
 
+// IsBadToken: Telegram не знает токен бота (отозван, неверный). Ни одно сообщение не уйдёт, пока токен не сменят.
+func (e *Error) IsBadToken() bool {
+	return e.Code == http.StatusUnauthorized || (e.Code == http.StatusNotFound && e.Description == "Not Found")
+}
+
 // IsNoChat: у человека нет чата с ботом, писать ему первым бот не может. Он не нажимал «Старт» (вошёл в Mini App
 // из профиля бота, перенесён под новый бот) или такого чата нет.
 func (e *Error) IsNoChat() bool {
@@ -76,6 +82,17 @@ func (e *Error) IsNoChat() bool {
 func (e *Error) IsNotFound() bool {
 	d := strings.ToLower(e.Description)
 	for _, s := range []string{"message to edit not found", "message thread not found", "message can't be edited", "topic_deleted"} {
+		if strings.Contains(d, s) {
+			return true
+		}
+	}
+	return false
+}
+
+// IsChatGone: бота нет в группе, писать туда нельзя. Его убрали из группы, или группы больше нет.
+func (e *Error) IsChatGone() bool {
+	d := strings.ToLower(e.Description)
+	for _, s := range []string{"bot was kicked", "bot is not a member", "chat not found", "chat was deleted", "chat was deactivated"} {
 		if strings.Contains(d, s) {
 			return true
 		}
@@ -146,7 +163,17 @@ func (c *Client) throttle(ctx context.Context) error {
 	}
 }
 
-// call шлёт POST с JSON и разбирает ответ. На 429 ждёт retry_after и повторяет, всего до 3 попыток.
+// noWaitKey помечает контекст NoWait.
+type noWaitKey struct{}
+
+// NoWait отдаёт контекст, в котором запрос не ждёт retry_after: ответ 429 сразу уходит наверх с RetryAfter.
+// Для очереди задач: задача сама ждёт этот срок, а остальные задачи прохода идут дальше.
+func NoWait(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noWaitKey{}, true)
+}
+
+// call шлёт POST с JSON и разбирает ответ. На 429 ждёт retry_after и повторяет, всего до 3 попыток. В контексте
+// NoWait отказ 429 сразу уходит наверх.
 func (c *Client) call(ctx context.Context, method string, params, out any) error {
 	var err error
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
@@ -155,7 +182,7 @@ func (c *Client) call(ctx context.Context, method string, params, out any) error
 		}
 		err = c.once(ctx, method, params, out)
 		var te *Error
-		if !errors.As(err, &te) || te.Code != http.StatusTooManyRequests || attempt == maxAttempts {
+		if !errors.As(err, &te) || te.Code != http.StatusTooManyRequests || attempt == maxAttempts || ctx.Value(noWaitKey{}) != nil {
 			return err
 		}
 		wait := time.Duration(max(te.RetryAfter, 1)) * time.Second
@@ -175,6 +202,10 @@ func (c *Client) callNoRetry(ctx context.Context, method string, params, out any
 	return c.once(ctx, method, params, out)
 }
 
+// ErrNoConn: соединения с Telegram не было (отказ, обрыв до запроса, прокси не отвечает), запрос точно не ушёл,
+// и повтор ничего не отправит дважды.
+var ErrNoConn = errors.New("нет соединения")
+
 func (c *Client) once(ctx context.Context, method string, params, out any) error {
 	var body io.Reader = http.NoBody
 	ctype := "application/json"
@@ -192,7 +223,12 @@ func (c *Client) once(ctx context.Context, method string, params, out any) error
 	if base == "" {
 		base = defaultBaseURL
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/bot"+c.token()+"/"+method, body)
+	connected := false
+	trace := &httptrace.ClientTrace{
+		GetConn: func(string) { connected = false }, // повтор внутри net/http берёт соединение заново
+		GotConn: func(httptrace.GotConnInfo) { connected = true },
+	}
+	req, err := http.NewRequestWithContext(httptrace.WithClientTrace(ctx, trace), http.MethodPost, base+"/bot"+c.token()+"/"+method, body)
 	if err != nil {
 		return c.cleanErr(method, err)
 	}
@@ -205,6 +241,9 @@ func (c *Client) once(ctx context.Context, method string, params, out any) error
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if !connected {
+			return fmt.Errorf("%w: %w", ErrNoConn, c.cleanErr(method, err))
 		}
 		return c.cleanErr(method, err)
 	}

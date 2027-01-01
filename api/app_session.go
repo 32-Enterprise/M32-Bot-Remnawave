@@ -44,7 +44,7 @@ func (a *App) sessionTg(w http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	token, u, err := a.Core.TgLogin(r.Context(), data.User.ID, data.User.Username, data.User.LanguageCode, data.StartParam, info(r))
 	if err != nil {
-		return nil, &langError{err: err, lang: u.Lang}
+		return nil, &langError{err: err, lang: a.Core.Lang(data.User.LanguageCode)}
 	}
 	return SessionResponse{Token: token, Lang: u.Lang, ExpiresAt: a.now().Add(24 * time.Hour)}, nil
 }

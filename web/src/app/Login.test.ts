@@ -132,6 +132,14 @@ describe('Login: вход в браузере', () => {
     expect(root.querySelector('[data-testid=code]')).not.toBeNull()
     expect(ep.loginStart).toHaveBeenCalledTimes(2)
   })
+
+  it('кабинет выключен владельцем (отказ 4xx): текст сервера без «Повторить»', async () => {
+    const e = golden<ErrorBody>('error_not_found')
+    const { root } = show([], { loginStart: vi.fn().mockRejectedValue(new ApiError(403, { ...e, code: 'E1007', text: 'Этот раздел сейчас недоступен' })) })
+    await tick(0)
+    expect(root.textContent).toContain('Этот раздел сейчас недоступен')
+    expect(root.querySelector('button')).toBeNull()
+  })
 })
 
 describe('Login: вход по почте', () => {

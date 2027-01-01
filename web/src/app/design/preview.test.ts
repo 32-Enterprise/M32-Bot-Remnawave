@@ -100,6 +100,8 @@ describe('превью своего дизайна', () => {
     const tariffs = (await s.call('tariffs')) as { ok: boolean; r: { tariffs: unknown[] } }
     expect(tariffs.ok).toBe(true)
     expect(tariffs.r.tariffs).toHaveLength(2)
+    const gift = (await s.call('tariffs', { gift: true })) as { ok: boolean; r: { tariffs: unknown[] } }
+    expect([gift.ok, gift.r.tariffs]).toEqual([true, tariffs.r.tariffs])
     expect(await s.call('buy', { tariff_id: 1, days: 30 })).toMatchObject({ ok: false, e: { code: 'E7007', text: 'текст err.bridge_preview' } })
     expect(await s.call('deviceDelete', { hwid: 'sample-1' })).toMatchObject({ ok: false, e: { code: 'E7007' } })
     expect(s.log).toHaveBeenCalledWith('error', 'E7007', { m: 'buy', text: 'текст err.bridge_preview' })

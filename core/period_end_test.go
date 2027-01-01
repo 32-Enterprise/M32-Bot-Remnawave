@@ -25,7 +25,7 @@ func TestOverdueRenewStartsNewPeriod(t *testing.T) {
 			}
 		}},
 		{"промокод на дни", 7, false, 0, func(t *testing.T, e *env, _ int64) {
-			e.promo(t, core.Promo{Code: "WEEK0A", Kind: core.PromoDays, Value: 7})
+			e.promo(t, core.Promo{Code: "WEEK0A", Kind: core.PromoDays, Value: 7, MaxUses: 10})
 			if _, err := e.c.ApplyPromo(context.Background(), e.user.ID, "WEEK0A"); err != nil {
 				t.Fatal(err)
 			}

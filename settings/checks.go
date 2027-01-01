@@ -13,9 +13,14 @@ import (
 func init() {
 	SetCheck("addons.traffic", checkTrafficPacks)
 	SetCheck("admin.allow_ips", checkAllowIPs)
+	SetCheck("autorenew.days_before", intRange("в днях, от 1 до 30", 1, 30))
 	SetCheck("grace.days", intRange("в днях, от 1 до 30", 1, 30))
 	SetCheck("grace.traffic_gb", intRange("в гигабайтах, от 1 до 1000: 0 в панели значил бы «без лимита»", 1, 1000))
 	SetCheck("grace.text", maxRunes(500, "не длиннее 500 знаков"))
+	SetCheck("trial.traffic_gb", intRange("в гигабайтах, от 0 до 10000: 0 без лимита", 0, maxPackGB))
+	SetCheck("trial.devices", intRange("от 0 до 1000: 0 без лимита", 0, maxTrialDevices))
+	SetCheck("trial.squads", checkSquads)
+	SetCheck("grace.squads", checkSquads)
 	SetCheck("notify.connect_minutes", intRange("в минутах, от 0 до 1440: 0 выключает напоминание", 0, 1440))
 	SetCheck("remind.trial_hours", intRange("в часах, от 0 до 72: 0 выключает напоминание", 0, 72))
 	SetCheck("ref.days", intRange("в днях, от 0 до 90: 0 выключает дни за приглашённого", 0, 90))
@@ -29,9 +34,10 @@ func init() {
 }
 
 const (
-	maxPacks    = 10
-	maxPackGB   = 10000
-	maxAllowIPs = 50
+	maxPacks        = 10
+	maxPackGB       = 10000
+	maxAllowIPs     = 50
+	maxTrialDevices = 1000 // больше устройств на одного абонента не бывает
 )
 
 // checkTrafficPacks проверяет пакеты докупки трафика: «гигабайты:цена в копейках» через запятую. Пусто это «докупки нет».
@@ -78,6 +84,19 @@ func checkAllowIPs(v string) *Hint {
 		}
 		if _, err := netip.ParseAddr(item); err != nil {
 			return Bad("не адрес и не сеть: пример 203.0.113.5, 10.0.0.0/8")
+		}
+	}
+	return nil
+}
+
+var squadRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+// checkSquads проверяет список сквадов: UUID через запятую. Имя сквада или другой разделитель панель не примет,
+// и абонент остался бы без подписки в панели. Пусто можно: сквады не выбраны.
+func checkSquads(v string) *Hint {
+	for _, item := range strings.Split(v, ",") {
+		if item = strings.TrimSpace(item); item != "" && !squadRe.MatchString(item) {
+			return Bad("нужны UUID сквадов из Remnawave через запятую, а не их имена, пример 0f2c1f6e-3b1a-4c9d-8e57-6a1b2c3d4e5f")
 		}
 	}
 	return nil

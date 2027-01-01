@@ -40,13 +40,15 @@ var userActions = []struct {
 		_, err := e.c.BuyOrRemember(ctx, e.user.ID, e.plan.ID, 30, price, "buy-key-000000000001")
 		return err
 	}},
-	{"корзина", func(ctx context.Context, e *recEnv) error { return e.c.RememberBuy(ctx, e.user.ID, e.plan.ID, 30) }},
+	{"корзина", func(ctx context.Context, e *recEnv) error {
+		return e.c.RememberBuy(ctx, e.user.ID, e.plan.ID, 30, price)
+	}},
 	{"устройство", func(ctx context.Context, e *recEnv) error {
 		_, _, err := e.c.BuyDeviceOnce(ctx, e.user.ID, 10000, "dev-key-000000000001")
 		return err
 	}},
 	{"трафик", func(ctx context.Context, e *recEnv) error {
-		_, _, err := e.c.BuyTrafficOnce(ctx, e.user.ID, 10, "trf-key-000000000001")
+		_, _, err := e.c.BuyTrafficOnce(ctx, e.user.ID, 10, 15000, "trf-key-000000000001")
 		return err
 	}},
 	{"подарок", func(ctx context.Context, e *recEnv) error {

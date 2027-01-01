@@ -5,7 +5,7 @@
   import type { DeviceView } from '../../../lib/types.gen'
   import { deviceTitle, type DevicesFlow } from '../../model/devices.svelte'
   import Ask from './Ask.svelte'
-  import { deviceMark } from './device'
+  import { deviceIcon } from './device'
   import Drawer from './Drawer.svelte'
 
   interface Props {
@@ -24,11 +24,10 @@
 </script>
 
 {#if asked || flow.asking === 'all'}
-  {@const mark = asked ? deviceMark(asked) : { icon: 'trash' as const, color: 'var(--w-sq-red)' }}
   <Ask
     id="device-ask"
-    icon={mark.icon}
-    color={mark.color}
+    icon={asked ? deviceIcon(asked) : 'trash'}
+    color={asked ? 'var(--w-sq-gray)' : 'var(--w-sq-red)'}
     title={asked ? $t('app.wallet_device_delete_q', { name: deviceTitle(asked) }) : $t('app.wallet_reset_q')}
     say={asked ? $t('app.wallet_device_delete_say') : $t('app.wallet_reset_foot')}
     yes={asked ? $t('app.devices_delete') : $t('app.wallet_reset_all')}

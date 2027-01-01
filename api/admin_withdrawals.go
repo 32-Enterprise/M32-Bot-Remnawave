@@ -9,6 +9,7 @@ import (
 
 // AdminWithdrawal это заявка абонента на вывод денег за друзей. Details в списке маской из последних 4 знаков,
 // в карточке целиком. Status: open, paid, rejected, canceled. AdminTg: кто решил, 0 у открытой и отменённой.
+// TakenAt: когда открытую заявку взяли в выплату, после этого абонент её не отменяет; null: не брали.
 type AdminWithdrawal struct {
 	ID        int64      `json:"id"`
 	UserID    int64      `json:"user_id"`
@@ -21,6 +22,7 @@ type AdminWithdrawal struct {
 	Reason    string     `json:"reason"`
 	AdminTg   int64      `json:"admin_tg"`
 	CreatedAt time.Time  `json:"created_at"`
+	TakenAt   *time.Time `json:"taken_at"`
 	DecidedAt *time.Time `json:"decided_at"`
 }
 
@@ -53,7 +55,7 @@ func withdrawalDTO(r core.WithdrawRow) AdminWithdrawal {
 	w := r.Withdrawal
 	return AdminWithdrawal{ID: w.ID, UserID: w.UserID, TgID: r.TgID, Username: r.Username, Email: r.Email, Amount: w.Amount,
 		Details: w.Details, Status: string(w.Status), Reason: w.Reason, AdminTg: w.AdminTg, CreatedAt: w.CreatedAt,
-		DecidedAt: optTime(w.DecidedAt)}
+		TakenAt: optTime(w.TakenAt), DecidedAt: optTime(w.DecidedAt)}
 }
 
 func (a *adminAPI) withdrawalsList(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
@@ -89,6 +91,15 @@ func (a *adminAPI) withdrawalCard(_ http.ResponseWriter, r *http.Request, ad adm
 		out.LaterAt = &m.LaterAt
 	}
 	return out, nil
+}
+
+func (a *adminAPI) withdrawalTake(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	_, err = a.d.Core.TakeWithdraw(r.Context(), ad.Actor, id)
+	return nil, err
 }
 
 func (a *adminAPI) withdrawalPaid(_ http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {

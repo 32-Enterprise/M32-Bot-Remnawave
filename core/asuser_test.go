@@ -13,7 +13,7 @@ func userEntries(c *core.Core, userID, tariffID int64) map[string]func(ctx conte
 	k := "0123456789abcdef-user"
 	return map[string]func(ctx context.Context) error{
 		"BuyOrRemember":  func(ctx context.Context) error { return errOf(c.BuyOrRemember(ctx, userID, tariffID, 30, 100, k)) },
-		"BuyTrafficOnce": func(ctx context.Context) error { return err2(c.BuyTrafficOnce(ctx, userID, 10, k)) },
+		"BuyTrafficOnce": func(ctx context.Context) error { return err2(c.BuyTrafficOnce(ctx, userID, 10, 15000, k)) },
 		"BuyDeviceOnce":  func(ctx context.Context) error { return err2(c.BuyDeviceOnce(ctx, userID, 100, k)) },
 		"CancelPlanOnce": func(ctx context.Context) error { return errOf(c.CancelPlanOnce(ctx, userID, k)) },
 		"BuyGift":        func(ctx context.Context) error { return errOf(c.BuyGift(ctx, userID, tariffID, 30, 100, k)) },
@@ -23,7 +23,7 @@ func userEntries(c *core.Core, userID, tariffID int64) map[string]func(ctx conte
 		"ClaimGift":      func(ctx context.Context) error { return errOf(c.ClaimGift(ctx, userID, "abcdefabcdefabcdefabcdefab")) },
 		"CreatePayment":  func(ctx context.Context) error { return err2(c.CreatePayment(ctx, userID, "manual", 30000)) },
 		"ConfirmConsent": func(ctx context.Context) error { return errOf(c.ConfirmConsent(ctx, userID, tariffID, 100)) },
-		"RememberBuy":    func(ctx context.Context) error { return c.RememberBuy(ctx, userID, tariffID, 30) },
+		"RememberBuy":    func(ctx context.Context) error { return c.RememberBuy(ctx, userID, tariffID, 30, 100) },
 		"SetAutoRenew":   func(ctx context.Context) error { return c.SetAutoRenew(ctx, userID, true) },
 		"DeleteDevice":   func(ctx context.Context) error { return c.DeleteDevice(ctx, userID, "hw-1") },
 		"ResetDevices":   func(ctx context.Context) error { return c.ResetDevices(ctx, userID) },

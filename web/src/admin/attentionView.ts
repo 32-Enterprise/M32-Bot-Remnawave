@@ -8,9 +8,9 @@ import type { IconName } from './ui/icons'
 // Пункт «Нужно внимание» для экрана. Что важно и на каком экране это решается, говорит ядро (kind, screen,
 // target), здесь подписи, тон плашки и адрес экрана решения на новом месте.
 
-/** Тон плашки: danger ломает продажи или доступ (касса без ключей, зависшая панель, поддержка в тупик, почта без
- * SMTP), warn ждёт владельца или мешает (платежи без ответа, нет группы, техработы, пробный без сквадов), accent
- * обычное дело (заявки на вывод и «Да», первая настройка). */
+/** Тон плашки: danger ломает продажи или доступ (касса без ключей, зависшие задачи, поддержка в тупик, почта без
+ * SMTP, письма не уходят), warn ждёт владельца или мешает (платежи без ответа, нет группы, техработы, пробный без
+ * сквадов), accent обычное дело (заявки на вывод и «Да», первая настройка). */
 export type Tone = 'danger' | 'warn' | 'accent'
 
 const RANK: Record<Tone, number> = { danger: 0, warn: 1, accent: 2 }
@@ -37,6 +37,27 @@ export function age(since: string | null, now: Date): string {
 }
 
 const n = (count: number, forms: string[]) => `${count} ${plural(count, forms)}`
+
+// Зависшие задачи по тому, кто не отвечает: вид в target задаёт ядро (panel, mail, telegram, stars, other).
+const STUCK: Record<string, { forms: string[]; text: string }> = {
+  panel: {
+    forms: ['задача панели зависла', 'задачи панели зависли', 'задач панели зависли'],
+    text: 'Панель не отвечает дольше часа. Абоненты:',
+  },
+  mail: {
+    forms: ['письмо абоненту не уходит', 'письма абонентам не уходят', 'писем абонентам не уходят'],
+    text: 'Почтовый сервер не принимает письма дольше часа, проверьте настройки почты. Абоненты:',
+  },
+  telegram: {
+    forms: ['уведомление в Telegram не уходит', 'уведомления в Telegram не уходят', 'уведомлений в Telegram не уходят'],
+    text: 'Telegram не принимает сообщения бота абонентам дольше часа. Абоненты:',
+  },
+  stars: {
+    forms: ['отмена автоплатежа звёздами не проходит', 'отмены автоплатежей звёздами не проходят', 'отмен автоплатежей звёздами не проходят'],
+    text: 'Telegram не принимает отмену автоплатежа дольше часа. Абоненты:',
+  },
+}
+const STUCK_OTHER = { forms: ['задача зависла', 'задачи зависли', 'задач зависли'], text: 'Задачи очереди не проходят дольше часа.' }
 
 export function signalView(s: AdminSignal, now: Date): Signal {
   const base = { key: `${s.kind}:${s.target}`, tone: 'warn' as Tone, users: [], href: place(s.screen) }
@@ -78,17 +99,19 @@ export function signalView(s: AdminSignal, now: Date): Signal {
         text: `Первая: ${confirmKinds[s.target] ?? s.target}, ждёт ${age(s.since, now)}. Ответ в боте у владельца.`,
         action: 'Открыть',
       }
-    case 'stuck_tasks':
+    case 'stuck_tasks': {
+      const kind = STUCK[s.target] ?? STUCK_OTHER
       return {
         ...base,
         icon: 'refresh',
         tone: 'danger',
-        title: n(s.count, ['задача панели зависла', 'задачи панели зависли', 'задач панели зависли']),
-        text: 'Панель не отвечает дольше часа. Абоненты:',
+        title: n(s.count, kind.forms),
+        text: kind.text,
         action: 'Открыть абонента',
         href: s.users[0] ? place(s.screen, String(s.users[0])) : place(s.screen),
         users: s.users.map((id) => ({ id, href: place(s.screen, String(id)) })),
       }
+    }
     case 'no_chat':
       return {
         ...base,
@@ -115,6 +138,16 @@ export function signalView(s: AdminSignal, now: Date): Signal {
         title: 'Почта включена, но не настроена',
         text: `Не заполнен ${s.target === 'mail.from' ? 'адрес отправителя' : 'адрес SMTP-сервера'}: вход по почте скрыт, коды и письма абонентам не уходят.`,
         action: 'Заполнить',
+        href: place(s.screen, s.target),
+      }
+    case 'mail_failing':
+      return {
+        ...base,
+        icon: 'send',
+        tone: 'danger',
+        title: 'Письма не уходят',
+        text: `Почта отказала ${n(s.count, ['раз', 'раза', 'раз'])} подряд, первый отказ ${age(s.since, now)} назад: коды входа по почте не доходят. Текст ошибки в теме «Ошибки» и в журнале, пункт пропадёт, когда уйдёт первое письмо.`,
+        action: 'Проверить почту',
         href: place(s.screen, s.target),
       }
     case 'trial_no_squads':

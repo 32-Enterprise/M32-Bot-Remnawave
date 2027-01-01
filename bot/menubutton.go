@@ -4,8 +4,6 @@ import (
 	"context"
 	"html"
 	"time"
-
-	"github.com/32-Enterprise/worker/core"
 )
 
 // MenuButtonEvery это как часто бот сверяет кнопку меню с настройками: смена видна абонентам за 10-15 секунд.
@@ -14,11 +12,10 @@ const MenuButtonEvery = 10 * time.Second
 // menuButton это кнопка меню бота: Mini App с подписью или список команд (пустые поля).
 type menuButton struct{ text, url string }
 
-// wantMenuButton считает, какой должна быть кнопка меню: Mini App, если её включил владелец или бот в режиме app,
-// а раздел Mini App включён; иначе список команд. Подпись из текста btn.app на языке по умолчанию.
+// wantMenuButton считает, какой должна быть кнопка меню: Mini App, если так решило ядро (core.MenuButtonApp)
+// и адрес Mini App годится для Telegram; иначе список команд. Подпись из текста btn.app на языке по умолчанию.
 func (b *Bot) wantMenuButton() menuButton {
-	on := b.cfg.Bool("app.miniapp") || b.core.AppMode()
-	if !on || !b.core.Feature(core.FeatureApp) || !b.webAppOK() {
+	if !b.core.MenuButtonApp() || !b.webAppOK() {
 		return menuButton{}
 	}
 	r := &req{lang: b.lang("")}

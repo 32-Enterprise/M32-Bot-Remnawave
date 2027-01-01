@@ -106,6 +106,37 @@ func (c *Core) WithdrawalCard(ctx context.Context, actor Actor, id int64) (Withd
 	return card, err
 }
 
+// TakeWithdraw берёт открытую заявку в выплату: дальше владелец переводит деньги вне бота, а абонент заявку уже
+// не отменяет. Деньги не двигаются, заявка остаётся открытой до «Выплачено» или отказа. Уже взятая отдаётся как
+// есть, решённая или отменённая даёт ErrWithdrawDecided. Право grant, журнал в той же транзакции без реквизитов.
+func (c *Core) TakeWithdraw(ctx context.Context, actor Actor, id int64) (Withdrawal, error) {
+	var out Withdrawal
+	err := c.asAdmin(ctx, actor, PermGrant, "withdraw.take", func(tx Tx, _ Admin, now time.Time) (string, map[string]string, error) {
+		w, err := tx.Withdrawal(id)
+		if err != nil {
+			return "", nil, err
+		}
+		if w.Status != WithdrawOpen {
+			return "", nil, ErrWithdrawDecided
+		}
+		if w.TakenAt.IsZero() {
+			ok, err := tx.TakeWithdrawal(id, now)
+			if err != nil {
+				return "", nil, err
+			}
+			if !ok {
+				return "", nil, ErrWithdrawDecided
+			}
+			if w, err = tx.Withdrawal(id); err != nil {
+				return "", nil, err
+			}
+		}
+		out = w
+		return userTarget(w.UserID), map[string]string{"id": itoa(w.ID), "amount": itoa(w.Amount)}, nil
+	})
+	return out, err
+}
+
 // PayWithdraw отмечает заявку выплаченной: владелец перевёл деньги вне бота, замороженная сумма уходит навсегда.
 // Право grant, журнал в той же транзакции без реквизитов, абонент получает уведомление. Деньги двинул помощник:
 // владелец получает тревогу, как при любом денежном действии помощника.

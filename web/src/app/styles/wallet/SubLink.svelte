@@ -28,7 +28,6 @@
 <h2 class="w-q">{$t('app.home_link')}</h2>
 <section class="w-group">
   <div class="w-row big">
-    <span class="w-sq lg" style:--c="var(--w-sq-gray)"><I name="link" /></span>
     <span class="w-t">
       {#if url}<b class="w-url">{shortUrl(url)}</b>{:else}<i class="w-sk wait"></i>{/if}
       <small>{$t('app.wallet_link_hint')}</small>

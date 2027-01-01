@@ -59,7 +59,8 @@ func tgUnlinkUntil(tx Tx, u User, now time.Time) (time.Time, error) {
 // UnlinkTelegram отменяет привязку Telegram в течение десяти минут после неё. Аккаунт остаётся с почтой: без почты
 // отвязывать нельзя, абонент остался бы без входа. Об отмене узнают и в Telegram, и на почту. Пробный, если его
 // брали, остаётся за аккаунтом, а Telegram получает отметку trialTgMark. Доступ, который дал этот Telegram (Mini App
-// и вход в браузере через бота), закрывается вместе с привязкой; сессии входа по почте остаются.
+// и вход в браузере через бота), закрывается вместе с привязкой; сессии входа по почте остаются. Подписка остаётся
+// со своим пользователем панели и ссылкой, а новый аккаунт этого Telegram заводит в панели своего (freePanelName).
 func (c *Core) UnlinkTelegram(ctx context.Context, userID int64) error {
 	return c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
@@ -85,14 +86,25 @@ func (c *Core) UnlinkTelegram(ctx context.Context, userID int64) error {
 		if err := tx.CloseTgSessions(userID, u.TgID, now); err != nil {
 			return err
 		}
-		if err := tx.ClearUserTg(userID); err != nil {
+		s, err := tx.SubByUser(userID)
+		if err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
-		if s, err := tx.SubByUser(userID); err == nil {
-			return enqueueSync(tx, s.ID, now)
-		} else if err != ErrNotFound {
+		has := err == nil
+		if has && s.Own.Username == "" {
+			// Пользователь в панели мог быть заведён под именем этого Telegram: подписка запоминает имя и остаётся с ним.
+			who := panelWho(s, u)
+			if err := freePanelName(tx, &who, s, u); err != nil {
+				return err
+			}
+			s.Own.Username = who.Username
+			if _, err := tx.SaveSub(s); err != nil {
+				return err
+			}
+		}
+		if err := tx.ClearUserTg(userID); err != nil || !has {
 			return err
 		}
-		return nil
+		return enqueueSync(tx, s.ID, now)
 	})
 }

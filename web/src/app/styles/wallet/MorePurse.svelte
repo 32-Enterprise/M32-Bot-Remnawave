@@ -27,7 +27,7 @@
       <button class="w-btn small w-tap" type="button" onclick={() => router.go('/topup')}><I name="plus" size="s18" />{$t('app.home_topup')}</button>
     </div>
   </div>
-  <button class="w-row plain w-tap" type="button" onclick={() => router.go('/history')}>
+  <button class="w-row w-tap" type="button" onclick={() => router.go('/history')}>
     <span class="w-t"><b>{$t('app.wallet_history_row')}</b>{#if last}<small>{$t('app.wallet_last_op', { date: dayMonth(last.created_at, me.lang) })}</small>{/if}</span>
     <I name="chev" chev />
   </button>

@@ -57,7 +57,7 @@ func TestFaultUser(t *testing.T) {
 		}),
 		userCase("корзина", func(t *testing.T, e *env) func() error {
 			tr := e.tariff(t, "Год", core.Period{Days: 365, Price: 1_000_000})
-			return func() error { return e.c.RememberBuy(ctxBg, e.user.ID, tr.ID, 365) }
+			return func() error { return e.c.RememberBuy(ctxBg, e.user.ID, tr.ID, 365, 1_000_000) }
 		}),
 		userCase("смена тарифа и её отмена", func(t *testing.T, e *env) func() error {
 			tr := e.tariff(t, "Другой", core.Period{Days: 30, Price: 100})
@@ -172,7 +172,7 @@ func TestFaultAddons(t *testing.T) {
 		{name: "трафик", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e, _ := addonEnv(t)
 			return e.st, func() error {
-				_, _, err := e.c.BuyTrafficOnce(ctxBg, e.user.ID, 10, "trf-key-000000000001")
+				_, _, err := e.c.BuyTrafficOnce(ctxBg, e.user.ID, 10, 15000, "trf-key-000000000001")
 				return err
 			}
 		}},
@@ -193,7 +193,7 @@ func TestFaultAddons(t *testing.T) {
 		{name: "корзина после оплаты", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newPayEnv(t)
 			tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 25000})
-			if err := e.c.RememberBuy(ctxBg, e.user.ID, tr.ID, 30); err != nil {
+			if err := e.c.RememberBuy(ctxBg, e.user.ID, tr.ID, 30, 25000); err != nil {
 				t.Fatal(err)
 			}
 			p, inv, err := e.c.CreatePayment(ctxBg, e.user.ID, "fake", 30000)

@@ -98,14 +98,23 @@ type AuditFilter struct {
 	After   int64     // курсор: только записи с id меньше
 }
 
-// PaymentFilter это фильтр списка платежей. Нулевые поля не фильтруют.
+// PaymentFilter это фильтр списка платежей. Нулевые поля не фильтруют. Даты и порядок списка по времени платежа
+// (Payment.PayTime): оплаченный стоит в дне оплаты, как его считает сводка.
 type PaymentFilter struct {
 	ID      int64 // только платёж с этим номером
 	Status  PayStatus
 	Gateway string
-	From    time.Time // создан не раньше
-	To      time.Time // создан раньше
-	After   int64     // курсор: только платежи с id меньше
+	Period  string    // период сводки (Period*): From и To по его границам в поясе сводки, заданные From и To главнее
+	From    time.Time // время платежа не раньше
+	To      time.Time // время платежа раньше
+	After   int64     // курсор: платежи после строки с этим id в порядке списка
+	AfterAt time.Time // время платежа строки курсора; нулевое: берётся у платежа After
+}
+
+// PayTotal это число платежей и их сумма.
+type PayTotal struct {
+	Count  int
+	Amount int64 // копейки
 }
 
 // PaymentRow это платёж с абонентом для списка.
@@ -113,6 +122,9 @@ type PaymentRow struct {
 	Payment  Payment
 	Username string
 	TgID     int64
+	// At это время платежа (Payment.PayTime) в поясе сводки: по нему строка стоит в списке и попадает в день.
+	// Заполняет ядро.
+	At time.Time
 	// Заполняет ядро для смотрящего админа: название кассы и можно ли подтвердить или вернуть платёж.
 	GatewayTitle string
 	CanConfirm   bool
@@ -138,8 +150,11 @@ type AdminStore interface {
 	PromoList(ctx context.Context, after int64, limit int) ([]Promo, error)
 	// PromoByID отдаёт промокод. Нет такого: ErrNotFound.
 	PromoByID(ctx context.Context, id int64) (Promo, error)
-	// Payments отдаёт платежи всех касс с абонентами, новые первыми.
+	// Payments отдаёт платежи всех касс с абонентами по времени платежа (Payment.PayTime), новые первыми, при
+	// равном времени больший id первым.
 	Payments(ctx context.Context, f PaymentFilter, limit int) ([]PaymentRow, error)
+	// PaymentTotal считает все платежи фильтра без курсора (f.After не смотрится): сколько и на какую сумму.
+	PaymentTotal(ctx context.Context, f PaymentFilter) (PayTotal, error)
 	// AdminByTg читает строку админа без транзакции записи. Нет такого: ErrNotFound.
 	AdminByTg(ctx context.Context, tgID int64) (Admin, error)
 	// AdminSession читает сессию админки по хэшу токена без транзакции записи. Нет такой: ErrNotFound.
@@ -206,13 +221,23 @@ type StatsQuery struct {
 	StuckBefore time.Time // задачи очереди старше этого времени считаются зависшими
 	// Zones это части периода по порядку, первая с From.
 	Zones []ZoneSpan
+	// Hourly складывает деньги по местным часам, а не по дням: для графика одного дня.
+	Hourly bool
+}
+
+// SlotSec это шаг, которым складываются деньги, в секундах: день или час.
+func (q StatsQuery) SlotSec() int64 {
+	if q.Hourly {
+		return 3600
+	}
+	return 86400
 }
 
 // StatsData это то, что хранилище считает по периоду. Ключ дня это номер местного дня: (unix + смещение части
-// периода, в которую попал момент) / 86400.
+// периода, в которую попал момент) / 86400, а у запроса по часам номер местного часа: то же число / 3600.
 type StatsData struct {
-	Paid       map[int64]map[string]int64 // день, касса: сумма оплаченных (и позже возвращённых) платежей, копейки
-	Refunded   map[int64]map[string]int64 // день, касса: возвраты остатка в день возврата, частичные в день последнего
+	Paid       map[int64]map[string]int64 // день или час, касса: сумма оплаченных (и позже возвращённых) платежей, копейки
+	Refunded   map[int64]map[string]int64 // то же по возвратам: остаток в день возврата, частичные в день последнего
 	NewUsers   int
 	Trials     int // абонентов, взявших пробный период; перенесённые из панели и из другого бота не считаются
 	TrialsPaid int // из них оплатили позже начала пробного и до To; в ту же секунду оплачен сам платный пробный

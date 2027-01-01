@@ -172,6 +172,57 @@ func TestOverviewDSTKeepsToday(t *testing.T) {
 	}
 }
 
+// У «сегодня» выручка разложена по местным часам: сегодня по текущий час, вчера весь день. 29 марта в Берлине часа
+// с двух до трёх не было, 25 октября этот час повторился и складывается в один. У других периодов часов нет.
+func TestOverviewHours(t *testing.T) {
+	ctx := context.Background()
+	e := newConsoleEnv(t)
+	if err := e.cfg.Set("summary.tz", "Europe/Berlin"); err != nil {
+		t.Fatal(err)
+	}
+	payAt := func(at time.Time, amount int64) {
+		t.Helper()
+		e.clock.Add(at.Sub(e.clock.Now()))
+		if err := e.c.ConfirmManual(ctx, core.AsActor(owner), e.pending(t, 4001, amount).ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(name string, now, prev map[int]int64, hours int) {
+		t.Helper()
+		o, err := e.c.Overview(ctx, core.AsActor(owner), core.PeriodToday)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantNow, wantPrev := make([]int64, hours), make([]int64, 24)
+		var sumNow, sumPrev int64
+		for h, v := range now {
+			wantNow[h], sumNow = v, sumNow+v
+		}
+		for h, v := range prev {
+			wantPrev[h], sumPrev = v, sumPrev+v
+		}
+		if !slices.Equal(o.Hours, wantNow) || !slices.Equal(o.PrevHours, wantPrev) {
+			t.Errorf("%s: часы %v и %v, ждали %v и %v", name, o.Hours, o.PrevHours, wantNow, wantPrev)
+		}
+		if o.Now.Revenue != sumNow || o.Prev.Revenue != sumPrev || !slices.Equal(o.Days, []int64{sumNow}) || !slices.Equal(o.PrevDays, []int64{sumPrev}) {
+			t.Errorf("%s: выручка %d и %d, дни %v и %v", name, o.Now.Revenue, o.Prev.Revenue, o.Days, o.PrevDays)
+		}
+	}
+	payAt(time.Date(2026, 3, 29, 0, 30, 0, 0, time.UTC), 10000) // 01:30
+	payAt(time.Date(2026, 3, 29, 1, 30, 0, 0, time.UTC), 20000) // 03:30, часы уже переведены
+	check("день перевода вперёд", map[int]int64{1: 10000, 3: 20000}, nil, 4)
+	payAt(time.Date(2026, 3, 30, 9, 59, 0, 0, time.UTC), 30000) // 11:59
+	check("следующий день", map[int]int64{11: 30000}, map[int]int64{1: 10000, 3: 20000}, 12)
+	payAt(time.Date(2026, 10, 25, 0, 10, 0, 0, time.UTC), 40000) // 02:10 до перевода
+	payAt(time.Date(2026, 10, 25, 1, 10, 0, 0, time.UTC), 50000) // 02:10 после перевода
+	check("день перевода назад", map[int]int64{2: 90000}, nil, 3)
+
+	o, err := e.c.Overview(ctx, core.AsActor(owner), core.PeriodWeek)
+	if err != nil || o.Hours != nil || o.PrevHours != nil {
+		t.Errorf("неделя: часы %v и %v (%v)", o.Hours, o.PrevHours, err)
+	}
+}
+
 // Границы каждого периода по поясу summary.tz; без оплат и пробных изменений нет, неизвестный период отклоняется.
 func TestOverviewPeriods(t *testing.T) {
 	ctx := context.Background()

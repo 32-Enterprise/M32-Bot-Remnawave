@@ -98,7 +98,7 @@ func TestHelperTariffPriceNeedsOwnerYes(t *testing.T) {
 	}
 }
 
-// Заявка отказывает, если тариф успел измениться после запроса.
+// «Да» по заявке отказывает конфликтом ErrTariffChanged, если тариф успел измениться после запроса.
 func TestTariffRequestRefusedWhenTariffChanged(t *testing.T) {
 	e := newSecEnv(t)
 	ctx := context.Background()
@@ -119,8 +119,8 @@ func TestTariffRequestRefusedWhenTariffChanged(t *testing.T) {
 	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), changed); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.c.AnswerConfirm(ctx, res.ConfirmID, owner, true); err == nil {
-		t.Fatal("заявка на устаревшее состояние применилась")
+	if err := e.c.AnswerConfirm(ctx, res.ConfirmID, owner, true); !errors.Is(err, core.ErrTariffChanged) {
+		t.Fatalf("заявка на устаревшее состояние: %v, ждали ErrTariffChanged", err)
 	}
 	if got, _ := e.c.Tariff(ctx, base.ID); got.Periods[0].Price != 10000 || got.Devices != 5 {
 		t.Fatalf("тариф: %+v", got)

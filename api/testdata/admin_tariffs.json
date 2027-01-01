@@ -2,6 +2,7 @@
   "tariffs": [
     {
       "id": 7,
+      "version": "54800393f412a014fc4aca86598a65380f4be81f6d930cf6be1406cdabdc1058",
       "name": "Месяц",
       "traffic_bytes": 107374182400,
       "devices": 3,

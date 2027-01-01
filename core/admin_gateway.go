@@ -49,3 +49,21 @@ func (c *Core) checkGatewayKeys(p settingPayload) error {
 	}
 	return nil
 }
+
+// checkGatewayLimits не даёт минимуму кассы стать больше максимума: такая касса не приняла бы ни одной суммы.
+// Ноль и сброс значат «без предела».
+func checkGatewayLimits(p settingPayload, cfg Config) error {
+	name, ok := strings.CutSuffix(p.Key, ".min")
+	if !ok {
+		if name, ok = strings.CutSuffix(p.Key, ".max"); !ok {
+			return nil
+		}
+	}
+	view := draftConfig{base: cfg, over: map[string]string{p.Key: p.Value}}
+	low, high := view.Int(name+".min"), view.Int(name+".max")
+	if low > 0 && high > 0 && low > high {
+		return WithDetail(ErrBadSetting, "минимум "+moneyText(low)+" больше максимума "+moneyText(high)+
+			": касса не примет ни одной суммы")
+	}
+	return nil
+}

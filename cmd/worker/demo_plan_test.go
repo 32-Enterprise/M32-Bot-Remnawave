@@ -29,7 +29,7 @@ type demoPerson struct {
 var demoPeople = []demoPerson{
 	{2001, "ivan", "Иван", "ru", 38, "paid", 1, 30, "yookassa", ""},
 	{2002, "maria_k", "Мария", "ru", 36, "paid", 0, 30, "cryptomus", ""},
-	{2003, "alex_dev", "Alex", "en", 27, "paid", 2, 365, "stars", ""},
+	{2003, "alex_dev", "Alex", "en", 27, "paid", 2, 30, "stars", ""},
 	{2004, "olga.s", "Ольга", "ru", 26, "paid", 0, 90, "yookassa", ""},
 	{2005, "dmitry88", "Дмитрий", "ru", 24, "paid", 1, 90, "manual", ""},
 	{2006, "nastya", "Настя", "ru", 23, "trialpaid", 0, 30, "yookassa", ""},
@@ -62,8 +62,8 @@ var demoFriendOf = map[int64]int64{2003: 2002, 2004: 2001, 2005: 2001, 2011: 200
 
 // plan раскладывает историю витрины по времени.
 func (sd *seeder) plan() {
-	sd.at(45, "тарифы", sd.makeTariffs)
-	sd.at(45, "кампании", func() error {
+	sd.at(demoCrowdDays+2, "тарифы", sd.makeTariffs)
+	sd.at(demoCrowdDays+2, "кампании", func() error {
 		for _, c := range []core.Campaign{{Code: "tgads", Name: "Реклама в Telegram-каналах", PartnerPercent: 0, Active: true},
 			{Code: "blogger", Name: "Обзор у блогера", PartnerPercent: 20, Active: true}} {
 			if _, err := sd.c.SaveCampaign(sd.ctx, sd.owner, c); err != nil {
@@ -72,8 +72,9 @@ func (sd *seeder) plan() {
 		}
 		return nil
 	})
-	sd.at(45, "приглашения", func() error {
-		for _, kv := range [][2]string{{"ref.first_percent", "20"}, {"ref.withdraw", "true"}, {"ref.withdraw_min", "10000"}} {
+	sd.at(demoCrowdDays+2, "приглашения, пробный и поддержка", func() error {
+		for _, kv := range [][2]string{{"ref.first_percent", "20"}, {"ref.withdraw", "true"}, {"ref.withdraw_min", "10000"},
+			{"trial.squads", sqEU}, {"support.contact", "@example_demo_support"}} {
 			if err := sd.setting(kv[0], kv[1]); err != nil {
 				return err
 			}
@@ -92,6 +93,7 @@ func (sd *seeder) plan() {
 	for _, p := range sd.people {
 		sd.person(p)
 	}
+	sd.crowd()
 	sd.extraPayments()
 	sd.withdrawals()
 	sd.at(9, "рассылка", func() error {
@@ -111,13 +113,13 @@ func (sd *seeder) plan() {
 }
 
 // Сквады витрины: фейковая панель заводит их, как настоящая, тарифы на них ссылаются.
-const sqEU, sqAsia, sqWhite = "9b1f0c2e-0000-4000-8000-000000000001", "9b1f0c2e-0000-4000-8000-000000000002", "9b1f0c2e-0000-4000-8000-000000000003"
+const sqEU, sqAsia, sqReserve = "9b1f0c2e-0000-4000-8000-000000000001", "9b1f0c2e-0000-4000-8000-000000000002", "9b1f0c2e-0000-4000-8000-000000000003"
 
 // addDemoSquads заводит сквады витрины в фейковой панели: их видит выбор сквадов в тарифе.
 func addDemoSquads(pn *paneltest.Panel) {
 	pn.AddSquad(sqEU, "Европа")
 	pn.AddSquad(sqAsia, "Азия")
-	pn.AddSquad(sqWhite, "Обход белых списков")
+	pn.AddSquad(sqReserve, "Резерв")
 }
 
 func (sd *seeder) makeTariffs() error {
@@ -125,7 +127,7 @@ func (sd *seeder) makeTariffs() error {
 	for _, t := range []core.Tariff{
 		{Name: "Базовый", Devices: 2, Squads: []string{sqEU}, Active: true, Sort: 1, Periods: []core.Period{{Days: 30, Price: 19900}, {Days: 90, Price: 54900}, {Days: 180, Price: 99900}}},
 		{Name: "Семейный", Devices: 5, Squads: []string{sqEU, sqAsia}, Active: true, Sort: 2, Periods: []core.Period{{Days: 30, Price: 34900}, {Days: 90, Price: 94900}, {Days: 365, Price: 329000}}},
-		{Name: "Про", Devices: 10, TrafficBytes: 500 * gb, Reset: "MONTH", Squads: []string{sqEU, sqAsia, sqWhite}, Active: true, Sort: 3, Periods: []core.Period{{Days: 30, Price: 59000}, {Days: 365, Price: 549000}}},
+		{Name: "Про", Devices: 10, TrafficBytes: 500 * gb, Reset: "MONTH", Squads: []string{sqEU, sqAsia, sqReserve}, Active: true, Sort: 3, Periods: []core.Period{{Days: 30, Price: 59000}, {Days: 365, Price: 549000}}},
 	} {
 		saved, err := sd.c.SaveTariff(sd.ctx, sd.owner, t)
 		if err != nil {
@@ -205,7 +207,7 @@ func (sd *seeder) extraPayments() {
 		{25.5, 2004, "yookassa", 30000, core.PayPaid}, {22, 2002, "cryptomus", 10000, core.PayPaid},
 		{18.5, 2005, "manual", 100000, core.PayPaid}, {15, 2007, "yoomoney", 20000, core.PayPaid},
 		{12.3, 2003, "stars", 25000, core.PayPaid}, {9.1, 2011, "stars", 15000, core.PayPaid},
-		{6.4, 2014, "platega", 60000, core.PayPaid}, {4.2, 2001, "yookassa", 50000, core.PayPaid},
+		{6.4, 2014, "platega", 60000, core.PayPaid}, {5, 2002, "cryptomus", 15000, core.PayPaid}, {4.2, 2001, "yookassa", 50000, core.PayPaid},
 		{2.5, 2006, "yookassa", 20000, core.PayPaid}, {1.2, 2013, "cryptomus", 35000, core.PayPaid},
 		{0.7, 2018, "yookassa", 19900, core.PayPaid}, {0.45, 2001, "yookassa", 50000, core.PayPaid},
 		{0.3, 2007, "stars", 19900, core.PayPaid}, {0.15, 2003, "cryptomus", 34900, core.PayPaid}, {0.1, 2014, "platega", 59000, core.PayPaid},
@@ -256,7 +258,7 @@ func (sd *seeder) withdrawals() {
 		_, err := sd.c.RejectWithdraw(sd.ctx, sd.owner, rejected, "Банк не принимает переводы на эту карту, укажите другую")
 		return err
 	})
-	sd.at(0.5, "заявка на вывод", request(2002, 80000, "Карта 2200 0000 0000 3268", nil))
+	sd.at(0.5, "заявка на вывод", request(2002, 11000, "Карта 2200 0000 0000 3268", nil))
 }
 
 // look задаёт вид: название, палитру, цвета кнопок и фото экрана. Через ядро процесса, сейчас: фото
@@ -276,7 +278,7 @@ func (sd *seeder) look(ctx context.Context, a *app) {
 			sd.skip("настройка " + kv[0] + ": " + err.Error())
 		}
 	}
-	photo := demoPNG(1280, 640, color.RGBA{0x0b, 0x3d, 0x5c, 255}, color.RGBA{0x3f, 0xa7, 0xc9, 255})
+	photo := demoBanner(1280, 640, color.RGBA{0x2f, 0x86, 0x6f, 255}, color.RGBA{0x07, 0x33, 0x29, 255})
 	for _, screen := range []string{core.ScreenDefault, "menu"} {
 		if err := a.core.SetScreenPhoto(ctx, owner, screen, photo); err != nil {
 			sd.skip("фото экрана " + screen + ": " + err.Error())

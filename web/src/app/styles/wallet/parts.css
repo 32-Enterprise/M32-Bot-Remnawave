@@ -1,4 +1,4 @@
-/* Части вида «Кошелёк»: группы строк, квадраты значков, плитки, кнопки, сегмент и выбор. Сетка 4/8, поля 16.
+/* Части вида «Кошелёк»: группы строк, знаки, плитки, кнопки, сегмент и выбор. Сетка 4/8, поля 16.
    Радиусы: листы 28, группы и плитки 20, кнопки 14, значки 8 и 12, пилюли круглые. Глубина из разницы тонов,
    тени только у плавающего. Цели касания от 44: мелкие кнопки добирают поле невидимым ::after. */
 
@@ -152,7 +152,7 @@
   pointer-events: none;
 }
 .w-row {
-  --inset: 58px;
+  --inset: 16px;
   position: relative;
   display: flex;
   align-items: center;
@@ -163,11 +163,11 @@
   text-align: left;
 }
 .w-row.big {
-  --inset: 68px;
   min-height: 68px;
 }
-.w-row.plain {
-  --inset: 16px;
+/* У строки со знаком черта идёт от текста. */
+.w-row:has(> .w-sq) {
+  --inset: 56px;
 }
 /* Разделитель от текста, а не от края группы. */
 .w-row + .w-row::before {
@@ -200,48 +200,22 @@
   color: var(--danger);
   font-weight: 500;
 }
+/* Знак строки: сам рисунок без подложки, цвет по смыслу. */
 .w-sq {
-  --c: var(--w-sq-brand);
-  width: 30px;
-  height: 30px;
+  --c: var(--text);
+  width: 28px;
+  height: 28px;
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: 8px;
-  background: var(--c);
-  color: var(--w-on-sq);
+  color: var(--c);
 }
 .w-sq .w-i {
-  width: 18px;
-  height: 18px;
-}
-.w-sq.lg {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-}
-.w-sq.lg .w-i {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
 }
 .w-sq.add {
-  background: var(--w-tint);
   color: var(--link);
-}
-/* Значок операции: нейтральный круг, чтобы список отличался от квадратов разделов. */
-.w-op {
-  width: 40px;
-  height: 40px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--w-fill);
-  color: var(--text);
-}
-.w-op .w-i {
-  width: 20px;
-  height: 20px;
 }
 .w-t {
   flex: 1;

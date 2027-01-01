@@ -28,6 +28,15 @@ func (s Subscription) InGrace(now time.Time) bool {
 	return s.Status == SubActive && !s.GraceUntil.IsZero() && now.Before(s.GraceUntil)
 }
 
+// consentPlan это тариф и срок, на которые у подписки берётся согласие на автоплатёж: у платного пробного это тариф
+// после него.
+func (s Subscription) consentPlan() (tariffID int64, days int) {
+	if s.Trial {
+		return s.AfterTariffID, s.AfterDays
+	}
+	return s.TariffID, s.PeriodDays
+}
+
 // EndsAt это когда панель отключит абонента: конец мягкого доступа, а без него срок подписки.
 func (s Subscription) EndsAt() time.Time {
 	if !s.GraceUntil.IsZero() {
@@ -106,12 +115,19 @@ func (s *Subscription) addPaidDays(tariffID int64, days int, price int64, now ti
 
 // addGiftDays это подаренный срок тарифа: как покупка, но докупленные устройства подарком не продлеваются, а возврат
 // платежа срезает дни по цене своей покупки, не подарка. Свой срок уже кончился: своих оплаченных дней больше нет.
+// Срок и цена продления у оплаченной подписки этого тарифа остаются её: подарок другой длины не меняет сумму
+// автопродления и согласие на автоплатёж.
 func (s *Subscription) addGiftDays(tariffID int64, days int, price int64, now time.Time) bool {
 	s.endPaidDevices(now)
 	if !s.running(now) {
 		s.PaidDays, s.PaidPrice = 0, 0
 	}
-	return s.addTariffDays(tariffID, days, price, now)
+	own, period, ownPrice := s.ownTariff(tariffID) && s.Price > 0, s.PeriodDays, s.Price
+	fromGrace := s.addTariffDays(tariffID, days, price, now)
+	if own {
+		s.PeriodDays, s.Price = period, ownPrice
+	}
+	return fromGrace
 }
 
 // addTariffDays продлевает подписку сроком тарифа: тариф, срок и цена подписки становятся этим сроком, пробный

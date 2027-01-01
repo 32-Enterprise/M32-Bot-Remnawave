@@ -57,6 +57,18 @@ describe('методы моста зовут модель кабинета', () 
     expect(tariffs).toHaveBeenCalledTimes(2)
   })
 
+  it('тарифы для подарка: только продаваемые, свой скрытый тариф в них не попадает', async () => {
+    const own = golden<TariffsResponse>('tariffs')
+    const sold: TariffsResponse = { tariffs: own.tariffs.slice(1) }
+    const tariffs = vi.fn(async () => own)
+    const giftTariffs = vi.fn(async () => sold)
+    const s = setup({ tariffs, giftTariffs })
+    expect(await s.call('tariffs', { gift: true })).toEqual(sold)
+    expect(await s.call('tariffs')).toEqual(own)
+    expect(await s.call('tariffs', { gift: false })).toEqual(own)
+    expect([giftTariffs.mock.calls.length, tariffs.mock.calls.length]).toEqual([1, 1])
+  })
+
   it('quote: цена от сервера', async () => {
     const q: QuoteResponse = { price: 34_900, balance: 0, missing: 34_900, queued: false, starts_at: null }
     const quote = vi.fn(async () => q)

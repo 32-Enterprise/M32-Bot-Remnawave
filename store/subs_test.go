@@ -80,14 +80,14 @@ func TestPendingBuyReplace(t *testing.T) {
 		return err
 	})
 	tx(t, s, func(tx core.Tx) error {
-		return tx.SetPendingBuy(core.PendingBuy{UserID: uid, TariffID: tid, Days: 30, CreatedAt: tNow})
+		return tx.SetPendingBuy(core.PendingBuy{UserID: uid, TariffID: tid, Days: 30, Price: 1, CreatedAt: tNow})
 	})
 	tx(t, s, func(tx core.Tx) error {
-		return tx.SetPendingBuy(core.PendingBuy{UserID: uid, TariffID: tid, Days: 90, CreatedAt: tNow})
+		return tx.SetPendingBuy(core.PendingBuy{UserID: uid, TariffID: tid, Days: 90, Price: 2, CreatedAt: tNow})
 	})
 	tx(t, s, func(tx core.Tx) error {
 		pb, err := tx.PendingBuy(uid)
-		if err == nil && (pb.Days != 90 || !pb.CreatedAt.Equal(tNow)) {
+		if err == nil && (pb.Days != 90 || pb.Price != 2 || !pb.CreatedAt.Equal(tNow)) {
 			t.Errorf("выбор не заменился: %+v", pb)
 		}
 		return err

@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Защита от перебора промокодов: не больше promoTries неверных кодов за promoWindow с одного абонента
+// Защита от перебора промокодов: не больше promoTries несуществующих кодов за promoWindow с одного абонента
 // и не больше promoAllTries со всех вместе, чтобы перебор с пачки аккаунтов тоже упёрся в предел.
 const (
 	promoTries    = 10
@@ -28,7 +28,9 @@ var promoLookRe = regexp.MustCompile(`^[A-Z0-9_-]{3,32}$`)
 // normCode приводит код к виду из базы: без пробелов по краям, заглавными.
 func normCode(code string) string { return strings.ToUpper(strings.TrimSpace(code)) }
 
-// SavePromo создаёт или меняет промокод от имени админа с правом «промокоды».
+// SavePromo создаёт или меняет промокод от имени админа с правом «промокоды». Правка несёт версию формы
+// (Promo.Version, прочитанную вместе с кодом): код успели изменить после чтения, и правка отказывает ErrPromoChanged,
+// так что форма, открытая до чужого выключения, код снова не включает. Отдаёт код с новой версией.
 func (c *Core) SavePromo(ctx context.Context, actor Actor, p Promo) (Promo, error) {
 	p.Code = normCode(p.Code)
 	if !promoCodeRe.MatchString(p.Code) || p.Value <= 0 || p.MaxUses < 0 ||
@@ -39,9 +41,32 @@ func (c *Core) SavePromo(ctx context.Context, actor Actor, p Promo) (Promo, erro
 		p.CreatedAt = c.clock.Now()
 	}
 	err := c.asAdmin(ctx, actor, PermPromo, "promo.save", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
+		if p.ID != 0 {
+			old, err := tx.PromoByID(p.ID)
+			if err != nil {
+				return "", nil, err
+			}
+			if promoPrint(old) != p.Version {
+				return "", nil, ErrPromoChanged
+			}
+		}
 		return c.savePromoTx(ctx, tx, a, &p, now)
 	})
-	return p, err
+	if err != nil {
+		return p, err
+	}
+	p.Version = promoPrint(p)
+	return p, nil
+}
+
+// promoPrint это версия промокода для формы правки: отпечаток полей, которые меняет админ. Число активаций и время
+// создания в неё не входят: активации идут сами, и форма от них не устаревает.
+func promoPrint(p Promo) string {
+	var until int64
+	if !p.ExpiresAt.IsZero() {
+		until = p.ExpiresAt.Unix()
+	}
+	return fingerprint([]any{p.ID, p.Code, p.Kind, p.Value, p.TariffID, p.MaxUses, p.NewOnly, until, p.Active})
 }
 
 // maxPromoMoney это самая большая сумма денежного промокода: 10 000 ₽ в копейках.
@@ -49,28 +74,24 @@ const maxPromoMoney = 1_000_000
 
 // savePromoTx сохраняет промокод внутри транзакции действия админа. Промокод на деньги и на дни это ценность
 // абонентам, поэтому его заводит и включает только админ с правом grant, а помощник так начисляющий шлёт владельцу тревогу.
-// У промокода на дни предел активаций обязателен: не задан, ставится 1, больше promo.days_max_uses нельзя.
-// У промокода на деньги предел активаций тоже обязателен: без него код не сохраняется и не включается
-// (новые аккаунты Telegram бесплатны, а деньги с баланса уходят на другой аккаунт подарком).
+// Предел активаций обязателен: без него код не сохраняется и не включается (новые аккаунты Telegram бесплатны,
+// а деньги с баланса уходят на другой аккаунт подарком). У промокода на дни он не больше promo.days_max_uses.
 func (c *Core) savePromoTx(ctx context.Context, tx Tx, a Admin, p *Promo, now time.Time) (string, map[string]string, error) {
 	if permits(a, PermGrant) != nil {
 		// Второе право решает вид промокода: отказ пишется в журнал с видом, транзакция откатывается.
 		return "", nil, refuse("promo.save."+string(p.Kind), ErrForbidden)
 	}
+	if p.MaxUses == 0 {
+		return "", nil, WithDetail(ErrInvalid, "промокоду нужен лимит активаций, от 1")
+	}
 	if p.Kind == PromoMoney {
-		if p.MaxUses == 0 {
-			return "", nil, WithDetail(ErrInvalid, "у промокода на деньги нужен лимит активаций")
-		}
 		if err := c.helperMoney(ctx, tx, a, "promo.save", 0, p.Value, now); err != nil {
 			return "", nil, err
 		}
 	}
 	if p.Kind == PromoDays {
-		if p.MaxUses == 0 {
-			p.MaxUses = 1
-		}
-		if int64(p.MaxUses) > c.cfg.Int("promo.days_max_uses") {
-			return "", nil, ErrInvalid
+		if limit := c.cfg.Int("promo.days_max_uses"); int64(p.MaxUses) > limit {
+			return "", nil, WithDetail(ErrInvalid, "активаций у промокода на дни не больше "+itoa(limit)+" (настройка promo.days_max_uses)")
 		}
 		if err := c.ownerWeb(ctx, tx, a, "promo.days", p.Code+", "+itoa(p.Value)+" дн., активаций "+itoa(int64(p.MaxUses)), now); err != nil {
 			return "", nil, err
@@ -98,9 +119,10 @@ func (c *Core) savePromoTx(ctx context.Context, tx Tx, a Admin, p *Promo, now ti
 		"active": strconv.FormatBool(p.Active)}, nil
 }
 
-// ApplyPromo активирует промокод. Регистр и пробелы по краям не важны. Каждая попытка засчитывается заранее,
-// своей транзакцией, а удачная возвращает попытку назад. После 10 неудачных за 10 минут любые попытки
-// отклоняются до конца окна, даже верные. Так пачка параллельных запросов счётчик не обходит.
+// ApplyPromo активирует промокод. Регистр и пробелы по краям не важны. Попытку тратит только код, которого нет: она
+// считается той же транзакцией, что ищет код, поэтому пачка параллельных запросов счётчик не обходит. После
+// 10 таких за 10 минут любые попытки отклоняются до конца окна, даже верные. Код, который есть, но этому абоненту
+// не подошёл (выключен, истёк, закончился, уже использован), подбором не считается: отказ откатывает и счётчик.
 func (c *Core) ApplyPromo(ctx context.Context, userID int64, code string) (Promo, error) {
 	if err := c.Need(FeaturePromo); err != nil {
 		return Promo{}, err
@@ -113,28 +135,25 @@ func (c *Core) ApplyPromo(ctx context.Context, userID int64, code string) (Promo
 	}
 	key := "promo:" + itoa(userID)
 	now := c.clock.Now()
-	alarm := false
-	if err := c.tx(ctx, func(tx Tx) error {
-		if err := countTry(tx, key, promoTries, promoWindow, now); err != nil {
-			return err
-		}
-		err := countTry(tx, promoAllKey, promoAllTries, promoWindow, now)
-		alarm = errors.Is(err, ErrTooManyTries)
-		return err
-	}); err != nil {
-		if alarm {
-			c.promoAlarm(ctx, now)
-		}
-		return Promo{}, err
-	}
-
 	var out Promo
+	alarm, wrong := false, false
 	err := c.tx(ctx, func(tx Tx) error {
 		u, err := activeUser(tx, userID)
 		if err != nil {
 			return err
 		}
+		if err := countTry(tx, key, promoTries, promoWindow, now); err != nil {
+			return err
+		}
+		if err := countTry(tx, promoAllKey, promoAllTries, promoWindow, now); err != nil {
+			alarm = errors.Is(err, ErrTooManyTries)
+			return err
+		}
 		p, err := tx.Promo(normCode(code))
+		if errors.Is(err, ErrNotFound) {
+			wrong = true // транзакция проходит: засчитанная попытка остаётся
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -157,8 +176,11 @@ func (c *Core) ApplyPromo(ctx context.Context, userID int64, code string) (Promo
 		}
 		return untry(tx, promoAllKey)
 	})
-	if errors.Is(err, ErrNotFound) {
-		return out, ErrPromoNotFound
+	if alarm {
+		c.promoAlarm(ctx, now)
+	}
+	if wrong {
+		return Promo{}, ErrPromoNotFound
 	}
 	return out, err
 }

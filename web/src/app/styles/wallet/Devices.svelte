@@ -9,7 +9,7 @@
   import { devicesLoader } from '../../model/data'
   import { deviceDetails, deviceLimit, DevicesFlow, deviceTitle } from '../../model/devices.svelte'
   import Capacity from './Capacity.svelte'
-  import { deviceMark } from './device'
+  import { deviceIcon } from './device'
   import DeviceSheet from './DeviceSheet.svelte'
   import Empty from './Empty.svelte'
   import Head from './Head.svelte'
@@ -46,9 +46,8 @@
         {:else}
           <section class="w-group w-rise d2">
             {#each d.devices as dev (dev.hwid)}
-              {@const mark = deviceMark(dev)}
               <div class="w-row big">
-                <span class="w-sq lg" style:--c={mark.color}><I name={mark.icon} /></span>
+                <span class="w-sq"><I name={deviceIcon(dev)} /></span>
                 <button class="w-t name" type="button" onclick={() => flow.rename(dev)}>
                   <b>{deviceTitle(dev)}</b>
                   {#if deviceDetails(dev, $t)}<small>{deviceDetails(dev, $t)}</small>{/if}
@@ -59,7 +58,7 @@
               </div>
             {/each}
             <button class="w-row big link w-tap" type="button" onclick={() => router.go('/connect')}>
-              <span class="w-sq lg add" aria-hidden="true"><I name="plus" /></span>
+              <span class="w-sq add" aria-hidden="true"><I name="plus" /></span>
               <span class="w-t">{$t('app.wallet_device_add')}</span>
             </button>
           </section>

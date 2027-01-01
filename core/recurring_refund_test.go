@@ -126,3 +126,33 @@ func TestRefundedAttemptBalanceRenews(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Списание этого срока вернули, подписка ушла в мягкий доступ: автоплатёж в мягком доступе тот же срок не списывает.
+func TestRefundedAttemptNotRetriedInGrace(t *testing.T) {
+	e := newRecEnv(t)
+	graceOn(t, e.env)
+	e.subscribe(t, pmRef)
+	ctx := context.Background()
+	end := e.sub(t).ExpiresAt
+	e.gw.LoseResponse = true
+	e.beforeEnd(t, 20)
+	e.charge(t)
+	e.refundCharge(t, true)
+	e.clock.Add(end.Sub(e.clock.Now()) + time.Minute)
+	if n, err := e.c.ExpireDue(ctx); err != nil || n != 0 {
+		t.Fatalf("подписка не ушла в мягкий доступ: %d %v", n, err)
+	}
+	if s := e.sub(t); !s.InGrace(e.clock.Now()) {
+		t.Fatalf("подписка не в мягком доступе: %+v", s)
+	}
+	for range 3 {
+		e.charge(t)
+		e.clock.Add(25 * time.Hour)
+	}
+	if n := len(e.gw.Charges()); n != 1 || e.sent("notify.recurring_retry") != 0 {
+		t.Fatalf("списаний %d, сообщений о повторе %d: возвращённое списание повторили в мягком доступе", n, e.sent("notify.recurring_retry"))
+	}
+	if cs := e.consent(t); cs.Status != core.ConsentActive || cs.Fails != 0 {
+		t.Fatalf("согласие: %+v", cs)
+	}
+}

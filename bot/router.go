@@ -70,6 +70,9 @@ func (b *Bot) onPrivate(ctx context.Context, m *tg.Message) error {
 	if m.SuccessfulPayment != nil || m.RefundedPayment != nil {
 		return b.onPayment(ctx, m)
 	}
+	if !m.HasContent() {
+		return nil // служебное сообщение (закрепление, таймер автоудаления, обои): не вопрос и не ввод, ответа нет
+	}
 	r, ok, err := b.enter(ctx, *m.From, m.Chat.ID, "", refFromStart(m.Text), campaignFromStart(m.Text))
 	if err != nil || !ok {
 		return err

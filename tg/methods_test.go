@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -154,4 +155,38 @@ func sameJSON(t *testing.T, a, b string) bool {
 		t.Fatal(err)
 	}
 	return reflect.DeepEqual(x, y)
+}
+
+// Заголовок счёта до 32 знаков и описание до 255: длиннее Telegram отклоняет счёт целиком, поэтому лишнее обрезается.
+func TestInvoiceTextsFitTelegram(t *testing.T) {
+	type sent struct{ Title, Description string }
+	var got []sent
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var p sent
+		_ = json.NewDecoder(r.Body).Decode(&p)
+		got = append(got, p)
+		if strings.HasSuffix(r.URL.Path, "/createInvoiceLink") {
+			_, _ = w.Write([]byte(`{"ok":true,"result":"https://t.me/$abc"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"ok":true,"result":{"message_id":1}}`))
+	}))
+	defer srv.Close()
+	c := newTestClient(srv)
+	ctx := context.Background()
+	long := InvoiceParams{Title: "Подписка Безлимит на 3 устройства", Description: strings.Repeat("я", 256), Payload: "p", Currency: "XTR"}
+	if _, err := c.SendInvoice(ctx, long); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.CreateInvoiceLink(ctx, long); err != nil {
+		t.Fatal(err)
+	}
+	fit := InvoiceParams{Title: strings.Repeat("я", 32), Description: strings.Repeat("я", 255), Payload: "p", Currency: "XTR"}
+	if _, err := c.SendInvoice(ctx, fit); err != nil {
+		t.Fatal(err)
+	}
+	cut := sent{"Подписка Безлимит на 3 устройст…", strings.Repeat("я", 254) + "…"}
+	if want := []sent{cut, cut, {fit.Title, fit.Description}}; !slices.Equal(got, want) {
+		t.Fatalf("ушло %+v", got)
+	}
 }

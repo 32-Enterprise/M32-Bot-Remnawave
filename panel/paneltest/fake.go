@@ -38,9 +38,11 @@ type User struct {
 	TrafficMax  int64
 	Strategy    string
 	DeviceLimit int64
-	Squads      []string
-	Description string
-	Devices     []string
+	// DeviceShared: своего лимита устройств нет (в ответе null), панель берёт общий.
+	DeviceShared bool
+	Squads       []string
+	Description  string
+	Devices      []string
 	// DeviceDetails это подробности устройств по HWID. Нет записи: iOS, iPhone, без user agent.
 	DeviceDetails map[string]DeviceDetail
 	CreatedAt     time.Time
@@ -60,6 +62,8 @@ type Panel struct {
 	squads []Squad
 	nextID int64
 	force  int
+	empty  int    // код ответа без тела, ноль: отвечать как обычно
+	moved  string // Location ответа без тела
 	calls  map[string]int
 	now    func() time.Time
 }
@@ -93,6 +97,14 @@ func (p *Panel) Force(status int) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.force = status
+}
+
+// Empty заставляет панель отвечать на всё кодом status без тела, а с location ещё и заголовком Location: так отвечает
+// перенаправление со старого адреса панели или маршрут прокси без совпадения. Ничего не меняет. Ноль отключает.
+func (p *Panel) Empty(status int, location string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.empty, p.moved = status, location
 }
 
 // Calls говорит, сколько раз вызвали маршрут, например "POST /api/users".
@@ -171,6 +183,13 @@ func (p *Panel) serve(w http.ResponseWriter, r *http.Request) {
 	p.calls[route]++
 	if p.force != 0 {
 		fail(w, p.force, "forced failure")
+		return
+	}
+	if p.empty != 0 {
+		if p.moved != "" {
+			w.Header().Set("Location", p.moved)
+		}
+		w.WriteHeader(p.empty)
 		return
 	}
 	if r.Header.Get("Authorization") != "Bearer "+Token {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // «Ещё» в виде «Кошелёк»: кошелёк с пополнением и историей, друзья, разделы группами строк с цветным значком,
+  // «Ещё» в виде «Кошелёк»: кошелёк с пополнением и историей, друзья, разделы группами строк,
   // поддержка, документы шторкой; в браузере выход. Какие разделы видны, решает модель
   // (model/sections.ts): выключенный владельцем раздел пропадает.
   import { useT } from '../../../lib/context'
@@ -13,7 +13,6 @@
   import I from './I.svelte'
   import MoreFriends from './MoreFriends.svelte'
   import MorePurse from './MorePurse.svelte'
-  import { rowLook } from './more'
 
   const t = useT()
   const app = useApp()
@@ -40,16 +39,13 @@
     {#each [rows(MORE_MONEY, m.features), rows(MORE_ACCOUNT, m.features)] as group, i (i)}
       <section class="w-group w-gap">
         {#each group as s (s.to)}
-          {@const look = rowLook(s.to)}
           <button class="w-row w-tap" type="button" onclick={() => router.go(s.to)}>
-            <span class="w-sq" style:--c={look.color}><I name={look.icon} /></span>
             <span class="w-t"><b>{$t(s.key)}</b></span>
             <I name="chev" chev />
           </button>
         {/each}
         {#if i === 1 && supportOn(m)}
           <button class="w-row w-tap" type="button" onclick={() => openChat(tg, win, supportLink(m))}>
-            <span class="w-sq" style:--c="var(--w-sq-cyan)"><I name="chat" /></span>
             <span class="w-t"><b>{$t('app.tile_support')}</b></span>
             {#if supportPlace(m)}<span class="w-v quiet"><b>{$t('app.wallet_in_tg')}</b></span>{/if}
             <I name="ext" chev />
@@ -58,7 +54,6 @@
         {#if i === 1}
           {#each m.links ?? [] as l, k (k)}
             <button class="w-row w-tap" type="button" onclick={() => openChat(tg, win, l.url)}>
-              <span class="w-sq" style:--c="var(--w-sq-gray)"><I name="link" /></span>
               <span class="w-t"><b>{l.text}</b></span>
               <I name="ext" chev />
             </button>
@@ -66,7 +61,6 @@
         {/if}
         {#if i === 1 && (m.legal?.offer_url || m.legal?.privacy_url)}
           <button class="w-row w-tap" type="button" onclick={() => (docs = true)}>
-            <span class="w-sq" style:--c="var(--w-sq-gray)"><I name="doc" /></span>
             <span class="w-t"><b>{$t('app.wallet_docs')}</b></span>
             <I name="chev" chev />
           </button>
@@ -83,7 +77,7 @@
     {#if docs && m.legal}
       {@const legal = m.legal}
       <Drawer labelledby="more-docs" onclose={() => (docs = false)}>
-        <span class="w-sq xl mark" style:--c="var(--w-sq-gray)"><I name="doc" /></span>
+        <span class="w-sq xl mark"><I name="doc" /></span>
         <h2 class="w-title" id="more-docs">{$t('app.wallet_docs')}</h2>
         <section class="w-group list">
           {#each docsOf(legal) as d (d.key)}

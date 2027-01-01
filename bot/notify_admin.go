@@ -18,6 +18,7 @@ var topicMu sync.Mutex
 // Admin шлёт событие в тему группы по его виду. Тема выключена или группы нет: молчим.
 // Тревоги безопасности владельцу в личку идут отдельной задачей (Owner), тема «Безопасность» не выключается.
 func (b *Bot) Admin(ctx context.Context, n core.AdminTask) error {
+	ctx = tg.NoWait(ctx)
 	if n.Topic != core.TopicSecurity && !b.cfg.Bool("notify."+n.Topic) {
 		return nil
 	}
@@ -34,7 +35,11 @@ func (b *Bot) Admin(ctx context.Context, n core.AdminTask) error {
 	if strings.HasPrefix(n.Key, "admin.withdraw_") {
 		rows = b.withdrawRows(r, n.Vars["id"])
 	}
-	return b.toTopic(ctx, ch, n.Topic, Screen{Text: text, Rows: rows})
+	err = b.toTopic(ctx, ch, n.Topic, Screen{Text: text, Rows: rows})
+	if errors.Is(err, errChatGone) {
+		return nil // группу отвязали: событие слать некуда, как без группы
+	}
+	return queueErr(err)
 }
 
 // withdrawRows это кнопка под событием о заявке на вывод: открыть заявку в админке, там реквизиты и решение.
@@ -49,9 +54,10 @@ func (b *Bot) withdrawRows(r *req, id string) [][]Button {
 
 // Owner шлёт тревогу безопасности владельцу в личку.
 func (b *Bot) Owner(ctx context.Context, n core.AdminTask) error {
+	ctx = tg.NoWait(ctx)
 	text, _ := b.eventText(ctx, b.sysReq(), n)
 	_, err := b.api.SendMessage(ctx, tg.SendParams{ChatID: b.owner, Text: text, ParseMode: "HTML", DisablePreview: true})
-	return err
+	return queueErr(err)
 }
 
 // eventText собирает текст события: копейки рублями, абонент ссылкой. Отдаёт и id абонента для кнопок.
@@ -75,8 +81,25 @@ func (b *Bot) toTopic(ctx context.Context, ch core.AdminChat, topic string, s Sc
 	})
 }
 
-// inTopic выполняет send в теме. Тему удалили в группе: создаёт её заново и повторяет один раз.
+// errChatGone значит, что бота нет в группе уведомлений и ядро её отвязало: слать туда больше нечего.
+var errChatGone = errors.New("бота нет в группе уведомлений")
+
+// inTopic выполняет send в теме. Бота убрали из группы или группы нет: ядро отвязывает её (ChatLost), ответ
+// errChatGone.
 func (b *Bot) inTopic(ctx context.Context, ch core.AdminChat, topic string, send func(thread int) error) error {
+	err := b.sendTopic(ctx, ch, topic, send)
+	var te *tg.Error
+	if !errors.As(err, &te) || !te.IsChatGone() {
+		return err
+	}
+	if err := b.core.ChatLost(ctx, ch.ChatID); err != nil {
+		return err
+	}
+	return errChatGone
+}
+
+// sendTopic выполняет send в теме. Тему удалили в группе: создаёт её заново и повторяет один раз.
+func (b *Bot) sendTopic(ctx context.Context, ch core.AdminChat, topic string, send func(thread int) error) error {
 	thread, err := b.topic(ctx, ch, topic, false)
 	if err != nil {
 		return err
@@ -139,6 +162,7 @@ func (b *Bot) adminRows(r *req, topic string, uid int64, banned bool) [][]Button
 // Confirm шлёт админу в личку подтверждение. Вход: три кода и «Это не я». Остальное: «Да» и «Нет»,
 // а перед ними сообщение абонентам, если действие его рассылает.
 func (b *Bot) Confirm(ctx context.Context, n core.ConfirmTask) error {
+	ctx = tg.NoWait(ctx)
 	r := &req{lang: b.lang("")}
 	id := n.ConfirmID
 	var s Screen
@@ -154,8 +178,8 @@ func (b *Bot) Confirm(ctx context.Context, n core.ConfirmTask) error {
 	} else {
 		// Сообщение абонентам владелец видит таким, каким его получат они: подтверждает то, что видел.
 		if p := n.Preview; p != nil {
-			if err := b.Send(ctx, n.AdminTgID, p.Text, p.ButtonText, p.ButtonURL); err != nil {
-				return err
+			if err := b.sendText(ctx, n.AdminTgID, p.Text, p.ButtonText, p.ButtonURL); err != nil {
+				return err // 429 уже отдан как *core.RetryAfter
 			}
 		}
 		vars := map[string]string{"kind": n.Kind, "by": n.Vars["by"], "ip": n.Vars["ip"], "details": confirmDetails(n.Vars)}
@@ -163,7 +187,7 @@ func (b *Bot) Confirm(ctx context.Context, n core.ConfirmTask) error {
 		s.Rows = [][]Button{{b.btn(r, "btn.yes", data("cf", id, "y")), b.btn(r, "btn.no", data("cf", id, "n"))}}
 	}
 	_, err := b.api.SendMessage(ctx, tg.SendParams{ChatID: n.AdminTgID, Text: s.Text, ParseMode: "HTML", Markup: s.markup(), DisablePreview: true})
-	return err
+	return queueErr(err)
 }
 
 // confirmDetails пишет остальные подстановки подтверждения строками «ключ: значение».

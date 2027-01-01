@@ -51,7 +51,7 @@ func newWorld(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	// Сквады пробного выбраны, как у настроенного бота: без них пробный не выдаётся.
-	if err := cfg.Set("trial.squads", "sq-trial"); err != nil {
+	if err := cfg.Set("trial.squads", "11111111-1111-4111-8111-111111111111"); err != nil {
 		t.Fatal(err)
 	}
 	s := store.NewCoreStore(db)

@@ -23,9 +23,9 @@ func init() {
 var _ core.Notifier = (*Bot)(nil)
 
 // moneyVars это подстановки, в которых ядро передаёт копейки: бот пишет их рублями. want и got это ожидаемая и
-// пришедшая сумма в тревоге о неверной сумме. Сумму не в рублях ядро шлёт готовой строкой с кодом валюты, её бот
-// не трогает.
-var moneyVars = map[string]bool{"amount": true, "missing": true, "revenue": true, "want": true, "got": true}
+// пришедшая сумма в тревоге о неверной сумме, was прежняя цена. Сумму не в рублях ядро шлёт готовой строкой с кодом
+// валюты, её бот не трогает.
+var moneyVars = map[string]bool{"amount": true, "missing": true, "revenue": true, "was": true, "want": true, "got": true}
 
 // userButton это кнопка следующего шага под уведомлением абоненту: куда ведёт и какой текст. Уведомление без
 // кнопки тест пропускает, только если оно в списке noticeNoButton с причиной.
@@ -62,6 +62,7 @@ var userButton = map[string][2]string{
 	"notify.gift_refunded":           {"btn.balance", "bal"},
 	"notify.gift_closed_rest":        {"btn.balance", "bal"},
 	"notify.gift_plan_dropped":       {"btn.buy", "buy"},
+	"notify.price_changed":           {"btn.buy", "buy"},
 	"notify.plan_closed_rest":        {"btn.balance", "bal"},
 	"notify.bought_queued":           {"btn.sub", "sub"},
 	"notify.plan_started":            {"btn.sub", "sub"},
@@ -71,6 +72,8 @@ var userButton = map[string][2]string{
 	"notify.recurring_past_due":      {"btn.extend", "buy"},
 	"notify.recurring_sub_covered":   {"btn.balance", "bal"},
 	"notify.recurring_sub_stray":     {"btn.balance", "bal"},
+	"notify.stars_sub_twice":         {"btn.balance", "bal"},
+	"notify.stars_no_devices":        {"btn.sub", "sub"},
 	"notify.trial_ending":            {"btn.buy", "buy"},
 	"notify.trial_expired":           {"btn.buy", "buy"},
 	"notify.trial_traffic":           {"btn.buy", "buy"},
@@ -84,6 +87,7 @@ var noticeHelp = map[string]bool{"notify.not_connected": true}
 // нажимал «Старт»): отметка «недоступен», задача считается выполненной, чтобы очередь не повторяла её впустую.
 // Отметку снимает его следующее сообщение боту. Недоступен прежний чат: задача выполнена без отметки.
 func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
+	ctx = tg.NoWait(ctx)
 	u, err := b.core.User(ctx, n.UserID)
 	if err != nil {
 		return err
@@ -120,6 +124,16 @@ func (b *Bot) User(ctx context.Context, n core.NotifyTask) error {
 			return nil
 		}
 		return b.core.MarkUnreachable(ctx, u.ID)
+	}
+	return queueErr(err)
+}
+
+// queueErr отдаёт очереди ответ 429 как *core.RetryAfter: задача ждёт срок, который назвал Telegram. Методы
+// очереди (User, Admin, Owner, Confirm) шлют в контексте tg.NoWait, и проход не ждёт этот срок внутри запроса.
+func queueErr(err error) error {
+	var te *tg.Error
+	if errors.As(err, &te) && te.Code == 429 {
+		return &core.RetryAfter{Seconds: te.RetryAfter}
 	}
 	return err
 }

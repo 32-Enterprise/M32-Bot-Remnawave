@@ -109,6 +109,9 @@ func (c *Core) AdminSearch(ctx context.Context, actor Actor, text string) (Searc
 		if out.Promos, err = c.store.SearchPromos(ctx, normCode(q.Text), searchLimit); err != nil {
 			return out, err
 		}
+		for i := range out.Promos {
+			out.Promos[i].Version = promoPrint(out.Promos[i])
+		}
 	}
 	if allowed(a, PermStats) {
 		if out.Campaigns, err = c.searchCampaigns(ctx, q.Text); err != nil {

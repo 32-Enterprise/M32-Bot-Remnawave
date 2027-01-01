@@ -28,7 +28,6 @@
 
 <section class="w-group w-gap w-rise d2">
   <button class="head w-tap" type="button" onclick={() => router.go('/ref')}>
-    <span class="w-sq lg" style:--c="var(--w-sq-pink)"><I name="users" /></span>
     <span class="w-t"><b>{$t('app.wallet_friends')}</b><small>{refTile(r, $t, 'app.wallet_ref_hint')}</small></span>
     <I name="chev" chev />
   </button>

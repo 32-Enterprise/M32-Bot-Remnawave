@@ -25,7 +25,7 @@ func TestPromoInputWaitsUntilSuccess(t *testing.T) {
 		t.Fatalf("неверный код ушёл в поддержку: %s", render(calls))
 	}
 	// Стикер или фото вместо кода: просьба прислать текстом, ожидание остаётся.
-	e.text(t, userTg, "")
+	e.raw(t, stickerMsg)
 	if got := render(e.api.take()); !strings.Contains(got, "текстом") || !strings.Contains(got, "Отмена → m") {
 		t.Fatalf("не текст при ожидании промокода: %s", got)
 	}

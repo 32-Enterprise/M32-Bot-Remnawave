@@ -15,9 +15,12 @@ type AdminPeriod struct {
 	Price int64 `json:"price"`
 }
 
-// AdminTariff это тариф для правки: все поля, которые меняет админ.
+// AdminTariff это тариф для правки: все поля, которые меняет админ. Version это версия тарифа из списка: правка
+// отправляет её обратно, и если тариф успели изменить, сервер отвечает 409 (E3062), а форму открывают заново.
+// У нового тарифа версия пустая.
 type AdminTariff struct {
 	ID           int64         `json:"id"`
+	Version      string        `json:"version"`
 	Name         string        `json:"name"`
 	TrafficBytes int64         `json:"traffic_bytes"` // 0 без лимита
 	Devices      int           `json:"devices"`       // 0 без лимита
@@ -47,7 +50,7 @@ type AdminTariffList struct {
 }
 
 func tariffDTO(t core.Tariff) AdminTariff {
-	out := AdminTariff{ID: t.ID, Name: t.Name, TrafficBytes: t.TrafficBytes, Devices: t.Devices, Reset: t.Reset,
+	out := AdminTariff{ID: t.ID, Version: t.Version, Name: t.Name, TrafficBytes: t.TrafficBytes, Devices: t.Devices, Reset: t.Reset,
 		Squads: append([]string{}, t.Squads...), Active: t.Active, Sort: t.Sort, Periods: make([]AdminPeriod, 0, len(t.Periods))}
 	for _, p := range t.Periods {
 		out.Periods = append(out.Periods, AdminPeriod{Days: p.Days, Price: p.Price})
@@ -76,7 +79,8 @@ func (a *adminAPI) tariffsList(_ http.ResponseWriter, r *http.Request, ad adminC
 	return out, nil
 }
 
-// tariffSave создаёт тариф (адрес без id) или меняет его. Уже проданные подписки не меняются.
+// tariffSave создаёт тариф (адрес без id) или меняет его. Уже проданные подписки не меняются. Правка несёт версию
+// из списка: тариф успели изменить, и ответ 409 (E3062).
 func (a *adminAPI) tariffSave(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
 	var in AdminTariff
 	if err := Decode(w, r, &in); err != nil {
@@ -90,8 +94,8 @@ func (a *adminAPI) tariffSave(w http.ResponseWriter, r *http.Request, ad adminCt
 		}
 		in.ID = id
 	}
-	t := core.Tariff{ID: in.ID, Name: in.Name, TrafficBytes: in.TrafficBytes, Devices: in.Devices, Reset: in.Reset,
-		Squads: in.Squads, Active: in.Active, Sort: in.Sort}
+	t := core.Tariff{ID: in.ID, Version: in.Version, Name: in.Name, TrafficBytes: in.TrafficBytes, Devices: in.Devices,
+		Reset: in.Reset, Squads: in.Squads, Active: in.Active, Sort: in.Sort}
 	for _, p := range in.Periods {
 		t.Periods = append(t.Periods, core.Period{Days: p.Days, Price: p.Price})
 	}
@@ -104,9 +108,11 @@ func (a *adminAPI) tariffSave(w http.ResponseWriter, r *http.Request, ad adminCt
 	return out, nil
 }
 
-// AdminPromo это промокод со ссылкой для бота.
+// AdminPromo это промокод со ссылкой для бота. Version это версия кода из списка: правка отправляет её обратно,
+// и если код успели изменить (выключить, поправить), сервер отвечает 409 (E5050), а форму открывают заново.
 type AdminPromo struct {
 	ID        int64      `json:"id"`
+	Version   string     `json:"version"`
 	Code      string     `json:"code"`
 	Kind      string     `json:"kind"` // money (Value в копейках) или days (Value в днях)
 	Value     int64      `json:"value"`
@@ -134,7 +140,7 @@ func (a *adminAPI) promoDTO(p core.Promo) AdminPromo {
 			link = "https://t.me/" + name + "?start=promo_" + url.QueryEscape(p.Code)
 		}
 	}
-	return AdminPromo{ID: p.ID, Code: p.Code, Kind: string(p.Kind), Value: p.Value, TariffID: p.TariffID, MaxUses: p.MaxUses,
+	return AdminPromo{ID: p.ID, Version: p.Version, Code: p.Code, Kind: string(p.Kind), Value: p.Value, TariffID: p.TariffID, MaxUses: p.MaxUses,
 		Uses: p.Uses, NewOnly: p.NewOnly, ExpiresAt: optTime(p.ExpiresAt), Until: a.d.Core.DayOf(p.ExpiresAt), Active: p.Active,
 		Link: link}
 }
@@ -155,10 +161,12 @@ func (a *adminAPI) promosList(_ http.ResponseWriter, r *http.Request, ad adminCt
 	return out, nil
 }
 
-// promoSave создаёт промокод (адрес без id) или меняет его. Число активаций правка не трогает.
+// promoSave создаёт промокод (адрес без id) или меняет его. Число активаций правка не трогает. Правка несёт версию
+// из списка: код успели изменить, и ответ 409 (E5050).
 // Срок until (ГГГГ-ММ-ДД) кончается в конце дня по поясу сервера; expires_at точным моментом тоже принимается.
 func (a *adminAPI) promoSave(w http.ResponseWriter, r *http.Request, ad adminCtx) (any, error) {
 	var in struct {
+		Version   string     `json:"version"`
 		Code      string     `json:"code"`
 		Kind      string     `json:"kind"`
 		Value     int64      `json:"value"`
@@ -172,8 +180,8 @@ func (a *adminAPI) promoSave(w http.ResponseWriter, r *http.Request, ad adminCtx
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	p := core.Promo{Code: in.Code, Kind: core.PromoKind(in.Kind), Value: in.Value, TariffID: in.TariffID, MaxUses: in.MaxUses,
-		NewOnly: in.NewOnly, Active: in.Active == nil || *in.Active}
+	p := core.Promo{Version: in.Version, Code: in.Code, Kind: core.PromoKind(in.Kind), Value: in.Value, TariffID: in.TariffID,
+		MaxUses: in.MaxUses, NewOnly: in.NewOnly, Active: in.Active == nil || *in.Active}
 	switch {
 	case in.Until != "":
 		end, err := a.d.Core.DayEnd(in.Until)

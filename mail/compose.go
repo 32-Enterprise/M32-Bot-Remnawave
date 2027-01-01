@@ -9,6 +9,7 @@ import (
 	"mime"
 	"mime/multipart"
 	"mime/quotedprintable"
+	netmail "net/mail"
 	"net/textproto"
 	"regexp"
 	"strconv"
@@ -24,7 +25,7 @@ var (
 )
 
 // moneyKeys это подстановки, которые ядро передаёт копейками.
-var moneyKeys = map[string]bool{"amount": true, "missing": true, "revenue": true}
+var moneyKeys = map[string]bool{"amount": true, "missing": true, "revenue": true, "was": true}
 
 // content это текст письма в двух видах.
 type content struct {
@@ -113,7 +114,9 @@ func build(from, fromName, to string, c content, unsubscribe string, now time.Ti
 
 	sender := from
 	if fromName != "" {
-		sender = mime.QEncoding.Encode("utf-8", headerSafe(fromName)) + " <" + from + ">"
+		// Имя с запятой, двоеточием, скобками или @ как есть ломает адрес (RFC 5322): net/mail берёт такое имя
+		// в кавычки, а имя не латиницей кодирует по RFC 2047 так, что эти знаки не видны разбору.
+		sender = (&netmail.Address{Name: headerSafe(fromName), Address: from}).String()
 	}
 	id := make([]byte, 12)
 	_, _ = rand.Read(id) // rand.Read в Go не возвращает ошибку

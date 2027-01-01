@@ -299,7 +299,7 @@ func TestClaimGiftClearsCart(t *testing.T) {
 	e.topup(t, 30000)
 	code := giftFor(t, e, tr, 30, giftKey)
 	friend := newEnvUser(t, e, 2002)
-	if err := e.c.RememberBuy(ctx, friend, tr.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, friend, tr.ID, 30, 25000); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.ClaimGift(ctx, friend, code); err != nil {

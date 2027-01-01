@@ -22,6 +22,8 @@
     0,
     0
   ],
+  "hours": [],
+  "prev_hours": [],
   "gateways": [
     {
       "gateway": "manual",

@@ -31,7 +31,7 @@ describe('экран «Кампании»', () => {
     await settle()
     expect(calls.at(-1)?.path).toBe(`/campaigns/${id}/report`)
     expect((root.querySelector('#cf') as HTMLInputElement).value).toBe('2025-12-26')
-    expect(root.querySelectorAll('.stats .stat')).toHaveLength(6)
+    expect(root.querySelectorAll('.figures > div')).toHaveLength(6)
     button(root, 'Показать').click()
     await settle()
     expect(calls.at(-1)?.path).toBe(`/campaigns/${id}/report?from=2025-12-26&to=2026-01-01`)

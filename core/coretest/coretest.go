@@ -53,7 +53,16 @@ type taskRow struct {
 	nextAt  time.Time
 	lastErr string
 	done    bool
+	doneAt  time.Time
 	alerted bool
+	bulk    bool
+}
+
+// stuck говорит, что задача не выполнена и старше before. Массовая задача без попыток не зависла: до неё ещё не дошла
+// очередь. Уведомления админам не считаются.
+func (r taskRow) stuck(before time.Time) bool {
+	return !r.done && r.CreatedAt.Before(before) && (!r.bulk || r.Attempts > 0) &&
+		r.Kind != core.KindNotifyAdmin && r.Kind != core.KindNotifyOwner
 }
 
 type state struct {
