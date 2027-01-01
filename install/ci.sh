@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # Проверка установщика на чистой системе в CI (.github/workflows/install.yml): M32 ставится по-настоящему, со службой
 # systemd и https через Caddy, ответы берутся из файла. Telegram, панель и сервер релизов фейковые, на 127.0.0.1
-# (cmd/worker/installci_test.go). Меняет систему, поэтому вне GitHub Actions не запускается.
+# (cmd/worker/installci_test.go). Вне GitHub Actions не запускается.
 #
-#   install/ci.sh fresh     новая установка при занятом порте 8080, перезапуск, повторные запуски
-#   install/ci.sh upgrade   настоящий релиз v0.1.8, обновление на текущий код, откат на v0.1.8 через смену схемы
-#   install/ci.sh release-fresh    новая установка последнего выпуска с GitHub
-#   install/ci.sh release-update   v0.1.8 и обновление до последнего выпуска командой worker update
+#   install/ci.sh fresh СИСТЕМА     новая установка при занятом порте 8080, перезапуск, повторные запуски
+#   install/ci.sh upgrade СИСТЕМА   настоящий релиз v0.1.8, обновление на текущий код, откат на v0.1.8 через смену схемы
+#   install/ci.sh release-fresh СИСТЕМА    новая установка последнего выпуска с GitHub
+#   install/ci.sh release-update СИСТЕМА   v0.1.8 и обновление до последнего выпуска командой worker update
 #
-# Два последних проверяют уже опубликованный выпуск, их запускают руками после него (docs/release.md).
+# СИСТЕМА это образ: debian:12, ubuntu:22.04. Два последних сценария проверяют уже опубликованный выпуск, их запускают
+# руками после него (docs/release.md).
+#
+# Сборка идёт на машине GitHub, а установка в контейнере с systemd: на самой машине стоит много лишнего, и порт 443
+# бывает занят её собственным прокси.
 set -euo pipefail
 
 OLD=v0.1.8
@@ -47,7 +51,6 @@ prepare_release() {
 
 start_fakes() {
   local i
-  go test -c -tags installci -o "$W/fakes" ./cmd/worker
   FAKES_DIR="$W" "$W/fakes" -test.run '^TestInstallFakes$' -test.timeout 0 >"$W/fakes.log" 2>&1 &
   FAKES_PID=$!
   for ((i = 0; i < 60; i++)); do
@@ -57,14 +60,6 @@ start_fakes() {
   [ -s "$W/fakes.env" ] || fail "фейки не поднялись: $(cat "$W/fakes.log")"
   # shellcheck source=/dev/null
   . "$W/fakes.env"
-}
-
-# ports_free: на части машин GitHub порт 443 держит их собственный прокси. Установщик на такой правильно не ставит Caddy,
-# и проверять https нечем: сразу говорим причину.
-ports_free() {
-  local busy
-  busy=$(sudo ss -Hltnp '( sport = :80 or sport = :443 )')
-  [ -z "$busy" ] || fail "на этой машине GitHub заняты порты 80 или 443, перезапустите задачу: $busy"
 }
 
 # answer КЛЮЧ ЗНАЧЕНИЕ: вписывает ответ в образец, как это сделал бы человек.
@@ -253,8 +248,6 @@ release_update() {
   users=$(query 'SELECT count(*) FROM users')
 
   say "worker update до $latest"
-  # На машинах GitHub эта папка открыта на запись всем, и worker update правильно отказывается. На сервере она 755.
-  sudo chmod go-w /usr/local/bin
   sudo worker update
   alive "$latest"
   [ "$(query 'SELECT count(*) FROM users')" = "$users" ] || fail "абоненты потерялись"
@@ -275,27 +268,51 @@ on_exit() {
   tail -n 30 "$W/fakes.log" || true
 }
 
+# start_system ОБРАЗ: чистая система с systemd в контейнере m32. Ставится только то, без чего она не похожа на обычный
+# сервер (curl, sudo), и то, чем пользуется сама проверка (sqlite3, python3, ss).
+start_system() {
+  printf '%s\n' "FROM public.ecr.aws/docker/library/$1" \
+    'RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq systemd systemd-sysv curl ca-certificates sudo iproute2 sqlite3 python3 >/dev/null' \
+    'CMD ["/sbin/init"]' | sudo podman build -q -t m32-ci -
+  sudo podman run -d --name m32 --privileged --systemd=always -v "$PWD:/repo:ro" -v "$W:/w" m32-ci >/dev/null
+  # Часть служб в контейнере не нужна и не встаёт, поэтому degraded здесь норма: важно, что systemd загрузился.
+  sudo podman exec m32 systemctl is-system-running --wait || true
+}
+
+# inside СЦЕНАРИЙ: часть внутри контейнера.
+inside() {
+  cd /repo
+  W=/w
+  trap on_exit EXIT
+  start_fakes
+  cat /etc/ssl/certs/ca-certificates.crt "$W/releases.pem" >"$W/ca.pem"
+  echo "$(ip -4 -o addr show scope global | awk '{split($4, a, "/"); print a[1]; exit}') $DOMAIN" >>/etc/hosts
+  write_answers
+  "${1//-/_}"
+  say "готово: $1"
+}
+
 main() {
+  [ "${GITHUB_ACTIONS:-}" = true ] || fail "сценарий меняет систему и работает только в GitHub Actions"
+  if [ "${1:-}" = --inside ]; then
+    inside "$2"
+    return
+  fi
   case "${1:-}" in
   fresh | upgrade | release-fresh | release-update) ;;
-  *) fail "запуск: install/ci.sh fresh|upgrade|release-fresh|release-update" ;;
+  *) fail "запуск: install/ci.sh fresh|upgrade|release-fresh|release-update СИСТЕМА" ;;
   esac
-  [ "${GITHUB_ACTIONS:-}" = true ] || fail "сценарий меняет систему и работает только в GitHub Actions"
-  ports_free
   cd "$(dirname "$0")/.."
   W=$(mktemp -d)
-  trap on_exit EXIT
-  say "сборка и фейки"
+  say "сборка"
   case "$1" in
   release-*) mkdir -p "$W/releases/download/$OLD" ;; # фейковый сервер релизов здесь не нужен, но без папки не встанет
   *) prepare_release ;;
   esac
-  start_fakes
-  cat /etc/ssl/certs/ca-certificates.crt "$W/releases.pem" >"$W/ca.pem"
-  echo "$(ip -4 -o addr show scope global | awk '{split($4, a, "/"); print a[1]; exit}') $DOMAIN" | sudo tee -a /etc/hosts
-  write_answers
-  "${1//-/_}"
-  say "готово: $1"
+  CGO_ENABLED=0 go test -c -tags installci -o "$W/fakes" ./cmd/worker
+  say "система ${2:-debian:12}"
+  start_system "${2:-debian:12}"
+  sudo podman exec -e GITHUB_ACTIONS=true m32 bash /repo/install/ci.sh --inside "$1"
 }
 
 main "$@"

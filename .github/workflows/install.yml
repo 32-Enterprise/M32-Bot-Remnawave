@@ -1,6 +1,6 @@
 name: install
 
-# Установщик на чистой Ubuntu с настоящим systemd: новая установка по файлу ответов и обновление с v0.1.8 на текущий
+# Установщик на чистых Debian и Ubuntu с настоящим systemd: новая установка по файлу ответов и обновление с v0.1.8 на текущий
 # код. Отдельно от ci: сценарий ставит Caddy и берёт v0.1.8 из сети, и её сбой не должен красить проверки кода.
 # Запуск руками проверяет уже опубликованный выпуск: ставит его с нуля и обновляет до него v0.1.8.
 on:
@@ -26,6 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        system: ["debian:12", "ubuntu:22.04", "ubuntu:26.04"]
         scenario: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["release-fresh", "release-update"]' || '["fresh", "upgrade"]') }}
     steps:
       # Действия закреплены по хэшу коммита: подмена тега у автора действия не попадёт в сборку.
@@ -44,4 +45,5 @@ jobs:
       - name: Сценарий
         env:
           SCENARIO: ${{ matrix.scenario }}
-        run: install/ci.sh "$SCENARIO"
+          SYSTEM: ${{ matrix.system }}
+        run: install/ci.sh "$SCENARIO" "$SYSTEM"
