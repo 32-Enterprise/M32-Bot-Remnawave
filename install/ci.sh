@@ -92,16 +92,18 @@ query() { sudo sqlite3 -readonly "$DB" "$1"; }
 
 # alive ВЕРСИЯ: служба работает, отвечает по своему адресу и не перезапускается по кругу, версия та.
 alive() {
-  local i addr
+  local i addr restarts
   addr=$(setting HTTP_ADDR)
   for ((i = 0; i < 30; i++)); do
     [ "$(curl -s -o /dev/null -w '%{http_code}' "http://$addr/healthz")" != 200 ] || break
     sleep 1
   done
   [ "$i" -lt 30 ] || fail "http://$addr/healthz не отвечает"
+  # Сам счётчик не ноль после возврата прежней версии: systemd в Debian 12 и Ubuntu 22.04 его не сбрасывает.
+  restarts=$(systemctl show -p NRestarts --value worker)
   sleep 5
   systemctl is-active --quiet worker || fail "служба не active"
-  [ "$(systemctl show -p NRestarts --value worker)" = 0 ] || fail "служба перезапускается"
+  [ "$(systemctl show -p NRestarts --value worker)" = "$restarts" ] || fail "служба перезапускается"
   [ "$(worker version)" = "$1" ] || fail "версия $(worker version), ждали $1"
   echo "служба жива, $1, $addr"
 }
