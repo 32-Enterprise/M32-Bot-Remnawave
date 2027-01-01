@@ -149,6 +149,19 @@
   .add {
     margin-left: auto;
   }
+  /* На телефоне заголовок и кнопка в одну строку, пояснение под ними. */
+  @media (max-width: 640px) {
+    .sec-h {
+      flex-wrap: wrap;
+    }
+    h2 {
+      flex: 1;
+    }
+    .c {
+      order: 1;
+      width: 100%;
+    }
+  }
   .key-once code {
     display: block;
     margin: 8px 0;
