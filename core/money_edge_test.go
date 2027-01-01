@@ -112,7 +112,7 @@ func TestSmartCartKeepsOrDrops(t *testing.T) {
 			e := newPayEnv(t)
 			ctx := context.Background()
 			tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: tc.price})
-			if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30); err != nil {
+			if err := e.c.RememberBuy(ctx, e.user.ID, tr.ID, 30, tc.price); err != nil {
 				t.Fatal(err)
 			}
 			p, _, err := e.c.CreatePayment(ctx, e.user.ID, "fake", 15000)
@@ -179,7 +179,15 @@ func TestStarsInputs(t *testing.T) {
 			t.Fatalf("%+v: ждали ErrInvalid, получили %v", in, err)
 		}
 	}
-	if got := e.c.StarsFor30(e.tariff); got != 0 {
+	starsFor := func(tr core.Tariff) int64 {
+		t.Helper()
+		n, err := e.c.StarsFor30(ctx, e.user.ID, tr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if got := starsFor(e.tariff); got != 0 {
 		t.Fatalf("автоплатёж звёздами выключен, а цена %d", got)
 	}
 	for k, v := range map[string]string{"stars.subscription": "true", "stars.rate": "140"} {
@@ -187,10 +195,10 @@ func TestStarsInputs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := e.c.StarsFor30(e.tariff); got != 108 { // 15000 / 140 = 107.1, вверх
+	if got := starsFor(e.tariff); got != 108 { // 15000 / 140 = 107.1, вверх
 		t.Fatalf("звёзд за 30 дней %d, ждали 108", got)
 	}
-	if got := e.c.StarsFor30(core.Tariff{Periods: []core.Period{{Days: 7, Price: 100}}}); got != 0 {
+	if got := starsFor(core.Tariff{Periods: []core.Period{{Days: 7, Price: 100}}}); got != 0 {
 		t.Fatalf("без срока 30 дней цена %d", got)
 	}
 	if b := e.balance(t); b != 0 {

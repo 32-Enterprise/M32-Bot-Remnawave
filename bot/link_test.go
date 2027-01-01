@@ -72,6 +72,35 @@ func TestLinkBusyBotAccount(t *testing.T) {
 	}
 }
 
+// Привязку Telegram отменили из кабинета: сообщение об этом приходит в Telegram, который был привязан.
+func TestUnlinkNoticeGoesToFormerChat(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	id := e.emailUser(t, "ivan@example.com")
+	st, err := e.c.LinkTgStart(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.text(t, userTg, "/start link_"+st.Nonce)
+	m := lkData.FindStringSubmatch(render(e.api.take()))
+	e.press(t, userTg, 101, "lk:"+m[1]+":yes")
+	e.sync(t)
+	e.api.take()
+	if err := e.c.UnlinkTelegram(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	e.sync(t)
+	var got []call
+	for _, c := range e.api.take() {
+		if c.chat == userTg {
+			got = append(got, c)
+		}
+	}
+	if len(got) != 1 || !strings.Contains(got[0].text, "Привязка Telegram отменена") {
+		t.Fatalf("сообщение об отмене привязки: %s", render(got))
+	}
+}
+
 func TestLinkStaleLink(t *testing.T) {
 	e := newEnv(t)
 	e.text(t, userTg, "/start link_unknownnonce")

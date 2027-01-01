@@ -22,7 +22,7 @@ export function deviceSeen(d: DeviceView, t: Translate): string {
 
 /** Подпись под заголовком: платформа (если её нет в заголовке), приложение и когда подключалось. */
 export function deviceDetails(d: DeviceView, t: Translate): string {
-  return [d.platform !== deviceTitle(d) ? d.platform : '', d.app, deviceSeen(d, t)].filter(Boolean).join(' · ')
+  return [d.platform !== deviceTitle(d) ? d.platform : '', d.app, deviceSeen(d, t)].filter(Boolean).join(', ')
 }
 
 /** Предел устройств подписки; 0 без подписки или без лимита. */

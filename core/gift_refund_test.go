@@ -75,7 +75,7 @@ func TestRefundGiftNoReferralBonus(t *testing.T) {
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
 	buyer, _ := e.c.RegisterRef(ctx, 2002, "petr", "ru", e.user.RefCode)
 	e.pay(t, buyer.ID, 30000)
-	if _, err := e.c.BuyGift(ctx, buyer.ID, tr.ID, 30, giftKey); err != nil {
+	if _, err := e.c.BuyGift(ctx, buyer.ID, tr.ID, 30, periodPrice(tr, 30), giftKey); err != nil {
 		t.Fatal(err)
 	}
 	e.clock.Add(31 * 24 * time.Hour)

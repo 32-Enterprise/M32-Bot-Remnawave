@@ -85,8 +85,9 @@ func checkButtonEmoji(v string) *settings.Hint {
 }
 
 // iconGuard это единое место запасного пути для значков: любая отправка и правка с клавиатурой, которую
-// Telegram отклонил из-за значков, повторяется без них. Отказ запоминается до смены настройки, поэтому
-// следующие экраны уходят сразу без значков одним запросом.
+// Telegram отклонил ответом 400, повторяется без значков. Отказ запоминается до смены настройки, только если без
+// значков Telegram запрос принял, поэтому следующие экраны уходят сразу без значков одним запросом. Повтор тоже
+// не прошёл: дело не в значках (чата с ботом нет, file_id чужой), и значки у всех остаются.
 type iconGuard struct {
 	API
 	raw func() string // текущее значение bot.button_emoji
@@ -103,10 +104,17 @@ func (g *iconGuard) skip() bool {
 	return g.failed && g.rejected == g.raw()
 }
 
-func (g *iconGuard) reject() {
+// rejectIf запоминает отказ значков, если запрос без них прошёл (или правка совпала с тем, что уже показано),
+// и отдаёт ошибку повтора.
+func (g *iconGuard) rejectIf(err error) error {
+	var te *tg.Error
+	if err != nil && (!errors.As(err, &te) || !te.IsNotModified()) {
+		return err
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.failed, g.rejected = true, g.raw()
+	return err
 }
 
 // rejectedIcons говорит, что ответ Telegram 400 относится к клавиатуре со значками.
@@ -151,9 +159,9 @@ func (g *iconGuard) SendMessage(ctx context.Context, p tg.SendParams) (tg.Messag
 	}
 	m, err := g.API.SendMessage(ctx, p)
 	if rejectedIcons(err, p.Markup) {
-		g.reject()
 		p.Markup = withoutIcons(p.Markup)
-		return g.API.SendMessage(ctx, p)
+		m, err = g.API.SendMessage(ctx, p)
+		return m, g.rejectIf(err)
 	}
 	return m, err
 }
@@ -164,9 +172,9 @@ func (g *iconGuard) SendRichMessage(ctx context.Context, p tg.RichParams) (tg.Me
 	}
 	m, err := g.API.SendRichMessage(ctx, p)
 	if rejectedIcons(err, p.Markup) {
-		g.reject()
 		p.Markup = withoutIcons(p.Markup)
-		return g.API.SendRichMessage(ctx, p)
+		m, err = g.API.SendRichMessage(ctx, p)
+		return m, g.rejectIf(err)
 	}
 	return m, err
 }
@@ -177,9 +185,8 @@ func (g *iconGuard) EditMessageText(ctx context.Context, p tg.EditParams) error 
 	}
 	err := g.API.EditMessageText(ctx, p)
 	if rejectedIcons(err, p.Markup) {
-		g.reject()
 		p.Markup = withoutIcons(p.Markup)
-		return g.API.EditMessageText(ctx, p)
+		return g.rejectIf(g.API.EditMessageText(ctx, p))
 	}
 	return err
 }
@@ -190,8 +197,7 @@ func (g *iconGuard) EditMessageReplyMarkup(ctx context.Context, chatID int64, me
 	}
 	err := g.API.EditMessageReplyMarkup(ctx, chatID, messageID, m)
 	if rejectedIcons(err, m) {
-		g.reject()
-		return g.API.EditMessageReplyMarkup(ctx, chatID, messageID, withoutIcons(m))
+		return g.rejectIf(g.API.EditMessageReplyMarkup(ctx, chatID, messageID, withoutIcons(m)))
 	}
 	return err
 }

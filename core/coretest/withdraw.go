@@ -44,11 +44,11 @@ func (t *tx) RefMoney(userID int64, heldAfter time.Time) (core.RefMoney, error) 
 		}
 		if net := e.Amount - t.st.refBackOfRow(e.ID); net > 0 {
 			m.Held += net
-			if m.HeldFrom.IsZero() || e.CreatedAt.Before(m.HeldFrom) {
-				m.HeldFrom = e.CreatedAt
-			}
+			m.Holds = append(m.Holds, core.RefHold{Amount: net, At: time.Unix(e.CreatedAt.Unix(), 0).UTC()})
 		}
 	}
+	// Ранние первыми, как ORDER BY at, id в базе: история и так идёт по номерам строк.
+	slices.SortStableFunc(m.Holds, func(a, b core.RefHold) int { return a.At.Compare(b.At) })
 	for _, w := range t.st.wd {
 		switch {
 		case w.UserID != userID:
@@ -76,7 +76,7 @@ func (t *tx) CreateWithdrawal(w core.Withdrawal) (int64, error) {
 	if t.st.wd == nil {
 		t.st.wd = map[int64]core.Withdrawal{}
 	}
-	w.ID, w.Status, w.Reason, w.AdminTg, w.DecidedAt = t.st.id(), core.WithdrawOpen, "", 0, time.Time{}
+	w.ID, w.Status, w.Reason, w.AdminTg, w.TakenAt, w.DecidedAt = t.st.id(), core.WithdrawOpen, "", 0, time.Time{}, time.Time{}
 	w.CreatedAt = w.CreatedAt.Truncate(time.Second).UTC() // в базе время в секундах
 	t.st.wd[w.ID] = w
 	return w.ID, nil
@@ -97,6 +97,16 @@ func (t *tx) OpenWithdrawal(userID int64) (core.Withdrawal, error) {
 		}
 	}
 	return core.Withdrawal{}, core.ErrNotFound
+}
+
+func (t *tx) TakeWithdrawal(id int64, at time.Time) (bool, error) {
+	w, ok := t.st.wd[id]
+	if !ok || w.Status != core.WithdrawOpen || !w.TakenAt.IsZero() {
+		return false, nil
+	}
+	w.TakenAt = at.Truncate(time.Second).UTC() // в базе время в секундах
+	t.st.wd[id] = w
+	return true, nil
 }
 
 func (t *tx) CloseWithdrawal(c core.Withdrawal) (bool, error) {

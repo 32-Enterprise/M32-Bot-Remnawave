@@ -10,7 +10,7 @@
   import Note from './ui/Note.svelte'
   import ScreenHead from './ui/ScreenHead.svelte'
   import Sheet from './ui/Sheet.svelte'
-  import Stats from './ui/Stats.svelte'
+  import Figures from './ui/Figures.svelte'
   import Table from './ui/Table.svelte'
 
   type Row = ReturnType<typeof campaignView>
@@ -151,7 +151,7 @@
 {#snippet acts(r: Row)}
   <div class="row">
     <button class="btn sm" onclick={() => show(r.id)}>Отчёт</button>
-    {#if edit}<button class="quiet" onclick={() => toggle(r)}>{r.active ? 'Выключить' : 'Включить'}</button>{/if}
+    {#if edit}<button class="quiet onoff" onclick={() => toggle(r)}>{r.active ? 'Выключить' : 'Включить'}</button>{/if}
   </div>
 {/snippet}
 
@@ -210,7 +210,7 @@
         <label for="ct">по</label><input id="ct" type="date" bind:value={to} />
         <button class="btn sm">Показать</button>
       </form>
-      {#if report}<Stats items={report.stats} />{/if}
+      {#if report}<Figures items={report.stats} />{/if}
       <p class="muted">Доля партнёра расчётная: выручка за вычетом возвратов на процент кампании. Выплаты делаются вручную.</p>
     </div>
   </Sheet>

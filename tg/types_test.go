@@ -65,6 +65,30 @@ func TestParseUpdates(t *testing.T) {
 	}
 }
 
+// Текст, подпись и вложения это содержание сообщения. У служебных сообщений его нет.
+func TestHasContent(t *testing.T) {
+	for msg, want := range map[string]bool{
+		`{"text":"не подключается"}`:                                                      true,
+		`{"photo":[{"file_id":"p"}],"caption":"чек"}`:                                     true,
+		`{"document":{"file_id":"d"}}`:                                                    true,
+		`{"voice":{"file_id":"v","duration":3}}`:                                          true,
+		`{"sticker":{"file_id":"s"}}`:                                                     true,
+		`{"location":{"latitude":55.7,"longitude":37.6}}`:                                 true,
+		`{"pinned_message":{"message_id":3,"chat":{"id":1,"type":"private"},"text":"x"}}`: false,
+		`{"message_auto_delete_timer_changed":{"message_auto_delete_time":86400}}`:        false,
+		`{"chat_background_set":{"type":{"type":"fill"}}}`:                                false,
+		`{"write_access_allowed":{"from_request":true}}`:                                  false,
+	} {
+		var m Message
+		if err := json.Unmarshal([]byte(msg), &m); err != nil {
+			t.Fatal(err)
+		}
+		if got := m.HasContent(); got != want {
+			t.Errorf("%s: %v, ждали %v", msg, got, want)
+		}
+	}
+}
+
 func TestKeyboardJSON(t *testing.T) {
 	m := InlineKeyboardMarkup{InlineKeyboard: [][]InlineKeyboardButton{{
 		{Text: "a", CallbackData: "x"},

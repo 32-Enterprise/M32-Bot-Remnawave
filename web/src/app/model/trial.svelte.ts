@@ -6,10 +6,12 @@ import { haptic } from '../../lib/telegram'
 import type { ModelDeps } from './deps'
 import { failText } from './fail'
 
-/** Бесплатный пробный: запрос, обновлённая главная и экран подключения. */
+/** Бесплатный пробный: запрос, обновлённая главная и экран подключения. Нужна подписка на канал: в channel ссылка
+ * на канал, экран показывает её рядом с отказом. */
 export class FreeTrial {
   busy = $state(false)
   failure = $state('')
+  channel = $state('')
   #d: ModelDeps
 
   constructor(d: ModelDeps) {
@@ -20,6 +22,7 @@ export class FreeTrial {
     const { ep, me, router, tg } = this.#d
     this.busy = true
     this.failure = ''
+    this.channel = ''
     haptic(tg, 'light')
     try {
       await ep.trial()
@@ -29,6 +32,7 @@ export class FreeTrial {
     } catch (e) {
       haptic(tg, 'error')
       this.failure = failText(e, get(this.#d.t))
+      if (e instanceof ApiError && e.channel) this.channel = e.channel.url
     } finally {
       this.busy = false
     }
@@ -36,7 +40,7 @@ export class FreeTrial {
 }
 
 /** Платный пробный: цена из предложения сервера, тариф и срок после него. Не хватает денег: выбор запомнил сервер,
- * дальше пополнение на разницу. Цена изменилась: главная перечитывается, на кнопке новая цена. */
+ * главная перечитывается, дальше пополнение на разницу. Цена изменилась: главная перечитывается, на кнопке новая цена. */
 export class PaidTrial {
   busy = $state(false)
   failure = $state('')
@@ -57,6 +61,8 @@ export class PaidTrial {
       router.go('/connect')
     } catch (e) {
       if (e instanceof ApiError && e.money) {
+        // Выбор запомнил сервер: пополнение берёт его из свежей главной для галки автоплатежа.
+        await me.refresh()
         router.go(`/topup/${e.money.missing}`)
       } else {
         this.failure = failText(e, get(this.#d.t))

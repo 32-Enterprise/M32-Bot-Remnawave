@@ -2,6 +2,9 @@ import type { AdminGateway, AdminSetting, AdminSettingResult, AdminText } from '
 import { dt, parseRub } from './format'
 import { appliesNote } from './ui/saved'
 
+// Настройки, где значение это сквады панели: их выбирают галочками (SquadPick).
+const SQUAD_KEYS = ['trial.squads', 'grace.squads']
+
 // settingView это настройка для экрана. У секрета поле ввода пустое, а маска идёт подсказкой.
 export function settingView(s: AdminSetting) {
   return {
@@ -22,6 +25,7 @@ export function settingView(s: AdminSetting) {
     restart: s.restart,
     screen: s.screen,
     choices: s.choices ?? [],
+    isSquads: SQUAD_KEYS.includes(s.key),
   }
 }
 
@@ -66,18 +70,26 @@ export function textView(t: AdminText) {
     changedEn: t.changed_en,
     defaultRu: t.default_ru,
     defaultEn: t.default_en,
-    // Подпись кнопки до 64 знаков, сообщение до 4096.
-    limit: t.key.startsWith('btn.') ? 64 : 4096,
+    limit: textLimit(t.key),
   }
+}
+
+// textLimit это предел длины текста, как в ядре: подпись кнопки до 64 знаков, заголовок и описание счёта звёздами
+// по пределам Telegram, сообщение до 4096.
+function textLimit(key: string): number {
+  if (['stars.title', 'stars.sub_title', 'app.stars_title'].includes(key)) return 32
+  if (['stars.desc', 'stars.sub_desc', 'app.stars_desc'].includes(key)) return 255
+  return key.startsWith('btn.') ? 64 : 4096
 }
 
 export function gatewayView(g: AdminGateway) {
   return {
     name: g.name,
     title: g.title,
-    state: g.enabled ? (g.configured ? 'включена' : 'включена, но ключей нет') : 'выключена',
-    keys: g.configured ? 'ключи заполнены' : 'ключи не заполнены',
+    state: g.enabled ? (g.configured ? 'Включена' : 'Включена, но ключей нет') : 'Выключена',
+    keys: g.configured ? 'Ключи заполнены' : 'Ключи не заполнены',
     canEnable: g.configured,
+    paid: !!g.last_paid_at,
     lastPaid: g.last_paid_at ? dt(g.last_paid_at) : 'оплат не было',
     pending: g.pending,
     enabled: g.enabled,

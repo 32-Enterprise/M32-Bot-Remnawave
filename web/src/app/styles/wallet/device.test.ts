@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deviceMark } from './device'
+import { deviceIcon } from './device'
 
 describe('значок устройства', () => {
   it.each([
@@ -10,6 +10,6 @@ describe('значок устройства', () => {
     ['Windows', '', 'laptop'],
     ['', '', 'phone'],
   ])('%s %s: %s', (platform, model, icon) => {
-    expect(deviceMark({ platform, model }).icon).toBe(icon)
+    expect(deviceIcon({ platform, model })).toBe(icon)
   })
 })

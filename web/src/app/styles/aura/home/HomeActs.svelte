@@ -63,6 +63,9 @@
       </button>
     {/if}
     {#if trial.failure}<p class="error" role="alert">{trial.failure}</p>{/if}
+    {#if trial.channel}
+      <button class="btn wide ghost" type="button" onclick={() => openChat(app.tg, app.win, trial.channel)}>{$t('app.trial_channel')}</button>
+    {/if}
   </div>
 {/if}
 

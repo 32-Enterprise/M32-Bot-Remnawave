@@ -1,9 +1,10 @@
 <script lang="ts">
   import { settingInput, type SettingView } from './configView'
+  import SquadPick from './SquadPick.svelte'
   import Icon from './ui/Icon.svelte'
   import { rubField } from './ui/money'
 
-  // Правка строки «Настроек» под строкой: поле по типу (рубли, число, текст, секрет, список вариантов) и полоса с тем, когда значение
+  // Правка строки «Настроек» под строкой: поле по типу (рубли, число, текст, секрет, список вариантов, сквады панели) и полоса с тем, когда значение
   // начнёт действовать, «По умолчанию», «Отмена» и «Сохранить». Enter и ⌘↵ сохраняют, Esc закрывает.
   let {
     s,
@@ -43,29 +44,33 @@
 </script>
 
 <form class="editor" onsubmit={save}>
-  <div class="input" class:rub={s.isMoney}>
-    {#if s.choices.length}
-      <!-- svelte-ignore a11y_autofocus -->
-      <select id={'set-' + s.key} autofocus aria-label={s.label} value={text} onchange={(e) => (text = e.currentTarget.value)} onkeydown={keys}>
-        {#each s.choices as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
-      </select>
-    {:else}
-      <!-- svelte-ignore a11y_autofocus -->
-      <input
-        id={'set-' + s.key}
-        autofocus
-        type={s.isMoney ? 'text' : s.inputType}
-        inputmode={s.isMoney ? 'decimal' : undefined}
-        placeholder={s.placeholder}
-        autocomplete="off"
-        aria-label={s.label}
-        aria-invalid={value === null}
-        bind:value={text}
-        onkeydown={keys}
-      />
-    {/if}
-    {#if s.isMoney}<span class="unit" aria-hidden="true">₽</span>{/if}
-  </div>
+  {#if s.isSquads}
+    <SquadPick bind:text id={'set-' + s.key} label={s.label} onkeydown={keys} />
+  {:else}
+    <div class="input" class:rub={s.isMoney}>
+      {#if s.choices.length}
+        <!-- svelte-ignore a11y_autofocus -->
+        <select id={'set-' + s.key} autofocus aria-label={s.label} value={text} onchange={(e) => (text = e.currentTarget.value)} onkeydown={keys}>
+          {#each s.choices as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
+        </select>
+      {:else}
+        <!-- svelte-ignore a11y_autofocus -->
+        <input
+          id={'set-' + s.key}
+          autofocus
+          type={s.isMoney ? 'text' : s.inputType}
+          inputmode={s.isMoney ? 'decimal' : undefined}
+          placeholder={s.placeholder}
+          autocomplete="off"
+          aria-label={s.label}
+          aria-invalid={value === null}
+          bind:value={text}
+          onkeydown={keys}
+        />
+      {/if}
+      {#if s.isMoney}<span class="unit" aria-hidden="true">₽</span>{/if}
+    </div>
+  {/if}
   {#if s.isMoney && value === null}<p class="err">Сумма в рублях, например 199 или 199,50</p>{/if}
   <div class="savebar">
     <span class="grow"><Icon name={s.needsYes ? 'lock' : s.restart ? 'refresh' : 'eye'} size={14} />{hint}</span>
@@ -79,7 +84,7 @@
   .editor {
     display: grid;
     gap: 8px;
-    padding: 0 16px;
+    padding: 0 8px;
   }
   .input {
     position: relative;
@@ -109,7 +114,7 @@
     align-items: center;
     gap: 8px;
     margin: 6px -16px 0;
-    padding: 10px 16px;
+    padding: 10px 8px;
     border-top: 1px solid var(--rule-2);
     background: var(--fill-1);
     color: var(--ink-3-fill);
@@ -135,11 +140,11 @@
   }
   @media (max-width: 640px) {
     .editor {
-      padding-inline: 14px;
+      padding-inline: 8px;
     }
     .savebar {
       margin-inline: -14px;
-      padding-inline: 14px;
+      padding-inline: 8px;
     }
   }
 </style>

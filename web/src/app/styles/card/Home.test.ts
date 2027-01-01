@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../../lib/api'
 import { flushSync, fakeApp, render } from '../../../lib/testing/mountTexts'
 import { golden } from '../../../lib/testing/golden'
-import type { DevicesResponse, HistoryResponse, MeResponse, SubView, TariffsResponse } from '../../../lib/types.gen'
+import type { DevicesResponse, ErrorBody, HistoryResponse, MeResponse, SubView, TariffsResponse } from '../../../lib/types.gen'
 import Home from './Home.svelte'
 
 const dict = {
@@ -19,9 +20,10 @@ const dict = {
   'app.home_devices_of': '{n} из {max}',
   'app.money': '{amount} ₽',
   'app.card_gift': 'Подарить',
-  'app.card_ending': 'Скоро закончится',
-  'app.card_ending_devices': 'Потом VPN остановится на {n|устройстве|устройствах|устройствах}',
-  'app.card_ended': 'Подписка закончилась',
+  'app.notice_ending': 'Осталось {n|день|дня|дней}',
+  'app.notice_ending_devices': 'Потом VPN остановится на {n|устройстве|устройствах|устройствах}',
+  'app.notice_ended': 'Подписка закончилась',
+  'app.notice_no_devices': 'Ни одного устройства',
   'app.card_free': 'Бесплатно',
   'app.card_plans_title': 'Тарифы',
   'app.card_per_month': '{price} за месяц',
@@ -101,12 +103,34 @@ describe('главная вида «Карта»', () => {
     expect(window.location.hash).toBe('#/history')
   })
 
-  it('скоро закончится: подпись под картой со сроком устройств, круг «Продлить» выделен', async () => {
+  it('скоро закончится: плашка со сроком и устройствами, своя кнопка «Продлить», круг «Продлить» выделен', async () => {
     const { root } = await show(withSub({ ending: true, days_left: 3 }))
     await vi.waitFor(() => expect(root.querySelector('[role=status]')?.textContent).toContain('остановится на 2 устройствах'))
-    expect(root.querySelector('[role=status]')?.textContent).toContain('Скоро закончится')
+    const notice = root.querySelector('[role=status]')
+    expect(notice?.textContent).toContain('Осталось 3 дня')
+    expect(notice?.className).toContain('warn')
+    expect(notice?.querySelector('button')?.textContent).toBe('Продлить')
+    notice?.querySelector('button')?.click()
+    expect(window.location.hash).toBe('#/buy')
     expect(root.querySelector('.front')?.className).toContain('warn')
     expect(root.querySelector('.disc.hot')?.closest('button')?.textContent?.trim()).toBe('Продлить')
+  })
+
+  it('подписка идёт без устройств: плашка «Подключить» цветом бренда ведёт к подключению', async () => {
+    const ep = endpoints({ devices: vi.fn(async () => ({ ...golden<DevicesResponse>('devices'), devices: [] })) })
+    const { root } = await show(withSub({}), ep)
+    await vi.waitFor(() => expect(root.querySelector('[role=status]')?.textContent).toContain('Ни одного устройства'))
+    const notice = root.querySelector('[role=status]')
+    expect(notice?.className).toContain('accent')
+    notice?.querySelector('button')?.click()
+    expect(window.location.hash).toBe('#/connect')
+  })
+
+  it('всё в порядке: плашки нет', async () => {
+    const { root, ep } = await show(withSub({}))
+    await vi.waitFor(() => expect(ep.devices).toHaveBeenCalled())
+    await vi.waitFor(() => expect(root.textContent).toContain('Устройства'))
+    expect(root.querySelector('[role=status]')).toBeNull()
   })
 
   it('закончилась: карта без срока, «Продлить» первым, устройств нет', async () => {
@@ -172,6 +196,17 @@ describe('главная вида «Карта»', () => {
     await vi.waitFor(() => expect(ep.trial).toHaveBeenCalled())
     press(root, 'Выбрать тариф')
     expect(window.location.hash).toBe('#/buy')
+  })
+
+  it('пробный ждёт подписки на канал: под отказом кнопка канала', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const refuse = vi.fn(async () => Promise.reject(new ApiError(409, golden<ErrorBody>('trial_channel'))))
+    const { root } = await show({ ...golden<MeResponse>('me_no_sub'), app_name: 'Север VPN' }, endpoints({ trial: refuse }))
+    press(root, 'Попробовать бесплатно')
+    await vi.waitFor(() => expect(root.querySelector('.error')?.textContent).toContain('E3011'))
+    press(root, 'app.trial_channel')
+    expect(open).toHaveBeenCalledWith('https://t.me/news', '_blank', 'noopener,noreferrer')
+    open.mockRestore()
   })
 
   it('нет подписки и пробного: главная кнопка «Купить», заготовка карты', async () => {

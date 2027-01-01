@@ -5,7 +5,7 @@
   import { session } from './session.svelte'
   import Line from './ui/Line.svelte'
 
-  // Строка «Иконка» раздела «Mini App»: иконка кабинета на экране «Домой» телефона, замена и сброс. version
+  // Строка «Иконка» на «Бренде»: иконка кабинета на экране «Домой» телефона, замена и сброс. version
   // меняется после загрузки и сброса: картинки иконки на экране перечитываются.
   let { version = $bindable(0), custom = $bindable(null) }: { version?: number; custom?: boolean | null } = $props()
 
@@ -21,7 +21,7 @@
     }
   }
 
-  // Новая иконка: картинки раздела перечитываются, меню и шапка админки берут новый адрес с версией.
+  // Новая иконка: картинки экрана перечитываются, меню и шапка админки берут новый адрес с версией.
   function changed(next: AdminAppIcon) {
     version++
     if (session.me) session.me.icon = next.url

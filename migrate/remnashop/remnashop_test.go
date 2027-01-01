@@ -148,6 +148,20 @@ func TestReadInserts(t *testing.T) {
 	}
 }
 
+// remnashop для панели 3.x хранит у подписки номер пользователя панели (remnawave_user_id) вместо UUID.
+func TestReadPanelV3(t *testing.T) {
+	d := "INSERT INTO public.users (id, telegram_id) VALUES (1, 5);\n" +
+		"INSERT INTO public.subscriptions (id, user_id, remnawave_user_id, expire_at, traffic_limit, device_limit, internal_squads, url, status, is_trial) " +
+		"VALUES (2, 1, 101, '2026-12-01 00:00:00+00', 0, 0, '{}', 'https://a.example/x', 'ACTIVE', false);\n"
+	got, err := Read(strings.NewReader(d), pgdump.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Subs) != 1 || got.Subs[0].PanelID != 101 || got.Subs[0].PanelUUID != "" || got.Subs[0].SubURL != "https://a.example/x" {
+		t.Fatalf("подписки %+v", got.Subs)
+	}
+}
+
 func TestReadEdges(t *testing.T) {
 	head := "COPY public.users (id, telegram_id, name, points) FROM stdin;\n1\t1\t\\N\t0\n\\.\n"
 	cases := []struct {
@@ -157,6 +171,7 @@ func TestReadEdges(t *testing.T) {
 		{"подписка без абонента", "subscriptions", "id, user_id, expire_at", "5\t\\N\t2026-01-01", "user_id: нет id или не положительное целое, строка пропущена", false},
 		{"трафик огромный", "subscriptions", "id, user_id, expire_at, traffic_limit", "5\t1\t2026-01-01\t99999999999999", "traffic_limit: лимит трафика не число в пределах, подписка пропущена", false},
 		{"устройств не число", "subscriptions", "id, user_id, expire_at, device_limit", "5\t1\t2026-01-01\tx", "device_limit: лимит устройств не число в пределах, подписка пропущена", false},
+		{"номер панели не число", "subscriptions", "id, user_id, expire_at, remnawave_user_id", "5\t1\t2026-01-01\tx", "remnawave_user_id: не номер пользователя панели, связь с панелью не перенесена", true},
 		{"пустой код", "promocodes", "id, code", "5\t", "code: пустой код, промокод пропущен", false},
 		{"награда минус", "promocodes", "id, code, reward", "5\tA\t-1", "reward: не число в пределах, промокод пропущен", false},
 		{"предел не число", "promocodes", "id, code, reward, max_activations", "5\tA\t1\tx", "max_activations: не число в пределах, промокод пропущен", false},

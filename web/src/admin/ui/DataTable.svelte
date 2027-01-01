@@ -133,28 +133,21 @@
 </div>
 
 <style>
+  /* Таблица прямо на листе: только линии строк. Текст крайних колонок стоит по краю листа, подложка строки
+     под курсором выступает за него на 8. */
   .dt-box {
-    border: 1px solid var(--rule-2);
-    border-radius: var(--r-m);
-    background: var(--surface);
-    overflow: hidden;
+    margin: 0 -8px;
   }
   table {
     font-size: 13px;
   }
-  th {
-    background: var(--n2);
-  }
   .dt th:first-child,
   .dt td:first-child {
-    padding-left: 16px;
+    padding-left: 8px;
   }
   .dt th:last-child,
   .dt td:last-child {
-    padding-right: 16px;
-  }
-  tbody tr:last-child td {
-    border-bottom: 0;
+    padding-right: 8px;
   }
   .sort {
     gap: 4px;
@@ -220,11 +213,8 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       gap: 2px 12px;
-      padding: 12px 16px;
+      padding: 12px 8px;
       border-bottom: 1px solid var(--rule-2);
-    }
-    .dt tbody tr:last-child {
-      border-bottom: 0;
     }
     .dt td {
       display: block;

@@ -73,13 +73,20 @@ func (c *Core) newConfirm(tx Tx, adminTg, by int64, kind string, payload []byte,
 // и только один раз, пока не истекли 2 минуты. «Нет» шлёт владельцу тревогу. «Да» на опасное действие
 // выполняет его. Вход «Да» так не подтверждается: только кнопкой с кодом через AnswerLogin.
 func (c *Core) AnswerConfirm(ctx context.Context, confirmID, pressedBy int64, yes bool) error {
-	_, err := c.answer(ctx, confirmID, pressedBy, func(cf Confirm) (bool, error) {
+	_, err := c.AnswerConfirmRun(ctx, confirmID, pressedBy, yes)
+	return err
+}
+
+// AnswerConfirmRun как AnswerConfirm, но говорит, что действие после «Да» ещё идёт: долгое действие (импорт из
+// панели, переезд из бота) идёт в фоне, итог владелец получит отдельным сообщением. Бот пишет это у кнопок.
+func (c *Core) AnswerConfirmRun(ctx context.Context, confirmID, pressedBy int64, yes bool) (running bool, err error) {
+	_, running, err = c.answer(ctx, confirmID, pressedBy, func(cf Confirm) (bool, error) {
 		if yes && cf.Kind == "login" {
 			return false, ErrInvalid
 		}
 		return yes, nil
 	})
-	return err
+	return running, err
 }
 
 // AnswerLogin принимает нажатие кнопки с кодом на сообщении о входе. Код тот, что показал браузер:
@@ -91,7 +98,7 @@ func (c *Core) AnswerLogin(ctx context.Context, confirmID, pressedBy int64, code
 
 // AnswerLoginCode как AnswerLogin, но говорит, подтверждён ли вход: бот пишет итог в сообщении.
 func (c *Core) AnswerLoginCode(ctx context.Context, confirmID, pressedBy int64, code string) (bool, error) {
-	return c.answer(ctx, confirmID, pressedBy, func(cf Confirm) (bool, error) {
+	ok, _, err := c.answer(ctx, confirmID, pressedBy, func(cf Confirm) (bool, error) {
 		if cf.Kind != "login" {
 			return false, ErrInvalid
 		}
@@ -101,14 +108,14 @@ func (c *Core) AnswerLoginCode(ctx context.Context, confirmID, pressedBy int64, 
 		}
 		return p.Code != "" && subtle.ConstantTimeCompare([]byte(code), []byte(p.Code)) == 1, nil
 	})
+	return ok, err
 }
 
 // answer записывает ответ на подтверждение. decide по подтверждению говорит, «Да» это или «Нет».
-// Отдаёт, каким вышел ответ.
-func (c *Core) answer(ctx context.Context, confirmID, pressedBy int64, decide func(Confirm) (bool, error)) (bool, error) {
+// Отдаёт, каким вышел ответ и идёт ли действие после «Да» в фоне.
+func (c *Core) answer(ctx context.Context, confirmID, pressedBy int64, decide func(Confirm) (bool, error)) (yes, running bool, err error) {
 	var cf Confirm
-	yes := false
-	err := c.tx(ctx, func(tx Tx) error {
+	err = c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
 		var err error
 		if cf, err = tx.Confirm(confirmID); err != nil {
@@ -164,11 +171,13 @@ func (c *Core) answer(ctx context.Context, confirmID, pressedBy int64, decide fu
 		}
 		// Секрет выбрасывается только после записанного «Нет»: сбой базы его не теряет, «Да» можно нажать снова.
 		c.secrets.drop(confirmID, err == nil && !yes)
-		return yes && err == nil, err
+		return yes && err == nil, false, err
 	}
-	err = c.runApproved(ctx, cf)
-	c.runs.finish(confirmID, err)
-	return true, err
+	// Долгое действие в фоне само запишет итог, до тех пор админка видит, что оно идёт.
+	if running, err = c.runApproved(ctx, cf); !running {
+		c.runs.finish(confirmID, err)
+	}
+	return true, running, err
 }
 
 // pending держит в памяти новые секреты, которые ждут «Да» владельца. В базу открытый секрет не пишется,

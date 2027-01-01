@@ -24,7 +24,7 @@
 </script>
 
 {#snippet gateway(p: PayRow)}<span class="two"><b>{p.gateway}</b><small>{p.created}</small></span>{/snippet}
-{#snippet status(p: PayRow)}<Badge tone={p.tone}>{p.status}</Badge>{/snippet}
+{#snippet status(p: PayRow)}<Badge tone={p.tone}>{p.status}</Badge>{#if p.partRefund}<small class="part">{p.partRefund}</small>{/if}{/snippet}
 {#snippet payActs(p: PayRow)}{#if p.canConfirm || p.canRefund}<PayActions {p} {ondone} />{/if}{/snippet}
 {#snippet reason(e: Move)}<span class="two"><b>{e.reason}</b><small>{e.comment ? `${e.comment}, ` : ''}{e.when}</small></span>{/snippet}
 
@@ -52,9 +52,13 @@
     display: block;
     font-weight: 500;
   }
-  .two small {
+  .two small,
+  .part {
     display: block;
     color: var(--ink-3);
     font-size: 12px;
+  }
+  .part {
+    margin-top: 4px;
   }
 </style>

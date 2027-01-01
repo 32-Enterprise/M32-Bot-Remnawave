@@ -224,7 +224,8 @@ func TestCampaignCounts(t *testing.T) {
 		return nil
 	})
 	from := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	d, err := s.CampaignCounts(ctx, core.CampaignQuery{CampaignID: cid, From: from, To: from.AddDate(0, 0, 1)})
+	day := from.Unix() / 86400
+	d, err := s.CampaignCounts(ctx, core.CampaignQuery{CampaignID: cid, From: from, To: from.AddDate(0, 0, 1), FromDay: day, ToDay: day + 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +234,7 @@ func TestCampaignCounts(t *testing.T) {
 		t.Errorf("цифры кампании %+v, ждали %+v", d, want)
 	}
 	// Чужая кампания пуста.
-	if d, _ := s.CampaignCounts(ctx, core.CampaignQuery{CampaignID: cid + 1, From: from, To: from.AddDate(0, 0, 1)}); d != (core.CampaignCounts{}) {
+	if d, _ := s.CampaignCounts(ctx, core.CampaignQuery{CampaignID: cid + 1, From: from, To: from.AddDate(0, 0, 1), FromDay: day, ToDay: day + 1}); d != (core.CampaignCounts{}) {
 		t.Errorf("чужая кампания: %+v", d)
 	}
 }

@@ -38,14 +38,18 @@ describe('настройки бота на эталонах API', () => {
     expect(t.changedEn).toBe(false)
     expect(t.ru).not.toBe(t.defaultRu)
     expect(t.limit).toBe(4096)
-    expect(textView({ ...golden<AdminTextList>('admin_texts').items[0]!, key: 'btn.ban' }).limit).toBe(64)
+    const limit = (key: string) => textView({ ...golden<AdminTextList>('admin_texts').items[0]!, key }).limit
+    expect(limit('btn.ban')).toBe(64)
+    // Счёт звёздами: Telegram принимает заголовок до 32 знаков и описание до 255.
+    for (const key of ['stars.title', 'stars.sub_title', 'app.stars_title']) expect(limit(key)).toBe(32)
+    for (const key of ['stars.desc', 'stars.sub_desc', 'app.stars_desc']) expect(limit(key)).toBe(255)
   })
 
   it('кассы: состояние, ключи, последняя оплата', () => {
     const list = golden<AdminGatewayList>('admin_gateways').items.map(gatewayView)
     const manual = list.find((g) => g.name === 'manual')!
-    expect(manual.state).toBe('включена')
-    expect(manual.keys).toBe('ключи заполнены')
+    expect(manual.state).toBe('Включена')
+    expect(manual.keys).toBe('Ключи заполнены')
     expect(manual.lastPaid).toBe('оплат не было')
     expect(manual.settings.some((s) => s.key === 'manual.details' && s.needsYes)).toBe(true)
   })

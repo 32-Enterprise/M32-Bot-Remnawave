@@ -20,8 +20,8 @@ type Handler func(w http.ResponseWriter, r *http.Request) (any, error)
 
 // Deps это то, что нужно серверу снаружи.
 type Deps struct {
-	// Text отдаёт текст по ключу на языке lang. Пустой lang значит язык по умолчанию.
-	Text func(key, lang string) string
+	// Text отдаёт текст по ключу на языке lang с подстановками vars. Пустой lang значит язык по умолчанию.
+	Text func(key, lang string, vars map[string]string) string
 	// Log принимает подробности внутренних ошибок. Секреты чистит сам журнал.
 	Log *slog.Logger
 	// Now это часы для лимита запросов. Пусто: настоящее время.
@@ -29,6 +29,8 @@ type Deps struct {
 	// SessionID отдаёт номер ПРОВЕРЕННОЙ сессии запроса, пусто если сессии нет или токен неверный. По нему считается
 	// частота: неизвестный токен делит счётчик со своим IP и не создаёт новых. Пусто в Deps: всё считается по IP.
 	SessionID func(r *http.Request) string
+	// Lang отдаёт язык ошибки, которая сама языка не несёт (langError). Пусто: язык по умолчанию.
+	Lang func(r *http.Request) string
 	// Rate это предел запросов в секунду с одного ключа (сессии или IP). Пусто: sessionRate.
 	Rate int
 }
@@ -96,18 +98,6 @@ type memoKey struct{}
 func memoOf(ctx context.Context) *reqMemo {
 	m, _ := ctx.Value(memoKey{}).(*reqMemo)
 	return m
-}
-
-type langKey struct{}
-
-// WithLang кладёт язык абонента в контекст запроса: на нём пишутся тексты ошибок.
-func WithLang(ctx context.Context, lang string) context.Context {
-	return context.WithValue(ctx, langKey{}, lang)
-}
-
-func langOf(ctx context.Context) string {
-	l, _ := ctx.Value(langKey{}).(string)
-	return l
 }
 
 // write пишет JSON. Ответ API не кэшируется и не угадывается браузером как другой тип.

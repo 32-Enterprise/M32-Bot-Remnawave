@@ -308,7 +308,7 @@ func (c *Core) sessionAdmin(ctx context.Context, token string, info LoginInfo) (
 		hash := sha(token)
 		var err error
 		s, err = tx.Session(hash)
-		if err != nil || !s.ClosedAt.IsZero() || !now.Before(s.ExpiresAt) || now.Sub(s.SeenAt) > sessionIdle {
+		if err != nil || !sessionOpen(s, now) {
 			return ErrSessionGone
 		}
 		if a, err = c.admin(tx, s.AdminTg); err != nil {
@@ -332,24 +332,30 @@ func (c *Core) sessionAdmin(ctx context.Context, token string, info LoginInfo) (
 	return a, s, err
 }
 
-// Sessions отдаёт открытые сессии: владельцу все, помощнику только свои. Не админ получает отказ, он пишется
-// в журнал и уходит владельцу тревогой.
+// sessionOpen говорит, пускает ли сессия сейчас: не закрыта, срок не вышел и запрос был не дольше часа назад.
+func sessionOpen(s Session, now time.Time) bool {
+	return s.ClosedAt.IsZero() && now.Before(s.ExpiresAt) && now.Sub(s.SeenAt) <= sessionIdle
+}
+
+// Sessions отдаёт открытые сессии: владельцу все, помощнику только свои. Сессии без запросов дольше часа уже
+// не пускают в админку и в список не входят. Не админ получает отказ, он пишется в журнал и уходит владельцу тревогой.
 func (c *Core) Sessions(ctx context.Context, actor Actor) ([]Session, error) {
 	a, err := c.readAs(ctx, actor, "", "session.list")
 	if err != nil {
 		return nil, err
 	}
-	all, err := c.store.Sessions(ctx, c.clock.Now())
-	if err != nil || a.Owner {
-		return all, err
+	now := c.clock.Now()
+	all, err := c.store.Sessions(ctx, now)
+	if err != nil {
+		return nil, err
 	}
-	var own []Session
+	var out []Session
 	for _, s := range all {
-		if s.AdminTg == a.TgID {
-			own = append(own, s)
+		if sessionOpen(s, now) && (a.Owner || s.AdminTg == a.TgID) {
+			out = append(out, s)
 		}
 	}
-	return own, nil
+	return out, nil
 }
 
 // CloseSession закрывает сессию. Свою может закрыть любой админ, чужую только владелец. Отказ пишется в журнал

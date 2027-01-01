@@ -4,7 +4,7 @@
   import Icon from './ui/Icon.svelte'
   import Note from './ui/Note.svelte'
 
-  // Начало раздела «Mini App»: карточка режима. Заголовок говорит, что бот делает сейчас, метка состояния рядом,
+  // Раздел «Режим» на «Бренде»: карточка режима. Заголовок говорит, что бот делает сейчас, метка состояния рядом,
   // одна кнопка переключения, ниже что изменится и проверки готовности. Переключает ядро (POST /miniapp/mode), здесь только вид и подписи.
   let {
     on,
@@ -22,7 +22,7 @@
   <div class="top">
     <div class="grow">
       <div class="hd">
-        <h2 class="title">{words.title}</h2>
+        <h3 class="title">{words.title}</h3>
         <span class="state" role="status"><Badge tone={on ? 'ok' : 'muted'}>{words.state}</Badge></span>
       </div>
       <small>Режим Mini App, применится сразу для всех абонентов</small>

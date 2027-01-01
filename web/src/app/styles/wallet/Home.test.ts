@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../../lib/api'
 import { golden } from '../../../lib/testing/golden'
 import { fakeApp, flushSync, render } from '../../../lib/testing/mountTexts'
-import type { ConnectResponse, DevicesResponse, HistoryResponse, MeResponse, RefResponse, SubView, TariffsResponse } from '../../../lib/types.gen'
+import type { ConnectResponse, DevicesResponse, ErrorBody, HistoryResponse, MeResponse, RefResponse, SubView, TariffsResponse } from '../../../lib/types.gen'
 import { loadStyle } from '..'
 import { HOME } from '.'
 import Home from './Home.svelte'
@@ -15,6 +16,7 @@ const dict = {
   'app.wallet_per': 'за {days|день|дня|дней}',
   'app.wallet_balance_short': 'Не хватает {amount}',
   'app.home_trial_paid': 'Попробовать за {price}',
+  'app.notice_ending': 'Осталось {n|день|дня|дней}',
 }
 
 let stop: (() => void) | undefined
@@ -90,8 +92,14 @@ describe('главная «Кошелька»', () => {
     expect(root.textContent).toContain('250 ₽')
     expect(root.textContent).toContain('за 30 дней')
     expect(root.querySelector('[aria-label="app.home_copy"]')).not.toBeNull()
-    expect(root.querySelectorAll('.w-op')).toHaveLength(3)
     expect(root.textContent).toContain('app.reason_topup')
+  })
+
+  it('баланс: хватит ли на следующее продление тем же сроком, сумму называет сервер', async () => {
+    // Куплено 90 дней за 800 ₽, на балансе 750 ₽: на продление не хватает 50 ₽.
+    const { root } = await show(sub({ renew_amount: 80000 }))
+    expect(root.textContent).toContain('Не хватает 50 ₽')
+    expect(root.textContent).not.toContain('app.wallet_balance_enough')
   })
 
   it('действия ведут куда надо: продление на свой тариф, подключение, пополнение, подарок, все операции', async () => {
@@ -147,6 +155,17 @@ describe('главная «Кошелька»', () => {
     expect(ep.trial).toHaveBeenCalledOnce()
   })
 
+  it('пробный ждёт подписки на канал: под отказом ссылка на канал', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const refuse = vi.fn(async () => Promise.reject(new ApiError(409, golden<ErrorBody>('trial_channel'))))
+    const { root } = await show(golden<MeResponse>('me_no_sub'), api({ trial: refuse }))
+    click(root, 'app.home_trial')
+    await vi.waitFor(() => expect(text(root, '.fail')).toContain('E3011'))
+    click(root, 'app.trial_channel')
+    expect(open).toHaveBeenCalledWith('https://t.me/news', '_blank', 'noopener,noreferrer')
+    open.mockRestore()
+  })
+
   it('нет подписки, только платный пробный: дни пробного и цена на кнопке', async () => {
     const me = { ...golden<MeResponse>('me_no_sub'), paid_trial: { price: 100, days: 3, free_too: false } }
     const { root } = await show(me)
@@ -184,5 +203,32 @@ describe('главная «Кошелька»', () => {
     stop = r.unmount
     expect(r.root.querySelector('[role="status"] .hero')).not.toBeNull()
     expect(r.root.querySelectorAll('.disc')).toHaveLength(4)
+  })
+
+  describe('плашка предупреждения', () => {
+    it('скоро кончится: тон предупреждения, дни, устройства и продление на покупку', async () => {
+      const { root, ep } = await show(sub({ days_left: 3, ending: true }))
+      const n = root.querySelector<HTMLElement>('.notice')
+      expect(n?.classList.contains('warn')).toBe(true)
+      expect(text(root, '.notice b')).toBe('Осталось 3 дня')
+      expect(n?.textContent).toContain('app.notice_ending_devices')
+      expect(ep.devices).toHaveBeenCalledTimes(1)
+      n?.querySelector('button')?.click()
+      expect(window.location.hash).toBe('#/buy')
+    })
+
+    it('подписка идёт без устройств: совет цветом бренда и подключение', async () => {
+      const { root } = await show(sub(), api({ devices: vi.fn(async (): Promise<DevicesResponse> => ({ devices: [] })) }))
+      const n = root.querySelector<HTMLElement>('.notice')
+      expect(n?.classList.contains('accent')).toBe(true)
+      expect(n?.textContent).toContain('app.notice_no_devices')
+      n?.querySelector('button')?.click()
+      expect(window.location.hash).toBe('#/connect')
+    })
+
+    it('всё в порядке: плашки нет', async () => {
+      const { root } = await show(sub())
+      expect(root.querySelector('.notice')).toBeNull()
+    })
   })
 })

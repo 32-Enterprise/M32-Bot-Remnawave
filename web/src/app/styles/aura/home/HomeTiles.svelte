@@ -1,16 +1,14 @@
 <script lang="ts">
   // Плитки под действиями, каждая своего веса. Устройства высокой плиткой: крупно сколько из скольких и стопка мест
   // тарифа (занятые с именем, свободные пустой рамкой). Трафик знаком бесконечности или объёмом. Продление
-  // фразой: когда и сколько спишем, а без автоплатежа залитая плитка с ценой. Устройства догружаются отдельно;
-  // выключенного раздела нет, тогда две плитки рядом.
-  import { untrack } from 'svelte'
+  // фразой: когда и сколько спишем (считает сервер), а без запланированного продления залитая плитка с ценой.
+  // Устройства грузит главная; выключенного раздела нет, тогда две плитки рядом.
   import { useT } from '../../../../lib/context'
   import { money, traffic } from '../../../../lib/texts'
-  import type { MeResponse, SubView, TariffView } from '../../../../lib/types.gen'
+  import type { DevicesResponse, MeResponse, SubView, TariffView } from '../../../../lib/types.gen'
+  import type { Loader } from '../../../../lib/view'
   import { useApp } from '../../../context'
-  import { devicesLoader } from '../../../model/data'
   import { deviceTitle } from '../../../model/devices.svelte'
-  import { untilOf } from '../../../model/home'
   import { renewOffer } from '../../../model/renew'
   import { featureOn } from '../../../model/sections'
   import Icon from '../ui/Icon.svelte'
@@ -21,22 +19,22 @@
     me: MeResponse
     sub: SubView
     tariffs: TariffView[] | null
+    /** Устройства абонента: грузит главная, их видит и плашка предупреждения. */
+    list: Loader<DevicesResponse>
   }
-  let { me, sub, tariffs }: Props = $props()
+  let { me, sub, tariffs, list }: Props = $props()
   const t = useT()
-  const app = useApp()
-  const { router } = app
+  const { router } = useApp()
 
   const showDevices = $derived(featureOn(me.features, 'devices'))
-  const list = devicesLoader(app, untrack(() => showDevices))
   const devs = $derived($list.status === 'ready' ? $list.data.devices : null)
   // Мест тарифа немного: рисуются все, занятые сверху. Без лимита или много мест: только занятые, до четырёх.
   const slots = $derived(sub.devices > 0 && sub.devices <= 6 ? sub.devices : Math.min(devs?.length ?? 0, 4))
-  const until = $derived(dayMonth(untilOf(sub), me.lang))
   const offer = $derived(renewOffer(sub, tariffs ?? []))
   const price = $derived(offer.period ? money($t, offer.period.price, me.lang) : '')
   const kind = $derived(renewTile(me))
-  const consent = $derived(me.recurring.consent)
+  // Когда и сколько спишет следующее продление, считает сервер: окно автоплатежа, купленный срок, устройства.
+  const next = $derived({ date: sub.renew_at ? dayMonth(sub.renew_at, me.lang) : '', amount: money($t, sub.renew_amount, me.lang) })
   const unlim = $derived(sub.traffic_bytes <= 0)
 </script>
 
@@ -78,15 +76,10 @@
     {/if}
   </button>
 
-  {#if (kind === 'autopay' && consent) || kind === 'autorenew'}
-    {@const sum = kind === 'autopay' && consent ? money($t, consent.amount, me.lang) : price}
+  {#if kind === 'autopay' || kind === 'autorenew'}
     <button class="au-tile auto au-press au-rise au-d7" type="button" onclick={() => router.go('/sub')}>
       <span class="head">{$t(kind === 'autopay' ? 'app.autopay_title' : 'app.aura_autorenew')}<i class="au-switch on" aria-hidden="true"></i></span>
-      {#if sum}
-        <span class="when">{$t(kind === 'autopay' ? 'app.aura_autopay_next' : 'app.aura_autorenew_next', { date: until, amount: sum })}</span>
-      {:else}
-        <span class="when">{until}</span>
-      {/if}
+      <span class="when">{$t(kind === 'autopay' ? 'app.aura_autopay_next' : 'app.aura_autorenew_next', next)}</span>
     </button>
   {:else}
     <button class="au-tile renew au-press au-rise au-d7" type="button" onclick={() => router.go(offer.to)}>

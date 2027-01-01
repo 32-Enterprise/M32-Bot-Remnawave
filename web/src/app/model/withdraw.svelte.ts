@@ -4,7 +4,7 @@
 import { get } from 'svelte/store'
 import { actionKey, withKey } from '../../lib/actionKey'
 import { money } from '../../lib/texts'
-import type { RefWithdraw, WithdrawView } from '../../lib/types.gen'
+import type { RefResponse, RefWithdraw, WithdrawView } from '../../lib/types.gen'
 import type { ModelDeps } from './deps'
 import { failText, langOf } from './fail'
 
@@ -67,21 +67,26 @@ export class WithdrawFlow {
   busy = $state(false)
   failure = $state('')
   #key = actionKey()
+  // Сумма и реквизиты, с которыми ушёл текущий ключ: повтор после обрыва идёт с ним, исправленная заявка с новым.
+  #keyFor = ''
   #d: Pick<ModelDeps, 'ep' | 'me' | 't'>
-  #done: () => unknown
+  #done: (r: RefResponse) => unknown
 
-  /** done зовётся после заявки и отмены: экран перечитывает «Друзей». */
-  constructor(d: Pick<ModelDeps, 'ep' | 'me' | 't'>, done: () => unknown = () => {}) {
+  /** done получает ответ заявки и отмены: в нём «Друзья» уже свежие, экран показывает их без перечитывания.
+   * Тихое перечитывание после обрыва связи оставило бы на экране старых «Друзей». */
+  constructor(d: Pick<ModelDeps, 'ep' | 'me' | 't'>, done: (r: RefResponse) => unknown = () => {}) {
     this.#d = d
     this.#done = done
   }
 
-  /** Открыть шторку: сумма сразу вся доступная, реквизиты пустые. */
+  /** Открыть шторку: сумма сразу вся доступная, реквизиты пустые. Новая шторка это новое действие и новый ключ. */
   open(w: RefWithdraw): void {
     this.amount = amountText(w.available)
     this.details = ''
     this.failure = ''
     this.step = 'form'
+    this.#key.reset()
+    this.#keyFor = ''
   }
 
   close(): void {
@@ -106,14 +111,19 @@ export class WithdrawFlow {
     if (!key) this.step = 'confirm'
   }
 
-  /** Отправить заявку из формы. Обрыв связи оставляет ключ: повтор не создаст вторую заявку. */
+  /** Отправить заявку из формы. Обрыв связи оставляет ключ: повтор той же заявки не создаст вторую. */
   async send(): Promise<void> {
     await this.request(parseAmount(this.amount), cleanDetails(this.details))
     if (!this.failure) this.step = ''
   }
 
-  /** Заявка на amount копеек на реквизиты details. Ошибка сервера в failure текстом с кодом. */
+  /** Заявка на amount копеек на реквизиты details. Ошибка сервера в failure текстом с кодом. Другая сумма или
+   * реквизиты после обрыва это другая заявка: с прежним ключом сервер молча отдал бы первую. */
   async request(amount: number, details: string): Promise<void> {
+    if (this.busy) return
+    const what = `${amount}\n${details}`
+    if (what !== this.#keyFor) this.#key.reset()
+    this.#keyFor = what
     await this.#run(() => withKey(this.#key, (key) => this.#d.ep.withdraw(amount, details, key)))
   }
 
@@ -122,13 +132,13 @@ export class WithdrawFlow {
     await this.#run(() => this.#d.ep.withdrawCancel(id))
   }
 
-  async #run(call: () => Promise<unknown>): Promise<void> {
+  async #run(call: () => Promise<RefResponse>): Promise<void> {
     if (this.busy) return
     this.busy = true
     this.failure = ''
     try {
-      await call()
-      await Promise.all([this.#done(), this.#d.me.refresh()])
+      const r = await call()
+      await Promise.all([this.#done(r), this.#d.me.refresh()])
     } catch (e) {
       this.failure = failText(e, get(this.#d.t))
     } finally {

@@ -1,7 +1,7 @@
 import type { AdminCampaign, AdminCampaignReport, AdminRefLeader } from '../lib/types.gen'
 import { dt, rub } from './format'
 import { place } from './menu'
-import type { Stat } from './ui/Stats.svelte'
+import type { Figure } from './ui/Figures.svelte'
 import { initialOf, nameOf } from './usersView'
 
 export interface CampaignForm {
@@ -45,7 +45,7 @@ export function reportView(r: AdminCampaignReport) {
       { label: 'Оплаты', value: String(r.payments) },
       { label: 'Выручка', value: rub(r.revenue) },
       { label: `Доля партнёра ${r.campaign.partner_percent} %`, value: rub(r.partner_share) },
-    ] satisfies Stat[],
+    ] satisfies Figure[],
   }
 }
 

@@ -102,7 +102,7 @@
     gap: 0 24px;
     width: 100%;
     min-height: 56px;
-    padding: 9px 16px;
+    padding: 9px 8px;
     border: 0;
     border-radius: 0;
     background: none;
@@ -190,14 +190,13 @@
   }
   .msg {
     margin: 0;
-    padding: 0 16px 10px;
+    padding: 0 8px 10px;
     font-size: 12px;
   }
   @media (max-width: 640px) {
     .main {
       grid-template-columns: minmax(0, 1fr);
       gap: 6px;
-      padding-inline: 14px;
     }
     .tt {
       flex-wrap: wrap;

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../../lib/api'
 import { golden } from '../../../lib/testing/golden'
 import { fakeApp, flushSync, render } from '../../../lib/testing/mountTexts'
-import type { DevicesResponse, HistoryResponse, MeResponse, RefResponse, SubView, TariffsResponse } from '../../../lib/types.gen'
+import type { DevicesResponse, ErrorBody, HistoryResponse, MeResponse, RefResponse, SubView, TariffsResponse } from '../../../lib/types.gen'
 import { createLoader } from '../../../lib/view'
 import Home from './Home.svelte'
 
@@ -38,6 +39,12 @@ const dict = {
   'app.aura_ops': 'Операции',
   'app.aura_all': 'Все',
   'app.buy_days': '{days|день|дня|дней}',
+  'app.notice_ending': 'Осталось {n|день|дня|дней}',
+  'app.notice_no_devices': 'Ни одного устройства',
+  'app.autopay_title': 'Автоплатёж',
+  'app.aura_autorenew': 'Автопродление',
+  'app.aura_autopay_next': '{date} спишем {amount}',
+  'app.aura_autorenew_next': '{date} продлим за {amount} с баланса',
 }
 
 const DAY = 86_400_000
@@ -111,6 +118,24 @@ describe('главная «Свет»', () => {
     expect(text(any.root, '.count')).toBe('2 устройства')
   })
 
+  it('плитка продления: сумму и дату следующего продления называет сервер', async () => {
+    const consent = { status: 'active', why: '', tariff_id: 1, tariff: 'Месяц', days: 30, amount: 30000, gateway: 'yookassa', created_at: '', can_confirm: false, proposal: null }
+    const base = withSub({ expires_at: '2026-12-18T12:00:00Z', renew_amount: 30000, renew_at: '2026-12-16T12:00:00Z', renew_autopay: true })
+    const autopay = await show({ ...base, recurring: { ...base.recurring, consent } })
+    expect(text(autopay.root, '.auto')).toBe('Автоплатёж 16 декабря спишем 300 ₽')
+    stop?.()
+    // Куплено 90 дней: продление тем же сроком, а не самым коротким сроком тарифа.
+    const quarter = withSub({ auto_renew: true, expires_at: '2026-12-18T12:00:00Z', renew_amount: 80000, renew_at: '2026-12-18T12:00:00Z', renew_autopay: false })
+    const balance = await show(quarter)
+    expect(text(balance.root, '.auto')).toBe('Автопродление 18 декабря продлим за 800 ₽ с баланса')
+    stop?.()
+    // Мягкий доступ: с баланса уже не продлить, плитка зовёт продлить самому.
+    const me = golden<MeResponse>('me_grace')
+    const grace = await show({ ...me, sub: { ...me.sub!, auto_renew: true, renew_at: null, renew_autopay: false } })
+    expect(grace.root.querySelector('.auto')).toBeNull()
+    expect(text(grace.root, '.renew')).toMatch(/^Продлить /)
+  })
+
   it('кнопки ведут куда нужно', async () => {
     const { root } = await show(golden<MeResponse>('me_with_sub'))
     press(root, 'Подключить')
@@ -167,6 +192,17 @@ describe('главная «Свет»', () => {
     expect(ep.trial).toHaveBeenCalledOnce()
   })
 
+  it('пробный ждёт подписки на канал: под отказом кнопка канала', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const refuse = vi.fn(async () => Promise.reject(new ApiError(409, golden<ErrorBody>('trial_channel'))))
+    const { root } = await show(golden<MeResponse>('me_no_sub'), eps({ trial: refuse }))
+    press(root, 'Попробовать бесплатно')
+    await vi.waitFor(() => expect(text(root, '.error')).toContain('E3011'))
+    press(root, 'app.trial_channel')
+    expect(open).toHaveBeenCalledWith('https://t.me/news', '_blank', 'noopener,noreferrer')
+    open.mockRestore()
+  })
+
   it('нет подписки, пробный платный: дни и цена на циферблате, кнопка ведёт к оплате', async () => {
     const me = { ...golden<MeResponse>('me_no_sub'), paid_trial: { price: 9900, days: 7, free_too: false } }
     const { root } = await show(me)
@@ -214,5 +250,37 @@ describe('главная «Свет»', () => {
     const r = render(Home, {}, dict, f.extra)
     stop = r.unmount
     expect(r.root.querySelector('main[aria-busy="true"] .dial')).not.toBeNull()
+  })
+
+  describe('плашка предупреждения', () => {
+    it('скоро кончится: тон предупреждения, дни и продление на покупку', async () => {
+      const { root, ep } = await show(withSub({ days_left: 3, ending: true }))
+      const n = root.querySelector<HTMLElement>('.notice')
+      expect(n?.classList.contains('warn')).toBe(true)
+      expect(text(root, '.notice b')).toBe('Осталось 3 дня')
+      expect(ep.devices).toHaveBeenCalledTimes(1)
+      n?.querySelector('button')?.click()
+      expect(window.location.hash).toBe('#/buy')
+    })
+
+    it('кончилась: плашка опасности над тарифами, устройства не грузятся', async () => {
+      const { root, ep } = await show(withSub({ state: 'expired', days_left: 0 }))
+      expect(root.querySelector('.notice.danger')).not.toBeNull()
+      expect(ep.devices).not.toHaveBeenCalled()
+    })
+
+    it('подписка идёт без устройств: совет цветом бренда и подключение', async () => {
+      const { root } = await show(golden<MeResponse>('me_with_sub'), eps({ devices: vi.fn(async (): Promise<DevicesResponse> => ({ devices: [] })) }))
+      const n = root.querySelector<HTMLElement>('.notice')
+      expect(n?.classList.contains('accent')).toBe(true)
+      expect(text(root, '.notice b')).toBe('Ни одного устройства')
+      n?.querySelector('button')?.click()
+      expect(window.location.hash).toBe('#/connect')
+    })
+
+    it('всё в порядке: плашки нет', async () => {
+      const { root } = await show(golden<MeResponse>('me_with_sub'))
+      expect(root.querySelector('.notice')).toBeNull()
+    })
   })
 })

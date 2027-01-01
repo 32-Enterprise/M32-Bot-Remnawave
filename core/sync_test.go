@@ -130,7 +130,7 @@ func TestLinkSameAfterRenew(t *testing.T) {
 
 func TestTrialLimitsFromSettings(t *testing.T) {
 	e := newEnv(t)
-	if err := e.cfg.Set("trial.squads", "s1, s2"); err != nil {
+	if err := e.cfg.Set("trial.squads", trialSquad+", "+otherSquad); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.Trial(context.Background(), e.user.ID); err != nil {
@@ -138,7 +138,7 @@ func TestTrialLimitsFromSettings(t *testing.T) {
 	}
 	e.process(t)
 	pu, _ := e.panel.User("u1001")
-	if pu.TrafficBytes != 5<<30 || pu.Devices != 1 || len(pu.Squads) != 2 || pu.Squads[1] != "s2" {
+	if pu.TrafficBytes != 5<<30 || pu.Devices != 1 || len(pu.Squads) != 2 || pu.Squads[1] != otherSquad {
 		t.Fatalf("лимиты пробного периода не из настроек: %+v", pu)
 	}
 }

@@ -1,6 +1,7 @@
 package core_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
@@ -53,5 +54,37 @@ func TestAppNameDefaultEmpty(t *testing.T) {
 	e := newEnv(t)
 	if v := e.cfg.String("app.name"); v != "" {
 		t.Fatalf("app.name по умолчанию %q, ждали пустое", v)
+	}
+}
+
+// Новое имя бота по умолчанию из «Профиля бота» сразу становится названием сервиса, пока app.name пусто: кнопка,
+// шапка Mini App, манифест и письма не ждут перезапуска. Имя на отдельном языке и отказ Telegram название
+// не меняют.
+func TestBotProfileNameIsAppName(t *testing.T) {
+	ctx := context.Background()
+	e, p := profileEnv(t)
+	e.c.SetBotTitle("Sever")
+	steps := []struct {
+		name   string
+		want   core.BotProfileText
+		refuse bool
+		title  string
+	}{
+		{"имя на русском", core.BotProfileText{Lang: "ru", Name: "Север плюс"}, false, "Sever"},
+		{"отказ Telegram", core.BotProfileText{Lang: "", Name: "Север VPN", Short: "VPN", About: "Быстрый доступ"}, true, "Sever"},
+		{"имя по умолчанию", core.BotProfileText{Lang: "", Name: " Север VPN ", Short: "VPN", About: "Быстрый доступ"}, false, "Север VPN"},
+	}
+	for _, s := range steps {
+		p.setErr = nil
+		if s.refuse {
+			p.setErr = map[core.ProfileField]error{core.ProfileName: core.TelegramRefused(400, "Bad Request: name is invalid", 0)}
+		}
+		_, err := e.c.SetBotProfile(ctx, core.AsActor(owner), []core.BotProfileText{s.want})
+		if (err != nil) != s.refuse {
+			t.Fatalf("%s: %v", s.name, err)
+		}
+		if got := e.c.AppName(""); got != s.title {
+			t.Fatalf("%s: название %q, ждали %q", s.name, got, s.title)
+		}
 	}
 }

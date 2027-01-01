@@ -33,7 +33,7 @@
       {@const r = flow.result}
       <section class="w-group w-gap w-rise" role="status">
         <div class="w-row big">
-          <span class="w-sq lg" style:--c="var(--w-sq-green)"><I name="check" /></span>
+          <span class="w-sq" style:--c="var(--w-sq-green)"><I name="check" /></span>
           <span class="w-t"><b class="wrap">{$t(r.queued ? 'app.gift_claimed_queued' : 'app.gift_claimed', { tariff: r.tariff, days: r.days })}</b></span>
         </div>
       </section>

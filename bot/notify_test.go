@@ -23,11 +23,12 @@ func TestUserNotices(t *testing.T) {
 		"notify.ref_bonus": {"amount": "2500"}, "notify.pay_expired": {"amount": "30000"}, "notify.pay_review": nil, "notify.refunded": {"amount": "30000"},
 		"notify.after_trial": {"tariff": "Месяц", "until": "03.02.2026"}, "notify.grace_started": {"until": "03.01.2026", "text": ""},
 		"notify.plan_started": {"tariff": "Год", "until": "31.01.2027"}, "notify.ref_days": {"days": "7", "until": "07.02.2026"},
+		"notify.price_changed": {"days": "30", "amount": "45000", "was": "30000"},
 	}
 	var all []call
 	for _, k := range []string{"notify.remind", "notify.expired", "notify.bought", "notify.topup", "notify.autorenew_ok", "notify.autorenew_fail",
 		"notify.autorenew_off", "notify.recurring_failed", "notify.traffic_limited", "notify.ref_bonus", "notify.pay_expired", "notify.pay_review", "notify.refunded",
-		"notify.after_trial", "notify.grace_started", "notify.plan_started", "notify.not_connected", "notify.trial_traffic", "notify.ref_days"} {
+		"notify.after_trial", "notify.grace_started", "notify.plan_started", "notify.not_connected", "notify.trial_traffic", "notify.ref_days", "notify.price_changed"} {
 		if err := e.b.User(context.Background(), core.NotifyTask{UserID: u.ID, Key: k, Vars: keys[k]}); err != nil {
 			t.Fatal(err)
 		}
@@ -61,6 +62,38 @@ func TestBlockedMarksUnreachable(t *testing.T) {
 	e.text(t, userTg, "/start")
 	if got, _ := e.c.User(context.Background(), u.ID); !got.UnreachableAt.IsZero() {
 		t.Fatal("вернулся по /start, а отметка осталась")
+	}
+}
+
+// Абонент не нажимал «Старт» (вошёл в Mini App из профиля бота, перенесён из панели под новым ботом) или чата с ботом
+// у него нет: Telegram не даёт ему писать. Задача закрывается отметкой «недоступен», как при блоке, а не повторяется
+// каждые 30 минут; «Старт» отметку снимает.
+func TestNoChatMarksUnreachable(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+	}{
+		{"не нажимал Старт", &tg.Error{Code: 403, Description: "Forbidden: bot can't initiate conversation with a user"}},
+		{"чата нет", &tg.Error{Code: 400, Description: "Bad Request: chat not found"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ctx := context.Background()
+			e := newEnv(t)
+			u := e.start(t)
+			e.api.sendErr = c.err
+			if err := e.b.User(ctx, core.NotifyTask{UserID: u.ID, Key: "notify.remind", Vars: map[string]string{"days": "3"}}); err != nil {
+				t.Fatalf("задача должна закрыться, а не повторяться: %v", err)
+			}
+			if got, _ := e.c.User(ctx, u.ID); got.UnreachableAt.IsZero() {
+				t.Fatal("абонент не отмечен недоступным")
+			}
+			e.api.sendErr = nil
+			e.text(t, userTg, "/start")
+			if got, _ := e.c.User(ctx, u.ID); !got.UnreachableAt.IsZero() {
+				t.Fatal("нажал «Старт», а отметка осталась")
+			}
+		})
 	}
 }
 
@@ -170,6 +203,18 @@ func TestTopicRecreated(t *testing.T) {
 	got := render(e.api.take())
 	if !strings.Contains(got, "== topic") || !strings.Contains(got, "расхождения: 2") {
 		t.Fatalf("тема не пересоздана: %s", got)
+	}
+}
+
+// Проверочное сообщение первой настройки уходит владельцу в личку коротким текстом по ключу, а не самим ключом.
+func TestSetupCheckToOwner(t *testing.T) {
+	e := newEnv(t)
+	if err := e.b.Owner(context.Background(), core.AdminTask{Key: "admin.setup_check"}); err != nil {
+		t.Fatal(err)
+	}
+	c := e.api.take()
+	if len(c) != 1 || c[0].chat != owner || !strings.HasPrefix(c[0].text, "Проверка из админки") {
+		t.Fatalf("проверочное сообщение: %s", render(c))
 	}
 }
 
@@ -300,6 +345,30 @@ func TestDaysButtonOnce(t *testing.T) {
 	after, _ := e.c.Sub(context.Background(), u.ID)
 	if got := after.ExpiresAt.Sub(before.ExpiresAt).Hours() / 24; got != 7 {
 		t.Fatalf("два нажатия «+7 дней» дали %v дней", got)
+	}
+}
+
+// Сутки спустя уборка стирает отметки ключей повтора, а «+7 дней» под тем же событием второй раз не продлевает.
+func TestDaysButtonOnceAfterDay(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	u := e.start(t)
+	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	e.topup(t, u.ID, 1000)
+	if _, err := coretest.Buy(ctx, e.c, u.ID, tr.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := e.c.Sub(ctx, u.ID)
+	days := "adm:days:" + itoa(u.ID) + ":p"
+	e.pressIn(t, chat, owner, 9, days)
+	e.clock.Add(25 * time.Hour)
+	if _, err := e.c.CleanCabinet(ctx); err != nil {
+		t.Fatal(err)
+	}
+	e.pressIn(t, chat, owner, 9, days)
+	after, _ := e.c.Sub(ctx, u.ID)
+	if got := after.ExpiresAt.Sub(before.ExpiresAt).Hours() / 24; got != 7 {
+		t.Fatalf("«+7 дней» через сутки после нажатия: всего %v дней", got)
 	}
 }
 

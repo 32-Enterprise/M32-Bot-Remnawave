@@ -27,6 +27,8 @@ type Fake struct {
 	Secret string
 	// Paid это номера платежей, которые касса считает оплаченными при сверке.
 	Paid map[string]bool
+	// Refunded это номера платежей, которые касса вернула целиком: сверка отдаёт «возвращён».
+	Refunded map[string]bool
 }
 
 type fakeHook struct {
@@ -37,6 +39,8 @@ type fakeHook struct {
 	Method    string `json:"method,omitempty"`
 	// Subscription это номер подписки кассы в уведомлении о списании.
 	Subscription string `json:"subscription,omitempty"`
+	// SubState это перемена у подписки в уведомлении о её статусе.
+	SubState string `json:"sub_state,omitempty"`
 }
 
 func (f *Fake) Name() string     { return "fake" }
@@ -50,6 +54,9 @@ func (f *Fake) Status(_ context.Context, p core.Payment) (core.GatewayEvent, err
 	ev := core.GatewayEvent{ExternalID: p.ExternalID, ExtAmount: p.ExtAmount, Status: core.PayPending}
 	if f.Paid[p.ExternalID] {
 		ev.Status = core.PayPaid
+	}
+	if f.Refunded[p.ExternalID] {
+		ev.Status = core.PayRefunded
 	}
 	return ev, nil
 }
@@ -66,7 +73,11 @@ func (f *Fake) Verify(r *http.Request) (core.GatewayEvent, error) {
 	if err := json.Unmarshal(body, &h); err != nil {
 		return core.GatewayEvent{}, err
 	}
-	ev := core.GatewayEvent{PaymentID: h.PaymentID, ExternalID: h.ID, ExtAmount: h.Amount, Status: core.PayPending, Method: h.Method, Subscription: h.Subscription}
+	ev := core.GatewayEvent{PaymentID: h.PaymentID, ExternalID: h.ID, ExtAmount: h.Amount, Status: core.PayPending, Method: h.Method,
+		Subscription: h.Subscription, SubState: core.SubState(h.SubState)}
+	if h.SubState != "" {
+		ev.Status = "" // у уведомления о подписке нет статуса платежа
+	}
 	if h.Status == "paid" {
 		ev.Status = core.PayPaid
 	}

@@ -14,7 +14,7 @@ var RefEarnTypes = []RefType{RefRefBuy, RefRefGift}
 type WithdrawStatus string
 
 const (
-	WithdrawOpen     WithdrawStatus = "open"     // ждёт решения, сумма заморожена
+	WithdrawOpen     WithdrawStatus = "open"     // ждёт решения, сумма заморожена; взятую в выплату абонент не отменяет
 	WithdrawPaid     WithdrawStatus = "paid"     // владелец выплатил вне бота, деньги ушли навсегда
 	WithdrawRejected WithdrawStatus = "rejected" // отказано с причиной, деньги вернулись на баланс
 	WithdrawCanceled WithdrawStatus = "canceled" // абонент отменил сам, деньги вернулись на баланс
@@ -31,35 +31,55 @@ type Withdrawal struct {
 	Reason    string // причина отказа
 	AdminTg   int64  // кто решил; 0 у открытой и отменённой абонентом
 	CreatedAt time.Time
+	TakenAt   time.Time // когда владелец взял открытую заявку в выплату; нулевое время, если не брал
 	DecidedAt time.Time // нулевое время у открытой
 }
 
 // RefMoney это деньги абонента за друзей: баланс, сколько заработано на друзьях, сколько выплачено, сколько
 // заморожено в открытой заявке и сколько можно вывести. Бонус за покупку друга становится доступным к выводу
-// через ref.withdraw_hold_days после начисления (тратить его на подписку можно сразу): до этого он в Held
-// и показывается абоненту как Later, «станет доступно позже», с ближайшей датой LaterAt.
+// через ref.withdraw_hold_days после начисления: до этого он в Held и показывается абоненту как Later, «станет
+// доступно позже», с ближайшей датой LaterAt. Тратить его на подписку можно сразу, но удержанное остаётся
+// на балансе: покупка сначала уменьшает то, что уже можно вывести.
 type RefMoney struct {
-	Balance  int64
-	Earned   int64 // бонусы за друзей без снятого за возвращённые платежи друзей
-	Paid     int64
-	Pending  int64
-	Held     int64     // из заработанного начислено позже границы удержания
-	HeldFrom time.Time // когда начислен самый ранний удержанный бонус; нулевое время, если удержанных нет
+	Balance int64
+	Earned  int64 // бонусы за друзей без снятого за возвращённые платежи друзей
+	Paid    int64
+	Pending int64
+	Held    int64     // из заработанного начислено позже границы удержания
+	Holds   []RefHold // удержанные бонусы по одному, ранние первыми: каждый освобождается в свой день
 
 	Available int64
 	Later     int64     // станет доступно к выводу, когда пройдёт удержание
-	LaterAt   time.Time // когда станет доступна первая часть Later; нулевое время, если Later нет
+	LaterAt   time.Time // когда при нынешнем балансе станет доступна первая часть Later; нулевое время, если Later нет
+}
+
+// RefHold это удержанный бонус за друга: сколько от него осталось без снятых долей и когда он начислен.
+type RefHold struct {
+	Amount int64
+	At     time.Time
 }
 
 // withAvailable считает, сколько можно вывести: заработанное без выплаченного, замороженного и удержанного, но
-// не больше баланса и не меньше нуля. Деньги заявки уже списаны с баланса, второй раз их вычитать не надо.
-// Later это сколько добавится к Available, когда удержание пройдёт, при нынешнем балансе.
+// не больше баланса без удержанного и не меньше нуля. Удержанное вычитается и из баланса: иначе абонент потратил
+// бы старый бонус, вывел свежий на удержании, и возврату платежа друга нечего было бы снять. Деньги заявки уже
+// списаны с баланса, второй раз их вычитать не надо. Later это сколько добавится к Available, когда удержание
+// пройдёт, при нынешнем балансе: не больше удержанного. LaterAt это день, когда Available вырастет впервые: пока
+// удержанного больше баланса, освобождение раннего бонуса ничего не открывает, и дата идёт дальше по бонусам.
 func (m RefMoney) withAvailable(hold time.Duration) RefMoney {
 	free := m.Earned - m.Paid - m.Pending
-	m.Available = max(0, min(m.Balance, free-m.Held))
+	avail := func(held int64) int64 { return max(0, min(m.Balance-held, free-held)) }
+	m.Available = avail(m.Held)
 	m.Later = max(0, min(m.Balance, free)-m.Available)
-	if m.Later > 0 && !m.HeldFrom.IsZero() {
-		m.LaterAt = m.HeldFrom.Add(hold)
+	if m.Later == 0 {
+		return m
+	}
+	held := m.Held
+	for _, h := range m.Holds {
+		held -= h.Amount
+		if avail(held) > m.Available {
+			m.LaterAt = h.At.Add(hold)
+			break
+		}
 	}
 	return m
 }
@@ -67,9 +87,9 @@ func (m RefMoney) withAvailable(hold time.Duration) RefMoney {
 // WithdrawStore это чтение денег за друзей и заявок на вывод вне транзакции.
 type WithdrawStore interface {
 	// RefMoney отдаёт баланс абонента, заработанное на друзьях (строки истории видов RefEarnTypes без долей
-	// возвращённых платежей друзей, RefShare), выплаченное и замороженное в открытой заявке. Held и HeldFrom это
-	// заработанное строками позже heldAfter (без снятых долей) и время самой ранней из них. Сколько можно вывести,
-	// считает ядро. Нет абонента: ErrNotFound.
+	// возвращённых платежей друзей, RefShare), выплаченное и замороженное в открытой заявке. Held это заработанное
+	// строками позже heldAfter (без снятых долей), Holds те же строки по одной, ранние первыми, время в секундах.
+	// Сколько можно вывести, считает ядро. Нет абонента: ErrNotFound.
 	RefMoney(ctx context.Context, userID int64, heldAfter time.Time) (RefMoney, error)
 	// UserWithdrawals отдаёт до limit заявок абонента, новые первыми.
 	UserWithdrawals(ctx context.Context, userID int64, limit int) ([]Withdrawal, error)
@@ -89,6 +109,9 @@ type WithdrawTx interface {
 	Withdrawal(id int64) (Withdrawal, error)
 	// OpenWithdrawal отдаёт открытую заявку абонента. Нет открытой: ErrNotFound.
 	OpenWithdrawal(userID int64) (Withdrawal, error)
+	// TakeWithdrawal отмечает открытую заявку id взятой в выплату в момент at. false значит, что заявка уже
+	// не открыта или уже взята.
+	TakeWithdrawal(id int64, at time.Time) (bool, error)
 	// CloseWithdrawal закрывает открытую заявку w.ID: ставит Status, Reason, AdminTg и DecidedAt из w.
 	// false значит, что заявка уже не открыта.
 	CloseWithdrawal(w Withdrawal) (bool, error)

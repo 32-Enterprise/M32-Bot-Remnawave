@@ -91,12 +91,14 @@ describe('«Свет»: действия и плитки главной', () => 
     expect(orbsOf(golden<MeResponse>('me_no_sub'), connect)).toEqual([])
   })
 
-  it('третья плитка по продлению', () => {
+  it('третья плитка по продлению: запланировано ли продление и чем, говорит сервер', () => {
+    const at = '2026-04-07T12:00:00Z'
     expect(renewTile(withSub)).toBe('renew')
-    expect(renewTile(sub({ auto_renew: true }))).toBe('autorenew')
+    expect(renewTile(sub({ auto_renew: true, renew_at: at }))).toBe('autorenew')
+    expect(renewTile(sub({ auto_renew: true, renew_at: at, renew_autopay: true }))).toBe('autopay')
+    // Автопродление включено, а продлить с баланса уже нельзя (мягкий доступ): плитка продления.
+    expect(renewTile(sub({ auto_renew: true, renew_at: null }))).toBe('renew')
     expect(renewTile(sub({ trial: true }))).toBe('buy')
     expect(renewTile(sub({ imported: true }))).toBe('buy')
-    const consent = { status: 'active', why: '', tariff_id: 1, tariff: 'Месяц', days: 30, amount: 25000, gateway: 'yookassa', created_at: '', can_confirm: false, proposal: null }
-    expect(renewTile({ ...withSub, recurring: { ...withSub.recurring, consent } })).toBe('autopay')
   })
 })

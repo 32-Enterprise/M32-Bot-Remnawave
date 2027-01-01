@@ -25,7 +25,7 @@ func TestClaimGiftInGrace(t *testing.T) {
 	if err := e.cfg.Set("gifts.ttl_days", "90"); err != nil {
 		t.Fatal(err)
 	}
-	out, err := e.c.BuyGift(ctx, buyer, tr.ID, 30, giftKey)
+	out, err := e.c.BuyGift(ctx, buyer, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestGiftNeedsLegalConsent(t *testing.T) {
 	if _, err := e.c.ClaimGift(ctx, friend, code); !errors.Is(err, core.ErrLegalRequired) {
 		t.Fatalf("получение без согласия: %v", err)
 	}
-	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, "gift-key-0000000002"); !errors.Is(err, core.ErrLegalRequired) {
+	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), "gift-key-0000000002"); !errors.Is(err, core.ErrLegalRequired) {
 		t.Fatalf("покупка без согласия: %v", err)
 	}
 	if _, err := e.c.Sub(ctx, friend); !errors.Is(err, core.ErrNotFound) {
@@ -83,7 +83,7 @@ func TestGiftNeedsLegalConsent(t *testing.T) {
 	if err := e.c.AcceptLegal(ctx, e.user.ID, terms.Version); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, "gift-key-0000000002"); err != nil {
+	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), "gift-key-0000000002"); err != nil {
 		t.Fatalf("покупка после согласия: %v", err)
 	}
 }

@@ -23,10 +23,28 @@ type env struct {
 	user  core.User
 }
 
+// Сквады панели в тестах ядра: пробного периода, мягкого доступа и ещё один, на который их меняют.
+const (
+	trialSquad = "11111111-1111-4111-8111-111111111111"
+	graceSquad = "22222222-2222-4222-8222-222222222222"
+	otherSquad = "33333333-3333-4333-8333-333333333333"
+)
+
+// newConfig это настройки по умолчанию у настроенного бота: сквады пробного выбраны, без них пробный не выдаётся.
+func newConfig(t *testing.T) *settings.Settings {
+	t.Helper()
+	cfg := coretest.NewConfig(t)
+	if err := cfg.Set("trial.squads", trialSquad); err != nil {
+		t.Fatal(err)
+	}
+	return cfg
+}
+
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	e := &env{st: newStore(t), clock: coretest.NewClock(t0), cfg: coretest.NewConfig(t),
-		panel: coretest.NewPanel(), notes: &coretest.Notifier{}}
+	st := newStore(t)
+	e := &env{st: st, clock: coretest.NewClock(t0), cfg: newConfig(t),
+		panel: coretest.NewPanel(), notes: &coretest.Notifier{Users: st}}
 	e.c = core.New(core.Deps{Store: e.st, Clock: e.clock, Config: e.cfg, Panel: e.panel, Notifier: e.notes, OwnerID: owner})
 	u, err := e.c.Register(context.Background(), 1001, "ivan", "ru")
 	if err != nil {
@@ -51,6 +69,16 @@ func (e *env) tariff(t *testing.T, name string, periods ...core.Period) core.Tar
 		t.Fatal(err)
 	}
 	return tr
+}
+
+// periodPrice это цена срока тарифа, которую абонент видит на экране: её несёт покупка подарка.
+func periodPrice(tr core.Tariff, days int) int64 {
+	for _, p := range tr.Periods {
+		if p.Days == days {
+			return p.Price
+		}
+	}
+	return 0
 }
 
 func (e *env) syncTasks() int {

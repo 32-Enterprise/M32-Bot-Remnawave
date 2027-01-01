@@ -14,6 +14,7 @@ export const payStatus: Record<string, string> = {
   expired: 'истёк',
   refunded: 'возвращён',
   failed: 'ошибка',
+  review: 'на проверке',
 }
 
 export const ledgerReason: Record<string, string> = {
@@ -88,7 +89,10 @@ export const actionTitles: Record<string, string> = {
   'secret.set': 'секрет изменён',
   'session.close': 'закрыта сессия',
   'setting.set': 'настройка изменена',
+  'setup.check': 'проверка бота',
+  'setup.hide': 'первая настройка скрыта',
   'sub.grant_days': 'выданы дни',
+  'support.reply': 'ответ поддержки абоненту',
   'tariff.save': 'тариф сохранён',
   'text.reset': 'текст сброшен',
   'text.set': 'текст изменён',
@@ -97,6 +101,7 @@ export const actionTitles: Record<string, string> = {
   'user.unban': 'разбан',
   'withdraw.paid': 'выплата за друзей',
   'withdraw.reject': 'отказ в выводе',
+  'withdraw.take': 'вывод взят в выплату',
 }
 
 const prefixes: [string, string][] = [

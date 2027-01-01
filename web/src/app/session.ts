@@ -46,7 +46,8 @@ export function createSession(deps: SessionDeps): Session {
   const failure = writable<View<never>>({ status: 'loading' })
   const revision = writable(0)
   let ep: Endpoints | null = null
-  let token: string | null = readToken(deps)
+  const tg = tgOf(deps.initData)
+  let token: string | null = readToken(deps.storage, tg)
   let booting = true
   let relogin: Promise<void> | null = null
 
@@ -55,10 +56,11 @@ export function createSession(deps: SessionDeps): Session {
     return ep
   }
 
+  /** Токен запоминается вместе с Telegram, которому выдан. Без Telegram ID в данных запуска он живёт только в памяти страницы. */
   function remember(t: string | null) {
     token = t
     try {
-      if (t) deps.storage?.setItem(TOKEN_KEY, t)
+      if (t && tg) deps.storage?.setItem(TOKEN_KEY, JSON.stringify({ tg, token: t }))
       else deps.storage?.removeItem(TOKEN_KEY)
     } catch {
       // sessionStorage закрыт (приватный режим): токен живёт только в памяти страницы
@@ -132,7 +134,8 @@ export function createSession(deps: SessionDeps): Session {
       state.set('booting')
       await reloadTexts()
       if (deps.initData) {
-        // Токен из прошлой загрузки страницы ещё жив: пробуем его, а новые данные запуска тратим, только если он не признан.
+        // Токен из прошлой загрузки страницы для этого же Telegram ещё жив: пробуем его, а новые данные запуска тратим,
+        // только если он не признан.
         if (!(token && (await open()))) await telegramLogin()
       } else if (!(await open())) {
         state.set('login')
@@ -158,11 +161,40 @@ export function createSession(deps: SessionDeps): Session {
   return s
 }
 
-function readToken(deps: SessionDeps): string | null {
-  if (!deps.initData) return null
+/** Telegram ID из данных запуска. Подпись проверяет сервер, здесь ID нужен только для выбора сохранённого токена. */
+function tgOf(initData: string | null): string | null {
+  if (!initData) return null
   try {
-    return deps.storage?.getItem(TOKEN_KEY) ?? null
+    const id: unknown = JSON.parse(new URLSearchParams(initData).get('user') ?? '')?.id
+    return typeof id === 'number' ? String(id) : null
   } catch {
     return null
   }
+}
+
+/** Токен из прошлой загрузки страницы, выданный тому же Telegram. Токен другого Telegram или без отметки выбрасывается. */
+function readToken(storage: SessionDeps['storage'], tg: string | null): string | null {
+  if (!tg) return null
+  try {
+    const raw = storage?.getItem(TOKEN_KEY)
+    if (!raw) return null
+    const saved = savedToken(raw)
+    if (saved?.tg === tg) return saved.token
+    storage?.removeItem(TOKEN_KEY)
+  } catch {
+    // sessionStorage закрыт: входим по данным запуска
+  }
+  return null
+}
+
+function savedToken(raw: string): { tg: string; token: string } | null {
+  try {
+    const v: unknown = JSON.parse(raw)
+    if (v && typeof v === 'object' && 'tg' in v && 'token' in v && typeof v.tg === 'string' && typeof v.token === 'string') {
+      return { tg: v.tg, token: v.token }
+    }
+  } catch {
+    // токен, сохранённый строкой без отметки Telegram
+  }
+  return null
 }

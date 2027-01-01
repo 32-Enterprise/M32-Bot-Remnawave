@@ -46,6 +46,9 @@ type CabinetTx interface {
 	CloseUserSession(tokenHash []byte, at time.Time) error
 	// CloseUserSessions закрывает все открытые сессии абонента.
 	CloseUserSessions(userID int64, at time.Time) error
+	// CloseTgSessions закрывает открытые сессии абонента, которые дал Telegram: все сессии Mini App и сессии
+	// браузера, выданные входом через бота с Telegram tgID. Сессии входа по почте остаются.
+	CloseTgSessions(userID, tgID int64, at time.Time) error
 
 	CreateUserLogin(l UserLogin) (int64, error)
 	UserLogin(id int64) (UserLogin, error)
@@ -138,11 +141,15 @@ func (c *Core) SessionUser(ctx context.Context, token string) (User, UserSession
 	return u, s, nil
 }
 
-// CleanCabinet стирает закрытые и истёкшие больше суток назад сессии и старые запросы входа. Зовёт фоновая задача.
+// CleanCabinet стирает закрытые и истёкшие больше суток назад сессии, старые запросы входа и давно выполненные задачи
+// очереди. Зовёт фоновая задача.
 func (c *Core) CleanCabinet(ctx context.Context) (int, error) {
 	return 0, c.tx(ctx, func(tx Tx) error {
 		now := c.clock.Now()
 		if err := tx.PruneCabinet(now.Add(-24 * time.Hour)); err != nil {
+			return err
+		}
+		if err := tx.PruneTasks(now.Add(-doneTasksKeep)); err != nil {
 			return err
 		}
 		// Счётчики попыток получения подарков живут окно и больше не нужны.

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -29,6 +30,13 @@ var ErrNoWebhook = errors.New("касса не принимает вебхуки
 
 // ErrBadSignature это общий ответ на поддельный вебхук.
 var ErrBadSignature = errors.New("подпись вебхука не сходится")
+
+// ErrOtherInvoice отвечает сверка, когда у кассы под нашим номером заказа нашлась только оплата другого счёта
+// (core.ErrOtherInvoice): ядро пишет в журнал, что оплата не совпала с платежом.
+var ErrOtherInvoice = core.ErrOtherInvoice
+
+// PaidBefore говорит, что касса приняла оплату до создания платежа, с запасом на расхождение часов (core.PaidBefore).
+func PaidBefore(at time.Time, p core.Payment) bool { return core.PaidBefore(at, p) }
 
 // CoreGateways переводит список касс в список для ядра.
 func CoreGateways(list []Gateway) []core.Gateway {

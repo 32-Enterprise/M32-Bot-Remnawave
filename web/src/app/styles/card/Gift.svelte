@@ -7,7 +7,7 @@
   import { useApp } from '../../context'
   import { missing } from '../../model/buy.svelte'
   import { buyChoice } from '../../model/choice'
-  import { giftsLoader, tariffsLoader } from '../../model/data'
+  import { giftTariffsLoader, giftsLoader } from '../../model/data'
   import { GiftFlow } from '../../model/gift.svelte'
   import Bar from './Bar.svelte'
   import Block from './Block.svelte'
@@ -29,9 +29,9 @@
   const app = useApp()
   const { router } = app
   const me = app.me
-  const tariffs = tariffsLoader(app)
+  const tariffs = giftTariffsLoader(app)
   const gifts = giftsLoader(app)
-  const flow = new GiftFlow({ ...app, t }, gifts)
+  const flow = new GiftFlow({ ...app, t }, gifts, tariffs)
 
   let tariff = $state(0)
   let days = $state(0)
@@ -80,7 +80,7 @@
       </p>
     {/if}
     {#if flow.failure}<p class="error" role="alert">{flow.failure}</p>{/if}
-    <button class="btn wide" type="button" disabled={!pick || !price || flow.busy} onclick={() => pick && flow.pay(pick.tariff.id, pick.period.days)}>
+    <button class="btn wide" type="button" disabled={!pick || !price || flow.busy} onclick={() => pick && flow.pay(pick.tariff.id, pick.period.days, price)}>
       {short > 0 ? $t('app.buy_topup_diff', { amount: money($t, short, lang) }) : $t('app.gift_pay')}
     </button>
   </Bar>

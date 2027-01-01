@@ -18,7 +18,10 @@ type ConsoleStore interface {
 	WaitingRequests(ctx context.Context, now time.Time) ([]Confirm, error)
 	// ChatBound говорит, привязана ли группа уведомлений.
 	ChatBound(ctx context.Context) (bool, error)
-	// Stuck считает невыполненные задачи очереди старше before (кроме уведомлений админам) и их абонентов.
+	// AnyPaid говорит, была ли у бота хоть одна оплаченная покупка: платёж оплачен, в том числе потом возвращён.
+	AnyPaid(ctx context.Context) (bool, error)
+	// Stuck считает невыполненные задачи очереди старше before (кроме уведомлений админам) и их абонентов, всего
+	// и по видам задач.
 	Stuck(ctx context.Context, before time.Time) (Stuck, error)
 	// SearchUsers ищет абонентов по ID или Telegram ID, иначе по началу ника без учёта регистра: точное совпадение
 	// ника первым, дальше новые первыми. Отдаёт не больше limit строк.
@@ -34,8 +37,17 @@ type UserSearch struct {
 	NickPrefix string // начало ника без @
 }
 
-// Stuck это зависшие задачи очереди: сколько и у каких абонентов, не больше 20 абонентов с меньшими номерами.
+// Stuck это зависшие задачи очереди: сколько и у каких абонентов, не больше 20 абонентов с меньшими номерами,
+// и то же по каждому виду задач.
 type Stuck struct {
+	Tasks int
+	Users []int64
+	Kinds []StuckKind // по видам задач в порядке имени вида
+}
+
+// StuckKind это зависшие задачи одного вида (Kind*): сколько и у каких абонентов, не больше 20 с меньшими номерами.
+type StuckKind struct {
+	Kind  string
 	Tasks int
 	Users []int64
 }
@@ -63,6 +75,8 @@ type MenuState struct {
 	Maintenance *bool       // Техработы: включены, только владелец
 	// OpenWithdrawals это Выводы: открытые заявки на вывод денег за друзей, право grant.
 	OpenWithdrawals *int
+	// SetupLeft это сколько шагов первой настройки осталось, только владельцу и пока она показывается.
+	SetupLeft *int
 }
 
 // MenuState отдаёт состояние пунктов меню одним вызовом. Любой вошедший админ: каждое число считается, только если
@@ -111,6 +125,13 @@ func (c *Core) MenuState(ctx context.Context, actor Actor) (MenuState, error) {
 		}
 		app, maint := c.AppMode(), c.cfg.Bool("maintenance.on")
 		m.Gateways, m.MiniApp, m.Maintenance = &gw, &app, &maint
+		left, err := c.setupLeft(ctx)
+		if err != nil {
+			return m, err
+		}
+		if left > 0 {
+			m.SetupLeft = &left
+		}
 	}
 	return m, nil
 }

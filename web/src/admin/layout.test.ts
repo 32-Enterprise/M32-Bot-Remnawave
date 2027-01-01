@@ -16,7 +16,7 @@ const css = [base, controls, blocks, tables, lists, responsive].join('\n')
 const files = import.meta.glob(['./*.svelte', './ui/*.svelte'], { query: '?raw', eager: true, import: 'default' }) as Record<string, string>
 const screens = Object.entries(files).map(([name, src]) => ({ name, src }))
 const styleOf = (src: string) => [...src.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n')
-const rules = (c: string) => [...c.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: (m[1] ?? '').trim(), body: m[2] ?? '' }))
+const rules = (c: string) => [...c.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: (m[1] ?? '').trim(), body: m[2] ?? '' }))
 
 // Каркас, общие части ui/ и переведённые экраны: к ним правила вида строже, чем к старым экранам.
 const shellNames = [
@@ -25,7 +25,7 @@ const shellNames = [
   './SearchList.svelte',
   './Overview.svelte',
   './Attention.svelte',
-  './BarChart.svelte',
+  './SalesChart.svelte',
   './LastPayments.svelte',
   './Users.svelte',
   './UserCard.svelte',
@@ -47,6 +47,7 @@ const shellNames = [
   './SettingEdit.svelte',
   './SettingsDanger.svelte',
   './ui/Toggle.svelte',
+  './Setup.svelte',
 ]
 const parts = Object.keys(files).filter((n) => n.startsWith('./ui/') && !shellNames.includes(n))
 const shell = [{ name: 'css', src: [tokens, css].join('\n') }, ...[...shellNames, ...parts].map((name) => ({ name, src: styleOf(files[name] ?? '') }))]
@@ -109,15 +110,52 @@ describe('цвета только из палитры', () => {
 })
 
 describe('вид', () => {
-  it('серая подложка меню, лист светлее с тонкой рамкой, всплывающее светлее листа в тёмной', () => {
+  it('страница на белом листе рядом с меню: лист без рамки и отступов, всплывающее светлее листа в тёмной', () => {
     expect(base).toMatch(/body\s*{[^}]*background:\s*var\(--bg\)/)
-    expect(base).toMatch(/\.sheet\s*{[^}]*background:\s*var\(--sheet\)/)
-    expect(tokens).toMatch(/--bg:\s*var\(--n2\)/)
+    const sheet = rules(base).find((r) => r.sel === '.sheet')
+    expect(sheet?.body).toMatch(/background:\s*var\(--sheet\)/)
+    expect(sheet?.body).not.toMatch(/border|margin|shadow/)
+    expect(tokens).toMatch(/--n2:\s*var\(--bg\)/)
     expect(tokens).toMatch(/--sheet:\s*var\(--n1\)/)
     expect(tokens).toMatch(/\[data-theme='dark'\]\s*{[^}]*--pop:\s*var\(--n3\)/)
   })
 
-  it('тень только у всплывающего: размытая тень только токеном --pop-shadow у окон и панелей поверх листа', () => {
+  // Блок на листе: тонкая линия и радиус 10, без тени. Таблицы без коробки, их разделяют линии строк.
+  const boxes: [string, string][] = [
+    ['./ui/Card.svelte', '.card'],
+    ['blocks', 'section.box'],
+  ]
+
+  it('блоки: радиус 10 и линия, таблицы без коробки, тени у блоков нет', () => {
+    expect(tokens).toMatch(/--r-m:\s*10px/)
+    expect(tokens).not.toMatch(/--card-shadow/)
+    const at = (name: string, sel: string) =>
+      rules(name === 'blocks' ? blocks : name === 'tables' ? tables : styleOf(files[name] ?? '')).find((x) => x.sel === sel)?.body
+    for (const [name, sel] of boxes) {
+      expect(at(name, sel), `${name} ${sel}`).toMatch(/border-radius:\s*var\(--r-m\)/)
+      expect(at(name, sel), `${name} ${sel}`).toMatch(/border:\s*1px solid/)
+      expect(at(name, sel), `${name} ${sel}`).not.toMatch(/box-shadow/)
+    }
+    for (const [name, sel] of [['./ui/DataTable.svelte', '.dt-box'], ['./PayTable.svelte', '.box'], ['tables', '.tbox']] as const) {
+      expect(at(name, sel), `${name} ${sel}`).toBeDefined()
+      expect(at(name, sel), `${name} ${sel}`).not.toMatch(/border|background|shadow/)
+    }
+  })
+
+  it('поля радиус 8', () => {
+    expect(tokens).toMatch(/--r-l:\s*8px/)
+    const field = rules(controls).find((r) => r.sel.startsWith('input,\nselect,\ntextarea') && /border-radius/.test(r.body))
+    expect(field?.body).toMatch(/border-radius:\s*var\(--r-l\)/)
+  })
+
+  it('кнопки и сегменты прямоугольные: таблеткой только счётчики и переключатель', () => {
+    for (const r of rules(controls)) expect(r.body, r.sel).not.toMatch(/--r-pill/)
+    const at = (sel: string) => rules(controls).find((r) => r.sel === sel)?.body
+    expect(at('.seg')).toMatch(/border-radius:\s*var\(--r-l\)/)
+    expect(at('.seg button')).toMatch(/border-radius:\s*var\(--r-s\)/)
+  })
+
+  it('тень только у всплывающего токеном --pop-shadow, своя линией и в точку', () => {
     for (const { name, src } of shell) {
       for (const r of rules(src)) {
         const m = r.body.match(/box-shadow:\s*([^;]+)/)
@@ -134,13 +172,19 @@ describe('вид', () => {
     }
   })
 
-  it('шрифт: подпись 12, таблица 13, текст 14, раздел 15, страница 20, крупнее только цифры', () => {
+  it('шрифт: подпись 12, таблица 13, текст 14, раздел 15, крупнее только заголовок страницы и цифры', () => {
     for (const { name, src } of shell) {
       for (const m of src.matchAll(/font(?:-size)?:[^;]*?(\d+(?:\.\d+)?)px/g)) {
         const px = Number(m[1])
         expect([12, 13, 14, 15, 20].includes(px) || px >= 24, `${name}: ${m[0]}`).toBe(true)
       }
     }
+  })
+
+  it('заголовок страницы 24 со строкой статуса 14 под ним', () => {
+    const head = rules(styleOf(files['./ui/PageHeader.svelte'] ?? ''))
+    expect(head.find((r) => r.sel === 'h1')?.body).toMatch(/font-size:\s*24px/)
+    expect(head.find((r) => r.sel === '.desc')?.body).toMatch(/color:\s*var\(--ink-3\);[^}]*font-size:\s*14px/)
   })
 
   it('начертания только 400, 500 и 600', () => {

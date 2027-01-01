@@ -21,7 +21,8 @@ export type HapticKind = 'light' | 'success' | 'error' | 'warning'
 /** Параметры методов. Метод без параметров: p нет или пустой объект. */
 export interface MethodParams {
   me: void
-  tariffs: void
+  /** Тарифы себе: продаваемые и тариф своей подписки, даже скрытый. gift: только продаваемые, из них выбирают подарок. */
+  tariffs: { gift?: boolean }
   quote: { tariff_id: number; days: number }
   devices: void
   connect: void
@@ -173,6 +174,8 @@ export interface BridgeError {
   text: string
   /** Не хватает денег: цена, баланс и недостача в копейках. */
   money?: { price: number; balance: number; missing: number }
+  /** Пробному нужна подписка на канал: ссылка на канал, её можно открыть через openLink. */
+  channel?: { url: string }
 }
 
 export interface Hello {

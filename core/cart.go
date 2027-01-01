@@ -14,15 +14,22 @@ type PendingBuy struct {
 	TariffID int64
 	Days     int
 	// Trial значит, что выбор это платный пробный период: TariffID и Days тогда тариф, который включится после него.
-	Trial     bool
+	Trial bool
+	// Price это цена, которую абонент видел, когда выбирал, копейки: дороже корзина сама не купит (priceRaised).
+	// 0 только у выбора, сделанного до обновления.
+	Price     int64
 	CreatedAt time.Time
 }
 
 // cartTTL это срок, после которого запомненный выбор устаревает.
 const cartTTL = 24 * time.Hour
 
-// RememberBuy запоминает выбор абонента, которому не хватило денег. Новый выбор заменяет старый.
-func (c *Core) RememberBuy(ctx context.Context, userID, tariffID int64, days int) error {
+// RememberBuy запоминает выбор абонента, которому не хватило денег. Новый выбор заменяет старый. price это цена,
+// которую абонент видел на экране (Quote).
+func (c *Core) RememberBuy(ctx context.Context, userID, tariffID int64, days int, price int64) error {
+	if price <= 0 {
+		return ErrInvalid
+	}
 	if err := c.asUser(ctx, userID, userAct{}, "", nil); err != nil {
 		return err
 	}
@@ -38,14 +45,14 @@ func (c *Core) RememberBuy(ctx context.Context, userID, tariffID int64, days int
 		if err := noteShort(tx, userID, itoa(tariffID), days, now); err != nil {
 			return err
 		}
-		return tx.SetPendingBuy(PendingBuy{UserID: userID, TariffID: tariffID, Days: days, CreatedAt: now})
+		return tx.SetPendingBuy(PendingBuy{UserID: userID, TariffID: tariffID, Days: days, Price: price, CreatedAt: now})
 	})
 }
 
 // buyFromCart покупает запомненный выбор после пополнения. Идёт отдельной транзакцией после зачисления,
 // поэтому ошибка покупки никогда не отменяет само зачисление. Не хватает денег: выбор ждёт следующего пополнения.
 // Выбор читается, покупается и стирается в одной транзакции: если его уже купили или стёрли другим запросом,
-// второго списания нет.
+// второго списания нет. Подорожавший выбор не покупается (priceRaised).
 func (c *Core) buyFromCart(ctx context.Context, userID int64) {
 	var pb PendingBuy
 	err := c.tx(ctx, func(tx Tx) error {
@@ -57,6 +64,9 @@ func (c *Core) buyFromCart(ctx context.Context, userID int64) {
 		now := c.clock.Now()
 		if now.Sub(pb.CreatedAt) > cartTTL {
 			return tx.DeletePendingBuy(userID)
+		}
+		if raised, err := c.priceRaised(tx, pb, now); err != nil || raised {
+			return err
 		}
 		var sub Subscription
 		if pb.Trial {
@@ -141,25 +151,33 @@ func permanent(err error) bool {
 // AutoRenewDue продлевает с баланса подписки с автопродлением за autorenew.days_before дней до окончания
 // тем же сроком, что куплен в прошлый раз. Окно не больше половины срока подписки, поэтому одна подписка
 // не продлится дважды подряд. Не хватает денег: абонент один раз получает сумму, которой не хватает,
-// а попытки идут дальше, и после пополнения продление пройдёт.
+// а попытки идут дальше, и после пополнения продление пройдёт. Подписку, срок которой кончился без продления
+// кассой-подпиской (просрочка в согласии), продлевает и после конца срока, в таком же окне: до конца срока
+// продление ждало кассу. Подписку, всё окно которой бот не работал, продлевает её истечение (renewAtEnd).
+// Окно не меньше дня: 0 в базе от прежних версий не выключает продление у всех.
 func (c *Core) AutoRenewDue(ctx context.Context) (int, error) {
 	now := c.clock.Now()
-	before := time.Duration(c.cfg.Int("autorenew.days_before")) * day
-	var subs []Subscription
+	before := time.Duration(max(c.cfg.Int("autorenew.days_before"), 1)) * day
+	var subs, overdue []Subscription
 	if err := c.store.Tx(ctx, func(tx Tx) error {
 		var err error
-		subs, err = tx.ActiveSubsUntil(now.Add(before))
+		if subs, err = tx.ActiveSubsUntil(now.Add(before)); err != nil {
+			return err
+		}
+		overdue, err = overdueSubs(tx, before, now)
 		return err
 	}); err != nil {
 		return 0, err
 	}
-	renewed := 0
+	var due []Subscription
 	for _, s := range subs {
-		window := min(before, time.Duration(s.PeriodDays)*day/2)
-		if !s.AutoRenew || s.Trial || !s.ExpiresAt.After(now) || s.ExpiresAt.Sub(now) > window {
-			continue
+		if s.AutoRenew && !s.Trial && s.ExpiresAt.After(now) && s.ExpiresAt.Sub(now) <= renewWindow(s, before) {
+			due = append(due, s)
 		}
-		ok, err := c.renewOne(ctx, s, window, now)
+	}
+	renewed := 0
+	for _, s := range append(due, overdue...) {
+		ok, err := c.renewOne(ctx, s, renewWindow(s, before), now)
 		if err != nil {
 			c.log.Warn("автопродление не прошло", "sub", s.ID, "err", err)
 			continue
@@ -171,11 +189,16 @@ func (c *Core) AutoRenewDue(ctx context.Context) (int, error) {
 	return renewed, nil
 }
 
+// renewWindow это окно автопродления подписки s: autorenew.days_before, но не больше половины её срока.
+func renewWindow(s Subscription, before time.Duration) time.Duration {
+	return min(before, time.Duration(s.PeriodDays)*day/2)
+}
+
 // renewOne продлевает одну подписку. После продления дата окончания уходит за окно, повтора нет.
 // Окно проверяется заново внутри транзакции по свежей подписке: если абонент сам продлил её, пока шёл
 // прогон, второго списания не будет. Тариф и срок тоже берутся из свежей подписки, а не из снимка.
+// Истёкшую подписку продлевает, только если её срок кончился без продления кассой-подпиской (overdueEnd).
 func (c *Core) renewOne(ctx context.Context, s Subscription, window time.Duration, now time.Time) (bool, error) {
-	var sub Subscription
 	skipped := false
 	err := c.tx(ctx, func(tx Tx) error {
 		cur, err := tx.Sub(s.ID)
@@ -183,24 +206,23 @@ func (c *Core) renewOne(ctx context.Context, s Subscription, window time.Duratio
 			return err
 		}
 		// Ждущая смена тарифа уже оплатила следующий период: продлевать текущий не нужно.
-		if !cur.AutoRenew || cur.Status != SubActive || cur.ExpiresAt.Sub(now) > window || cur.NextTariffID != 0 {
+		if !cur.AutoRenew || cur.Status == SubDisabled || cur.ExpiresAt.Sub(now) > window || cur.NextTariffID != 0 {
 			skipped = true
 			return nil
 		}
+		if cur.Status != SubActive || !cur.ExpiresAt.After(now) {
+			if over, err := overdueEnd(tx, cur, window, now); err != nil || !over {
+				skipped = true
+				return err
+			}
+		}
 		// Автоплатёж раньше баланса: пока согласие в силе, продлевает оно. Отказы приостанавливают согласие,
 		// и тогда продление идёт с баланса, как обычно.
-		if covered, err := autopayCovers(tx, cur); err != nil || covered {
+		if _, covered, err := autopayCovers(tx, cur); err != nil || covered {
 			skipped = true
 			return err
 		}
-		// Продление этого срока в этом состоянии подписки: после продления меняются и срок, и время правки.
-		key := fmt.Sprintf("renew:%d:%d", cur.ExpiresAt.Unix(), cur.UpdatedAt.Unix())
-		sub, err = c.buyTx(tx, cur.UserID, cur.TariffID, cur.PeriodDays, key, now)
-		if err != nil {
-			return err
-		}
-		return enqueueNotify(tx, NotifyTask{UserID: s.UserID, Key: "notify.autorenew_ok",
-			Vars: map[string]string{"until": sub.ExpiresAt.Format("02.01.2006")}}, now)
+		return c.renewTx(tx, cur, now)
 	})
 	if err == nil {
 		return !skipped, nil
@@ -235,4 +257,33 @@ func (c *Core) renewOne(ctx context.Context, s Subscription, window time.Duratio
 		})
 	}
 	return false, err
+}
+
+// renewTx продлевает подписку s с баланса тем же сроком и говорит об этом абоненту. Ключ повтора это продление этого
+// срока в этом состоянии подписки: после продления меняются и срок, и время правки.
+func (c *Core) renewTx(tx Tx, s Subscription, now time.Time) error {
+	key := fmt.Sprintf("renew:%d:%d", s.ExpiresAt.Unix(), s.UpdatedAt.Unix())
+	sub, err := c.buyTx(tx, s.UserID, s.TariffID, s.PeriodDays, key, now)
+	if err != nil {
+		return err
+	}
+	return enqueueNotify(tx, NotifyTask{UserID: s.UserID, Key: "notify.autorenew_ok",
+		Vars: map[string]string{"until": sub.ExpiresAt.Format("02.01.2006")}}, now)
+}
+
+// renewAtEnd продлевает с баланса подписку с автопродлением, срок которой уже вышел: окно автопродления могло целиком
+// пройти, пока бот не работал, или деньги пришли после последней попытки. Подписку, которую ведёт автоплатёж, не
+// трогает. Денег не хватает или тариф больше не купить: false, подписка заканчивается обычным путём.
+func (c *Core) renewAtEnd(tx Tx, s Subscription, now time.Time) (bool, error) {
+	if !s.AutoRenew || s.Trial {
+		return false, nil
+	}
+	if _, covered, err := autopayCovers(tx, s); err != nil || covered {
+		return false, err
+	}
+	err := c.renewTx(tx, s, now)
+	if errors.Is(err, ErrNotEnoughMoney) || errors.Is(err, ErrBanned) || permanent(err) {
+		return false, nil
+	}
+	return err == nil, err
 }

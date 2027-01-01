@@ -240,7 +240,9 @@ export function photoProblem(file: { size: number }, maxBytes: number): string {
 }
 
 export function sizeText(bytes: number): string {
-  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} МБ` : `${Math.max(1, Math.round(bytes / 1024))} КБ`
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} КБ`
+  const mb = bytes / 1024 / 1024
+  return `${Number.isInteger(mb) ? mb : mb.toFixed(1).replace('.', ',')} МБ`
 }
 
 // Настройки, которые пишут вкладки «Кнопки» и «Меню». Ключи разделов приходят с сервера (features[].key).

@@ -25,7 +25,10 @@ type State struct {
 	// число (id) в 3.x, строкой. Пустой, если абонента ещё не создавали.
 	PanelID  string
 	Username string
-	// TelegramID равен нулю, если у абонента нет Telegram.
+	// AltUsername это второе имя для поиска, когда абонента нет под Username: панель имя при обновлении не меняет,
+	// и абонент может остаться под прежним. Пусто: искать только по Username.
+	AltUsername string
+	// TelegramID равен нулю, если у абонента нет Telegram: создание поле не шлёт, обновление стирает его в панели.
 	TelegramID int64
 	ExpireAt   time.Time
 	// TrafficLimitBytes равен нулю, если трафик не ограничен.
@@ -33,6 +36,8 @@ type State struct {
 	Strategy          Strategy
 	// DeviceLimit равен нулю, если число устройств не ограничено.
 	DeviceLimit int
+	// KeepDeviceLimit не отправляет лимит устройств: в панели остаётся, какой был, или общий лимит панели.
+	KeepDeviceLimit bool
 	// Squads это uuid внутренних сквадов (групп серверов). Пустой список
 	// значит «не трогать сквады в панели».
 	Squads      []string

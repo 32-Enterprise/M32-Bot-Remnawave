@@ -77,10 +77,14 @@ func (b *Bot) bindChat(ctx context.Context, m *tg.Message, code string) error {
 	return reply("chat.bound")
 }
 
-// onMember запоминает группу, куда добавили бота. Не привязали за 10 минут: бот выходит.
+// onMember запоминает группу, куда добавили бота. Не привязали за 10 минут: бот выходит. Бота убрали из группы:
+// если она привязана, ядро её отвязывает (ChatLost).
 func (b *Bot) onMember(ctx context.Context, u *tg.ChatMemberUpdated) error {
 	if u.Chat.Type != "group" && u.Chat.Type != "supergroup" {
 		return nil
+	}
+	if s := u.NewChatMember.Status; s == "left" || s == "kicked" {
+		return b.core.ChatLost(ctx, u.Chat.ID)
 	}
 	added := (u.NewChatMember.Status == "member" || u.NewChatMember.Status == "administrator") &&
 		(u.OldChatMember.Status == "left" || u.OldChatMember.Status == "kicked" || u.OldChatMember.Status == "")
@@ -144,10 +148,13 @@ func (b *Bot) onConfirm(ctx context.Context, r *req, q *tg.CallbackQuery, id int
 	if ans != "y" && ans != "n" {
 		return b.answer(ctx, r, "")
 	}
-	err := b.core.AnswerConfirm(ctx, id, q.From.ID, ans == "y")
+	running, err := b.core.AnswerConfirmRun(ctx, id, q.From.ID, ans == "y")
 	result := "confirm.done"
-	if ans == "n" {
+	switch {
+	case ans == "n":
 		result = "confirm.rejected"
+	case running: // импорт идёт в фоне, итог придёт отдельным сообщением
+		result = "confirm.started"
 	}
 	return b.afterConfirm(ctx, r, q, id, result, err)
 }

@@ -16,7 +16,7 @@ const (
 // возрастанию id. Зовётся задачей раз в секунду; чаще раза в секунду пачка не уходит, поэтому предел держится
 // сам, а не зависит от планировщика. После каждого сообщения курсор и счётчики сохраняются в базе: после
 // перезапуска рассылка продолжается с курсора, и дважды получить сообщение может не больше одного абонента
-// на границе. Ответ 429 откладывает следующую пачку на retry_after. Отмена видна после текущего сообщения.
+// на границе. Ответ 429 и сбой связи с Telegram откладывают следующую пачку (RetryAfter). Отмена видна после текущего сообщения.
 // Отдаёт число отправленных сообщений.
 func (c *Core) RunBroadcast(ctx context.Context) (int, error) {
 	now := c.clock.Now()
@@ -81,7 +81,7 @@ func (c *Core) sendOne(ctx context.Context, b Broadcast, u User) (stop bool, err
 		blocked = 1
 	case errors.Is(sendErr, ErrMarkupRejected):
 		return true, c.stopBroadcast(ctx, b, u)
-	case errors.As(sendErr, &wait):
+	case errors.As(sendErr, &wait) && c.bcWait(u.ID, wait.Tries):
 		c.bcNext.Store(c.clock.Now().Add(time.Duration(max(wait.Seconds, 1)) * time.Second))
 		return true, nil // этого абонента повторим в следующей пачке: курсор не двигаем
 	case ctx.Err() != nil:
@@ -90,6 +90,7 @@ func (c *Core) sendOne(ctx context.Context, b Broadcast, u User) (stop bool, err
 		c.log.Warn("сообщение рассылки не отправилось", "broadcast", b.ID, "user", u.ID, "err", c.shortErr(sendErr))
 		failed = 1
 	}
+	c.bcStuck.user = 0 // с этим абонентом закончили: следующее ожидание считается заново
 	running := true
 	err = c.tx(ctx, func(tx Tx) error {
 		var err error
@@ -99,6 +100,16 @@ func (c *Core) sendOne(ctx context.Context, b Broadcast, u User) (stop bool, err
 		return tx.SetUnreachable(u.ID, c.clock.Now())
 	})
 	return !running, err
+}
+
+// bcWait засчитывает ещё одно ожидание абонента userID и говорит, ждать ли его: tries раз подряд, 0 без предела.
+// Пачки идут по одной, поэтому счёт хватает хранить в памяти: после перезапуска он начнётся заново.
+func (c *Core) bcWait(userID int64, tries int) bool {
+	if c.bcStuck.user != userID {
+		c.bcStuck.user, c.bcStuck.n = userID, 0
+	}
+	c.bcStuck.n++
+	return tries == 0 || c.bcStuck.n <= tries
 }
 
 func (c *Core) finishBroadcast(ctx context.Context, id int64) error {

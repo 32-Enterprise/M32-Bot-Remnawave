@@ -37,12 +37,13 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-async function show(page: DesignPage, phase: SessionState = 'ready', ep: Record<string, unknown> = {}, dict: Record<string, string> = {}) {
+async function show(page: DesignPage, phase: SessionState = 'ready', ep: Record<string, unknown> = {}, dict: Record<string, string> = {}, tg: unknown = null) {
   const me = golden<MeResponse>('me_en')
   const designLog = vi.fn(async () => ({}))
-  const f = fakeApp(me, { designLog, ...ep })
+  const f = fakeApp(me, { designLog, ...ep }, { tg: tg as never })
   await f.loader.reload()
-  const session = { state: writable<SessionState>(phase), revision: readable(0), failure: readable({ status: 'loading' }), me: f.loader }
+  const logout = vi.fn(async () => {})
+  const session = { state: writable<SessionState>(phase), revision: readable(0), failure: readable({ status: 'loading' }), me: f.loader, logout }
   f.ctx.session = session as never
   const onFallback = vi.fn()
   // Корень вне документа: happy-dom не грузит страницы фреймов и пишет об этом в консоль, а страница дизайна
@@ -52,7 +53,7 @@ async function show(page: DesignPage, phase: SessionState = 'ready', ep: Record<
   const app = mount(Shell, { target: root, props: { view: await loadStyle('card'), page, texts, onFallback }, context: new Map<unknown, unknown>([[TEXTS, texts.t], ...f.extra]) })
   flushSync()
   stop = () => void unmount(app)
-  return { root, designLog, onFallback, session }
+  return { root, designLog, onFallback, session, texts }
 }
 
 describe('оболочка своего дизайна', () => {
@@ -140,6 +141,35 @@ describe('оболочка своего дизайна', () => {
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('E5092')
     button('app.wd_cancel').click()
     expect(await refused).toMatchObject({ e: { code: 'E5092' } })
+  })
+
+  it('в браузере поверх готового дизайна кнопка Worker «Выйти», место под неё дизайн получает отступом сверху; в Telegram её нет', async () => {
+    const out = (root: HTMLElement) => [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'app.logout')
+    const web = await show(archive)
+    const h = hosts.at(-1)!
+    expect(out(web.root)).toBeUndefined() // пока дизайн не готов, видна заставка Worker
+    await h.o.methods.ready!({} as never)
+    flushSync()
+    out(web.root)!.click()
+    expect(web.session.logout).toHaveBeenCalledWith(false)
+    const init = await h.o.init()
+    expect(init.insets.top).toBeGreaterThan(0)
+    stop?.()
+
+    const tg = { platform: 'ios', version: '8.0', BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} }, onEvent() {}, offEvent() {} }
+    const inTg = await show(archive, 'ready', {}, {}, tg)
+    const th = hosts.at(-1)!
+    await th.o.methods.ready!({} as never)
+    flushSync()
+    expect(out(inTg.root)).toBeUndefined()
+    expect((await th.o.init()).insets).toEqual({ top: 0, right: 0, bottom: 0, left: 0 })
+  })
+
+  it('язык абонента сменился после init: событие texts несёт новый язык вместе с новыми текстами', async () => {
+    const { texts } = await show(archive)
+    const h = hosts.at(-1)!
+    texts.set({ lang: 'en', texts: { 'app.home_connect': 'Connect' } })
+    expect(h.emits.filter(([ev]) => ev === 'texts').at(-1)?.[1]).toEqual({ lang: 'en', texts: { 'app.home_connect': 'Connect' } })
   })
 
   it('ошибка JS дизайна: одна запись в журнал сервера за сессию', async () => {

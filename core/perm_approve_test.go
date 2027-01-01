@@ -2,6 +2,8 @@ package core_test
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -99,5 +101,33 @@ func TestHelperReaddedKeepsCreatedAt(t *testing.T) {
 	}
 	if h := team[1]; !h.CreatedAt.Equal(added) || len(h.Perms) != 1 || h.Perms[0] != core.PermUsers {
 		t.Fatalf("помощник после повторного добавления: права %v, дата %v, добавлен %v", h.Perms, h.CreatedAt, added)
+	}
+}
+
+// Повторное добавление помощника (так владелец меняет ему пароль и права) закрывает его открытые сессии: старая
+// вкладка с прежним меню требует входа, а новый пароль открывает сессию с новыми правами.
+func TestReAddHelperClosesSessions(t *testing.T) {
+	ctx := context.Background()
+	e := newSecEnv(t)
+	e.addHelper(t, core.PermUsers, core.PermPromo)
+	old := e.login(t, helper, helpPw)
+	if _, _, _, err := e.c.SessionAdmin(ctx, old, core.LoginInfo{IP: info}); err != nil {
+		t.Fatal(err)
+	}
+	const newPw = "helper-password-2"
+	id, err := e.c.RequestAddHelper(ctx, core.AsActor(owner), helper, []core.Perm{core.PermUsers}, newPw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.approve(t, id.ID)
+	if _, _, _, err := e.c.SessionAdmin(ctx, old, core.LoginInfo{IP: info}); !errors.Is(err, core.ErrSessionGone) {
+		t.Fatalf("сессия, открытая до смены пароля и прав: %v", err)
+	}
+	if list, err := e.c.Sessions(ctx, core.AsActor(owner)); err != nil || len(list) != 0 {
+		t.Fatalf("открытые сессии после смены: %+v %v", list, err)
+	}
+	fresh := e.login(t, helper, newPw)
+	if _, a, _, err := e.c.SessionAdmin(ctx, fresh, core.LoginInfo{IP: info}); err != nil || !slices.Equal(a.Perms, []core.Perm{core.PermUsers}) {
+		t.Fatalf("вход с новым паролем: права %v, %v", a.Perms, err)
 	}
 }

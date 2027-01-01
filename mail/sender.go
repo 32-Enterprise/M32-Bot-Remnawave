@@ -94,7 +94,12 @@ func (s *Sender) compose(m core.MailMessage) content {
 		u, uSafe := fill(s.Texts.Raw("mail.unsub", m.Lang), v)
 		parts, safe = append(parts, u), append(safe, uSafe)
 	}
-	f, fSafe := fill(s.Texts.Raw("mail.footer", m.Lang), vars)
+	// Свой подвал у письма с кодом (mail.<имя>.footer): код уходит и на почту, где аккаунта ещё нет.
+	footTpl := s.Texts.Raw("mail."+name+".footer", m.Lang)
+	if footTpl == "mail."+name+".footer" {
+		footTpl = s.Texts.Raw("mail.footer", m.Lang)
+	}
+	f, fSafe := fill(footTpl, vars)
 	parts, safe = append(parts, f), append(safe, fSafe)
 	return content{subject: subject, text: strings.Join(parts, "\n\n") + "\n", html: htmlBody(safe)}
 }
@@ -164,7 +169,10 @@ func (s *Sender) deliver(ctx context.Context, cfg Config, from, to string, msg [
 	if err := w.Close(); err != nil {
 		return fmt.Errorf("SMTP конец письма: %w", err)
 	}
-	return c.Quit()
+	// Сервер ответил 250 на конец письма: письмо принято. Ошибка QUIT на доставку не влияет, повтор отправил бы
+	// его второй раз.
+	_ = c.Quit()
+	return nil
 }
 
 // helloName берёт для EHLO домен отправителя: сервер получателя видит имя, которое совпадает с письмом.

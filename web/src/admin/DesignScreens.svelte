@@ -89,20 +89,22 @@
   th.act {
     width: 190px;
   }
+  /* Имя экрана с превью выглядит как остальные имена, превью открывает пунктир под ним. */
   .nm {
     min-height: 0;
     padding: 0;
     border: 0;
     background: none;
     color: var(--ink);
-    font-weight: 500;
+    font: inherit;
     text-align: left;
     white-space: normal;
-    text-underline-offset: 3px;
+    text-decoration: underline dotted var(--muted);
+    text-underline-offset: 4px;
   }
   .nm:hover:not(:disabled) {
     background: none;
-    text-decoration: underline;
+    text-decoration: underline solid;
   }
   .file {
     position: relative;

@@ -194,34 +194,23 @@ table.tbl td .row {
   margin: 0;
 }
 
-/* Таблица в рамке: списки экранов (ui/Table.svelte), вид как у DataTable. */
+/* Таблица списков экранов (ui/Table.svelte), вид как у DataTable: на листе без коробки, только линии строк. */
 .tbox {
-  border: 1px solid var(--rule-2);
-  border-radius: var(--r-m);
-  background: var(--surface);
-  overflow: hidden;
+  margin: 0 -8px;
 }
 
 .tbox table.tbl {
   font-size: 13px;
 }
 
-.tbox table.tbl th {
-  background: var(--n2);
-}
-
 .tbox table.tbl th:first-child,
 .tbox table.tbl td:first-child {
-  padding-left: 16px;
+  padding-left: 8px;
 }
 
 .tbox table.tbl th:last-child,
 .tbox table.tbl td:last-child {
-  padding-right: 16px;
-}
-
-.tbox table.tbl tbody tr:last-child td {
-  border-bottom: 0;
+  padding-right: 8px;
 }
 
 /* Кнопки строки малые (28), строка не растёт от кнопки. */
@@ -245,6 +234,11 @@ table.tbl td .row {
   justify-content: flex-end;
 }
 
+/* «Включить» и «Выключить» одной ширины: соседние кнопки строк стоят друг под другом. */
+.tbox table.tbl td.act button.onoff {
+  min-width: 7em;
+}
+
 .tbox .vh {
   position: absolute;
   width: 1px;
@@ -256,7 +250,7 @@ table.tbl td .row {
 
 @media (max-width: 640px) {
   .tbox table.tbl tr {
-    padding: 8px 16px;
+    padding: 8px;
   }
 
   .tbox table.tbl td:first-child,

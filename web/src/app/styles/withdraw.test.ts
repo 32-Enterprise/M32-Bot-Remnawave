@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { NetworkError } from '../../lib/api'
 import { golden } from '../../lib/testing/golden'
 import { fakeApp, flushSync, render } from '../../lib/testing/mountTexts'
 import type { MeResponse, RefResponse, RefWithdraw } from '../../lib/types.gen'
@@ -87,6 +88,31 @@ describe.each(views)('вывод за друзей, вид %s', (style, comp) =>
     expect(withdrawCancel).toHaveBeenCalledWith(3)
     expect(root.textContent).toContain('app.withdraw_min')
     expect(button('app.withdraw_cancel')).toBeUndefined()
+  })
+
+  it('после заявки и отмены «Друзья» из ответа POST, даже если перечитать их не удалось бы', async () => {
+    const open = { id: 4, amount: 150000, details: '•••• 1234', status: 'open', reason: '', created_at: '2026-03-10T12:00:00Z', decided_at: null }
+    const ref = vi.fn<() => Promise<RefResponse>>().mockResolvedValueOnce({ ...base, withdraw: on }).mockRejectedValue(new NetworkError())
+    const withdraw = vi.fn(async () => ({ ...base, withdraw: { ...on, available: 0, open, history: [open] } }))
+    const withdrawCancel = vi.fn(async () => ({ ...base, withdraw: on }))
+    const { root } = await show(style, comp, { ref, withdraw, withdrawCancel })
+    button('app.withdraw_btn')!.click()
+    flushSync()
+    const sheet = document.body.querySelector('[role=dialog]') as HTMLElement
+    const details = sheet.querySelector('textarea') as HTMLTextAreaElement
+    details.value = 'Карта 0000 0000 0000 1234'
+    details.dispatchEvent(new Event('input', { bubbles: true }))
+    flushSync()
+    sheet.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    flushSync()
+    button('app.withdraw_send')!.click()
+    await settle()
+    expect(root.textContent).toContain('app.withdraw_open')
+    button('app.withdraw_cancel')!.click()
+    await settle()
+    expect(withdrawCancel).toHaveBeenCalledWith(4)
+    expect(button('app.withdraw_btn')).toBeTruthy()
+    expect(ref).toHaveBeenCalledTimes(1)
   })
 
   it('бонус на удержании: сколько станет доступно позже и с какого дня, кнопки нет', async () => {

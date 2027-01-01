@@ -17,6 +17,8 @@ type ErrorBody struct {
 	Money *MoneyDetails `json:"money,omitempty"`
 	// Limit есть у ошибки «сумма вне пределов кассы».
 	Limit *LimitDetails `json:"limit,omitempty"`
+	// Channel есть у отказа «сначала подпишитесь на канал»: ссылка на канал для кнопки рядом с отказом.
+	Channel *ChannelDetails `json:"channel,omitempty"`
 }
 
 // MoneyDetails это цифры покупки, на которую не хватило денег. Копейки.
@@ -30,6 +32,11 @@ type MoneyDetails struct {
 type LimitDetails struct {
 	Min int64 `json:"min"`
 	Max int64 `json:"max"`
+}
+
+// ChannelDetails это канал, на который надо подписаться перед пробным периодом.
+type ChannelDetails struct {
+	URL string `json:"url"`
 }
 
 // statuses это HTTP-статусы ошибок ядра. Ошибка ядра без записи здесь отвечает 409: запрос верный,
@@ -47,6 +54,7 @@ var statuses = map[*core.Error]int{
 	core.ErrBadText:        http.StatusBadRequest,
 	core.ErrBadSetting:     http.StatusBadRequest,
 	core.ErrPeriodTooLong:  http.StatusBadRequest,
+	core.ErrTariffDays:     http.StatusBadRequest,
 	core.ErrZeroAmount:     http.StatusBadRequest,
 	core.ErrAmountLimits:   http.StatusBadRequest,
 	core.ErrNeedComment:    http.StatusBadRequest,
@@ -66,6 +74,8 @@ var statuses = map[*core.Error]int{
 	core.ErrLoginExpired:   http.StatusGone,
 	core.ErrGiftNotFound:   http.StatusNotFound,
 	core.ErrGiftGone:       http.StatusGone,
+	core.ErrGiftBack:       http.StatusGone,
+	core.ErrGiftClosed:     http.StatusGone,
 	core.ErrLegalRequired:  http.StatusPreconditionRequired,
 	core.ErrBadEmail:       http.StatusBadRequest,
 	core.ErrEmailCode:      http.StatusBadRequest,
@@ -110,12 +120,20 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	if ce == core.ErrInternal {
 		s.deps.Log.Error("внутренняя ошибка API", "method", r.Method, "route", r.Pattern, "err", err)
 	}
-	lang := langOf(r.Context())
+	lang := ""
 	var lerr *langError
 	if errors.As(err, &lerr) {
 		lang = lerr.lang
+	} else if s.deps.Lang != nil {
+		lang = s.deps.Lang(r)
 	}
-	body := ErrorBody{Code: ce.Code, Text: s.deps.Text(ce.Key, lang)}
+	// Подстановки текста ошибки (тариф, дата) несёт сама ошибка ядра.
+	var vars map[string]string
+	var tv interface{ TextVars() map[string]string }
+	if errors.As(err, &tv) {
+		vars = tv.TextVars()
+	}
+	body := ErrorBody{Code: ce.Code, Text: s.deps.Text(ce.Key, lang, vars)}
 	var need *core.NeedMoney
 	if errors.As(err, &need) {
 		body.Money = &MoneyDetails{Price: need.Price, Balance: need.Balance, Missing: need.Missing}
@@ -123,6 +141,10 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	var lim *core.LimitError
 	if errors.As(err, &lim) {
 		body.Limit = &LimitDetails{Min: lim.Min, Max: lim.Max}
+	}
+	var ch *core.ChannelNeeded
+	if errors.As(err, &ch) {
+		body.Channel = &ChannelDetails{URL: ch.URL}
 	}
 	var d interface{ Detail() string }
 	if errors.As(err, &d) {

@@ -40,6 +40,8 @@ func TestRowEdges(t *testing.T) {
 		{"устройств минус", "subscriptions", sub(map[string]any{"device_limit": "-1"}), false, "device_limit: лимит устройств не число в пределах, подписка пропущена"},
 		{"UUID не UUID", "subscriptions", sub(map[string]any{"remnawave_uuid": "zzz"}), true, "remnawave_uuid: не UUID, связь с панелью не перенесена"},
 		{"short uuid с пробелом", "subscriptions", sub(map[string]any{"remnawave_short_uuid": "a b"}), true, "remnawave_short_uuid: не идентификатор, не перенесён"},
+		{"номер панели не число", "subscriptions", sub(map[string]any{"remnawave_id": "abc"}), true, "remnawave_id: не номер пользователя панели, связь с панелью не перенесена"},
+		{"номер панели минус", "subscriptions", sub(map[string]any{"remnawave_id": "-5"}), true, "remnawave_id: не номер пользователя панели, связь с панелью не перенесена"},
 		{"промокод без id", "promocodes", promo(map[string]any{"id": nil}), false, "id: нет id или не положительное целое, строка пропущена"},
 		{"пустой код", "promocodes", promo(map[string]any{"code": " "}), false, "code: пустой код, промокод пропущен"},
 		{"сумма переполняет", "promocodes", promo(map[string]any{"balance_bonus_kopeks": "99999999999999999999"}), false, "balance_bonus_kopeks: не число в пределах, промокод пропущен"},

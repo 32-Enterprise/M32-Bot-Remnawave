@@ -54,7 +54,8 @@ func (c *Core) BuyTrial(ctx context.Context, userID, afterTariffID int64, afterD
 			if err := noteShort(tx, userID, itoa(afterTariffID), afterDays, now); err != nil {
 				return false, err
 			}
-			return false, tx.SetPendingBuy(PendingBuy{UserID: userID, TariffID: afterTariffID, Days: afterDays, Trial: true, CreatedAt: now})
+			return false, tx.SetPendingBuy(PendingBuy{UserID: userID, TariffID: afterTariffID, Days: afterDays, Trial: true,
+				Price: price, CreatedAt: now})
 		}
 		if err != nil {
 			return false, err
@@ -71,6 +72,9 @@ func (c *Core) buyTrialTx(tx Tx, userID, afterTariffID int64, afterDays int, now
 	offer, on := c.PaidTrial()
 	if !on {
 		return Subscription{}, ErrTrialOff
+	}
+	if !c.trialReady() {
+		return Subscription{}, ErrTrialNoSquad
 	}
 	u, err := activeUser(tx, userID)
 	if err != nil {

@@ -2,6 +2,7 @@ package freekassa
 
 import (
 	"encoding/json"
+	"errors"
 	"github.com/32-Enterprise/worker/pay"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/pay/gatewaytest"
@@ -81,6 +83,26 @@ func TestSuite(t *testing.T) {
 			return hook(t, p, formatMoney(a), "чужой", "1.2.3.4")
 		},
 	})
+}
+
+// FreeKassa ждёт в ответе на уведомление слово YES: без него считает оповещение недоставленным и повторяет его.
+func TestAckYES(t *testing.T) {
+	srv := httptest.NewServer(fakeAPI(t, nil))
+	defer srv.Close()
+	e := gatewaytest.NewEnv(t, New(full, srv.URL, srv.Client()))
+	p, _, err := e.Core.CreatePayment(t.Context(), e.User.ID, "freekassa", 30000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // и первое уведомление, и повтор
+		w := e.Post(hook(t, p, "300", "two", "1.2.3.4"))
+		if w.Code != http.StatusOK || w.Body.String() != "YES" {
+			t.Fatalf("ответ кассе: %d %q", w.Code, w.Body.String())
+		}
+	}
+	if b := e.Balance(t); b != 30000 {
+		t.Fatalf("баланс %d, ждали 30000 один раз", b)
+	}
 }
 
 func TestVerifyTable(t *testing.T) {
@@ -202,4 +224,29 @@ func FuzzVerify(f *testing.F) {
 		t.Cleanup(srv.Close)
 		return New(full, srv.URL, srv.Client())
 	})
+}
+
+// paymentId это наш номер платежа, поэтому под ним бывает заказ другого счёта с тем же номером. Заказ, созданный
+// до платежа, к нему не относится: сверка его не засчитывает. Дата заказа в API без пояса.
+func TestStatusOrderBeforePayment(t *testing.T) {
+	srv := httptest.NewServer(fakeAPI(t, map[string]string{"7": "orders_paid.json"})) // заказ 2026-11-27 12:00:00
+	defer srv.Close()
+	g := New(full, srv.URL, srv.Client())
+	for _, tc := range []struct {
+		name    string
+		created time.Time
+		paid    bool
+	}{
+		{"заказ за сутки до платежа", time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC), false},
+		{"заказ после платежа", time.Date(2026, 11, 27, 11, 59, 0, 0, time.UTC), true},
+		{"дата заказа по Москве", time.Date(2026, 11, 27, 8, 59, 0, 0, time.UTC), true},
+	} {
+		ev, err := g.Status(t.Context(), core.Payment{ID: 7, ExternalID: "7", CreatedAt: tc.created})
+		if paid := ev.Status == core.PayPaid; paid != tc.paid {
+			t.Fatalf("%s: оплачен %v, ждали %v: %+v %v", tc.name, paid, tc.paid, ev, err)
+		}
+		if !tc.paid && !errors.Is(err, pay.ErrOtherInvoice) {
+			t.Fatalf("%s: ошибка %v, ждали ErrOtherInvoice", tc.name, err)
+		}
+	}
 }

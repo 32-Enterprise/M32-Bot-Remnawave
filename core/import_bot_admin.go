@@ -98,7 +98,8 @@ func (c *Core) PreviewBotImport(ctx context.Context, actor Actor, source MigSour
 
 // RequestBotImport просит владельца подтвердить переезд кнопкой «Да» в Telegram: переносятся деньги. Бэкап из r
 // сохраняется и проверяется сразу, битый файл заявки не даёт. Файл ждёт «Да» до истечения заявки, после «Да»
-// переезд идёт по нему той же функцией, что у команды `worker import bot`, и файл убирается. Только владелец.
+// переезд идёт по нему в фоне той же функцией, что у команды `worker import bot`, и файл убирается. Итог приходит
+// владельцу. Только владелец.
 func (c *Core) RequestBotImport(ctx context.Context, actor Actor, source MigSource, r io.Reader) (Pending, error) {
 	if err := c.botImportAllowed(ctx, actor, source, "import.bot.request"); err != nil {
 		return Pending{}, err
@@ -165,31 +166,34 @@ func (c *Core) dropBackup(name string) {
 	}
 }
 
-// onBotImportApproved выполняет переезд после «Да» владельца по сохранённому файлу. Второй перенос в это время
-// получает ErrImportBusy. Переезд не обрывается вместе с запросом кнопки: записанные порции не откатываются,
-// и обрыв посреди переноса оставил бы его недоделанным до повтора.
-func (c *Core) onBotImportApproved(ctx context.Context, payload []byte) error {
+// startBotImport начинает переезд после «Да» владельца по сохранённому файлу. Сразу проверяет, что начать можно:
+// пока идёт другой перенос или прогон, отказ ErrImportBusy, файла заявки нет, ErrConfirmGone. Сам переезд (чтение
+// бэкапа и перенос порциями) идёт в фоне, держит замок до конца и убирает файл.
+func (c *Core) startBotImport(_ context.Context, payload []byte) (longWork, error) {
 	var p botImportPayload
 	if err := json.Unmarshal(payload, &p); err != nil {
-		return err
+		return nil, err
 	}
 	if c.backups == nil {
-		return ErrInvalid
+		return nil, ErrInvalid
 	}
 	if !c.importMu.TryLock() {
-		return ErrImportBusy
+		return nil, ErrImportBusy
 	}
-	defer c.importMu.Unlock()
 	if !c.botFiles.take(p.File, c.clock.Now()) {
-		return ErrConfirmGone
+		c.importMu.Unlock()
+		return nil, ErrConfirmGone
 	}
-	defer c.dropBackup(p.File)
-	b, err := c.backups.Read(p.Source, p.File)
-	if err != nil {
-		return backupErr(err)
-	}
-	_, err = c.ImportBot(context.WithoutCancel(ctx), c.ownerActor(), b, true)
-	return err
+	return func(ctx context.Context) error {
+		defer c.importMu.Unlock()
+		defer c.dropBackup(p.File)
+		b, err := c.backups.Read(p.Source, p.File)
+		if err != nil {
+			return backupErr(err)
+		}
+		_, err = c.ImportBot(ctx, c.ownerActor(), b, true)
+		return err
+	}, nil
 }
 
 // CleanBotImports убирает бэкапы переезда, которые больше не ждут «Да»: заявка истекла или отклонена, файл брошен

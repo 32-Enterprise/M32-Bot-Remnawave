@@ -9,6 +9,8 @@
 #
 # Ключи (через | sudo bash -s -- КЛЮЧИ):
 #   --version v1.2.3   поставить эту версию вместо последней
+#   --answers ФАЙЛ     взять ответы из файла и не задавать вопросов
+#   --answers-example  напечатать образец такого файла и выйти
 #   --update-binary    только заменить бинарник уже установленного M32 (после смены ключа подписи)
 #   --allow-downgrade  разрешить версию ниже установленной (вместе с --update-binary)
 #   --no-anim          без анимации и цвета, чистый текст для журнала (так же при NO_COLOR и выводе не в терминал)
@@ -16,6 +18,7 @@ set -euo pipefail
 
 REPO_URL=https://github.com/32-Enterprise/M32-Bot-Remnawave
 SCRIPT_URL=https://raw.githubusercontent.com/32-Enterprise/M32-Bot-Remnawave/main/install/install.sh
+DOCS_URL=$REPO_URL/blob/main/docs/install.md
 RELEASES_URL="${WORKER_RELEASES_URL:-$REPO_URL/releases}"
 OS_RELEASE="${WORKER_OS_RELEASE:-/etc/os-release}"
 BIN=/usr/local/bin/worker
@@ -25,9 +28,11 @@ ENV_FILE=/etc/worker/env
 DONE_FILE=/etc/worker/.install-done
 DATA_DIR=/var/lib/worker
 UNIT_FILE=/etc/systemd/system/worker.service
+# Адрес службы для новой установки (занят: pick_port берёт следующий). Настройки уже есть: адрес даёт service_addr.
 HTTP_ADDR=127.0.0.1:8080
 CADDYFILE=/etc/caddy/Caddyfile
-TG_API="${WORKER_TG_API:-https://api.telegram.org}"
+TG_API_MAIN=https://api.telegram.org
+TG_API="${WORKER_TG_API:-$TG_API_MAIN}"
 # Вопросы читаются из терминала, а не из stdin: при curl | bash stdin занят самим скриптом.
 TTY_IN="${WORKER_INSTALL_TTY:-/dev/tty}"
 
@@ -160,7 +165,10 @@ out_line() {
 }
 ok() { out_line "${A}✓$Z " "" "$*"; }
 warn() { out_line "${W}!$Z " "" "$*"; }
-bad() { out_line "${E}✗$Z " "" "$*"; }
+# bad: ответ не годится. Для ответа из файла причина не печатается сразу, а идёт в общий список (check_answers).
+BAD_QUIET=0
+BAD_TEXT=""
+bad() { if [ "$BAD_QUIET" = 1 ]; then BAD_TEXT="$*"; else out_line "${E}✗$Z " "" "$*"; fi; }
 info() { out_line "${A}›$Z " "" "$*"; }
 hint() { out_line "  " "$M" "$*"; }
 
@@ -322,7 +330,8 @@ task() {
 }
 
 # ── остановка ─────────────────────────────────────────────────────────────────────────────────────────────────
-# STAGE: check, на сервере ещё ничего не изменено; install, изменено и повторный запуск продолжит; update, замена.
+# STAGE: check, на сервере ещё ничего не изменено; install, изменено и повторный запуск продолжит; update, замена;
+# back, замена не удалась и прежняя версия снова работает.
 # FIX: как исправить остановку. Пусто: исправить причину и повторить ту же команду; cmd: подсказка сама называет
 # другую команду; args: ошибка в ключах, карточка показывает ключи.
 STAGE=check
@@ -343,6 +352,7 @@ stage_note() {
   case "$STAGE:$FIX" in
     install:*) printf 'Исправьте причину и запустите ту же команду снова: установщик продолжит с этого места, вопросы не повторятся.' ;;
     update:*) printf 'Исправьте причину и запустите ту же команду снова.' ;;
+    back:*) printf 'Бот работает на прежней версии.' ;;
     *:) printf 'На сервере ничего не изменено. Исправьте причину и запустите ту же команду снова.' ;;
     *) printf 'На сервере ничего не изменено.' ;;
   esac
@@ -528,7 +538,7 @@ latest_tag() {
   local url="$RELEASES_URL/latest" tag hop
   for hop in 1 2 3 4 5; do
     url=$(curl -sS -o /dev/null -w '%{redirect_url}' --proto '=https' --tlsv1.2 --max-time 30 "$url") ||
-      die "не удалось узнать последний релиз"
+      die "не удалось узнать последний релиз" "Проверьте, что сервер видит github.com, и запустите снова"
     [ -n "$url" ] || break
     tag="${url##*/}"
     if printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
@@ -579,14 +589,14 @@ verify_release() {
   key="$dir/release.pub"
   printf '%s\n' "$RELEASE_KEY" >"$key"
   verify_ed25519 "$key" "$dir/SHA256SUMS" "$dir/SHA256SUMS.sig" ||
-    die "подпись релиза не сошлась, установка остановлена, на сервере ничего не изменено"
+    die "подпись релиза $version не сошлась, ставить его нельзя" "Запустите снова. Повторится: напишите нам, $REPO_URL/issues"
   signed=$(awk '$1 == "version" {print $2; exit}' "$dir/SHA256SUMS")
   [ "$signed" = "$version" ] || die "версия в подписи (${signed:-нет}) не совпадает с запрошенной ($version): релиз подменён или перепутан"
   want=$(awk -v n="worker-linux-$arch" '$2 == n {print $1}' "$dir/SHA256SUMS")
   [ -n "$want" ] || die "в подписанном списке нет worker-linux-$arch"
   got=$(sha256_of "$dir/worker-linux-$arch")
-  [ "$want" = "$got" ] || die "сумма бинарника не совпала с подписанным списком, установка остановлена"
-  ok "подпись Ed25519 и сумма SHA-256 сходятся, релиз $version настоящий"
+  [ "$want" = "$got" ] || die "сумма файла не совпала с подписанным списком" "Файл скачался с ошибкой: запустите снова"
+  ok "релиз $version настоящий: подпись сошлась"
 }
 
 # check_not_downgrade ВЕРСИЯ РАЗРЕШЕНО: версию ниже установленной ставим только с --allow-downgrade.
@@ -603,8 +613,7 @@ check_not_downgrade() {
 
 # install_binary кладёт бинарник атомарным переименованием.
 install_binary() {
-  install -m 0755 -o root -g root "$1" "$BIN.new"
-  mv -f "$BIN.new" "$BIN"
+  install -m 0755 -o root -g root "$1" "$BIN.new" && mv -f "$BIN.new" "$BIN"
 }
 
 # setup_user_dirs создаёт пользователя worker без оболочки и папки службы.
@@ -677,9 +686,17 @@ UNIT
 }
 
 # ── вопросы ───────────────────────────────────────────────────────────────────────────────────────────────────
-# open_input открывает терминал для вопросов на дескрипторе 3.
+# try_input открывает терминал для вопросов на дескрипторе 3, если он есть. Итог в HAVE_TTY.
+HAVE_TTY=0
+try_input() {
+  if { exec 3<"$TTY_IN"; } 2>/dev/null; then HAVE_TTY=1; fi
+}
+
+# open_input: то же, но без терминала установка останавливается.
 open_input() {
-  exec 3<"$TTY_IN" || die "нет терминала для вопросов" "Запустите установщик в терминале, при ssh добавьте -t"
+  try_input
+  [ "$HAVE_TTY" = 1 ] || die_fix "нет терминала, вопросы задать негде" \
+    "Запустите установщик в терминале (при ssh добавьте -t) или дайте ответы файлом: ключ --answers"
 }
 
 # read_secret: строка без показа на экране. В терминале вместо символов точки, Backspace стирает.
@@ -730,19 +747,22 @@ read_answer() {
   ANSWER="${ANSWER%"${ANSWER##*[![:space:]]}"}"
 }
 
-# question N ЗАГОЛОВОК ПОДСКАЗКА...: заголовок вопроса с номером и подсказки под ним.
+# question ЗАГОЛОВОК ПОДСКАЗКА...: заголовок вопроса с номером и подсказки под ним.
+Q_N=0
 Q_TOTAL=4
 question() {
-  local n="$1" title="$2" l
-  shift 2
-  printf '\n  %s %s%s%s\n' "$(badge "$n/$Q_TOTAL")" "$B" "$title" "$Z"
+  local title="$1" l
+  shift
+  Q_N=$((Q_N + 1))
+  printf '\n  %s %s%s%s\n' "$(badge "$Q_N/$Q_TOTAL")" "$B" "$title" "$Z"
   for l in "$@"; do hint "$l"; done
 }
 
-# tg_get_me ТОКЕН: имя бота, если Telegram принял токен. Токен идёт в curl через stdin, а не в аргументах (ps его не покажет).
+# tg_get_me ТОКЕН: имя бота, если Telegram принял токен. Не принял: код 1, сервер не видит Telegram: код 2.
+# Токен идёт в curl через stdin, а не в аргументах (ps его не покажет).
 tg_get_me() {
   local body name
-  body=$(printf 'url = "%s/bot%s/getMe"\n' "$TG_API" "$1" | curl -sS --max-time 15 -K -) || return 1
+  body=$(printf 'url = "%s/bot%s/getMe"\n' "$TG_API" "$1" | curl -s --max-time 15 -K -) || return 2
   case "$body" in *'"ok":true'*) ;; *) return 1 ;; esac
   name=$(printf '%s' "$body" | sed -n 's/.*"username":"\([^"]*\)".*/\1/p')
   case "$name" in *[!A-Za-z0-9_]*) return 1 ;; esac
@@ -814,19 +834,31 @@ this_server_ip() {
 }
 
 check_bot_token() {
-  local name=""
+  local name="" rc=0
   if ! printf '%s' "$1" | grep -Eq '^[0-9]{5,}:[A-Za-z0-9_-]{20,}$'; then
     bad "Это не похоже на токен бота. Он выглядит как 123456789:AAH... и выдаётся в @BotFather."
     return 1
   fi
   spin_start "спрашиваю Telegram"
-  name=$(tg_get_me "$1") || name=""
+  name=$(tg_get_me "$1") || rc=$?
   spin_stop
-  if [ -z "$name" ]; then
+  if [ "$rc" -eq 2 ]; then
+    bad "Этот сервер не видит api.telegram.org, токен не проверить, и бот здесь работать не будет. Спросите хостера или возьмите другой сервер."
+    return 1
+  fi
+  if [ "$rc" -ne 0 ] || [ -z "$name" ]; then
     bad "Токен не принят Telegram. Проверьте, что скопировали его целиком из @BotFather."
     return 1
   fi
   BOT_USERNAME="$name"
+}
+
+# check_password ПАРОЛЬ: годится ли пароль владельца. Предел тот же, что у worker admin password.
+check_password() {
+  [ "${#1}" -ge 10 ] || {
+    bad "Короче 10 символов."
+    return 1
+  }
 }
 
 check_owner_id() {
@@ -944,23 +976,35 @@ check_panel() {
       return 1
       ;;
     *)
-      bad "Панель по адресу $url не отвечает как Remnawave (код $PANEL_CODE)."
+      # Только имя: в адресе мог оказаться секрет из ссылки входа.
+      bad "Панель $(url_host "$url") не отвечает как Remnawave (код $PANEL_CODE)."
       return 1
       ;;
   esac
 }
 
 # ask_panel спрашивает адрес и API-токен панели. Токен не принят: адрес верный, спрашивается только токен.
-# Панель не ответила: возможно, она за воротами, тогда нужна ссылка входа или кука.
+# Панель не ответила: возможно, она за воротами, тогда нужна ссылка входа или кука. Адрес, токен и кука из файла
+# ответов пробуются первыми, не подошли: спрашиваются.
 ask_panel() {
+  local url="${ANS[PANEL_URL]:-}" token="${ANS[PANEL_TOKEN]:-}" cookie=""
+  if given PANEL_COOKIE; then cookie="$PANEL_COOKIE"; fi
   while :; do
-    read_answer "Адрес панели: "
+    if [ -n "$url" ]; then
+      ANSWER="$url" url=""
+    else
+      read_answer "Адрес панели: "
+    fi
     PANEL_URL="${ANSWER%/}"
     check_panel_url "$PANEL_URL" || continue
     while :; do
-      read_answer "API-токен: " secret
+      if [ -n "$token" ]; then
+        ANSWER="$token" token=""
+      else
+        read_answer "API-токен: " secret
+      fi
       PANEL_TOKEN="$ANSWER"
-      PANEL_COOKIE="" PANEL_CODE=""
+      PANEL_COOKIE="$cookie" PANEL_CODE=""
       check_panel "$PANEL_URL" "$PANEL_TOKEN" && return 0
       case "$PANEL_CODE" in "" | 401 | 403) continue ;; esac
       break
@@ -989,54 +1033,214 @@ ports_note() {
   elif [ "${SRV_CADDY:-0}" = 1 ]; then
     warn "на сервере уже стоит Caddy: конфиг для $DOMAIN добавите по подсказке в конце"
   else
-    ok "порты 80 и 443 свободны: Caddy выпустит сертификат для $DOMAIN сам"
+    ok "порты 80 и 443 свободны: https настрою сам, программой Caddy"
   fi
 }
 
-# ask_all задаёт вопросы. Каждый ответ проверяется сразу, неверный спрашивается заново. Ничего не пишет на диск.
+# ask_all задаёт вопросы. Каждый ответ проверяется сразу, неверный спрашивается заново. Ответ, который уже дал файл
+# (--answers), не спрашивается: его проверил check_answers. Ничего не пишет на диск.
 ask_all() {
-  local where
-  Q_TOTAL=4
-  question 1 "Токен бота" "Создайте бота в @BotFather командой /newbot и вставьте его токен." \
-    "Ввод скрыт: вставьте токен и нажмите Enter."
-  while :; do
-    read_answer "Токен: " secret
-    BOT_TOKEN="$ANSWER"
-    check_bot_token "$BOT_TOKEN" && break
-  done
+  local where key
+  Q_N=0 Q_TOTAL=0
+  for key in BOT_TOKEN OWNER_TG_ID DOMAIN; do given "$key" || Q_TOTAL=$((Q_TOTAL + 1)); done
+  if ! given PANEL_URL || ! given PANEL_TOKEN; then Q_TOTAL=$((Q_TOTAL + 1)); fi
+
+  if ! given BOT_TOKEN; then
+    question "Токен бота" "Создайте бота в @BotFather командой /newbot и вставьте его токен." \
+      "Ввод скрыт: вставьте токен и нажмите Enter."
+    while :; do
+      read_answer "Токен: " secret
+      BOT_TOKEN="$ANSWER"
+      check_bot_token "$BOT_TOKEN" && break
+    done
+  fi
   ok "Telegram знает этого бота: @$BOT_USERNAME"
 
-  question 2 "Ваш Telegram ID" "Этот аккаунт станет владельцем: ему придут уведомления и «Да»." \
-    "Свой ID покажет бот @userinfobot."
-  while :; do
-    read_answer "Telegram ID: "
-    OWNER_ID="$ANSWER"
-    check_owner_id "$OWNER_ID" && break
-  done
+  if ! given OWNER_TG_ID; then
+    question "Ваш Telegram ID" "Этот аккаунт станет владельцем: ему придут уведомления и запросы на подтверждение." \
+      "Свой ID покажет бот @userinfobot."
+    while :; do
+      read_answer "Telegram ID: "
+      OWNER_ID="$ANSWER"
+      check_owner_id "$OWNER_ID" && break
+    done
+  fi
   ok "владелец: $OWNER_ID"
 
-  # За NAT у интерфейса внутренний адрес, а A-запись должна смотреть на внешний.
-  where="${SRV_IP:-}"
-  if [ -z "$where" ] || inside_host "$where"; then where=$(external_ip); fi
-  question 3 "Домен" "Адрес бота, кабинета и админки, например bot.example.com." \
-    "A-запись домена должна смотреть на ${where:-адрес этого сервера}."
-  while :; do
-    read_answer "Домен: "
-    DOMAIN="${ANSWER,,}"
-    check_dns "$DOMAIN" && break
-  done
+  if ! given DOMAIN; then
+    # За NAT у интерфейса внутренний адрес, а A-запись должна смотреть на внешний.
+    where="${SRV_IP:-}"
+    if [ -z "$where" ] || inside_host "$where"; then where=$(external_ip); fi
+    question "Домен" "Адрес бота, кабинета и админки, например bot.example.com." \
+      "A-запись домена должна смотреть на ${where:-адрес этого сервера}."
+    while :; do
+      read_answer "Домен: "
+      DOMAIN="${ANSWER,,}"
+      check_dns "$DOMAIN" && break
+    done
+  fi
   ok "$DOMAIN смотрит на этот сервер ($DOMAIN_IP)"
   ports_note
 
-  question 4 "Панель Remnawave" "Адрес панели, например https://panel.example.com." \
-    "API-токен создаётся в настройках панели. Ввод скрыт."
-  ask_panel
+  if ! given PANEL_URL || ! given PANEL_TOKEN; then
+    question "Панель Remnawave" "Адрес панели, например https://panel.example.com." \
+      "API-токен создаётся в настройках панели. Ввод скрыт."
+    ask_panel
+  fi
   ok "Remnawave${PANEL_VERSION:+ $PANEL_VERSION} отвечает, токен принят"
   SECRET_KEY=$(openssl rand -base64 32)
 }
 
+# ── файл ответов ──────────────────────────────────────────────────────────────────────────────────────────────
+# Ключи файла --answers: ответы на те же вопросы. Образец answers_example сверяет с этим списком тест.
+ANSWERS_NEED=(BOT_TOKEN OWNER_TG_ID DOMAIN PANEL_URL PANEL_TOKEN)
+ANSWERS_MAY=(PANEL_COOKIE ADMIN_PASSWORD)
+ANSWERS_FILE=""
+ANSWERS_BAD=()
+declare -A ANS=()
+
+# given КЛЮЧ: ответ есть в файле.
+given() { [ -n "${ANS[$1]:-}" ]; }
+
+answers_example() {
+  cat <<EXAMPLE
+# Ответы для установщика M32. Впишите значения после знака = и запустите на сервере:
+#   curl -fsSL $SCRIPT_URL | sudo bash -s -- --answers worker.conf
+# Строки с # это пояснения. Своё пояснение пишите отдельной строкой: после значения оно станет его частью.
+# Здесь токены и пароль: никому не пересылайте файл, а после установки удалите его.
+
+# Токен бота. Создайте бота в @BotFather командой /newbot, он пришлёт токен вида 123456789:AAH...
+BOT_TOKEN=
+
+# Ваш Telegram ID, число. Его покажет бот @userinfobot. Этот аккаунт станет владельцем.
+OWNER_TG_ID=
+
+# Домен для бота, кабинета и админки без https://, например bot.example.com. Его A-запись уже должна смотреть на этот сервер.
+DOMAIN=
+
+# Адрес панели Remnawave, например https://panel.example.com
+PANEL_URL=
+
+# API-токен панели, он создаётся в её настройках.
+PANEL_TOKEN=
+
+# Дальше по желанию, можно оставить пустым.
+
+# Панель открывается только по секретной ссылке? Вставьте эту ссылку целиком.
+PANEL_COOKIE=
+
+# Пароль для входа в админку, не короче 10 символов. Пусто: зададите его после установки командой.
+ADMIN_PASSWORD=
+EXAMPLE
+}
+
+# answers_stop: в ANSWERS_BAD есть ошибки, установка останавливается одним списком. Значений в нём нет.
+answers_stop() {
+  [ "${#ANSWERS_BAD[@]}" -eq 0 ] ||
+    die "в файле ответов есть ошибки" "Исправьте их в $ANSWERS_FILE:" "$(printf '%s\n' "${ANSWERS_BAD[@]}")"
+}
+
+# lock_answers: в файле токены и пароль, читать его должен только владелец.
+lock_answers() {
+  local mode
+  mode=$(stat -c %a "$ANSWERS_FILE" 2>/dev/null || stat -f %Lp "$ANSWERS_FILE" 2>/dev/null || true)
+  case "$mode" in '' | 0 | *00) return 0 ;; esac
+  if chmod 600 "$ANSWERS_FILE" 2>/dev/null; then
+    warn "$ANSWERS_FILE с токенами могли читать другие пользователи сервера. Закрыл: теперь его читает только владелец."
+  else
+    warn "$ANSWERS_FILE с токенами могут читать другие пользователи сервера. Закройте его: chmod 600 $ANSWERS_FILE"
+  fi
+}
+
+# read_answers разбирает ANSWERS_FILE в ANS. Файл читается построчно и не исполняется. Ошибки называют номер строки,
+# но не саму строку: в ней может быть токен.
+read_answers() {
+  local line key n=0
+  local -A seen=()
+  [ -f "$ANSWERS_FILE" ] && [ -r "$ANSWERS_FILE" ] ||
+    die_fix "нет файла ответов $ANSWERS_FILE" "Образец: curl -fsSL $SCRIPT_URL | bash -s -- --answers-example > worker.conf"
+  lock_answers
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n + 1))
+    # Блокнот Windows ставит в начало файла метку UTF-8.
+    [ "$n" -gt 1 ] || line="${line#$'\xef\xbb\xbf'}"
+    line="${line#"${line%%[![:space:]]*}"}"
+    case "$line" in '' | '#'*) continue ;; esac
+    key="${line%%=*}"
+    key="${key%"${key##*[![:space:]]}"}"
+    case "$key" in '' | *[!A-Z_]*) key="" ;; esac
+    if [ -z "$key" ] || [ "${line#*=}" = "$line" ]; then
+      ANSWERS_BAD+=("строка $n: нужен вид КЛЮЧ=значение, ключ большими буквами")
+    elif [[ " ${ANSWERS_NEED[*]} ${ANSWERS_MAY[*]} " != *" $key "* ]]; then
+      ANSWERS_BAD+=("строка $n: неизвестный ключ $key, есть ${ANSWERS_NEED[*]} ${ANSWERS_MAY[*]}")
+    elif [ -n "${seen[$key]:-}" ]; then
+      ANSWERS_BAD+=("строка $n: $key уже есть в строке ${seen[$key]}")
+    else
+      seen[$key]=$n
+      ANS[$key]=$(unquote "${line#*=}")
+    fi
+  done <"$ANSWERS_FILE"
+  answers_stop
+}
+
+# file_check КЛЮЧ ПРОВЕРКА АРГУМЕНТЫ...: ответ из файла проходит проверку своего вопроса, отказ идёт в ANSWERS_BAD.
+file_check() {
+  local key="$1" rc=0
+  shift
+  BAD_QUIET=1
+  "$@" || rc=$?
+  BAD_QUIET=0
+  [ "$rc" -eq 0 ] || ANSWERS_BAD+=("$key: $BAD_TEXT")
+  return "$rc"
+}
+
+# check_answers проверяет все ответы из файла и собирает все отказы: исправлять по одному за запуск не придётся.
+check_answers() {
+  local n
+  BOT_TOKEN="${ANS[BOT_TOKEN]:-}" OWNER_ID="${ANS[OWNER_TG_ID]:-}" DOMAIN="${ANS[DOMAIN]:-}"
+  PANEL_URL="${ANS[PANEL_URL]:-}" PANEL_TOKEN="${ANS[PANEL_TOKEN]:-}" PANEL_COOKIE="" PANEL_CODE=""
+  DOMAIN="${DOMAIN,,}" PANEL_URL="${PANEL_URL%/}"
+  if given BOT_TOKEN; then file_check BOT_TOKEN check_bot_token "$BOT_TOKEN" || true; fi
+  if given OWNER_TG_ID; then file_check OWNER_TG_ID check_owner_id "$OWNER_ID" || true; fi
+  if given DOMAIN; then file_check DOMAIN check_dns "$DOMAIN" || true; fi
+  if given ADMIN_PASSWORD; then file_check ADMIN_PASSWORD check_password "${ANS[ADMIN_PASSWORD]}" || true; fi
+  n=${#ANSWERS_BAD[@]}
+  if given PANEL_COOKIE && ! PANEL_COOKIE=$(gate_cookie "${ANS[PANEL_COOKIE]}"); then
+    ANSWERS_BAD+=("PANEL_COOKIE: Это не ссылка с секретом и не кука имя=значение.")
+  fi
+  if given PANEL_URL; then file_check PANEL_URL check_panel_url "$PANEL_URL" || true; fi
+  # К панели запрос идёт, когда годится всё, что для него нужно.
+  if [ "${#ANSWERS_BAD[@]}" -gt "$n" ] || ! given PANEL_URL || ! given PANEL_TOKEN; then return 0; fi
+  file_check PANEL_TOKEN check_panel "$PANEL_URL" "$PANEL_TOKEN" && return 0
+  case "$PANEL_CODE" in
+    '' | 401 | 403) ;;
+    *)
+      # Не ответила сама панель: дело в адресе, а не в токене.
+      ANSWERS_BAD[n]="PANEL_URL: $BAD_TEXT"
+      given PANEL_COOKIE || ANSWERS_BAD[n]+=" Если она открывается только по секретной ссылке, впишите эту ссылку в PANEL_COOKIE."
+      ;;
+  esac
+}
+
+# take_answers: настройки из файла ответов. Неверный ответ останавливает установку. Чего в файле нет, спросит ask_all,
+# а без терминала это тоже остановка.
+take_answers() {
+  local key missing=()
+  try_input
+  check_answers
+  for key in "${ANSWERS_NEED[@]}"; do given "$key" || missing+=("$key"); done
+  if [ "$HAVE_TTY" != 1 ] && [ "${#missing[@]}" -gt 0 ]; then
+    for key in "${missing[@]}"; do ANSWERS_BAD+=("$key: не заполнен"); done
+  fi
+  answers_stop
+  if [ "${#missing[@]}" -gt 0 ]; then info "в файле ответов не хватает ${missing[*]}, спрошу только это"; fi
+  ask_all
+}
+
 # show_key показывает ключ шифрования один раз: без него не открыть бэкапы и секреты в базе.
+KEY_SHOWN=0
 show_key() {
+  KEY_SHOWN=1
   card "Ключ шифрования SECRET_KEY" "$W"
   cline "Сохраните его сейчас в менеджере паролей: без него не открыть бэкапы."
   cline "И больше установщик его не покажет: он лежит только в $ENV_FILE."
@@ -1065,6 +1269,8 @@ write_env() {
       printf 'SECRET_KEY=%s\n' "$SECRET_KEY"
       printf 'DB_PATH=%s/worker.db\n' "$DATA_DIR"
       printf 'HTTP_ADDR=%s\n' "$HTTP_ADDR"
+      # Токен проверен у своего сервера Bot API (WORKER_TG_API): служба ходит туда же.
+      if [ "$TG_API" != "$TG_API_MAIN" ]; then printf 'TELEGRAM_API_URL=%s\n' "$TG_API"; fi
     } >"$tmp"
     # Владелец root, группа worker читает: службе записывать в свои настройки нечего.
     chown root:worker "$tmp"
@@ -1090,13 +1296,44 @@ readable_lines() {
   done
 }
 
-# service_tail: последние строки журнала службы для карточки остановки.
+# service_tail: последние строки журнала службы для карточки остановки. Служба падает по кругу с одной ошибкой: строка
+# печатается один раз.
 service_tail() {
-  journalctl -u worker -n 6 --no-pager -o cat 2>/dev/null | readable_lines || true
+  journalctl -u worker -n 6 --no-pager -o cat 2>/dev/null | readable_lines | uniq || true
 }
 
+# env_value КЛЮЧ: значение из /etc/worker/env (файл не подключается как скрипт). Файла или ключа нет: пусто.
+# Повтор ключа и кавычки читаются как в самой службе: действует последний, кавычки вокруг значения снимаются.
+env_value() {
+  local v
+  [ -r "$ENV_FILE" ] || return 0
+  v=$(sed -n "s/^$1=//p" "$ENV_FILE" | tail -n1)
+  unquote "$v"
+}
+
+# unquote СТРОКА: без пробелов по краям и без пары кавычек вокруг.
+unquote() {
+  local v="${1//$'\r'/}"
+  v="${v#"${v%%[![:space:]]*}"}"
+  v="${v%"${v##*[![:space:]]}"}"
+  case "$v" in \"*\" | \'*\') [ "${#v}" -lt 2 ] || v="${v:1:${#v}-2}" ;; esac
+  printf '%s' "$v"
+}
+
+# service_addr: адрес, по которому служба отвечает на этом сервере. Главный HTTP_ADDR из настроек службы: владелец
+# мог его сменить. Служба слушает на всех адресах (пусто, 0.0.0.0, [::]): 127.0.0.1.
+service_addr() {
+  local a host
+  a=$(env_value HTTP_ADDR)
+  a="${a:-$HTTP_ADDR}"
+  host="${a%:*}"
+  case "$host" in '' | 0.0.0.0 | '[::]') host=127.0.0.1 ;; esac
+  printf '%s:%s' "$host" "${a##*:}"
+}
+
+# health_ok: служба ответила 200. Другой код (редирект на вход) это чужая программа на том же порту.
 health_ok() {
-  curl -fsS --max-time 2 -o /dev/null "http://$HTTP_ADDR/healthz" 2>/dev/null
+  [ "$(curl -s --max-time 2 -o /dev/null -w '%{http_code}' "http://$(service_addr)/healthz" 2>/dev/null)" = 200 ]
 }
 
 # wait_health ждёт до 60 секунд, пока служба ответит два раза подряд.
@@ -1128,6 +1365,33 @@ port_owner() {
   name=$(printf '%s' "$line" | sed -n 's/.*users:(("\([^"]*\)".*/\1/p')
   case "$name" in '' | *[!A-Za-z0-9._-]*) name=занят ;; esac
   printf '%s' "$name"
+}
+
+# pick_port: порт для новой службы, 8080 или первый свободный за ним. Кто занял 8080, решать не надо: снаружи бота
+# видно только через https.
+pick_port() {
+  local p who holder=""
+  for ((p = 8080; p < 8100; p++)); do
+    who=$(port_owner "$p")
+    if [ -z "$who" ]; then
+      HTTP_ADDR="127.0.0.1:$p"
+      [ "$p" -eq 8080 ] || ok "порт 8080 уже занят$holder, бот займёт $p"
+      return 0
+    fi
+    if [ "$p" -eq 8080 ] && [ "$who" != занят ]; then holder=" ($who)"; fi
+  done
+  die "порты с 8080 по 8099 заняты, боту негде работать" "Освободите любой из них. Кто их занял: ss -ltnp"
+}
+
+# check_port: адрес из настроек прошлой установки не занят чужой программой: иначе служба не запустится.
+check_port() {
+  local addr who
+  addr=$(service_addr)
+  who=$(port_owner "${addr##*:}")
+  case "$who" in '' | worker) return 0 ;; esac
+  [ "$who" != занят ] || who="другая программа"
+  die "порт ${addr##*:} для бота занят: $who" \
+    "Впишите в $ENV_FILE другой, например HTTP_ADDR=127.0.0.1:$((${addr##*:} + 1)), и запустите снова"
 }
 
 caddy_present() {
@@ -1177,9 +1441,10 @@ install_caddy() {
   apt_get install -y -qq caddy || die "apt не поставил Caddy" "Ошибка apt в журнале ниже: исправьте и запустите снова"
 }
 
-# caddy_config печатает Caddyfile для домена. Текст совпадает с install/Caddyfile.tmpl (это проверяет тест).
+# caddy_config печатает Caddyfile для домена и адреса службы. Текст совпадает с install/Caddyfile.tmpl (это
+# проверяет тест).
 caddy_config() {
-  sed "s/{{DOMAIN}}/$DOMAIN/g" <<'CADDY'
+  sed -e "s/{{DOMAIN}}/$DOMAIN/g" -e "s/127\.0\.0\.1:8080/$(service_addr)/" <<'CADDY'
 {{DOMAIN}} {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:8080 {
@@ -1199,7 +1464,7 @@ server {
     client_max_body_size 512m;
 
     location / {
-        proxy_pass http://$HTTP_ADDR;
+        proxy_pass http://$(service_addr);
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$remote_addr;
@@ -1217,7 +1482,7 @@ print_proxy_hint() {
   cwrap "Caddy не ставлю и ваш веб-сервер не трогаю. Конфиг nginx ниже: положите его в /etc/nginx/conf.d/worker.conf, проверьте nginx -t, перечитайте конфиг и выпустите сертификат:"
   card_wrap "$A2" "  certbot --nginx -d $DOMAIN"
   cgap
-  cnote "Другой прокси: направьте домен на http://$HTTP_ADDR с X-Real-IP."
+  cnote "Другой прокси: направьте домен на http://$(service_addr) с X-Real-IP."
   cnote "Пока https для домена нет, Telegram не сможет присылать боту сообщения."
   cend
   printf '\n%s' "$A2"
@@ -1230,7 +1495,7 @@ print_proxy_hint() {
 setup_https() {
   HTTPS_DONE=0
   # Прошлый запуск уже настроил Caddy для этого домена: не ставим второй раз и не печатаем подсказку про чужой Caddy.
-  if [ -r "$CADDYFILE" ] && grep -Fxq "$DOMAIN {" "$CADDYFILE" && grep -Fq "reverse_proxy $HTTP_ADDR" "$CADDYFILE"; then
+  if [ -r "$CADDYFILE" ] && grep -Fxq "$DOMAIN {" "$CADDYFILE" && own_caddy; then
     HTTPS_DONE=1
     ok "Caddy уже настроен для $DOMAIN"
     return 0
@@ -1253,9 +1518,16 @@ setup_https() {
 }
 
 # ── вход в админку ────────────────────────────────────────────────────────────────────────────────────────────
-# set_owner_password спрашивает пароль владельца сам и передаёт его команде worker от пользователя службы двумя
-# строками на вход (printf встроенный: пароля нет в списке процессов). Подсказки команды скрыты, ошибки видны.
-# Короткий или не совпал: ещё попытка, всего три.
+# worker_cmd КОМАНДА...: команда установленного бинарника от пользователя службы и с её настройками.
+worker_cmd() { runuser -u worker -- env WORKER_ENV_FILE="$ENV_FILE" "$BIN" "$@"; }
+
+# save_password ПАРОЛЬ: передаёт его команде worker от пользователя службы двумя строками на вход (printf встроенный:
+# пароля нет в списке процессов). Подсказки команды скрыты, ошибки видны.
+save_password() { printf '%s\n%s\n' "$1" "$1" | worker_cmd admin password >/dev/null; }
+
+# set_owner_password спрашивает пароль владельца. Короткий или не совпал: ещё попытка, всего три. Откуда пароль,
+# помнит PASSWORD_FROM: now (спросили), answers (файл ответов), пусто (сейчас не задан). Это нужно итогу.
+PASSWORD_FROM=""
 set_owner_password() {
   local i pw
   card "Пароль владельца"
@@ -1268,11 +1540,12 @@ set_owner_password() {
     pw="${ANSWER//$'\r'/}"
     printf '  %s›%s Ещё раз: ' "$A" "$Z" >&2
     read_secret
-    if [ "${#pw}" -lt 10 ]; then
-      bad "Короче 10 символов."
+    if ! check_password "$pw"; then
+      :
     elif [ "$pw" != "${ANSWER//$'\r'/}" ]; then
       bad "Пароли не совпали."
-    elif printf '%s\n%s\n' "$pw" "$pw" | runuser -u worker -- env WORKER_ENV_FILE="$ENV_FILE" "$BIN" admin password >/dev/null; then
+    elif save_password "$pw"; then
+      PASSWORD_FROM=now
       ok "Пароль владельца задан"
       return 0
     fi
@@ -1285,7 +1558,7 @@ set_owner_password() {
 # Команда работает без сети и без бота. Не вышло: код 1.
 admin_link() {
   local out
-  out=$(runuser -u worker -- env WORKER_ENV_FILE="$ENV_FILE" "$BIN" admin link 2>/dev/null) || return 1
+  out=$(worker_cmd admin link 2>/dev/null) || return 1
   printf '%s\n' "$out" | grep -Eo 'https?://[^[:space:]]+' | head -n1 || true
 }
 
@@ -1365,10 +1638,16 @@ srv_probe() {
   SRV_PROBED=1
 }
 
+# m32_complete: установка дошла до конца, и бинарник со службой на месте. Метка есть, а бинарник или службу удалили
+# (раздел «Удаление» в docs/install.md): повторный запуск ставит их заново с прежними настройками.
+m32_complete() { [ -e "$DONE_FILE" ] && [ -x "$BIN" ] && [ -e "$UNIT_FILE" ]; }
+
 # m32_state: что уже стоит на этом сервере.
 m32_state() {
-  if [ -e "$DONE_FILE" ]; then
+  if m32_complete; then
     printf '%sустановлен%s %s' "$A2" "$Z" "$(installed_version)"
+  elif [ -e "$DONE_FILE" ] && [ -e "$ENV_FILE" ]; then
+    printf '%sустановлен не полностью%s: нет бинарника или службы' "$W" "$Z"
   elif [ -e "$ENV_FILE" ]; then
     printf '%sустановка не закончена%s: продолжу с места сбоя' "$W" "$Z"
   else
@@ -1377,7 +1656,7 @@ m32_state() {
 }
 
 # own_caddy: Caddy на этом сервере настроил прошлый запуск установщика, в Caddyfile прокси на службу.
-own_caddy() { [ -r "$CADDYFILE" ] && grep -Fq "reverse_proxy $HTTP_ADDR" "$CADDYFILE"; }
+own_caddy() { [ -r "$CADDYFILE" ] && grep -Fq "reverse_proxy $(service_addr) " "$CADDYFILE"; }
 
 # port_label ВЛАДЕЛЕЦ: кто слушает порт, с цветом. Свободный порт и свой Caddy спокойным цветом, чужое предупреждением.
 port_label() {
@@ -1408,6 +1687,8 @@ passport() {
 
 # key_rows: ключи установщика строками карточки, для справки и для ошибки в ключах.
 key_rows() {
+  crow "--answers ФАЙЛ" "ответы из файла, без вопросов" 19
+  crow "--answers-example" "напечатать образец такого файла" 19
   crow "--version v1.2.3" "поставить эту версию вместо последней" 19
   crow "--update-binary" "только заменить бинарник установленного M32" 19
   crow "--allow-downgrade" "разрешить откат версии (с --update-binary)" 19
@@ -1428,43 +1709,75 @@ usage() {
 }
 
 # ── итог ──────────────────────────────────────────────────────────────────────────────────────────────────────
-# finale: полоса итога, адреса бота и админки, что делать дальше и как обновлять.
+# todo ТЕКСТ: следующий шаг итога с номером. todo_link СТРОКА: ссылка или команда под ним, целиком в одну строку, чтобы
+# её можно было скопировать. todo_note ТЕКСТ: пояснение под ним.
+TODO_N=0
+todo() {
+  TODO_N=$((TODO_N + 1))
+  card_wrap "" "$A$TODO_N.$Z $*" 3
+}
+todo_link() { cline "   $A2$*$Z"; }
+todo_note() { card_wrap "$M" "   $*" 0; }
+
+# finale: полоса итога, что делать дальше по шагам и команды, которые пригодятся.
 finale() {
-  local took
+  local took password
   took=$(fmt_dur $((SECONDS - T0)))
+  TODO_N=0
   if [ "${HTTPS_DONE:-0}" -eq 1 ]; then
     banner "✓  M32 РАБОТАЕТ   ·   $took"
   else
     banner "!  M32 РАБОТАЕТ, ОСТАЛСЯ HTTPS   ·   $took" w
   fi
-  card "Ваш M32"
-  if [ -n "${BOT_USERNAME:-}" ]; then crow "бот" "${A2}https://t.me/$BOT_USERNAME$Z"; fi
-  crow "кабинет" "https://$DOMAIN/app"
-  if [ -n "${ADMIN_URL:-}" ]; then
-    crow "админка" "$A2$ADMIN_URL$Z"
-    crow "" "${M}пускает этот браузер на 30 дней, никому не пересылайте$Z"
-  else
-    crow "админка" "Ссылку на админку покажет команда: $(run_as worker)worker admin link или /admin в боте"
-  fi
-  if [ "${HTTPS_DONE:-0}" -eq 1 ]; then
-    crow "https" "Caddy выпустит сертификат сам за минуту"
-  else
-    crow "https" "${W}настройте по подсказке выше: без https Telegram не достучится до бота$Z"
-  fi
-  cend
+
   card "Что дальше"
-  cline "${A}1$Z  Откройте админку: тарифы, кассы и тексты меняются там, без перезапуска"
-  cline "${A}2$Z  Сделайте бот своим в админке:"
-  cwrap "   название, иконка, цвет, поддержка, оферта и политика, профиль бота"
-  cline "${A}3$Z  Напишите боту /start и пройдите покупку как абонент"
-  cline "${A}4$Z  Настройте копию $DATA_DIR/backups на другой сервер"
+  [ "${HTTPS_DONE:-0}" -eq 1 ] || todo "Настройте https по подсказке выше: без него бот не отвечает, а ссылки ниже не открываются."
+  todo "Откройте своего бота и нажмите «Старт», иначе он не сможет прислать вам запрос на вход:"
+  if [ -n "${BOT_USERNAME:-}" ]; then
+    todo_link "https://t.me/$BOT_USERNAME"
+  else
+    todo_note "бот тот, чей токен вы вписали"
+  fi
+  if [ -n "${ADMIN_URL:-}" ]; then
+    todo "Откройте админку. Ссылка секретная, никому её не пересылайте:"
+    todo_link "$ADMIN_URL"
+    [ "${HTTPS_DONE:-0}" -ne 1 ] || todo_note "Не открылась сразу: подождите минуту, выпускается сертификат."
+  else
+    todo "Откройте админку. Ссылку на неё покажет команда или /admin в боте:"
+    todo_link "$(run_as worker)worker admin link"
+  fi
+  case "$PASSWORD_FROM" in
+    now) password="пароль, который вы сейчас задали" ;;
+    answers) password="пароль из файла ответов" ;;
+    *) password="пароль владельца" ;;
+  esac
+  todo "Войдите: Telegram ID $(env_value OWNER_TG_ID) и $password. Потом нажмите кнопку с кодом, которую пришлёт бот."
+  if [ -z "$PASSWORD_FROM" ]; then
+    todo_note "Пароля нет или забыли его: задайте новый командой"
+    todo_link "$(run_as worker)worker admin password"
+  fi
+  todo "Пройдите первую настройку, она откроется сама: название, тариф, касса, поддержка, проверка. После неё бот продаёт."
+  if [ -n "$ANSWERS_FILE" ]; then
+    if [ "$KEY_SHOWN" != 1 ]; then
+      todo "Сохраните ключ шифрования в менеджере паролей: без него не открыть бэкапы. Его покажет команда:"
+      todo_link "$(run_as root)grep SECRET_KEY $ENV_FILE"
+    fi
+    if [ -e "$ANSWERS_FILE" ]; then
+      todo "Удалите файл ответов: в нём токены и пароль, а настройки уже записаны."
+      todo_link "$(run_as root)rm $ANSWERS_FILE"
+    fi
+  fi
   cend
-  card "Обновление и команды" "$M"
-  crow "обновить" "${A2}$(run_as root)worker update$Z  ${M}бэкап до, откат при сбое$Z" 15
+
+  card "Пригодится" "$M"
+  crow "кабинет" "https://$DOMAIN/app  ${M}сюда заходят абоненты$Z" 15
+  crow "обновить" "${A2}$(run_as root)worker update$Z  ${M}сначала бэкап, при сбое вернёт прежнюю версию$Z" 15
   crow "ссылка админки" "$(run_as worker)worker admin link" 15
-  crow "журнал" "journalctl -u worker -f" 15
+  crow "новый пароль" "$(run_as worker)worker admin password" 15
   crow "бэкап сейчас" "$(run_as worker)worker backup" 15
-  crow "документация" "$REPO_URL" 15
+  crow "бэкапы" "$DATA_DIR/backups  ${M}новый каждые сутки, копируйте на другой сервер$Z" 15
+  crow "журнал" "journalctl -u worker -f" 15
+  crow "документация" "$DOCS_URL" 15
   cend
   printf '\n'
 }
@@ -1472,15 +1785,16 @@ finale() {
 # already_installed: установка уже закончена, повторно ничего не ставим.
 already_installed() {
   card "M32 уже установлен"
-  crow "версия" "$(installed_version)"
-  crow "обновить" "${A2}$(run_as root)worker update$Z  ${M}с бэкапом и откатом$Z"
-  crow "бинарник" "${A2}... | $(run_as root)bash -s -- --update-binary$Z  ${M}только замена$Z"
+  crow "версия" "$(installed_version)" 15
+  crow "обновить" "${A2}$(run_as root)worker update$Z  ${M}сначала бэкап, при сбое вернёт прежнюю версию$Z" 15
+  crow "ссылка админки" "$(run_as worker)worker admin link" 15
   cend
   printf '\n'
 }
 
 main() {
   local version="" update_only=0 allow_downgrade=0 resume=0 show_help=0 arch
+  ANSWERS_FILE=""
   # tmp не local: ловушка EXIT срабатывает уже после выхода из main
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -1488,6 +1802,15 @@ main() {
         [ $# -ge 2 ] || die_args "после --version нужна версия, например v1.2.3"
         version="$2"
         shift 2
+        ;;
+      --answers)
+        case "${2:-}" in '' | -*) die_args "после --answers нужен файл, например worker.conf" ;; esac
+        ANSWERS_FILE="$2"
+        shift 2
+        ;;
+      --answers-example)
+        answers_example
+        exit 0
         ;;
       --update-binary)
         update_only=1
@@ -1510,6 +1833,9 @@ main() {
   done
   if [ -n "$version" ]; then
     printf '%s' "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || die_args "версия задаётся как v1.2.3"
+  fi
+  if [ -n "$ANSWERS_FILE" ] && [ "$update_only" -eq 1 ]; then
+    die_args "--answers нужен для установки, а --update-binary настройки не трогает: оставьте один ключ"
   fi
   ui_init
   if [ "$show_help" -eq 1 ]; then
@@ -1541,13 +1867,23 @@ main() {
   ok "${SRV_OS:-Linux} · $arch · $(openssl_version | awk '{print $1, $2}')"
 
   if [ -e "$ENV_FILE" ] && [ "$update_only" -eq 0 ]; then
-    if [ -e "$DONE_FILE" ]; then
+    if m32_complete; then
       already_installed
       exit 0
     fi
     resume=1
-    warn "Прошлая установка не закончена. Продолжаю с места сбоя: вопросы заново не задаются, SECRET_KEY не меняется."
+    if [ -e "$DONE_FILE" ]; then
+      warn "M32 был установлен, но нет бинарника или службы. Ставлю их заново с прежними настройками: вопросы не задаются, SECRET_KEY не меняется."
+      # Настройки и пароль уже есть, а файл мог устареть.
+      ANSWERS_FILE=""
+    else
+      warn "Прошлая установка не закончена. Продолжаю с места сбоя: вопросы заново не задаются, SECRET_KEY не меняется."
+    fi
   fi
+
+  # Файл разбирается до скачивания релиза. При продолжении настройки уже записаны, из него нужен только пароль: файл
+  # могли успеть удалить.
+  if [ -n "$ANSWERS_FILE" ] && { [ "$resume" -eq 0 ] || [ -e "$ANSWERS_FILE" ]; }; then read_answers; fi
 
   step "Релиз"
   if [ -z "$version" ]; then
@@ -1566,14 +1902,17 @@ main() {
   run_install "$resume" "$tmp/worker-linux-$arch"
 }
 
+# SCHEMA_NEWER: так бинарник говорит, что база новее его и он её не откроет (store.ErrSchemaNewer, сверяет тест).
+SCHEMA_NEWER="база создана более новой версией worker"
+
 # backup_db: бэкап базы перед заменой бинарника, так же как перед worker update: установленный бинарник командой
-# backup от пользователя worker. Путь к бэкапу в BACKUP_PATH. В бинарнике нет такой команды: замена без бэкапа
-# с предупреждением. Бэкап не удался: остановка, бинарник не тронут.
+# backup от пользователя worker. Путь к бэкапу в BACKUP_PATH. В бинарнике нет такой команды или база новее его:
+# замена без бэкапа с предупреждением. Бэкап не удался по другой причине: остановка, бинарник не тронут.
 BACKUP_PATH=""
 backup_db() {
   local out
   spin_start "делаю бэкап базы"
-  if out=$(runuser -u worker -- env WORKER_ENV_FILE="$ENV_FILE" "$BIN" backup 2>&1); then
+  if out=$(worker_cmd backup 2>&1); then
     spin_stop
     case "$out" in *"Бэкап готов: "*) BACKUP_PATH="${out##*Бэкап готов: }" ;; esac
     ok "бэкап базы готов${BACKUP_PATH:+: $BACKUP_PATH}"
@@ -1585,23 +1924,32 @@ backup_db() {
       warn "в установленной версии нет команды backup: заменяю без бэкапа"
       return 0
       ;;
+    *"$SCHEMA_NEWER"*)
+      warn "установленная версия старше базы, не открывает её и бэкап сделать не может: заменяю без бэкапа"
+      return 0
+      ;;
   esac
   die "бэкап базы не сделан, бинарник не заменён" "Причина ниже. Бэкап вручную: $(run_as worker)worker backup" \
     "$(printf '%s\n' "$out" | tail -n 6 | readable_lines)"
 }
 
 # replace_binary ВЕРСИЯ БИНАРНИК РАЗРЕШЁН_ОТКАТ: --update-binary. Сначала бэкап базы, как перед worker update.
-# Итог только после ответа службы: при Restart=on-failure systemctl restart успешен, даже если новый бинарник сразу падает.
+# Итог только после ответа службы: при Restart=on-failure systemctl restart успешен, даже если новый бинарник сразу
+# падает. Служба не ответила: возвращается прежний бинарник.
 replace_binary() {
   step "Замена бинарника"
   [ -x "$BIN" ] || die_fix "M32 не установлен: $BIN не найден" "Для новой установки запустите установщик без --update-binary"
   check_not_downgrade "$1" "$3"
   backup_db
+  cp -p "$BIN" "$BIN.old" || die "копия прежней версии не сделана, ничего не заменено" "Проверьте, есть ли место на диске: df -h"
   STAGE=update
-  install_binary "$2"
-  systemctl restart worker || die "служба не перезапустилась" "Причина в journalctl -u worker -n 50" "$(service_tail)"
-  task "жду ответа службы|бинарник $1 на месте, служба отвечает" wait_health ||
-    die "служба не ответила за 60 секунд после замены бинарника" "Причина в journalctl -u worker -n 50" "$(service_tail)"
+  # Дальше Ctrl-C и обрыв ssh не останавливают: иначе на сервере осталась бы непроверенная версия без отката.
+  trap '' INT TERM HUP PIPE
+  if install_binary "$2" && systemctl restart worker; then
+    task "жду ответа службы|служба отвечает" wait_up || true
+  fi
+  [ "$SERVICE_UP" = 1 ] || roll_back "$1" "$(service_tail)" || true
+  rm -f "$BIN.old"
   banner "✓  БИНАРНИК ЗАМЕНЁН   ·   $1"
   card "Дальше"
   if [ -n "$BACKUP_PATH" ]; then crow "бэкап базы" "$BACKUP_PATH" 15; fi
@@ -1611,9 +1959,43 @@ replace_binary() {
   printf '\n'
 }
 
-# env_value КЛЮЧ: значение из /etc/worker/env (файл не подключается как скрипт).
-env_value() {
-  sed -n "s/^$1=//p" "$ENV_FILE" | head -n1
+# wait_up: wait_health с итогом в SERVICE_UP. Код возврата task не годится: оборвался терминал, строка итога не
+# напечаталась, и живая версия сошла бы за упавшую.
+SERVICE_UP=0
+wait_up() {
+  SERVICE_UP=0
+  wait_health || return 1
+  SERVICE_UP=1
+}
+
+# roll_back ВЕРСИЯ ЖУРНАЛ: новая версия не поднялась, на место встаёт прежняя, установка останавливается. Новая могла
+# успеть поменять схему базы, и прежняя такую не откроет: тогда база возвращается из бэкапа, сделанного перед заменой.
+roll_back() {
+  local out why="Почему не заработала, видно из её журнала ниже"
+  case "$2" in *"$SCHEMA_NEWER"*) why="База уже новее этой версии. Как вернуться вместе с базой: $DOCS_URL, раздел «Откат»" ;; esac
+  warn "$1 не отвечает, возвращаю прежнюю версию"
+  systemctl stop worker || true
+  mv -f "$BIN.old" "$BIN" || die "$1 не заработала, а прежняя версия не вернулась на место" "Верните её сами: mv $BIN.old $BIN && systemctl restart worker" "$2"
+  if [ -n "$BACKUP_PATH" ]; then
+    out=$(worker_cmd backup 2>&1) || true
+    case "$out" in
+      *"$SCHEMA_NEWER"*)
+        out=$(worker_cmd restore "$BACKUP_PATH" 2>&1) ||
+          die "$1 не заработала и успела поменять базу, а вернуть базу из бэкапа не вышло" \
+            "Верните её сами: $(run_as worker)worker restore $BACKUP_PATH, потом $(run_as root)systemctl start worker" \
+            "$(printf '%s\n' "$out" | tail -n 6 | readable_lines)"
+        warn "новая версия успела поменять базу. $out"
+        warn "оплаты и покупки за время замены остались в отложенной базе: сверьте оплаты в кассах"
+        ;;
+    esac
+  fi
+  systemctl start worker || true
+  task "жду ответа прежней версии|прежняя версия отвечает" wait_up || true
+  if [ "$SERVICE_UP" = 1 ]; then
+    STAGE=back
+    die "$1 не заработала, вернул прежнюю версию" "$why" "$2"
+  fi
+  die "$1 не заработала, вернул прежнюю версию, но она тоже не отвечает" "Причина в journalctl -u worker -n 50" "$(service_tail)"
 }
 
 # run_install RESUME БИНАРНИК: вопросы, установка, запуск, https. RESUME=1: настройки уже записаны прошлым запуском,
@@ -1621,26 +2003,38 @@ env_value() {
 run_install() {
   local resume="$1" binary="$2" url
   step "Настройка"
-  open_input
   if [ "$resume" -eq 1 ]; then
+    try_input
     url=$(env_value PUBLIC_URL)
     DOMAIN="${url#https://}"
     BOT_USERNAME=$(tg_get_me "$(env_value BOT_TOKEN)" 2>/dev/null || true)
     ok "настройки из прошлого запуска: $ENV_FILE, домен $DOMAIN"
+    check_port
   else
     # Вопросы идут до установки: оборвали на любом, на сервере ничего не изменено.
-    ask_all
-    show_key
+    if [ -n "$ANSWERS_FILE" ]; then
+      take_answers
+    else
+      open_input
+      ask_all
+    fi
+    pick_port
+    # Никого не спрашивали: за экраном может никого не быть, а вывод попасть в журнал. Где ключ, скажет итог.
+    if [ -z "$ANSWERS_FILE" ] || [ "$Q_TOTAL" -gt 0 ]; then show_key; fi
   fi
 
   step "Установка"
   STAGE=install
+  # Метка конца прошлой установки снимается до первых изменений: оборвётся посередине, и следующий запуск продолжит,
+  # а не скажет «M32 уже установлен».
+  rm -f "$DONE_FILE"
   install_binary "$binary"
   setup_user_dirs
   install_unit
   [ "$resume" -eq 1 ] || write_env
-  ok "бинарник, пользователь worker и служба в песочнице systemd"
-  systemctl enable --now worker >/dev/null 2>&1 ||
+  ok "программа и служба worker на месте, настройки в $ENV_FILE"
+  # restart, а не enable --now: служба могла остаться с прошлого запуска и работать на прежних настройках.
+  { systemctl enable worker && systemctl restart worker; } >/dev/null 2>&1 ||
     die "служба не запустилась" "Причина в journalctl -u worker -n 50" "$(service_tail)"
   task "жду ответа службы|служба отвечает" wait_health ||
     die "служба не ответила за 60 секунд" "Причина в journalctl -u worker -n 50" "$(service_tail)"
@@ -1649,9 +2043,20 @@ run_install() {
   setup_https
 
   step "Вход в админку"
-  if [ "$resume" -eq 1 ]; then
-    read_answer "Задать пароль владельца для админки сейчас? [д/Н] "
-    case "$ANSWER" in [yYдД]*) set_owner_password ;; esac
+  if given ADMIN_PASSWORD; then
+    if save_password "${ANS[ADMIN_PASSWORD]}"; then
+      PASSWORD_FROM=answers
+      ok "Пароль владельца задан"
+    else
+      warn "Пароль не задан. Позже: $(run_as worker)worker admin password"
+    fi
+  elif [ "$resume" -eq 1 ]; then
+    if [ "$HAVE_TTY" = 1 ]; then
+      read_answer "Задать пароль владельца для админки сейчас? [д/Н] "
+      case "$ANSWER" in [yYдД]*) set_owner_password ;; esac
+    fi
+  elif [ -n "$ANSWERS_FILE" ] && [ "$HAVE_TTY" != 1 ]; then
+    warn "Пароля владельца в файле ответов нет. Задайте его: $(run_as worker)worker admin password"
   else
     set_owner_password
   fi

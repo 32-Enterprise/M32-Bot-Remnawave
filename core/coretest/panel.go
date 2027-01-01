@@ -92,12 +92,8 @@ func (p *Panel) SetDown(down bool) {
 func (p *Panel) User(username string) (core.PanelUser, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	for _, u := range p.users {
-		if u.Username == username {
-			return u, true
-		}
-	}
-	return core.PanelUser{}, false
+	u, ok := p.users[p.byName(username)]
+	return u, ok
 }
 
 // Edit правит абонента руками, как админ в панели.
@@ -112,18 +108,12 @@ func (p *Panel) Edit(username string, fn func(*core.PanelUser)) {
 	}
 }
 
-// AddDevice привязывает устройство абоненту.
-func (p *Panel) AddDevice(ref, hwid string) {
+// Remove удаляет абонента из панели, как админ руками или восстановление панели из старой копии.
+func (p *Panel) Remove(ref string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.devices[ref] = append(p.devices[ref], core.PanelDevice{HWID: hwid})
-}
-
-// AddFullDevice привязывает устройство с платформой и моделью.
-func (p *Panel) AddFullDevice(ref string, d core.PanelDevice) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.devices[ref] = append(p.devices[ref], d)
+	delete(p.users, ref)
+	delete(p.devices, ref)
 }
 
 func (p *Panel) result(ref string) core.PanelResult {
@@ -146,82 +136,69 @@ func (p *Panel) Sync(_ context.Context, u core.PanelUser) (core.PanelResult, err
 	if err := p.enter(); err != nil {
 		return core.PanelResult{}, err
 	}
-	ref := u.Ref
-	if _, ok := p.users[ref]; !ok {
-		ref = ""
-		for r, old := range p.users {
-			if old.Username == u.Username {
-				ref = r
-			}
-		}
-	}
+	ref := p.find(u)
 	if ref == "" {
+		if len(u.Username) < 3 { // как настоящая панель: имя от трёх знаков
+			return core.PanelResult{}, errors.New("панель: имя короче трёх знаков")
+		}
 		p.next++
 		ref = fmt.Sprintf("ref-%d", p.next)
 	}
-	u.Ref = ref
-	// Как настоящая панель: пустой список сквадов не отправляется и сквады не меняет.
-	if old, ok := p.users[ref]; ok && len(u.Squads) == 0 {
-		u.Squads = old.Squads
+	keep := u.KeepDevices
+	u.Ref, u.AltUsername, u.KeepDevices = ref, "", false
+	if old, ok := p.users[ref]; ok {
+		// Как настоящая панель: имя при обновлении не меняется, пустой список сквадов сквады не меняет, лимит устройств,
+		// которого нет в запросе, тоже.
+		u.Username = old.Username
+		if len(u.Squads) == 0 {
+			u.Squads = old.Squads
+		}
+		if keep {
+			u.Devices = old.Devices
+		}
 	}
 	u.Squads = slices.Clone(u.Squads)
 	p.users[ref] = u
 	return p.result(ref), nil
 }
 
-func (p *Panel) Get(_ context.Context, ref string) (core.PanelResult, error) {
+// byName это идентификатор пользователя с таким именем, пусто: такого нет.
+func (p *Panel) byName(name string) string {
+	for r, u := range p.users {
+		if u.Username == name {
+			return r
+		}
+	}
+	return ""
+}
+
+// Get читает абонента u по сохранённому идентификатору. Под ним другой пользователь: core.ErrPanelOther.
+func (p *Panel) Get(_ context.Context, u core.PanelUser) (core.PanelResult, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err := p.enter(); err != nil {
 		return core.PanelResult{}, err
 	}
-	if _, ok := p.users[ref]; !ok {
+	got, ok := p.users[u.Ref]
+	if !ok {
 		return core.PanelResult{}, core.ErrNotFound
 	}
-	return p.result(ref), nil
+	if !owns(got, u) {
+		return core.PanelResult{}, core.ErrPanelOther
+	}
+	return p.result(u.Ref), nil
 }
 
-func (p *Panel) Devices(_ context.Context, ref string) ([]core.PanelDevice, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if err := p.enter(); err != nil {
-		return nil, err
-	}
-	return slices.Clone(p.devices[ref]), nil
-}
-
-func (p *Panel) DeleteDevice(_ context.Context, ref, hwid string) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if err := p.enter(); err != nil {
-		return err
-	}
-	p.devices[ref] = slices.DeleteFunc(p.devices[ref], func(d core.PanelDevice) bool { return d.HWID == hwid })
-	return nil
-}
-
-func (p *Panel) ResetDevices(_ context.Context, ref string) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if err := p.enter(); err != nil {
-		return err
-	}
-	delete(p.devices, ref)
-	return nil
-}
-
-func (p *Panel) RevokeLink(_ context.Context, ref string) (core.PanelResult, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if err := p.enter(); err != nil {
-		return core.PanelResult{}, err
-	}
-	p.links[ref]++
-	return p.result(ref), nil
+// UserReader читает абонента: так фейк уведомлений видит его Telegram, как бот.
+type UserReader interface {
+	User(ctx context.Context, id int64) (core.User, error)
 }
 
 // Notifier запоминает уведомления вместо отправки.
 type Notifier struct {
+	// Users это абоненты. С ним сообщение абоненту запоминается, только если бот его отправил бы: в чат задачи,
+	// если он задан, иначе в Telegram абонента; без Telegram сообщения нет.
+	Users     UserReader
 	mu        sync.Mutex
 	ToUsers   []core.NotifyTask
 	ToOwner   []core.AdminTask
@@ -229,7 +206,16 @@ type Notifier struct {
 	ToConfirm []core.ConfirmTask
 }
 
-func (n *Notifier) User(_ context.Context, t core.NotifyTask) error {
+func (n *Notifier) User(ctx context.Context, t core.NotifyTask) error {
+	if n.Users != nil {
+		u, err := n.Users.User(ctx, t.UserID)
+		if err != nil {
+			return err
+		}
+		if u.TgID == 0 && t.TgID == 0 {
+			return nil
+		}
+	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.ToUsers = append(n.ToUsers, t)
@@ -258,8 +244,8 @@ func (n *Notifier) Confirm(_ context.Context, t core.ConfirmTask) error {
 	return nil
 }
 
-// ResetTraffic считает сброс счётчика трафика абонента.
-func (p *Panel) ResetTraffic(_ context.Context, ref string) error {
+// ResetTraffic считает сброс счётчика трафика абонента u: того, кого нашла бы синхронизация.
+func (p *Panel) ResetTraffic(_ context.Context, u core.PanelUser) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err := p.enter(); err != nil {
@@ -268,7 +254,8 @@ func (p *Panel) ResetTraffic(_ context.Context, ref string) error {
 	if p.FailReset {
 		return ErrPanelDown
 	}
-	if _, ok := p.users[ref]; !ok {
+	ref := p.find(u)
+	if ref == "" {
 		return core.ErrNotFound
 	}
 	p.resets[ref]++

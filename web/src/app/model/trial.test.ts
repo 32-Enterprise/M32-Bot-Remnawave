@@ -24,7 +24,23 @@ describe('бесплатный пробный', () => {
     const f = new FreeTrial(d)
     await f.start()
     expect(f.failure).toBe('Уже брали (E3003)')
+    expect(f.channel).toBe('')
     expect(go).not.toHaveBeenCalled()
+  })
+
+  it('нужна подписка на канал: отказ и ссылка на канал', async () => {
+    const e = golden<ErrorBody>('trial_channel')
+    const trial = vi.fn(async (): Promise<SubView> => Promise.reject(new ApiError(409, e)))
+    const { d, go } = testDeps({ trial }, me)
+    const f = new FreeTrial(d)
+    await f.start()
+    expect(f.failure).toBe(`${e.text} (E3011)`)
+    expect(f.channel).toBe('https://t.me/news')
+    expect(go).not.toHaveBeenCalled()
+    trial.mockResolvedValueOnce({} as SubView)
+    await f.start()
+    expect(f.channel).toBe('')
+    expect(go).toHaveBeenCalledWith('/connect')
   })
 })
 
@@ -37,11 +53,12 @@ describe('платный пробный', () => {
     expect(go).toHaveBeenCalledWith('/connect')
   })
 
-  it('не хватает: пополнение на разницу', async () => {
+  it('не хватает: главная перечитана, затем пополнение на разницу', async () => {
     const e = golden<ErrorBody>('buy_need_money')
-    const { d, go } = testDeps({ paidTrial: vi.fn(async () => Promise.reject(new ApiError(402, e))) }, me)
+    const { d, go, loader } = testDeps({ paidTrial: vi.fn(async () => Promise.reject(new ApiError(402, e))) }, me)
     await new PaidTrial(d).pay(1, 30, 1000)
     expect(go).toHaveBeenCalledWith(`/topup/${e.money?.missing}`)
+    expect(vi.mocked(loader.refresh).mock.invocationCallOrder[0]).toBeLessThan(go.mock.invocationCallOrder[0]!)
   })
 
   it('цена изменилась: главная перечитана, текст отказа; нет связи: «нет связи»', async () => {

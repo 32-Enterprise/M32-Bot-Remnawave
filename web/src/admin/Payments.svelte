@@ -1,15 +1,18 @@
 <script lang="ts">
   import { plural } from '../lib/texts'
-  import type { AdminGatewayName, AdminOverview, AdminPayment, AdminPaymentList } from '../lib/types.gen'
+  import type { AdminGatewayName, AdminOverview, AdminPayment, AdminPaymentList, AdminPayTotal } from '../lib/types.gen'
   import { api, errText, qs } from './api'
   import { place } from './menu'
+  import { menuLive } from './menuState.svelte'
   import { num, PERIODS, rubles } from './overviewView'
   import PayCounts from './PayCounts.svelte'
-  import { byDay, gatewayOptions, payView, periodFrom, type PayPeriod } from './paymentsView'
+  import { byDay, gatewayOptions, payView, type PayPeriod } from './paymentsView'
   import PayTable, { type Group } from './PayTable.svelte'
+  import { paymentsStatus } from './statusView'
   import BarActions from './ui/BarActions.svelte'
   import Empty from './ui/Empty.svelte'
   import Note from './ui/Note.svelte'
+  import ScreenHead from './ui/ScreenHead.svelte'
   import Tabs from './ui/Tabs.svelte'
 
   // Деньги / Платежи: период в шапке, три цифры периода, состояния вкладками, касса и даты, таблица по дням.
@@ -21,6 +24,7 @@
   const STATUSES = [
     { id: '', title: 'Все' },
     { id: 'pending', title: 'Ждут кассы' },
+    { id: 'review', title: 'На проверке' },
     { id: 'paid', title: 'Оплачены' },
     { id: 'expired', title: 'Не оплачены' },
     { id: 'failed', title: 'Ошибка' },
@@ -35,34 +39,50 @@
   let to = $state('')
   let items = $state<AdminPayment[]>([])
   let waiting = $state<AdminPayment[]>([])
+  let waitTotal = $state<AdminPayTotal | null>(null) // все ждущие кассы (с учётом кассы в фильтре) по ответу сервера
+  let waitNext = $state(0)
+  let waitNextAt = $state('')
   let kassas = $state<AdminGatewayName[]>([])
   let overview = $state<AdminOverview | null>(null)
   let next = $state(0)
+  let nextAt = $state('') // время платежа последней строки: курсор следующей страницы вместе с next
+  let today = $state('') // сегодня по серверу в поясе сводки: от него «Сегодня» и «Вчера» у дней
   let error = $state('')
   let note = $state('')
   let loaded = $state(false)
   let now = $state(new Date()) // для «ждёт N мин», обновляется с каждым ответом
-  const today = new Date() // от него считаются периоды: обновление now не перезапрашивает список
+  // Номера последних запросов списка, группы ждущих и сводки: в экран попадает ответ последнего.
   let asked = 0
+  let askedWait = 0
+  let askedOverview = 0
 
-  // Адрес ждущих ставит фильтр до первого запроса.
+  // Адрес ждущих ставит фильтр до первого запроса. Адрес одного платежа снимает фильтры экрана: экран тот же при
+  // переходе из поиска, а платёж показывается в любом состоянии, и «Все платежи» ведут ко всем.
   $effect.pre(() => {
     if (arg === 'pending') status = 'pending'
+    else if (one) {
+      status = ''
+      gateway = ''
+      from = ''
+      to = ''
+    }
   })
 
-  // Свой период дат главнее кнопок периода, у одного платежа периода нет.
-  const since = $derived(one ? '' : from || periodFrom(period, today))
-  const query = $derived({ id: one || '', status, gateway, from: since, to })
+  // Свой период дат главнее кнопок периода. Кнопка периода уходит серверу словом: границы он считает в поясе
+  // сводки, как цифры над таблицей. Один платёж ищется только по номеру.
+  const query = $derived(one ? { id: one } : { status, gateway, from, to, period: from ? '' : period })
 
   async function load(cursor: number) {
     const n = ++asked
     error = ''
     try {
-      const res = await api<AdminPaymentList>('GET', '/payments' + qs({ ...query, cursor }))
+      const res = await api<AdminPaymentList>('GET', '/payments' + qs({ ...query, cursor, cursor_at: cursor ? nextAt : '' }))
       if (n !== asked) return
       items = cursor ? [...items, ...res.items] : res.items
       kassas = res.gateways
       next = res.next
+      nextAt = res.next_at
+      today = res.today
       now = new Date()
       loaded = true
     } catch (e) {
@@ -70,28 +90,43 @@
     }
   }
 
-  // Ждущие ответа кассы отдельной группой сверху: свой запрос, без периода, первая страница.
-  async function loadWaiting() {
+  // Ждущие ответа кассы отдельной группой сверху: свой запрос без периода, страницами. Число и сумма в заголовке
+  // группы по всем ждущим с сервера, «Ещё» подгружает следующую страницу. Поздний ответ прошлого фильтра не
+  // возвращает группу во вкладку другого состояния.
+  async function loadWaiting(cursor = 0) {
+    const n = cursor ? askedWait : ++askedWait
     if (one || status) {
       waiting = []
+      waitTotal = null
+      waitNext = 0
+      waitNextAt = ''
       return
     }
     try {
-      waiting = (await api<AdminPaymentList>('GET', '/payments' + qs({ status: 'pending', gateway }))).items
+      const res = await api<AdminPaymentList>('GET', '/payments' + qs({ status: 'pending', gateway, cursor, cursor_at: cursor ? waitNextAt : '' }))
+      if (n !== askedWait) return
+      // Двойное нажатие «Ещё» отдаёт ту же страницу дважды: строка платежа на экране одна.
+      waiting = cursor ? [...waiting, ...res.items.filter((p) => !waiting.some((w) => w.id === p.id))] : res.items
+      waitTotal = res.total
+      waitNext = res.next
+      waitNextAt = res.next_at
     } catch (e) {
-      error = errText(e)
+      if (n === askedWait) error = errText(e)
     }
   }
 
+  // Цифры периода: годовая сводка считается дольше недельной, поэтому поздний ответ прошлого периода отбрасывается.
   async function loadOverview(p: PayPeriod | '') {
+    const n = ++askedOverview
     if (!p) {
       overview = null
       return
     }
     try {
-      overview = await api<AdminOverview>('GET', '/overview' + qs({ period: p }))
+      const o = await api<AdminOverview>('GET', '/overview' + qs({ period: p }))
+      if (n === askedOverview) overview = o
     } catch (e) {
-      error = errText(e)
+      if (n === askedOverview) error = errText(e)
     }
   }
 
@@ -122,16 +157,20 @@
   }
 
   const groups = $derived.by<Group[]>(() => {
-    const days = byDay(status ? items : items.filter((p) => p.status !== 'pending'), now, next > 0).map((g) => ({
+    const days = byDay(status || one ? items : items.filter((p) => p.status !== 'pending'), today, next > 0).map((g) => ({
       ...g,
       total: g.total && g.total.count ? `${g.total.count} ${plural(g.total.count, ['оплата', 'оплаты', 'оплат'])} на ${rubles(g.total.sum)} ₽` : '',
     }))
     if (!waiting.length) return days
-    const sum = waiting.reduce((a, p) => a + p.amount, 0)
+    const all = waitTotal ?? { count: waiting.length, amount: waiting.reduce((a, p) => a + p.amount, 0) }
     const head = { key: 'wait', title: 'Ждут ответа кассы', hint: 'абонент начал оплату, касса ещё не ответила', wait: true }
-    return [{ ...head, total: `${waiting.length} на ${rubles(sum)} ₽`, rows: waiting.map(payView) }, ...days]
+    const rest = all.count - waiting.length
+    const more = waitNext && rest > 0 ? { label: `Ещё ${num(rest)}`, go: () => void loadWaiting(waitNext) } : undefined
+    return [{ ...head, total: `${num(all.count)} на ${rubles(all.amount)} ₽`, rows: waiting.map(payView), more }, ...days]
   })
 </script>
+
+<ScreenHead note={paymentsStatus(menuLive.data)} />
 
 {#if !one}
   <BarActions>

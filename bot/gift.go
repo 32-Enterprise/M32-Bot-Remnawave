@@ -78,18 +78,23 @@ func (b *Bot) onGiftPeriod(ctx context.Context, r *req, d Data) error {
 	back := b.up(r, "gift_confirm", id)
 	if q.Missing == 0 {
 		return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, "gift.confirm", vars, false), Rows: [][]Button{
-			{b.btn(r, "btn.gift_pay", data("gok", id, days)).as(stylePay)}, back}})
+			{b.btn(r, "btn.gift_pay", data("gok", id, days, q.Price)).as(stylePay)}, back}})
 	}
 	return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, "gift.need", vars, true), Rows: [][]Button{
 		{Button{Key: "btn.topup_missing", Text: b.t(r, "btn.topup_missing", vars), Data: data("tp", q.Missing)}.as(stylePay)}, back}})
 }
 
-// onGiftBuy покупает подарок. Повторный клик по той же кнопке получает «уже обрабатываем». Ссылка уходит отдельным
-// сообщением: экран потом правится, а ссылка в базе не хранится и показывается один раз.
+// onGiftBuy покупает подарок по цене с кнопки. Цена изменилась или кнопка старая, без цены: ничего не списано,
+// подтверждение показывается заново с текущей ценой. Повторный клик по той же кнопке получает «уже обрабатываем».
+// Ссылка уходит отдельным сообщением: экран потом правится, а ссылка в базе не хранится и показывается один раз.
 func (b *Bot) onGiftBuy(ctx context.Context, r *req, d Data) error {
 	id, days, ok := d.pair()
 	if !ok {
 		return core.ErrInvalid
+	}
+	price, ok := d.Int(2)
+	if !ok {
+		return b.onGiftPeriod(ctx, r, d)
 	}
 	if b.botName() == "" {
 		return core.ErrInternal // без имени бота ссылку подарка не собрать, а деньги списывать нельзя
@@ -101,15 +106,22 @@ func (b *Bot) onGiftBuy(ctx context.Context, r *req, d Data) error {
 	if err != nil {
 		return err
 	}
-	out, err := b.core.BuyGift(ctx, r.user.ID, id, int(days), key)
+	out, err := b.core.BuyGift(ctx, r.user.ID, id, int(days), price, key)
 	if err != nil {
 		b.forget(pressKey(r.from.ID, r.msgID, d))
+	}
+	if errors.Is(err, core.ErrPriceChanged) {
+		_ = b.fail(ctx, r, err)
+		return b.onGiftPeriod(ctx, r, d)
+	}
+	if err != nil {
 		return err
 	}
 	if out.Short != nil {
 		b.forget(pressKey(r.from.ID, r.msgID, d))
 		return b.onGiftPeriod(ctx, r, d) // баланс успел уменьшиться: покажем недостачу
 	}
+	r.press = "" // подарок куплен: повтор нажатия после ошибки ниже купил бы второй, а ссылка есть в «Мои подарки»
 	link := b.giftLink(out.Code)
 	if err := b.say(ctx, r.chatID, b.t(r, "gift.done", map[string]string{"link": link, "ttl": strconv.Itoa(b.core.GiftTTLDays())})); err != nil {
 		return err
@@ -118,7 +130,7 @@ func (b *Bot) onGiftBuy(ctx context.Context, r *req, d Data) error {
 	if r.user, uerr = b.core.UserByTg(ctx, r.from.ID); uerr != nil {
 		return uerr
 	}
-	return b.showMenu(ctx, r)
+	return b.afterPaid(ctx, r, func() error { return b.showMenu(ctx, r) })
 }
 
 // claimGift отдаёт подарок по ссылке g_<код>: итог экраном, ошибка текстом с кодом и меню.

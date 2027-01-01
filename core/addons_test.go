@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -66,6 +67,56 @@ func TestBuyDeviceProrated(t *testing.T) {
 	}
 }
 
+// Цена устройства, которую видел абонент, сверяется в транзакции покупки: другая цена даёт ErrPriceChanged,
+// ничего не списано и не докуплено, цена ноль отказ ErrInvalid. С текущей ценой тот же ключ покупает.
+func TestBuyDevicePriceChecked(t *testing.T) {
+	ctx := context.Background()
+	e, _ := addonEnv(t)
+	offer, err := e.c.Addons(ctx, e.user.ID)
+	if err != nil || offer.DevicePrice != 10000 {
+		t.Fatalf("цена устройства %d: %v", offer.DevicePrice, err)
+	}
+	before := e.balance(t)
+	if err := e.cfg.Set("addons.device_month", "30000"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.c.BuyDeviceOnce(ctx, e.user.ID, offer.DevicePrice, "dev-key-000000000001"); !errors.Is(err, core.ErrPriceChanged) {
+		t.Fatalf("старая цена: %v", err)
+	}
+	if _, _, err := e.c.BuyDeviceOnce(ctx, e.user.ID, 0, "dev-key-000000000001"); !errors.Is(err, core.ErrInvalid) {
+		t.Fatalf("цена ноль: %v", err)
+	}
+	if sub, _ := e.c.Sub(ctx, e.user.ID); sub.ExtraDevices != 0 || e.balance(t) != before {
+		t.Fatalf("докуплено %d, списано %d", sub.ExtraDevices, before-e.balance(t))
+	}
+	if _, _, err := e.c.BuyDeviceOnce(ctx, e.user.ID, 30000, "dev-key-000000000001"); err != nil || e.balance(t) != before-30000 {
+		t.Fatalf("новая цена: %v, списано %d", err, before-e.balance(t))
+	}
+}
+
+// Цена пакета трафика, которую видел абонент, сверяется в транзакции покупки: другая цена даёт ErrPriceChanged,
+// ничего не списано и не докуплено, цена ноль отказ ErrInvalid. С текущей ценой тот же ключ покупает.
+func TestBuyTrafficPriceChecked(t *testing.T) {
+	ctx := context.Background()
+	e, _ := addonEnv(t)
+	before := e.balance(t)
+	if err := e.cfg.Set("addons.traffic", "10:45000"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.c.BuyTrafficOnce(ctx, e.user.ID, 10, 15000, "trf-key-000000000001"); !errors.Is(err, core.ErrPriceChanged) {
+		t.Fatalf("старая цена: %v", err)
+	}
+	if _, _, err := e.c.BuyTrafficOnce(ctx, e.user.ID, 10, 0, "trf-key-000000000001"); !errors.Is(err, core.ErrInvalid) {
+		t.Fatalf("цена ноль: %v", err)
+	}
+	if sub, _ := e.c.Sub(ctx, e.user.ID); sub.ExtraTrafficBytes != 0 || e.balance(t) != before {
+		t.Fatalf("докуплено %d, списано %d", sub.ExtraTrafficBytes, before-e.balance(t))
+	}
+	if _, _, err := e.c.BuyTrafficOnce(ctx, e.user.ID, 10, 45000, "trf-key-000000000001"); err != nil || e.balance(t) != before-45000 {
+		t.Fatalf("новая цена: %v, списано %d", err, before-e.balance(t))
+	}
+}
+
 func TestRenewWithDevices(t *testing.T) {
 	ctx := context.Background()
 	e, tr := addonEnv(t)
@@ -82,6 +133,39 @@ func TestRenewWithDevices(t *testing.T) {
 	sub, err := e.c.Buy(ctx, e.user.ID, tr.ID, 30)
 	if err != nil || before-e.balance(t) != 45000 || sub.ExtraDevices != 2 {
 		t.Fatalf("продление: списано %d, устройств %d (%v)", before-e.balance(t), sub.ExtraDevices, err)
+	}
+}
+
+// У тарифа стало «без лимита» устройств: докупленные устройства ничего не дают, и за них не платят ни при продлении,
+// ни в автопродлении, ни в сумме автоплатежа. Расчёт равен цене срока, как на кнопке срока.
+func TestRenewNoDeviceFeeOnUnlimitedTariff(t *testing.T) {
+	ctx := context.Background()
+	e, tr := addonEnv(t)
+	for range 2 {
+		if _, err := e.c.BuyDevice(ctx, e.user.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tr.Devices = 0
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), tr); err != nil {
+		t.Fatal(err)
+	}
+	if q, err := e.c.Quote(ctx, e.user.ID, tr.ID, 30); err != nil || q.Price != 25000 {
+		t.Fatalf("расчёт продления: %+v %v", q, err)
+	}
+	if pr, err := e.c.ConsentProposal(ctx, e.user.ID); err != nil || pr.Amount != 25000 {
+		t.Fatalf("сумма автоплатежа: %+v %v", pr, err)
+	}
+	if err := e.c.SetAutoRenew(ctx, e.user.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	e.clock.Add(29*day + time.Hour)
+	before := e.balance(t)
+	if n, err := e.c.AutoRenewDue(ctx); err != nil || n != 1 {
+		t.Fatalf("автопродление: %d %v", n, err)
+	}
+	if got := before - e.balance(t); got != 25000 {
+		t.Fatalf("автопродление списало %d, ждали цену срока 25000", got)
 	}
 }
 

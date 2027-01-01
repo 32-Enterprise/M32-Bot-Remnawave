@@ -5,6 +5,8 @@ export const AURA_ICONS = {
   phone: G.iphone,
   grid: G.grid,
   check: G.check,
+  alert: G.alert,
+  plug: G.plug,
   copy: G.copy,
   plus: G.plus,
   ext: G.ext,

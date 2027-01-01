@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AdminMe } from '../lib/types.gen'
 import { golden } from '../lib/testing/golden'
-import { LEGACY, SETTINGS, can, items, menuFor, place, route, visible, type Route } from './menu'
+import { LEGACY, SETTINGS, SETUP, can, items, menuFor, place, route, routable, visible, type Route } from './menu'
 
 const owner = golden<AdminMe>('admin_me_owner')
 const helper = golden<AdminMe>('admin_me_helper')
@@ -14,7 +14,7 @@ describe('меню по задачам', () => {
       ['Деньги', ['Платежи', 'Выводы', 'Кассы']],
       ['Абоненты', ['Абоненты']],
       ['Продажи и акции', ['Тарифы', 'Промокоды', 'Кампании', 'Рассылки']],
-      ['Бот и оформление', ['Mini App', 'Профиль бота', 'Меню и кнопки', 'Цвет бренда', 'Тексты']],
+      ['Бот и оформление', ['Бренд', 'Профиль бота', 'Меню и кнопки', 'Тексты']],
       ['Система', ['Уведомления', 'Команда', 'Журнал', 'Техработы', 'Перенос']],
     ])
     expect(visible(owner).at(-1)).toBe(SETTINGS)
@@ -36,9 +36,14 @@ describe('меню по задачам', () => {
     ])
   })
 
+  it('«Бренд» вместо «Mini App» и «Цвет бренда»: только владельцу, с состоянием Mini App', () => {
+    expect(items.find((i) => i.id === 'brand')).toEqual({ id: 'brand', path: 'look/brand', title: 'Бренд', perm: 'owner', state: 'miniapp' })
+    expect(items.filter((i) => ['miniapp', 'palette'].includes(i.id) || ['Mini App', 'Цвет бренда'].includes(i.title))).toEqual([])
+  })
+
   it('каждый экран меню есть в таблице экранов и наоборот', async () => {
     const { screens } = await import('./screens')
-    expect(Object.keys(screens).sort()).toEqual(items.map((i) => i.id).sort())
+    expect(Object.keys(screens).sort()).toEqual(routable.map((i) => i.id).sort())
     expect(new Set(items.map((i) => i.path)).size).toBe(items.length)
     expect(new Set(items.map((i) => i.title)).size).toBe(items.length)
   })
@@ -52,21 +57,25 @@ describe('меню по задачам', () => {
 describe('адреса', () => {
   const open = (r: Route) => ('item' in r ? `${r.item.id}|${r.arg}` : 'redirect' in r ? `-> ${r.redirect}` : 'none')
 
-  it('закладка на палитру открывает «Цвет бренда»', () => {
-    const r = route('#/palette', owner)
-    expect(r).toEqual({ redirect: '#/look/brand' })
-    const to = route((r as { redirect: string }).redirect, owner)
-    expect('item' in to && to.item.title).toBe('Цвет бренда')
+  it('закладки на палитру, Mini App и старый адрес look/miniapp открывают «Бренд»', () => {
+    for (const hash of ['#/palette', '#/miniapp', '#/look/miniapp']) {
+      const r = route(hash, owner)
+      expect(r, hash).toEqual({ redirect: '#/look/brand' })
+      const to = route((r as { redirect: string }).redirect, owner)
+      expect('item' in to && to.item.title, hash).toBe('Бренд')
+    }
+    expect([place('miniapp'), place('palette')]).toEqual(['#/look/brand', '#/look/brand'])
   })
 
   it('каждый прежний адрес ведёт на тот же экран на новом месте', () => {
-    const old = ['overview', 'users', 'payments', 'tariffs', 'promos', 'campaigns', 'broadcasts', 'miniapp', 'design', 'palette', 'texts']
+    const old = ['overview', 'users', 'payments', 'tariffs', 'promos', 'campaigns', 'broadcasts', 'design', 'texts']
     for (const id of [...old, 'gateways', 'notifications', 'team', 'audit', 'maintenance', 'migrate', 'settings']) {
       let r = route('#/' + id, owner)
       if ('redirect' in r) r = route(r.redirect, owner)
       expect('item' in r && r.item.id, id).toBe(id)
     }
-    expect(Object.keys(LEGACY)).toHaveLength(items.length + 1)
+    // Кроме экранов меню: «Бот» и экраны, собранные в «Бренд».
+    expect(Object.keys(LEGACY).filter((k) => !items.some((i) => i.id === k))).toEqual(['bot', 'miniapp', 'palette', 'look/miniapp'])
   })
 
   it('экрана «Бот» нет: его адрес ведёт к опасным действиям «Настроек»', () => {
@@ -79,7 +88,7 @@ describe('адреса', () => {
     expect(open(route('#/payments/pending', owner))).toBe('-> #/money/payments/pending')
     expect(open(route('#/money/payments/pending', owner))).toBe('payments|pending')
     expect(open(route('#/users/7', owner))).toBe('users|7')
-    expect(open(route('#/look/brand', owner))).toBe('palette|')
+    expect(open(route('#/look/brand', owner))).toBe('brand|')
     expect(open(route('#/settings', owner))).toBe('settings|')
   })
 
@@ -90,6 +99,15 @@ describe('адреса', () => {
     expect(open(route('#/nope/1', owner))).toBe('-> #/overview')
     expect(open(route('#/money/gateways', helper))).toBe('-> #/users')
     expect(open(route('#/', { ...helper, perms: [] }))).toBe('none')
+  })
+
+  it('первая настройка открывается по адресу только владельцу, в меню её нет', () => {
+    expect(open(route('#/setup', owner))).toBe('setup|')
+    expect(open(route('#/setup', helper))).toBe('-> #/users')
+    expect(place('setup')).toBe('#/setup')
+    expect(items).not.toContain(SETUP)
+    expect(menuFor(owner).flatMap((s) => s.items)).not.toContain(SETUP)
+    expect(visible(owner)).not.toContain(SETUP)
   })
 
   it('экран сигнала ядра по старому имени', () => {

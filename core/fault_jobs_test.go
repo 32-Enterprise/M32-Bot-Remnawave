@@ -48,6 +48,24 @@ func TestFaultRecurring(t *testing.T) {
 			e.clock.Add(3 * time.Hour)
 			return e.st, func() error { _, err := e.c.ChargeDue(ctxBg); return err }
 		}},
+		{name: "возвращённая попытка", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := recCharged(t)
+			e.gw.LoseResponse = true
+			e.charge(t)
+			p := e.st.Payment(e.gw.Charges()[0].PaymentID)
+			if err := e.c.Credit(ctxBg, "fake", core.GatewayEvent{PaymentID: p.ID, ExternalID: p.ExternalID, Status: core.PayRefunded}); err != nil {
+				t.Fatal(err)
+			}
+			return e.st, func() error { _, err := e.c.ChargeDue(ctxBg); return err }
+		}},
+		{name: "возврат видит сверка", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := recCharged(t)
+			e.gw.LoseResponse = true
+			e.charge(t)
+			e.gw.Refunded = map[string]bool{e.st.Payment(e.gw.Charges()[0].PaymentID).ExternalID: true}
+			e.clock.Add(3 * time.Hour)
+			return e.st, func() error { _, err := e.c.ChargeDue(ctxBg); return err }
+		}},
 		{name: "вебхук списания", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := recCharged(t)
 			e.charge(t)
@@ -88,19 +106,105 @@ func TestFaultRecurring(t *testing.T) {
 			e := newRecEnv(t)
 			e.subscribe(t, pmRef)
 			if _, err := e.c.SaveTariff(ctxBg, core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: true,
-				Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}}); err != nil {
+				Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}, Version: tariffVersion(t, e.c, e.plan.ID)}); err != nil {
 				t.Fatal(err)
 			}
 			e.beforeEnd(t, 47)
 			e.charge(t) // смена цены приостанавливает согласие
 			return e.st, func() error { _, err := e.c.ConfirmConsent(ctxBg, e.user.ID, e.plan.ID, 30000); return err }
 		}},
-		{name: "списание подписки кассы", build: func(t *testing.T) (coretest.Inspect, func() error) {
+		// heal: касса повторяет уведомление, пока не получит «принято», и повтор доводит продление.
+		{name: "списание подписки кассы", heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := newSubEnv(t)
 			e.subscribe(t)
 			end := e.sub(t).ExpiresAt
 			e.clock.Add(end.Sub(e.clock.Now()))
 			return e.st, func() error { return e.renewal("charge-2", price) }
+		}},
+		{name: "первое списание подписки кассы", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newSubEnv(t)
+			_, sub := e.firstSub(t)
+			return e.st, func() error { return e.hookCharge(sub, "charge-1", price) }
+		}},
+		{name: "позднее списание подписки после ручного продления", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newSubEnv(t)
+			e.subscribe(t)
+			e.clock.Add(e.sub(t).ExpiresAt.Sub(e.clock.Now()) + time.Minute)
+			if err := e.hookState(subRef, "past_due"); err != nil {
+				t.Fatal(err)
+			}
+			e.topup(t, price)
+			if _, err := e.c.Buy(ctxBg, e.user.ID, e.plan.ID, 30); err != nil {
+				t.Fatal(err)
+			}
+			return e.st, func() error { return e.renewal("charge-late", price) }
+		}},
+		{name: "списание подписки без согласия", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newSubEnv(t)
+			e.subscribe(t)
+			if err := e.c.DisableRecurring(ctxBg, e.user.ID); err != nil {
+				t.Fatal(err)
+			}
+			return e.st, func() error { return e.renewal("charge-2", price) }
+		}},
+		{name: "закрытие предложения подписки кассы", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newSubEnv(t)
+			e.firstSub(t)
+			e.clock.Add(25 * time.Hour)
+			return e.st, func() error { _, err := e.c.ChargeDue(ctxBg); return err }
+		}},
+		{name: "первое списание после закрытого предложения", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newSubEnv(t)
+			_, sub := e.firstSub(t)
+			e.clock.Add(25 * time.Hour)
+			e.charge(t)
+			return e.st, func() error { return e.hookCharge(sub, "charge-1", price) }
+		}},
+		{name: "продление с баланса после просрочки кассы", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newSubEnv(t)
+			e.subscribe(t)
+			if err := e.c.SetAutoRenew(ctxBg, e.user.ID, true); err != nil {
+				t.Fatal(err)
+			}
+			e.clock.Add(e.sub(t).ExpiresAt.Sub(e.clock.Now()) + time.Minute)
+			if _, err := e.c.ExpireDue(ctxBg); err != nil {
+				t.Fatal(err)
+			}
+			if err := e.hookState(subRef, "past_due"); err != nil {
+				t.Fatal(err)
+			}
+			e.topup(t, price)
+			return e.st, func() error { _, err := e.c.AutoRenewDue(ctxBg); return err }
+		}},
+		{name: "сверка подписки без уведомления о продлении", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newSubEnv(t)
+			e.subscribe(t)
+			e.sg.Sub[subRef] = core.GatewayEvent{ChargedUnseen: true}
+			e.clock.Add(e.sub(t).ExpiresAt.Sub(e.clock.Now()) + time.Hour)
+			return e.st, func() error { _, err := e.c.ReconcilePayments(ctxBg); return err }
+		}},
+		{name: "отмена подписки у кассы", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newSubEnv(t)
+			_, sub := e.firstSub(t)
+			if err := e.hookCharge(sub, "charge-1", price); err != nil {
+				t.Fatal(err)
+			}
+			return e.st, func() error { return e.hookState(sub, "cancelled") }
+		}},
+		{name: "просрочка подписки у кассы", build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newSubEnv(t)
+			_, sub := e.firstSub(t)
+			if err := e.hookCharge(sub, "charge-1", price); err != nil {
+				t.Fatal(err)
+			}
+			return e.st, func() error { return e.hookState(sub, "past_due") }
+		}},
+		{name: "сверка платежа подписки", swallow: true, heal: true, build: func(t *testing.T) (coretest.Inspect, func() error) {
+			e := newSubEnv(t)
+			_, sub := e.firstSub(t)
+			e.sg.Sub[sub] = core.GatewayEvent{Status: core.PayFailed}
+			e.clock.Add(2 * time.Minute)
+			return e.st, func() error { _, err := e.c.ReconcilePayments(ctxBg); return err }
 		}},
 	})
 }

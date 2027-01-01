@@ -88,6 +88,9 @@
         <button class="cta-link w-tap" type="button" onclick={() => act(second)}>{label(second)}</button>
       {/if}
       {#if trial.failure}<p class="fail" role="alert">{trial.failure}</p>{/if}
+      {#if trial.channel}
+        <button class="cta-link w-tap" type="button" onclick={() => openChat(tg, app.win, trial.channel)}>{$t('app.trial_channel')}</button>
+      {/if}
     </div>
   {/if}
 </header>

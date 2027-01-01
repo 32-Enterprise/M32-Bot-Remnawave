@@ -327,7 +327,7 @@ func TestPriceChangePausesConsent(t *testing.T) {
 	e := newRecEnv(t)
 	e.subscribe(t, pmRef)
 	if _, err := e.c.SaveTariff(context.Background(), core.AsActor(owner), core.Tariff{ID: e.plan.ID, Name: "Месяц", Active: true,
-		Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}}); err != nil {
+		Periods: []core.Period{{Days: 30, Price: 30000}}, Squads: []string{"a", "b"}, Version: tariffVersion(t, e.c, e.plan.ID)}); err != nil {
 		t.Fatal(err)
 	}
 	e.beforeEnd(t, 40)
@@ -367,6 +367,30 @@ func TestTariffChangePausesConsent(t *testing.T) {
 	}
 	if cs := e.consent(t); cs.Status != core.ConsentPaused || cs.Why != core.PauseTariff {
 		t.Fatalf("согласие не приостановлено: %+v", cs)
+	}
+}
+
+// Согласие на «Месяц», подписка кончилась, абонент купил «Про», и он включился сразу: согласие встаёт на паузу,
+// а сообщение называет тариф, на который был автоплатёж, а не новый.
+func TestPausedTariffNamesOldTariff(t *testing.T) {
+	e := newRecEnv(t)
+	ctx := context.Background()
+	e.subscribe(t, pmRef)
+	e.clock.Add(31 * 24 * time.Hour)
+	if _, err := e.c.ExpireDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pro := e.tariff(t, "Про", core.Period{Days: 30, Price: 40000})
+	e.topup(t, 40000)
+	if _, err := e.c.Buy(ctx, e.user.ID, pro.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	e.charge(t)
+	if cs := e.consent(t); cs.Status != core.ConsentPaused || cs.Why != core.PauseTariff {
+		t.Fatalf("согласие не приостановлено: %+v", cs)
+	}
+	if got := e.lastNote("notify.recurring_paused_tariff")["tariff"]; got != "Месяц" {
+		t.Fatalf("сообщение о паузе называет тариф %q, а автоплатёж был на «Месяц»", got)
 	}
 }
 

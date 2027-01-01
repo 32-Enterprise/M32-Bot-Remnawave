@@ -3,15 +3,14 @@ package core
 import (
 	"cmp"
 	"errors"
-	"strings"
 	"time"
 )
 
 // user переносит одного абонента: находит его у нас по Telegram ID (без Telegram по почте) или заводит, дополняет
 // пустого, переносит баланс и подписку. Всё в транзакции порции вместе с отметкой «уже перенесён».
 func (r *botRun) user(tx Tx, m MigUser, rep *BotImportReport, now time.Time) error {
-	key := r.key(m.Ref, false)
-	if done, err := tx.HasNotice(0, botMark, key); err != nil || done {
+	key := r.userKey(m)
+	if done, err := r.userMarked(tx, botMark, m); err != nil || done {
 		if done {
 			rep.skip(m.Ref, false, skipImported)
 		}
@@ -65,17 +64,18 @@ func (r *botRun) ours(tx Tx, m MigUser) (User, error) {
 	return tx.UserByEmail(m.Email)
 }
 
-// create заводит абонента бота: с Telegram ID и именем в Telegram или по подтверждённой почте. Событие
-// «новый абонент» админам не идёт, итог переезда приходит владельцу одним сообщением.
+// create заводит абонента бота: с Telegram ID и именем в Telegram или по подтверждённой почте, с датой регистрации
+// из бэкапа (signupAt). Событие «новый абонент» админам не идёт, итог переезда приходит владельцу одним сообщением.
 func (r *botRun) create(tx Tx, m MigUser, now time.Time) (User, error) {
 	lang := m.Lang
 	if !validLang(lang) {
 		lang = cmp.Or(r.c.cfg.String("lang.default"), "ru")
 	}
+	at := signupAt(m.CreatedAt, now)
 	if m.TgID > 0 {
-		return createUserTx(tx, m.TgID, m.Username, lang, "", now)
+		return newUserTx(tx, User{TgID: m.TgID, Username: m.Username, Lang: lang, CreatedAt: at}, "")
 	}
-	return newUserTx(tx, User{Email: m.Email, EmailVerifiedAt: now, Lang: lang, CreatedAt: now}, "")
+	return newUserTx(tx, User{Email: m.Email, EmailVerifiedAt: now, Lang: lang, CreatedAt: at}, "")
 }
 
 // emptyUser говорит, что у абонента у нас нет ни денег, ни подписки: его можно дополнить данными бота.
@@ -135,9 +135,11 @@ func (r *botRun) balance(tx Tx, userID int64, m MigUser, rep *BotImportReport, n
 	return nil
 }
 
-// sub переносит выбранную подписку абонента. Пользователь панели берётся из панели по UUID: срок, лимиты, имя
-// и ссылка как там, подписка помечена перенесённой (Imported, Own), как при импорте из панели. Наша подписка,
-// которая кончается не раньше, остаётся; идущая или с ждущей сменой тарифа тоже. Кончившаяся заменяется.
+// sub переносит выбранную подписку абонента. Пользователь панели берётся из панели (botLinks.find): срок, лимиты,
+// имя и ссылка как там, подписка помечена перенесённой (Imported, Own), как при импорте из панели. Наша подписка,
+// которая кончается не раньше, остаётся; идущая или с ждущей сменой тарифа тоже. Идущая значит активная: срок
+// или мягкий доступ ещё идут либо окончание ещё решается (платный пробный ждёт ответа автоплатежа). Кончившаяся
+// заменяется, и платный пробный тоже.
 func (r *botRun) sub(tx Tx, userID, ref int64, rep *BotImportReport, now time.Time) error {
 	ms, ok := r.plan.subs[ref]
 	if !ok {
@@ -146,7 +148,7 @@ func (r *botRun) sub(tx Tx, userID, ref int64, rep *BotImportReport, now time.Ti
 		}
 		return nil
 	}
-	e, ok := r.panel[strings.ToLower(strings.TrimSpace(ms.PanelUUID))]
+	e, ok := r.panel.find(ms)
 	if !ok {
 		rep.skip(ref, false, subNotInPanel)
 		return nil
@@ -170,7 +172,7 @@ func (r *botRun) sub(tx Tx, userID, ref int64, rep *BotImportReport, now time.Ti
 	case !ours.EndsAt().Before(e.ExpireAt):
 		rep.skip(ref, false, subOursLonger)
 		return nil
-	case ours.Live(now) || ours.NextTariffID != 0 || ours.AfterTariffID != 0:
+	case ours.Status == SubActive || ours.NextTariffID != 0:
 		rep.skip(ref, false, subOursLive)
 		return nil
 	default:

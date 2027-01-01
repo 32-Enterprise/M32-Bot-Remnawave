@@ -78,13 +78,13 @@ func TestMoneyPromoNeedsGrant(t *testing.T) {
 	if !denied {
 		t.Errorf("отказа нет в журнале")
 	}
-	days := core.Promo{Code: "DAYS0007", Kind: core.PromoDays, Value: 7, Active: true}
+	days := core.Promo{Code: "DAYS0007", Kind: core.PromoDays, Value: 7, MaxUses: 10, Active: true}
 	if _, err := e.c.SavePromo(ctx, core.AsActor(50), days); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("промокод на дни помощнику с promo без grant: %v", err)
 	}
-	// С правом grant промокод на дни заводится, предел активаций по умолчанию 1, владелец получает тревогу.
+	// С правом grant промокод на дни заводится, владелец получает тревогу.
 	saved, err := e.c.SavePromo(ctx, core.AsActor(51), days)
-	if err != nil || saved.MaxUses != 1 {
+	if err != nil || saved.MaxUses != 10 {
 		t.Fatalf("промокод на дни помощнику с grant: %+v %v", saved, err)
 	}
 	daysAlert := false
@@ -113,7 +113,7 @@ func TestMoneyPromoNeedsGrant(t *testing.T) {
 			t.Errorf("сумма %d: %v", bad, err)
 		}
 	}
-	if _, err := e.c.SavePromo(ctx, core.AsActor(owner), core.Promo{Code: "DAYS9999", Kind: core.PromoDays, Value: 9999}); !errors.Is(err, core.ErrInvalid) {
+	if _, err := e.c.SavePromo(ctx, core.AsActor(owner), core.Promo{Code: "DAYS9999", Kind: core.PromoDays, Value: 9999, MaxUses: 10}); !errors.Is(err, core.ErrInvalid) {
 		t.Errorf("9999 дней: %v", err)
 	}
 	// Включить денежный код помощнику без grant тоже нельзя.

@@ -81,6 +81,27 @@ func TestSetTextLimits(t *testing.T) {
 	}
 }
 
+// Счёт звёздами: Telegram принимает заголовок до 32 знаков и описание до 255, длиннее не сохраняется.
+func TestStarsTextLimit(t *testing.T) {
+	ctx := context.Background()
+	e := newCfgEnv(t)
+	for _, c := range []struct {
+		key, param string
+		limit      int
+	}{
+		{"stars.title", "{amount}", 32}, {"stars.sub_title", "{tariff}", 32}, {"app.stars_title", "", 32},
+		{"stars.desc", "{amount}", 255}, {"stars.sub_desc", "", 255}, {"app.stars_desc", "", 255},
+	} {
+		text := func(n int) string { return c.param + strings.Repeat("я", n-len(c.param)) }
+		if err := setText(ctx, e.c, owner, c.key, "ru", text(c.limit+1)); !errors.Is(err, core.ErrTooLong) {
+			t.Errorf("%s, %d знаков: %v", c.key, c.limit+1, err)
+		}
+		if err := setText(ctx, e.c, owner, c.key, "ru", text(c.limit)); err != nil {
+			t.Errorf("%s, %d знаков: %v", c.key, c.limit, err)
+		}
+	}
+}
+
 func TestResetText(t *testing.T) {
 	ctx := context.Background()
 	e := newCfgEnv(t)

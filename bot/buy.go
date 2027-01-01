@@ -59,9 +59,24 @@ func (b *Bot) forget(key string) {
 	delete(b.pressed, key)
 }
 
-// showTariffs показывает тарифы, которые продаются.
+// afterPaid показывает итог действия, за которое деньги уже списаны: покупки, докупки, подарка. Экран ошибки
+// дальше не предлагает «Повторить»: то же нажатие позже купило бы второй раз. Итог, который Telegram не принял
+// правкой (ответ 5xx, обрыв), уходит новым сообщением, иначе абонент не узнает, что покупка прошла.
+func (b *Bot) afterPaid(ctx context.Context, r *req, show func() error) error {
+	r.press = ""
+	err := show()
+	if err == nil || r.msgID == 0 {
+		return err
+	}
+	b.log.Warn("итог покупки не встал правкой, шлём новым сообщением", "user", r.user.ID, "err", err)
+	r.msgID = 0
+	return show()
+}
+
+// showTariffs показывает тарифы, которые абонент может купить: продаваемые и тариф его подписки, даже скрытый.
+// Сюда ведут «Купить» и «Продлить».
 func (b *Bot) showTariffs(ctx context.Context, r *req) error {
-	list, err := b.core.Tariffs(ctx)
+	list, err := b.core.TariffsFor(ctx, r.user.ID)
 	if err != nil {
 		return err
 	}
@@ -92,7 +107,11 @@ func (b *Bot) onTariff(ctx context.Context, r *req, d Data) error {
 		s.Rows = append(s.Rows, []Button{{Key: "btn.period", Text: b.t(r, "btn.period", map[string]string{"days": strconv.Itoa(p.Days), "price": money(p.Price)}),
 			Data: data("bp", t.ID, p.Days)}})
 	}
-	if b.core.StarsFor30(t) > 0 {
+	stars, err := b.core.StarsFor30(ctx, r.user.ID, t)
+	if err != nil {
+		return err
+	}
+	if stars > 0 && b.core.CheckStarsSub(ctx, r.user.ID, t.ID) == nil {
 		s.Rows = append(s.Rows, []Button{b.btn(r, "btn.stars_sub", data("ss", t.ID))})
 	}
 	s.Rows = append(s.Rows, b.up(r, "periods"))
@@ -116,18 +135,18 @@ func (b *Bot) onPeriod(ctx context.Context, r *req, d Data) error {
 	}
 	vars := map[string]string{"tariff": t.Name, "days": strconv.FormatInt(days, 10), "price": money(q.Price),
 		"balance": money(q.Balance), "missing": money(q.Missing), "starts": b.day(r, q.StartsAt)}
-	confirm := "buy.confirm"
-	if q.Queued {
-		confirm = "buy.queue_confirm" // другой тариф при живой подписке: начнётся, когда закончится текущий
+	confirm, need := "buy.confirm", "buy.need"
+	if q.Queued { // другой тариф при живой подписке: начнётся, когда закончится текущий
+		confirm, need = "buy.queue_confirm", "buy.queue_need"
 	}
 	if q.Missing == 0 {
 		return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, confirm, vars, false), Rows: [][]Button{
 			{b.btn(r, "btn.pay_balance", data("bok", id, days, q.Price)).as(stylePay)}, b.up(r, "confirm", id)}})
 	}
-	if err := b.core.RememberBuy(ctx, r.user.ID, id, int(days)); err != nil {
+	if err := b.core.RememberBuy(ctx, r.user.ID, id, int(days), q.Price); err != nil {
 		return err
 	}
-	return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, "buy.need", vars, true), Rows: [][]Button{
+	return b.show(ctx, r, Screen{Blocks: b.priceBlocks(r, need, vars, true), Rows: [][]Button{
 		{Button{Key: "btn.topup_missing", Text: b.t(r, "btn.topup_missing", vars), Data: data("tp", q.Missing)}.as(stylePay)}, b.up(r, "confirm", id)}})
 }
 
@@ -159,7 +178,11 @@ func (b *Bot) onBuy(ctx context.Context, r *req, d Data) error {
 	if err != nil {
 		return err
 	}
-	sub := out.Sub
+	return b.afterPaid(ctx, r, func() error { return b.showBought(ctx, r, out.Sub) })
+}
+
+// showBought показывает итог покупки тарифа: подписка продлена или новый тариф ждёт конца текущего.
+func (b *Bot) showBought(ctx context.Context, r *req, sub core.Subscription) error {
 	if sub.NextTariffID != 0 {
 		t, err := b.core.Tariff(ctx, sub.NextTariffID)
 		if err != nil {

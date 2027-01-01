@@ -2,7 +2,10 @@ package coretest
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -50,6 +53,24 @@ func (t *tx) RefShares(paymentID int64) ([]core.RefShareOf, error) {
 	return out, nil
 }
 
+func (t *tx) RefBonusUnsplit(buyerID int64) (bool, error) {
+	for _, e := range t.st.ledger {
+		mine := e.RefType == core.RefRefBuy && t.st.ledgerRow(e.RefID).UserID == buyerID ||
+			e.RefType == core.RefRefGift && t.st.grow.gifts[e.RefID].BuyerID == buyerID
+		if mine && !slices.ContainsFunc(t.st.shares, func(s core.RefShare) bool { return s.LedgerID == e.ID }) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// ForgetRefShares стирает доли бонусов за друзей по платежам: база как после обновления с версии без них.
+func (s *Store) ForgetRefShares() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.st.shares = nil
+}
+
 func (st *state) ledgerRow(id int64) core.LedgerEntry {
 	for _, e := range st.ledger {
 		if e.ID == id {
@@ -80,4 +101,34 @@ func (st *state) refEarnedBy(userID int64) int64 {
 		}
 	}
 	return sum
+}
+
+func (t *tx) AmountByRef(kind core.RefType, refID int64) (int64, error) {
+	var sum int64
+	for _, e := range t.st.ledger {
+		if e.RefType == kind && e.RefID == refID {
+			sum += e.Amount
+		}
+	}
+	return sum, nil
+}
+
+func (t *tx) DropNotice(userID int64, kind, ref string) (bool, error) {
+	key := fmt.Sprintf("%d|%s|%s", userID, kind, ref)
+	had := t.st.notices[key]
+	delete(t.st.notices, key)
+	return had, nil
+}
+
+func (t *tx) DropRefDays(referrerID, buyerID int64) (int, error) {
+	prefix := fmt.Sprintf("%d|ref_days|%d:", referrerID, buyerID)
+	var days int
+	for key := range t.st.notices {
+		if rest, ok := strings.CutPrefix(key, prefix); ok {
+			n, _ := strconv.Atoi(rest)
+			days += n
+			delete(t.st.notices, key)
+		}
+	}
+	return days, nil
 }

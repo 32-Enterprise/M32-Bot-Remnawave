@@ -13,7 +13,7 @@ import (
 // giftFor покупает подарок за счёт e.user и отдаёт его код.
 func giftFor(t *testing.T, e *env, tr core.Tariff, days int, key string) string {
 	t.Helper()
-	out, err := e.c.BuyGift(context.Background(), e.user.ID, tr.ID, days, key)
+	out, err := e.c.BuyGift(context.Background(), e.user.ID, tr.ID, days, periodPrice(tr, days), key)
 	if err != nil || out.Code == "" {
 		t.Fatalf("подарок не куплен: %+v %v", out, err)
 	}
@@ -255,7 +255,7 @@ func TestClaimGiftReferralBonusOnClaim(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.pay(t, buyer.ID, 30000)
-	out, err := e.c.BuyGift(ctx, buyer.ID, tr.ID, 30, giftKey)
+	out, err := e.c.BuyGift(ctx, buyer.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +279,7 @@ func TestClaimGiftWithoutRealPaymentNoBonus(t *testing.T) {
 	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), buyer.ID, 20000, "тест"); err != nil {
 		t.Fatal(err)
 	}
-	out, err := e.c.BuyGift(ctx, buyer.ID, tr.ID, 30, giftKey)
+	out, err := e.c.BuyGift(ctx, buyer.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +299,7 @@ func TestClaimGiftClearsCart(t *testing.T) {
 	e.topup(t, 30000)
 	code := giftFor(t, e, tr, 30, giftKey)
 	friend := newEnvUser(t, e, 2002)
-	if err := e.c.RememberBuy(ctx, friend, tr.ID, 30); err != nil {
+	if err := e.c.RememberBuy(ctx, friend, tr.ID, 30, 25000); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.c.ClaimGift(ctx, friend, code); err != nil {
@@ -326,7 +326,7 @@ func TestGiftShortMarkedOnlyOnAttempt(t *testing.T) {
 	if st.Pay.Now.Failed+st.Pay.Now.Pending != 0 {
 		t.Fatalf("после показа цены: %+v", st.Pay.Now)
 	}
-	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, giftKey); err != nil {
+	if _, err := e.c.BuyGift(ctx, e.user.ID, tr.ID, 30, periodPrice(tr, 30), giftKey); err != nil {
 		t.Fatal(err)
 	}
 	st, _ = e.c.Stats(ctx, core.AsActor(owner), from, from.AddDate(0, 0, 1))
@@ -380,6 +380,10 @@ func TestClaimGiftEndsExtraDevices(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	month := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
+	month.Devices = 3 // докупленные устройства платные только у тарифа с пределом устройств
+	if _, err := e.c.SaveTariff(ctx, core.AsActor(owner), month); err != nil {
+		t.Fatal(err)
+	}
 	e.topup(t, 10000)
 	friend := newEnvUser(t, e, 2002)
 	e.st.SetUser(core.User{ID: friend, TgID: 2002, Lang: "ru", RefCode: "FRIENDREF", Balance: 5000, CreatedAt: t0})

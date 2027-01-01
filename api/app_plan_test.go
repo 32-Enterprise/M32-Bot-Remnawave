@@ -1,6 +1,8 @@
 package api
 
 import (
+	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -87,16 +89,16 @@ func TestAddonsBuy(t *testing.T) {
 	e.bought(72, e.tariff("Месяц", 25000, 3, 100))
 	u, _ := e.c.UserByTg(t.Context(), 72)
 
-	rec := e.as(tok, "POST", "/api/app/addons/traffic", `{"gb":10}`)
+	rec := e.as(tok, "POST", "/api/app/addons/traffic", `{"gb":10,"price":15000}`)
 	var sub SubView
 	decode(t, rec, &sub)
 	if rec.Code != 200 || sub.ExtraTrafficBytes != 10<<30 || sub.TrafficBytes != 110<<30 {
 		t.Fatalf("докупка трафика: %d %s", rec.Code, rec.Body)
 	}
-	if rec := e.as(tok, "POST", "/api/app/addons/traffic", `{"gb":7}`); rec.Code != 409 {
+	if rec := e.as(tok, "POST", "/api/app/addons/traffic", `{"gb":7,"price":15000}`); rec.Code != 409 {
 		t.Fatalf("пакета нет в настройке: %d", rec.Code)
 	}
-	rec = e.as(tok, "POST", "/api/app/addons/device", "{}")
+	rec = e.as(tok, "POST", "/api/app/addons/device", `{"price":10000}`)
 	decode(t, rec, &sub)
 	if rec.Code != 200 || sub.ExtraDevices != 1 || sub.Devices != 4 {
 		t.Fatalf("докупка устройства: %d %s", rec.Code, rec.Body)
@@ -111,7 +113,7 @@ func TestAddonsBuy(t *testing.T) {
 	codes := make(chan int, 2)
 	var wg sync.WaitGroup
 	for range 2 {
-		wg.Go(func() { codes <- e.as(tok, "POST", "/api/app/addons/device", "{}").Code })
+		wg.Go(func() { codes <- e.as(tok, "POST", "/api/app/addons/device", `{"price":10000}`).Code })
 	}
 	wg.Wait()
 	close(codes)
@@ -132,6 +134,52 @@ func TestAddonsBuy(t *testing.T) {
 	}
 }
 
+// Цена устройства изменилась между главной и нажатием: докупка отвечает E3016, ничего не списано и не докуплено.
+func TestDevicePriceChanged(t *testing.T) {
+	e := newAppEnv(t)
+	if err := e.cfg.Set("addons.device_month", "10000"); err != nil {
+		t.Fatal(err)
+	}
+	tok := e.login(74)
+	e.bought(74, e.tariff("Месяц", 25000, 3, 100))
+	e.topup(74, 100000)
+	before, _ := e.c.UserByTg(t.Context(), 74)
+	if err := e.cfg.Set("addons.device_month", "30000"); err != nil {
+		t.Fatal(err)
+	}
+	rec := e.as(tok, "POST", "/api/app/addons/device", `{"price":10000}`)
+	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "E3016") {
+		t.Fatalf("другая цена: %d %s", rec.Code, rec.Body)
+	}
+	sub, _ := e.c.Sub(t.Context(), before.ID)
+	if after, _ := e.c.UserByTg(t.Context(), 74); after.Balance != before.Balance || sub.ExtraDevices != 0 {
+		t.Fatalf("списано %d, докуплено %d", before.Balance-after.Balance, sub.ExtraDevices)
+	}
+}
+
+// Цена пакета трафика изменилась между главной и нажатием: докупка отвечает E3016, ничего не списано и не докуплено.
+func TestTrafficPriceChanged(t *testing.T) {
+	e := newAppEnv(t)
+	if err := e.cfg.Set("addons.traffic", "10:15000"); err != nil {
+		t.Fatal(err)
+	}
+	tok := e.login(75)
+	e.bought(75, e.tariff("Месяц", 25000, 3, 100))
+	e.topup(75, 100000)
+	before, _ := e.c.UserByTg(t.Context(), 75)
+	if err := e.cfg.Set("addons.traffic", "10:45000"); err != nil {
+		t.Fatal(err)
+	}
+	rec := e.as(tok, "POST", "/api/app/addons/traffic", `{"gb":10,"price":15000}`)
+	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "E3016") {
+		t.Fatalf("другая цена: %d %s", rec.Code, rec.Body)
+	}
+	sub, _ := e.c.Sub(t.Context(), before.ID)
+	if after, _ := e.c.UserByTg(t.Context(), 75); after.Balance != before.Balance || sub.ExtraTrafficBytes != 0 {
+		t.Fatalf("списано %d, докуплено %d", before.Balance-after.Balance, sub.ExtraTrafficBytes)
+	}
+}
+
 func TestAddonsNeedMoneyAndTrial(t *testing.T) {
 	e := newAppEnv(t)
 	if err := e.cfg.Set("addons.traffic", "10:15000"); err != nil {
@@ -144,7 +192,7 @@ func TestAddonsNeedMoneyAndTrial(t *testing.T) {
 	if rec := e.as(tok, "POST", "/api/app/trial", "{}"); rec.Code != 200 {
 		t.Fatal(rec.Body)
 	}
-	if rec := e.as(tok, "POST", "/api/app/addons/traffic", `{"gb":10}`); rec.Code != 409 {
+	if rec := e.as(tok, "POST", "/api/app/addons/traffic", `{"gb":10,"price":15000}`); rec.Code != 409 {
 		t.Fatalf("докупка к пробной: %d", rec.Code)
 	}
 	if rec := e.as(tok, "POST", "/api/app/plan/cancel", "{}"); rec.Code != 404 {
@@ -157,9 +205,45 @@ func TestAddonsNeedMoneyAndTrial(t *testing.T) {
 		t.Fatal(err)
 	}
 	var body ErrorBody
-	rec := e.as(e2, "POST", "/api/app/addons/traffic", `{"gb":10}`)
+	rec := e.as(e2, "POST", "/api/app/addons/traffic", `{"gb":10,"price":15000}`)
 	decode(t, rec, &body)
 	if rec.Code != 402 || body.Money == nil || body.Money.Price != 15000 || body.Money.Missing != 15000 {
 		t.Fatalf("нет денег на докупку: %d %+v", rec.Code, body)
+	}
+}
+
+// Пока ждёт смена тарифа подарком, покупка в кабинете получает отказ E5076: в тексте тариф подарка и день, когда он
+// включится, совета отменить смену нет.
+func TestGiftPlanWaitErrorText(t *testing.T) {
+	e := newAppEnv(t)
+	s := realTextsServer(t, e)
+	buyer, friend := e.login(21), e.login(22)
+	month := e.tariff("Месяц", 25000, 3, 100)
+	year := e.tariff("Год", 200000, 5, 0)
+	e.bought(22, month)
+	e.topup(21, 200000)
+	var gift GiftBuyResponse
+	decode(t, e.as(buyer, "POST", "/api/app/gift/buy", giftBody(year, "")), &gift)
+	if rec := e.as(friend, "POST", "/api/app/gift/claim", `{"code":"`+gift.Code+`"}`); rec.Code != 200 {
+		t.Fatalf("подарок: %d %s", rec.Code, rec.Body)
+	}
+	body := e.withKey("/api/app/buy", `{"tariff_id":`+itoa(month.ID)+`,"days":30,"price":25000}`)
+	r := httptest.NewRequest("POST", "/api/app/buy", strings.NewReader(body))
+	r.RemoteAddr = "10.0.0.1:5555"
+	for k, v := range map[string]string{"Content-Type": "application/json", "X-Worker": "1", "Authorization": "Bearer " + friend} {
+		r.Header.Set(k, v)
+	}
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, r)
+	var bad ErrorBody
+	decode(t, rec, &bad)
+	u, _ := e.c.UserByTg(t.Context(), 22)
+	sub, err := e.c.Sub(t.Context(), u.ID)
+	if err != nil || sub.NextTariffID != year.ID {
+		t.Fatalf("смена подарком не ждёт: %+v %v", sub, err)
+	}
+	want := "Подарок «Год» включится " + sub.ExpiresAt.Format("02.01.2006") + ". Продлить или сменить тариф можно после этого"
+	if rec.Code != 409 || bad.Code != "E5076" || bad.Text != want {
+		t.Fatalf("покупка при подарочной смене: %d %+v", rec.Code, bad)
 	}
 }

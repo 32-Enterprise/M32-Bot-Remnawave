@@ -2,7 +2,7 @@ package core
 
 import (
 	"context"
-	"strings"
+	"slices"
 	"time"
 )
 
@@ -14,8 +14,12 @@ const (
 	SignalRequests    = "requests"         // заявки ждут «Да» владельца
 	SignalStuck       = "stuck_tasks"      // зависшие задачи очереди
 	SignalNoChat      = "no_chat"          // группа уведомлений не привязана
-	SignalNoSupport   = "no_support"       // поддержка включена, а нет ни группы, ни контакта: абонент в тупике
+	SignalNoSupport   = "no_support"       // поддержка включена, вопросы не уходят в группу, а контакта нет: абонент в тупике
+	SignalNoMail      = "mail_no_smtp"     // почта включена, а адрес SMTP-сервера или отправителя пуст: вход по почте скрыт
+	SignalMailFail    = "mail_failing"     // почта отказывает подряд: письма и коды входа не уходят
+	SignalTrialSquads = "trial_no_squads"  // пробный включён, а сквады пробного не выбраны: пробный не выдаётся
 	SignalMaintenance = "maintenance"      // включены техработы
+	SignalSetup       = "setup"            // первая настройка не пройдена: сколько шагов осталось
 )
 
 // pendingAlertAfter это сколько платёж ждёт ответа кассы, прежде чем попасть в «Нужно внимание».
@@ -29,8 +33,34 @@ type Signal struct {
 	Title  string // название кассы, как его видят абоненты
 	Count  int
 	Amount int64     // сумма ждущих платежей или заявок на вывод, копейки
-	Since  time.Time // самый старый ждущий платёж или заявка; нулевое время у остальных сигналов
+	Since  time.Time // самый старый ждущий платёж или заявка, первый отказ почты; нулевое время у остальных сигналов
 	Users  []int64   // абоненты зависших задач, не больше 20
+}
+
+// stuckSignals это зависшие задачи пунктами «Нужно внимание» по тому, кто не отвечает (stuckGroup): у пункта вид
+// в Target, число задач и до 20 абонентов с меньшими номерами.
+func stuckSignals(st Stuck) []Signal {
+	by := map[string]*Signal{}
+	for _, k := range st.Kinds {
+		g := stuckGroup(k.Kind)
+		s := by[g]
+		if s == nil {
+			s = &Signal{Kind: SignalStuck, Screen: "users", Target: g}
+			by[g] = s
+		}
+		s.Count += k.Tasks
+		s.Users = append(s.Users, k.Users...)
+	}
+	var out []Signal
+	for _, g := range stuckGroups {
+		if s := by[g]; s != nil {
+			slices.Sort(s.Users)
+			s.Users = slices.Compact(s.Users)
+			s.Users = s.Users[:min(len(s.Users), 20)]
+			out = append(out, *s)
+		}
+	}
+	return out
 }
 
 // requestScreens это экран, где делается действие заявки «Да». Вид заявки без экрана ведёт в журнал.
@@ -87,9 +117,7 @@ func (c *Core) Attention(ctx context.Context, actor Actor) ([]Signal, error) {
 		if err != nil {
 			return nil, err
 		}
-		if st.Tasks > 0 {
-			out = append(out, Signal{Kind: SignalStuck, Screen: "users", Count: st.Tasks, Users: st.Users})
-		}
+		out = append(out, stuckSignals(st)...)
 	}
 	if !a.Owner {
 		return out, nil
@@ -101,12 +129,31 @@ func (c *Core) Attention(ctx context.Context, actor Actor) ([]Signal, error) {
 	if !bound {
 		out = append(out, Signal{Kind: SignalNoChat, Screen: "notifications", Count: 1})
 	}
-	// Без группы вопрос абонента некуда переслать, а без контакта ему некуда написать самому.
-	if !bound && c.Feature(FeatureSupport) && strings.TrimSpace(c.cfg.String("support.contact")) == "" {
+	// Вопрос абонента не уходит в группу, а без контакта ему некуда написать самому.
+	dead, err := c.supportDeadEnd(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if dead {
 		out = append(out, Signal{Kind: SignalNoSupport, Screen: "settings", Target: "support.contact", Count: 1})
+	}
+	if key := c.mailMissing(); key != "" {
+		out = append(out, Signal{Kind: SignalNoMail, Screen: "settings", Target: key, Count: 1})
+	} else if n, since, failing := c.mailFailing(); failing && c.emailEnabled() {
+		out = append(out, Signal{Kind: SignalMailFail, Screen: "settings", Target: "mail.host", Count: n, Since: since})
+	}
+	if _, paid := c.PaidTrial(); (c.FreeTrialOn() || paid) && !c.trialReady() {
+		out = append(out, Signal{Kind: SignalTrialSquads, Screen: "settings", Target: "trial.squads", Count: 1})
 	}
 	if c.cfg.Bool("maintenance.on") {
 		out = append(out, Signal{Kind: SignalMaintenance, Screen: "maintenance", Count: 1})
+	}
+	left, err := c.setupLeft(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if left > 0 {
+		out = append(out, Signal{Kind: SignalSetup, Screen: "setup", Count: left})
 	}
 	return out, nil
 }

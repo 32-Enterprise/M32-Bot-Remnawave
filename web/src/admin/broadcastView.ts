@@ -3,22 +3,27 @@ import { dt } from './format'
 import { plain } from './labels'
 import type { Tone } from './ui/Pill.svelte'
 
-export const segments = [
-  { id: 'all', title: 'все' },
-  { id: 'active', title: 'с подпиской' },
-  { id: 'none', title: 'без подписки' },
-  { id: 'expired30', title: 'истекла за 30 дней' },
-  { id: 'trial', title: 'на пробном' },
-]
+import { segments } from './segments'
+
+export { segments }
 
 export const statusTitle: Record<string, string> = {
-  draft: 'черновик',
-  running: 'идёт',
-  done: 'готово',
-  cancelled: 'отменена',
+  draft: 'Черновик',
+  running: 'Идёт',
+  done: 'Готово',
+  cancelled: 'Отменена',
 }
 
 const statusTone: Record<string, Tone> = { draft: 'muted', running: 'info', done: 'ok', cancelled: 'warn' }
+
+// countsText: сколько доставлено из скольких, неудачи и блокировки только если были. Черновик ещё ничего не слал.
+function countsText(b: AdminBroadcast): string {
+  if (b.status === 'draft') return 'Ещё не запускалась'
+  const parts = [`Доставлено ${b.sent} из ${b.total}`]
+  if (b.failed > 0) parts.push(`не удалось ${b.failed}`)
+  if (b.blocked > 0) parts.push(`заблокировали бота ${b.blocked}`)
+  return parts.join(', ')
+}
 
 // bcView это рассылка для экрана: прогресс в процентах и что с ней можно сделать.
 export function bcView(b: AdminBroadcast) {
@@ -31,8 +36,9 @@ export function bcView(b: AdminBroadcast) {
     tone: statusTone[b.status] ?? 'muted',
     text: text.length > 80 ? text.slice(0, 80).trimEnd() + '…' : text,
     progress: b.total > 0 ? Math.min(100, Math.round((handled / b.total) * 100)) : 0,
-    counts: `доставлено ${b.sent}, не удалось ${b.failed}, заблокировали бота ${b.blocked} из ${b.total}`,
+    counts: countsText(b),
     created: dt(b.created_at),
+    draft: b.status === 'draft',
     canStart: b.status === 'draft',
     canTest: b.status === 'draft',
     canCancel: b.status === 'draft' || b.status === 'running',

@@ -36,7 +36,6 @@
       {@const got = refGot(r, $t, langOf($me))}
       <section class="w-group w-rise d1">
         <div class="head">
-          <span class="w-sq lg" style:--c="var(--w-sq-pink)"><I name="users" /></span>
           <span class="w-t"><b>{$t('app.wallet_friends')}</b><small>{refTile(r, $t, 'app.wallet_ref_hint')}</small></span>
         </div>
         <dl class="stats">
@@ -45,11 +44,10 @@
           <div><dt>{got.label}</dt><dd class="w-num">{got.value}</dd></div>
         </dl>
       </section>
-      {#if r.withdraw}<RefWithdraw w={r.withdraw} lang={langOf($me)} onchange={() => ref.refresh()} />{/if}
+      {#if r.withdraw}<RefWithdraw w={r.withdraw} lang={langOf($me)} onchange={(next) => ref.set(next)} />{/if}
       <h2 class="w-q">{$t('app.wallet_ref_link')}</h2>
       <section class="w-group w-rise d2">
         <div class="w-row big">
-          <span class="w-sq lg" style:--c="var(--w-sq-gray)"><I name="link" /></span>
           <span class="w-t"><b class="w-url">{shortUrl(r.link)}</b></span>
           <button class="w-round soft w-tap" type="button" aria-label={clip.copied ? $t('app.connect_copied') : $t('app.home_copy')} onclick={() => clip.copy(r.link)}>
             <I name={clip.copied ? 'check' : 'copy'} />

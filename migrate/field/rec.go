@@ -47,6 +47,16 @@ func (r *Rec) Int(col string) (int64, error) {
 	return n, nil
 }
 
+// PanelID читает номер пользователя панели Remnawave 3.x, NULL даёт 0. Не целое или меньше нуля: предупреждение и 0.
+func (r *Rec) PanelID(col string) int64 {
+	n, err := r.Int(col)
+	if err != nil || n < 0 {
+		r.Warn("%s: не номер пользователя панели, связь с панелью не перенесена", col)
+		return 0
+	}
+	return n
+}
+
 // Bool читает булево, NULL даёт def. Не булево: предупреждение и def.
 func (r *Rec) Bool(col string, def bool) bool {
 	b, ok, err := Bool(r.Vals[col])

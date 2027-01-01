@@ -9,6 +9,13 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
+func (s faultStore) AbsorbedInto(a0 context.Context, a1 int64) (_ int64, err error) {
+	if err = s.f.hit("Store.AbsorbedInto"); err == nil {
+		return s.Inspect.AbsorbedInto(a0, a1)
+	}
+	return
+}
+
 func (s faultStore) ActiveSubs(a0 context.Context, a1 time.Time) (_ int, err error) {
 	if err = s.f.hit("Store.ActiveSubs"); err == nil {
 		return s.Inspect.ActiveSubs(a0, a1)
@@ -33,6 +40,13 @@ func (s faultStore) AdminSession(a0 context.Context, a1 []byte) (_ core.Session,
 func (s faultStore) Admins(a0 context.Context) (_ []core.Admin, err error) {
 	if err = s.f.hit("Store.Admins"); err == nil {
 		return s.Inspect.Admins(a0)
+	}
+	return
+}
+
+func (s faultStore) AnyPaid(a0 context.Context) (_ bool, err error) {
+	if err = s.f.hit("Store.AnyPaid"); err == nil {
+		return s.Inspect.AnyPaid(a0)
 	}
 	return
 }
@@ -187,6 +201,13 @@ func (s faultStore) OpenWithdrawals(a0 context.Context) (_ core.PendingPays, err
 func (s faultStore) PayFunnel(a0 context.Context, a1 time.Time, a2 time.Time, a3 time.Time) (_ core.PayFunnel, err error) {
 	if err = s.f.hit("Store.PayFunnel"); err == nil {
 		return s.Inspect.PayFunnel(a0, a1, a2, a3)
+	}
+	return
+}
+
+func (s faultStore) PaymentTotal(a0 context.Context, a1 core.PaymentFilter) (_ core.PayTotal, err error) {
+	if err = s.f.hit("Store.PaymentTotal"); err == nil {
+		return s.Inspect.PaymentTotal(a0, a1)
 	}
 	return
 }
@@ -443,9 +464,23 @@ func (s faultTx) AcceptLegal(a0 int64, a1 string, a2 time.Time) (err error) {
 	return
 }
 
+func (s faultTx) ActiveSubsOfTariff(a0 int64) (_ []core.Subscription, err error) {
+	if err = s.f.hit("Tx.ActiveSubsOfTariff"); err == nil {
+		return s.Tx.ActiveSubsOfTariff(a0)
+	}
+	return
+}
+
 func (s faultTx) ActiveSubsUntil(a0 time.Time) (_ []core.Subscription, err error) {
 	if err = s.f.hit("Tx.ActiveSubsUntil"); err == nil {
 		return s.Tx.ActiveSubsUntil(a0)
+	}
+	return
+}
+
+func (s faultTx) ActiveTrialSubs() (_ []core.Subscription, err error) {
+	if err = s.f.hit("Tx.ActiveTrialSubs"); err == nil {
+		return s.Tx.ActiveTrialSubs()
 	}
 	return
 }
@@ -527,6 +562,13 @@ func (s faultTx) AdminChat() (_ core.AdminChat, err error) {
 	return
 }
 
+func (s faultTx) AmountByRef(a0 core.RefType, a1 int64) (_ int64, err error) {
+	if err = s.f.hit("Tx.AmountByRef"); err == nil {
+		return s.Tx.AmountByRef(a0, a1)
+	}
+	return
+}
+
 func (s faultTx) AnswerConfirm(a0 int64, a1 string, a2 time.Time) (_ bool, err error) {
 	if err = s.f.hit("Tx.AnswerConfirm"); err == nil {
 		return s.Tx.AnswerConfirm(a0, a1, a2)
@@ -600,6 +642,13 @@ func (s faultTx) CloseSession(a0 string, a1 time.Time) (err error) {
 func (s faultTx) CloseTgLinks(a0 int64, a1 time.Time) (err error) {
 	if err = s.f.hit("Tx.CloseTgLinks"); err == nil {
 		return s.Tx.CloseTgLinks(a0, a1)
+	}
+	return
+}
+
+func (s faultTx) CloseTgSessions(a0 int64, a1 int64, a2 time.Time) (err error) {
+	if err = s.f.hit("Tx.CloseTgSessions"); err == nil {
+		return s.Tx.CloseTgSessions(a0, a1, a2)
 	}
 	return
 }
@@ -800,6 +849,20 @@ func (s faultTx) DisableReadKey(a0 int64, a1 time.Time) (err error) {
 	return
 }
 
+func (s faultTx) DropNotice(a0 int64, a1 string, a2 string) (_ bool, err error) {
+	if err = s.f.hit("Tx.DropNotice"); err == nil {
+		return s.Tx.DropNotice(a0, a1, a2)
+	}
+	return
+}
+
+func (s faultTx) DropRefDays(a0 int64, a1 int64) (_ int, err error) {
+	if err = s.f.hit("Tx.DropRefDays"); err == nil {
+		return s.Tx.DropRefDays(a0, a1)
+	}
+	return
+}
+
 func (s faultTx) DueGifts(a0 time.Time, a1 int) (_ []core.Gift, err error) {
 	if err = s.f.hit("Tx.DueGifts"); err == nil {
 		return s.Tx.DueGifts(a0, a1)
@@ -810,6 +873,13 @@ func (s faultTx) DueGifts(a0 time.Time, a1 int) (_ []core.Gift, err error) {
 func (s faultTx) Enqueue(a0 string, a1 []byte, a2 time.Time) (_ int64, err error) {
 	if err = s.f.hit("Tx.Enqueue"); err == nil {
 		return s.Tx.Enqueue(a0, a1, a2)
+	}
+	return
+}
+
+func (s faultTx) EnqueueBulk(a0 string, a1 []byte, a2 time.Time) (err error) {
+	if err = s.f.hit("Tx.EnqueueBulk"); err == nil {
+		return s.Tx.EnqueueBulk(a0, a1, a2)
 	}
 	return
 }
@@ -870,9 +940,9 @@ func (s faultTx) HasNotice(a0 int64, a1 string, a2 string) (_ bool, err error) {
 	return
 }
 
-func (s faultTx) LastAccountLink(a0 int64, a1 string) (_ core.AccountLink, err error) {
+func (s faultTx) LastAccountLink(a0 int64) (_ core.AccountLink, err error) {
 	if err = s.f.hit("Tx.LastAccountLink"); err == nil {
-		return s.Tx.LastAccountLink(a0, a1)
+		return s.Tx.LastAccountLink(a0)
 	}
 	return
 }
@@ -933,9 +1003,23 @@ func (s faultTx) MarkPaid(a0 int64, a1 string, a2 time.Time) (_ bool, err error)
 	return
 }
 
+func (s faultTx) MarkPartRefund(a0 int64, a1 int64, a2 int64, a3 time.Time) (_ bool, err error) {
+	if err = s.f.hit("Tx.MarkPartRefund"); err == nil {
+		return s.Tx.MarkPartRefund(a0, a1, a2, a3)
+	}
+	return
+}
+
 func (s faultTx) MarkRefunded(a0 int64, a1 time.Time) (_ bool, err error) {
 	if err = s.f.hit("Tx.MarkRefunded"); err == nil {
 		return s.Tx.MarkRefunded(a0, a1)
+	}
+	return
+}
+
+func (s faultTx) MarkReview(a0 int64) (_ bool, err error) {
+	if err = s.f.hit("Tx.MarkReview"); err == nil {
+		return s.Tx.MarkReview(a0)
 	}
 	return
 }
@@ -978,6 +1062,13 @@ func (s faultTx) PaidPayments(a0 int64) (_ []core.Payment, err error) {
 func (s faultTx) PaidSum(a0 int64) (_ int64, err error) {
 	if err = s.f.hit("Tx.PaidSum"); err == nil {
 		return s.Tx.PaidSum(a0)
+	}
+	return
+}
+
+func (s faultTx) PanelNameTaken(a0 string, a1 int64) (_ bool, err error) {
+	if err = s.f.hit("Tx.PanelNameTaken"); err == nil {
+		return s.Tx.PanelNameTaken(a0, a1)
 	}
 	return
 }
@@ -1045,9 +1136,23 @@ func (s faultTx) PruneLimits(a0 string, a1 time.Time) (err error) {
 	return
 }
 
+func (s faultTx) PruneTasks(a0 time.Time) (err error) {
+	if err = s.f.hit("Tx.PruneTasks"); err == nil {
+		return s.Tx.PruneTasks(a0)
+	}
+	return
+}
+
 func (s faultTx) ReadKey(a0 int64) (_ core.ReadKey, err error) {
 	if err = s.f.hit("Tx.ReadKey"); err == nil {
 		return s.Tx.ReadKey(a0)
+	}
+	return
+}
+
+func (s faultTx) RefBonusUnsplit(a0 int64) (_ bool, err error) {
+	if err = s.f.hit("Tx.RefBonusUnsplit"); err == nil {
+		return s.Tx.RefBonusUnsplit(a0)
 	}
 	return
 }
@@ -1391,6 +1496,13 @@ func (s faultTx) SubByUser(a0 int64) (_ core.Subscription, err error) {
 func (s faultTx) SupportMsg(a0 int64, a1 int64) (_ int64, _ time.Time, err error) {
 	if err = s.f.hit("Tx.SupportMsg"); err == nil {
 		return s.Tx.SupportMsg(a0, a1)
+	}
+	return
+}
+
+func (s faultTx) TakeWithdrawal(a0 int64, a1 time.Time) (_ bool, err error) {
+	if err = s.f.hit("Tx.TakeWithdrawal"); err == nil {
+		return s.Tx.TakeWithdrawal(a0, a1)
 	}
 	return
 }

@@ -27,19 +27,19 @@ var permExempt = map[string]string{
 	"AcceptLegal": whyUser, "Addons": whyUser, "ApplyPromo": whyUser, "DesignError": whyUser, "DesignFailed": whyUser,
 	"BuyDeviceOnce": whyUser, "BuyGift": whyUser, "BuyOrRemember": whyUser,
 	"BuyTrafficOnce": whyUser, "BuyTrial": whyUser, "CancelGift": whyUser,
-	"CancelPlanOnce": whyUser, "CheckPayment": whyUser, "ClaimGift": whyUser, "ConfirmConsent": whyUser,
-	"ConsentProposal": whyUser, "ConsentTerms": whyUser, "Consents": whyUser, "CreatePayment": whyUser,
+	"CancelPlanOnce": whyUser, "CheckPayment": whyUser, "CheckStarsSub": whyUser, "ClaimGift": whyUser, "ConfirmConsent": whyUser,
+	"AutopayGateways": whyUser, "ConsentProposal": whyUser, "ConsentTerms": whyUser, "Consents": whyUser, "CreatePayment": whyUser,
 	"CreatePaymentFrom": whyUser, "CreateSavingPayment": whyUser, "DeleteDevice": whyUser, "Devices": whyUser,
 	"DisableRecurring": whyUser, "GiftCode": whyUser, "GiftQuote": whyUser, "History": whyUser,
 	"LinkEmailConfirm": whyUser, "LinkEmailStart": whyUser, "LinkTgStart": whyUser, "LiveConsent": whyUser,
 	"LiveStarSubs": whyUser, "LogoutAll": whyUser, "MarkReachable": whyUser, "MarkUnreachable": whyUser,
 	"MyGifts": whyUser, "MyPayment": whyUser, "PendingChoice": whyUser, "Quote": whyUser, "RefStats": whyUser, "RefMoney": whyUser, "RequestWithdraw": whyUser, "CancelWithdraw": whyUser, "UserWithdraw": whyUser,
-	"RememberBuy": whyUser, "RenameDevice": whyUser, "ResetDevices": whyUser, "RevokeLink": whyUser,
+	"RememberBuy": whyUser, "RenewOf": whyUser, "RenameDevice": whyUser, "ResetDevices": whyUser, "RevokeLink": whyUser,
 	"SetAutoRenew": whyUser, "SetLang": whyUser, "SetMailSubscription": whyUser, "SetNotifyMail": whyUser,
-	"SetScreen": whyUser, "Sub": whyUser, "Trial": whyUser, "AutoTrial": whyUser, "UnlinkTelegram": whyUser, "Serving": whyUser,
-	"Feature": whyRead, "Features": whyRead, "Need": whyRead, "ScreenPhotoFor": whyRead, "AppMode": whyRead, "Palette": whyRead, "AppName": whyRead, "AppNameOf": whyRead, "EndingSoon": whyRead, "RefDays": whyRead, "RefReward": whyRead, "WithdrawOn": whyRead, "WithdrawMin": whyRead,
+	"SetScreen": whyUser, "Sub": whyUser, "TariffsFor": whyUser, "Trial": whyUser, "AutoTrial": whyUser, "UnlinkTelegram": whyUser, "Serving": whyUser,
+	"Feature": whyRead, "Features": whyRead, "Need": whyRead, "ScreenPhotoFor": whyRead, "AppMode": whyRead, "MenuButtonApp": whyRead, "Palette": whyRead, "AppName": whyRead, "AppNameOf": whyRead, "EndingSoon": whyRead, "RefDays": whyRead, "RefReward": whyRead, "WithdrawOn": whyRead, "WithdrawMin": whyRead,
 	"RefreshScreenPhoto": whyJob,
-	"User":               whyUser, "UserByTg": whyUser, "TgUnlinkUntil": whyUser, "LegalNeeded": whyUser, "TrialOpen": whyUser,
+	"User":               whyUser, "UserByTg": whyUser, "TgUnlinkUntil": whyUser, "LegalNeeded": whyUser, "TrialOpen": whyUser, "FreeTrialFor": whyUser,
 	"GatewaysFor": whyUser, "Unsubscribe": whyUser, "UnsubscribeLang": whyUser, "ParseUnsubToken": whyUser,
 
 	"Register": whyLogin, "RegisterCampaign": whyLogin, "RegisterRef": whyLogin, "TgLogin": whyLogin,
@@ -50,7 +50,7 @@ var permExempt = map[string]string{
 	// Ворота админки: кука или секрет из ссылки и есть проверка, прав у посетителя ещё нет.
 	"AdminGateEnter": whyLogin, "AdminGatePass": whyLogin,
 
-	"AnswerConfirm": whyButton, "AnswerLogin": whyButton, "AnswerLoginCode": whyButton,
+	"AnswerConfirm": whyButton, "AnswerConfirmRun": whyButton, "AnswerLogin": whyButton, "AnswerLoginCode": whyButton,
 	"WebLoginAnswer": whyButton, "LinkTgConfirm": whyButton, "LinkTgCancel": whyButton,
 
 	"AutoRenewDue": whyJob, "ChargeDue": whyJob, "CleanCabinet": whyJob, "CleanSupport": whyJob, "CleanBotImports": whyJob,
@@ -60,13 +60,16 @@ var permExempt = map[string]string{
 	"FindPending": whyJob, "ReportError": whyJob, "Kick": whyJob, "PaymentExternalID": whyJob,
 	"PaymentSource": whyJob,
 	"SyncSub":       "только в тестах (export_test.go): повтор синхронизации",
+	"NotifyUser":    "только в тестах (export_test.go): уведомление абоненту по ключу, как его ставят сценарии ядра",
 
 	"Buy": whyTestOnly, "BuyDevice": whyTestOnly, "BuyTraffic": whyTestOnly, "CancelPlan": whyTestOnly,
 	"AdminAdjust": whyTestOnly, "GrantDays": whyTestOnly, "ConfirmManual": whyTestOnly,
 
-	"AllowAllAdminIPs": whyStart, "SetOwnerPassword": whyStart, "OnApproved": whyStart,
+	"AllowAllAdminIPs": whyStart, "SetOwnerPassword": whyStart, "OnApproved": whyStart, "Live": whyStart,
+	"Settle":          "служебная: служба ждёт работу после «Да», которая идёт в фоне, перед закрытием базы",
 	"EnsureAdminGate": whyStart, "AdminGateOff": whyStart, "SetBotTitle": whyStart,
 	"SetChatTopics": "служебная: бот записывает темы, которые сам создал в уже привязанной группе",
+	"ChatLost":      "служебная: бот передаёт, что Telegram убрал его из группы; отвязывается, только если привязана именно она",
 
 	"AdminChat": whyRead, "AppIcon": whyRead, "AppIconURL": whyRead, "EmailOn": whyRead, "FreeTrialOn": whyRead, "Gateways": whyRead,
 	"GiftTTLDays": whyRead, "Lang": whyRead, "LegalTerms": whyRead, "Location": whyRead, "DayEnd": whyRead, "DayOf": whyRead, "Maintenance": whyRead,

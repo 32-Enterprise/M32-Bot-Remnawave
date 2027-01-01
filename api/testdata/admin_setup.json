@@ -1,0 +1,36 @@
+{
+  "steps": [
+    {
+      "key": "brand",
+      "done": true,
+      "screen": "brand",
+      "target": ""
+    },
+    {
+      "key": "tariffs",
+      "done": false,
+      "screen": "tariffs",
+      "target": ""
+    },
+    {
+      "key": "gateway",
+      "done": true,
+      "screen": "gateways",
+      "target": ""
+    },
+    {
+      "key": "support",
+      "done": false,
+      "screen": "settings",
+      "target": "support.contact"
+    },
+    {
+      "key": "check",
+      "done": false,
+      "screen": "",
+      "target": ""
+    }
+  ],
+  "left": 3,
+  "shown": true
+}

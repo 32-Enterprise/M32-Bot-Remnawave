@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -57,5 +58,37 @@ func TestGrantDaysOnce(t *testing.T) {
 	}
 	if _, _, err := e.c.GrantDaysOnce(ctx, core.AsActor(owner), e.user.ID, 7, "bad"); !errors.Is(err, core.ErrInvalid) {
 		t.Fatalf("плохой ключ: %v", err)
+	}
+}
+
+// Уборка раз в сутки стирает отметки ключей повтора, а отметку выдачи дней оставляет: кнопка «+7 дней» под событием
+// в группе и через сутки не продлевает второй раз.
+func TestGrantDaysOnceAfterCleanup(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	sub := e.bought(t)
+	key, other := "grant-key-00000000001", "adjust-key-0000000001"
+	if _, _, err := e.c.GrantDaysOnce(ctx, core.AsActor(owner), e.user.ID, 7, key); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.c.AdminAdjustOnce(ctx, core.AsActor(owner), e.user.ID, 5000, "компенсация", other); err != nil {
+		t.Fatal(err)
+	}
+	e.clock.Add(25 * time.Hour)
+	if _, err := e.c.CleanCabinet(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got, replayed, err := e.c.GrantDaysOnce(ctx, core.AsActor(owner), e.user.ID, 7, key)
+	if err != nil || !replayed || !got.ExpiresAt.Equal(sub.ExpiresAt.Add(7*day)) {
+		t.Fatalf("через сутки: повтор %v, срок %v, ошибка %v", replayed, got.ExpiresAt, err)
+	}
+	var left bool
+	err = e.st.Tx(ctx, func(tx core.Tx) error {
+		var err error
+		left, err = tx.HasNotice(e.user.ID, "req_adjust", other)
+		return err
+	})
+	if err != nil || left {
+		t.Fatalf("отметка ключа правки баланса после уборки: осталась %v, ошибка %v", left, err)
 	}
 }

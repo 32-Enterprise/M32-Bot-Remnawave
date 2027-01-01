@@ -9,15 +9,29 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
-const payCols = `id, user_id, gateway, amount, ext_amount, ext_currency, recurring, status, external_id, created_at, paid_at, source, refunded_at`
+// payStatus читает статус платежа. «На проверке» (core.PayReview) в базе это failed с отметкой review: набор значений
+// status закреплён проверкой столбца, а пересобирать таблицу платежей ради него незачем. У остальных review = 0.
+const payStatus = `CASE WHEN review = 1 THEN 'review' ELSE status END`
+
+// payStatusRow это статус платежа в столбцах базы: status и review.
+func payStatusRow(s core.PayStatus) (string, bool) {
+	if s == core.PayReview {
+		return string(core.PayFailed), true
+	}
+	return string(s), false
+}
+
+const payCols = `id, user_id, gateway, amount, ext_amount, ext_currency, recurring, ` + payStatus + `, external_id, created_at, paid_at, source, refunded_at,
+	part_refunded, part_refunded_ext, part_refunded_at`
 
 func scanPayment(r scanner) (core.Payment, error) {
 	var p core.Payment
 	var status string
 	var ext sql.NullString
 	var created int64
-	var paid, refunded sql.NullInt64
-	err := r.Scan(&p.ID, &p.UserID, &p.Gateway, &p.Amount, &p.ExtAmount, &p.ExtCurrency, &p.Recurring, &status, &ext, &created, &paid, &p.Source, &refunded)
+	var paid, refunded, partAt sql.NullInt64
+	err := r.Scan(&p.ID, &p.UserID, &p.Gateway, &p.Amount, &p.ExtAmount, &p.ExtCurrency, &p.Recurring, &status, &ext, &created, &paid, &p.Source, &refunded,
+		&p.PartRefunded, &p.PartRefundedExt, &partAt)
 	if err != nil {
 		return p, err
 	}
@@ -27,7 +41,7 @@ func scanPayment(r scanner) (core.Payment, error) {
 	if paid.Valid {
 		p.PaidAt = time.Unix(paid.Int64, 0).UTC()
 	}
-	p.RefundedAt = unix(refunded)
+	p.RefundedAt, p.PartRefundedAt = unix(refunded), unix(partAt)
 	return p, nil
 }
 
@@ -58,9 +72,12 @@ func (s *CoreStore) PendingPayments(ctx context.Context, before time.Time) ([]co
 }
 
 func (t *coreTx) CreatePayment(p core.Payment) (int64, error) {
+	// Номер выше и наибольшего из платежей, и границы, которую поднимает восстановление из бэкапа: номера, которые
+	// уже знают кассы, новым платежам не выдаются.
 	res, err := t.q.ExecContext(t.ctx,
-		`INSERT INTO payments (user_id, gateway, amount, ext_amount, ext_currency, recurring, status, external_id, created_at, source)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO payments (id, user_id, gateway, amount, ext_amount, ext_currency, recurring, status, external_id, created_at, source)
+		 VALUES (MAX((SELECT COALESCE(MAX(id), 0) FROM payments), (SELECT COALESCE(MAX(floor), 0) FROM payment_id_floor)) + 1,
+		         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.UserID, p.Gateway, p.Amount, p.ExtAmount, p.ExtCurrency, p.Recurring, string(p.Status), nullText(p.ExternalID), p.CreatedAt.Unix(), p.Source)
 	if err != nil {
 		return 0, mapErr(err)
@@ -113,11 +130,18 @@ func (t *coreTx) SetPaymentExt(id int64, externalID string, extAmount int64, ext
 	return mapErr(err)
 }
 
-// MarkPaid это условное обновление в «оплачен». Поздняя оплата истёкшего платежа тоже зачисляется,
-// а второй вызов и возвращённый платёж затронут 0 строк.
+// MarkReview ставит на проверку только неоплаченный платёж, повтор затронет 0 строк.
+func (t *coreTx) MarkReview(id int64) (bool, error) {
+	res, err := t.q.ExecContext(t.ctx,
+		"UPDATE payments SET status = 'failed', review = 1 WHERE id = ? AND status IN ('pending', 'expired', 'failed') AND review = 0", id)
+	return changed(res, err)
+}
+
+// MarkPaid это условное обновление в «оплачен». Поздняя оплата истёкшего платежа и верная сумма после
+// проверки тоже зачисляются, а второй вызов и возвращённый платёж затронут 0 строк.
 func (t *coreTx) MarkPaid(id int64, externalID string, at time.Time) (bool, error) {
 	res, err := t.q.ExecContext(t.ctx,
-		`UPDATE payments SET status = 'paid', paid_at = ?, external_id = COALESCE(?, external_id)
+		`UPDATE payments SET status = 'paid', review = 0, paid_at = ?, external_id = COALESCE(?, external_id)
 		 WHERE id = ? AND status IN ('pending', 'expired', 'failed')`, at.Unix(), nullText(externalID), id)
 	if err != nil {
 		return false, mapErr(err)
@@ -126,14 +150,21 @@ func (t *coreTx) MarkPaid(id int64, externalID string, at time.Time) (bool, erro
 	return n == 1, err
 }
 
-func (t *coreTx) SetPaymentStatus(id int64, from, to core.PayStatus) (bool, error) {
+// MarkPartRefund записывает сумму частичных возвратов, только если она больше записанной: повтор уведомления
+// и накопленная сумма не по порядку затронут 0 строк. Возвращённый целиком платёж не меняется.
+func (t *coreTx) MarkPartRefund(id, back, backExt int64, at time.Time) (bool, error) {
 	res, err := t.q.ExecContext(t.ctx,
-		"UPDATE payments SET status = ? WHERE id = ? AND status = ?", string(to), id, string(from))
-	if err != nil {
-		return false, err
-	}
-	n, err := res.RowsAffected()
-	return n == 1, err
+		`UPDATE payments SET part_refunded = ?, part_refunded_ext = ?, part_refunded_at = ?
+		 WHERE id = ? AND part_refunded_ext < ? AND status <> 'refunded'`, back, backExt, at.Unix(), id, backExt)
+	return changed(res, err)
+}
+
+func (t *coreTx) SetPaymentStatus(id int64, from, to core.PayStatus) (bool, error) {
+	toStatus, toReview := payStatusRow(to)
+	fromStatus, fromReview := payStatusRow(from)
+	res, err := t.q.ExecContext(t.ctx, "UPDATE payments SET status = ?, review = ? WHERE id = ? AND status = ? AND review = ?",
+		toStatus, toReview, id, fromStatus, fromReview)
+	return changed(res, err)
 }
 
 // MarkRefunded переводит оплаченный платёж в «возвращён» и запоминает когда: по этому дню сводка вычитает возврат.

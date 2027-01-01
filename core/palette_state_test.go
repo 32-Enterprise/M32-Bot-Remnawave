@@ -135,3 +135,34 @@ func TestPaletteWhiteText(t *testing.T) {
 		})
 	}
 }
+
+// Поверхности одни у всех наборов и у своего цвета: фон, поверхности, текст, подсказка и линия совпадают с forest
+// в каждой стороне, набор меняет только акцент.
+func TestPaletteCalmSurfaces(t *testing.T) {
+	base, _ := core.PaletteSet("forest")
+	surf := func(s core.PaletteSide) [6]string {
+		return [6]string{s.Bg, s.Surface, s.Surface2, s.Text, s.Hint, s.Line}
+	}
+	var all []core.Palette
+	for _, name := range core.PaletteNames() {
+		if p, ok := core.PaletteSet(name); ok {
+			all = append(all, p)
+		}
+	}
+	for _, acc := range []string{"#3b82f6", "#2b7a4b", "#d97706", "#111111"} {
+		p, ok := core.CustomPalette(acc)
+		if !ok {
+			t.Fatalf("свой цвет %s не собрался", acc)
+		}
+		all = append(all, p)
+	}
+	for _, p := range all {
+		// Подсказку свой цвет может чуть сдвинуть ради контраста 4.5: её проверяет TestPaletteCustomSweep.
+		l, d := surf(p.Light), surf(p.Dark)
+		bl, bd := surf(base.Light), surf(base.Dark)
+		l[4], d[4], bl[4], bd[4] = "", "", "", ""
+		if l != bl || d != bd {
+			t.Errorf("%s %s: поверхности %v / %v, ждали %v / %v", p.Name, p.Accent, l, d, bl, bd)
+		}
+	}
+}

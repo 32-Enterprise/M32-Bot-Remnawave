@@ -91,11 +91,15 @@ describe('parseMessage: запрос дизайна по порту', () => {
   it('методы без параметров: p нет или пустой объект', () => {
     expect(ok({ id: 1, m: 'me' })).toEqual({ id: 1, m: 'me' })
     expect(ok({ id: 2, m: 'tariffs', p: {} })).toEqual({ id: 2, m: 'tariffs', p: {} })
+    expect(ok({ id: 2, m: 'tariffs', p: { gift: true } }).p).toEqual({ gift: true })
+    expect(code({ id: 2, m: 'tariffs', p: { gift: 1 } })).toBe('E7002')
     expect(code({ id: 3, m: 'me', p: { x: 1 } })).toBe('E7002')
   })
 
   it('схема метода: числа, строки, выбор, вложенный объект', () => {
     expect(ok({ id: 1, m: 'buy', p: { tariff_id: 3, days: 30 } }).p).toEqual({ tariff_id: 3, days: 30 })
+    // Срок, заведённый у тарифа, мост пропускает любой: предел срока держит ядро.
+    expect(ok({ id: 1, m: 'buy', p: { tariff_id: 3, days: 36500 } }).p).toEqual({ tariff_id: 3, days: 36500 })
     expect(ok({ id: 1, m: 'promo', p: { code: 'SALE' } }).p).toEqual({ code: 'SALE' })
     expect(ok({ id: 1, m: 'deviceRename', p: { hwid: 'h1', name: '' } }).p).toEqual({ hwid: 'h1', name: '' })
     expect(ok({ id: 1, m: 'haptic', p: { kind: 'success' } }).p).toEqual({ kind: 'success' })
@@ -112,7 +116,7 @@ describe('parseMessage: запрос дизайна по порту', () => {
       { id: 1, m: 'buy', p: { tariff_id: 0, days: 30 } },
       { id: 1, m: 'buy', p: { tariff_id: 1.5, days: 30 } },
       { id: 1, m: 'buy', p: { tariff_id: '1', days: 30 } },
-      { id: 1, m: 'buy', p: { tariff_id: 1, days: 3661 } },
+      { id: 1, m: 'buy', p: { tariff_id: 1, days: 0 } },
       { id: 1, m: 'buy', p: { tariff_id: 1 } },
       // Своей цены у покупки нет: её берёт лист Worker у сервера.
       { id: 1, m: 'buy', p: { tariff_id: 1, days: 30, price: 10000 } },

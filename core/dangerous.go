@@ -127,7 +127,8 @@ func (c *Core) RequestBotToken(ctx context.Context, actor Actor, token string) (
 }
 
 // RequestAddHelper просит добавить помощника с правами и паролем. Пароль хэшируется сразу,
-// в подтверждении лежит только хэш.
+// в подтверждении лежит только хэш. Повторное добавление того же помощника меняет ему пароль и права
+// и закрывает его открытые сессии.
 func (c *Core) RequestAddHelper(ctx context.Context, actor Actor, helperTg int64, perms []Perm, password string) (Pending, error) {
 	if _, err := c.readAs(ctx, actor, PermOwner, "admins.add"); err != nil {
 		return Pending{}, err
@@ -152,10 +153,13 @@ func (c *Core) RequestRemoveHelper(ctx context.Context, actor Actor, helperTg in
 	return c.request(ctx, actor, PermOwner, "remove_admin", adminPayload{TgID: helperTg}, map[string]string{"admin": itoa(helperTg)}, "")
 }
 
-// action это внешнее опасное действие: какое право нужно автору и кто его выполняет.
+// action это внешнее опасное действие: какое право нужно автору и кто его выполняет. fn выполняется сразу после «Да».
+// У долгого действия (импорт, переезд) вместо fn есть start: он сразу проверяет, можно ли начать, а работа идёт
+// в фоне (runLong).
 type action struct {
-	perm Perm
-	fn   func(ctx context.Context, payload []byte) error
+	perm  Perm
+	fn    func(ctx context.Context, payload []byte) error
+	start func(ctx context.Context, payload []byte) (longWork, error)
 }
 
 // actionPayload это запрос внешнего действия: кто просит и с чем. Автор нужен, чтобы после «Да»
@@ -203,13 +207,17 @@ func (c *Core) requestAction(ctx context.Context, actor Actor, kind string, payl
 	details := string(data)
 	if len([]rune(details)) > maxDetails {
 		// Значение заявки хранится целиком, а в сообщении владельцу только начало и длина. Предел относится к сообщению.
-		tp, ok := payload.(textPayload)
-		if !ok {
+		var what, value string
+		switch p := payload.(type) {
+		case textPayload:
+			what, value = p.Key+" "+p.Lang, p.Value
+		case maintenancePayload: // целиком текст идёт владельцу следом, отдельным сообщением (preview)
+			what, value = "текст техработ", p.Text
+		default:
 			return Pending{}, ErrTooLong
 		}
-		r := []rune(tp.Value)
-		head := string(r[:min(len(r), maxTextPreview)])
-		details = fmt.Sprintf("%s %s: %s … (всего %d знаков)", tp.Key, tp.Lang, head, len(r))
+		r := []rune(value)
+		details = fmt.Sprintf("%s: %s … (всего %d знаков)", what, string(r[:min(len(r), maxTextPreview)]), len(r))
 	}
 	var preview *Preview
 	if p, ok := payload.(previewer); ok {
@@ -236,20 +244,6 @@ func marshalPlain(v any) ([]byte, error) {
 		return nil, err
 	}
 	return bytes.TrimRight(b.Bytes(), "\n"), nil
-}
-
-// runApproved выполняет опасное действие после «Да» владельца. Идёт после транзакции подтверждения:
-// запись настроек использует ту же базу и не должна ждать открытую транзакцию.
-func (c *Core) runApproved(ctx context.Context, cf Confirm) error {
-	now := c.clock.Now()
-	err := c.execute(ctx, cf, now)
-	if err != nil {
-		c.log.Error("подтверждённое действие не выполнилось", "kind", cf.Kind, "confirm", cf.ID, "err", err)
-		return err
-	}
-	return c.tx(ctx, func(tx Tx) error {
-		return c.alert(tx, "admin.changed", map[string]string{"kind": cf.Kind}, now)
-	})
 }
 
 // saveSecret записывает подтверждённый секрет: строка в базе и запись в журнал одной транзакцией, потом кэш.
@@ -341,15 +335,24 @@ func (c *Core) execute(ctx context.Context, cf Confirm, now time.Time) error {
 	if !ok {
 		return ErrInvalid
 	}
+	data, err := c.approvedData(ctx, cf, act)
+	if err != nil {
+		return err
+	}
+	return act.fn(ctx, data)
+}
+
+// approvedData это данные внешнего действия из заявки. За время до «Да» автора могли лишить права или отключить:
+// право проверяется заново, отказ в журнал.
+func (c *Core) approvedData(ctx context.Context, cf Confirm, act action) ([]byte, error) {
 	var p actionPayload
 	if err := json.Unmarshal(cf.Payload, &p); err != nil {
-		return err
+		return nil, err
 	}
-	// За время до «Да» автора могли лишить права или отключить: право проверяется заново, отказ в журнал.
 	if _, err := c.readAs(ctx, actorOf(p.By), act.perm, cf.Kind); err != nil {
-		return err
+		return nil, err
 	}
-	return act.fn(ctx, p.Data)
+	return p.Data, nil
 }
 
 // rememberSecret добавляет новый секрет в фильтр журнала до того, как с ним что-то случится.
@@ -371,5 +374,9 @@ func (c *Core) changeAdmin(tx Tx, kind string, p adminPayload, now time.Time) er
 		}
 		return tx.CloseAdminSessions(p.TgID, now)
 	}
-	return tx.SaveAdmin(Admin{TgID: p.TgID, PassHash: p.Hash, Perms: p.Perms, CreatedAt: now})
+	if err := tx.SaveAdmin(Admin{TgID: p.TgID, PassHash: p.Hash, Perms: p.Perms, CreatedAt: now}); err != nil {
+		return err
+	}
+	// Сессии, открытые с прежним паролем и правами, закрываются той же транзакцией.
+	return tx.CloseAdminSessions(p.TgID, now)
 }

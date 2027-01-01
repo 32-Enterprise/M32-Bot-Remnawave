@@ -263,13 +263,24 @@ func (t *tx) CloseTgLinks(userID int64, at time.Time) error {
 	return nil
 }
 
-func (t *tx) LastAccountLink(userID int64, kind string) (core.AccountLink, error) {
+func (t *tx) LastAccountLink(userID int64) (core.AccountLink, error) {
 	for i := len(t.st.link.log) - 1; i >= 0; i-- {
-		if l := t.st.link.log[i]; l.UserID == userID && l.Kind == kind {
+		if l := t.st.link.log[i]; l.UserID == userID {
 			return l, nil
 		}
 	}
 	return core.AccountLink{}, core.ErrNotFound
+}
+
+func (s *Store) AbsorbedInto(_ context.Context, from int64) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := len(s.st.link.log) - 1; i >= 0; i-- {
+		if l := s.st.link.log[i]; l.AbsorbedID != 0 && l.AbsorbedID == from {
+			return l.UserID, nil
+		}
+	}
+	return 0, core.ErrNotFound
 }
 
 func (t *tx) ClearUserTg(userID int64) error {

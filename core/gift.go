@@ -60,12 +60,17 @@ type GiftOutcome struct {
 	Short    *Shortfall
 }
 
-// BuyGift покупает подарок с баланса по ключу повтора: цена тарифа на сегодня списывается, подарок записывается
-// и отдаётся его код. Не хватает денег: ничего не списано, отдаётся недостача, пополнить можно на разницу.
+// BuyGift покупает подарок с баланса по ключу повтора. price это цена срока, которую абонент видел на экране
+// (GiftQuote или список тарифов): другая цена в транзакции даёт ErrPriceChanged, ничего не списано, как у покупки
+// тарифа. Цена совпала: она списывается, подарок записывается и отдаётся его код. Не хватает денег: ничего
+// не списано, отдаётся недостача, пополнить можно на разницу.
 // Повтор с тем же ключом отдаёт тот же подарок и тот же код, пока подарок не забран. Пока подарок не забрали, он ничего не продлевает и реферальный бонус не начисляется.
-func (c *Core) BuyGift(ctx context.Context, userID, tariffID int64, days int, key string) (GiftOutcome, error) {
+func (c *Core) BuyGift(ctx context.Context, userID, tariffID int64, days int, price int64, key string) (GiftOutcome, error) {
 	if err := CheckRequestKey(key); err != nil {
 		return GiftOutcome{}, err
+	}
+	if price <= 0 {
+		return GiftOutcome{}, ErrInvalid
 	}
 	if !c.cfg.Bool("gifts.enabled") {
 		return GiftOutcome{}, ErrGiftOff
@@ -87,6 +92,9 @@ func (c *Core) BuyGift(ctx context.Context, userID, tariffID int64, days int, ke
 		}
 		if p.Price <= 0 {
 			return false, ErrInvalid
+		}
+		if p.Price != price {
+			return false, ErrPriceChanged
 		}
 		if buyer.Balance < p.Price {
 			out.Short = &Shortfall{Price: p.Price, Balance: buyer.Balance, Missing: p.Price - buyer.Balance}
@@ -231,15 +239,24 @@ func ownGift(tx Tx, userID, giftID int64) (Gift, error) {
 	return g, nil
 }
 
-// giftOpenErr говорит, почему подарок уже не ждёт получателя: получен или срок вышел и деньги вернулись.
-func giftOpenErr(g Gift) error {
+// giftOpenErr говорит покупателю, почему подарок уже не ждёт получателя: получен; вернулся, и цена целиком на балансе
+// (срок вышел или покупатель отменил его сам); закрыт возвратом платежа покупателя. Закрытый так подарок возвращает
+// на баланс только то, что сверх возвращённого платежа (closeGifts), поэтому меньше своей цены.
+func giftOpenErr(tx Tx, g Gift) error {
 	switch {
 	case g.ClaimedBy != 0:
 		return ErrGiftClaimed
-	case !g.RefundedAt.IsZero():
-		return ErrGiftGone
+	case g.RefundedAt.IsZero():
+		return nil
 	}
-	return nil
+	back, err := tx.AmountByRef(RefGiftRefund, g.ID)
+	if err != nil {
+		return err
+	}
+	if back < g.Price {
+		return ErrGiftClosed
+	}
+	return ErrGiftBack
 }
 
 // GiftCode отдаёт код подарка, который ждёт получателя, чтобы покупатель мог показать ссылку заново.
@@ -250,7 +267,7 @@ func (c *Core) GiftCode(ctx context.Context, userID, giftID int64) (string, Gift
 		if g, err = ownGift(tx, userID, giftID); err != nil {
 			return err
 		}
-		if err := giftOpenErr(g); err != nil {
+		if err := giftOpenErr(tx, g); err != nil {
 			return err
 		}
 		if !c.clock.Now().Before(g.ExpiresAt) || g.ReqKey == "" {
@@ -273,7 +290,7 @@ func (c *Core) CancelGift(ctx context.Context, userID, giftID int64) (Gift, erro
 		if g, err = ownGift(tx, userID, giftID); err != nil {
 			return err
 		}
-		if err := giftOpenErr(g); err != nil {
+		if err := giftOpenErr(tx, g); err != nil {
 			return err
 		}
 		now := c.clock.Now()

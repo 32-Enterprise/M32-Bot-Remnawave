@@ -101,8 +101,8 @@ func (c *Core) readProfile(ctx context.Context) ([]BotProfileText, error) {
 
 // SetBotProfile меняет профиль бота в Telegram. Только владелец. want это тексты на языках профиля, каждый язык
 // не больше раза; языки вне want не трогаются. Текущие значения читаются из Telegram, и set* зовутся только для
-// изменённых полей. Отказ Telegram останавливает смену: что успело встать, пишется в журнал. Отдаёт, сколько полей
-// изменено.
+// изменённых полей. Новое имя по умолчанию сразу становится запасным названием сервиса (SetBotTitle). Отказ Telegram
+// останавливает смену: что успело встать, пишется в журнал. Отдаёт, сколько полей изменено.
 func (c *Core) SetBotProfile(ctx context.Context, actor Actor, want []BotProfileText) (int, error) {
 	if _, err := c.readAs(ctx, actor, PermOwner, "bot.profile_set"); err != nil {
 		return 0, err
@@ -125,6 +125,9 @@ func (c *Core) SetBotProfile(ctx context.Context, actor Actor, want []BotProfile
 			if err = c.profile.SetProfileText(ctx, f, w.Lang, w.get(f)); err != nil {
 				err = c.telegramErr("профиль бота не изменён", err)
 				break
+			}
+			if f == ProfileName && w.Lang == "" && w.Name != "" {
+				c.SetBotTitle(w.Name) // getMe отдаст это имя: название сервиса не ждёт перезапуска
 			}
 			done = append(done, profileLabel(f, w.Lang))
 		}

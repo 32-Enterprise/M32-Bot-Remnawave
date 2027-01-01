@@ -8,6 +8,7 @@ import (
 )
 
 func (a *App) giftRoutes() {
+	a.handle("GET /api/app/gift/tariffs", a.giftTariffs)
 	a.handle("POST /api/app/gift/buy", a.giftBuy)
 	a.handle("GET /api/app/gifts", a.giftList)
 	a.handle("POST /api/app/gift/claim", a.giftClaim)
@@ -15,17 +16,27 @@ func (a *App) giftRoutes() {
 	a.handle("POST /api/app/gift/cancel", a.giftCancel)
 }
 
-// giftBuy покупает подарок с баланса. Ключ повтора обязателен, как у покупки. Не хватает денег: отказ с недостачей,
-// страница ведёт на пополнение на разницу. Код и ссылка показываются один раз: в базе остаётся только хэш.
+// giftTariffs отдаёт тарифы для подарка: только те, что продаются.
+func (a *App) giftTariffs(_ http.ResponseWriter, r *http.Request, _ Auth) (any, error) {
+	list, err := a.Core.Tariffs(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	return tariffsView(list), nil
+}
+
+// giftBuy покупает подарок с баланса по цене, которую видел абонент (price): другая цена сейчас даёт E3016 без списания.
+// Ключ повтора обязателен, как у покупки. Не хватает денег: отказ с недостачей, страница ведёт на пополнение
+// на разницу. Код и ссылка показываются один раз: в базе остаётся только хэш.
 func (a *App) giftBuy(w http.ResponseWriter, r *http.Request, au Auth) (any, error) {
 	var in BuyRequest
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	if in.TariffID <= 0 || in.Days <= 0 || in.Days > 3650 {
+	if in.TariffID <= 0 || in.Days <= 0 {
 		return nil, core.ErrInvalid
 	}
-	o, err := a.Core.BuyGift(r.Context(), au.User.ID, in.TariffID, in.Days, in.Key)
+	o, err := a.Core.BuyGift(r.Context(), au.User.ID, in.TariffID, in.Days, in.Price, in.Key)
 	if err != nil {
 		return nil, err
 	}

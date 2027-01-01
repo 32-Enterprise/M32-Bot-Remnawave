@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -66,5 +67,58 @@ func TestFindPending(t *testing.T) {
 	}
 	if got, err = e.c.FindPending(ctx, "fake", 1001, 30000, p1.ExternalID); err != nil || got.ID != p1.ID {
 		t.Fatalf("повтор по номеру кассы: %d %v", got.ID, err)
+	}
+}
+
+// Деньги абонента, которым не нашёлся ожидающий платёж (не та сумма, счёт уже истёк), не зачисляются сами, но и не
+// теряются молча: админам тревога, абоненту «платёж на проверке», один раз на номер оплаты в кассе. Платёж нашёлся
+// или плательщик не наш абонент: тревоги нет.
+func TestFindPendingUnmatchedAlerts(t *testing.T) {
+	ctx := context.Background()
+	e := newPayEnv(t)
+	if _, _, err := e.c.CreatePayment(ctx, e.user.ID, "fake", 30000); err != nil {
+		t.Fatal(err)
+	}
+	e.clock.Add(time.Second)
+	for _, step := range []struct {
+		name   string
+		tg     int64
+		amount int64
+		key    string
+		found  bool
+	}{
+		{"не та сумма", 1001, 29900, "d-1", false},
+		{"повтор уведомления", 1001, 29900, "d-1", false},
+		{"чужой плательщик", 9999, 29900, "d-2", false},
+		{"сумма счёта", 1001, 30000, "d-3", true},
+	} {
+		_, err := e.c.FindPending(ctx, "fake", step.tg, step.amount, step.key)
+		if (err == nil) != step.found || (!step.found && !errors.Is(err, core.ErrNotFound)) {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+	}
+	// Счёт истёк, а абонент заплатил позже: платежа «ожидает» уже нет.
+	if _, _, err := e.c.CreatePayment(ctx, e.user.ID, "fake", 50000); err != nil {
+		t.Fatal(err)
+	}
+	e.clock.Add(25 * time.Hour)
+	if _, err := e.c.ReconcilePayments(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.c.FindPending(ctx, "fake", 1001, 50000, "d-4"); !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("оплата после истечения счёта: %v", err)
+	}
+	var alerts []core.AdminTask
+	for _, a := range adminTasks(t, e.env) {
+		if a.Key == "admin.pay_unmatched" {
+			alerts = append(alerts, a)
+		}
+	}
+	if len(alerts) != 2 || alerts[0].Topic != core.TopicPayments || alerts[0].Vars["amount"] != "29900" ||
+		alerts[0].Vars["user_id"] != strconv.FormatInt(e.user.ID, 10) || alerts[1].Vars["amount"] != "50000" {
+		t.Fatalf("тревоги админам: %+v", alerts)
+	}
+	if got := countNotify(t, e.env, "notify.pay_review"); got != 2 {
+		t.Fatalf("абоненту «платёж на проверке» %d раз, ждали 2", got)
 	}
 }

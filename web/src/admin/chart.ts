@@ -1,5 +1,5 @@
-// Геометрия графика выручки: столбик за день, прошлый период ступенькой, круглая шкала. Только числа и пути
-// SVG, рисует BarChart.svelte. Выручка по дням дискретная, поэтому без сглаживания.
+// Геометрия графика продаж: сверху выручка нарастающим итогом против прошлого периода, снизу столбики по дням.
+// Только числа и пути SVG, рисует SalesChart.svelte. Линии без сглаживания: сколько продали, столько и видно.
 
 export interface Bar {
   i: number
@@ -7,6 +7,11 @@ export interface Bar {
   y: number
   w: number
   h: number
+}
+
+export interface Point {
+  x: number
+  y: number
 }
 
 /** Шкала до пика: шаг 1, 2, 2,5, 5 × 10ⁿ (не меньше рубля), верх округлён вверх до шага, не больше трёх делений. */
@@ -19,33 +24,70 @@ export function scale(max: number): { top: number; ticks: number[] } {
   return { top: n * step, ticks: Array.from({ length: n }, (_, i) => (i + 1) * step) }
 }
 
-/** Столбики по дням на ширине w и высоте h: посередине своего дня, не толще 24 точек и не шире 60% дня.
- * Отрицательный день (возвраты больше оплат) без высоты. */
+/** Столбики по дням на ширине w и высоте h: посередине своего дня, не толще 18 точек и не шире 70% дня. День с оплатой
+ * не ниже 2 точек, чтобы был виден рядом с рекордным. Отрицательный день (возвраты больше оплат) без высоты. */
 export function bars(vals: number[], w: number, h: number, top: number): Bar[] {
   const slot = vals.length ? w / vals.length : 0
-  const bw = Math.min(24, slot * 0.6)
+  const bw = Math.min(18, slot * 0.7)
   return vals.map((v, i) => {
-    const bh = (Math.max(0, v) / top) * h
+    const bh = v > 0 ? Math.max(2, (v / top) * h) : 0
     return { i, x: i * slot + (slot - bw) / 2, y: h - bh, w: bw, h: bh }
   })
 }
 
-/** Путь столбика: верх скруглён на 4 точки (низкий на свою высоту), у основания прямые углы. */
-export function barPath(b: Bar): string {
-  const r = Math.min(4, b.w / 2, b.h)
-  const x2 = b.x + b.w
-  const y2 = b.y + b.h
-  return `M${b.x},${y2}V${b.y + r}Q${b.x},${b.y} ${b.x + r},${b.y}H${x2 - r}Q${x2},${b.y} ${x2},${b.y + r}V${y2}Z`
+/** Нарастающий итог: сколько набралось к концу каждого дня. */
+export function running(vals: number[]): number[] {
+  let sum = 0
+  return vals.map((v) => (sum += v))
 }
 
-/** Прошлый период ступенькой: ровная линия через весь день на его высоте, переход к следующему дню отвесно. */
-export function steps(vals: number[], w: number, h: number, top: number): string {
-  if (vals.length === 0) return ''
-  const slot = w / vals.length
-  const y = (v: number) => h - (Math.max(0, v) / top) * h
-  let d = `M0,${y(vals[0]!)}H${slot}`
-  for (let i = 1; i < vals.length; i++) d += `V${y(vals[i]!)}H${(i + 1) * slot}`
-  return d
+/** Точки линии итога: начало периода с нуля, дальше конец каждого дня. n дней периода занимают всю ширину w, у
+ * идущего дня точек может быть меньше. Итог ниже нуля лежит на нуле. */
+export function linePoints(totals: number[], n: number, w: number, h: number, top: number): Point[] {
+  const slot = n ? w / n : 0
+  return [{ x: 0, y: h }, ...totals.map((v, i) => ({ x: (i + 1) * slot, y: h - (Math.max(0, v) / top) * h }))]
+}
+
+export function linePath(pts: Point[]): string {
+  return pts.map((p, i) => `${i ? 'L' : 'M'}${round(p.x)},${round(p.y)}`).join('')
+}
+
+/** Просвет между линиями: ahead там, где этот период выше прошлого, behind где ниже. Линии одной сетки, поэтому
+ * каждый отрезок это трапеция, а где они пересеклись, два треугольника. */
+export function gaps(cur: Point[], prev: Point[]): { ahead: string; behind: string } {
+  const out = { ahead: '', behind: '' }
+  const n = Math.min(cur.length, prev.length)
+  for (let i = 1; i < n; i++) {
+    const [a, b, c, d] = [cur[i - 1]!, cur[i]!, prev[i - 1]!, prev[i]!]
+    const d0 = c.y - a.y
+    const d1 = d.y - b.y
+    if (d0 * d1 >= 0) {
+      if (d0 || d1) out[d0 + d1 > 0 ? 'ahead' : 'behind'] += poly([a, b, d, c])
+      continue
+    }
+    const f = d0 / (d0 - d1)
+    const m = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }
+    out[d0 > 0 ? 'ahead' : 'behind'] += poly([a, m, c])
+    out[d1 > 0 ? 'ahead' : 'behind'] += poly([m, b, d])
+  }
+  return out
+}
+
+const round = (v: number) => Math.round(v * 100) / 100
+const poly = (pts: Point[]) => linePath(pts) + 'Z'
+
+/** Разводит две подписи у правого края, чтобы они не легли друг на друга и не вышли за высоту h. */
+export function spread(a: number, b: number, gap: number, h: number): [number, number] {
+  if (Math.abs(a - b) >= gap) return [a, b]
+  const [top, low] = a <= b ? [a, b] : [b, a]
+  const mid = Math.min(h - gap / 2, Math.max(gap / 2, (top + low) / 2))
+  return a <= b ? [mid - gap / 2, mid + gap / 2] : [mid + gap / 2, mid - gap / 2]
+}
+
+/** Номер самого большого дня, -1 без оплат. */
+export function best(vals: number[]): number {
+  const max = Math.max(0, ...vals)
+  return max > 0 ? vals.indexOf(max) : -1
 }
 
 /** Дни группами по size от конца: последняя группа кончается сегодня, первая может быть короче. */

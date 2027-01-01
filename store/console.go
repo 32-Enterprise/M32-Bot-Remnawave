@@ -54,6 +54,13 @@ func (s *CoreStore) ChatBound(ctx context.Context) (bool, error) {
 	return bound, err
 }
 
+func (s *CoreStore) AnyPaid(ctx context.Context) (bool, error) {
+	var paid bool
+	err := s.db.R.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM payments WHERE status IN ('paid', 'refunded') AND paid_at IS NOT NULL)`).Scan(&paid)
+	return paid, err
+}
+
 // searchUsersSQL это запрос поиска абонентов: по номеру через первичный ключ и индекс tg_id, по началу ника
 // через индекс users_username (LIKE без учёта регистра идёт по индексу с NOCASE).
 func searchUsersSQL(q core.UserSearch, limit int) (string, []any) {

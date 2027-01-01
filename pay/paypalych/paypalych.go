@@ -35,7 +35,7 @@ const (
 )
 
 func init() {
-	settings.AddGateway("paypalych", "Карты и СБП",
+	settings.AddGateway("paypalych", "Карты и СБП (PayPalych)",
 		settings.Def{Key: keyToken, Kind: settings.KindString, Secret: true, Group: "pay.paypalych",
 			Desc: "API-токен из кабинета PayPalych (он же подписывает postback)"},
 		settings.Def{Key: keyShop, Kind: settings.KindString, Secret: true, Group: "pay.paypalych",

@@ -14,12 +14,12 @@
   "palette": {
     "name": "forest",
     "light": {
-      "bg": "#f3f0ea",
-      "surface": "#fffdf8",
-      "surface2": "#ebe7de",
-      "text": "#1d1c1a",
-      "hint": "#6f6b61",
-      "line": "#ddd8cb",
+      "bg": "#f5f6f6",
+      "surface": "#ffffff",
+      "surface2": "#eceeee",
+      "text": "#141615",
+      "hint": "#5b605e",
+      "line": "#e1e4e3",
       "accent": "#1f6f5c",
       "accent_text": "#ffffff",
       "link": "#1f6f5c",
@@ -28,12 +28,12 @@
       "warn": "#8f5c12"
     },
     "dark": {
-      "bg": "#121413",
-      "surface": "#1b1e1c",
-      "surface2": "#262a27",
-      "text": "#ece9e1",
-      "hint": "#959a91",
-      "line": "#2c312d",
+      "bg": "#0e100f",
+      "surface": "#161817",
+      "surface2": "#1f2221",
+      "text": "#e9ebea",
+      "hint": "#a0a5a3",
+      "line": "#2b2f2d",
       "accent": "#5fd1a7",
       "accent_text": "#0b1f17",
       "link": "#5fd1a7",
@@ -45,5 +45,5 @@
   "name": "VPN",
   "bot": "test_bot",
   "name_fallback": "VPN",
-  "icon": "/app/icon.png?v=default-1f6f5c-f3f0ea"
+  "icon": "/app/icon.png?v=default-1f6f5c-f5f6f6"
 }

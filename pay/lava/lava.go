@@ -1,7 +1,7 @@
 // Package lava это касса Lava (lava.ru, бизнес-API): счёт на оплату картой или СБП по ссылке.
 //
 // Запросы подписаны HMAC-SHA256 от точных байт тела секретным ключом (заголовок Signature).
-// Вебхук подписан дополнительным ключом так же и приходит в заголовке Authorization.
+// Вебхук подписан дополнительным ключом так же, подпись приходит в заголовке Signature или Authorization.
 package lava
 
 import (
@@ -161,16 +161,16 @@ type hookBody struct {
 	Amount    json.Number `json:"amount"`
 }
 
-// Verify сверяет подпись из заголовка Authorization с HMAC дополнительного ключа
-// от точных байт тела, как их подписала касса. Тело не пересобирается.
+// Verify сверяет подпись с HMAC дополнительного ключа от точных байт тела, как их подписала касса.
+// Тело не пересобирается. Подпись берётся из заголовка Signature (так в документации Lava) или Authorization
+// (так шлёт и проверяет SDK Lava): хватает верной в любом из них.
 func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	key := g.cfg.Secret(keyHook)
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxBody))
 	if err != nil {
 		return core.GatewayEvent{}, errors.New("вебхук кассы Lava не прочитан")
 	}
-	got, err := hex.DecodeString(strings.TrimSpace(r.Header.Get("Authorization")))
-	if key == "" || err != nil || !hmac.Equal(got, sign(body, key)) {
+	if key == "" || !signedBy(body, key, r.Header.Get("Signature"), r.Header.Get("Authorization")) {
 		return core.GatewayEvent{}, pay.ErrBadSignature
 	}
 	var h hookBody
@@ -223,6 +223,19 @@ func sign(body []byte, key string) []byte {
 	m := hmac.New(sha256.New, []byte(key))
 	m.Write(body)
 	return m.Sum(nil)
+}
+
+// signedBy говорит, что хотя бы одна из подписей (hex) это HMAC тела ключом. Сравнение за постоянное время.
+func signedBy(body []byte, key string, sigs ...string) bool {
+	want := sign(body, key)
+	ok := false
+	for _, s := range sigs {
+		got, err := hex.DecodeString(strings.TrimSpace(s))
+		if err == nil && hmac.Equal(got, want) {
+			ok = true
+		}
+	}
+	return ok
 }
 
 // call шлёт подписанный запрос. Ключи идут только в тело и заголовок, в ошибки не попадают.

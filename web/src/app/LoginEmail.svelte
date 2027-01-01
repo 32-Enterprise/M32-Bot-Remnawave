@@ -18,7 +18,7 @@
   let busy = $state(false)
   let failure = $state('')
 
-  /** Язык страницы уходит на сервер: на нём напишется письмо. */
+  /** Язык страницы уходит на сервер: на нём напишется письмо и заведётся новый аккаунт. */
   const lang = () => (typeof navigator === 'undefined' ? 'ru' : navigator.language.slice(0, 2).toLowerCase())
 
   async function send(e: Event) {
@@ -43,7 +43,7 @@
     busy = true
     failure = ''
     try {
-      await ep.emailVerify(email.trim(), code.trim())
+      await ep.emailVerify(email.trim(), code.trim(), lang())
       onDone()
     } catch (err) {
       failure = err instanceof ApiError ? err.message : $t('app.offline')

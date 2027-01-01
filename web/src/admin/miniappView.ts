@@ -4,7 +4,7 @@ import type { AdminSetting } from '../lib/types.gen'
 import { ApiError, errText } from './api'
 import { place } from './menu'
 
-// Раздел «Mini App»: режим бота, кнопка меню, название, вид, полный экран. Что включается вместе с режимом, решает
+// Mini App на «Бренде»: режим бота, кнопка меню, название, вид, полный экран. Что включается вместе с режимом, решает
 // ядро (core.SetAppMode), здесь только состояние из настроек и подписи.
 
 /** Вид в разделе: три встроенных и «Свой» (дизайн владельца во фрейме, app/design). */
@@ -19,7 +19,8 @@ export interface DesignSource {
 
 export interface AppState {
   on: boolean // bot.mode=app: бот открывает Mini App
-  menu: boolean // app.miniapp: кнопка меню бота открывает Mini App
+  menu: boolean // кнопка меню бота открывает Mini App: app.miniapp или значение, которое ядро держит вместо него
+  menuLocked: boolean // кнопку меню держит ядро (в режиме Mini App она всегда Mini App): переключатель недоступен
   name: string // app.name
   style: AdminStyle // app.style: вид кабинета
   design: DesignSource
@@ -32,9 +33,11 @@ export interface AppState {
 export function appState(items: AdminSetting[]): AppState {
   const by = new Map(items.map((s) => [s.key, s]))
   const val = (k: string) => by.get(k)?.value ?? ''
+  const forced = by.get('app.miniapp')?.forced ?? ''
   return {
     on: val('bot.mode') === 'app',
-    menu: val('app.miniapp') === 'true',
+    menu: (forced || val('app.miniapp')) === 'true',
+    menuLocked: forced !== '',
     name: val('app.name'),
     style: val('app.style') === CUSTOM_STYLE ? CUSTOM_STYLE : styleName(val('app.style')),
     design: { source: val('app.design_source') === 'url' ? 'url' : 'archive', url: val('app.design_url'), sha: val('app.design_sha') },

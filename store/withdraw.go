@@ -20,29 +20,47 @@ var refEarnedSQL = func() string {
 	return "ref_type IN (" + strings.Join(q, ", ") + ")"
 }()
 
-// refMoneySQL считает баланс, заработанное на друзьях, выплаченное, замороженное в открытой заявке и удержанное:
-// бонусы, начисленные позже границы ?2, без снятых долей, и время самого раннего из них.
-var refMoneySQL = `
-	WITH held AS (
-		SELECT l.created_at AS at, ` + refNetSQL + ` AS net
-		FROM ledger l WHERE l.user_id = ?1 AND ` + refEarnedSQL + ` AND l.created_at > ?2)
+// refHeldSQL это удержанные бонусы абонента ?1: заработанное на друзьях строками позже границы ?2 без снятых долей.
+var refHeldSQL = `WITH held AS (
+		SELECT l.id, l.created_at AS at, ` + refNetSQL + ` AS net
+		FROM ledger l WHERE l.user_id = ?1 AND ` + refEarnedSQL + ` AND l.created_at > ?2)`
+
+// refMoneySQL считает баланс, заработанное на друзьях, выплаченное, замороженное в открытой заявке и удержанное.
+var refMoneySQL = refHeldSQL + `
 	SELECT u.balance, ` + refEarnedOf("u.id") + `,
 		(SELECT COALESCE(SUM(amount), 0) FROM withdrawals WHERE user_id = u.id AND status = 'paid'),
 		(SELECT COALESCE(SUM(amount), 0) FROM withdrawals WHERE user_id = u.id AND status = 'open'),
-		(SELECT COALESCE(SUM(net), 0) FROM held WHERE net > 0),
-		(SELECT MIN(at) FROM held WHERE net > 0)
+		(SELECT COALESCE(SUM(net), 0) FROM held WHERE net > 0)
 	FROM users u WHERE u.id = ?1`
+
+// refHoldsSQL отдаёт удержанные бонусы по одному, ранние первыми.
+var refHoldsSQL = refHeldSQL + ` SELECT at, net FROM held WHERE net > 0 ORDER BY at, id`
 
 func refMoney(ctx context.Context, q querier, userID int64, heldAfter time.Time) (core.RefMoney, error) {
 	var m core.RefMoney
-	var from sql.NullInt64
 	err := q.QueryRowContext(ctx, refMoneySQL, userID, heldAfter.Unix()).
-		Scan(&m.Balance, &m.Earned, &m.Paid, &m.Pending, &m.Held, &from)
+		Scan(&m.Balance, &m.Earned, &m.Paid, &m.Pending, &m.Held)
 	if errors.Is(err, sql.ErrNoRows) {
 		return m, core.ErrNotFound
 	}
-	m.HeldFrom = unix(from)
-	return m, err
+	if err != nil {
+		return m, err
+	}
+	rows, err := q.QueryContext(ctx, refHoldsSQL, userID, heldAfter.Unix())
+	if err != nil {
+		return m, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var at int64
+		var h core.RefHold
+		if err := rows.Scan(&at, &h.Amount); err != nil {
+			return m, err
+		}
+		h.At = time.Unix(at, 0).UTC()
+		m.Holds = append(m.Holds, h)
+	}
+	return m, rows.Err()
 }
 
 func (s *CoreStore) RefMoney(ctx context.Context, userID int64, heldAfter time.Time) (core.RefMoney, error) {
@@ -53,17 +71,20 @@ func (t *coreTx) RefMoney(userID int64, heldAfter time.Time) (core.RefMoney, err
 	return refMoney(t.ctx, t.q, userID, heldAfter)
 }
 
-const withdrawCols = `id, user_id, amount, details, status, reason, admin_tg_id, created_at, decided_at`
+const withdrawCols = `id, user_id, amount, details, status, reason, admin_tg_id, created_at, taken_at, decided_at`
 
-func scanWithdrawal(r scanner) (core.Withdrawal, error) {
+// scanWithdrawal читает столбцы withdrawCols и после них столбцы more.
+func scanWithdrawal(r scanner, more ...any) (core.Withdrawal, error) {
 	var w core.Withdrawal
 	var status string
 	var created int64
-	var decided sql.NullInt64
-	if err := r.Scan(&w.ID, &w.UserID, &w.Amount, &w.Details, &status, &w.Reason, &w.AdminTg, &created, &decided); err != nil {
+	var taken, decided sql.NullInt64
+	dest := append([]any{&w.ID, &w.UserID, &w.Amount, &w.Details, &status, &w.Reason, &w.AdminTg, &created, &taken, &decided}, more...)
+	if err := r.Scan(dest...); err != nil {
 		return w, err
 	}
-	w.Status, w.CreatedAt, w.DecidedAt = core.WithdrawStatus(status), time.Unix(created, 0).UTC(), unix(decided)
+	w.Status, w.CreatedAt = core.WithdrawStatus(status), time.Unix(created, 0).UTC()
+	w.TakenAt, w.DecidedAt = unix(taken), unix(decided)
 	return w, nil
 }
 
@@ -88,6 +109,16 @@ func (t *coreTx) Withdrawal(id int64) (core.Withdrawal, error) { return t.withdr
 
 func (t *coreTx) OpenWithdrawal(userID int64) (core.Withdrawal, error) {
 	return t.withdrawal("user_id = ? AND status = 'open'", userID)
+}
+
+func (t *coreTx) TakeWithdrawal(id int64, at time.Time) (bool, error) {
+	res, err := t.q.ExecContext(t.ctx, "UPDATE withdrawals SET taken_at = ? WHERE id = ? AND status = 'open' AND taken_at IS NULL",
+		at.Unix(), id)
+	if err != nil {
+		return false, mapErr(err)
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
 }
 
 func (t *coreTx) CloseWithdrawal(w core.Withdrawal) (bool, error) {
@@ -150,15 +181,9 @@ func (s *CoreStore) Withdrawals(ctx context.Context, f core.WithdrawFilter, limi
 	var out []core.WithdrawRow
 	for rows.Next() {
 		var r core.WithdrawRow
-		w := &r.Withdrawal
-		var status string
-		var created int64
-		var decided sql.NullInt64
-		if err := rows.Scan(&w.ID, &w.UserID, &w.Amount, &w.Details, &status, &w.Reason, &w.AdminTg, &created, &decided,
-			&r.TgID, &r.Username, &r.Email); err != nil {
+		if r.Withdrawal, err = scanWithdrawal(rows, &r.TgID, &r.Username, &r.Email); err != nil {
 			return nil, err
 		}
-		w.Status, w.CreatedAt, w.DecidedAt = core.WithdrawStatus(status), time.Unix(created, 0).UTC(), unix(decided)
 		out = append(out, r)
 	}
 	return out, rows.Err()

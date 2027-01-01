@@ -65,7 +65,8 @@
       await load()
       return true
     } catch (e) {
-      if (keyed && e instanceof ApiError) keys.done(path, body)
+      // Без кода ответил прокси, а не Worker: действие могло пройти, повтор пойдёт с тем же ключом.
+      if (keyed && e instanceof ApiError && e.body.code) keys.done(path, body)
       error = errText(e)
       return false
     }

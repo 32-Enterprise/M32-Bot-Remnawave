@@ -45,7 +45,8 @@ type MigUser struct {
 type MigSub struct {
 	Ref          int64  // исходный id подписки
 	UserRef      int64  // исходный id абонента
-	PanelUUID    string // UUID пользователя панели, пусто если бот его не знает
+	PanelUUID    string // UUID пользователя панели 2.x, пусто если бот его не знает
+	PanelID      int64  // номер пользователя панели 3.x, 0 если бот его не знает
 	ShortUUID    string
 	SubURL       string
 	ExpireAt     time.Time

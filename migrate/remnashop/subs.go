@@ -43,6 +43,7 @@ func (bl *builder) sub(r *field.Rec) {
 			r.Warn("user_remna_id: не UUID, связь с панелью не перенесена")
 		}
 	}
+	s.PanelID = r.PanelID("remnawave_user_id") // remnashop для панели 3.x хранит номер вместо UUID
 	if s.SubURL = r.Str("url", 2048); s.SubURL != "" && !field.URL(s.SubURL) {
 		r.Warn("url: не ссылка http или https, не перенесена")
 		s.SubURL = ""

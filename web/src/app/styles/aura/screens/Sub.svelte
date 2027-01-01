@@ -1,6 +1,7 @@
 <script lang="ts">
   // Подписка: тариф, состояние строкой, срок, трафик и устройства, «Подключить» и «Продлить», автопродление
   // переключателем, автоплатёж и ждущая смена, докупка, ссылка подписки и выход в браузере (model/sub.svelte.ts).
+  // Без подписки «Купить» и тот же выход в браузере.
   import Async from '../../../../lib/Async.svelte'
   import { useT } from '../../../../lib/context'
   import { devices, money, traffic } from '../../../../lib/texts'
@@ -55,7 +56,7 @@
           <ul class="au-group compact">
             {#each m.addons.traffic as p (p.gb)}
               <li>
-                <button class="au-row" type="button" disabled={act.busy} onclick={() => act.buyTraffic(p.gb)}>
+                <button class="au-row" type="button" disabled={act.busy} onclick={() => act.buyTraffic(p.gb, p.price)}>
                   <span class="txt"><span class="t">{$t('app.sub_add_traffic', { gb: p.gb })}</span></span>
                   <span class="val link num">{money($t, p.price, m.lang)}</span>
                 </button>
@@ -63,7 +64,7 @@
             {/each}
             {#if m.addons.device_price > 0}
               <li>
-                <button class="au-row" type="button" disabled={act.busy} onclick={() => act.buyDevice()}>
+                <button class="au-row" type="button" disabled={act.busy} onclick={() => act.buyDevice(m.addons.device_price)}>
                   <span class="txt"><span class="t">{$t('app.sub_add_device')}</span></span>
                   <span class="val link num">{money($t, m.addons.device_price, m.lang)}</span>
                 </button>
@@ -85,17 +86,17 @@
           <span class="txt"><span class="t">{$t(act.asking === 'revoke' ? 'app.sub_revoke_confirm' : 'app.sub_revoke')}</span></span>
         </button>
         <p class="au-note">{$t('app.sub_revoke_hint')}</p>
+      {/if}
 
-        {#if !tg}
-          <div class="out">
-            <button class="btn wide quiet" type="button" onclick={() => app.session.logout(false)}>{$t('app.logout')}</button>
-            {#if act.asking === 'all'}
-              <button class="btn wide danger" type="button" onclick={() => app.session.logout(true)}>{$t('app.logout_all_confirm')}</button>
-            {:else}
-              <button class="btn wide quiet" type="button" onclick={() => (act.asking = 'all')}>{$t('app.logout_all')}</button>
-            {/if}
-          </div>
-        {/if}
+      {#if !tg}
+        <div class="out">
+          <button class="btn wide quiet" type="button" onclick={() => app.session.logout(false)}>{$t('app.logout')}</button>
+          {#if act.asking === 'all'}
+            <button class="btn wide danger" type="button" onclick={() => app.session.logout(true)}>{$t('app.logout_all_confirm')}</button>
+          {:else}
+            <button class="btn wide quiet" type="button" onclick={() => (act.asking = 'all')}>{$t('app.logout_all')}</button>
+          {/if}
+        </div>
       {/if}
     {/snippet}
   </Async>

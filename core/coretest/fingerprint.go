@@ -16,7 +16,7 @@ func (s *Store) Fingerprint() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := *s.st
-	st.audit, st.notices, st.nextID = nil, nil, 0
+	st.audit, st.notices, st.reqs, st.nextID = nil, nil, nil, 0
 	st.tasks = slices.DeleteFunc(slices.Clone(st.tasks), func(r taskRow) bool {
 		return r.Kind == core.KindNotifyAdmin || r.Kind == core.KindNotifyOwner
 	})

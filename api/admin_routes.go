@@ -117,12 +117,16 @@ func (a *adminAPI) routes() []adminRoute {
 		{"POST /api/admin/notifications/check", core.PermOwner, a.notifyCheck},
 		{"POST /api/admin/notifications/topics", core.PermOwner, a.notifyTopics},
 		{"POST /api/admin/notifications/unbind", core.PermOwner, a.notifyUnbind},
+		{"GET /api/admin/setup", core.PermOwner, a.setupGet},
+		{"POST /api/admin/setup/check", core.PermOwner, a.setupCheck},
+		{"POST /api/admin/setup/hide", core.PermOwner, a.setupHide},
 
 		{"GET /api/admin/payments", core.PermStats, a.paymentsList},
 		{"POST /api/admin/payments/{id}/confirm", core.PermGrant, a.paymentConfirm},
 		{"POST /api/admin/payments/{id}/refund", core.PermOwner, a.paymentRefund},
 		{"GET /api/admin/withdrawals", core.PermGrant, a.withdrawalsList},
 		{"GET /api/admin/withdrawals/{id}", core.PermGrant, a.withdrawalCard},
+		{"POST /api/admin/withdrawals/{id}/take", core.PermGrant, a.withdrawalTake},
 		{"POST /api/admin/withdrawals/{id}/paid", core.PermGrant, a.withdrawalPaid},
 		{"POST /api/admin/withdrawals/{id}/reject", core.PermGrant, a.withdrawalReject},
 	}

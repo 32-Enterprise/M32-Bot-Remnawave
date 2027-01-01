@@ -63,6 +63,9 @@ var permTable = map[string]permCase{
 	"SupportUser": {need(core.PermSupport), "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.SupportUser(ctx, a, supportChat, supportMsg))
 	}},
+	"SupportReplied": {need(core.PermSupport), "", func(ctx context.Context, f *permFix, a core.Actor) error {
+		return f.c.SupportReplied(ctx, a, f.user.ID, "Здравствуйте")
+	}},
 	"AdminSearch": {anyAdmin, "", func(ctx context.Context, f *permFix, a core.Actor) error {
 		return errOf(f.c.AdminSearch(ctx, a, "ivan"))
 	}},

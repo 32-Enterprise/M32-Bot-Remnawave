@@ -51,7 +51,7 @@ describe('статус платежа', () => {
     const { w, start, payment } = watch(async () => pending, 5000)
     start()
     await vi.advanceTimersByTimeAsync(9000)
-    expect(w.gaveUp).toBe(true)
+    expect(w.gaveUp).toBe('app.pay_gave_up')
     const s = watch(async () => pending)
     s.start()
     await vi.advanceTimersByTimeAsync(0)
@@ -59,6 +59,15 @@ describe('статус платежа', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     expect(s.payment).toHaveBeenCalledOnce()
     expect(payment.mock.calls.length).toBeGreaterThan(1)
+  })
+
+  it('платёж на проверке: опрос кончился, текст о проверке, это не отказ', async () => {
+    const { w, start, payment } = watch(async () => ({ ...pending, status: 'review' }))
+    start()
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(payment).toHaveBeenCalledOnce()
+    expect(w.gaveUp).toBe('app.pay_review')
+    expect(paymentLost(w.payment)).toBe(false)
   })
 
   it('неудачные статусы', () => {

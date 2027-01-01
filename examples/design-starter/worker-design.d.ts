@@ -227,6 +227,9 @@ export interface SubView {
     extra_traffic_bytes: number;
     extra_devices: number;
     next: NextPlanView | null;
+    renew_amount: number;
+    renew_at: string | null;
+    renew_autopay: boolean;
 }
 export interface TariffView {
     id: number;
@@ -252,7 +255,10 @@ export type HapticKind = 'light' | 'success' | 'error' | 'warning';
 /** Параметры методов. Метод без параметров: p нет или пустой объект. */
 export interface MethodParams {
     me: void;
-    tariffs: void;
+    /** Тарифы себе: продаваемые и тариф своей подписки, даже скрытый. gift: только продаваемые, из них выбирают подарок. */
+    tariffs: {
+        gift?: boolean;
+    };
     quote: {
         tariff_id: number;
         days: number;
@@ -475,6 +481,10 @@ export interface BridgeError {
         balance: number;
         missing: number;
     };
+    /** Пробному нужна подписка на канал: ссылка на канал, её можно открыть через openLink. */
+    channel?: {
+        url: string;
+    };
 }
 export interface Hello {
     wd: 'hello';
@@ -518,11 +528,13 @@ export declare const SDK_VERSION = "1.0.0";
 /** Версия протокола моста. */
 export declare const PROTOCOL = 1;
 /** Ошибка метода: код ядра Worker (E....) или моста (E7xxx) и текст на языке абонента, его можно показать как есть.
- * Не хватает денег: money с ценой, балансом и недостачей в копейках. E7010: кабинет не ответил на connect. */
+ * Не хватает денег: money с ценой, балансом и недостачей в копейках. Пробному нужна подписка на канал (E3011):
+ * channel со ссылкой на канал. E7010: кабинет не ответил на connect. */
 export declare class DesignError extends Error {
     readonly code: string;
     readonly text: string;
     readonly money?: BridgeError['money'];
+    readonly channel?: BridgeError['channel'];
     constructor(e: BridgeError);
 }
 /** Аргументы метода: без параметров пусто, с необязательными можно не передавать. */
@@ -568,7 +580,7 @@ export interface Design extends Helpers {
     };
 }
 export interface ConnectOptions {
-    /** Сколько ждать кабинет, мс. По умолчанию 10 000. */
+    /** Сколько ждать ответа кабинета на hello, мс. По умолчанию 10 000. Дальше connect ждёт входа абонента без предела. */
     timeoutMs?: number;
     /** Ставить ли тему на корень страницы: data-theme и переменные --wd-*. По умолчанию да. */
     theme?: boolean;

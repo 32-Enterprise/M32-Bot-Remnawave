@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -37,6 +38,35 @@ func TestOwnerAttr(t *testing.T) {
 		if a, err := ownerAttr(0, c.path, c.own); err == nil || a != nil {
 			t.Errorf("%s: должен быть отказ, получили %+v %v", name, a, err)
 		}
+	}
+}
+
+// restore от root при папке базы пользователя службы отказывает и называет команду от него: база из бэкапа
+// принадлежит тому, кто запустил restore, а от root служба её не откроет.
+func TestRestoreUserProblem(t *testing.T) {
+	const file = "/var/lib/worker/backups/worker-20261101-030000.db.enc"
+	var asked string
+	owner := func(uid uint32) func(string) (uint32, uint32, error) {
+		return func(dir string) (uint32, uint32, error) { asked = dir; return uid, uid, nil }
+	}
+	err := restoreUserProblem(0, "/var/lib/worker/worker.db", file, owner(998))
+	if err == nil || !strings.Contains(err.Error(), "sudo -u worker worker restore "+file) {
+		t.Errorf("root и папка worker: ждали отказ с командой от worker, получили %v", err)
+	}
+	if asked != "/var/lib/worker" {
+		t.Errorf("проверена папка %q, ждали папку базы", asked)
+	}
+	// Не root: restore идёт от текущего пользователя. Root и папка root: база и так принадлежит root.
+	if err := restoreUserProblem(1000, "/var/lib/worker/worker.db", file, owner(998)); err != nil {
+		t.Errorf("не root: %v", err)
+	}
+	if err := restoreUserProblem(0, "/root/worker.db", file, owner(0)); err != nil {
+		t.Errorf("root и папка root: %v", err)
+	}
+	// Владелец папки не определился: отказ.
+	failing := func(string) (uint32, uint32, error) { return 0, 0, errors.New("нет папки") }
+	if err := restoreUserProblem(0, "/нет/worker.db", file, failing); err == nil {
+		t.Error("владелец папки не определился, а restore от root пропущен")
 	}
 }
 

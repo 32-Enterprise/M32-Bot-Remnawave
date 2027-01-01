@@ -56,6 +56,13 @@ func (t *coreTx) CloseUserSessions(userID int64, at time.Time) error {
 	return err
 }
 
+func (t *coreTx) CloseTgSessions(userID, tgID int64, at time.Time) error {
+	_, err := t.q.ExecContext(t.ctx, `UPDATE user_sessions SET closed_at = ?1 WHERE user_id = ?2 AND closed_at IS NULL
+		AND (kind = ?3 OR token_hash IN (SELECT session_hash FROM user_logins WHERE tg_id = ?4 AND session_hash IS NOT NULL))`,
+		at.Unix(), userID, string(core.SessionTg), tgID)
+	return err
+}
+
 const userLoginCols = `id, id_hash, nonce_hash, code, tg_id, ip, agent, created_at, expires_at, answer, answered_at, used_at, session_hash`
 
 func scanUserLogin(r scanner) (core.UserLogin, error) {
@@ -115,8 +122,10 @@ func (t *coreTx) PruneCabinet(before time.Time) error {
 	if _, err := t.q.ExecContext(t.ctx, "DELETE FROM email_codes WHERE expires_at < ?", before.Unix()); err != nil {
 		return err
 	}
-	// Отметки ключей повтора покупок нужны на время, пока страница может повторить запрос.
-	if _, err := t.q.ExecContext(t.ctx, `DELETE FROM notices WHERE kind LIKE 'req\_%' ESCAPE '\' AND sent_at < ?`, before.Unix()); err != nil {
+	// Отметки ключей повтора покупок нужны на время, пока страница может повторить запрос. Отметка выдачи дней
+	// остаётся: кнопка «+7 дней» под событием срабатывает один раз навсегда.
+	if _, err := t.q.ExecContext(t.ctx, `DELETE FROM notices WHERE kind LIKE 'req\_%' ESCAPE '\' AND kind <> ? AND sent_at < ?`,
+		core.GrantMark, before.Unix()); err != nil {
 		return err
 	}
 	// Отметки недостач для сводки хранятся 30 дней: before это «сейчас минус сутки», поэтому отступаем ещё на 29.

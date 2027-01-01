@@ -6,7 +6,7 @@ import type { GatewayView, MeResponse } from '../../lib/types.gen'
 import type { Loader } from '../../lib/view'
 import { bridgeFail, BridgeFail, watched } from '../model/bridge'
 import { BuyFlow, periodOf } from '../model/buy.svelte'
-import { giftsLoader, tariffsLoader } from '../model/data'
+import { giftTariffsLoader, giftsLoader, tariffsLoader } from '../model/data'
 import type { ModelDeps } from '../model/deps'
 import { GiftFlow } from '../model/gift.svelte'
 import { paymentLost, PaymentWatch } from '../model/pay.svelte'
@@ -17,7 +17,7 @@ import type { MethodParams, PayResult } from './protocol'
 export type Action = PayResult['action']
 export type MoneyAsk = ({ action: 'topup' } & MethodParams['topup']) | ({ action: 'buy' | 'trialPaid' | 'giftBuy' } & MethodParams['buy'])
 
-/** Шаг листа: цена и списание с баланса, выбор кассы, реквизиты ручной кассы, ожидание платежа. */
+/** Шаг листа: цена и списание с баланса, выбор кассы (amount: сколько нужно), реквизиты ручной кассы, ожидание платежа. */
 export type Step = { kind: 'confirm' } | { kind: 'topup'; amount: number } | { kind: 'manual'; details: string; id: number } | { kind: 'wait'; id: number }
 
 /** Опрос платежа из листа: пауза и предел ожидания, как на экране оплаты встроенного вида. */
@@ -45,6 +45,8 @@ export class MoneySheet {
   result = $state<PayResult | null>(null)
   /** Поток пополнения, как на встроенном экране: галка автоплатежа, условия и счёт с согласием. */
   topupFlow = $state<TopupFlow | null>(null)
+  /** Наименьшие суммы касс из отказов сервера, копейки. */
+  #mins = $state<Record<string, number>>({})
   #d: ModelDeps
   #onPay: (r: PayResult) => void
   #w: Watched | null = null
@@ -72,6 +74,11 @@ export class MoneySheet {
     return on(this.gateway) ? this.gateway : (this.gateways.find((g) => on(g.name))?.name ?? '')
   }
 
+  /** Сумма счёта: сколько нужно, а если касса столько не берёт, её минимум. */
+  get amount(): number {
+    return this.step.kind === 'topup' ? Math.max(this.step.amount, this.#mins[this.gate] ?? 0) : 0
+  }
+
   #fail(code: string) {
     return bridgeFail(code, get(this.#d.t))
   }
@@ -89,6 +96,7 @@ export class MoneySheet {
     this.topupFlow = this.#flows.topup
     Object.assign(this, { ask, price: null, queuedAt: null, title: '', failure: '', busy: false, watch: null, result: null })
     this.#shown = null
+    this.#mins = {}
     this.gateways = gateways
     this.gateway = (ask.action === 'topup' && ask.gateway) || gateways[0]?.name || ''
     this.balance = me.data.balance
@@ -103,7 +111,8 @@ export class MoneySheet {
   async #loadPrice(ask: Exclude<MoneyAsk, { action: 'topup' }>): Promise<void> {
     const w = this.#w!
     const buy = this.#flows!.buy
-    const tariffs = tariffsLoader(w.d, { auto: false })
+    // Подарок выбирают из продаваемых тарифов, покупку себе из своих: там и тариф подписки, даже скрытый.
+    const tariffs = (ask.action === 'giftBuy' ? giftTariffsLoader : tariffsLoader)(w.d, { auto: false })
     await Promise.all([tariffs.reload(), ask.action === 'buy' ? buy.loadQuote(ask.tariff_id, ask.days) : null])
     if (this.#w !== w) return
     const list = get(tariffs)
@@ -155,8 +164,9 @@ export class MoneySheet {
       const me = get(this.#d.me)
       if (me.status === 'ready' && me.data.paid_trial) this.price = me.data.paid_trial.price
     } else {
-      await f.gift.pay(ask.tariff_id, ask.days)
+      await f.gift.pay(ask.tariff_id, ask.days, this.price)
       failure = f.gift.failure
+      if (failure) await this.#loadPrice(ask) // цена могла измениться (E3016): лист показывает ту, что сейчас
     }
     if (this.#w !== w) return
     this.busy = false
@@ -166,7 +176,8 @@ export class MoneySheet {
     else this.#final({ action: ask.action, status: 'paid', ...(f.gift.bought ? { gift: f.gift.bought } : {}) })
   }
 
-  /** Счёт в кассе на сумму шага. Зовётся прямо из нажатия: окно оплаты в браузере открывается до ответа сервера. */
+  /** Счёт в кассе. Зовётся прямо из нажатия: окно оплаты в браузере открывается до ответа сервера. Сумма меньше
+   * минимума кассы: лист остаётся на шаге, кнопка предлагает минимум. */
   async topup(): Promise<void> {
     const w = this.#w
     const f = this.#flows
@@ -176,13 +187,16 @@ export class MoneySheet {
     this.failure = ''
     w.d.router.replace('')
     const me = get(this.#d.me)
-    await f.topup.create(gate, this.step.amount, autopayChoice(me.status === 'ready' ? me.data : null))
+    await f.topup.create(gate, this.amount, autopayChoice(me.status === 'ready' ? me.data : null))
     if (this.#w !== w) return
     this.busy = false
     const paying = /^\/pay\/(\d+)$/.exec(w.d.router.last())
     if (paying) this.#wait(Number(paying[1]))
     else if (f.topup.manual) this.step = { kind: 'manual', details: f.topup.manual.details, id: f.topup.manual.payment_id }
-    else if (f.topup.failure) this.#show(w.failure(), f.topup.failure)
+    else if (f.topup.failure) {
+      if (f.topup.min > 0) this.#mins[gate] = f.topup.min
+      this.#show(w.failure(), f.topup.failure)
+    }
   }
 
   /** Ручная касса: абонент перевёл по реквизитам, дальше ожидание платежа. */
@@ -248,10 +262,11 @@ export class MoneySheet {
     this.#close(r)
   }
 
-  /** Закрыть лист кнопкой или фоном. Идёт ожидание: ответ pending, опрос продолжается до итога. */
+  /** Закрыть лист кнопкой, фоном, Escape или «Назад» Telegram. Идёт списание или счёт в кассе: лист не закрывается,
+   * иначе дизайн получил бы E7005 при уже списанных деньгах. Идёт ожидание: ответ pending, опрос продолжается до итога. */
   close(): void {
     const ask = this.ask
-    if (!ask) return
+    if (!ask || this.busy) return
     const step = this.step
     if (this.result) return this.#close(this.result)
     if (step.kind === 'wait') return this.#close({ action: ask.action, status: 'pending', payment_id: step.id })

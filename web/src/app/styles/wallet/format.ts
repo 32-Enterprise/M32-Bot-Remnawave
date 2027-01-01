@@ -1,6 +1,5 @@
 // Подписи «Кошелька»: дата словами, сумма с отдельным знаком валюты, значок операции.
 import { amount, type Translate } from '../../../lib/texts'
-import type { WIcon } from './icons'
 
 /** Число и месяц словами: «30 декабря». */
 export function dayMonth(iso: string, lang: string): string {
@@ -15,22 +14,6 @@ export function moneyParts(t: Translate, kop: number, lang: string): { before: s
   const num = amount(kop, lang)
   if (at < 0) return { before: '', num, after: '' }
   return { before: whole.slice(0, at), num, after: whole.slice(at + mark.length) }
-}
-
-const OPS: Record<string, WIcon> = {
-  topup: 'plus',
-  buy: 'renew',
-  promo: 'ticket',
-  referral: 'users',
-  refund: 'wallet',
-  withdraw: 'coin',
-  admin: 'wallet',
-  import: 'history',
-}
-
-/** Значок строки истории по причине движения. */
-export function opIcon(reason: string): WIcon {
-  return OPS[reason] ?? 'wallet'
 }
 
 /** Текст по ключу, где одно подставленное значение выделяется разметкой: части до него, оно само и после. */

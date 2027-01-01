@@ -17,6 +17,7 @@
   import type { Shown } from '../app/previewMount'
   import type { StyleName } from '../app/styles/names'
   import type { Translate } from '../lib/texts'
+  import type { PaletteView } from '../lib/types.gen'
   import { errText } from './api'
   import { cabinetTexts } from './customView'
   import { frameSheets, withSheets } from './kabSheets'
@@ -26,8 +27,9 @@
 
   // Главная вида кабинета в рамке телефона: тот же код, что у абонента, на примере (app/preview.ts), без iframe
   // и без запросов к API кабинета. Кабинет живёт в тени (shadow DOM) с корнем .kab: на нём вид, тема админки
-  // и палитра бренда. Новый вид встаёт, когда его кусок загрузился, до того виден прежний.
-  let { style, name }: { style: StyleName; name: string } = $props()
+  // и палитра (черновик цвета или сохранённая палитра бренда). Новый вид встаёт, когда его кусок загрузился,
+  // до того виден прежний.
+  let { style, name, palette = null }: { style: StyleName; name: string; palette?: PaletteView | null } = $props()
 
   let host: HTMLDivElement
   let frame = $state<HTMLDivElement | null>(null)
@@ -37,6 +39,7 @@
   let shown = $state.raw<Shown | null>(null)
   let error = $state('')
   let seq = 0
+  const pal = $derived(palette ?? session.me?.palette ?? null)
 
   function themeSide(): 'light' | 'dark' {
     return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
@@ -55,13 +58,13 @@
     try {
       const kab = await loadKab()
       const view = await withSheets(document, () => kab.loadStyle(s))
-      const palette = session.me?.palette
-      if (my !== seq || !frame || !target || !palette) return
+      const p = pal
+      if (my !== seq || !frame || !target || !p) return
       ;(frame.getRootNode() as ShadowRoot).adoptedStyleSheets = frameSheets(document, kab.FRAME_CSS)
       shown?.stop()
       frame.dataset.style = s
       target.scrollTop = 0
-      shown = kab.showHome(target, view, { style: s, t: tr, palette, appName: name.trim(), state: 'active' })
+      shown = kab.showHome(target, view, { style: s, t: tr, palette: p, appName: name.trim(), state: 'active' })
       error = ''
     } catch (e) {
       if (my === seq) error = `Макет не загрузился: ${errText(e)}. Обновите страницу`
@@ -95,7 +98,7 @@
   })
 
   $effect(() => {
-    const p = session.me?.palette
+    const p = pal
     if (!frame) return
     frame.dataset.theme = side
     if (p) applyPalette(frame, p[side])

@@ -197,7 +197,7 @@ func (u *updater) rollback(ctx context.Context, oldPath, backupPath string, befo
 		}
 		if err != nil {
 			return fmt.Errorf("новая версия не поднялась (%v), прежний бинарник вернул, но схема базы уже новее его, "+
-				"а восстановить базу не вышло: %v; остановите службу и выполните: worker restore %s", cause, err, backupPath)
+				"а восстановить базу не вышло: %v; остановите службу и выполните: %s", cause, err, restoreHint(backupPath))
 		}
 		fmt.Fprintf(u.Out, "Схема базы успела измениться: база восстановлена из бэкапа %s.\n", backupPath)
 		fmt.Fprintln(u.Out, "Внимание: записи за время работы новой версии (оплаты, новые абоненты, покупки) в восстановленной базе "+
@@ -371,6 +371,8 @@ func fileSum(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
+// copyFile копирует бинарник. Права 755 ставятся на открытом файле, как в download: umask процесса (077) их не
+// урезает, а копию прежнего бинарника откат возвращает на место, и её запускает служба от пользователя worker.
 func copyFile(src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
@@ -382,9 +384,12 @@ func copyFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		return err
+	_, err = io.Copy(out, in)
+	if err == nil {
+		err = out.Chmod(0o755)
 	}
-	return out.Close()
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	return err
 }

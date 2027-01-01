@@ -24,8 +24,14 @@ export interface Loader<T> extends Readable<View<T>> {
   refresh(): Promise<void>
 }
 
+/** Загрузчик, в который можно положить готовые данные: ответ действия уже несёт свежий экран. */
+export interface DataLoader<T> extends Loader<T> {
+  /** Показать данные сразу, без запроса. Запрос, начатый раньше, их уже не перезапишет. */
+  set(data: T): void
+}
+
 /** Загрузчик данных экрана. Если запросов несколько подряд, в экран попадает ответ последнего. */
-export function createLoader<T>(fn: () => Promise<T>, opts: { auto?: boolean } = {}): Loader<T> {
+export function createLoader<T>(fn: () => Promise<T>, opts: { auto?: boolean } = {}): DataLoader<T> {
   const store = writable<View<T>>({ status: 'loading' })
   let seq = 0
   async function run(silent: boolean): Promise<void> {
@@ -38,10 +44,14 @@ export function createLoader<T>(fn: () => Promise<T>, opts: { auto?: boolean } =
       if (mine === seq && !(silent && isNetwork(e))) store.set(failView(e))
     }
   }
-  const loader: Loader<T> = {
+  const loader: DataLoader<T> = {
     subscribe: store.subscribe,
     reload: () => run(false),
     refresh: () => run(true),
+    set: (data) => {
+      seq++
+      store.set({ status: 'ready', data })
+    },
   }
   if (opts.auto !== false) void run(false)
   return loader

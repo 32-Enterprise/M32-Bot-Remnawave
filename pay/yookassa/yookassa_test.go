@@ -262,11 +262,13 @@ func TestRefund(t *testing.T) {
 	f.set("full", remote{status: "succeeded", value: "5.00", meta: "9", refunded: "5.00"})
 	f.set("part", remote{status: "succeeded", value: "5.00", meta: "9", refunded: "1.00"})
 	ev, err := g.Verify(refundHook("full"))
-	if err != nil || ev.Status != core.PayRefunded || ev.ExternalID != "full" {
+	if err != nil || ev.Status != core.PayRefunded || ev.ExternalID != "full" || ev.Refunded != 0 {
 		t.Fatalf("полный возврат: %+v %v", ev, err)
 	}
-	if ev, err := g.Verify(refundHook("part")); err != nil || ev.Status != core.PayPending {
-		t.Fatalf("частичный возврат не должен отменять зачисление: %+v %v", ev, err)
+	// Частичный возврат приходит с суммой: ядро по ней не отменяет зачисление, а шлёт тревогу админам.
+	ev, err = g.Verify(refundHook("part"))
+	if err != nil || ev.Status != core.PayRefunded || ev.Refunded != 100 || ev.PaymentID != 9 || ev.ExternalID != "part" {
+		t.Fatalf("частичный возврат: %+v %v", ev, err)
 	}
 	if _, err := g.Verify(refundHook("")); err != pay.ErrBadSignature {
 		t.Fatalf("возврат без платежа: %v", err)

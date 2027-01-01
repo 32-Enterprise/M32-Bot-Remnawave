@@ -103,7 +103,7 @@
     {#each TASKS as t (t.id)}
       {@const n = full.tasks.find((x) => x.id === t.id)?.count ?? 0}
       <a href={place('settings', t.id)} class:on={at === t.id} aria-current={at === t.id ? 'true' : undefined} onclick={() => go({ task: t.id })}
-        ><Icon name={t.icon} /><b>{t.title}</b><span class="c">{n}</span></a
+        ><b>{t.title}</b><span class="c">{n}</span></a
       >
     {/each}
     <p class="rnote">Всё, что меняет деньги и доступ, сохраняется после «Да» владельца в боте. Такие строки отмечены замком.</p>

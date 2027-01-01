@@ -1,5 +1,7 @@
 package bot
 
+import "github.com/32-Enterprise/worker/core"
+
 // parents это карта «экран → действие экрана, с которого на него пришли». По ней кнопка «← Назад» ведёт на шаг
 // назад по пути, а не в меню. Родитель меню (m) даёт кнопку «← Меню». Экран, которого здесь нет, кнопку «Назад»
 // не получит: up на нём падает, а тест сверяет каждый вызов up с картой.
@@ -43,16 +45,27 @@ var parents = map[string]string{
 }
 
 // up это ряд с кнопкой шага назад с экрана screen. args это аргументы экрана-родителя, например тариф.
+// Раздел родителя выключен (кассы под покупку при выключенном балансе): шаг назад ведёт в меню.
 func (b *Bot) up(r *req, screen string, args ...any) []Button {
 	act, ok := parents[screen]
 	if !ok {
 		panic("bot: у экрана нет родителя в parents: " + screen)
 	}
-	if act == "m" {
+	if act == "m" || !b.sectionOn(r, act) {
 		return []Button{b.btn(r, "btn.menu", "m")}
 	}
 	if menuAct(act) && b.appMode(r) {
 		args = append(args, noticeArg) // в режиме Mini App сюда пришли действием: шаг назад ведёт в раздел
 	}
 	return []Button{b.btn(r, "btn.back", data(act, args...))}
+}
+
+// sectionOn говорит, что раздел действия act включён. Действие выключенного раздела отвечает «раздел недоступен»
+// (E1007), поэтому кнопки на него не ставятся. tp здесь это пополнение без суммы, оно в разделе баланса.
+func (b *Bot) sectionOn(r *req, act string) bool {
+	f := menuItems[act].feature
+	if act == "tp" {
+		f = core.FeatureBalance
+	}
+	return f == "" || b.feature(r, f)
 }

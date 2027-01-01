@@ -141,6 +141,50 @@ func TestVerify(t *testing.T) {
 	}
 }
 
+// Донат, которому на настоящем ядре не нашлось ожидающего платежа (абонент ввёл не ту сумму, счёт истёк,
+// пришёл ежемесячный донат), не теряется молча: сам он не зачисляется, как оплата не на ту сумму, но админы
+// получают тревогу, а абонент «платёж на проверке». Повтор уведомления второй тревоги не даёт.
+func TestUnmatchedDonationAlerts(t *testing.T) {
+	g := New(cfg{keyAPI: apiKey, keyLink: "https://t.me/tribute/app?startapp=dAbC"})
+	e := gatewaytest.NewEnv(t, g)
+	g.Pending = func(ctx context.Context, tg, amount int64, key string) (core.Payment, error) {
+		return e.Core.FindPending(ctx, "tribute", tg, amount, key)
+	}
+	if _, _, err := e.Core.CreatePayment(t.Context(), e.User.ID, "tribute", 50000); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if w := e.Post(donation(t, "new_donation.json", apiKey, 49900, "")); w.Code != http.StatusOK {
+			t.Fatalf("вебхук: код %d", w.Code)
+		}
+	}
+	count := func(keys []string, key string) int {
+		n := 0
+		for _, k := range keys {
+			if k == key {
+				n++
+			}
+		}
+		return n
+	}
+	if b := e.Balance(t); b != 0 {
+		t.Fatalf("донат не на ту сумму зачислен: %d", b)
+	}
+	if n := count(e.AdminKeys(t), "admin.pay_unmatched"); n != 1 {
+		t.Fatalf("тревог админам %d, ждали 1: %v", n, e.AdminKeys(t))
+	}
+	if n := count(e.NotifyKeys(t), "notify.pay_review"); n != 1 {
+		t.Fatalf("абоненту «платёж на проверке» %d раз, ждали 1: %v", n, e.NotifyKeys(t))
+	}
+	// Донат на сумму счёта зачисляется как раньше и тревоги не даёт.
+	if w := e.Post(donation(t, "new_donation.json", apiKey, 50000, "2026-11-20T11:00:00.000Z")); w.Code != http.StatusOK || e.Balance(t) != 50000 {
+		t.Fatalf("донат на сумму счёта: код %d, баланс %d", w.Code, e.Balance(t))
+	}
+	if n := count(e.AdminKeys(t), "admin.pay_unmatched"); n != 1 {
+		t.Fatalf("тревог админам %d после доната на сумму счёта", n)
+	}
+}
+
 func TestCreateAndStatus(t *testing.T) {
 	g := newGateway(&book{})
 	inv, err := g.Create(t.Context(), core.Payment{ID: 1, Amount: 30000})

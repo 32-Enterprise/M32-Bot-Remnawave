@@ -26,6 +26,10 @@ func IsRetryable(err error) bool {
 	return pe.Status == 0 || pe.Status >= 500 || pe.Status == http.StatusTooManyRequests
 }
 
+// ErrOtherUser это ответ на чтение абонента, когда под его сохранённым идентификатором в панели другой
+// пользователь. IsNotFound для неё истинно.
+var ErrOtherUser = &Error{Status: http.StatusNotFound, Msg: "под этим идентификатором другой пользователь"}
+
 // IsNotFound говорит, что панель не нашла то, о чём спросили.
 func IsNotFound(err error) bool {
 	var pe *Error
@@ -46,6 +50,21 @@ func (c *Client) statusError(method, path string, status int, body []byte) *Erro
 		text += ": " + cut(c.redact(snippet), 200) // сначала чистим, потом режем: обрывок токена на краю не останется
 	}
 	return &Error{Status: status, Msg: text}
+}
+
+// redirectError это ответ-перенаправление: по адресу из PANEL_URL панели нет (переехала, на старом адресе стоит
+// перенаправление). Клиент по перенаправлениям не ходит, и до панели он не достучался.
+func (c *Client) redirectError(method, path string, status int, location string) *Error {
+	text := fmt.Sprintf("panel: %s %s: ответ %d, перенаправление", method, path, status)
+	if location = strings.TrimSpace(location); location != "" {
+		text += " на " + cut(c.redact(location), 200)
+	}
+	return &Error{Status: 0, Msg: text + ": проверьте адрес панели в PANEL_URL"}
+}
+
+// emptyError это ответ без тела там, где панель отдаёт данные: так отвечает прокси без нужного маршрута, а не панель.
+func emptyError(method, path string, status int) *Error {
+	return &Error{Status: 0, Msg: fmt.Sprintf("panel: %s %s: ответ %d без тела: проверьте адрес панели в PANEL_URL", method, path, status)}
 }
 
 func (c *Client) netError(method, path string, err error) *Error {

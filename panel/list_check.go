@@ -30,6 +30,7 @@ var (
 type rawUser struct {
 	UUID         json.RawMessage `json:"uuid"`
 	ID           json.RawMessage `json:"id"`
+	ShortUUID    json.RawMessage `json:"shortUuid"`
 	Username     json.RawMessage `json:"username"`
 	Status       json.RawMessage `json:"status"`
 	ExpireAt     json.RawMessage `json:"expireAt"`
@@ -62,6 +63,7 @@ func (c contract) checkUser(item json.RawMessage) (ListedUser, *SkippedUser) {
 		skip.Reason = reason
 		return ListedUser{}, skip
 	}
+	u.ShortUUID, _ = safeText(r.ShortUUID)
 	return u, nil
 }
 
@@ -211,12 +213,17 @@ func squadsOf(raw json.RawMessage) ([]string, string) {
 
 func subURLOf(raw json.RawMessage) (string, bool) {
 	s, ok := safeText(raw)
-	if !ok {
-		return "", false
-	}
-	u, err := url.Parse(s)
-	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+	if !ok || linkOf(s) == "" {
 		return "", false
 	}
 	return s, true
+}
+
+// linkOf это ссылка подписки s, если это адрес http или https с хостом, иначе пусто.
+func linkOf(s string) string {
+	u, err := url.Parse(s)
+	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+		return ""
+	}
+	return s
 }

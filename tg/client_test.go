@@ -67,6 +67,49 @@ func TestCallAPIError(t *testing.T) {
 	}
 }
 
+// Чата с ботом нет: не нажимал «Старт» или чат не найден. Блок и прочие отказы сюда не относятся.
+func TestNoChat(t *testing.T) {
+	cases := []struct {
+		name string
+		err  Error
+		want bool
+	}{
+		{"не нажимал Старт", Error{Code: 403, Description: "Forbidden: bot can't initiate conversation with a user"}, true},
+		{"чата нет", Error{Code: 400, Description: "Bad Request: chat not found"}, true},
+		{"заблокировал", Error{Code: 403, Description: "Forbidden: bot was blocked by the user"}, false},
+		{"403 не про чат", Error{Code: 403, Description: "Forbidden: bot is not a member"}, false},
+		{"нет сообщения", Error{Code: 400, Description: "Bad Request: message to edit not found"}, false},
+	}
+	for _, c := range cases {
+		if got := c.err.IsNoChat(); got != c.want {
+			t.Errorf("%s: %v, ждали %v", c.name, got, c.want)
+		}
+	}
+}
+
+// Бота нет в группе: убрали, забанили, группу удалили. Блок в личке и пропавшая тема сюда не относятся.
+func TestChatGone(t *testing.T) {
+	cases := []struct {
+		name string
+		err  Error
+		want bool
+	}{
+		{"убрали из супергруппы", Error{Code: 403, Description: "Forbidden: bot was kicked from the supergroup chat"}, true},
+		{"убрали из группы", Error{Code: 403, Description: "Forbidden: bot was kicked from the group chat"}, true},
+		{"не участник", Error{Code: 403, Description: "Forbidden: bot is not a member of the supergroup chat"}, true},
+		{"чата нет", Error{Code: 400, Description: "Bad Request: chat not found"}, true},
+		{"группу удалили", Error{Code: 403, Description: "Forbidden: the group chat was deleted"}, true},
+		{"заблокировал", Error{Code: 403, Description: "Forbidden: bot was blocked by the user"}, false},
+		{"нет темы", Error{Code: 400, Description: "Bad Request: message thread not found"}, false},
+		{"нет прав", Error{Code: 400, Description: "Bad Request: not enough rights to send text messages to the chat"}, false},
+	}
+	for _, c := range cases {
+		if got := c.err.IsChatGone(); got != c.want {
+			t.Errorf("%s: %v, ждали %v", c.name, got, c.want)
+		}
+	}
+}
+
 func TestCallNotJSON(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadGateway)
@@ -165,6 +208,25 @@ func TestRetryGivesUpAfterThree(t *testing.T) {
 	var te *Error
 	if !errors.As(err, &te) || te.Code != 429 || te.RetryAfter != 1 || calls != 3 {
 		t.Fatalf("err=%v calls=%d", err, calls)
+	}
+}
+
+// В контексте NoWait ответ 429 сразу уходит наверх с retry_after, клиент не ждёт и не повторяет.
+func TestNoWait429(t *testing.T) {
+	var calls int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		w.WriteHeader(429)
+		_, _ = w.Write([]byte(`{"ok":false,"error_code":429,"description":"Too Many Requests","parameters":{"retry_after":30}}`))
+	}))
+	defer srv.Close()
+	fc := &fakeClock{t: time.Unix(1000, 0)}
+	c := newTestClient(srv)
+	c.Now, c.Sleep = fc.Now, fc.Sleep
+	_, err := c.SendMessage(NoWait(context.Background()), SendParams{ChatID: -100, Text: "x"})
+	var te *Error
+	if !errors.As(err, &te) || te.Code != 429 || te.RetryAfter != 30 || calls != 1 || len(fc.sleeps) != 0 {
+		t.Fatalf("err=%v calls=%d sleeps=%v", err, calls, fc.sleeps)
 	}
 }
 

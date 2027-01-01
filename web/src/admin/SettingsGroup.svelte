@@ -20,7 +20,7 @@
   function stateOf(id: string): { text: string; warn?: boolean } | null {
     if (!live) return null
     if (id === 'gateways' && live.gateways) return { text: `включено ${live.gateways.on} из ${live.gateways.all}` }
-    if (id === 'miniapp' && live.miniapp !== null) return { text: live.miniapp ? 'включён' : 'выключен' }
+    if (id === 'brand' && live.miniapp !== null) return { text: live.miniapp ? 'включён' : 'выключен' }
     if (id === 'maintenance' && live.maintenance !== null) return live.maintenance ? { text: 'включены', warn: true } : { text: 'выключены' }
     return null
   }
@@ -35,7 +35,6 @@
       {#each task.links as l (l.id)}
         {@const st = stateOf(l.id)}
         <a class="lnk" href={l.href}>
-          <span class="ic"><Icon name={l.icon} /></span>
           <span class="txt"
             ><b>{l.title}</b><span class="ds">{l.keys.length ? `Нашлось: ${l.keys.slice(0, 3).join(', ')}${l.keys.length > 3 ? ` и ещё ${l.keys.length - 3}` : ''}` : l.desc}</span></span
           >
@@ -88,21 +87,20 @@
     font-weight: 400;
   }
   .box {
-    border: 1px solid var(--rule-2);
-    border-radius: var(--r-m);
-    background: var(--sheet);
-    overflow: hidden;
+    margin: 0 -8px;
+    border-top: 1px solid var(--rule-2);
+    border-bottom: 1px solid var(--rule-2);
   }
   .gd + .box {
     margin-top: 16px;
   }
   .lnk {
     display: grid;
-    grid-template-columns: 30px minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 0 14px;
     min-height: 56px;
-    padding: 9px 16px;
+    padding: 9px 8px;
     border-top: 1px solid var(--rule-2);
     color: inherit;
     text-decoration: none;
@@ -112,15 +110,6 @@
   }
   .lnk:hover {
     background: var(--fill-1);
-  }
-  .ic {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: var(--r-s);
-    background: var(--fill-2);
-    color: var(--ink-2);
   }
   .txt {
     display: grid;
@@ -153,9 +142,6 @@
     color: var(--ink-3);
   }
   @media (max-width: 640px) {
-    .lnk {
-      padding-inline: 14px;
-    }
     .val > span {
       display: none;
     }

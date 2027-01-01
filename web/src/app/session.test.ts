@@ -31,21 +31,34 @@ function memStorage(init: Record<string, string> = {}) {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m }
 }
 
+/** Данные запуска Mini App от Telegram с этим ID. */
+function launch(id: number): string {
+  return `query_id=x&user=${encodeURIComponent(JSON.stringify({ id, first_name: 'A' }))}&auth_date=1&hash=y`
+}
+
 function make(ep: Endpoints, initData: string | null = null, storage = memStorage()) {
   const s = createSession({ initData, storage, texts: createTexts() })
   s.attach(ep)
   return { s, storage }
 }
 
+/** sessionStorage вкладки, где прошлая загрузка страницы вошла по данным запуска Telegram id и получила token. */
+async function remembered(id: number, token: string) {
+  const storage = memStorage()
+  const ep = fakeEp({ sessionTg: vi.fn(async () => ({ token, lang: 'ru', expires_at: '2026-03-11T12:00:00Z' })) })
+  await make(ep, launch(id), storage).s.boot()
+  return storage
+}
+
 describe('вход в Mini App', () => {
   it('меняет initData на токен, запоминает его и открывает кабинет', async () => {
     const ep = fakeEp()
-    const { s, storage } = make(ep, 'query_id=x&hash=y')
+    const { s, storage } = make(ep, launch(1))
     await s.boot()
-    expect(ep.sessionTg).toHaveBeenCalledWith('query_id=x&hash=y')
+    expect(ep.sessionTg).toHaveBeenCalledWith(launch(1))
     expect(get(s.state)).toBe('ready')
     expect(s.token()).toBe('tg-token')
-    expect(storage.m.get('worker_token')).toBe('tg-token')
+    expect(make(fakeEp(), launch(1), storage).s.token()).toBe('tg-token')
   })
 
   it('забаненный видит блокировку', async () => {
@@ -72,7 +85,7 @@ describe('вход в Mini App', () => {
 
   it('токен из sessionStorage ещё жив: используется он, данные запуска не тратятся', async () => {
     const ep = fakeEp()
-    const { s } = make(ep, 'x', memStorage({ worker_token: 'old' }))
+    const { s } = make(ep, launch(1), await remembered(1, 'old'))
     await s.boot()
     expect(get(s.state)).toBe('ready')
     expect(ep.sessionTg).not.toHaveBeenCalled()
@@ -82,11 +95,11 @@ describe('вход в Mini App', () => {
   it('токен из sessionStorage не признан (401): входим заново по данным запуска', async () => {
     let first = true
     const ep = fakeEp({ me: vi.fn(async () => (first ? ((first = false), Promise.reject(err(401, 'E6008'))) : me)) })
-    const { s, storage } = make(ep, 'x', memStorage({ worker_token: 'old' }))
+    const { s, storage } = make(ep, launch(1), await remembered(1, 'old'))
     await s.boot()
     expect(ep.sessionTg).toHaveBeenCalledTimes(1)
     expect(get(s.state)).toBe('ready')
-    expect(storage.m.get('worker_token')).toBe('tg-token')
+    expect(make(fakeEp(), launch(1), storage).s.token()).toBe('tg-token')
   })
 
   it('устаревший токен и устаревшие данные запуска: экран «откройте заново»', async () => {
@@ -94,7 +107,7 @@ describe('вход в Mini App', () => {
       me: vi.fn(async () => Promise.reject(err(401, 'E6008'))),
       sessionTg: vi.fn(async () => Promise.reject(err(401, 'E6040'))),
     })
-    const { s } = make(ep, 'x', memStorage({ worker_token: 'old' }))
+    const { s } = make(ep, launch(1), await remembered(1, 'old'))
     await s.boot()
     expect(get(s.state)).toBe('stale')
   })
@@ -110,9 +123,27 @@ describe('вход в Mini App', () => {
     expect(get(s.state)).toBe('ready')
   })
 
-  it('токен из прошлой загрузки страницы берётся из sessionStorage', () => {
-    const { s } = make(fakeEp(), 'x', memStorage({ worker_token: 'old' }))
+  it('токен из прошлой загрузки страницы берётся из sessionStorage', async () => {
+    const { s } = make(fakeEp(), launch(1), await remembered(1, 'old'))
     expect(s.token()).toBe('old')
+  })
+
+  it('токен другого Telegram не открывает его кабинет: вход заново по данным запуска', async () => {
+    const storage = await remembered(1, 'tok-u1')
+    const ep = fakeEp() // me отдаёт кабинет по любому токену: каким токеном входить, решает страница
+    const { s } = make(ep, launch(2), storage)
+    await s.boot()
+    expect(ep.sessionTg).toHaveBeenCalledWith(launch(2))
+    expect(s.token()).toBe('tg-token')
+  })
+
+  it('токен без отметки Telegram при данных запуска не используется', async () => {
+    const ep = fakeEp()
+    const { s } = make(ep, launch(1), memStorage({ worker_token: 'old' }))
+    expect(s.token()).toBeNull()
+    await s.boot()
+    expect(ep.sessionTg).toHaveBeenCalledTimes(1)
+    expect(s.token()).toBe('tg-token')
   })
 })
 

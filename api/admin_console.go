@@ -14,6 +14,8 @@ type AdminMenu struct {
 	MiniApp          *bool            `json:"miniapp"` // бот в режиме Mini App
 	Maintenance      *bool            `json:"maintenance"`
 	OpenWithdrawals  *int             `json:"open_withdrawals"` // Выводы: заявки на вывод денег за друзей ждут решения
+	// SetupLeft это сколько шагов первой настройки осталось: null, если она не показывается или админ не владелец.
+	SetupLeft *int `json:"setup_left"`
 }
 
 // AdminGatewaysOn это сколько касс включено из всех подключённых.
@@ -28,7 +30,7 @@ func (a *adminAPI) menuGet(_ http.ResponseWriter, r *http.Request, ad adminCtx) 
 		return nil, err
 	}
 	out := AdminMenu{PendingPayments: m.PendingPays, ActiveSubs: m.ActiveSubs, BroadcastRunning: m.Broadcast, MiniApp: m.MiniApp,
-		Maintenance: m.Maintenance, OpenWithdrawals: m.OpenWithdrawals}
+		Maintenance: m.Maintenance, OpenWithdrawals: m.OpenWithdrawals, SetupLeft: m.SetupLeft}
 	if g := m.Gateways; g != nil {
 		out.Gateways = &AdminGatewaysOn{On: g.On, All: g.All}
 	}
@@ -36,8 +38,8 @@ func (a *adminAPI) menuGet(_ http.ResponseWriter, r *http.Request, ad adminCtx) 
 }
 
 // AdminSignal это пункт «Нужно внимание». Kind: pending_payments, withdrawals, gateway_no_keys, requests, stuck_tasks,
-// no_chat, no_support, maintenance. Screen это раздел админки, где сигнал решается, Target что открыть на нём (касса, вид
-// заявки или настройка).
+// no_chat, no_support, mail_no_smtp, mail_failing, trial_no_squads, maintenance, setup. Screen это раздел админки, где сигнал решается, Target что открыть
+// на нём (касса, вид заявки или настройка), у зависших задач кто не отвечает: panel, mail, telegram, stars или other.
 type AdminSignal struct {
 	Kind   string     `json:"kind"`
 	Screen string     `json:"screen"`
@@ -45,7 +47,7 @@ type AdminSignal struct {
 	Title  string     `json:"title"` // название кассы
 	Count  int        `json:"count"`
 	Amount int64      `json:"amount"` // сумма ждущих платежей или заявок на вывод, копейки
-	Since  *time.Time `json:"since"`  // самый старый ждущий платёж или заявка
+	Since  *time.Time `json:"since"`  // самый старый ждущий платёж или заявка, первый отказ почты
 	Users  []int64    `json:"users"`  // абоненты зависших задач, не больше 20
 }
 

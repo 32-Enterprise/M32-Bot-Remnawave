@@ -19,12 +19,13 @@ var adminOnly = map[string]bool{
 	"err.bad_markup": true, "err.bad_text": true, "err.bad_setting": true, "err.period_too_long": true,
 	"err.broadcast_busy": true, "err.unreachable": true, "err.zero_amount": true, "err.need_comment": true,
 	"err.already_paid": true, "err.refund_failed": true, "err.no_keys": true, "err.token_on_bot_screen": true, "err.need_app_feature": true,
-	"err.need_https": true, "err.app_mode_on": true, "err.grace_no_squad": true, "err.telegram_refused": true, "err.telegram_wait": true,
+	"err.need_https": true, "err.app_mode_on": true, "err.grace_no_squad": true, "err.tariff_days": true, "err.telegram_refused": true, "err.telegram_wait": true,
 	"err.design_no_source": true, "err.design_own_domain": true, "err.design_sha_elsewhere": true, "err.design_too_big": true,
 	"err.design_bad_zip": true, "err.design_bad_file": true, "err.design_no_index": true, "err.design_root_links": true,
 	"err.bridge_preview": true, "err.campaign_code": true, "err.bad_login": true, "err.confirm_gone": true, "err.not_confirmed": true,
 	"err.weak_password": true, "err.no_password": true, "err.bad_token": true, "err.owner_only": true,
 	"err.confirm_pending": true, "err.bad_backup": true, "err.backup_too_big": true, "err.import_busy": true,
+	"err.setup_elsewhere": true, "err.tariff_changed": true, "err.promo_changed": true,
 }
 
 // adminPrefixes это группы текстов админки. Письма (mail.*) идут своим набором: у письма другая длина.

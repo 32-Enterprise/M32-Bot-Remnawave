@@ -4,7 +4,8 @@
   // получает visible. Деньги идут через лист Worker с ценой от сервера (money.svelte.ts), итог дизайн получает
   // событием pay; заявку на вывод абонент подтверждает в листе Worker (withdraw.svelte.ts). Дизайн не прислал hello или ready за 15 секунд
   // или фрейм не загрузился: откат на встроенный вид, сервер пишет сбой в журнал. Ошибку JS дизайна сервер пишет
-  // в журнал одной записью за сессию.
+  // в журнал одной записью за сессию. В браузере справа сверху над дизайном небольшая кнопка Worker «Выйти»:
+  // место под неё дизайн получает отступом сверху. В Telegram выхода нет, отступы там от Telegram.
   import { onDestroy, onMount } from 'svelte'
   import { get } from 'svelte/store'
   import { useT } from '../../lib/context'
@@ -41,6 +42,8 @@
   const ALL = Object.keys(METHODS) as MethodName[]
   /** Экраны Worker по маршруту поверх дизайна: возврат с оплаты и получение подарка. */
   const OVERLAYS = ['/pay/:id', '/gift/claim'] as const
+  /** Высота места под кнопку «Выйти» в браузере, px: отступ сверху для дизайна. */
+  const OUT_SPACE = 48
 
   const overlay = $derived.by(() => {
     for (const p of OVERLAYS) {
@@ -88,7 +91,7 @@
   }
 
   const scheme = (): Scheme => (root.dataset.theme === 'dark' ? 'dark' : 'light')
-  const insets = (): Insets => (tg ? safeInsets(tg) : { top: 0, right: 0, bottom: 0, left: 0 })
+  const insets = (): Insets => (tg ? safeInsets(tg) : { top: OUT_SPACE, right: 0, bottom: 0, left: 0 })
   const viewport = () => ({ width: win.innerWidth, height: win.innerHeight })
 
   /** Главная, когда кабинет открыт: до входа init не уходит. */
@@ -179,6 +182,10 @@
   onerror={() => host?.failed()}
 ></iframe>
 
+{#if !tg && shown && !hidden}
+  <button class="wd-out" type="button" onclick={() => session.logout(false)}>{$t('app.logout')}</button>
+{/if}
+
 {#if covered || !shown}
   <div class="wd-cover">
     <Gate>
@@ -212,6 +219,19 @@
   }
   .wd-frame.shown {
     visibility: visible;
+  }
+  .wd-out {
+    position: fixed;
+    top: 8px;
+    right: 12px;
+    min-height: 32px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--text);
+    font: 500 14px/1 var(--font);
+    cursor: pointer;
   }
   .wd-cover {
     position: fixed;

@@ -7,11 +7,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 	"github.com/32-Enterprise/worker/pay/gatewaytest"
@@ -33,15 +35,33 @@ func good() cfg { return cfg{keyPublicID: testID, keySecret: testSecret} }
 // sample берёт записанный пример и подставляет номер платежа и сумму.
 func sample(t *testing.T, name string, id, amount int64) string {
 	t.Helper()
+	return sampleAt(t, name, id, amount, time.Now())
+}
+
+// sampleAt то же, что sample, а время уведомления (DateTime в UTC) это at.
+func sampleAt(t *testing.T, name string, id, amount int64, at time.Time) string {
+	t.Helper()
 	b, err := os.ReadFile("testdata/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.NewReplacer("{{ID}}", strconv.FormatInt(id, 10), "{{AMOUNT}}", pay.Rubles(amount)).Replace(string(b))
+	return strings.NewReplacer("{{ID}}", strconv.FormatInt(id, 10), "{{AMOUNT}}", pay.Rubles(amount),
+		"{{DATETIME}}", url.QueryEscape(at.UTC().Format(time.DateTime))).Replace(string(b))
 }
 
 // fakeAPI изображает API CloudPayments: проверяет Basic-вход и отдаёт записанные ответы.
 func fakeAPI(t *testing.T, paid map[int64]int64) *httptest.Server {
+	t.Helper()
+	return fakeAPIWith(t, func(id int64) (string, int64) {
+		if a, ok := paid[id]; ok {
+			return "find_paid.json", a
+		}
+		return "find_notfound.json", 0
+	})
+}
+
+// fakeAPIWith как fakeAPI, но ответ payments/find по счёту id выбирает find: файл образца и сумму.
+func fakeAPIWith(t *testing.T, find func(id int64) (string, int64)) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if u, p, ok := r.BasicAuth(); !ok || u != testID || p != testSecret {
@@ -59,11 +79,8 @@ func fakeAPI(t *testing.T, paid map[int64]int64) *httptest.Server {
 			_, _ = io.WriteString(w, sample(t, "create_ok.json", 0, 0))
 		case "/payments/find":
 			id, _ := strconv.ParseInt(req["InvoiceId"].(string), 10, 64)
-			if a, ok := paid[id]; ok {
-				_, _ = io.WriteString(w, sample(t, "find_paid.json", id, a))
-				return
-			}
-			_, _ = io.WriteString(w, sample(t, "find_notfound.json", 0, 0))
+			name, a := find(id)
+			_, _ = io.WriteString(w, sample(t, name, id, a))
 		default:
 			http.NotFound(w, r)
 		}
@@ -74,7 +91,11 @@ func fakeAPI(t *testing.T, paid map[int64]int64) *httptest.Server {
 
 func hook(t *testing.T, name, secret string, id, amount int64) *http.Request {
 	t.Helper()
-	body := sample(t, name, id, amount)
+	return signed(sample(t, name, id, amount), secret)
+}
+
+// signed это уведомление с телом body, подписанное секретом secret.
+func signed(body, secret string) *http.Request {
 	r := httptest.NewRequest(http.MethodPost, "/pay/cloudpayments", strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	r.Header.Set("Content-HMAC", sign([]byte(body), secret))
@@ -99,18 +120,20 @@ func TestSuite(t *testing.T) {
 func TestVerifyTable(t *testing.T) {
 	g := New(good(), "", nil)
 	tests := []struct {
-		name, file string
-		want       core.PayStatus
-		amount     int64
+		name, file       string
+		want             core.PayStatus
+		amount, refunded int64
+		refundID         string
 	}{
-		{"оплата", "notify_pay.form", core.PayPaid, 30050},
-		{"возврат", "notify_refund.form", core.PayRefunded, 30050},
-		{"отказ", "notify_fail.form", core.PayFailed, 0},
+		{"оплата", "notify_pay.form", core.PayPaid, 30050, 0, ""},
+		{"возврат", "notify_refund.form", core.PayRefunded, 0, 30050, "1520001300"},
+		{"отказ", "notify_fail.form", core.PayFailed, 0, 0, ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ev, err := g.Verify(hook(t, tc.file, testSecret, 7, 30050))
-			if err != nil || ev.Status != tc.want || ev.PaymentID != 7 || ev.ExternalID != "7" || ev.ExtAmount != tc.amount {
+			if err != nil || ev.Status != tc.want || ev.PaymentID != 7 || ev.ExternalID != "7" || ev.ExtAmount != tc.amount ||
+				ev.Refunded != tc.refunded || ev.RefundID != tc.refundID {
 				t.Fatalf("%+v %v", ev, err)
 			}
 		})
@@ -203,6 +226,91 @@ func TestTestModeNotCredited(t *testing.T) {
 	}
 }
 
+// Тестовую оплату не зачисляет и сверка: кнопка «Проверить оплату» и фоновая сверка спрашивают payments/find,
+// а тот отвечает Completed и TestMode. Иначе тестовая карта пополняла бы настоящий баланс сколько угодно раз.
+func TestTestModeNotCreditedByStatus(t *testing.T) {
+	for _, tc := range []struct {
+		name, test string
+		want       int64
+	}{
+		{"боевая касса", "", 0},
+		{"тестовый стенд", "true", 30000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			srv := fakeAPIWith(t, func(int64) (string, int64) { return "find_paid_testmode.json", 30000 })
+			conf := good()
+			conf[keyTest] = tc.test
+			e := gatewaytest.NewEnv(t, New(conf, srv.URL, srv.Client()))
+			p, _, err := e.Core.CreatePayment(ctx, e.User.ID, "cloudpayments", 30000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.Core.MyPayment(ctx, e.User.ID, p.ID); err != nil {
+				t.Fatal(err)
+			}
+			e.Clock.Add(2 * time.Minute)
+			if _, err := e.Core.ReconcilePayments(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if b := e.Balance(t); b != tc.want {
+				t.Fatalf("баланс %d, ждали %d", b, tc.want)
+			}
+		})
+	}
+}
+
+// refundHook это подписанное уведомление Refund о возврате amount по платежу id с номером возврата tx.
+func refundHook(t *testing.T, id, amount int64, tx string) *http.Request {
+	t.Helper()
+	body := strings.Replace(sample(t, "notify_refund.form", id, amount), "TransactionId=1520001300", "TransactionId="+tx, 1)
+	r := httptest.NewRequest(http.MethodPost, "/pay/cloudpayments", strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Content-HMAC", sign([]byte(body), testSecret))
+	return r
+}
+
+// Владелец вернул из кабинета кассы часть оплаты: уведомление Refund несёт сумму и номер этого возврата. Ядро
+// отменяет зачисление только целиком, поэтому частичный возврат его не трогает: сумма записывается, админы получают
+// тревогу на каждый новый возврат. Повтор с тем же номером не записывается, другой возврат той же суммы
+// записывается. Возврат, после которого вернули всё, снимает с абонента только последние 100 ₽: вернувшееся
+// частями админ правит по тревоге.
+func TestPartialRefundKeepsCredit(t *testing.T) {
+	srv := fakeAPI(t, nil)
+	e := gatewaytest.NewEnv(t, New(good(), srv.URL, srv.Client()))
+	p, _, err := e.Core.CreatePayment(t.Context(), e.User.ID, "cloudpayments", 30000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := e.Post(hook(t, "notify_pay.form", testSecret, p.ID, 30000)); w.Code != http.StatusOK || e.Balance(t) != 30000 {
+		t.Fatalf("оплата: код %d, баланс %d", w.Code, e.Balance(t))
+	}
+	alerts := func() int {
+		n := 0
+		for _, k := range e.AdminKeys(t) {
+			if k == "admin.partial_refund" {
+				n++
+			}
+		}
+		return n
+	}
+	for _, tx := range []string{"1520001300", "1520001300", "1520001301"} {
+		if w := e.Post(refundHook(t, p.ID, 10000, tx)); w.Code != http.StatusOK || w.Body.String() != `{"code":0}` {
+			t.Fatalf("частичный возврат %s: код %d %q", tx, w.Code, w.Body.String())
+		}
+	}
+	got := e.Store.Payment(p.ID)
+	if b := e.Balance(t); b != 30000 || got.Status != core.PayPaid || got.PartRefunded != 20000 || alerts() != 2 {
+		t.Fatalf("два возврата по 100 из 300: баланс %d, платёж %s, записано %d, тревог %d", b, got.Status, got.PartRefunded, alerts())
+	}
+	if w := e.Post(refundHook(t, p.ID, 10000, "1520001302")); w.Code != http.StatusOK {
+		t.Fatalf("последний возврат: код %d", w.Code)
+	}
+	if b, st := e.Balance(t), e.Store.Payment(p.ID).Status; b != 20000 || st != core.PayRefunded {
+		t.Fatalf("последний возврат: баланс %d, платёж %s, ждали 20000 и refunded", b, st)
+	}
+}
+
 func FuzzVerify(f *testing.F) {
 	gatewaytest.FuzzVerify(f, func(t *testing.T) gatewaytest.Verifier {
 		srv := fakeAPI(t, nil)
@@ -274,11 +382,13 @@ func newTokenAPI(t *testing.T) (*tokenAPI, *httptest.Server) {
 
 func payHook(t *testing.T, id, amount int64, token string) *http.Request {
 	t.Helper()
-	body := strings.ReplaceAll(sample(t, "notify_pay_token.form", id, amount), "{{TOKEN}}", token)
-	r := httptest.NewRequest(http.MethodPost, "/pay/cloudpayments", strings.NewReader(body))
-	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	r.Header.Set("Content-HMAC", sign([]byte(body), testSecret))
-	return r
+	return payHookAt(t, id, amount, token, time.Now())
+}
+
+// payHookAt то же, что payHook, а оплата проведена у кассы в at.
+func payHookAt(t *testing.T, id, amount int64, token string, at time.Time) *http.Request {
+	t.Helper()
+	return signed(strings.ReplaceAll(sampleAt(t, "notify_pay_token.form", id, amount, at), "{{TOKEN}}", token), testSecret)
 }
 
 func TestRecurringSuite(t *testing.T) {
@@ -286,10 +396,13 @@ func TestRecurringSuite(t *testing.T) {
 	g := New(good(), srv.URL, srv.Client())
 	gatewaytest.RunRecurring(t, gatewaytest.RecurCase{
 		Gateway: g, Amount: 25000, Method: "tok-ok-12345678", Declined: "tok-declined-9999",
+		// Часы ядра в наборе уходят вперёд, поэтому оплата у кассы в момент создания платежа, а не сейчас.
 		Saved: func(p core.Payment, ext int64, method string) *http.Request {
-			return payHook(t, p.ID, ext, method)
+			return payHookAt(t, p.ID, ext, method, p.CreatedAt)
 		},
-		Charged: func(p core.Payment, ext int64) *http.Request { return payHook(t, p.ID, ext, "tok-ok-12345678") },
+		Charged: func(p core.Payment, ext int64) *http.Request {
+			return payHookAt(t, p.ID, ext, "tok-ok-12345678", p.CreatedAt)
+		},
 		Charges: a.charges,
 	})
 }

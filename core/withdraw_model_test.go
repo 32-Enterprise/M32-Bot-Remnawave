@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/32-Enterprise/worker/core"
@@ -44,7 +45,7 @@ func TestRefEarnedOneRule(t *testing.T) {
 	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 15000})
 	friend := friendBuys(t, e, 2001, tr, 15000) // 10% с первой покупки: 1500
 	e.pay(t, friend.ID, 15000)
-	out, err := e.c.BuyGift(ctx, friend.ID, tr.ID, 30, giftKey)
+	out, err := e.c.BuyGift(ctx, friend.ID, tr.ID, 30, periodPrice(tr, 30), giftKey)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +57,7 @@ func TestRefEarnedOneRule(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.pay(t, friend.ID, 15000)
-	out, err = e.c.BuyGift(ctx, friend.ID, tr.ID, 30, giftKey+"2")
+	out, err = e.c.BuyGift(ctx, friend.ID, tr.ID, 30, periodPrice(tr, 30), giftKey+"2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,8 +88,9 @@ func TestRefEarnedOneRule(t *testing.T) {
 	}
 }
 
-// Можно вывести = max(0, min(баланс, заработано − выплачено − в заявке)): не больше заработанного на друзьях
-// и не больше баланса, выплаченное и замороженное в заявке вычитаются.
+// Можно вывести = max(0, min(баланс − удержанное, заработано − выплачено − в заявке − удержанное)): не больше
+// заработанного на друзьях и не больше баланса, выплаченное и замороженное в заявке вычитаются. Здесь удержания нет,
+// удержанное проверяют тесты удержания.
 func TestRefMoneyAvailable(t *testing.T) {
 	cases := []struct {
 		name                    string
@@ -121,7 +123,7 @@ func TestRefMoneyAvailable(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := core.RefMoney{Balance: c.balance, Earned: 1500, Paid: c.paid, Pending: c.open, Available: c.wantAvailable}
-			if m != want {
+			if !reflect.DeepEqual(m, want) {
 				t.Fatalf("деньги за друзей %+v, ждали %+v", m, want)
 			}
 		})

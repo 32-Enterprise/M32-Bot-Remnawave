@@ -46,8 +46,8 @@
       <p class="s">{$t('app.card_paid_hint')}</p>
     {:else if phase === 'lost' && p}
       <p class="t">{$t('app.pay_' + p.status)}</p>
-    {:else if phase === 'gave'}
-      <p class="t">{$t('app.pay_gave_up')}</p>
+    {:else if watch.gaveUp}
+      <p class="t">{$t(watch.gaveUp)}</p>
     {:else}
       <p class="t">{$t('app.pay_waiting')}</p>
       <p class="s">{$t(watch.offline ? 'app.offline' : 'app.pay_waiting_hint')}</p>

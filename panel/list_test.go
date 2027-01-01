@@ -88,7 +88,7 @@ func TestListUsersPages(t *testing.T) {
 			if first.PanelID != tc.wantID || first.UUID != tc.wantUUID || first.Username != "alice" ||
 				first.TelegramID != 4242 || first.Status != "ACTIVE" || first.TrafficLimitBytes != 50<<30 ||
 				first.DeviceLimit != 3 || first.TrafficReset != tc.wantReset ||
-				first.SubURL != "https://sub.example.com/abc123" ||
+				first.SubURL != "https://sub.example.com/abc123" || first.ShortUUID != "abc123" ||
 				!first.ExpireAt.Equal(time.Date(2027, 3, 15, 0, 0, 0, 0, time.UTC)) ||
 				!first.CreatedAt.Equal(time.Date(2026, 1, 10, 10, 0, 0, 0, time.UTC)) {
 				t.Fatalf("first user: %+v", first)

@@ -50,6 +50,7 @@ func (s *Store) AllLedger() []core.LedgerEntry {
 
 func (t *tx) CreatePayment(p core.Payment) (int64, error) {
 	p.ID = t.st.id()
+	p.Buyer = core.PayBuyer{} // покупателя база не хранит
 	t.st.pays[p.ID] = p
 	return p.ID, nil
 }
@@ -111,6 +112,16 @@ func (t *tx) SetPaymentExt(id int64, ext string, extAmount int64, extCurrency st
 	return nil
 }
 
+func (t *tx) MarkReview(id int64) (bool, error) {
+	p, ok := t.st.pays[id]
+	if !ok || (p.Status != core.PayPending && p.Status != core.PayExpired && p.Status != core.PayFailed) {
+		return false, nil
+	}
+	p.Status = core.PayReview
+	t.st.pays[id] = p
+	return true, nil
+}
+
 func (t *tx) MarkPaid(id int64, ext string, at time.Time) (bool, error) {
 	p, ok := t.st.pays[id]
 	if !ok || p.Status == core.PayPaid || p.Status == core.PayRefunded {
@@ -123,6 +134,16 @@ func (t *tx) MarkPaid(id int64, ext string, at time.Time) (bool, error) {
 		p.ExternalID = ext
 	}
 	p.Status, p.PaidAt = core.PayPaid, at
+	t.st.pays[id] = p
+	return true, nil
+}
+
+func (t *tx) MarkPartRefund(id, back, backExt int64, at time.Time) (bool, error) {
+	p, ok := t.st.pays[id]
+	if !ok || p.Status == core.PayRefunded || backExt <= p.PartRefundedExt {
+		return false, nil
+	}
+	p.PartRefunded, p.PartRefundedExt, p.PartRefundedAt = back, backExt, at
 	t.st.pays[id] = p
 	return true, nil
 }

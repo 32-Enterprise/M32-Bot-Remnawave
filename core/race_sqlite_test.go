@@ -155,7 +155,7 @@ func TestRaceClaimOneGift(t *testing.T) {
 	w := raceWorld(t, racers+1)
 	buyer, tr := w.users[racers].ID, w.tariffs[0]
 	w.topupOnce(t, buyer, 50000)
-	out, err := w.c.BuyGift(w.ctx, buyer, tr.ID, 30, "race-gift-000000001")
+	out, err := w.c.BuyGift(w.ctx, buyer, tr.ID, 30, periodPrice(tr, 30), "race-gift-000000001")
 	if err != nil || out.Code == "" {
 		t.Fatalf("подарок: %+v %v", out, err)
 	}

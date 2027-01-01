@@ -157,10 +157,13 @@ func TestStatus(t *testing.T) {
 	if _, err := g.Status(t.Context(), core.Payment{ExternalID: "cs_test_другая"}); err == nil {
 		t.Error("ждали ошибку на чужую сессию")
 	}
+	// Валюту сессии событие несёт как есть, с валютой счёта её сверяет ядро. Настройка тут ни при чём: счёт
+	// мог быть выставлен до её смены.
 	eur := good()
 	eur[keyCurrency] = "eur"
-	if _, err := newGateway(eur, srv.URL).Status(t.Context(), core.Payment{ExternalID: testSession}); err == nil {
-		t.Error("оплата в другой валюте принята")
+	ev, err = newGateway(eur, srv.URL).Status(t.Context(), core.Payment{ID: 7, ExternalID: testSession, ExtCurrency: "EUR"})
+	if err != nil || ev.Status != core.PayPaid || ev.ExtAmount != 316 || ev.ExtCurrency != "USD" {
+		t.Errorf("сессия в долларах: %+v %v", ev, err)
 	}
 }
 
@@ -198,11 +201,17 @@ func TestEvents(t *testing.T) {
 	refund := func(refunded, full string) (core.GatewayEvent, error) {
 		return g.Verify(hook(t, "event_refund.tmpl", p, 0, testHook, "{{REFUNDED}}", refunded, "{{FULL}}", full))
 	}
-	if ev, err := refund("316", "true"); err != nil || ev.Status != core.PayRefunded || ev.PaymentID != 7 || ev.ExternalID != "" {
+	if ev, err := refund("316", "true"); err != nil || ev.Status != core.PayRefunded || ev.PaymentID != 7 || ev.ExternalID != "" || ev.Refunded != 0 {
 		t.Errorf("полный возврат: %+v %v", ev, err)
 	}
-	if ev, err := refund("100", "false"); err != nil || ev.Status != core.PayPending {
+	// Частичный приходит с суммой всех возвратов по платежу: по ней ядро не отменяет зачисление, а шлёт тревогу.
+	if ev, err := refund("100", "false"); err != nil || ev.Status != core.PayRefunded || ev.Refunded != 100 || ev.PaymentID != 7 {
 		t.Errorf("частичный возврат: %+v %v", ev, err)
+	}
+	// Частичный возврат чужого платежа (без нашего номера) не ошибка, как раньше: событие принято и пропущено.
+	foreign := hook(t, "event_refund.tmpl", core.Payment{}, 0, testHook, "{{REFUNDED}}", "100", "{{FULL}}", "false")
+	if ev, err := g.Verify(foreign); err != nil || ev.Status != core.PayPending {
+		t.Errorf("частичный возврат без нашего номера: %+v %v", ev, err)
 	}
 }
 

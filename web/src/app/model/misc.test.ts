@@ -1,7 +1,8 @@
+import { get } from 'svelte/store'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, NetworkError } from '../../lib/api'
 import { golden } from '../../lib/testing/golden'
-import type { AppView, ErrorBody, GiftBuyResponse, GiftClaimResponse, MeResponse, PromoResponse, SubView, TariffsResponse } from '../../lib/types.gen'
+import type { AppView, ErrorBody, GiftBuyResponse, GiftClaimResponse, GiftsResponse, MeResponse, PromoResponse, SubView, TariffsResponse } from '../../lib/types.gen'
 import { createLoader } from '../../lib/view'
 import { ClaimFlow } from './claim.svelte'
 import { pickApp } from './connect'
@@ -121,8 +122,8 @@ describe('подписка и подарок', () => {
     const { d } = testDeps({ buyTraffic }, me)
     const s = new SubActions(d)
     s.asking = 'cancel'
-    const first = s.buyTraffic(10)
-    await s.buyTraffic(10)
+    const first = s.buyTraffic(10, 15000)
+    await s.buyTraffic(10, 15000)
     await first
     expect(buyTraffic).toHaveBeenCalledOnce()
     expect([s.failure, s.missing, s.asking]).toEqual(['Отказ (E3001)', 5000, 'cancel'])
@@ -140,8 +141,8 @@ describe('подписка и подарок', () => {
     const giftCancel = vi.fn(async () => ({ refunded: 25000 }))
     const { d, loader } = testDeps({ giftBuy, giftShow: vi.fn(async () => bought), giftCancel, gifts }, me, { 'app.money': '{amount} ₽' })
     const f = new GiftFlow(d, createLoader(() => d.ep.gifts()))
-    await f.pay(1, 30)
-    expect(giftBuy).toHaveBeenCalledWith(1, 30, expect.any(String))
+    await f.pay(1, 30, 25000)
+    expect(giftBuy).toHaveBeenCalledWith(1, 30, 25000, expect.any(String))
     expect(f.bought).toEqual(bought)
     await f.giveBack(3)
     expect(f.returned).toBe('250 ₽')
@@ -149,7 +150,25 @@ describe('подписка и подарок', () => {
     expect(shareLink('https://t.me/bot?start=g_1')).toBe('https://t.me/share/url?url=https%3A%2F%2Ft.me%2Fbot%3Fstart%3Dg_1')
     const e = golden<ErrorBody>('gift_need_money')
     const poor = testDeps({ giftBuy: vi.fn(async () => Promise.reject(new ApiError(402, e))), gifts }, me)
-    await new GiftFlow(poor.d, createLoader(() => poor.d.ep.gifts())).pay(1, 30)
+    await new GiftFlow(poor.d, createLoader(() => poor.d.ep.gifts())).pay(1, 30, 25000)
     expect(poor.go).toHaveBeenCalledWith(`/topup/${e.money?.missing}`)
+  })
+
+  it('возврат подарка: второе нажатие не уходит, пока идёт первое; после возврата подарок сразу возвращён', async () => {
+    let done: (r: { refunded: number }) => void = () => {}
+    const giftCancel = vi.fn(() => new Promise<{ refunded: number }>((r) => (done = r)))
+    // Список отвечает один раз: тихое перечитывание после возврата не кончается, на экране то, что положил поток.
+    const gifts = vi.fn().mockResolvedValueOnce(golden<GiftsResponse>('gifts')).mockReturnValue(new Promise(() => {}))
+    const { d } = testDeps({ giftCancel, gifts }, me, { 'app.money': '{amount} ₽' })
+    const list = createLoader(() => d.ep.gifts(), { auto: false })
+    await list.reload()
+    const f = new GiftFlow(d, list)
+    const a = f.giveBack(1)
+    const b = f.giveBack(1)
+    expect(giftCancel).toHaveBeenCalledOnce()
+    done({ refunded: 25000 })
+    await Promise.all([a, b])
+    expect([f.failure, f.returned, f.busy]).toEqual(['', '250 ₽', false])
+    expect(get(list)).toMatchObject({ status: 'ready', data: { gifts: [{ id: 1, status: 'refunded' }] } })
   })
 })

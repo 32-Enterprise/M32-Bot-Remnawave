@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { golden } from '../lib/testing/golden'
 import type { AdminAttention, AdminMe, AdminMenu, AdminOverview, AdminPayment, AdminPaymentList } from '../lib/types.gen'
 import App from './App.svelte'
@@ -6,14 +6,22 @@ import Overview from './Overview.svelte'
 import overviewSource from './Overview.svelte?raw'
 import moreSource from './ui/MoreMenu.svelte?raw'
 import headSource from './ui/PageHeader.svelte?raw'
-import { resetMenu } from './menuState.svelte'
+import { menuLive, resetMenu } from './menuState.svelte'
+import { shell } from './ui/shell.svelte'
 import { session } from './session.svelte'
 import { button, fakeServer, settle, showScreen, unmountScreen } from './testServer'
 
 const overview = golden<AdminOverview>('admin_overview')
 const attention = golden<AdminAttention>('admin_attention')
 const paid = (id: number, amount: number): AdminPayment => ({ ...golden<AdminPaymentList>('admin_payments_list').items[0]!, id, amount, status: 'paid' })
-const payments: AdminPaymentList = { items: Array.from({ length: 8 }, (_, i) => paid(20 - i, 24900)), next: 0, gateways: [] }
+const payments: AdminPaymentList = {
+  items: Array.from({ length: 8 }, (_, i) => paid(20 - i, 24900)),
+  next: 0,
+  next_at: '',
+  gateways: [],
+  total: { count: 8, amount: 8 * 24900 },
+  today: '2026-01-01',
+}
 
 const ofPeriod = (_: unknown, path: string) => ({ ...overview, period: new URLSearchParams(path.split('?')[1]).get('period') })
 
@@ -23,13 +31,17 @@ function server(extra: Record<string, unknown> = {}) {
 
 const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim()
 
+// В jsdom у элементов нет ширины, а подписи концов и лучшего дня график ставит только на широком экране.
+const wide = () => vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000)
+
 afterEach(() => {
+  vi.restoreAllMocks()
   unmountScreen()
   session.me = null
   location.hash = ''
 })
 
-const stat = (root: HTMLElement, i: number) => text(root.querySelectorAll('.stat-row .stat-card')[i])
+const figure = (root: HTMLElement, i: number) => text(root.querySelectorAll('.sales dl > div')[i])
 
 describe('экран «Сводка»', () => {
   it('сначала 30 дней, период меняется кнопкой и спрашивает ядро заново', async () => {
@@ -44,91 +56,136 @@ describe('экран «Сводка»', () => {
     expect(asked().at(-1)).toBe('/overview?period=7d')
     expect(button(root, '7 дней').getAttribute('aria-pressed')).toBe('true')
     expect(button(root, '30 дней').getAttribute('aria-pressed')).toBe('false')
-    expect(root.querySelector('section.stat-row')?.getAttribute('aria-label')).toBe('Цифры за 7 дней')
+    expect(root.querySelector('.sales')?.getAttribute('aria-label')).toBe('Продажи за 7 дней')
   })
 
-  it('четыре цифры: выручка, активные подписки, новые абоненты, пробные в оплату, с изменением словами', async () => {
+  it('выручка крупно со сравнением словами, рядом четыре цифры с изменением и прошлым значением', async () => {
     server()
     const root = await showScreen(Overview)
-    expect([...root.querySelectorAll('.stat-row .lbl')].map((l) => l.textContent)).toEqual(['Выручка', 'Активные подписки', 'Новые абоненты', 'Пробные в оплату'])
-    expect(stat(root, 0)).toBe('Выручка 250,50₽ +151% было 100 ₽')
-    expect(root.querySelector('.stat-row .stat-card .chg.up')?.textContent).toBe('+151%')
-    expect(stat(root, 2)).toBe('Новые абоненты 3 +200% было 1')
+    expect(text(root.querySelector('.sales .main'))).toBe('Выручка за 30 дней 250,50₽ На 150,50 ₽ больше, чем за прошлые 30 дней')
+    expect([...root.querySelectorAll('.sales dt')].slice(0, 4).map((l) => l.textContent)).toEqual(['Активные подписки', 'Новые абоненты', 'Пробные в оплату', 'Средний чек'])
+    expect(figure(root, 1)).toBe('Новые абоненты 3 в 3 раза больше, было 1')
+    expect(figure(root, 2)).toBe('Пробные в оплату - раньше не было')
   })
 
-  it('выручка по дням столбиками, прошлый период серой ступенькой, подпись оплат, легенда', async () => {
+  it('график: итог этого и прошлого периода линиями, дни столбиками, концы и лучший день подписаны', async () => {
+    wide()
     server()
     const root = await showScreen(Overview)
-    const card = root.querySelector('.mid .card')!
-    expect(text(card.querySelector('h2'))).toBe('Выручка по дням')
-    expect(text(card.querySelector('.card-h p'))).toBe('2 оплаты против 1')
+    const chart = root.querySelector('.sales .chart')!
     // Оплаты были в один день из семи: один столбик, дни без оплат пустые.
-    expect(card.querySelectorAll('.chart path.bar')).toHaveLength(1)
-    expect(card.querySelector('.chart path.prev')?.getAttribute('d')).toMatch(/^M0,[\d.]+H/)
-    expect(card.querySelector('.chart path.cur')).toBeNull()
-    expect([...card.querySelectorAll('.chart .x span')].at(-1)?.textContent).toBe('сегодня')
-    expect([...card.querySelectorAll('.legend span')].map((x) => x.textContent)).toEqual(['26 дек 2025 - 1 янв 2026', 'прошлые 30 дней'])
+    expect(chart.querySelectorAll('rect.bar')).toHaveLength(1)
+    expect(chart.querySelector('path.cur')?.getAttribute('d')?.match(/L/g)).toHaveLength(7)
+    expect(chart.querySelector('path.prev')?.getAttribute('d')?.match(/L/g)).toHaveLength(7)
+    expect([...chart.querySelectorAll('.x span')].at(-1)?.textContent).toBe('сегодня')
+    expect([...chart.querySelectorAll('.end')].map(text)).toEqual(['251 ₽эти 30 дней', '100 ₽прошлые 30 дней'])
+    expect(text(chart.querySelector('.peak'))).toBe('лучший день 1 янв, 250,50 ₽')
+    expect(chart.querySelector('.plot')?.getAttribute('aria-label')).toBe('Выручка за 30 дней: 250,50 ₽. На 150,50 ₽ больше, чем за прошлые 30 дней')
   })
 
-  it('наведение на день: дата, сумма и прошлый период', async () => {
+  it('наведение на день: дата, сумма дня, итог с начала и прошлый период к этому дню', async () => {
     server()
     const root = await showScreen(Overview)
     root.querySelector('.chart .plot')!.dispatchEvent(new PointerEvent('pointermove', { clientX: 1, bubbles: true }))
     await settle()
-    expect(text(root.querySelector('.chart .tip'))).toBe('Пт, 26 декабря 0 ₽ в прошлом периоде 0 ₽')
+    expect(text(root.querySelector('.chart .tip'))).toBe('Пт, 26 декабря 0 ₽ с начала 0 ₽ прошлые 30 дней 0 ₽')
   })
 
-  it('за год столбик на неделю: последняя кончается сегодня', async () => {
+  it('за год точка на неделю: последняя кончается сегодня', async () => {
     const days = Array.from({ length: 365 }, (_, i) => (i % 3 ? 0 : 10000))
+    wide()
     server({ 'GET /overview': { ...overview, period: 'year', from: '2025-01-02', days, prev_days: days } })
     const root = await showScreen(Overview)
-    const card = root.querySelector('.mid .card')!
-    expect(text(card.querySelector('h2'))).toBe('Выручка по неделям')
-    expect(card.querySelectorAll('.chart path.bar')).toHaveLength(53)
+    expect(root.querySelectorAll('.chart rect.bar')).toHaveLength(53)
+    expect(text(root.querySelector('.peak'))).toMatch(/^лучшая неделя /)
   })
 
-  it('без оплат в обоих периодах вместо графика пояснение, у выручки нет изменения', async () => {
+  it('сегодня по часам: у сегодня линия до текущего часа', async () => {
+    const hours = [0, 0, 5000]
+    const prev_hours = Array.from({ length: 24 }, () => 1000)
+    wide()
+    server({ 'GET /overview': { ...overview, period: 'today', days: [5000], prev_days: [24000], hours, prev_hours } })
+    const root = await showScreen(Overview)
+    expect(root.querySelector('path.cur')?.getAttribute('d')?.match(/L/g)).toHaveLength(3)
+    expect(root.querySelector('path.prev')?.getAttribute('d')?.match(/L/g)).toHaveLength(24)
+    expect(text(root.querySelector('.peak'))).toBe('лучший час 02:00 - 03:00, 50 ₽')
+  })
+
+  it('прошлый период без оплат: ни второй линии, ни её подписи, лид говорит словами', async () => {
+    wide()
+    server({ 'GET /overview': { ...overview, prev_days: overview.prev_days.map(() => 0), prev: { ...overview.prev, revenue: 0, payments: 0 } } })
+    const root = await showScreen(Overview)
+    expect(root.querySelector('path.prev')).toBeNull()
+    expect([...root.querySelectorAll('.chart .end')].map(text)).toEqual(['251 ₽эти 7 дней'])
+    expect(text(root.querySelector('.sales .main p'))).toBe('За прошлые 7 дней оплат не было')
+  })
+
+  it('без оплат в обоих периодах вместо графика пояснение', async () => {
     server({ 'GET /overview': { ...overview, days: [0, 0], prev_days: [0, 0], revenue_pct: null } })
     const root = await showScreen(Overview)
     expect(root.querySelector('.chart')).toBeNull()
-    expect(root.querySelector('.quiet')?.textContent).toContain('Оплат за этот и прошлый период не было')
-    expect(root.querySelector('.stat-row .stat-card')?.querySelector('.chg')).toBeNull()
+    expect(root.querySelector('.quiet')?.textContent).toContain('График появится с первой оплатой')
   })
 
-  it('«Нужно внимание»: у каждого пункта пояснение и кнопка экрана решения, первая главная', async () => {
+  it('«Нужно внимание» строками: цвет повода, суть, пояснение и ссылка на решение, срочное сверху', async () => {
     server()
     const root = await showScreen(Overview)
     const attn = root.querySelector('.attn')!
     expect(text(attn.querySelector('h2'))).toBe('Нужно внимание')
-    expect(text(attn.querySelector('.n'))).toBe('4')
-    expect([...attn.querySelectorAll('.att b')].map((b) => b.textContent)).toEqual([
+    expect(text(attn.querySelector('.c'))).toBe('4')
+    // Срочное сверху: поддержка в тупик (опасность) раньше ждущих платежей, дальше порядок ядра.
+    const lines = [...attn.querySelectorAll('li')]
+    expect(lines.map((p) => p.className.replace(/svelte-\S+/g, '').trim())).toEqual(['danger', 'warn', 'warn', 'warn'])
+    expect(lines.map((p) => p.querySelector('b')?.textContent)).toEqual([
+      'Поддержка ведёт в тупик',
       '2 платежа ждут ответа кассы',
       'Группа уведомлений не привязана',
-      'Поддержка ведёт в тупик',
       'Включены техработы',
     ])
-    const go = [...attn.querySelectorAll<HTMLAnchorElement>('.go a')]
+    const go = lines.map((p) => p.querySelector<HTMLAnchorElement>('a.go')!)
     expect(go.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Указать контакт', '#/settings/support.contact'],
       ['Проверить', '#/money/payments/pending'],
       ['Привязать', '#/system/notifications'],
-      ['Указать контакт', '#/settings/support.contact'],
       ['Открыть', '#/system/maintenance'],
     ])
-    expect(go.map((a) => a.classList.contains('primary'))).toEqual([true, false, false, false])
+  })
+
+  it('заявка на вывод обычной строкой после срочного', async () => {
+    const withdraw = { kind: 'withdrawals', screen: 'withdrawals', target: '', title: '', count: 1, amount: 80000, since: null, users: [] }
+    server({ 'GET /attention': { items: [withdraw, ...attention.items] } })
+    const root = await showScreen(Overview)
+    expect([...root.querySelectorAll('.attn li')].at(-1)?.className).toContain('accent')
+  })
+
+  it('под заголовком активные подписки и дела по числу строк, до ответа строки нет', async () => {
+    menuLive.data = { ...golden<AdminMenu>('admin_menu'), active_subs: 18 }
+    server()
+    await showScreen(Overview)
+    expect(shell.head?.note).toBe('18 активных подписок, 4 дела требуют внимания')
+    unmountScreen()
+    server({ 'GET /attention': golden<AdminAttention>('admin_attention_ok') })
+    await showScreen(Overview)
+    expect(shell.head?.note).toBe('18 активных подписок, срочных дел нет')
+    unmountScreen()
+    menuLive.data = null
+    server()
+    await showScreen(Overview)
+    expect(shell.head?.note ?? '').toBe('')
   })
 
   it('сигналов нет: одна строка «Всё в порядке», без счётчика', async () => {
     server({ 'GET /attention': golden<AdminAttention>('admin_attention_ok') })
     const root = await showScreen(Overview)
     expect(text(root.querySelector('.attn .line'))).toBe('Всё в порядке')
-    expect(root.querySelector('.attn .att, .attn .n')).toBeNull()
+    expect(root.querySelector('.attn li, .attn .c')).toBeNull()
   })
 
-  it('последние платежи: только оплаченные, шесть строк, строка ведёт в карточку, ссылка на все платежи', async () => {
+  it('последние платежи: только оплаченные, восемь строк, строка ведёт в карточку, ссылка на все платежи', async () => {
     const calls = server()
     const root = await showScreen(Overview)
     expect(calls.some((c) => c.path === '/payments?status=paid')).toBe(true)
-    expect(root.querySelectorAll('.last tbody tr')).toHaveLength(6)
+    expect(root.querySelectorAll('.last tbody tr')).toHaveLength(8)
     expect(root.querySelector('.last a.more')?.getAttribute('href')).toBe('#/money/payments')
     expect(root.querySelector('.last a.row-link')?.getAttribute('href')).toBe('#/users/10')
     expect([...root.querySelectorAll('.last th')].map((th) => th.textContent)).toEqual(['Абонент', 'Касса', 'Время', 'Сумма'])
@@ -166,7 +223,7 @@ describe('одно место', () => {
     const all = root.textContent ?? ''
     expect(count(all, 'Нужно внимание')).toBe(1)
     expect(count(all, 'ждут ответа кассы')).toBe(1)
-    expect(count(all, '250,50')).toBe(1)
+    expect(count(root.querySelector('.figs')?.textContent ?? '', '250,50')).toBe(1)
     expect(text(root.querySelector('.side a[href="#/money/payments"]'))).toBe('Платежи3')
     expect(text(root.querySelector('.page-head'))).not.toMatch(/ждут|внимание/)
   })

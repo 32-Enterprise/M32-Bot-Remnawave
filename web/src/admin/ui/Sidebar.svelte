@@ -6,7 +6,7 @@
   import NavList from './NavList.svelte'
   import { modKey, openSearch, whoOf } from './shell.svelte'
 
-  // Меню слева на серой подложке: знак, название сервиса и бот, поиск ⌘K, разделы, внизу «Настройки» и кто вошёл
+  // Меню слева на фоне палитры: знак, название сервиса и бот, поиск ⌘K, разделы, внизу «Настройки» и кто вошёл
   // с темой и выходом. На телефоне то же меню выезжает слева (drawer), переход по пункту его закрывает.
   let {
     me,
@@ -68,12 +68,15 @@
     flex-direction: column;
     min-width: 0;
     height: 100vh;
-    padding: 12px;
+    padding: 12px 10px;
+    border-right: 1px solid var(--rule-2);
+    background: var(--side);
     overflow-y: auto;
   }
   .side.drawer {
     position: static;
     height: 100%;
+    border-right: 0;
   }
   .ws {
     display: flex;
@@ -142,6 +145,9 @@
     border: 0;
     background: none;
     color: var(--ink-3);
+  }
+  .foot .on .kbd {
+    color: inherit;
   }
   .me {
     position: relative;

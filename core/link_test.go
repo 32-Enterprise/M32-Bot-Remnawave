@@ -98,7 +98,7 @@ func TestLinkEmailToTelegramAccount(t *testing.T) {
 	}
 	// Теперь по этой почте можно войти, и вход открывает тот же аккаунт.
 	c2 := e.codeFor(t, "new@example.com", core.LoginInfo{IP: "198.51.100.1"})
-	if _, in, err := e.c.EmailVerify(ctx, "new@example.com", c2, web); err != nil || in.ID != u.ID {
+	if _, in, err := e.c.EmailVerify(ctx, "new@example.com", c2, "ru", web); err != nil || in.ID != u.ID {
 		t.Fatalf("вход по привязанной почте: %+v %v", in, err)
 	}
 }
@@ -350,39 +350,6 @@ func contains(s, sub string) bool {
 	return false
 }
 
-// Подписка почтового абонента после привязки Telegram переименовывается в панели при следующей синхронизации.
-func TestLinkTelegramQueuesPanelSync(t *testing.T) {
-	e := newEmailEnv(t)
-	ctx := context.Background()
-	e.bought2(t)
-	e.st.DropTasks()
-	st, _ := e.c.LinkTgStart(ctx, e.u.ID)
-	p, _ := e.c.LinkTgOpen(ctx, st.Nonce, 5005)
-	if _, err := e.c.LinkTgConfirm(ctx, p.ID, 5005, ""); err != nil {
-		t.Fatal(err)
-	}
-	if e.st.Pending(core.KindPanelSync) != 1 {
-		t.Fatal("синхронизация с панелью не поставлена")
-	}
-	e.process(t)
-	if _, ok := e.panel.User("u5005"); !ok {
-		t.Fatal("в панели нет имени u<Telegram ID>")
-	}
-}
-
-func (e *emailEnv) bought2(t *testing.T) {
-	t.Helper()
-	ctx := context.Background()
-	tr := e.tariff(t, "Месяц", core.Period{Days: 30, Price: 100})
-	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), e.u.ID, 5000, "тест"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.c.Buy(ctx, e.u.ID, tr.ID, 30); err != nil {
-		t.Fatal(err)
-	}
-	e.process(t)
-}
-
 // Telegram уже у пустого аккаунта: он вливается. С деньгами: отказ, и в боте об этом сразу при открытии ссылки.
 func TestLinkTelegramAbsorbsEmptyBotAccount(t *testing.T) {
 	e := newEmailEnv(t)
@@ -587,7 +554,7 @@ func TestUnlinkTelegramWindow(t *testing.T) {
 	if !e.c.TgUnlinkUntil(ctx, u).IsZero() {
 		t.Fatal("после срока отмена предлагается")
 	}
-	// Свежая привязка другого аккаунта отменяется, об отмене узнают на почте.
+	// Свежая привязка другого аккаунта отменяется, об отмене узнают на почте и в Telegram, который был привязан.
 	e2 := newEmailEnv(t)
 	st, _ := e2.c.LinkTgStart(ctx, e2.u.ID)
 	p, _ := e2.c.LinkTgOpen(ctx, st.Nonce, 5006)
@@ -602,8 +569,13 @@ func TestUnlinkTelegramWindow(t *testing.T) {
 	if got.TgID != 0 || got.Email == "" {
 		t.Fatalf("после отмены: %+v", got)
 	}
-	if _, mails := e2.sentTo("notify.unlink_tg"); mails != 1 {
-		t.Fatalf("письмо об отмене: %d", mails)
+	if tg, mails := e2.sentTo("notify.unlink_tg"); tg != 1 || mails != 1 {
+		t.Fatalf("об отмене: в Telegram %d, писем %d", tg, mails)
+	}
+	for _, n := range e2.notes.ToUsers {
+		if n.Key == "notify.unlink_tg" && n.TgID != 5006 {
+			t.Fatalf("сообщение об отмене ушло в чат %d", n.TgID)
+		}
 	}
 	if _, err := e2.st.UserByTg(ctx, 5006); !errors.Is(err, core.ErrNotFound) {
 		t.Fatalf("Telegram остался за аккаунтом: %v", err)

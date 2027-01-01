@@ -21,7 +21,7 @@ func TestLoginOnSQLite(t *testing.T) {
 	defer db.Close()
 	s := NewCoreStore(db)
 	ctx := context.Background()
-	notes := &coretest.Notifier{}
+	notes := &coretest.Notifier{Users: s}
 	c := core.New(core.Deps{Store: s, Clock: coretest.NewClock(tNow), Config: coretest.NewConfig(t), Notifier: notes, OwnerID: 1})
 	if err := c.SetOwnerPassword(ctx, "owner-password-1"); err != nil {
 		t.Fatal(err)

@@ -33,6 +33,9 @@ type Store interface {
 	ReadKeyStore
 	// EmailCode читает код из письма с читающего соединения: письмо собирается вне транзакции.
 	EmailCode(ctx context.Context, id int64) (EmailCode, error)
+	// AbsorbedInto отдаёт аккаунт, в котором сейчас влитый аккаунт from: его записи журнала связываний переезжают при
+	// каждом вливании. Читает с читающего соединения, уведомление собирается вне транзакции. Не вливали: ErrNotFound.
+	AbsorbedInto(ctx context.Context, from int64) (int64, error)
 	RecurringStore
 	// Tx выполняет fn в одной транзакции: либо всё, либо ничего.
 	Tx(ctx context.Context, fn func(Tx) error) error
@@ -50,11 +53,12 @@ type Store interface {
 	// SubsInPanel отдаёт подписки, у которых уже есть абонент в панели. Нужно для сверки.
 	SubsInPanel(ctx context.Context) ([]Subscription, error)
 
-	// DueTasks отдаёт невыполненные задачи очереди, время которых пришло.
+	// DueTasks отдаёт невыполненные задачи очереди, время которых пришло: массовые (EnqueueBulk) после всех остальных.
 	DueTasks(ctx context.Context, now time.Time, limit int) ([]Task, error)
 	TaskDone(ctx context.Context, id int64, at time.Time) error
 	TaskFailed(ctx context.Context, id int64, attempts int, next time.Time, lastErr string) error
-	// StuckTasks отдаёт невыполненные задачи старше before, о которых админу ещё не сообщали.
+	// StuckTasks отдаёт невыполненные задачи старше before, о которых админу ещё не сообщали. Массовая задача без
+	// попыток не зависла: до неё ещё не дошла очередь.
 	// Уведомления админу сюда не попадают, иначе тревога о тревоге шла бы по кругу.
 	StuckTasks(ctx context.Context, before time.Time) ([]Task, error)
 
@@ -121,19 +125,29 @@ type Tx interface {
 	SubByUser(userID int64) (Subscription, error)
 	// SubByPanel находит подписку по идентификатору в панели. Пустой ref ничего не находит.
 	SubByPanel(ref string) (Subscription, error)
+	// PanelNameTaken говорит, что имя name в панели осталось за другой подпиской, не subID (Own.Username).
+	PanelNameTaken(name string, subID int64) (bool, error)
 	// SaveSub создаёт подписку (ID == 0) или обновляет её.
 	SaveSub(s Subscription) (int64, error)
 	// ActiveSubsUntil отдаёт активные подписки, которые кончаются не позже t.
 	ActiveSubsUntil(t time.Time) ([]Subscription, error)
+	// ActiveSubsOfTariff отдаёт активные подписки тарифа по возрастанию номера.
+	ActiveSubsOfTariff(tariffID int64) ([]Subscription, error)
+	// ActiveTrialSubs отдаёт активные пробные подписки по возрастанию номера.
+	ActiveTrialSubs() ([]Subscription, error)
 	// ExtraTrafficEnded отдаёт активные подписки, у которых докупленный трафик кончился не позже t.
 	ExtraTrafficEnded(t time.Time) ([]Subscription, error)
 
 	// Enqueue кладёт задачу в очередь (outbox). Она выполнится после коммита и будет повторяться до успеха.
 	Enqueue(kind string, payload []byte, at time.Time) (int64, error)
+	// EnqueueBulk кладёт массовую задачу: она выполнится, когда в очереди не останется других задач, время которых пришло.
+	EnqueueBulk(kind string, payload []byte, at time.Time) error
 	// AddNotice отмечает отправленное уведомление. false значит, что такое уже было.
 	AddNotice(userID int64, kind, ref string, at time.Time) (bool, error)
 	// MarkAlerted отмечает, что о задачах админу уже сообщили.
 	MarkAlerted(ids []int64) error
+	// PruneTasks стирает задачи, выполненные раньше before. Невыполненные остаются.
+	PruneTasks(before time.Time) error
 
 	CreatePayment(p Payment) (int64, error)
 	Payment(id int64) (Payment, error)
@@ -146,10 +160,17 @@ type Tx interface {
 	AddRefRealUsed(userID, amount int64) error
 	// SetPaymentExt запоминает номер и сумму платежа в кассе.
 	SetPaymentExt(id int64, externalID string, extAmount int64, extCurrency string) error
-	// MarkPaid переводит платёж в «оплачен» из «ожидает», «истёк» или «ошибка»: деньги могли прийти позже срока.
+	// MarkReview переводит неоплаченный платёж («ожидает», «истёк» или «ошибка») в «на проверке» (PayReview).
+	// false значит, что он уже на проверке, оплачен или возвращён.
+	MarkReview(id int64) (bool, error)
+	// MarkPaid переводит платёж в «оплачен» из «ожидает», «истёк», «ошибка» или «на проверке»: деньги могли прийти
+	// позже срока.
 	// false значит, что платёж уже оплачен или возвращён.
 	// Пустой externalID оставляет прежний номер.
 	MarkPaid(id int64, externalID string, at time.Time) (bool, error)
+	// MarkPartRefund записывает у платежа сумму частичных возвратов: back в копейках, backExt в валюте кассы, и время.
+	// Пишет, только если backExt больше записанной и платёж не возвращён целиком; false значит, что записывать нечего.
+	MarkPartRefund(id, back, backExt int64, at time.Time) (bool, error)
 	// Promo ищет промокод без учёта регистра.
 	Promo(code string) (Promo, error)
 	SavePromo(p Promo) (int64, error)
@@ -192,7 +213,8 @@ type Tx interface {
 	SetPaymentStatus(id int64, from, to PayStatus) (bool, error)
 }
 
-// Notifier отправляет уведомления. Реализует его бот, до бота задачи ждут в очереди.
+// Notifier отправляет уведомления. Реализует его бот, до бота задачи ждут в очереди. Telegram попросил подождать:
+// ошибка *RetryAfter сразу, без ожидания внутри вызова, очередь откладывает задачу на этот срок.
 type Notifier interface {
 	User(ctx context.Context, n NotifyTask) error
 	Admin(ctx context.Context, n AdminTask) error
@@ -285,6 +307,11 @@ type Core struct {
 	importMu sync.Mutex
 	importAt atomic.Value // time.Time: когда был последний пробный прогон импорта
 	bcNext   atomic.Value // time.Time: раньше этого момента пачка рассылки не уходит
+	// bcStuck это абонент, которого ждёт рассылка, и сколько раз подряд (bcWait).
+	bcStuck struct {
+		user int64
+		n    int
+	}
 	botTitle atomic.Value // string: имя бота (first_name из getMe), запасное название сервиса
 	channels Channels
 	group    GroupTelegram
@@ -299,6 +326,7 @@ type Core struct {
 	secrets  pending
 	envMark  string // отпечаток BOT_TOKEN окружения, пишется вместе с новым токеном бота
 	runs     runs
+	bg       background
 	filter   SecretFilter
 	methods  MethodSealer
 	starSubs StarSubCanceler
@@ -307,6 +335,8 @@ type Core struct {
 	botFiles pendingFiles
 	// designFiles это распакованные архивы своего дизайна для раздачи с /design/.
 	designFiles designCache
+	// mailHealth это серия отказов почты подряд: тревога владельцу и пункт «Нужно внимание».
+	mailHealth mailHealth
 }
 
 // New собирает ядро. Часы, уведомления и журнал можно не задавать: будут настоящие часы,
@@ -346,8 +376,8 @@ func New(d Deps) *Core {
 	c.actions["text_set"] = action{perm: PermOwner, fn: c.onTextApproved}
 	c.actions["maintenance_text"] = action{perm: PermOwner, fn: c.onMaintenanceTextApproved}
 	c.actions["tariff_save"] = action{perm: PermTariffs, fn: c.onTariffApproved}
-	c.actions["import"] = action{perm: PermOwner, fn: c.onImportApproved}
-	c.actions["import_bot"] = action{perm: PermOwner, fn: c.onBotImportApproved}
+	c.actions["import"] = action{perm: PermOwner, start: c.startImport}
+	c.actions["import_bot"] = action{perm: PermOwner, start: c.startBotImport}
 	return c
 }
 

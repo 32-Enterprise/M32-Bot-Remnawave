@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../lib/api'
 import { golden } from '../../lib/testing/golden'
 import { fakeApp, flushSync, render } from '../../lib/testing/mountTexts'
-import type { ConnectResponse, MeResponse, RecurringView } from '../../lib/types.gen'
+import type { ConnectResponse, ErrorBody, MeResponse, RecurringView } from '../../lib/types.gen'
+import { createLoader } from '../../lib/view'
 import AuraSub from './aura/screens/Sub.svelte'
 import CardSub from './card/Sub.svelte'
 import WalletMore from './wallet/More.svelte'
@@ -28,7 +30,8 @@ async function show(style: keyof typeof SUB, me: MeResponse, over: Record<string
   }
   const f = fakeApp(me, ep as never, { style, ...ctx })
   await f.loader.reload()
-  const r = render(screen, {}, { 'app.sub_add_traffic': '+{gb} ГБ' }, f.extra)
+  const dict = { 'app.sub_add_traffic': '+{gb} ГБ', 'app.money': '{amount} ₽', 'app.wallet_addon_q': '{what} за {price}?' }
+  const r = render(screen, {}, dict, f.extra)
   stop = r.unmount
   await new Promise((res) => setTimeout(res, 0))
   flushSync()
@@ -55,6 +58,43 @@ describe.each(Object.keys(SUB) as (keyof typeof SUB)[])('подписка в в�
     stop?.()
     const none = await show(style, { ...addons, addons: { traffic: [], device_price: 0 } })
     expect(text(none.root)).not.toContain('app.sub_add_device')
+  })
+
+  it('устройство докупается по показанной цене; цена изменилась: главная перечитана, на экране новая цена', async () => {
+    const changed = new ApiError(409, { ...golden<ErrorBody>('error_not_found'), code: 'E3016', text: 'Цена изменилась' })
+    let current = addons
+    const buyDevice = vi.fn(async (..._a: unknown[]) => {
+      current = { ...addons, addons: { ...addons.addons, device_price: 30000 } } // цену подняли до нажатия
+      throw changed
+    })
+    const me = createLoader(async () => current)
+    await me.reload()
+    const r = await show(style, addons, { buyDevice }, { me })
+    press(r.root, 'app.sub_add_device')
+    const sheet = () => document.querySelector<HTMLElement>('[role="dialog"]')
+    if (style === 'wallet') press(sheet()!, 'app.trial_pay')
+    await vi.waitFor(() => expect(buyDevice).toHaveBeenCalledWith(10000, expect.any(String)))
+    await vi.waitFor(() => expect(text(r.root)).toContain('300 ₽'))
+    if (style === 'wallet') expect(text(sheet()!)).toContain('app.sub_add_device за 300 ₽?')
+  })
+
+  it('пакет трафика докупается по показанной цене; цена изменилась: главная перечитана, на экране новая цена', async () => {
+    const changed = new ApiError(409, { ...golden<ErrorBody>('error_not_found'), code: 'E3016', text: 'Цена изменилась' })
+    let current = addons
+    const buyTraffic = vi.fn(async (..._a: unknown[]) => {
+      const traffic = addons.addons.traffic.map((p) => (p.gb === 10 ? { ...p, price: 45000 } : p)) // цену подняли до нажатия
+      current = { ...addons, addons: { ...addons.addons, traffic } }
+      throw changed
+    })
+    const me = createLoader(async () => current)
+    await me.reload()
+    const r = await show(style, addons, { buyTraffic }, { me })
+    press(r.root, '+10 ГБ')
+    const sheet = () => document.querySelector<HTMLElement>('[role="dialog"]')
+    if (style === 'wallet') press(sheet()!, 'app.trial_pay')
+    await vi.waitFor(() => expect(buyTraffic).toHaveBeenCalledWith(10, 15000, expect.any(String)))
+    await vi.waitFor(() => expect(text(r.root)).toContain('450 ₽'))
+    if (style === 'wallet') expect(text(sheet()!)).toContain('+10 ГБ за 450 ₽?')
   })
 
   it('ждущую смену можно отменить, смену подарком нельзя', async () => {
@@ -94,5 +134,24 @@ describe.each(Object.keys(SUB) as (keyof typeof SUB)[])('подписка в в�
     stop?.()
     const tg = await show(style, withSub, {}, { session: { logout }, tg: { openTelegramLink: vi.fn() } }, screen)
     expect([...tg.root.querySelectorAll('button')].some((b) => text(b).trim() === 'app.logout')).toBe(false)
+  })
+
+  it('без подписки в браузере тоже есть «Выйти» и «Выйти на всех устройствах» с подтверждением', async () => {
+    const logout = vi.fn(async () => {})
+    const screen = style === 'wallet' ? (WalletMore as typeof CardSub) : SUB[style]
+    const web = await show(style, golden<MeResponse>('me_no_sub'), {}, { session: { logout } }, screen)
+    const exact = (label: string) => [...document.querySelectorAll<HTMLElement>('button, [role=button]')].filter((b) => text(b).trim() === label)
+    expect(exact('app.logout')).toHaveLength(1)
+    exact('app.logout')[0]!.click()
+    expect(logout).toHaveBeenCalledWith(false)
+    const all = exact('app.logout_all')
+    expect(all).toHaveLength(1)
+    all[0]!.click()
+    flushSync()
+    // Подтверждение: шторка с той же кнопкой или кнопка «Точно выйти везде?» на месте прежней.
+    const sure = [...exact('app.logout_all'), ...exact('app.logout_all_confirm')].find((b) => b !== all[0])
+    expect(sure).toBeDefined()
+    sure!.click()
+    expect(logout).toHaveBeenCalledWith(true)
   })
 })

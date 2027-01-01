@@ -11,7 +11,11 @@
       "paid_at": null,
       "gateway_title": "Перевод по реквизитам",
       "can_confirm": true,
-      "can_refund": false
+      "can_refund": false,
+      "at": "2026-01-01T12:00:00Z",
+      "day": "2026-01-01",
+      "part_refunded": 0,
+      "part_refunded_at": null
     }
   ]
 }

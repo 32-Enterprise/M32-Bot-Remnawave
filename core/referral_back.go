@@ -18,6 +18,16 @@ type RefShareTx interface {
 	AddRefShare(s RefShare) error
 	// RefShares отдаёт доли бонусов за платёж с пригласившим (UserID строки бонуса).
 	RefShares(paymentID int64) ([]RefShareOf, error)
+	// RefBonusUnsplit говорит, что пригласившему уже начислен бонус за покупку или подарок абонента buyerID без долей
+	// по платежам: его начислила версия, которая долей ещё не писала.
+	RefBonusUnsplit(buyerID int64) (bool, error)
+	// AmountByRef отдаёт сумму строки истории вида t с номером события refID. Нет такой строки: 0.
+	AmountByRef(t RefType, refID int64) (int64, error)
+	// DropNotice стирает отметку. false: её не было.
+	DropNotice(userID int64, kind, ref string) (bool, error)
+	// DropRefDays стирает отметки ref_days пригласившего за приглашённого buyerID («номер приглашённого:дни»)
+	// и отдаёт, сколько дней в них было.
+	DropRefDays(referrerID, buyerID int64) (int, error)
 }
 
 // RefShareOf это доля бонуса за платёж вместе с тем, кому начислен бонус.
@@ -107,8 +117,9 @@ func addRefShares(tx Tx, l LedgerEntry, m realMoney) error {
 }
 
 // unwindRef отменяет рефералку возвращённого платежа p: деньги платежа, ушедшие в покупки (spent), больше
-// не считаются потраченными настоящими деньгами, а бонусы пригласившему за этот платёж снимаются (takeRefBonus).
-// Дни подписки за друга не снимаются: подписка могла уже продлиться и смениться, это пишется в журнал.
+// не считаются потраченными настоящими деньгами, бонусы пригласившему за этот платёж снимаются (takeRefBonus),
+// приглашённый ниже порога теряет приветственный бонус (takeWelcome). Если в покупках друга не осталось настоящих
+// денег, следующая его покупка снова первая, а дни за друга снимаются (resetFirstBuy).
 func (c *Core) unwindRef(tx Tx, p Payment, spent int64, now time.Time) error {
 	if spent > 0 {
 		if err := tx.AddRefRealUsed(p.UserID, -spent); err != nil {
@@ -119,23 +130,26 @@ func (c *Core) unwindRef(tx Tx, p Payment, spent int64, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	if len(shares) == 0 {
-		if spent > 0 {
-			if u, err := tx.User(p.UserID); err == nil && u.ReferrerID != 0 && c.RefReward() == RefRewardDays {
-				c.log.Info("возврат платежа друга: дни подписки за друга не снимаются", "payment", p.ID,
-					"user", p.UserID, "referrer", u.ReferrerID)
-			}
+	if len(shares) > 0 {
+		if err := c.takeRefBonus(tx, p, shares, now); err != nil {
+			return err
 		}
+	}
+	if err := c.takeWelcome(tx, p.UserID, now); err != nil {
+		return err
+	}
+	if spent == 0 && len(shares) == 0 {
 		return nil
 	}
-	return takeRefBonus(tx, p, shares, now)
+	return c.resetFirstBuy(tx, p.UserID, now)
 }
 
 // takeRefBonus снимает с пригласившего бонусы за возвращённый платёж друга одной строкой истории «бонус за друга снят»
-// (номер события это платёж). Баланс не уходит ниже нуля: чего не хватило, уже потрачено или выведено, и на эту
-// недостачу меньше «заработано на друзьях» (доли возвращённых платежей вычитаются из заработанного), поэтому
-// «можно вывести» не вырастет, пока она не покрыта новыми бонусами.
-func takeRefBonus(tx Tx, p Payment, shares []RefShareOf, now time.Time) error {
+// (номер события это платёж). Деньги, замороженные в открытой заявке на вывод, снимаются тоже: заявка отклоняется
+// сама (takeBack). Баланс не уходит ниже нуля: чего не хватило, уже потрачено или выведено, и на эту недостачу
+// меньше «заработано на друзьях» (доли возвращённых платежей вычитаются из заработанного), поэтому «можно вывести»
+// не вырастет, пока она не покрыта новыми бонусами.
+func (c *Core) takeRefBonus(tx Tx, p Payment, shares []RefShareOf, now time.Time) error {
 	// У друга один пригласивший, поэтому все доли за платёж у одного абонента. Если бы их было больше, остальным
 	// снятое пошло бы недостачей: строка снятия за платёж одна.
 	who, sum := shares[0].UserID, int64(0)
@@ -144,14 +158,6 @@ func takeRefBonus(tx Tx, p Payment, shares []RefShareOf, now time.Time) error {
 			sum += s.Bonus
 		}
 	}
-	u, err := tx.User(who)
-	if err != nil {
-		return err
-	}
-	take := min(u.Balance, sum)
-	if take <= 0 {
-		return nil
-	}
-	_, err = debit(tx, now, entry{UserID: who, Amount: take, Reason: ReasonRefBack, Ref: RefRefBack, RefID: p.ID})
+	_, err := c.takeBack(tx, entry{UserID: who, Reason: ReasonRefBack, Ref: RefRefBack, RefID: p.ID}, sum, reasonFriendRefund, now)
 	return err
 }

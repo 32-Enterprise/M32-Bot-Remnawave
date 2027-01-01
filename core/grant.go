@@ -9,6 +9,9 @@ import (
 // maxGrantDays это предел дней за одну выдачу: опечатка «3000» не подарит восемь лет.
 const maxGrantDays = 365
 
+// grantKind это вид ключа повтора выдачи дней (GrantMark).
+const grantKind = "grant"
+
 // GrantDaysOnce продлевает текущую подписку абонента на days дней от имени админа по ключу повтора из админки
 // или кнопки бота: повтор с тем же ключом не продлевает второй раз и не пишет в журнал, отдаёт подписку как есть
 // и replayed true. Нужно право grant. Живая подписка продлевается от даты окончания, истёкшая от сегодня.
@@ -31,7 +34,7 @@ func (c *Core) grantDays(ctx context.Context, actor Actor, userID int64, days in
 	}
 	var out Subscription
 	err := c.asAdmin(ctx, actor, PermGrant, "sub.grant_days", func(tx Tx, a Admin, now time.Time) (string, map[string]string, error) {
-		if err := seen(tx, userID, "grant", key); err != nil {
+		if err := seen(tx, userID, grantKind, key); err != nil {
 			return "", nil, err
 		}
 		sub, err := tx.SubByUser(userID)
@@ -58,7 +61,7 @@ func (c *Core) grantDays(ctx context.Context, actor Actor, userID int64, days in
 			return "", nil, err
 		}
 		out = sub
-		return userTarget(userID), map[string]string{"days": itoa(int64(days))}, claim(tx, userID, "grant", key, now)
+		return userTarget(userID), map[string]string{"days": itoa(int64(days))}, claim(tx, userID, grantKind, key, now)
 	})
 	return out, err
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/32-Enterprise/worker/core"
 )
@@ -72,5 +73,64 @@ func TestAdminWithdrawals(t *testing.T) {
 	}
 	if rec = e.get(e.owner, "/api/admin/withdrawals?status=open"); !strings.Contains(rec.Body.String(), `"items":[]`) {
 		t.Errorf("открытые после решений: %s", rec.Body)
+	}
+}
+
+// «Взять в выплату»: карточка показывает, когда заявку взяли, повтор не меняет время, решённую взять нельзя.
+func TestAdminWithdrawalTake(t *testing.T) {
+	e := newAdminEnv(t)
+	id := e.withdrawal(3001, 150000, "Карта 0000 0000 0000 1234")
+	path := fmt.Sprintf("/api/admin/withdrawals/%d", id)
+	var c AdminWithdrawalCard
+	decode(t, e.get(e.owner, path), &c)
+	if c.Item.TakenAt != nil {
+		t.Fatalf("не взятая заявка: %+v", c.Item)
+	}
+	if rec := e.post(e.owner, path+"/take", `{}`); rec.Code != 200 {
+		t.Fatalf("взять в выплату: %d %s", rec.Code, rec.Body)
+	}
+	decode(t, e.get(e.owner, path), &c)
+	if c.Item.Status != "open" || c.Item.TakenAt == nil || !c.Item.TakenAt.Equal(e.clock.Now().Truncate(time.Second)) {
+		t.Fatalf("взятая заявка: %+v", c.Item)
+	}
+	taken := *c.Item.TakenAt
+	e.clock.Add(time.Minute)
+	if rec := e.post(e.owner, path+"/take", `{}`); rec.Code != 200 {
+		t.Fatalf("второе взятие: %d %s", rec.Code, rec.Body)
+	}
+	decode(t, e.get(e.owner, path), &c)
+	if !c.Item.TakenAt.Equal(taken) {
+		t.Fatalf("второе взятие сдвинуло время: %v, было %v", c.Item.TakenAt, taken)
+	}
+	if rec := e.post(e.owner, path+"/paid", `{}`); rec.Code != 200 {
+		t.Fatalf("выплата: %d %s", rec.Code, rec.Body)
+	}
+	if rec := e.post(e.owner, path+"/take", `{}`); rec.Code != 409 || errCode(t, rec) != core.ErrWithdrawDecided.Code {
+		t.Errorf("взять выплаченную: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// Карточка заявки показывает бонусы на удержании (ref.withdraw_hold_days, по умолчанию 14 дней): сколько станет
+// доступно к выводу позже и когда. Без них владелец видел бы «можно вывести ещё 0» и не знал, что деньги будут.
+func TestAdminWithdrawalHeld(t *testing.T) {
+	e := newAdminEnv(t)
+	id := e.withdrawal(3001, 10000, "Карта 0000 0000 0000 1234")
+	err := e.st.Tx(contextBG, func(tx core.Tx) error {
+		u, err := tx.UserByTg(3001)
+		if err != nil {
+			return err
+		}
+		_, err = tx.AddLedger(core.LedgerEntry{UserID: u.ID, Amount: 50000, Reason: core.ReasonReferral,
+			RefType: core.RefRefBuy, RefID: 1, CreatedAt: e.clock.Now()})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c AdminWithdrawalCard
+	decode(t, e.get(e.owner, fmt.Sprintf("/api/admin/withdrawals/%d", id)), &c)
+	want := e.clock.Now().Add(14 * 24 * time.Hour)
+	if c.Available != 0 || c.Later != 40000 || c.LaterAt == nil || !c.LaterAt.Equal(want) {
+		t.Fatalf("карточка: можно вывести %d, позже %d с %v, ждали 40000 с %v", c.Available, c.Later, c.LaterAt, want)
 	}
 }

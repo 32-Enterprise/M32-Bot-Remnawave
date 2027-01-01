@@ -128,9 +128,24 @@ type tx struct {
 	Currency  string      `json:"Currency"`
 	Status    string      `json:"Status"`
 	InvoiceID string      `json:"InvoiceId"`
+	AccountID string      `json:"AccountId"`
+	Created   string      `json:"CreatedDateIso"` // UTC без пояса: 2026-11-20T10:15:30
+	TestMode  bool        `json:"TestMode"`
 }
 
-// Status ищет платёж по InvoiceId. Платежа ещё нет: ждём дальше.
+// otherInvoice говорит, что платёж кассы относится к другому счёту с тем же номером: у счёта другой абонент
+// (AccountId уходит в кассу при создании счёта) или платёж создан до нашего.
+func (t tx) otherInvoice(p core.Payment) bool {
+	if t.AccountID != "" && t.AccountID != strconv.FormatInt(p.UserID, 10) {
+		return true
+	}
+	at, err := time.Parse("2006-01-02T15:04:05", t.Created)
+	return err == nil && pay.PaidBefore(at, p)
+}
+
+// Status ищет платёж по InvoiceId. Платежа ещё нет: ждём дальше. Тестовая оплата остаётся «ожидает», как в Verify.
+// InvoiceId это наш номер платежа, а payments/find отдаёт последнюю операцию с ним, поэтому оплата другого абонента
+// или созданная до платежа не засчитывается.
 func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent, error) {
 	id := strconv.FormatInt(p.ID, 10)
 	var t tx
@@ -142,9 +157,16 @@ func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent
 	if t.InvoiceID != "" && t.InvoiceID != id {
 		return core.GatewayEvent{}, errors.New("касса CloudPayments ответила про другой счёт")
 	}
+	if t.TestMode && !g.testPaid() {
+		return ev, nil
+	}
 	ev.Status = mapStatus(t.Status)
 	if ev.Status != core.PayPaid {
 		return ev, nil
+	}
+	if t.otherInvoice(p) {
+		ev.Status = core.PayPending
+		return ev, pay.ErrOtherInvoice
 	}
 	ev.ExtAmount, err = rubAmount(t.Amount, t.Currency)
 	return ev, err
@@ -160,6 +182,10 @@ func mapStatus(s string) core.PayStatus {
 	}
 	return core.PayPending
 }
+
+// testPaid говорит, что тестовые оплаты (TestMode) зачисляются: так только на тестовом стенде. Сайт в тестовом
+// режиме шлёт настоящие подписанные уведомления и отвечает Completed на payments/find, а денег за ними нет.
+func (g *Gateway) testPaid() bool { return g.cfg.String(keyTest) == "true" }
 
 // rubAmount переводит сумму в копейки, валюта обязана быть рублями (пустая допускается).
 func rubAmount(n json.Number, cur string) (int64, error) {
@@ -191,8 +217,7 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 		return core.GatewayEvent{}, errors.New("в уведомлении CloudPayments нет нашего номера платежа")
 	}
 	ev := core.GatewayEvent{PaymentID: n, ExternalID: strconv.FormatInt(n, 10), Status: core.PayPending}
-	// Сайт в тестовом режиме шлёт настоящие подписанные уведомления по тестовым картам: денег за ними нет.
-	if f.Get("TestMode") == "1" && g.cfg.String(keyTest) != "true" {
+	if f.Get("TestMode") == "1" && !g.testPaid() {
 		return ev, nil
 	}
 	switch {
@@ -203,8 +228,18 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	default:
 		ev.Status = mapStatus(f.Get("Status"))
 	}
-	if ev.Status == core.PayPaid || ev.Status == core.PayRefunded {
-		ev.ExtAmount, err = rubAmount(json.Number(f.Get("Amount")), f.Get("Currency"))
+	switch amount := json.Number(f.Get("Amount")); ev.Status {
+	case core.PayPaid:
+		ev.ExtAmount, err = rubAmount(amount, f.Get("Currency"))
+		// DateTime это время платежа у кассы в UTC: по нему ядро отличает оплату другого счёта с тем же InvoiceId.
+		if at, perr := time.Parse(time.DateTime, f.Get("DateTime")); perr == nil {
+			ev.ExtPaidAt = at
+		}
+	case core.PayRefunded:
+		// Refund приходит на каждый возврат отдельно: сумма этого возврата и его номер TransactionId. Ядро складывает
+		// возвраты платежа и по номеру узнаёт повтор уведомления.
+		ev.Refunded, err = rubAmount(amount, f.Get("Currency"))
+		ev.RefundID = f.Get("TransactionId")
 	}
 	if ev.Status == core.PayPaid && validToken(f.Get("Token")) {
 		ev.Method = f.Get("Token")

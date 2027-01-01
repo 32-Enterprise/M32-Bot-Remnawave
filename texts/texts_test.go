@@ -335,3 +335,13 @@ func TestDefaultsPassCheck(t *testing.T) {
 		}
 	}
 }
+
+// Докупленный трафик сгорает в конце текущего периода даже после продления: экран покупки говорит это прямо.
+func TestTrafficPackTextNamesPeriodEnd(t *testing.T) {
+	tx, _ := newTexts(t, "ru")
+	for lang, want := range map[string]string{"ru": "до конца текущего периода", "en": "until the end of the current period"} {
+		if got := tx.Raw("addons.traffic_choose", lang); !strings.Contains(got, want) {
+			t.Errorf("%s: %q, ждали «%s»", lang, got, want)
+		}
+	}
+}

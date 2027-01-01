@@ -41,6 +41,9 @@ function sampleSub(state: HomeKind, now: number): SubView | null {
     extra_traffic_bytes: 0,
     extra_devices: 0,
     next: null,
+    renew_amount: 25_000,
+    renew_at: null,
+    renew_autopay: false,
   }
 }
 

@@ -150,6 +150,12 @@ export interface AdminChatCode {
   link: string;
 }
 
+export interface AdminCheckPart {
+  key: string;
+  ok: boolean;
+  reason: string;
+}
+
 export interface AdminChoice {
   value: string;
   label: string;
@@ -433,6 +439,7 @@ export interface AdminMenu {
   miniapp: boolean | null;
   maintenance: boolean | null;
   open_withdrawals: number | null;
+  setup_left: number | null;
 }
 
 export interface AdminNotify {
@@ -449,6 +456,8 @@ export interface AdminOverview {
   prev_to: string;
   days: number[];
   prev_days: number[];
+  hours: number[];
+  prev_hours: number[];
   gateways: AdminGatewayRevenue[];
   now: AdminFigures;
   prev: AdminFigures;
@@ -500,6 +509,11 @@ export interface AdminPayStats {
   rate_delta: number | null;
 }
 
+export interface AdminPayTotal {
+  count: number;
+  amount: number;
+}
+
 export interface AdminPayment {
   id: number;
   user_id: number;
@@ -512,12 +526,19 @@ export interface AdminPayment {
   gateway_title: string;
   can_confirm: boolean;
   can_refund: boolean;
+  at: string;
+  day: string;
+  part_refunded: number;
+  part_refunded_at: string | null;
 }
 
 export interface AdminPaymentList {
   items: AdminPayment[];
   next: number;
+  next_at: string;
   gateways: AdminGatewayName[];
+  total: AdminPayTotal;
+  today: string;
 }
 
 export interface AdminPeriod {
@@ -535,6 +556,7 @@ export interface AdminPreviewButton {
 
 export interface AdminPromo {
   id: number;
+  version: string;
   code: string;
   kind: string;
   value: number;
@@ -638,6 +660,7 @@ export interface AdminSetting {
   screen: string;
   choices?: AdminChoice[];
   when?: string;
+  forced?: string;
 }
 
 export interface AdminSettingList {
@@ -663,6 +686,25 @@ export interface AdminSettingValue {
 
 export interface AdminSettingsSetMany {
   items: AdminSettingValue[];
+}
+
+export interface AdminSetup {
+  steps: AdminSetupStep[];
+  left: number;
+  shown: boolean;
+}
+
+export interface AdminSetupCheck {
+  ok: boolean;
+  parts: AdminCheckPart[];
+  setup: AdminSetup;
+}
+
+export interface AdminSetupStep {
+  key: string;
+  done: boolean;
+  screen: string;
+  target: string;
 }
 
 export interface AdminSignal {
@@ -720,6 +762,7 @@ export interface AdminSub {
 
 export interface AdminTariff {
   id: number;
+  version: string;
   name: string;
   traffic_bytes: number;
   devices: number;
@@ -830,6 +873,7 @@ export interface AdminWithdrawal {
   reason: string;
   admin_tg: number;
   created_at: string;
+  taken_at: string | null;
   decided_at: string | null;
 }
 
@@ -840,6 +884,8 @@ export interface AdminWithdrawalCard {
   pending: number;
   available: number;
   balance: number;
+  later: number;
+  later_at: string | null;
 }
 
 export interface AdminWithdrawalList {
@@ -857,6 +903,10 @@ export interface AppView {
 export interface BuyResponse {
   sub: SubView;
   queued: boolean;
+}
+
+export interface ChannelDetails {
+  url: string;
 }
 
 export interface ConfirmRequest {
@@ -897,6 +947,11 @@ export interface DeviceNameRequest {
   name: string;
 }
 
+export interface DeviceRequest {
+  price: number;
+  key: string;
+}
+
 export interface DeviceView {
   hwid: string;
   platform: string;
@@ -917,6 +972,7 @@ export interface ErrorBody {
   detail?: string;
   money?: MoneyDetails | null;
   limit?: LimitDetails | null;
+  channel?: ChannelDetails | null;
 }
 
 export interface GatewayView {
@@ -1001,6 +1057,7 @@ export interface LoginStartResponse {
   code: string;
   link: string;
   expires_at: string;
+  expires_in: number;
 }
 
 export interface MeResponse {
@@ -1173,6 +1230,9 @@ export interface SubView {
   extra_traffic_bytes: number;
   extra_devices: number;
   next: NextPlanView | null;
+  renew_amount: number;
+  renew_at: string | null;
+  renew_autopay: boolean;
 }
 
 export interface TariffView {
@@ -1209,6 +1269,7 @@ export interface TopupResponse {
 
 export interface TrafficRequest {
   gb: number;
+  price: number;
   key: string;
 }
 

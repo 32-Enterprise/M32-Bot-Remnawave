@@ -1,10 +1,9 @@
 <script lang="ts">
-  // Тарифы группой строк: стопка устройств растёт с тарифом, число мест, цена короткого срока. С selected строка
+  // Тарифы группой строк: число мест, цена короткого срока. С selected строка
   // выбора с кружком, без него переход дальше со стрелкой.
   import { useT } from '../../../lib/context'
   import { money } from '../../../lib/texts'
   import type { PeriodView, TariffView } from '../../../lib/types.gen'
-  import { stackIcon } from './icons'
   import I from './I.svelte'
 
   interface Props {
@@ -23,7 +22,7 @@
 </script>
 
 <section class="w-group" role={selected === undefined ? undefined : 'radiogroup'}>
-  {#each tariffs as x, i (x.id)}
+  {#each tariffs as x (x.id)}
     {@const p = shortest(x.periods)}
     <button
       class="w-row big w-tap"
@@ -33,7 +32,6 @@
       aria-checked={selected === undefined ? undefined : selected === x.id}
       onclick={() => onpick(x)}
     >
-      <span class="w-sq lg"><I name={stackIcon(i)} /></span>
       <span class="w-t"><b>{x.name}</b><small>{own === x.id ? $t('app.wallet_yours', { what: places(x) }) : places(x)}</small></span>
       {#if p}<span class="w-v"><b class="w-num">{money($t, p.price, lang)}</b><small>{$t('app.wallet_per', { days: p.days })}</small></span>{/if}
       {#if selected === undefined}

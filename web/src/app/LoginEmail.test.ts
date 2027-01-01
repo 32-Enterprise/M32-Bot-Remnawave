@@ -52,7 +52,8 @@ describe('LoginEmail: вход по почте', () => {
     expect(root.textContent).toContain('Мы отправили код на ivan@example.com.')
     await type(root, 'input.code', '123456')
     await submit(root)
-    expect(ep.emailVerify).toHaveBeenCalledWith('ivan@example.com', '123456')
+    const [, lang] = ep.emailStart.mock.calls[0] as unknown as [string, string]
+    expect(ep.emailVerify).toHaveBeenCalledWith('ivan@example.com', '123456', lang)
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 

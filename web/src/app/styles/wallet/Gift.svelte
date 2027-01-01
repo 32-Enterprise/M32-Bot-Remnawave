@@ -10,7 +10,7 @@
   import { useApp } from '../../context'
   import { missing } from '../../model/buy.svelte'
   import { buyChoice } from '../../model/choice'
-  import { giftsLoader, tariffsLoader } from '../../model/data'
+  import { giftTariffsLoader, giftsLoader } from '../../model/data'
   import { GiftFlow } from '../../model/gift.svelte'
   import GiftConfirm from './GiftConfirm.svelte'
   import GiftMine from './GiftMine.svelte'
@@ -28,9 +28,9 @@
   const app = useApp()
   const { router, tg } = app
   const me = app.me
-  const tariffs = tariffsLoader(app)
+  const tariffs = giftTariffsLoader(app)
   const gifts = giftsLoader(app)
-  const flow = new GiftFlow({ ...app, t }, gifts)
+  const flow = new GiftFlow({ ...app, t }, gifts, tariffs)
 
   // Выбор живёт на экране, как у тарифов: смена не трогает адрес и прокрутку.
   let pickedTariff = $state<number | null>(null)
@@ -71,7 +71,6 @@
           <PeriodTiles periods={tr.periods} selected={p.days} lang={m.lang} label={$t('app.wallet_q_period')} onpick={(x) => (pickedDays = x.days)} />
           <section class="w-group w-gap">
             <div class="w-row">
-              <span class="w-sq" style:--c="var(--w-sq-green)"><I name="wallet" /></span>
               <span class="w-t">
                 <b>{$t('app.home_balance')}</b>
                 <small>{short > 0 ? $t('app.wallet_balance_short', { amount: money($t, short, m.lang) }) : $t('app.wallet_balance_gift')}</small>

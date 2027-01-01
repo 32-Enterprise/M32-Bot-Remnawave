@@ -166,6 +166,44 @@ func TestBroadcastRetryAfter(t *testing.T) {
 	}
 }
 
+// Связи с Telegram нет: рассылка стоит на том же абоненте, а потом доходит до всех по одному разу.
+func TestBroadcastWaitsOutOutage(t *testing.T) {
+	e := newBcEnv(t)
+	b := e.running(t, 100)
+	e.sender.Fail = map[int64]error{1001: &core.RetryAfter{Seconds: 1, Tries: 10}}
+	for i := range 100 {
+		e.sender.Fail[int64(10000+i)] = &core.RetryAfter{Seconds: 1, Tries: 10}
+	}
+	for range 3 {
+		e.tick(t)
+	}
+	e.sender.Fail = nil
+	for e.state(t, b.ID).Status == core.BcRunning {
+		e.tick(t)
+	}
+	got := e.state(t, b.ID)
+	seen := map[int64]bool{}
+	for _, m := range e.sender.Messages() {
+		seen[m.TgID] = true
+	}
+	if got.Failed != 0 || got.Sent != got.Total || len(seen) != got.Total || len(e.sender.Messages()) != got.Total {
+		t.Fatalf("после сбоя связи: %+v, абонентов %d, сообщений %d", got, len(seen), len(e.sender.Messages()))
+	}
+}
+
+// Telegram отвечает 5xx только об одном абоненте: после нескольких повторов он в неудачах, остальные получают своё.
+func TestBroadcastSkipsStuckRecipient(t *testing.T) {
+	e := newBcEnv(t)
+	b := e.running(t, 30)
+	e.sender.Fail = map[int64]error{10003: &core.RetryAfter{Seconds: 1, Tries: 3}, 10004: &core.RetryAfter{Seconds: 1, Tries: 3}}
+	for range 100 {
+		e.tick(t)
+	}
+	if got := e.state(t, b.ID); got.Status != core.BcDone || got.Failed != 2 || got.Sent != got.Total-2 {
+		t.Fatalf("рассылка с двумя сбойными абонентами: %+v", got)
+	}
+}
+
 func TestBroadcastCancel(t *testing.T) {
 	e := newBcEnv(t)
 	b := e.running(t, 1000)

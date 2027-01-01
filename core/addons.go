@@ -8,9 +8,10 @@ import (
 )
 
 // buyTraffic докупает пакет трафика из настройки addons.traffic к живой платной подписке.
-// Пакет добавляется к лимиту тарифа и живёт, пока идёт подписка: при смене тарифа и окончании он сгорает.
-func (c *Core) buyTraffic(ctx context.Context, userID, gb int64, key string) (Subscription, bool, error) {
-	price, ok := trafficPacks(c.cfg.String("addons.traffic"))[gb]
+// Пакет добавляется к лимиту тарифа и живёт до конца текущего периода: продление его не переносит, при смене тарифа он сгорает.
+// price это цена пакета, которую абонент видел: другая цена сейчас даёт ErrPriceChanged, ничего не списано.
+func (c *Core) buyTraffic(ctx context.Context, userID, gb, price int64, key string) (Subscription, bool, error) {
+	cost, ok := trafficPacks(c.cfg.String("addons.traffic"))[gb]
 	var off error
 	if !ok {
 		off = ErrAddonOff
@@ -19,14 +20,18 @@ func (c *Core) buyTraffic(ctx context.Context, userID, gb int64, key string) (Su
 		if t.TrafficBytes <= 0 {
 			return 0, ErrUnlimited
 		}
+		if cost != price {
+			return 0, ErrPriceChanged
+		}
 		sub.addTraffic(gb*gib, now)
-		return price, nil
+		return cost, nil
 	})
 }
 
 // buyDevice докупает одно устройство до конца текущего периода: цена за 30 дней пропорционально оставшимся дням.
-// Устройство переходит в следующий период, продление стоит с ним дороже.
-func (c *Core) buyDevice(ctx context.Context, userID int64, key string) (Subscription, bool, error) {
+// Устройство переходит в следующий период, продление стоит с ним дороже. price это цена, которую абонент видел:
+// другая цена сейчас даёт ErrPriceChanged, ничего не списано.
+func (c *Core) buyDevice(ctx context.Context, userID, price int64, key string) (Subscription, bool, error) {
 	var off error
 	if c.cfg.Int("addons.device_month") <= 0 {
 		off = ErrAddonOff
@@ -38,9 +43,12 @@ func (c *Core) buyDevice(ctx context.Context, userID int64, key string) (Subscri
 		if sub.ExtraDevices >= maxExtraDevices {
 			return 0, ErrInvalid
 		}
-		days := sub.deviceDays(now)
+		cost := devicesCost(c, 1, sub.deviceDays(now))
+		if cost != price {
+			return 0, ErrPriceChanged
+		}
 		sub.addDevice(now)
-		return devicesCost(c, 1, days), nil
+		return cost, nil
 	})
 }
 

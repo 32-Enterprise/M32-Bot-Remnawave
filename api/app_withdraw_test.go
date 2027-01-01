@@ -17,8 +17,9 @@ import (
 
 const wdDetails = "Карта 0000 0000 0000 1234"
 
-// withdrawEnv это кабинет абонента 41 с выводом за друзей: друг 42 купил по его ссылке, бонус 1500 ₽, вывод
-// от 500 ₽ без удержания (его проверяет свой тест).
+// withdrawEnv это кабинет абонента 41 с выводом за друзей: друг 42 оплатил 1500 ₽ и купил по его ссылке, бонус
+// 1500 ₽ (фиксированный бонус приходит, когда оплаты друга дошли до него), вывод от 500 ₽ без удержания (его
+// проверяет свой тест).
 func withdrawEnv(t *testing.T) (*appEnv, string) {
 	t.Helper()
 	e := newAppEnv(t)
@@ -31,7 +32,7 @@ func withdrawEnv(t *testing.T) (*appEnv, string) {
 		t.Fatal(err)
 	}
 	tr := e.tariff("Месяц", 25000, 3, 100)
-	e.pay(42, 25000)
+	e.pay(42, 150000)
 	if _, err := coretest.Buy(t.Context(), e.c, friend.ID, tr.ID, 30); err != nil {
 		t.Fatal(err)
 	}

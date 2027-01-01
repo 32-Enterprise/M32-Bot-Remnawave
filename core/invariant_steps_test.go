@@ -79,7 +79,7 @@ var steps = []step{
 	}},
 	{"докупка трафика", 2, func(w *world) error {
 		uid, key := w.user(), w.key("traffic")
-		_, replayed, err := w.c.BuyTrafficOnce(w.ctx, uid, 10, key)
+		_, replayed, err := w.c.BuyTrafficOnce(w.ctx, uid, 10, 15000, key)
 		if err != nil {
 			return err
 		}
@@ -87,7 +87,11 @@ var steps = []step{
 	}},
 	{"докупка устройства", 2, func(w *world) error {
 		uid, key := w.user(), w.key("device")
-		_, replayed, err := w.c.BuyDeviceOnce(w.ctx, uid, key)
+		offer, err := w.c.Addons(w.ctx, uid)
+		if err != nil {
+			return err
+		}
+		_, replayed, err := w.c.BuyDeviceOnce(w.ctx, uid, offer.DevicePrice, key)
 		if err != nil {
 			return err
 		}
@@ -103,7 +107,12 @@ var steps = []step{
 	}},
 	{"покупка подарка", 3, func(w *world) error {
 		uid, tr, key := w.user(), w.tariff(), w.key("gift")
-		out, err := w.c.BuyGift(w.ctx, uid, tr.ID, w.period(tr), key)
+		days := w.period(tr)
+		q, err := w.c.GiftQuote(w.ctx, uid, tr.ID, days)
+		if err != nil {
+			return err
+		}
+		out, err := w.c.BuyGift(w.ctx, uid, tr.ID, days, q.Price, key)
 		if err != nil {
 			return err
 		}

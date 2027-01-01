@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Главная по состоянию подписки (model/home.ts). Идёт или скоро кончится: колода, под ней строка внимания,
-  // действия, устройства и выписка баланса. Кончилась: та же колода заготовкой и «Продлить» первым. Нет: пробный
+  // Главная по состоянию подписки (model/home.ts). Идёт или скоро кончится: колода, под ней плашка предупреждения
+  // (model/notice.ts, если есть повод), действия, устройства и выписка баланса. Кончилась: та же колода заготовкой и «Продлить» первым. Нет: пробный
   // и тарифы.
   // Выключенный владельцем раздел (баланс, устройства, подарки) пропадает целиком.
   import { onMount } from 'svelte'
@@ -53,7 +53,7 @@
     <HomeStart {me} {trial} tariffs={$tariffs} />
   {:else}
     <HomeDeck {me} sub={me.sub} {kind} />
-    {#if kind !== 'active'}<HomeAttn sub={me.sub} {kind} devices={showDevices ? used : null} />{/if}
+    <HomeAttn {me} devices={showDevices ? used : null} />
     <HomeActs {me} urgent={kind !== 'active'} />
     {#if showDevices && kind !== 'expired'}<HomeDevices sub={me.sub} list={devices} />{/if}
     {#if featureOn(me.features, 'balance')}<HomePays lang={me.lang} />{/if}

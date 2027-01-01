@@ -11,8 +11,8 @@ import (
 	"github.com/32-Enterprise/worker/core"
 )
 
-// backupTimeout это сколько может идти запрос с файлом бэкапа: сотни мегабайт по медленной сети и пробный прогон
-// не укладываются в общие пределы сервера, поэтому только этим запросам они длиннее.
+// backupTimeout это сколько может идти запрос с файлом бэкапа или пробный прогон импорта: сотни мегабайт по медленной
+// сети и чтение всей панели не укладываются в общие пределы сервера, поэтому только этим запросам они длиннее.
 const backupTimeout = 30 * time.Minute
 
 // AdminBotSkip это пропущенная запись бэкапа: абонент или промокод с исходным id в боте.
@@ -80,15 +80,23 @@ func backupBody(w http.ResponseWriter, r *http.Request) (io.Reader, error) {
 	case r.ContentLength > core.MaxBotBackup:
 		return nil, core.ErrBackupTooBig
 	}
+	if err := longRequest(w); err != nil {
+		return nil, err
+	}
+	return http.MaxBytesReader(w, r.Body, core.MaxBotBackup), nil
+}
+
+// longRequest продлевает сроки чтения и записи этого запроса до backupTimeout.
+func longRequest(w http.ResponseWriter) error {
 	rc := http.NewResponseController(w)
 	until := time.Now().Add(backupTimeout)
 	for _, set := range []func(time.Time) error{rc.SetReadDeadline, rc.SetWriteDeadline} {
 		// Без своего соединения (тестовый ответ) сроки не меняются: это не ошибка.
 		if err := set(until); err != nil && !errors.Is(err, http.ErrNotSupported) {
-			return nil, err
+			return err
 		}
 	}
-	return http.MaxBytesReader(w, r.Body, core.MaxBotBackup), nil
+	return nil
 }
 
 func botImportReport(rep core.BotImportReport) AdminBotImportReport {

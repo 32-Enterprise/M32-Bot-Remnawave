@@ -44,7 +44,7 @@
         <p><b class="num">{data.bought}</b><span>{$t('app.ref_bought')}</span></p>
         <p><b class="num">{got.value}</b><span>{got.label}</span></p>
       </div>
-      {#if data.withdraw}<RefWithdraw w={data.withdraw} lang={m?.lang ?? 'ru'} onchange={() => loader.refresh()} />{/if}
+      {#if data.withdraw}<RefWithdraw w={data.withdraw} lang={m?.lang ?? 'ru'} onchange={(next) => loader.set(next)} />{/if}
     {/snippet}
   </Async>
 </Page>

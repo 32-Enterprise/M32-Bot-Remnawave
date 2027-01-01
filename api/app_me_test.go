@@ -182,7 +182,7 @@ func (e *appEnv) pay(tgID, amount int64) {
 func TestMeInGrace(t *testing.T) {
 	e := newAppEnv(t)
 	e.login(11)
-	for k, v := range map[string]string{"grace.enabled": "true", "grace.squads": "sq-grace", "grace.days": "3", "grace.traffic_gb": "2"} {
+	for k, v := range map[string]string{"grace.enabled": "true", "grace.squads": "22222222-2222-4222-8222-222222222222", "grace.days": "3", "grace.traffic_gb": "2"} {
 		if err := e.cfg.Set(k, v); err != nil {
 			t.Fatal(err)
 		}

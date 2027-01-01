@@ -1,4 +1,4 @@
-// Package freekassa это касса FreeKassa: оплата по ссылке формы (SCI), уведомление с подписью MD5,
+// Package freekassa это касса FreeKassa: оплата по ссылке формы (SCI), уведомление с подписью MD5 и ответом YES,
 // проверка статуса через API v1 (подпись HMAC-SHA256).
 //
 // Ссылка: https://pay.fk.money/?m=<магазин>&oa=<сумма>&currency=RUB&o=<наш номер платежа>&s=<подпись>,
@@ -63,6 +63,11 @@ type Gateway struct {
 	nets    []*net.IPNet
 }
 
+var (
+	_ pay.Gateway = (*Gateway)(nil)
+	_ pay.Acker   = (*Gateway)(nil)
+)
+
 // New собирает кассу. Пустой baseURL означает боевой API, nil вместо клиента означает клиент с таймаутом.
 func New(cfg Config, baseURL string, client *http.Client) *Gateway {
 	if baseURL == "" {
@@ -97,6 +102,9 @@ func (g *Gateway) Configured() bool {
 	return g.cfg.Secret("freekassa.shop_id") != "" && g.cfg.Secret("freekassa.secret1") != "" &&
 		g.cfg.Secret("freekassa.secret2") != ""
 }
+
+// Ack это ответ на принятое уведомление: без слова YES касса считает его недоставленным и повторяет.
+func (g *Gateway) Ack(core.GatewayEvent) string { return "YES" }
 
 func md5hex(s string) string {
 	sum := md5.Sum([]byte(s))
@@ -161,9 +169,12 @@ type apiOrder struct {
 	Amount   json.Number `json:"amount"`
 	Currency string      `json:"currency"`
 	Status   int         `json:"status"`
+	Date     string      `json:"date"` // дата заказа без пояса: 2026-11-27 12:00:00
 }
 
 // Status спрашивает заказ у API (POST /orders). Без API-ключа сверка недоступна.
+// paymentId это наш номер платежа, поэтому заказ, созданный до платежа, относится к другому счёту
+// с тем же номером и не засчитывается.
 func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent, error) {
 	shop, key := g.cfg.Secret("freekassa.shop_id"), g.cfg.Secret("freekassa.api_key")
 	if key == "" {
@@ -190,11 +201,12 @@ func (g *Gateway) Status(ctx context.Context, p core.Payment) (core.GatewayEvent
 	if resp.StatusCode/100 != 2 {
 		return core.GatewayEvent{}, fmt.Errorf("FreeKassa ответила кодом %d", resp.StatusCode)
 	}
-	return eventFromAPI(raw, p.ExternalID)
+	return eventFromAPI(raw, p)
 }
 
-// eventFromAPI разбирает ответ API и находит в нём наш заказ.
-func eventFromAPI(raw []byte, order string) (core.GatewayEvent, error) {
+// eventFromAPI разбирает ответ API и находит в нём заказ платежа p.
+func eventFromAPI(raw []byte, p core.Payment) (core.GatewayEvent, error) {
+	order := p.ExternalID
 	var out struct {
 		Type   string     `json:"type"`
 		Orders []apiOrder `json:"orders"`
@@ -214,6 +226,10 @@ func eventFromAPI(raw []byte, order string) (core.GatewayEvent, error) {
 		ev := core.GatewayEvent{PaymentID: id, ExternalID: order, ExtAmount: cents, Status: core.PayPending}
 		switch o.Status {
 		case 1:
+			// дату без пояса читаем как UTC: по Москве она только позже, и оплата платежа не отсекается
+			if at, err := time.Parse(time.DateTime, o.Date); err == nil && pay.PaidBefore(at, p) {
+				return ev, pay.ErrOtherInvoice
+			}
 			ev.Status = core.PayPaid
 		case 6:
 			ev.Status = core.PayRefunded

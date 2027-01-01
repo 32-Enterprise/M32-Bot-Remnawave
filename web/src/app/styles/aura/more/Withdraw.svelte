@@ -5,7 +5,7 @@
   // в model/withdraw.svelte.ts, решает всё сервер.
   import { useT } from '../../../../lib/context'
   import { date, money } from '../../../../lib/texts'
-  import type { RefWithdraw } from '../../../../lib/types.gen'
+  import type { RefResponse, RefWithdraw } from '../../../../lib/types.gen'
   import { useApp } from '../../../context'
   import { canWithdraw, decided, MAX_DETAILS, parseAmount, WithdrawFlow } from '../../../model/withdraw.svelte'
   import Sheet from '../ui/Sheet.svelte'
@@ -13,11 +13,11 @@
   interface Props {
     w: RefWithdraw
     lang: string
-    onchange: () => unknown
+    onchange: (r: RefResponse) => unknown
   }
   let { w, lang, onchange }: Props = $props()
   const t = useT()
-  const flow = new WithdrawFlow({ ...useApp(), t }, () => onchange())
+  const flow = new WithdrawFlow({ ...useApp(), t }, (r) => onchange(r))
   const id = $props.id()
   const sum = (kop: number) => money($t, kop, lang)
 

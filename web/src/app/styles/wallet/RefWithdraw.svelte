@@ -5,20 +5,19 @@
   // в model/withdraw.svelte.ts, решает всё сервер.
   import { useT } from '../../../lib/context'
   import { date, money } from '../../../lib/texts'
-  import type { RefWithdraw } from '../../../lib/types.gen'
+  import type { RefResponse, RefWithdraw } from '../../../lib/types.gen'
   import { useApp } from '../../context'
   import { canWithdraw, decided, MAX_DETAILS, parseAmount, WithdrawFlow } from '../../model/withdraw.svelte'
   import Drawer from './Drawer.svelte'
-  import I from './I.svelte'
 
   interface Props {
     w: RefWithdraw
     lang: string
-    onchange: () => unknown
+    onchange: (r: RefResponse) => unknown
   }
   let { w, lang, onchange }: Props = $props()
   const t = useT()
-  const flow = new WithdrawFlow({ ...useApp(), t }, () => onchange())
+  const flow = new WithdrawFlow({ ...useApp(), t }, (r) => onchange(r))
   const id = $props.id()
   const sum = (kop: number) => money($t, kop, lang)
 
@@ -31,20 +30,17 @@
 <h2 class="w-q">{$t('app.withdraw_title')}</h2>
 <section class="w-group w-rise d3">
   <div class="w-row">
-    <span class="w-sq lg" style:--c="var(--w-sq-green)"><I name="coin" /></span>
     <span class="w-t"><b>{$t('app.withdraw_available')}</b>{#if w.on && !w.open && !canWithdraw(w)}<small>{$t('app.withdraw_min', { min: sum(w.min) })}</small>{/if}</span>
     <span class="w-v"><b class="w-num">{sum(w.available)}</b></span>
   </div>
   {#if w.later && w.later_at}
     <div class="w-row">
-      <span class="w-sq lg" style:--c="var(--w-sq-gray)"><I name="coin" /></span>
       <span class="w-t"><b>{$t('app.withdraw_later_title')}</b><small>{$t('app.withdraw_later_from', { date: date(w.later_at, lang) })}</small></span>
       <span class="w-v"><b class="w-num">{sum(w.later)}</b></span>
     </div>
   {/if}
   {#if w.open}
     <div class="w-row">
-      <span class="w-sq lg" style:--c="var(--w-sq-orange)"><I name="clock" /></span>
       <span class="w-t"><b class="wrap">{$t('app.withdraw_open', { amount: sum(w.open.amount) })}</b><small>{$t('app.withdraw_open_hint')}</small></span>
     </div>
   {/if}

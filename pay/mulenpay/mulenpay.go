@@ -37,7 +37,7 @@ const (
 )
 
 func init() {
-	settings.AddGateway("mulenpay", "Карты и СБП",
+	settings.AddGateway("mulenpay", "Карты и СБП (MulenPay)",
 		settings.Def{Key: keyAPI, Kind: settings.KindString, Secret: true, Group: "pay.mulenpay",
 			Desc: "API-ключ из кабинета MulenPay"},
 		settings.Def{Key: keyShop, Kind: settings.KindString, Secret: true, Group: "pay.mulenpay",
@@ -226,8 +226,9 @@ func (g *Gateway) Verify(r *http.Request) (core.GatewayEvent, error) {
 	if err != nil || ev.Status != core.PayPaid || hook.Amount == "" {
 		return ev, err
 	}
+	// Сумма вебхука не сошлась с API или не разобрана: -1 ядро отклонит, какую бы сумму ни ждало.
 	if k, perr := pay.Kopecks(string(hook.Amount)); perr != nil || k != ev.ExtAmount {
-		ev.ExtAmount = k // вебхук не сошёлся с API: подставляем его сумму, ядро отклонит зачисление
+		ev.ExtAmount = -1
 	}
 	return ev, nil
 }

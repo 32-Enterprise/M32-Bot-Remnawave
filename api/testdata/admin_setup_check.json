@@ -1,0 +1,51 @@
+{
+  "ok": false,
+  "parts": [
+    {
+      "key": "panel",
+      "ok": false,
+      "reason": "down"
+    },
+    {
+      "key": "message",
+      "ok": true,
+      "reason": ""
+    }
+  ],
+  "setup": {
+    "steps": [
+      {
+        "key": "brand",
+        "done": false,
+        "screen": "brand",
+        "target": ""
+      },
+      {
+        "key": "tariffs",
+        "done": false,
+        "screen": "tariffs",
+        "target": ""
+      },
+      {
+        "key": "gateway",
+        "done": true,
+        "screen": "gateways",
+        "target": ""
+      },
+      {
+        "key": "support",
+        "done": false,
+        "screen": "settings",
+        "target": "support.contact"
+      },
+      {
+        "key": "check",
+        "done": false,
+        "screen": "",
+        "target": ""
+      }
+    ],
+    "left": 4,
+    "shown": true
+  }
+}

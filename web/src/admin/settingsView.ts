@@ -2,7 +2,6 @@ import type { AdminGateLink, AdminSetting } from '../lib/types.gen'
 import { settingView, type SettingView } from './configView'
 import { rub } from './format'
 import { items as menuItems, place } from './menu'
-import type { IconName } from './ui/icons'
 
 // «Настройки» одним списком: пять групп по задачам владельца, в группе ссылки на экраны со своими настройками
 // и подгруппы строк. Ключ со своим экраном (settings.Screen*) свёрнут в ссылку на экран, а несколько таких
@@ -16,27 +15,24 @@ interface LinkDef {
   id: string // экран в menu.ts
   title: string
   desc: string
-  icon: IconName
 }
 
 interface TaskDef {
   id: TaskId
   title: string
-  icon: IconName
   desc: string
   links: LinkDef[]
   subs: [string, string][] // подгруппа строк и её подпись
 }
 
-const link = (id: string, title: string, desc: string, icon: IconName): LinkDef => ({ id, title, desc, icon })
+const link = (id: string, title: string, desc: string): LinkDef => ({ id, title, desc })
 
 export const TASKS: TaskDef[] = [
   {
     id: 'money',
     title: 'Деньги',
-    icon: 'rub',
     desc: 'Кассы, оплата, автоплатёж и продление с баланса',
-    links: [link('gateways', 'Кассы', 'Способы оплаты, ключи, порядок и пределы сумм', 'rub')],
+    links: [link('gateways', 'Кассы', 'Способы оплаты, ключи, порядок и пределы сумм')],
     subs: [
       ['pay', 'Оплата'],
       ['recurring', 'Автоплатёж и продление'],
@@ -45,12 +41,11 @@ export const TASKS: TaskDef[] = [
   {
     id: 'sales',
     title: 'Продажи и акции',
-    icon: 'tag',
     desc: 'Пробный период, приглашения, подарки и докупки',
     links: [
-      link('tariffs', 'Тарифы', 'Сроки, цены, лимиты и сквады панели', 'layers'),
-      link('promos', 'Промокоды', 'Коды на дни и деньги, сроки и пределы', 'ticket'),
-      link('campaigns', 'Кампании', 'Ссылки для рекламы и партнёров', 'link'),
+      link('tariffs', 'Тарифы', 'Сроки, цены, лимиты и сквады панели'),
+      link('promos', 'Промокоды', 'Коды на дни и деньги, сроки и пределы'),
+      link('campaigns', 'Кампании', 'Ссылки для рекламы и партнёров'),
     ],
     subs: [
       ['trial', 'Пробный период'],
@@ -61,7 +56,6 @@ export const TASKS: TaskDef[] = [
   {
     id: 'people',
     title: 'Абоненты',
-    icon: 'users',
     desc: 'Мягкий доступ, напоминания и документы',
     links: [],
     subs: [
@@ -72,13 +66,11 @@ export const TASKS: TaskDef[] = [
   {
     id: 'look',
     title: 'Бот и оформление',
-    icon: 'chat',
     desc: 'Что видит абонент: Mini App, меню, цвет, тексты и разделы',
     links: [
-      link('miniapp', 'Mini App', 'Режим бота, название, иконка, полный экран', 'phone'),
-      link('design', 'Меню и кнопки бота', 'Раскладка, свои пункты, значки, экраны', 'layout'),
-      link('palette', 'Цвет бренда', 'Для Mini App, кабинета и админки', 'drop'),
-      link('texts', 'Тексты', 'Что пишут бот, кабинет и письма', 'doc'),
+      link('brand', 'Бренд', 'Режим Mini App, название, иконка, цвет и вид'),
+      link('design', 'Меню и кнопки бота', 'Раскладка, свои пункты, значки, экраны'),
+      link('texts', 'Тексты', 'Что пишут бот, кабинет и письма'),
     ],
     subs: [
       ['features', 'Разделы кабинета'],
@@ -88,14 +80,13 @@ export const TASKS: TaskDef[] = [
   {
     id: 'system',
     title: 'Система',
-    icon: 'server',
     desc: 'Уведомления, команда, журнал, почта, панель и доступ',
     links: [
-      link('notifications', 'Уведомления', 'Группа с темами: платежи, пробные, ошибки, сводка', 'bell'),
-      link('team', 'Команда', 'Помощники, права и открытые сессии', 'users'),
-      link('audit', 'Журнал действий', 'Кто из админов что сделал', 'list'),
-      link('maintenance', 'Техработы', 'Абоненты видят текст, оплаты работают', 'wrench'),
-      link('migrate', 'Перенос из другого бота', 'Пробный прогон и перенос после «Да»', 'move'),
+      link('notifications', 'Уведомления', 'Группа с темами: платежи, пробные, ошибки, сводка'),
+      link('team', 'Команда', 'Помощники, права и открытые сессии'),
+      link('audit', 'Журнал действий', 'Кто из админов что сделал'),
+      link('maintenance', 'Техработы', 'Абоненты видят текст, оплаты работают'),
+      link('migrate', 'Перенос из другого бота', 'Пробный прогон и перенос после «Да»'),
     ],
     subs: [
       ['mail', 'Почта'],
@@ -110,8 +101,8 @@ const OWNERS: Record<string, string> = {
   gateways: 'gateways',
   notify: 'notifications',
   design: 'design',
-  brand: 'palette',
-  miniapp: 'miniapp',
+  brand: 'brand',
+  miniapp: 'brand',
   maintenance: 'maintenance',
 }
 
@@ -150,6 +141,10 @@ const BY_GROUP: Record<string, string> = {
 
 /** Ключ токена бота: меняется только в «Опасных действиях», строкой не показывается. */
 export const TOKEN_KEY = 'bot.token'
+
+/** Служебный ключ: его меняет само ядро (internal) или кнопки экрана «Первая настройка» (setup). В «Настройках»
+ * и в поиске его нет. */
+export const serviceKey = (s: AdminSetting) => s.group === 'internal' || s.screen === 'setup'
 
 function subOf(s: AdminSetting): string {
   const pre = BY_PREFIX.find(([p]) => s.key.startsWith(p))
@@ -212,7 +207,6 @@ export interface Sub {
 export interface Task {
   id: TaskId
   title: string
-  icon: IconName
   desc: string
   links: Link[]
   subs: Sub[]
@@ -255,7 +249,7 @@ export function settingsPage(items: AdminSetting[], query = '', filter: Filter =
   let token: AdminSetting | null = null
   const values = new Map(items.map((s) => [s.key, s.value]))
   for (const s of items) {
-    if (s.group === 'internal' || !active(s, values)) continue
+    if (serviceKey(s) || !active(s, values)) continue
     if (s.key === TOKEN_KEY) {
       token = s
       continue

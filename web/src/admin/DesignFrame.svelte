@@ -17,21 +17,23 @@
   import type { DesignPreview, PreviewLogKind } from '../app/design/preview'
   import type { LogMore } from '../app/design/host'
   import type { HomeKind } from '../app/model/home'
+  import type { PaletteView } from '../lib/types.gen'
   import { errText } from './api'
   import { cabinetTexts, frameBox, type PreviewFail, type PreviewTarget } from './customView'
-  import { session } from './session.svelte'
 
   // Свой дизайн в экране рамки телефона: фрейм-песочница и хост моста на абоненте-примере (app/design/preview.ts).
   // Адрес фрейму ставится, когда хост уже слушает: hello не теряется. До ready фрейм скрыт, как у абонента.
   // Страница не загрузилась: браузер события ошибки у фрейма не даёт, откат приходит от хоста по таймеру.
   // Состояние, тема и ширина меняются без перезагрузки фрейма: дизайн получает события. Новый адрес хостинга,
-  // сохранённый после загрузки страницы, политика страницы не пускает: это тоже откат с причиной csp.
+  // сохранённый после загрузки страницы, политика страницы не пускает: это тоже откат с причиной csp. Палитру
+  // дизайн получает при подключении: другой цвет показывает новый фрейм (его ставит телефон).
   let {
     target,
     kind,
     scheme,
     width,
     name,
+    palette,
     onlog,
     onfail,
   }: {
@@ -40,6 +42,7 @@
     scheme: 'light' | 'dark'
     width: number
     name: string
+    palette: PaletteView | null
     onlog: (kind: PreviewLogKind, detail: string, more?: LogMore) => void
     onfail: (reason: PreviewFail) => void
   } = $props()
@@ -50,25 +53,28 @@
   let error = $state('')
   let preview: DesignPreview | null = null
   const box = $derived(frameBox(width))
+  // Значениями, а не объектом target: он новый после каждого чтения списка архивов, а страница во фрейме та же.
+  // Хост без новой загрузки страницы не дождался бы второго hello.
+  const { source, url, origin } = $derived(target)
 
   $effect(() => {
     let stopped = false
-    const t = target
+    const page = { source, url, origin }
     const blocked = (e: SecurityPolicyViolationEvent) => {
-      if (t.source === 'url' && e.violatedDirective.startsWith('frame-src') && e.blockedURI.startsWith(t.origin)) onfail('csp')
+      if (page.source === 'url' && e.violatedDirective.startsWith('frame-src') && e.blockedURI.startsWith(page.origin)) onfail('csp')
     }
     document.addEventListener('securitypolicyviolation', blocked)
     Promise.all([loadPreview(), cabinetTexts()]).then(
       ([m, texts]) => {
         // Палитра из состояния админки это прокси Svelte: в порт уходит её простая копия.
-        const palette = session.me ? $state.snapshot(session.me.palette) : null
-        if (stopped || !palette) return
+        const colors = palette ? $state.snapshot(palette) : null
+        if (stopped || !colors) return
         const first = frameBox(width)
         preview = m.previewDesign({
           frame,
-          origin: t.origin,
+          origin: page.origin,
           win: window,
-          palette,
+          palette: colors,
           t: texts.t,
           texts: get(texts.dict),
           appName: name.trim(),
@@ -81,7 +87,7 @@
           },
           onFallback: (reason) => onfail(reason),
         })
-        src = t.url
+        src = page.url
       },
       (e: unknown) => {
         if (!stopped) error = `Превью не загрузилось: ${errText(e)}. Обновите страницу`
@@ -108,7 +114,7 @@
     class:shown
     title="Свой дизайн на примере"
     src={src || undefined}
-    sandbox={target.source === 'url' ? 'allow-scripts allow-forms allow-same-origin' : 'allow-scripts allow-forms'}
+    sandbox={source === 'url' ? 'allow-scripts allow-forms allow-same-origin' : 'allow-scripts allow-forms'}
     referrerpolicy="no-referrer"
     style:width="{box.width}px"
     style:height="{box.height}px"

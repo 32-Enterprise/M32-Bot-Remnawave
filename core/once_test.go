@@ -92,7 +92,7 @@ func TestRequestKeyChecked(t *testing.T) {
 		if _, err := e.c.BuyOrRemember(ctx, e.user.ID, 1, 30, 100, k); !errors.Is(err, core.ErrInvalid) {
 			t.Errorf("ключ %q принят: %v", k, err)
 		}
-		if _, _, err := e.c.BuyTrafficOnce(ctx, e.user.ID, 10, k); !errors.Is(err, core.ErrInvalid) {
+		if _, _, err := e.c.BuyTrafficOnce(ctx, e.user.ID, 10, 150, k); !errors.Is(err, core.ErrInvalid) {
 			t.Errorf("ключ %q принят докупкой: %v", k, err)
 		}
 	}
@@ -120,10 +120,10 @@ func TestAddonsAndCancelOnce(t *testing.T) {
 	e.process(t)
 	b0 := e.balance(t)
 	for range 3 {
-		if _, _, err := e.c.BuyTrafficOnce(ctx, e.user.ID, 10, keyA); err != nil {
+		if _, _, err := e.c.BuyTrafficOnce(ctx, e.user.ID, 10, 150, keyA); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := e.c.BuyDeviceOnce(ctx, e.user.ID, "dev-aaaaaaaaaaaaaaaa"); err != nil {
+		if _, _, err := e.c.BuyDeviceOnce(ctx, e.user.ID, 100, "dev-aaaaaaaaaaaaaaaa"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -142,7 +142,7 @@ func TestAddonsAndCancelOnce(t *testing.T) {
 	if _, err := e.c.Buy(ctx, other, tr.ID, 30); err != nil {
 		t.Fatal(err)
 	}
-	if _, replayed, err := e.c.BuyTrafficOnce(ctx, other, 10, keyA); err != nil || replayed {
+	if _, replayed, err := e.c.BuyTrafficOnce(ctx, other, 10, 150, keyA); err != nil || replayed {
 		t.Fatalf("чужой ключ сработал у другого абонента: %v %v", replayed, err)
 	}
 
@@ -150,7 +150,7 @@ func TestAddonsAndCancelOnce(t *testing.T) {
 	if _, err := e.c.AdminAdjust(ctx, core.AsActor(owner), other, -e.balanceOf(t, other)+50, "x"); err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = e.c.BuyTrafficOnce(ctx, other, 10, "key-cccccccccccccccc")
+	_, _, err = e.c.BuyTrafficOnce(ctx, other, 10, 150, "key-cccccccccccccccc")
 	var need *core.NeedMoney
 	if !errors.As(err, &need) || need.Price != 150 || need.Balance != 50 || need.Missing != 100 {
 		t.Fatalf("недостача докупки: %+v %v", need, err)

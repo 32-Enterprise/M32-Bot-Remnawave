@@ -591,7 +591,8 @@ func TestUpdateRollbackKeepsDBWhenSchemaSame(t *testing.T) {
 	}
 }
 
-// Если база не восстановилась, об этом сказано прямо, бэкап на месте.
+// Если база не восстановилась, об этом сказано прямо, бэкап на месте. Подсказка ведёт restore от пользователя службы:
+// база после него принадлежит ему, и служба её откроет.
 func TestUpdateRollbackRestoreFails(t *testing.T) {
 	rel := newReleases(t, "сломанная версия")
 	e := newUpdater(t, rel)
@@ -609,8 +610,8 @@ func TestUpdateRollbackRestoreFails(t *testing.T) {
 	}
 	e.u.Health = func(context.Context) error { return errors.New("не ответил") }
 	err := e.u.Run(t.Context(), "")
-	if err == nil || !strings.Contains(err.Error(), "x.db.enc") || !strings.Contains(err.Error(), "worker restore") {
-		t.Fatalf("нет подсказки про бэкап: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "sudo -u worker worker restore /var/lib/worker/backups/x.db.enc") {
+		t.Fatalf("нет подсказки про restore от пользователя службы: %v", err)
 	}
 	if !strings.Contains(e.out.String(), "вывод команды") {
 		t.Errorf("вывод restore потерян: %s", e.out.String())

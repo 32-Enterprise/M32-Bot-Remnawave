@@ -4,6 +4,7 @@ import type { AdminMenu, AdminMe, AdminUserCard, AdminUserList } from '../lib/ty
 import { menuLive } from './menuState.svelte'
 import { session } from './session.svelte'
 import { button, fakeServer, settle, showScreen, type, unmountScreen } from './testServer'
+import { shell } from './ui/shell.svelte'
 import Users from './Users.svelte'
 
 afterEach(() => {
@@ -15,6 +16,14 @@ const buttons = (root: HTMLElement) => [...root.querySelectorAll('button')].map(
 const list = golden<AdminUserList>('admin_users_list')
 
 describe('экран «Абоненты»', () => {
+  it('под заголовком число активных подписок из живого состояния меню', async () => {
+    session.me = golden<AdminMe>('admin_me_owner')
+    menuLive.data = { ...golden<AdminMenu>('admin_menu'), active_subs: 18 }
+    fakeServer({ 'GET /users': list })
+    await showScreen(Users)
+    expect(shell.head?.note).toBe('18 активных подписок')
+  })
+
   it('виды вкладками, поиск по Enter, строки с подписями и меткой состояния', async () => {
     session.me = golden<AdminMe>('admin_me_owner')
     menuLive.data = golden<AdminMenu>('admin_menu')

@@ -17,7 +17,7 @@ import (
 // правка текста ошибки действует и здесь. Свой сервер у админки, отдельный от кабинета: у них разные сессии.
 func mountAdmin(mux *http.ServeMux, c *core.Core, tx *texts.Texts, t *telegram, cfg interface{ String(string) string }, static http.Handler, log *slog.Logger) {
 	srv := api.New(api.Deps{
-		Text: func(key, lang string) string { return tx.Render(key, lang, nil) },
+		Text: tx.Render,
 		Log:  log,
 		Now:  time.Now,
 		// Админка ходит с одного адреса и опрашивает прогресс рассылки: предел по IP выше, чем у кабинета.

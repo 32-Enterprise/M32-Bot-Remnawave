@@ -17,7 +17,7 @@ func (a *App) recurringRoutes() {
 // recurringView собирает автоплатёж для главной.
 func (a *App) recurringView(r *http.Request, userID int64) (RecurringView, error) {
 	out := RecurringView{Enabled: a.Core.RecurringOn(), Gateways: []string{}}
-	for _, g := range a.Core.RecurringGateways() {
+	for _, g := range a.Core.AutopayGateways(r.Context(), userID) {
 		out.Gateways = append(out.Gateways, g.Name)
 	}
 	if pb, ok := a.Core.PendingChoice(r.Context(), userID); ok {
@@ -47,12 +47,12 @@ func (a *App) recurringView(r *http.Request, userID int64) (RecurringView, error
 	return out, nil
 }
 
-func paidTrialView(c *core.Core) *PaidTrialView {
+func paidTrialView(c *core.Core, u core.User) *PaidTrialView {
 	o, on := c.PaidTrial()
 	if !on {
 		return nil
 	}
-	return &PaidTrialView{Price: o.Price, Days: o.Days, FreeToo: c.FreeTrialOn()}
+	return &PaidTrialView{Price: o.Price, Days: o.Days, FreeToo: c.FreeTrialFor(u)}
 }
 
 // recurringTerms отдаёт условия автоплатежа для тарифа и срока: их человек видит до оплаты.
@@ -101,7 +101,7 @@ func (a *App) paidTrial(w http.ResponseWriter, r *http.Request, au Auth) (any, e
 	if err := Decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	if in.TariffID <= 0 || in.Days <= 0 || in.Days > 3650 {
+	if in.TariffID <= 0 || in.Days <= 0 {
 		return nil, core.ErrInvalid
 	}
 	o, err := a.Core.BuyTrial(r.Context(), au.User.ID, in.TariffID, in.Days, in.Price, in.Key)

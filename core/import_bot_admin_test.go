@@ -103,6 +103,7 @@ func TestRequestBotImportApplyAfterYes(t *testing.T) {
 	if err := e.c.AnswerConfirm(ctx, id.ID, owner, true); err != nil {
 		t.Fatal(err)
 	}
+	e.c.Settle()
 	if u := e.tgUser(t, 5001); u.Balance != 700 {
 		t.Fatalf("баланс после «Да»: %d", u.Balance)
 	}
@@ -168,14 +169,23 @@ func TestBotImportFileLifetime(t *testing.T) {
 		t.Fatal("файл после перезапуска не убран")
 	}
 
-	// Файл пропал с диска до «Да»: владелец видит «битый файл», а не внутреннюю ошибку.
+	// Файл пропал с диска до «Да»: переезд в фоне не идёт, владелец получает код «битого файла», а не внутренней
+	// ошибки, админка видит сбой.
 	id, err = restarted.RequestBotImport(ctx, core.AsActor(owner), core.MigBedolaga, bundleFile(t, migBundle()))
 	if err != nil {
 		t.Fatal(err)
 	}
 	fb.files = map[string][]byte{}
-	if err := restarted.AnswerConfirm(ctx, id.ID, owner, true); !errors.Is(err, core.ErrBadBackup) {
+	if err := restarted.AnswerConfirm(ctx, id.ID, owner, true); err != nil {
 		t.Fatalf("«Да» без файла: %v", err)
+	}
+	restarted.Settle()
+	if st := confirmStatus(t, restarted, id.ID); st != core.ConfirmFailed {
+		t.Errorf("заявка в админке: %s", st)
+	}
+	e.process(t)
+	if n := e.notes.ToOwner; len(n) == 0 || n[len(n)-1].Key != "admin.import_failed" || n[len(n)-1].Vars["code"] != core.ErrBadBackup.Code {
+		t.Fatalf("владельцу: %+v", n)
 	}
 }
 
@@ -204,6 +214,7 @@ func TestBotImportBusy(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
+	e.c.Settle()
 	if u := e.tgUser(t, 5001); u.Balance != 700 || fb.count() != 0 {
 		t.Fatalf("после переноса: баланс %d, файлов %d", u.Balance, fb.count())
 	}

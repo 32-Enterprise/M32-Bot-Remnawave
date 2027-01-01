@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/32-Enterprise/worker/core"
@@ -132,6 +133,15 @@ func (t *tx) SubByUser(userID int64) (core.Subscription, error) {
 	return core.Subscription{}, core.ErrNotFound
 }
 
+func (t *tx) PanelNameTaken(name string, subID int64) (bool, error) {
+	for _, s := range t.st.subs {
+		if s.Own.Username == name && s.ID != subID {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (t *tx) SubByPanel(ref string) (core.Subscription, error) {
 	for _, s := range t.st.subs {
 		if ref != "" && s.PanelUUID == ref {
@@ -141,13 +151,16 @@ func (t *tx) SubByPanel(ref string) (core.Subscription, error) {
 	return core.Subscription{}, core.ErrNotFound
 }
 
+// SaveSub создаёт подписку или обновляет её. Обновление, как UPDATE в SQLite, дату создания не меняет.
 func (t *tx) SaveSub(s core.Subscription) (int64, error) {
 	if s.ID == 0 {
 		if _, err := t.SubByUser(s.UserID); err == nil {
 			return 0, core.ErrDuplicate
 		}
 		s.ID = t.st.id()
-	} else if _, ok := t.st.subs[s.ID]; !ok {
+	} else if old, ok := t.st.subs[s.ID]; ok {
+		s.CreatedAt = old.CreatedAt
+	} else {
 		return 0, core.ErrNotFound
 	}
 	t.st.subs[s.ID] = s
@@ -158,6 +171,28 @@ func (t *tx) ActiveSubsUntil(until time.Time) ([]core.Subscription, error) {
 	var out []core.Subscription
 	for _, s := range t.st.subs {
 		if s.Status == core.SubActive && !s.ExpiresAt.After(until) {
+			out = append(out, s)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+func (t *tx) ActiveSubsOfTariff(tariffID int64) ([]core.Subscription, error) {
+	var out []core.Subscription
+	for _, s := range t.st.subs {
+		if s.Status == core.SubActive && s.TariffID == tariffID {
+			out = append(out, s)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+func (t *tx) ActiveTrialSubs() ([]core.Subscription, error) {
+	var out []core.Subscription
+	for _, s := range t.st.subs {
+		if s.Status == core.SubActive && s.Trial {
 			out = append(out, s)
 		}
 	}
@@ -185,14 +220,25 @@ func (t *tx) Enqueue(kind string, payload []byte, at time.Time) (int64, error) {
 	return id, nil
 }
 
+func (t *tx) EnqueueBulk(kind string, payload []byte, at time.Time) error {
+	if _, err := t.Enqueue(kind, payload, at); err != nil {
+		return err
+	}
+	t.st.tasks[len(t.st.tasks)-1].bulk = true
+	return nil
+}
+
 func (t *tx) AddNotice(userID int64, kind, ref string, at time.Time) (bool, error) {
 	key := fmt.Sprintf("%d|%s|%s", userID, kind, ref)
 	if t.st.notices[key] {
 		return false, nil
 	}
 	t.st.notices[key] = true
-	if kind == "buy_short" {
+	switch {
+	case kind == "buy_short":
 		t.st.grow.shorts = append(t.st.grow.shorts, shortRow{user: userID, at: at, key: key})
+	case strings.HasPrefix(kind, "req_") && kind != core.GrantMark:
+		t.st.reqs[key] = at
 	}
 	return true, nil
 }

@@ -26,13 +26,13 @@ func TestFaultAccess(t *testing.T) {
 		{name: "вход по коду", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := mailEnv(t)
 			code := e.codeFor(t, "new@example.com", web)
-			return e.st, func() error { _, _, err := e.c.EmailVerify(ctxBg, "new@example.com", code, web); return err }
+			return e.st, func() error { _, _, err := e.c.EmailVerify(ctxBg, "new@example.com", code, "ru", web); return err }
 		}},
 		{name: "неверный код", build: func(t *testing.T) (coretest.Inspect, func() error) {
 			e := mailEnv(t)
 			code := e.codeFor(t, "ivan@example.com", web)
 			return e.st, func() error {
-				_, _, err := e.c.EmailVerify(ctxBg, "ivan@example.com", wrongOf(code), web)
+				_, _, err := e.c.EmailVerify(ctxBg, "ivan@example.com", wrongOf(code), "ru", web)
 				return err
 			}
 		}},

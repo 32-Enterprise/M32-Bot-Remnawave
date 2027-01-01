@@ -94,7 +94,10 @@
     "secret.set",
     "session.close",
     "setting.set",
+    "setup.check",
+    "setup.hide",
     "sub.grant_days",
+    "support.reply",
     "tariff.save",
     "text.reset",
     "text.set",
@@ -102,6 +105,7 @@
     "user.message",
     "user.unban",
     "withdraw.paid",
-    "withdraw.reject"
+    "withdraw.reject",
+    "withdraw.take"
   ]
 }

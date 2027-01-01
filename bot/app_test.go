@@ -49,7 +49,7 @@ func TestAppModeMenuScreens(t *testing.T) {
 			t.Errorf("%s: не экран app:\n%s", name, got)
 		}
 	}
-	for _, act := range []string{"m", "sub", "buy", "bal", "ref", "promo", "gf", "lang", "con", "trial", "pg:1", "nope"} {
+	for _, act := range []string{"m", "sub", "buy", "bal", "ref", "promo", "gf", "con", "trial", "pg:1", "nope"} {
 		e.press(t, userTg, 5, act)
 		isApp(act, render(e.api.take()))
 	}
@@ -72,6 +72,33 @@ func TestAppModeSupport(t *testing.T) {
 	e.press(t, userTg, 5, "m")
 	if got := render(e.api.take()); strings.Contains(got, "→ help") {
 		t.Errorf("кнопка поддержки при выключенном разделе:\n%s", got)
+	}
+}
+
+// Режим app: язык меняется кнопкой на экране «Открыть», и старая кнопка «Язык» тоже работает. Выбор возвращает
+// на экран «Открыть» уже на новом языке. С выключенным выбором языка кнопки нет.
+func TestAppModeLangSwitch(t *testing.T) {
+	e := newEnv(t)
+	e.set(t, "bot.mode", "app")
+	e.startAs(t, "uz")
+	if got := render(e.api.take()); !strings.Contains(got, "[Language → lang]") {
+		t.Fatalf("на экране «Открыть» нет кнопки языка:\n%s", got)
+	}
+	e.press(t, userTg, 5, "lang")
+	if got := render(e.api.take()); !strings.Contains(got, "→ ln:ru]") || !strings.Contains(got, "→ ln:en]") {
+		t.Fatalf("выбор языка не открылся:\n%s", got)
+	}
+	e.press(t, userTg, 5, "ln:ru")
+	if got := render(e.api.take()); !strings.Contains(got, appBtn) || !strings.Contains(got, "[Язык → lang]") {
+		t.Fatalf("после выбора экран не на русском:\n%s", got)
+	}
+	if u, err := e.c.UserByTg(context.Background(), userTg); err != nil || u.Lang != "ru" {
+		t.Fatalf("язык абонента %q (%v)", u.Lang, err)
+	}
+	e.set(t, "feature.lang", "false")
+	e.press(t, userTg, 5, "m")
+	if got := render(e.api.take()); strings.Contains(got, "→ lang]") {
+		t.Errorf("кнопка языка при выключенном разделе:\n%s", got)
 	}
 }
 
