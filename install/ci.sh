@@ -253,6 +253,8 @@ release_update() {
   users=$(query 'SELECT count(*) FROM users')
 
   say "worker update до $latest"
+  # На машинах GitHub эта папка открыта на запись всем, и worker update правильно отказывается. На сервере она 755.
+  sudo chmod go-w /usr/local/bin
   sudo worker update
   alive "$latest"
   [ "$(query 'SELECT count(*) FROM users')" = "$users" ] || fail "абоненты потерялись"
