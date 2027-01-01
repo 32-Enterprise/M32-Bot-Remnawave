@@ -1,12 +1,12 @@
 <script lang="ts">
-  // Пустое место экрана «Кошелька» группой: значок в квадрате, что случилось и что сделать, ниже кнопка экрана.
+  // Пустое место экрана «Кошелька» группой: знак, что случилось и что сделать, ниже кнопка экрана.
   import type { Snippet } from 'svelte'
   import type { WIcon } from './icons'
   import I from './I.svelte'
 
   interface Props {
     icon: WIcon
-    /** Цвет квадрата: токен вида, например var(--w-sq-gray). */
+    /** Цвет знака: токен вида, например var(--w-sq-gray). */
     color?: string
     title: string
     text?: string

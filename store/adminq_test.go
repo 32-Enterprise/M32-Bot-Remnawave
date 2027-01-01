@@ -303,6 +303,13 @@ func TestStatsData(t *testing.T) {
 	if d.Paid[(from.Unix()+int64(off)-3*3600)/86400]["manual"] != 100000 {
 		t.Errorf("со сдвигом пояса: %+v", d.Paid)
 	}
+	// По часам: оплаты в свои местные часы, возврат в час возврата.
+	d, _ = s.StatsData(ctx, core.StatsQuery{From: from, To: to, At: to, StuckBefore: tNow, Hourly: true,
+		Zones: []core.ZoneSpan{{From: from, OffsetSec: off}}})
+	hour := (tNow.Unix() + int64(off)) / 3600
+	if len(d.Paid) != 2 || d.Paid[hour]["manual"] != 100000 || d.Paid[hour+1]["stars"] != 20000 || d.Refunded[hour+2]["stars"] != 20000 {
+		t.Errorf("по часам: %+v %+v", d.Paid, d.Refunded)
+	}
 }
 
 // Абоненты зависших задач: синхронизация подписки, действие с панелью по подписке и уведомление абоненту.

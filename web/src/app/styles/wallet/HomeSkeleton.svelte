@@ -19,12 +19,12 @@
     </div>
   </header>
   <main class="sheet" aria-hidden="true">
-    <div class="w-group w-row big"><i class="w-sk sq"></i><span class="w-t"><i class="w-sk l1"></i><i class="w-sk l2"></i></span></div>
+    <div class="w-group w-row big"><span class="w-t"><i class="w-sk l1"></i><i class="w-sk l2"></i></span></div>
     <div class="w-tiles">
       {#each { length: 2 }, i (i)}<div class="w-tile"><i class="w-sk k"></i><i class="w-sk v"></i><i class="w-sk n"></i></div>{/each}
     </div>
     <div class="w-group w-gap">
-      {#each { length: 3 }, i (i)}<div class="w-row"><i class="w-sk sm"></i><span class="w-t"><i class="w-sk l1"></i></span><i class="w-sk end"></i></div>{/each}
+      {#each { length: 3 }, i (i)}<div class="w-row"><span class="w-t"><i class="w-sk l1"></i></span><i class="w-sk end"></i></div>{/each}
     </div>
   </main>
 </div>
@@ -118,15 +118,6 @@
     padding: 20px 16px 24px;
     border-radius: 28px 28px 0 0;
     background: var(--bg);
-  }
-  .sq {
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-  }
-  .sm {
-    width: 30px;
-    height: 30px;
   }
   .l1 {
     width: 52%;

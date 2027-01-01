@@ -456,6 +456,8 @@ export interface AdminOverview {
   prev_to: string;
   days: number[];
   prev_days: number[];
+  hours: number[];
+  prev_hours: number[];
   gateways: AdminGatewayRevenue[];
   now: AdminFigures;
   prev: AdminFigures;

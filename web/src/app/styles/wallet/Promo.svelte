@@ -37,7 +37,7 @@
       {@const r = flow.result}
       <section class="w-group w-gap w-rise" role="status">
         <div class="w-row big">
-          <span class="w-sq lg" style:--c="var(--w-sq-green)"><I name="check" /></span>
+          <span class="w-sq" style:--c="var(--w-sq-green)"><I name="check" /></span>
           <span class="w-t">
             <b class="wrap">{r.kind === 'money' ? $t('app.promo_money', { amount: money($t, r.value, lang) }) : $t('app.promo_days', { days: r.value })}</b>
           </span>

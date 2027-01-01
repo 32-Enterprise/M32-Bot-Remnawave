@@ -62,12 +62,12 @@ func (s *CoreStore) StatsData(ctx context.Context, q core.StatsQuery) (core.Stat
 		if i+1 < len(q.Zones) {
 			end = q.Zones[i+1].From.Unix()
 		}
-		if err := sums(d.Paid, `SELECT (paid_at + ?3) / 86400, gateway, SUM(amount) FROM payments
-			WHERE status IN ('paid', 'refunded') AND paid_at >= ?1 AND paid_at < ?2 GROUP BY 1, 2`, start, end, z.OffsetSec); err != nil {
+		if err := sums(d.Paid, `SELECT (paid_at + ?3) / ?4, gateway, SUM(amount) FROM payments
+			WHERE status IN ('paid', 'refunded') AND paid_at >= ?1 AND paid_at < ?2 GROUP BY 1, 2`, start, end, z.OffsetSec, q.SlotSec()); err != nil {
 			return d, err
 		}
-		if err := sums(d.Refunded, `SELECT (at + ?3) / 86400, gateway, SUM(back) FROM (`+refundRows+`) GROUP BY 1, 2`,
-			start, end, z.OffsetSec); err != nil {
+		if err := sums(d.Refunded, `SELECT (at + ?3) / ?4, gateway, SUM(back) FROM (`+refundRows+`) GROUP BY 1, 2`,
+			start, end, z.OffsetSec, q.SlotSec()); err != nil {
 			return d, err
 		}
 	}

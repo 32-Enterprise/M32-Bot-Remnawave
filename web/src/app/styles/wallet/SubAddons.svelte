@@ -47,7 +47,6 @@
   <section class="w-group">
     {#each list as a (a.what)}
       <button class="w-row w-tap" type="button" onclick={() => (asked = a.what)}>
-        <span class="w-sq" style:--c="var(--w-sq-cyan)"><I name="plus" /></span>
         <span class="w-t"><b>{a.what}</b></span>
         <span class="w-v"><b class="w-num">{cash(a.price)}</b></span>
         <I name="chev" chev />
@@ -62,7 +61,7 @@
   <Ask
     id="sub-addon"
     icon="plus"
-    color="var(--w-sq-cyan)"
+    color="var(--w-sq-gray)"
     title={$t('app.wallet_addon_q', { what: a.what, price: cash(a.price) })}
     say={$t('app.sub_addons_hint')}
     yes={$t('app.trial_pay', { price: cash(a.price) })}

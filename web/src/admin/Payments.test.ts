@@ -44,7 +44,7 @@ describe('экран «Платежи»', () => {
     expect(root.querySelector('tr.pend .pill.warn')?.textContent).toMatch(/^Ждёт /)
     // Цифры периода из сводки, по умолчанию 30 дней: выручка, оплаты, средний чек, без плитки ждущих.
     expect(calls.map((c) => c.path)).toContain('/overview?period=30d')
-    expect([...root.querySelectorAll('.stat-row .lbl')].map((l) => l.textContent)).toEqual(['Выручка', 'Оплаты', 'Средний чек'])
+    expect([...root.querySelectorAll('.counts dt')].map((l) => l.textContent)).toEqual(['Выручка', 'Оплаты', 'Средний чек'])
     // Ждущие только группой: ни числа на вкладке, ни кнопки в шапке, фраза одна.
     expect(root.querySelectorAll('[role=tab] .count')).toHaveLength(0)
     expect((root.textContent ?? '').split('Ждут ответа кассы').length - 1).toBe(1)
@@ -102,7 +102,7 @@ describe('экран «Платежи»', () => {
     for (const go of held) go()
     await settle()
     // Под нажатой «7 дней» цифры за 7 дней, во вкладке «Оплачены» нет группы ждущих.
-    const counts = root.querySelector('.stat-row')?.textContent ?? ''
+    const counts = root.querySelector('.counts')?.textContent ?? ''
     expect(counts).toContain('250,50')
     expect(counts).not.toContain('777')
     expect(root.textContent).not.toContain('Ждут ответа кассы')

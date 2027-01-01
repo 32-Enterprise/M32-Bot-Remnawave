@@ -1,4 +1,4 @@
-/* Админка: блоки экранов, крупные цифры, формы и заметки. Порядок файлов стиля в style.css. */
+/* Админка: блоки экранов, формы и заметки. Порядок файлов стиля в style.css. */
 
 /* Блок на листе: тонкая рамка, без тени. */
 section.box {
@@ -7,7 +7,6 @@ section.box {
   border: 1px solid var(--rule-2);
   border-radius: var(--r-m);
   background: var(--surface);
-  box-shadow: var(--card-shadow);
 }
 
 /* Заголовок первым в блоке без верхнего отступа: отступ даёт сам блок. */
@@ -109,133 +108,6 @@ dl.kv dt {
 dl.kv dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-
-/* Крупные цифры: мелкая часть (знак рубля, проценты) меньше и выше. */
-.big {
-  font-size: 46px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.035em;
-  font-variant-numeric: tabular-nums;
-}
-
-.big .u {
-  margin-left: 4px;
-  color: var(--ink-3);
-  font-size: 0.5em;
-  font-weight: 400;
-  letter-spacing: 0;
-  vertical-align: 0.62em;
-}
-
-.mid {
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.025em;
-  font-variant-numeric: tabular-nums;
-}
-
-.mid .u {
-  margin-left: 2px;
-  color: var(--ink-3);
-  font-size: 0.6em;
-  font-weight: 400;
-  letter-spacing: 0;
-}
-
-/* Изменение к прошлому периоду: рост цветом «успех», падение цветом ошибки, без изменения подсказкой. */
-.delta {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.delta.up {
-  color: var(--ok-fg);
-}
-
-.delta.down {
-  color: var(--danger-fg);
-}
-
-.delta.flat {
-  color: var(--ink-3);
-}
-
-/* Полоса ключевых цифр. */
-.stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  margin: 0 0 24px;
-  border: 1px solid var(--rule-2);
-  border-radius: var(--r-m);
-  background: var(--surface);
-  box-shadow: var(--card-shadow);
-  overflow: hidden;
-}
-
-/* Линии между ячейками тенью влево и вверх: у крайних её срезает overflow, при любом переносе рядов
-   линии стоят только между ячейками. */
-.stat {
-  padding: 16px 20px;
-  box-shadow: -1px -1px 0 var(--rule-2);
-}
-
-.stat dt {
-  color: var(--ink-3);
-  font-size: 13px;
-}
-
-.stat dd {
-  margin: 8px 0 0;
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  font-variant-numeric: tabular-nums;
-}
-
-.stat dd.stat-delta {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.stat-delta.ok {
-  color: var(--ok-fg);
-}
-
-.stat-delta.danger {
-  color: var(--danger-fg);
-}
-
-.stat-delta.muted {
-  color: var(--ink-3);
-}
-
-svg.arrow {
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.stat dd.stat-note {
-  margin-top: 2px;
-  color: var(--ink-3);
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0;
 }
 
 /* Форма в две колонки и поле с подписью. */

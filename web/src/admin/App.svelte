@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import { errText } from './api'
   import { session, loadMe, logout } from './session.svelte'
-  import { SETTINGS, can, menuFor, partsOf, place, route, sectionOf } from './menu'
+  import { SETTINGS, can, menuFor, partsOf, place, route } from './menu'
   import { menuLive, refreshMenu, resetMenu } from './menuState.svelte'
   import Login from './Login.svelte'
   import { screens } from './screens'
@@ -55,7 +55,6 @@
   const where = $derived(me ? route(hash, me) : null)
   const current = $derived(where && 'item' in where ? where.item : null)
   const arg = $derived(where && 'item' in where ? where.arg : '')
-  const section = $derived(current ? sectionOf(current) : undefined)
   const Screen = $derived(current ? screens[current.id] : undefined)
 
   // Вход по ссылке без адреса экрана. Владельцу, пока первая настройка показывается, вместо первого экрана открывается
@@ -100,7 +99,7 @@
 {:else if !me}
   <div class="login-page"><Login /></div>
 {:else}
-  <AppShell {me} {sections} {current} {section} live={menuLive.data} onlogout={out}>
+  <AppShell {me} {sections} {current} live={menuLive.data} onlogout={out}>
     {#if outFail}<Note tone="danger">{outFail}</Note>{/if}
     {#key reload}
       {#if Screen && current}

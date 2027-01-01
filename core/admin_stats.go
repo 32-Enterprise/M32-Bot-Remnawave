@@ -116,19 +116,36 @@ func foldDays(data StatsData, from, to time.Time) ([]DayStat, map[string]int64) 
 	for i := 0; from.AddDate(0, 0, i).Before(to); i++ {
 		day := from.AddDate(0, 0, i)
 		key := localDay(day)
-		d := DayStat{Day: day}
-		for gw, v := range data.Paid[key] {
-			d.Gross += v
-			byGateway[gw] += v
-		}
-		for gw, v := range data.Refunded[key] {
-			d.Refunded += v
-			byGateway[gw] -= v
-		}
-		d.Revenue = d.Gross - d.Refunded
-		days = append(days, d)
+		days = append(days, foldSlot(data, key, day, byGateway))
 	}
 	return days, byGateway
+}
+
+// foldHours раскладывает суммы запроса по часам на 24 местных часа дня from и считает выручку касс за этот день.
+// Час, повторённый при переводе часов назад, складывается в один, пропущенный остаётся нулём.
+func foldHours(data StatsData, from time.Time) ([]DayStat, map[string]int64) {
+	byGateway := map[string]int64{}
+	hours := make([]DayStat, 24)
+	first := localDay(from) * 24
+	for h := range hours {
+		hours[h] = foldSlot(data, first+int64(h), from, byGateway)
+	}
+	return hours, byGateway
+}
+
+// foldSlot складывает оплаты и возвраты одного дня или часа и добавляет их к выручке касс.
+func foldSlot(data StatsData, key int64, day time.Time, byGateway map[string]int64) DayStat {
+	d := DayStat{Day: day}
+	for gw, v := range data.Paid[key] {
+		d.Gross += v
+		byGateway[gw] += v
+	}
+	for gw, v := range data.Refunded[key] {
+		d.Refunded += v
+		byGateway[gw] -= v
+	}
+	d.Revenue = d.Gross - d.Refunded
+	return d
 }
 
 // gatewayRevenue это выручка касс по порядку имён с названиями касс.

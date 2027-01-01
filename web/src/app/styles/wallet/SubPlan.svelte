@@ -4,7 +4,6 @@
   import { date, devices, traffic } from '../../../lib/texts'
   import type { SubView } from '../../../lib/types.gen'
   import { untilOf } from '../../model/home'
-  import I from './I.svelte'
 
   interface Props {
     sub: SubView
@@ -18,18 +17,17 @@
 
 <section class="w-group w-rise d1">
   <div class="w-row big">
-    <span class="w-sq lg"><I name="shield" /></span>
     <span class="w-t"><b>{name}</b><small class="state {tone}">{$t('app.home_status_' + sub.state)}</small></span>
   </div>
-  <div class="w-row plain">
+  <div class="w-row">
     <span class="w-t">{$t('app.sub_until')}</span>
     <span class="w-v quiet"><b>{date(untilOf(sub), lang)}</b></span>
   </div>
-  <div class="w-row plain">
+  <div class="w-row">
     <span class="w-t">{$t('app.sub_traffic')}</span>
     <span class="w-v quiet"><b>{traffic($t, sub.traffic_bytes)}</b></span>
   </div>
-  <div class="w-row plain">
+  <div class="w-row">
     <span class="w-t">{$t('app.sub_devices')}</span>
     <span class="w-v quiet"><b>{devices($t, sub.devices)}</b></span>
   </div>

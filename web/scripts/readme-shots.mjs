@@ -1,20 +1,20 @@
-// Картинки README из витрины (make demo с DEMO_YES=1): снимки админки и Mini App, сборка их на ровном фоне
-// и сжатие в webp, каждая картинка в светлой и тёмной теме. Chrome без окна через CDP, без зависимостей.
+// Картинки README из витрины (make demo с DEMO_YES=1): снимки админки и Mini App, раскладка без фона и сжатие
+// в webp, каждая картинка в светлой и тёмной теме. Chrome без окна через CDP, без зависимостей.
 //
-//   node scripts/readme-shots.mjs [hero views brand bot friends admin admin-miniapp]
+//   node scripts/readme-shots.mjs [hero cabinet brand path bot subscriber setup]
 //
 // Без имён снимает все картинки. Настройки витрины (вид, палитра, название, иконка, режим приглашений, аватар бота)
 // меняет через API админки, как владелец, и в конце возвращает прежние. Снимки и собранные PNG в web/.demo/readme/,
 // картинки в docs/assets/readme/<имя>-light.webp и -dark.webp. Сжимает cwebp (CWEBP), Chrome из CHROME: узкий
 // телефон снимает только chrome-headless-shell из кэша Playwright, его скрипт находит сам.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { launch, sleep } from './cdp.mjs'
 import { names, page, WIDTH } from './readme-layout.mjs'
-import { clearEdge, click, fill, icons, NOT_BUSY, scrollTo, upload } from './readme-page.mjs'
+import { click, hide, icons } from './readme-page.mjs'
 import { tab } from './readme-tab.mjs'
 
 const web = fileURLToPath(new URL('..', import.meta.url))
@@ -69,118 +69,91 @@ async function set(values) {
 
 // Бренды картинки brand: палитра, название и иконка. Первый это вид витрины на всех остальных картинках.
 const brands = [
-  { caption: 'Набор «Океан»', name: 'Север VPN', palette: 'ocean', icon: 'needle' },
-  { caption: 'Набор «Янтарь»', name: 'Ясень', palette: 'amber', icon: 'pine' },
-  { caption: 'Свой цвет', name: 'Малахит', palette: 'custom', accent: '#2f7a57', icon: 'cube' },
+  { name: 'Север VPN', palette: 'forest', icon: 'needle' },
+  { name: 'Ясень', palette: 'custom', accent: '#b4540a', icon: 'pine' },
+  { name: 'Гранит', palette: 'custom', accent: '#46525c', icon: 'cube' },
 ]
 
 // look ставит бренд: настройки и иконку, нарисованную на canvas во вкладке drawTab. Иконка грузится, только если
-// сменилась; iconPng это она же в base64 для аватара бота.
+// сменилась.
 let drawTab
 let lastIcon = ''
-let iconPng = ''
 async function look(brand = brands[0], extra = {}) {
-  await set({ 'app.style': 'card', 'ref.reward': 'money', 'app.name': brand.name, 'brand.palette': brand.palette,
+  await set({ 'app.style': 'card', 'app.name': brand.name, 'brand.palette': brand.palette,
     ...(brand.accent ? { 'brand.accent': brand.accent } : {}), ...extra })
   if (lastIcon === brand.icon) return
   const palette = await api('/api/admin/palette')
   const color = brand.accent ?? palette.sets.find((x) => x.name === brand.palette).light.accent
-  iconPng = await drawTab.evaluate(icons[brand.icon](color))
-  await api('/api/admin/app-icon', { png_base64: iconPng })
+  await api('/api/admin/app-icon', { png_base64: await drawTab.evaluate(icons[brand.icon](color)) })
   lastIcon = brand.icon
 }
 
-// Свой дизайн: шаблон examples/design-starter архивом через админку, как в docs/design-sdk.md.
-async function customDesign() {
-  const dir = mkdtempSync(join(tmpdir(), 'readme-design-'))
-  try {
-    const zip = join(dir, 'design.zip')
-    execFileSync('zip', ['-q', '-r', '-X', zip, '.'], { cwd: join(web, '..', 'examples', 'design-starter', 'design') })
-    const { sha } = await api('/api/admin/miniapp/designs', readFileSync(zip), 'application/zip')
-    await api('/api/admin/miniapp/designs/activate', { sha })
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-  await set({ 'app.design_source': 'archive', 'app.style': 'custom' })
-}
-
 const problems = []
-let avatar = false
 
-// Вкладки: телефон 390×844 и окно админки 1440×1000 (первый экран ноутбука) с плотностью 2, раскладка шириной 1600
-// с плотностью 1.
+// Вкладки: телефон 390×844, админка окном ноутбука и раскладка шириной 830, все с плотностью 2. На ширине 1040
+// меню слева ещё есть, а текст после сжатия до 830 остаётся крупным.
 const PHONE = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }
-const DESK = { width: 1440, height: 1000, deviceScaleFactor: 2, mobile: false }
-const LAYOUT = { width: WIDTH, height: 900, deviceScaleFactor: 1, mobile: false }
+const DESK = { width: 1040, height: 1000, deviceScaleFactor: 2, mobile: false }
+const LAYOUT = { width: WIDTH, height: 900, deviceScaleFactor: 2, mobile: false }
 const app = (path) => `${state.base}/app/#${path}`
 const admin = (screen) => `${state.base}/admin/#/${screen}`
 
-// phone открывает экран кабинета и снимает телефон целиком, desk открывает экран админки и снимает первый экран.
-async function phone(t, path, file, caption, opts) {
-  await t.phone.open(file, app(path), opts)
-  return { ...(await t.phone.png(`${file}-${t.theme}.png`)), caption }
+// phone открывает экран кабинета и снимает его верх.
+async function phone(t, path, file, run) {
+  await t.phone.open(file, app(path), { run })
+  return t.phone.png(`${file}-${t.theme}.png`, { x: 0, y: 0, width: PHONE.width, height: 690 })
 }
-async function desk(t, screen, file, crop, opts) {
-  await t.desk.open(file, admin(screen), opts)
-  return t.desk.first(`${file}-${t.theme}.png`, crop)
+// desk открывает экран админки и снимает его верх высотой height. С bare снимок без меню слева.
+async function desk(t, screen, file, { height, bare = false, width = DESK.width, run } = {}) {
+  await t.desk.resize(width)
+  await t.desk.open(file, admin(screen), { run })
+  const x = bare ? await t.desk.evaluate(`document.querySelector('.sheet').getBoundingClientRect().x`) : 0
+  return t.desk.png(`${file}-${t.theme}.png`, { x, y: 0, width: width - x, height })
 }
 
-const styles = [['card', 'Карта'], ['wallet', 'Кошелёк'], ['aura', 'Свет'], ['custom', 'Свой дизайн']]
+const styles = ['card', 'wallet', 'aura']
 
 // Картинки: каждая ставит нужный ей вид и снимает экраны в обеих темах через each, он копит снимки по темам.
 const pictures = {
   async hero(each) {
     await look()
-    await each((t) => desk(t, 'overview', 'hero-desk'))
-    await each((t) => phone(t, '/', 'hero-phone'))
+    await each((t) => desk(t, 'overview', 'hero', { height: 725 }))
   },
-  async views(each) {
-    for (const [style, caption] of styles) {
-      if (style === 'custom') await customDesign()
-      else await look(brands[0], { 'app.style': style })
-      // Свой дизайн живёт во фрейме: готов, когда позвал ready и фрейм показан.
-      const ready = style === 'custom' ? `!!document.querySelector('iframe.shown')` : NOT_BUSY
-      await each((t) => phone(t, '/', `views-${style}`, caption, { ready }))
+  async cabinet(each) {
+    for (const style of styles) {
+      await look(brands[0], { 'app.style': style })
+      await each((t) => phone(t, '/', `cabinet-${style}`))
     }
   },
+  // Одна и та же карта подписки у трёх сервисов, без экрана вокруг.
   async brand(each) {
     for (const [i, b] of brands.entries()) {
       await look(b)
-      await each((t) => phone(t, '/', `brand-${i}`, b.caption))
+      await each(async (t) => {
+        await t.phone.open(`brand-${i}`, app('/'))
+        return t.phone.element(`brand-${i}-${t.theme}.png`, '.front')
+      })
     }
+  },
+  // Путь абонента: выбрать тариф, подключиться, позвать друга.
+  async path(each) {
+    await look()
+    await each((t) => phone(t, '/buy', 'path-buy'))
+    await each((t) => phone(t, '/connect', 'path-connect'))
+    await each((t) => phone(t, '/ref', 'path-ref'))
   },
   async bot(each) {
     await look()
-    const crop = { inside: 'main.page', bottom: 740 }
-    await each((t) => desk(t, 'design', 'bot-design', crop))
-    // Аватар бота: иконка кабинета. Telegram не отдаёт аватар обратно, превью показывает только что выбранный
-    // файл, поэтому он выбирается на экране профиля, как это делает владелец.
-    avatar = true
-    const run = upload('input[aria-label^="Аватар бота"]', iconPng, 'Аватар поставлен')
-    await each((t) => desk(t, 'profile', 'bot-profile', crop, { run }))
+    await each((t) => desk(t, 'look/design', 'bot', { height: 690, bare: true, width: 1120, run: click('Меню') }))
   },
-  async friends(each) {
-    await look(brands[0], { 'app.style': 'wallet' })
-    // Деньги прокручены к цифрам: на экране и вывод, и заявки.
-    await each((t) => phone(t, '/ref', 'friends-money', 'Деньги за друзей', { run: scrollTo('main section') }))
-    await each(async (t) => {
-      await t.phone.open('withdraw', app('/ref'), { run: click('Вывести') })
-      const filled = await t.phone.evaluate(fill('textarea', 'Карта 2200 0000 0000 4417'))
-      if (filled !== 'ok') throw new Error('нет поля реквизитов в листе вывода')
-      await t.phone.evaluate(clearEdge('[role="dialog"]'))
-      await sleep(300)
-      return { ...(await t.phone.png(`friends-withdraw-${t.theme}.png`)), caption: 'Вывод на карту' }
-    })
-    await look(brands[0], { 'app.style': 'wallet', 'ref.reward': 'days' })
-    await each((t) => phone(t, '/ref', 'friends-days', 'Дни за друзей'))
-  },
-  async admin(each) {
+  async subscriber(each) {
     await look()
-    await each((t) => desk(t, `users/${state.card_user}`, 'admin-users'))
+    await each((t) => desk(t, `users/${state.card_user}`, 'subscriber', { height: 566, bare: true }))
   },
-  async 'admin-miniapp'(each) {
+  async setup(each) {
     await look()
-    await each((t) => desk(t, 'look/brand', 'admin-miniapp'))
+    // Витрина уже настроена, и экран говорит, что на «Сводке» шагов больше нет: у новой установки этой строки нет.
+    await each((t) => desk(t, 'setup', 'setup', { height: 590, bare: true, run: hide('main .note') }))
   },
 }
 
@@ -222,12 +195,10 @@ async function main() {
     }
   } finally {
     await close()
-    const keys = ['app.style', 'app.name', 'brand.palette', 'brand.accent', 'ref.reward', 'app.design_source']
+    const keys = ['app.style', 'app.name', 'brand.palette', 'brand.accent']
     await set(Object.fromEntries(keys.map((k) => [k, before[k]])))
     if (oldIcon) await api('/api/admin/app-icon', { png_base64: oldIcon })
     else await api('/api/admin/app-icon/reset', {})
-    // Витрина начинает без аватара бота: снять поставленный.
-    if (avatar) await api('/api/admin/bot-profile/photo/remove', {})
   }
   if (problems.length) console.log(`ошибки страниц:\n${problems.join('\n')}`)
 }

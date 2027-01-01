@@ -1,70 +1,46 @@
-// Раскладка картинок README: HTML-страница шириной 1600, которую снимает тот же Chrome. Ровный фон, снимки
-// со скруглением и тонкой рамкой, подписи системным шрифтом. Без теней, градиентов и нарисованных корпусов.
+// Раскладка картинок README: прозрачная страница шириной 830, столько же занимает картинка на GitHub, поэтому
+// текст на снимке читается без увеличения. Снимки со скруглением и тонкой линией по краю, без подложки, теней
+// и нарисованных корпусов. Экран телефона длиннее снимка и внизу сходит на нет.
 
-export const WIDTH = 1600
+export const WIDTH = 830
 
-const colors = {
-  light: { bg: '#f3f3f1', line: 'rgb(0 0 0 / 0.12)', caption: '#6b6b66' },
-  dark: { bg: '#121212', line: 'rgb(255 255 255 / 0.14)', caption: '#8f8f8a' },
-}
-
-// Снимок телефона 390×844. У обрезок админки свои ширина и высота в точках CSS (w, h).
-const PHONE = 844 / 390
-const tall = (shot, width) => Math.round((width * shot.h) / shot.w)
+const lines = { light: 'rgb(0 0 0 / 0.13)', dark: 'rgb(255 255 255 / 0.17)' }
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 
-const phone = (src, width, caption) => `<figure style="width:${width}px">
-  <img class="shot phone" src="${esc(src)}" style="width:${width}px;height:${Math.round(width * PHONE)}px">
-  ${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}
-</figure>`
+// Снимок { src, w, h } шириной width точек, высота по его сторонам.
+const shot = (x, width, cls = '') =>
+  `<span class="shot ${cls}" style="width:${width}px;height:${Math.round((width * x.h) / x.w)}px"><img src="${esc(x.src)}"></span>`
 
-const desk = (shot, width = 1504) =>
-  `<img class="shot desk" src="${esc(shot.src)}" style="width:${width}px;height:${tall(shot, width)}px">`
-
-const row = (items, width, gap) =>
-  `<div class="row" style="gap:${gap}px">${items.map((x) => phone(x.src, width, x.caption)).join('')}</div>`
-
-// layouts: имя картинки и её разметка по снимкам. Снимок телефона это { src, caption }, админки { src, w, h }.
-const layouts = {
-  // Сводка админки и поверх справа снизу телефон с главной абонента: верх телефона на четверти высоты админки,
-  // низ ниже админки. Телефон отделён от админки полосой фона.
-  hero: ([main, mob]) => {
-    const w = 1280
-    const h = tall(main, w)
-    const pw = 340
-    const ph = Math.round(pw * PHONE)
-    const top = 48 + Math.round(h / 4)
-    const at = (x, y, width, height) => `position:absolute;${x};top:${y}px;width:${width}px;height:${height}px`
-    return `<div style="position:relative;height:${top + ph + 48}px">
-  <img class="shot desk" src="${esc(main.src)}" style="${at('left:48px', 48, w, h)}">
-  <img class="shot phone cut" src="${esc(mob.src)}" style="${at('right:48px', top, pw, ph)}">
-</div>`
-  },
-  views: (shots) => `<div class="pad">${row(shots, 352, 32)}</div>`,
-  brand: (shots) => `<div class="pad">${row(shots, 400, 56)}</div>`,
-  friends: (shots) => `<div class="pad">${row(shots, 400, 56)}</div>`,
-  // Обрезки админки одна над другой во всю ширину.
-  bot: (crops) => `<div class="pad col">${crops.map((c) => desk(c)).join('')}</div>`,
-  admin: ([shot]) => `<div class="pad">${desk(shot)}</div>`,
+const row = (items, gap, cls) => {
+  const width = Math.floor((WIDTH - gap * (items.length - 1)) / items.length)
+  return `<div class="row" style="gap:${gap}px">${items.map((x) => shot(x, width, cls)).join('')}</div>`
 }
-layouts['admin-miniapp'] = layouts.admin
+
+// layouts: имя картинки и её разметка по снимкам.
+const one = ([x]) => shot(x, WIDTH)
+const layouts = {
+  hero: one,
+  cabinet: (shots) => row(shots, 22, 'phone'),
+  brand: (shots) => row(shots, 16, 'plate'),
+  path: (shots) => row(shots, 22, 'phone'),
+  bot: one,
+  subscriber: one,
+  setup: one,
+}
 
 export function page(name, theme, shots) {
-  const c = colors[theme]
   return `<!doctype html>
 <html><head><meta charset="utf-8"><style>
   * { box-sizing: border-box; margin: 0 }
-  html, body { width: ${WIDTH}px; background: ${c.bg} }
-  body { font: 500 22px/1.3 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color: ${c.caption} }
-  .pad { padding: 48px }
-  .row { display: flex; justify-content: center; align-items: flex-start }
-  .col { display: flex; flex-direction: column; gap: 32px }
-  .shot { display: block; border: 1px solid ${c.line} }
-  .phone { border-radius: 32px }
-  .desk { border-radius: 12px }
-  .cut { outline: 12px solid ${c.bg} }
-  figcaption { margin-top: 20px; text-align: center; letter-spacing: 0.01em }
+  html, body { width: ${WIDTH}px; background: transparent }
+  .row { display: flex; align-items: flex-start; justify-content: space-between }
+  .shot { position: relative; display: block; overflow: hidden; border-radius: 10px }
+  .shot img { display: block; width: 100%; height: 100% }
+  .shot::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px ${lines[theme]} }
+  .phone { border-radius: 20px 20px 0 0; mask-image: linear-gradient(#000 82%, transparent) }
+  .plate { border-radius: 16px }
+  .plate::after { content: none }
 </style></head><body>${layouts[name](shots)}</body></html>`
 }
 

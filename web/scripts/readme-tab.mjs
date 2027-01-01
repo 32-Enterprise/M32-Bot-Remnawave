@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sleep, telegramStub } from './cdp.mjs'
-import { cleanEdge, NOT_BUSY, TIDY } from './readme-page.mjs'
+import { NOT_BUSY, TIDY } from './readme-page.mjs'
 
 // tab открывает вкладку с окном metrics в теме theme (light или dark). Снимки пишет в dir.
 export async function tab(cdp, { state, theme, metrics, dir, problems }) {
@@ -64,16 +64,17 @@ export async function tab(cdp, { state, theme, metrics, dir, problems }) {
   return {
     theme,
     evaluate,
-    // first снимает первый экран или элемент inside в нём, обрезанный снизу не выше bottom так, чтобы край не резал
-    // текст и кнопки.
-    async first(file, { inside, bottom = metrics.height } = {}) {
-      const rect = `(() => {
-        const r = document.querySelector(${JSON.stringify(inside)}).getBoundingClientRect()
-        return { x: r.x, y: r.y, width: r.width }
-      })()`
-      const box = inside ? await evaluate(rect) : { x: 0, y: 0, width: metrics.width }
-      const edge = await evaluate(cleanEdge(bottom, box.x, box.x + box.width))
-      return this.png(file, { ...box, height: edge - box.y })
+    // resize меняет ширину окна.
+    async resize(width) {
+      await s('Emulation.setDeviceMetricsOverride', { ...metrics, width })
+    },
+    // element снимает один элемент страницы.
+    async element(file, selector) {
+      const box = await evaluate(`(() => {
+        const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect()
+        return { x: r.x, y: r.y, width: r.width, height: r.height }
+      })()`)
+      return this.png(file, box)
     },
     // open открывает адрес с чистой загрузкой, ждёт сеть и конец заглушек загрузки, run выполняет сценарий.
     async open(name, url, { ready = NOT_BUSY, run } = {}) {
@@ -98,10 +99,11 @@ export async function tab(cdp, { state, theme, metrics, dir, problems }) {
       writeFileSync(join(dir, file), Buffer.from(data, 'base64'))
       return { src: file, ...(clip ? { w: clip.width, h: clip.height } : {}) }
     },
-    // full снимает страницу целиком: окно растягивается на её высоту.
+    // full снимает страницу целиком без её фона: окно растягивается на её высоту.
     async full() {
-      const { cssContentSize } = await s('Page.getLayoutMetrics')
-      await s('Emulation.setDeviceMetricsOverride', { ...metrics, height: Math.ceil(cssContentSize.height) })
+      await s('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } })
+      const height = await evaluate('Math.ceil(document.body.getBoundingClientRect().height)')
+      await s('Emulation.setDeviceMetricsOverride', { ...metrics, height })
       await sleep(200)
       const { data } = await s('Page.captureScreenshot', { format: 'png' })
       await s('Emulation.setDeviceMetricsOverride', metrics)

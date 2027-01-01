@@ -89,6 +89,7 @@ export function gatewayView(g: AdminGateway) {
     state: g.enabled ? (g.configured ? 'Включена' : 'Включена, но ключей нет') : 'Выключена',
     keys: g.configured ? 'Ключи заполнены' : 'Ключи не заполнены',
     canEnable: g.configured,
+    paid: !!g.last_paid_at,
     lastPaid: g.last_paid_at ? dt(g.last_paid_at) : 'оплат не было',
     pending: g.pending,
     enabled: g.enabled,

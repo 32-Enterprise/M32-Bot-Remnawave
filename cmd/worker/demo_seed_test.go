@@ -76,6 +76,7 @@ var demoGateways = []string{"yookassa", "cryptomus", "stars", "manual", "yoomone
 type seeder struct {
 	ctx     context.Context
 	c       *core.Core
+	db      *store.DB
 	clock   *demoClock
 	owner   core.Actor
 	now     time.Time
@@ -96,7 +97,7 @@ type demoStep struct {
 
 func newSeeder(ctx context.Context, a *app, panelURL string) *seeder {
 	now := time.Now().Truncate(time.Minute)
-	sd := &seeder{ctx: ctx, clock: &demoClock{t: now}, now: now, gws: map[string]*demoGateway{}, users: map[int64]core.User{},
+	sd := &seeder{ctx: ctx, db: a.db, clock: &demoClock{t: now}, now: now, gws: map[string]*demoGateway{}, users: map[int64]core.User{},
 		people: demoPeople}
 	on := map[string]bool{}
 	var gws []core.Gateway
@@ -131,6 +132,10 @@ func (sd *seeder) run() {
 		}
 	}
 	sd.clock.set(sd.now)
+	// Уведомления за прошлые месяцы не нужны: они заняли бы очередь Telegram, и вход владельца ждал бы за ними.
+	if _, err := sd.db.W.ExecContext(sd.ctx, "UPDATE outbox SET done_at = created_at WHERE done_at IS NULL AND kind LIKE 'notify.%'"); err != nil {
+		sd.skip("старые уведомления: " + err.Error())
+	}
 	if _, err := sd.c.ExpireDue(sd.ctx); err != nil {
 		sd.skip("окончание подписок: " + err.Error())
 	}
