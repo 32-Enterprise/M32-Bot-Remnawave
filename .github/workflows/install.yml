@@ -2,6 +2,7 @@ name: install
 
 # Установщик на чистой Ubuntu с настоящим systemd: новая установка по файлу ответов и обновление с v0.1.8 на текущий
 # код. Отдельно от ci: сценарий ставит Caddy и берёт v0.1.8 из сети, и её сбой не должен красить проверки кода.
+# Запуск руками проверяет уже опубликованный выпуск: ставит его с нуля и обновляет до него v0.1.8.
 on:
   push:
     branches: [main]
@@ -11,7 +12,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: install-${{ github.ref }}
+  group: install-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 # Секретов у задачи нет: релиз подписывается ключом, который создаётся на месте, Telegram и панель фейковые.
@@ -25,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [fresh, upgrade]
+        scenario: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["release-fresh", "release-update"]' || '["fresh", "upgrade"]') }}
     steps:
       # Действия закреплены по хэшу коммита: подмена тега у автора действия не попадёт в сборку.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

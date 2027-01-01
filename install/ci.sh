@@ -5,10 +5,15 @@
 #
 #   install/ci.sh fresh     новая установка при занятом порте 8080, перезапуск, повторные запуски
 #   install/ci.sh upgrade   настоящий релиз v0.1.8, обновление на текущий код, откат на v0.1.8 через смену схемы
+#   install/ci.sh release-fresh    новая установка последнего выпуска с GitHub
+#   install/ci.sh release-update   v0.1.8 и обновление до последнего выпуска командой worker update
+#
+# Два последних проверяют уже опубликованный выпуск, их запускают руками после него (docs/release.md).
 set -euo pipefail
 
 OLD=v0.1.8
 NEW=v99.0.0
+RELEASES_PAGE=https://github.com/32-Enterprise/M32-Bot-Remnawave/releases
 # Для .internal Caddy выпускает сертификат сам и наружу за ним не ходит.
 DOMAIN=bot.m32.internal
 BOT_TOKEN=123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw
@@ -211,6 +216,42 @@ upgrade() {
   bot_answers
 }
 
+# latest_release: тег последнего выпуска на GitHub.
+latest_release() {
+  local url
+  url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$RELEASES_PAGE/latest")
+  echo "${url##*/}"
+}
+
+release_fresh() {
+  local latest
+  latest=$(latest_release)
+  say "новая установка $latest с GitHub"
+  installer install/install.sh "" --answers "$W/worker.conf"
+  no_secrets
+  alive "$latest"
+  bot_answers
+  admin_opens
+}
+
+release_update() {
+  local latest users
+  latest=$(latest_release)
+  [ "$latest" != "$OLD" ] || fail "на GitHub нет выпуска новее $OLD"
+  say "установка $OLD с GitHub"
+  installer install/install.sh "" --version "$OLD" --answers "$W/worker.conf"
+  alive "$OLD"
+  bot_answers
+  users=$(query 'SELECT count(*) FROM users')
+
+  say "worker update до $latest"
+  sudo worker update
+  alive "$latest"
+  [ "$(query 'SELECT count(*) FROM users')" = "$users" ] || fail "абоненты потерялись"
+  bot_answers
+  admin_opens
+}
+
 # on_exit: при сбое показывает журналы служб. Секреты в них фейковые.
 on_exit() {
   local rc=$?
@@ -225,18 +266,24 @@ on_exit() {
 }
 
 main() {
-  case "${1:-}" in fresh | upgrade) ;; *) fail "запуск: install/ci.sh fresh|upgrade" ;; esac
+  case "${1:-}" in
+  fresh | upgrade | release-fresh | release-update) ;;
+  *) fail "запуск: install/ci.sh fresh|upgrade|release-fresh|release-update" ;;
+  esac
   [ "${GITHUB_ACTIONS:-}" = true ] || fail "сценарий меняет систему и работает только в GitHub Actions"
   cd "$(dirname "$0")/.."
   W=$(mktemp -d)
   trap on_exit EXIT
   say "сборка и фейки"
-  prepare_release
+  case "$1" in
+  release-*) mkdir -p "$W/releases/download/$OLD" ;; # фейковый сервер релизов здесь не нужен, но без папки не встанет
+  *) prepare_release ;;
+  esac
   start_fakes
   cat /etc/ssl/certs/ca-certificates.crt "$W/releases.pem" >"$W/ca.pem"
   echo "$(ip -4 -o addr show scope global | awk '{split($4, a, "/"); print a[1]; exit}') $DOMAIN" | sudo tee -a /etc/hosts
   write_answers
-  "$1"
+  "${1//-/_}"
   say "готово: $1"
 }
 
