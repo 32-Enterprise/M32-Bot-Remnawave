@@ -115,8 +115,8 @@ func TestMainDecidesResume(t *testing.T) {
 // Ссылка на админку не напечаталась: установка не падает, установщик подсказывает, как получить ссылку позже.
 func TestRunInstallAdminLinkFails(t *testing.T) {
 	stubs, etc := resumeStubs(t)
-	out, err := bash(t, nil, stubs+`runuser() { return 1; }; run_install 0 /бинарник`)
-	if err != nil || !strings.Contains(out, "admin link или /admin в боте") {
+	out, err := bash(t, nil, stubs+`have_sudo() { return 0; }; runuser() { return 1; }; run_install 0 /бинарник`)
+	if err != nil || !strings.Contains(out, "покажет команда или /admin в боте") || !strings.Contains(out, "   sudo -u worker worker admin link\n") {
 		t.Fatalf("без подсказки про ссылку: %v\n%s", err, out)
 	}
 	if _, err := os.Stat(filepath.Join(etc, ".install-done")); err != nil {
@@ -129,9 +129,9 @@ func TestRunInstallAdminLinkFails(t *testing.T) {
 func TestUpdateBinaryWaitsForService(t *testing.T) {
 	stubs := `install_binary() { :; }; systemctl() { echo "systemctl $*"; }; service_tail() { echo "OWNER_TG_ID: нужен числовой"; }
 runuser() { echo "Бэкап готов: /var/lib/worker/backups/worker.enc"; }
-check_not_downgrade() { :; }; BIN=$(type -P true); steps 3; `
+check_not_downgrade() { :; }; BIN=` + t.TempDir() + `/worker; cp "$(type -P true)" "$BIN"; steps 3; `
 	out, err := bash(t, nil, stubs+`wait_health() { return 1; }; replace_binary v1.2.3 /новый 0`)
-	if err == nil || strings.Contains(out, "БИНАРНИК ЗАМЕНЁН") || !strings.Contains(out, "служба не ответила") ||
+	if err == nil || strings.Contains(out, "БИНАРНИК ЗАМЕНЁН") || !strings.Contains(out, "v1.2.3 не заработала") ||
 		!strings.Contains(out, "OWNER_TG_ID: нужен числовой") {
 		t.Fatalf("служба не поднялась, а установщик не остановился: %v\n%s", err, out)
 	}
@@ -160,6 +160,10 @@ service_tail`)
 	if strings.Contains(out, `"time"`) {
 		t.Errorf("в хвосте сырой JSON:\n%s", out)
 	}
+	out, _ = bash(t, nil, `journalctl() { for i in 1 2 3; do echo "{\"time\":\"$i\",\"msg\":\"worker упал\",\"err\":\"порт занят\"}"; done; }; service_tail`)
+	if strings.Count(out, "worker упал: порт занят") != 1 {
+		t.Errorf("одна и та же ошибка напечатана несколько раз:\n%s", out)
+	}
 }
 
 // --update-binary перед заменой делает бэкап базы так же, как worker update: установленный бинарник командой
@@ -167,7 +171,7 @@ service_tail`)
 // с предупреждением.
 func TestUpdateBinaryBacksUpFirst(t *testing.T) {
 	stubs := `install_binary() { echo "STEP install_binary"; }; systemctl() { echo "STEP systemctl $*"; }; wait_health() { :; }
-check_not_downgrade() { :; }; BIN=$(type -P true); ENV_FILE=/etc/worker/env; steps 3; exec 9>&1
+check_not_downgrade() { :; }; BIN=` + t.TempDir() + `/worker; cp "$(type -P true)" "$BIN"; ENV_FILE=/etc/worker/env; steps 3; exec 9>&1
 `
 	out, err := bash(t, nil, stubs+`runuser() { echo "STEP runuser $*" >&9; echo "Бэкап готов: /var/lib/worker/backups/worker-2026-12-08.enc"; }
 replace_binary v1.2.3 /новый 0`)

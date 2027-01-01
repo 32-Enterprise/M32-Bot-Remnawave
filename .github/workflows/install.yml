@@ -1,0 +1,46 @@
+name: install
+
+# Установщик на чистой Ubuntu с настоящим systemd: новая установка по файлу ответов и обновление с v0.1.8 на текущий
+# код. Отдельно от ci: сценарий ставит Caddy и берёт v0.1.8 из сети, и её сбой не должен красить проверки кода.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: true
+
+# Секретов у задачи нет: релиз подписывается ключом, который создаётся на месте, Telegram и панель фейковые.
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [fresh, upgrade]
+    steps:
+      # Действия закреплены по хэшу коммита: подмена тега у автора действия не попадёт в сборку.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      # Без сборки фронта страницы админки в бинарнике нет, а сценарий её открывает.
+      - run: npm ci --ignore-scripts && npm run build
+        working-directory: web
+      - name: Сценарий
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: install/ci.sh "$SCENARIO"

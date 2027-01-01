@@ -58,7 +58,7 @@ func TestHelp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	for _, want := range []string{"--version v1.2.3", "--update-binary", "--allow-downgrade", "--no-anim", "M32-Bot-Remnawave", "███╗"} {
+	for _, want := range []string{"--answers ФАЙЛ", "--answers-example", "--version v1.2.3", "--update-binary", "--allow-downgrade", "--no-anim", "M32-Bot-Remnawave", "███╗"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("в справке нет %q", want)
 		}
@@ -228,24 +228,42 @@ func TestUnexpectedFailureCard(t *testing.T) {
 	}
 }
 
-// Итог: адрес бота, ссылка на админку, что дальше и как обновлять; без https полоса предупреждает.
+// Итог говорит ровно, что делать дальше и в каком порядке: бот, админка, чем войти, первая настройка. Ссылки стоят
+// своей строкой целиком, чтобы их скопировать.
 func TestFinale(t *testing.T) {
-	vars := `have_sudo() { return 0; }; BOT_USERNAME=m32_bot; DOMAIN=bot.example.com; ADMIN_URL=https://bot.example.com/admin/g/abc; `
-	out, err := bash(t, nil, vars+`HTTPS_DONE=1; finale`)
+	env := filepath.Join(t.TempDir(), "env")
+	_ = os.WriteFile(env, []byte("OWNER_TG_ID=42\n"), 0o600)
+	vars := `have_sudo() { return 0; }; ENV_FILE=` + env + `; BOT_USERNAME=m32_bot; DOMAIN=bot.example.com
+ADMIN_URL=https://bot.example.com/admin/g/` + strings.Repeat("a", 60) + `
+`
+	out, err := bash(t, []string{"COLUMNS=60"}, inTerminal+vars+`HTTPS_DONE=1; PASSWORD_FROM=now; finale`)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("%v\n%s", err, out)
 	}
-	for _, want := range []string{"M32 РАБОТАЕТ", "https://t.me/m32_bot", "https://bot.example.com/admin/g/abc",
-		"https://bot.example.com/app", "Что дальше", "sudo worker update", "M32-Bot-Remnawave",
-		// Свежая установка без настроек: что сделать в админке, чтобы бот стал своим.
-		"Сделайте бот своим в админке", "название, иконка, цвет, поддержка, оферта и политика, профиль бота"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("в итоге нет %q\n%s", want, out)
+	out = stripANSI(out)
+	pos := -1
+	for _, want := range []string{"M32 РАБОТАЕТ", "Что дальше", "1. Откройте своего бота", "  │    https://t.me/m32_bot\n", "2. Откройте админку",
+		"  │    https://bot.example.com/admin/g/" + strings.Repeat("a", 60) + "\n", "3. Войдите: Telegram ID 42 и пароль, который вы сейчас",
+		"4. Пройдите первую настройку", "Пригодится", "https://bot.example.com/app", "sudo worker update", "docs/install.md"} {
+		i := strings.Index(out, want)
+		if i < pos || i < 0 {
+			t.Fatalf("нет %q или не на своём месте\n%s", want, out)
+		}
+		pos = i
+	}
+	for _, bad := range []string{"Настройте https", "Удалите файл", "Сохраните ключ", "Пароля нет"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("лишнее %q\n%s", bad, out)
 		}
 	}
-	out, _ = bash(t, nil, vars+`HTTPS_DONE=0; finale`)
-	if !strings.Contains(out, "ОСТАЛСЯ HTTPS") {
-		t.Errorf("без https нет предупреждения:\n%s", out)
+
+	// Без https первым делом он, без пароля сказано, как его задать, без ссылки показана команда.
+	out, _ = bash(t, nil, vars+`HTTPS_DONE=0; ADMIN_URL=""; finale`)
+	for _, want := range []string{"ОСТАЛСЯ HTTPS", "1. Настройте https", "sudo -u worker worker admin link", "Пароля нет или забыли его",
+		"   sudo -u worker worker admin password"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("нет %q\n%s", want, out)
+		}
 	}
 }
 
@@ -266,12 +284,12 @@ func TestOneProductName(t *testing.T) {
 	}
 }
 
-// Ссылка на админку из worker admin link попадает в итоговую карточку.
+// Ссылка на админку из worker admin link попадает в итог.
 func TestRunInstallShowsAdminLink(t *testing.T) {
 	stubs, _ := resumeStubs(t)
 	out, err := bash(t, nil, stubs+`runuser() { case "$*" in *"admin link"*) printf 'Ссылка на админку:\nhttps://bot.example.com/admin/g/s3cr3t\n' ;; esac; }
 run_install 0 /бинарник`)
-	if err != nil || !strings.Contains(out, "админка       https://bot.example.com/admin/g/s3cr3t") {
+	if err != nil || !strings.Contains(out, "  │    https://bot.example.com/admin/g/s3cr3t\n") {
 		t.Fatalf("%v\n%s", err, out)
 	}
 }
@@ -324,13 +342,13 @@ func TestHintsWithoutSudo(t *testing.T) {
 		t.Errorf("без sudo в подсказках sudo:\n%s", out)
 	}
 	for _, want := range []string{"worker update", "runuser -u worker -- worker admin link", "runuser -u worker -- worker backup",
-		"| bash -s -- --update-binary", "| bash -s -- --version v1.2.3"} {
+		"| bash -s -- --version v1.2.3"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("без sudo нет %q\n%s", want, out)
 		}
 	}
 	out, _ = bash(t, nil, vars+`have_sudo() { return 0; }; finale; already_installed`)
-	for _, want := range []string{"sudo worker update", "sudo -u worker worker admin link", "| sudo bash -s -- --update-binary"} {
+	for _, want := range []string{"sudo worker update", "sudo -u worker worker admin link", "sudo -u worker worker backup"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("с sudo нет %q\n%s", want, out)
 		}

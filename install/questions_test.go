@@ -9,15 +9,9 @@ import (
 
 const goodToken = "123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"
 
-// ask запускает фрагмент, у которого вопросы читают ответы answers (по строке на ответ). Проверки сети подменены:
-// токен годен только goodToken, панель отвечает кодом по адресу, DNS отдаёт заданные адреса.
-func ask(t *testing.T, answers []string, script string) (string, error) {
-	t.Helper()
-	tty := filepath.Join(t.TempDir(), "tty")
-	if err := os.WriteFile(tty, []byte(strings.Join(answers, "\n")+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	stubs := `
+// networkStubs подменяет проверки сети: токен годен только goodToken, панель отвечает кодом по адресу, DNS отдаёт
+// заданные адреса.
+const networkStubs = `
 tg_get_me() { [ "$1" = ` + goodToken + ` ] && echo workerbot; }
 panel_status() {
   case "$1:$2" in
@@ -30,9 +24,16 @@ panel_status() {
 resolve_a() { case "$1" in bot.example.com) echo 203.0.113.5 ;; moved.example.com) echo 198.51.100.9 ;; esac; }
 server_ips() { echo 203.0.113.5; }
 external_ip() { echo; }
-open_input
 `
-	return bash(t, []string{"WORKER_INSTALL_TTY=" + tty}, stubs+script)
+
+// ask запускает фрагмент, у которого вопросы читают ответы answers (по строке на ответ), сеть подменена.
+func ask(t *testing.T, answers []string, script string) (string, error) {
+	t.Helper()
+	tty := filepath.Join(t.TempDir(), "tty")
+	if err := os.WriteFile(tty, []byte(strings.Join(answers, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return bash(t, []string{"WORKER_INSTALL_TTY=" + tty}, networkStubs+"open_input\n"+script)
 }
 
 func TestAskAll(t *testing.T) {
