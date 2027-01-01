@@ -59,6 +59,14 @@ start_fakes() {
   . "$W/fakes.env"
 }
 
+# ports_free: на части машин GitHub порт 443 держит их собственный прокси. Установщик на такой правильно не ставит Caddy,
+# и проверять https нечем: сразу говорим причину.
+ports_free() {
+  local busy
+  busy=$(sudo ss -Hltnp '( sport = :80 or sport = :443 )')
+  [ -z "$busy" ] || fail "на этой машине GitHub заняты порты 80 или 443, перезапустите задачу: $busy"
+}
+
 # answer КЛЮЧ ЗНАЧЕНИЕ: вписывает ответ в образец, как это сделал бы человек.
 answer() {
   grep -q "^$1=\$" "$W/worker.conf" || fail "в образце нет $1"
@@ -271,6 +279,7 @@ main() {
   *) fail "запуск: install/ci.sh fresh|upgrade|release-fresh|release-update" ;;
   esac
   [ "${GITHUB_ACTIONS:-}" = true ] || fail "сценарий меняет систему и работает только в GitHub Actions"
+  ports_free
   cd "$(dirname "$0")/.."
   W=$(mktemp -d)
   trap on_exit EXIT
