@@ -30,6 +30,7 @@ type Store interface {
 	ScreenPhotoStore
 	DesignStore
 	WithdrawStore
+	ReadKeyStore
 	// EmailCode читает код из письма с читающего соединения: письмо собирается вне транзакции.
 	EmailCode(ctx context.Context, id int64) (EmailCode, error)
 	// AbsorbedInto отдаёт аккаунт, в котором сейчас влитый аккаунт from: его записи журнала связываний переезжают при
@@ -79,6 +80,7 @@ type Tx interface {
 	RetentionTx
 	ScreenPhotoTx
 	DesignTx
+	ReadKeyTx
 	EmailTx
 	LinkTx
 	RecurringTx

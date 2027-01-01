@@ -50,6 +50,9 @@ var Backoff = backoff
 // MaxPromoMoney открывает предел суммы денежного промокода для тестов.
 const MaxPromoMoney = maxPromoMoney
 
+// ReadKeyInput открывает проверку имени и адреса ключа чтения для fuzz-теста.
+var ReadKeyInput = readKeyInput
+
 // AsActor собирает Actor из Telegram ID для внешних тестов ядра. В рабочем коде Actor выдают только входы ядра.
 func AsActor(tg int64) Actor { return actorOf(tg) }
 

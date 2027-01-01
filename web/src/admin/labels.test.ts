@@ -31,6 +31,8 @@ describe('подписи журнала', () => {
     // Проверка бота с первой настройки: части словами, да или нет.
     expect(detailsText({ panel: 'false', message: 'true' })).toBe('сообщение ушло да, панель отвечает нет')
     expect(targetText('bot.menu')).toBe('bot.menu')
+    expect(targetText('read_key:3')).toBe('ключ сервиса 3')
+    expect(detailsText({ name: 'Север', server_ip: '198.51.100.7' })).toBe('название Север, адрес сервиса 198.51.100.7')
   })
 
   it('JSON в подробностях раскрыт, разметка Telegram убрана, длинное обрезано', () => {

@@ -1,4 +1,4 @@
-import type { AdminMember, AdminSession } from '../lib/types.gen'
+import type { AdminMember, AdminReadKey, AdminSession } from '../lib/types.gen'
 import { dt } from './format'
 
 export const permTitles: Record<string, string> = {
@@ -23,4 +23,17 @@ export function memberView(m: AdminMember) {
 
 export function sessionView(s: AdminSession) {
   return { id: s.id, admin: s.admin_tg, ip: s.ip, agent: s.agent.slice(0, 60), seen: dt(s.seen_at), current: s.current }
+}
+
+// Ключ чтения своего сервиса в списке: самого ключа здесь нет, он показывается один раз при создании.
+export function keyView(k: AdminReadKey) {
+  return {
+    id: k.id,
+    name: k.name,
+    ip: k.ip,
+    created: dt(k.created_at),
+    seen: k.seen_at ? dt(k.seen_at) : 'не было',
+    state: k.disabled ? 'отключён' : 'работает',
+    canOff: !k.disabled,
+  }
 }

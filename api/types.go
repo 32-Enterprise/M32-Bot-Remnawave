@@ -55,6 +55,8 @@ func Types() []reflect.Type {
 		reflect.TypeFor[AdminDesignArchive](),
 		reflect.TypeFor[AdminDesignActivate](),
 		reflect.TypeFor[AdminTeam](),
+		reflect.TypeFor[AdminReadKeyList](),
+		reflect.TypeFor[AdminReadKeyNew](),
 		reflect.TypeFor[AdminSessionList](),
 		reflect.TypeFor[AdminAuditList](),
 		reflect.TypeFor[AdminStats](),

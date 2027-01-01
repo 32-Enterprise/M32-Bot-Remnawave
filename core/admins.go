@@ -132,6 +132,10 @@ func (c *Core) asAdmin(ctx context.Context, actor Actor, p Perm, action string,
 	if !actor.valid() {
 		return ErrForbidden
 	}
+	if actor.key != 0 {
+		c.deny(ctx, actor, action) // ключ чтения ничего не меняет
+		return ErrForbidden
+	}
 	actorTg := actor.tg
 	denied := ""
 	err := c.tx(ctx, func(tx Tx) error {
@@ -155,7 +159,7 @@ func (c *Core) asAdmin(ctx context.Context, actor Actor, p Perm, action string,
 		denied, err = r.action, r.err
 	}
 	if denied != "" {
-		c.deny(ctx, actorTg, denied)
+		c.deny(ctx, actor, denied)
 	}
 	return err
 }
@@ -166,6 +170,9 @@ func (c *Core) asAdmin(ctx context.Context, actor Actor, p Perm, action string,
 func (c *Core) readAs(ctx context.Context, actor Actor, p Perm, action string) (Admin, error) {
 	if !actor.valid() {
 		return Admin{}, ErrForbidden
+	}
+	if actor.key != 0 {
+		return c.readAsKey(ctx, actor, p, action)
 	}
 	actorTg := actor.tg
 	var a Admin
@@ -180,24 +187,30 @@ func (c *Core) readAs(ctx context.Context, actor Actor, p Perm, action string) (
 		}
 	}
 	if refusedErr(err) {
-		c.deny(ctx, actorTg, action)
+		c.deny(ctx, actor, action)
 	}
 	return a, err
 }
 
-// deny пишет отказ в журнал и шлёт владельцу тревогу.
-func (c *Core) deny(ctx context.Context, actorTg int64, action string) {
+// deny пишет отказ в журнал и шлёт владельцу тревогу. Отказ ключу чтения пишется от имени владельца с номером
+// ключа в target, и в тревоге стоит ключ, а не владелец.
+func (c *Core) deny(ctx context.Context, actor Actor, action string) {
 	now := c.clock.Now()
+	who, target := itoa(actor.tg), ""
+	if actor.key != 0 {
+		who = readKeyTarget(actor.key)
+		target = who
+	}
 	_ = c.tx(ctx, func(tx Tx) error {
-		if err := c.audit(ctx, tx, actorTg, "denied:"+action, "", nil, now); err != nil {
+		if err := c.audit(ctx, tx, actor.tg, "denied:"+action, target, nil, now); err != nil {
 			return err
 		}
 		// Журнал пишет каждую попытку, а тревога по паре «админ и действие» уходит раз в час: поток запросов не завалит владельца.
-		first, err := tx.AddNotice(0, "denied", itoa(actorTg)+"|"+action+"|"+now.Truncate(time.Hour).Format(time.RFC3339), now)
+		first, err := tx.AddNotice(0, "denied", who+"|"+action+"|"+now.Truncate(time.Hour).Format(time.RFC3339), now)
 		if err != nil || !first {
 			return err
 		}
-		return c.alert(tx, "admin.denied", map[string]string{"admin": itoa(actorTg), "action": action}, now)
+		return c.alert(tx, "admin.denied", map[string]string{"admin": who, "action": action}, now)
 	})
 }
 
@@ -227,6 +240,9 @@ func (c *Core) Admins(ctx context.Context, actor Actor) ([]Admin, error) {
 // allows говорит без записи в журнал, есть ли у админа право p. Им выбирают ответ, а не пускают к действию:
 // пускают только asAdmin и readAs.
 func (c *Core) allows(ctx context.Context, actor Actor, p Perm) bool {
+	if actor.key != 0 {
+		return false
+	}
 	ok := false
 	_ = c.store.Tx(ctx, func(tx Tx) error {
 		_, err := c.can(tx, actor.tg, p)

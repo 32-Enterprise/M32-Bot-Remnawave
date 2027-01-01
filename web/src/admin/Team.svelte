@@ -2,6 +2,7 @@
   import Pill from './ui/Pill.svelte'
   import type { AdminSessionList, AdminSettingResult, AdminTeam } from '../lib/types.gen'
   import { api, errText } from './api'
+  import ReadKeys from './ReadKeys.svelte'
   import { memberView, permTitles, sessionView } from './teamView'
   import { trackPending } from './ui/confirms.svelte'
   import Field from './ui/Field.svelte'
@@ -82,7 +83,7 @@
   })
 </script>
 
-<ScreenHead title="Команда" note="Помощники, их права и открытые сессии. Добавить и убрать помощника можно после «Да» в боте.">
+<ScreenHead title="Команда" note="Помощники, их права, открытые сессии и ключи своих сервисов. Добавить и убрать помощника можно после «Да» в боте.">
   {#snippet action()}
     {#if !adding}<button class="primary" onclick={() => (adding = true)}>Добавить помощника</button>{/if}
   {/snippet}
@@ -143,6 +144,8 @@
     { label: 'Действия', act: true, cell: closeBtn },
   ]}
 />
+
+<ReadKeys />
 
 <style>
   .perms {

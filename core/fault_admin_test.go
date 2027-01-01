@@ -60,6 +60,10 @@ func TestFaultApprove(t *testing.T) {
 		{"секрет", true, func(f *permFix) (int64, error) {
 			return idOf(f.c.RequestSecret(ctxBg, core.AsActor(owner), "yookassa.secret_key", "live_0123456789abcdef"))
 		}},
+		{"ключ чтения", true, func(f *permFix) (int64, error) {
+			_, p, err := f.c.RequestReadKey(ctxBg, core.AsActor(owner), "Юг", "203.0.113.20")
+			return p.ID, err
+		}},
 		{"токен бота", true, func(f *permFix) (int64, error) {
 			return idOf(f.c.RequestBotToken(ctxBg, core.AsActor(owner), "123:good"))
 		}},

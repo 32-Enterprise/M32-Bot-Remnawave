@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -20,11 +21,15 @@ const gateTTL = 30 * 24 * time.Hour
 // maxGateSecret это предел длины секрета из ссылки: настоящий короче, длинный до ядра не доходит.
 const maxGateSecret = 128
 
-// GateKeeper это ворота админки в ядре: проверка куки и секрета из ссылки.
+// GateKeeper это ворота админки в ядре: проверка куки, секрета из ссылки и ключа чтения своего сервиса.
 type GateKeeper interface {
 	AdminGatePass(cookie string) bool
 	AdminGateEnter(secret string) (cookie string, ok bool)
+	ReadKeyPass(ctx context.Context, token string) bool
 }
+
+// apiPrefix это начало адресов API админки: ключ чтения ворота пускают только туда.
+const apiPrefix = "/api/admin/"
 
 // AdminGate закрывает админку воротами. Без годной куки ворот любой адрес под обёрткой отвечает ровно как
 // несуществующий (http.NotFound): сканер не узнаёт, что админка есть, и не доходит до формы входа.
@@ -38,6 +43,10 @@ func AdminGate(k GateKeeper, wrong *guard.Limiter) func(http.Handler) http.Handl
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if secret, ok := strings.CutPrefix(r.URL.Path, gatePrefix); ok {
 				enterGate(w, r, k, wrong, secret)
+				return
+			}
+			if token, ok := readKeyToken(r); ok {
+				keyGate(w, r, k, wrong, token, next)
 				return
 			}
 			cookie := ""
@@ -94,6 +103,23 @@ func (w *renewWriter) Write(b []byte) (int, error) {
 
 // Unwrap даёт http.ResponseController дойти до настоящего ответа (Flush, сроки записи).
 func (w *renewWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+// keyGate пропускает к API запрос с живым ключом чтения: свой сервис владельца ходит со своего сервера без куки
+// ворот. Адрес ключа и права проверяет API за воротами. Ключ к странице админки, чужой, отключённый и ещё
+// не подтверждённый ключ получают 404 и считаются неверной попыткой ворот, как неверная ссылка.
+func keyGate(w http.ResponseWriter, r *http.Request, k GateKeeper, wrong *guard.Limiter, token string, next http.Handler) {
+	key := guard.Key(r.RemoteAddr)
+	if wrong.Over(key) {
+		http.NotFound(w, r)
+		return
+	}
+	if !strings.HasPrefix(r.URL.Path, apiPrefix) || !k.ReadKeyPass(r.Context(), token) {
+		wrong.Allow(key)
+		http.NotFound(w, r)
+		return
+	}
+	next.ServeHTTP(w, r)
+}
 
 // enterGate это переход по секретной ссылке. Ворота выключены: ведёт на /admin/ без куки.
 // Вместо редиректа 302 отдаётся страница, которая сама переходит на /admin/: ссылку открывают из Telegram,
