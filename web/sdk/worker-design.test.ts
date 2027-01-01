@@ -13,6 +13,8 @@ const me = golden<MeResponse>('me_en')
 const readTexts = (lang: string): Record<string, string> =>
   (JSON.parse(readFileSync(path.resolve(process.cwd(), `../api/testdata/texts_${lang}_app.json`), 'utf8')) as { texts: Record<string, string> }).texts
 const flush = () => new Promise((r) => setTimeout(r, 0))
+/** Ждёт, пока сообщение дойдёт: у порта своя очередь, одного тика ему может не хватить. */
+const until = (check: () => void) => vi.waitFor(check, { interval: 5 })
 
 type Listener = (e: MessageEvent) => void
 /** Окно со слушателями по типу события; postMessage доставляет message от from с источником origin. */
@@ -104,15 +106,13 @@ describe('SDK против хоста кабинета', () => {
     const off = wd.on('visible', () => seen.push(wd.state.visible))
     host.emit('visible', { visible: false })
     host.emit('theme', { scheme: 'dark', palette: me.palette })
-    await flush()
+    await until(() => expect(root.dataset.theme).toBe('dark'))
     expect(seen).toEqual([false])
-    expect(root.dataset.theme).toBe('dark')
     expect(root.style.getPropertyValue('--wd-accent')).toBe(me.palette.dark.accent)
     off()
     host.emit('visible', { visible: true })
-    await flush()
+    await until(() => expect(wd.state.visible).toBe(true))
     expect(seen).toEqual([false])
-    expect(wd.state.visible).toBe(true)
   })
 
   it('ошибки JS страницы уходят кабинету reportError: не чаще раза в секунду и не больше 20 за страницу', async () => {
@@ -125,16 +125,15 @@ describe('SDK против хоста кабинета', () => {
       const boom = new Error('boom')
       fw.fire('error', { message: 'Uncaught Error: boom', error: boom })
       fw.fire('error', { message: 'second' })
-      await flush()
-      expect(got).toEqual([{ message: 'boom', stack: boom.stack!.slice(0, 2048) }])
+      await until(() => expect(got).toEqual([{ message: 'boom', stack: boom.stack!.slice(0, 2048) }]))
       vi.setSystemTime(Date.now() + 1_001)
       fw.fire('unhandledrejection', { reason: 'x'.repeat(5_000) })
-      await flush()
-      expect(got[1]).toEqual({ message: 'x'.repeat(1024) })
+      await until(() => expect(got[1]).toEqual({ message: 'x'.repeat(1024) }))
       for (let i = 0; i < 30; i++) {
         vi.setSystemTime(Date.now() + 1_001)
         fw.fire('error', { message: 'again ' + i })
       }
+      await until(() => expect(got).toHaveLength(20))
       await flush()
       expect(got).toHaveLength(20)
     } finally {
